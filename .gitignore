@@ -12,3 +12,9 @@ htmlcov/
 *.db
 .env
 .claude/settings.local.json
+# Gradle and Kotlin
+.gradle/
+.kotlin/
+local.properties
+.idea/
+*.iml
