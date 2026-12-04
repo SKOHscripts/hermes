@@ -1,12 +1,13 @@
 # HERMES development workflow
 
-HERMES is an open-source steering tool for IT products, under development. Until the migration is done, the working
-application lives in the `hermes/` directory of the SKOHscripts/dotfiles repository (Python, FastAPI, SQLAlchemy,
-Jinja). This repository lays the foundations first: workflow, specs, code map, CI. The code moves here module by
-module, each with its spec.
+HERMES is an open-source steering tool for IT products, under development. It is being **rewritten in Kotlin
+Multiplatform** (issue #2): the application on Desktop JVM, the CI robot WALL-E on Kotlin/Native. Until cutover, the
+working application is the *reference implementation*, in the `hermes/` directory of the SKOHscripts/dotfiles
+repository (Python, FastAPI, SQLAlchemy, Jinja). Its behaviour is inventoried, specified, then rewritten here, domain by
+domain; its code is never copied. The plan is in issue #1. The tooling in `tools/` stays in Python (standard library).
 
 **Everything is in English**: code, comments, docstrings, logs, specs, README, commits, PRs, issues. This is a
-deliberate break with the French of the dotfiles version. Translate what you migrate.
+deliberate break with the French of the dotfiles version. Translate what you take from the reference implementation.
 
 **Public repository**: never commit customer, employer or instance-specific data. That means no server names,
 internal URLs, ticket contents, tokens or real exports. Examples use invented data.
@@ -38,7 +39,8 @@ Every contribution follows these steps, in this order (skill `hermes-spec`):
 
 Before browsing the code to locate a feature, run `python3 tools/make_code_map.py --index <filter>`. The filter is a
 piece of a module name or path, for example `sync` or `clients/`. The output lists modules, public declarations,
-project imports and the specs that cite each one. The same source publishes `https://skohscripts.github.io/hermes/code/`
+project imports and the specs that cite each one. It reads Python sources only for now; Kotlin sources join it with
+the documentation site. The same source publishes `https://skohscripts.github.io/hermes/code/`
 (`docs/spec/code-map.md`). A module marked "no spec" is a bijectivity gap.
 
 ## Traceability rules
@@ -48,12 +50,13 @@ project imports and the specs that cite each one. The same source publishes `htt
   test that does not exist.
 - **Never re-decide** a recorded decision without reopening it explicitly. Search `docs/spec/` and the code comments
   before redesigning anything.
-- Requirement IDs are stable. Tests start their docstring with the requirement they prove (`"""sync R3: …"""`).
+- Requirement IDs are stable. Each test's KDoc starts with the requirement it proves (`/** sync R3: … */`); the Python
+  tests of `tools/` keep the docstring form (`"""code-map R3: …"""`).
 
 ## Repository skills (`.claude/skills/`)
 
 - `hermes-spec`: the workflow above, step by step: framing questions, template, self-review, bijectivity checklist.
-- `hermes-monte-carlo`: reproducible probabilistic forecasts in pure Python, and their statistical tests.
+- `hermes-monte-carlo`: reproducible probabilistic forecasts in Kotlin, and their statistical tests.
 - `commit`: English conventional commits, `type(scope): description [#ticket]`, atomic, with partial staging that
   doesn't need `git add -p`.
 
@@ -62,7 +65,7 @@ project imports and the specs that cite each one. The same source publishes `htt
 ```bash
 python3 -m unittest discover -s tools -p 'test_*.py'
 python3 tools/make_code_map.py --check
-pytest   # once the application code is here
+./gradlew check   # once the Gradle project exists
 ```
 
 CI runs the same commands on every PR (`docs/spec/continuous-integration.md`).

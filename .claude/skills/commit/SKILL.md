@@ -77,7 +77,7 @@ Domains:   sync, gitlab, redmine, priority, deps (dependency engine), queues,
            forecast, release, report, export (Excel, CSV, PDF), settings,
            auth, roles, home, launcher, db
 Cross:     spec (docs/spec), codemap, i18n, a11y, design, ci, build, deps,
-           packaging, readme, claude
+           packaging, readme, workflow
 ```
 
 A change usually ships code, its tests and its spec in `docs/spec/`, plus a README entry for a user-facing feature.
@@ -216,7 +216,7 @@ code that reads them).
 ## Pre-commit checklist
 
 - [ ] Before pushing: the checks of `CLAUDE.md` (`python3 -m unittest discover -s tools -p 'test_*.py'`,
-      `python3 tools/make_code_map.py --check`, `pytest` once the application code is here)
+      `python3 tools/make_code_map.py --check`, `./gradlew check` once the Gradle project exists)
 - [ ] All related files (or hunks) staged, nothing unrelated (`git status`, `git diff --staged`)
 - [ ] No secrets, credentials or private data
 - [ ] Message in English, follows the format, `[#n]` suffix when a ticket exists

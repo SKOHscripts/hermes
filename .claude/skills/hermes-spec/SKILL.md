@@ -52,13 +52,14 @@ Copy the template from `docs/spec/README.md`. Fill both parts, in this order.
   security and privacy (what data leaves the machine, who can see what), accessibility, i18n, compatibility,
   observability, retention.
 - **Success criteria**: every requirement has at least one, and each criterion names the test that will prove it, as
-  `tests/test_<domain>.py::test_<behaviour>`. Name the test even before it exists. That is the contract.
+  `<module>/src/<sourceSet>/kotlin/…/<Domain>Test.kt::<testName>`. Name the test even before it exists. That is
+  the contract.
 - **Out of scope**: what a reader could expect and will not get, and why.
 - Quote user-facing text in double quotes, exactly as it will appear.
 
 **Part 2, technical solution**: the real "how".
 
-- "Files covered" and "Traceability" cite the real paths in backticks (`app/sync.py`, `app/sync.py::run_sync`). The
+- "Files covered" and "Traceability" cite the real paths in backticks (`core/src/commonMain/kotlin/…/Sync.kt`, `Sync.kt::runSync`). The
   code map links modules to specs through these citations, and `--check` fails if one points at nothing.
 - Data model and migrations, interfaces (routes, CLI, configuration keys with type, default and bounds), algorithms,
   error handling, security.
@@ -87,8 +88,8 @@ production code. A small change to an existing spec can go ahead once you have s
 
 ## 4. Implement
 
-Implement the tests named in the success criteria first, then write the code that makes them pass. Each test
-docstring starts with the requirement it proves (`"""sync R3: …"""`), so code → spec is greppable. Keep the local
+Implement the tests named in the success criteria first, then write the code that makes them pass. Each test's
+KDoc starts with the requirement it proves (`/** sync R3: … */`), so code → spec is greppable. Keep the local
 "why" in code comments.
 
 ## 5. Trace in the spec (bijectivity)

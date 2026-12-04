@@ -31,7 +31,7 @@ Closes #
 ## Verification
 
 - [ ] `python3 -m unittest discover -s tools -p 'test_*.py'`
-- [ ] `pytest` (application code)
+- [ ] `./gradlew check` (application code)
 - [ ] Screens looked at in light and dark themes, and at phone width, for any visible change
 
 ## Commits
