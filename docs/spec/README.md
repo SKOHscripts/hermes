@@ -2,7 +2,8 @@
 
 HERMES is specified before it is coded, and every spec stays **bijective** with the code. Every behaviour of the code
 is described here, and nothing here describes code that does not exist. The workflow is in `CLAUDE.md`, and step by step
-in the `hermes-spec` skill (`.claude/skills/hermes-spec/SKILL.md`).
+in the `hermes-spec` skill (`.claude/skills/hermes-spec/SKILL.md`). The specs are published, with the decisions, the
+plan and the traceability matrix, at https://skohscripts.github.io/hermes/.
 
 ## Index
 
@@ -11,7 +12,8 @@ One spec per functional domain. Add a row when you add a spec, and update the st
 | Spec | Scope | Status |
 |------|-------|--------|
 | [`code-map.md`](code-map.md) | Code map: index for contributors and coding agents, public page, and the spec/code bijectivity check. | implemented |
-| [`continuous-integration.md`](continuous-integration.md) | GitHub Actions: checks on every PR and push, publication of the code map. | implemented |
+| [`continuous-integration.md`](continuous-integration.md) | GitHub Actions: checks on every PR and push, publication of the documentation site. | implemented |
+| [`docs-site.md`](docs-site.md) | Documentation site: specs, decisions, plan, inventory, traceability, code map and contributor guide, with navigation and search. | implemented |
 
 ## Template
 

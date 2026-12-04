@@ -2,13 +2,13 @@
 
 _Role: publish the whole documentation of HERMES on GitHub Pages (specifications, decisions, plan and inventory,
 contributor guide, traceability, code map) with a sidebar, tables of contents, full-text search, and links between the
-documents, the code and the code map, all generated from the repository by one generator. Files covered (planned):
+documents, the code and the code map, all generated from the repository by one generator. Files covered:
 `tools/make_site.py`, `tools/site/` (page template, stylesheet, script, fonts and their licence),
 `tools/requirements-site.txt`, `tools/make_code_map.py` (Kotlin sources, site links), `.github/workflows/pages.yml`,
 `.github/workflows/checks.yml`, `docs/decisions/`, `docs/plan/`, `docs/inventory/`. Tests: `tools/test_make_site.py`,
 `tools/test_make_code_map.py`._
 
-Status: specified on 2026-12-04, not implemented. Ticket: #31.
+Status: implemented on 2026-12-04. Ticket: #31.
 
 ## 1. Business need
 
@@ -38,8 +38,7 @@ The site is public and read-only. Nobody needs a permission.
 
 #### Publication
 
-- **R1.** On every push to `main` that touches `docs/`, `tools/`, `CLAUDE.md`, `.claude/skills/`, the source
-  directories or the Pages workflow, HERMES publishes the site at `https://skohscripts.github.io/hermes/`. The previous
+- **R1.** On every push to `main`, HERMES publishes the site at `https://skohscripts.github.io/hermes/`. The previous
   version stays online until the new one is deployed.
 - **R2.** On every pull request, the checks workflow builds the site without publishing it. Any build error (R16)
   turns the PR red.
@@ -84,8 +83,9 @@ The site is public and read-only. Nobody needs a permission.
   is sorted by date, newest first, and filtered as the user types.
 - **R10.** The "Traceability" page shows, for every feature ID of the inventory, the requirements that cite it, the
   tests that prove them (from the success criteria), whether each test exists, and the code files of the spec's
-  traceability table. Gaps are shown in their own column, in words and not by colour alone: "no requirement", "no
-  test", "test not found", "test does not cite its requirement".
+  traceability table. Below, the same columns list every requirement of every spec. Gaps are shown in their own
+  column, in words and not by colour alone: "no requirement", "no test", "test not found", "test does not cite its
+  requirement", and "not implemented yet" for a requirement of a spec that is not implemented.
 - **R11.** In every rendered document:
   - a relative Markdown link to another document (`[spec](code-map.md)`, `../decisions/0001-…md#context`) becomes a
     link to its site page;
@@ -102,17 +102,17 @@ The site is public and read-only. Nobody needs a permission.
 
 - **R12.** The search field searches the full text of every page (titles, headings, body, requirement and feature IDs,
   cited file names). Results appear as the user types, grouped by section, each with its page, its heading and a
-  snippet with the matching words highlighted. An exact ID or file name (`R3`, `GRD-01`, `Sync.kt`) is listed first.
+  snippet with the matching words highlighted. An exact ID or file name (`R3`, `GRD-01`, `make_code_map.py`) is listed first.
   The `/` key focuses the field; arrow keys move through the results; Enter opens one; Escape closes the list. A search
   with no result says "No result for "<query>"".
 - **R13.** The search works from the published files alone: no service, no request outside the site.
 
 #### Code map and Kotlin
 
-- **R14.** The code map reads Kotlin sources (`.kt`, `.kts`) under the source directories as well as Python: package,
-  public top-level declarations (`class`, `interface`, `object`, `fun`, `val`, `var`, `typealias`), and imports of
-  project packages. A spec citation of a `.kt` file, or of a `::name` it does not declare, is checked like a `.py`
-  citation (`code-map.md` R3).
+- **R14.** The code map reads Kotlin sources (`.kt`) under the source directories as well as Python: package,
+  top-level declarations that are not private (`class`, `interface`, `object`, `fun`, `val`, `var`, `typealias`), and
+  imports of project packages. A spec citation of a `.kt` or `.kts` file, or of a `::name` it does not declare, is
+  checked like a `.py` citation (`code-map.md` R3).
 
 #### Build
 
@@ -127,16 +127,25 @@ The site is public and read-only. Nobody needs a permission.
 
 ### Business rules and data
 
-- Sources of each section: `README.md` (home description), `docs/plan/*.md`, `docs/inventory/*.md`, `docs/spec/*.md`
-  (except `README.md`, which provides the order and the statuses), `docs/decisions/*.md`, `CLAUDE.md`,
+- Sources of each section: `README.md` (home description: the text before its first level-2 heading, without its HTML
+  header), `docs/plan/*.md` (the phases table of `docs/plan/README.md` is also shown on the home page),
+  `docs/inventory/*.md`, `docs/spec/*.md` (`README.md` gives the order of the specs and is the section's first page,
+  "Index and template"), `docs/decisions/*.md`, `CLAUDE.md`,
   `.claude/skills/{hermes-spec,commit,hermes-monte-carlo}/SKILL.md`.
-- Site URLs, one folder per page: `/`, `/plan/<name>/`, `/inventory/<domain>/`, `/spec/<name>/`, `/decisions/`
+- Site URLs, one folder per page: `/`, `/plan/` (`docs/plan/README.md`), `/plan/<name>/`, `/inventory/<domain>/`,
+  `/spec/` (`docs/spec/README.md`), `/spec/<name>/`, `/decisions/`
   (register), `/decisions/<NNNN-slug>/`, `/traceability/`, `/code/`, `/guide/` (`CLAUDE.md`), `/guide/<skill>/`.
 - Inventory files hold the tables of issues #9 to #24, with the same columns: ID, feature, reference source, usage.
   From this change on, the files are the source of truth, and the issues keep the discussion and link to the files.
 - A feature ID matches `[A-Z]{3}-[0-9]{2}`. The first three letters name the inventory file through its front line
   `Prefix: GRD`.
 - A requirement reference in another document is a spec file name without `.md`, a space, then `R` and a number.
+- A spec cites a feature in plain text. A feature ID in a code span is an example: it is not linked and does not count
+  in the traceability matrix.
+- A requirement's tests are the backticked `file::name` citations of its success criteria line, which starts with the
+  requirement IDs (`R1, R2:` or `R1 to R3:`). Its code is the citations of its row in the traceability table.
+- A test cites its requirement when its docstring (Python) or KDoc (Kotlin) starts with the spec name and the
+  requirement (`sync R3: …`, or `sync R3, R4: …`).
 - Inventory files cite the reference implementation in their "Reference source" column, a different repository:
   their code citations are shown as code, never linked or checked.
 - A code citation links to GitHub at the commit given by `--stamp` (`main` without it), so the links of a published
@@ -185,8 +194,8 @@ The site is public and read-only. Nobody needs a permission.
 - R11: `tools/test_make_site.py::SiteTest.test_links_documents_code_requirements_features_issues`.
 - R12, R13: `tools/test_make_site.py::SiteTest.test_search_index_content_and_size`; the search behaviour is checked in
   a browser on the published site at 360 px and on desktop, in light and dark themes (manual check, listed in the PR).
-- R14: `tools/test_make_code_map.py::CodeMapTest.test_reads_kotlin_declarations_and_imports`,
-  `tools/test_make_code_map.py::CodeMapTest.test_check_kotlin_citations`.
+- R14: `tools/test_make_code_map.py::KotlinTest.test_reads_kotlin_declarations_and_imports`,
+  `tools/test_make_code_map.py::KotlinTest.test_check_kotlin_citations`.
 - R15: `tools/test_make_site.py::SiteTest.test_output_is_deterministic`.
 - R16, R17: `tools/test_make_site.py::SiteTest.test_build_errors_with_file_and_line`,
   `tools/test_make_site.py::SiteTest.test_check_mode_writes_nothing`.
@@ -205,16 +214,24 @@ The site is public and read-only. Nobody needs a permission.
 
 ### Design
 
-- `tools/make_site.py` reads every source of § Business rules, renders Markdown with `markdown-it-py` (CommonMark,
-  tables, task lists, front matter and heading anchors from `mdit-py-plugins`), then rewrites links and references
-  (R11) in a pass over the token stream, so that code blocks are never touched.
-- It imports `tools/make_code_map.py` for the model (modules, declarations, spec links, check). There is one source for
-  citations, so the site, the code map and `--check` agree on what a citation is.
+- `tools/make_site.py` works in passes over `Doc` records, one per page, gathered in a `Site`:
+  1. `collect` reads every source of § Business rules in sidebar order, with the decision status lines (R5).
+  2. `parse` turns Markdown into tokens with `markdown-it-py` (CommonMark, tables, and the front matter and task list
+     plugins of `mdit-py-plugins`; raw HTML is escaped), drops the title (shown by the template) and sets the anchors
+     of headings, requirements, features and "Decisions and pitfalls" entries (R8).
+  3. `Renderer.render` rewrites the token stream (R11): `Renderer.relative` for links, `Renderer.citation` for code
+     spans, `Renderer.references` for requirement, feature and issue references in text. Code blocks are separate
+     tokens, so they are never touched. `search_entries` then builds the page's part of the search index.
+  4. `home`, `register` (with `pitfalls`), `traceability` (with `criteria`, `test_state`, `test_doc`) and `code_page`
+     build the generated pages; `page` puts each one in the template with `sidebar` and `toc`.
+- It imports `tools/make_code_map.py` for the model (modules, declarations, `names_in` for `::name`). There is one
+  source for citations, so the site, the code map and `--check` agree on what a citation is.
 - `tools/site/page.html` is the single page template. `tools/site/style.css` holds the charter tokens and the layout.
   `tools/site/site.js` loads `search-index.json` and runs the search, highlights the table of contents, opens the
   sidebar menu, filters the register and drives the code map graph. `tools/site/fonts/` holds IBM Plex Sans and
   Mono in WOFF2, with their licence (SIL OFL 1.1).
-- The code map page is rendered into the same template, which replaces its standalone header.
+- The code map page puts `make_code_map.svg` and `make_code_map.module_list` in the same template, with spec links to
+  site pages.
 - `pages.yml` installs `tools/requirements-site.txt`, runs `make_site.py --out "$RUNNER_TEMP/site" --stamp
   "$GITHUB_SHA"`, and deploys. `checks.yml` runs `make_site.py --check` in the `tools` job.
 
@@ -239,7 +256,25 @@ Local preview: `python3 tools/make_site.py --out _site && python3 -m http.server
 
 ### Traceability
 
-To be filled at implementation.
+| Req. | Code | Tests |
+|------|------|-------|
+| R1 | `.github/workflows/pages.yml` | the workflow run |
+| R2 | `.github/workflows/checks.yml` | the workflow run |
+| R3 | `tools/make_site.py::collect`, `tools/make_site.py::sidebar` | `tools/test_make_site.py::SiteTest.test_sections_order_and_home_counts` |
+| R4 | `tools/make_site.py::home` | `tools/test_make_site.py::SiteTest.test_sections_order_and_home_counts` |
+| R5 | `tools/make_site.py::collect`, `tools/make_site.py::badge` | `tools/test_make_site.py::SiteTest.test_decision_status_badge` |
+| R6 | `tools/make_site.py::page`, `tools/make_site.py::sidebar`, `tools/make_site.py::toc`, `tools/site/page.html`, `tools/site/site.js` | `tools/test_make_site.py::SiteTest.test_page_layout_sidebar_toc_footer` |
+| R7 | `tools/make_site.py::code_page`, `tools/make_code_map.py::module_list` | `tools/test_make_site.py::SiteTest.test_code_map_links_to_spec_pages` |
+| R8 | `tools/make_site.py::parse`, `tools/make_site.py::Renderer.render` | `tools/test_make_site.py::SiteTest.test_anchors_for_headings_requirements_and_features` |
+| R9 | `tools/make_site.py::register`, `tools/make_site.py::pitfalls` | `tools/test_make_site.py::SiteTest.test_decision_register_rows_and_order` |
+| R10 | `tools/make_site.py::traceability`, `tools/make_site.py::criteria`, `tools/make_site.py::test_state`, `tools/make_site.py::test_doc` | `tools/test_make_site.py::SiteTest.test_traceability_gaps` |
+| R11 | `tools/make_site.py::Renderer.inline`, `tools/make_site.py::Renderer.relative`, `tools/make_site.py::Renderer.citation`, `tools/make_site.py::Renderer.references` | `tools/test_make_site.py::SiteTest.test_links_documents_code_requirements_features_issues` |
+| R12, R13 | `tools/make_site.py::search_entries`, `tools/site/site.js` | `tools/test_make_site.py::SiteTest.test_search_index_content_and_size` |
+| R14 | `tools/make_code_map.py::read_kotlin_sources`, `tools/make_code_map.py::read_kotlin`, `tools/make_code_map.py::kotlin_names` | `tools/test_make_code_map.py::KotlinTest.test_reads_kotlin_declarations_and_imports`, `tools/test_make_code_map.py::KotlinTest.test_check_kotlin_citations` |
+| R15 | `tools/make_site.py::build` (sorted output, compact JSON) | `tools/test_make_site.py::SiteTest.test_output_is_deterministic` |
+| R16 | `tools/make_site.py::collect`, `tools/make_site.py::parse`, `tools/make_site.py::Renderer.relative`, `tools/make_site.py::Renderer.citation` | `tools/test_make_site.py::SiteTest.test_build_errors_with_file_and_line` |
+| R17 | `tools/make_site.py::main` | `tools/test_make_site.py::SiteTest.test_check_mode_writes_nothing` |
+| Third party | `tools/site/style.css` (fonts served by the site) | `tools/test_make_site.py::SiteTest.test_no_third_party_resource` |
 
 ### Decisions and pitfalls
 
@@ -256,20 +291,14 @@ To be filled at implementation.
   "Pi" subset for arrows and mathematical signs): about 170 kB, each file loaded only when a page uses it.
 - **Body text at 15 px, interface at 13 px** (2026-12-04). The charter's 13 px base is for a dense application. Long
   specs are read, not scanned, so the prose is larger; the sidebar, tables of contents and tables keep 13 px.
+- **The matrix also lists every requirement** (2026-12-04). Until the first domain spec cites the inventory, every
+  feature shows "no requirement"; the requirement table already shows the state of the tooling specs, and keeps doing
+  so for requirements that cover no inventory feature.
+- **Anchors computed by the generator, not by a plugin** (2026-12-04). Requirement, feature and decision anchors need
+  the same "taken" set as heading anchors to stay unique, and a GitHub-like slug keeps links copied from GitHub working.
 - **One page source for the code map** (2026-12-04). The site renders the graph and the module list from
   `make_code_map.py` in its own template; the standalone `--html` page is removed rather than kept in step.
 
 ### Open questions
 
 None.
-
-### Impacts on existing specs (to report at implementation)
-
-- `code-map.md`: R1 and R3 cover Kotlin (R14 here); the default source directories also include every Gradle module
-  (a top-level directory with a `build.gradle.kts`); R4's page becomes part of the site, with spec links to site pages,
-  and `--html` is removed; "Out of scope" loses the Kotlin item; "Standard library only" stays true for `--index` and
-  `--check`.
-- `continuous-integration.md`: the `tools` job also runs `make_site.py --check` (R2); the Pages workflow publishes the
-  whole site, not only the code map (R1), with its new path filter.
-- `README.md` (spec index): add this spec; the README's "Follow the work" links to the site.
-- `CLAUDE.md`: point to the site; add `docs/decisions/`, `docs/plan/`, `docs/inventory/` to "Where specs live".
