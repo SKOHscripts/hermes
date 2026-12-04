@@ -2,7 +2,7 @@
 
 One source, several outputs:
 
-    python3 tools/make_code_map.py --index [filter]       # compact Markdown for Claude Code (standard output)
+    python3 tools/make_code_map.py --index [filter]       # compact Markdown index (standard output)
     python3 tools/make_code_map.py --check                # spec/code bijectivity check (CI)
     python3 tools/make_code_map.py --html _site/code/index.html --stamp "$GITHUB_SHA"   # public page
     python3 tools/make_code_map.py --json map.json        # raw data
@@ -197,7 +197,7 @@ def check(root: pathlib.Path, modules: list[Module], specs: dict[str, dict]) -> 
     return errors, warnings
 
 
-# ---- Index for Claude Code -------------------------------------------------------------------------------------------
+# ---- Markdown index --------------------------------------------------------------------------------------------------
 
 def index(modules: list[Module], query: str | None = None) -> str:
     """Compact Markdown, one section per package; [query] filters on the dotted name or the path."""

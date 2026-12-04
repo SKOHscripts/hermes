@@ -12,8 +12,9 @@ Python with `ast`. Ticket: none.
 
 ### Problem and goal
 
-- **Claude Code** must locate a feature without reading dozens of files. It needs a short, always-correct summary: for
-  each module, what it declares, what it imports, and which spec describes it.
+- **Coding agents and contributors working in a clone**, whatever tool they use, must locate a feature without reading
+  dozens of files. They need a short, always-correct summary: for each module, what it declares, what it imports, and
+  which spec describes it.
 - **Contributors** want to see how the repository is organised at a glance, without cloning it, on a public page that
   stays up to date.
 - **Bijectivity** between specs and code must not rely on memory alone. A machine catches the direction it can: a spec
@@ -21,7 +22,7 @@ Python with `ast`. Ticket: none.
 
 ### Users and roles
 
-Claude Code and contributors read the index and the page. CI runs the check. Nobody needs a permission.
+Contributors and coding agents read the index and the page. CI runs the check. Nobody needs a permission.
 
 ### Requirements
 
@@ -140,7 +141,9 @@ Publication is described in `continuous-integration.md`.
 ### Decisions and pitfalls
 
 - **In-house generator rather than a plugin** (decided for Kairos on 2026-11-15, kept here). A page that updates itself
-  must be produced by CI, without Claude. The same script also gives Claude its index, so there is one source.
+  must be produced by CI, without any assistant. The same script also produces the local index, so there is one source.
+- **Tool-neutral** (2026-12-04). The index is plain Markdown on standard output and the page is plain HTML: neither
+  depends on a given coding assistant. `CLAUDE.md` points to the index as one of its readers, nothing more.
 - **`ast` rather than regular expressions** (2026-11-25). Kairos reads Kotlin with regular expressions because there is
   no parser in the standard library. Python ships one, so declarations and imports are exact: decorators, multi-line
   signatures and function-level imports are all handled.
