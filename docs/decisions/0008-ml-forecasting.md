@@ -54,7 +54,8 @@ suggested themes in WALL-E reminders (BOT-04).
 - **Minimum history** before machine learning is offered: measured on the reference base by backtest; 300 closed
   items with their transitions is the starting assumption.
 - **Shared code with Kairos** (estimators, calibration, Monte Carlo, design tokens): analysed and decided before
-  implementation ([0007](0007-kairos-integration.md), point 5).
+  implementation ([0007](0007-kairos-integration.md), point 5). What is shared goes to the [wip] common repository
+  ([0009](0009-wip-suite.md)).
 
 ## Link with Kairos
 

@@ -20,6 +20,8 @@ can be used in Kairos directly. Each tool must keep working on its own.
    features. The integration is an optional connector on each side, off by default.
 2. **A versioned contract, not shared internals.** The tools exchange documented, versioned formats. Neither reads the
    other's database. This is the lesson of the former read-only access to the HERMES database, which is gone.
+   Shared library code lives in the [wip] common repository ([0009](0009-wip-suite.md)), which does not change this
+   principle.
 3. **Each tool stays the owner of its data.** The trackers, through HERMES, own the state of a work item. Kairos owns
    the person's day: schedule, sessions, notes, time spent. Nothing crosses without a preview and a confirmation, like
    the Kairos exchanges.
