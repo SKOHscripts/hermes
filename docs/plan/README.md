@@ -1,0 +1,142 @@
+# Plan: a configurable steering application in Kotlin Multiplatform
+
+Issue: #1.
+
+## Vision
+
+HERMES becomes a **complete, configurable steering application for IT products**. A neutral core talks to issue
+trackers through connectors. The current tool becomes **its first configuration**. The current tool is the Python
+application in `hermes/` of the private dotfiles repository, called the *reference implementation* below.
+
+The rewrite targets Kotlin Multiplatform ([decision 0001](../decisions/0001-kotlin-multiplatform-rewrite.md)):
+
+- **Desktop JVM** for the application;
+- **Kotlin/Native** for the CI robot (WALL-E).
+
+In an advanced version, HERMES and Kairos work together: from HERMES, a member's work can be used in Kairos directly.
+Each tool stays usable without the other ([decision 0007](../decisions/0007-kairos-integration.md)).
+
+We start from clean foundations: no code is copied as is. Each feature is inventoried, then specified, then rewritten.
+
+## Goals
+
+- **Usage parity.** Every feature and every usage of the reference implementation works the same way at the end. The
+  exact definition of "the same" is the set of [usage scenarios](scenarios.md) plus the parity fixtures (#25).
+- **Genericity.** Nothing in the core assumes a given tracker, label scheme or workflow. Instance-specific behaviour
+  becomes configuration. A second real tracker proves it (Phase 7).
+- **Traceability.** Every feature has an ID (Phase 1). Every spec requirement cites the features it covers (Phase 3).
+  Every test cites its requirement. CI enforces the bijection.
+
+## Non-goals
+
+- Changing behaviour during the rewrite. An improvement is a separate issue, specified on its own, after parity on its
+  domain.
+- Any coupling with Kairos before Phase 8. Kairos is a separate application and no longer reads the HERMES database.
+  Phase 8 connects the two through a versioned contract, never through a shared database, and each tool keeps working
+  alone.
+- Committing instance data. The repository is public, so every fixture and example uses invented data
+  ([decision 0006](../decisions/0006-instance-configuration.md)).
+
+## Principles
+
+1. **Spec first**, as the `hermes-spec` skill describes. Specs are written domain by domain: a domain is inventoried,
+   specified, then built before the next one is fully specified.
+2. **Parity is measured, not claimed.** Golden fixtures come from the reference implementation. A domain ships when its
+   conformance tests pass and a shadow run against real data shows zero difference in planned writes.
+3. **Nothing generic before a real profile uses it.** Configuration is extracted from what the reference profile
+   needs, not imagined in advance.
+4. **The reference implementation stays the source of truth** until cutover. It keeps running and is fixed in place if
+   needed.
+
+## Phases
+
+Each phase is a GitHub milestone. The status column is updated when a phase starts or ends.
+
+| Phase | Deliverable | Exit criterion | Status |
+|---|---|---|---|
+| 0. Framing | Decisions, glossary, scenarios | Decisions recorded, especially the UI architecture | in progress |
+| 1. Inventory | One inventory per domain, feature IDs | Every feature confirmed with its usage frequency | in progress |
+| 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | not started |
+| 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | in progress |
+| 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | not started |
+| 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | not started |
+| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | not started |
+| 7. Second provider | A second real tracker and its profile | Works without changing the core | not started |
+| 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | not started |
+
+### Phase 0: Framing
+
+- [Rewrite in Kotlin Multiplatform](../decisions/0001-kotlin-multiplatform-rewrite.md) (accepted)
+- [UI architecture](../decisions/0002-ui-architecture.md) (accepted)
+- [Technical stack and module layout](../decisions/0003-technical-stack.md) (waiting for the owner's inputs)
+- [Domain glossary](../decisions/0004-domain-glossary.md)
+- [Provider capabilities](../decisions/0005-provider-capabilities.md)
+- [Instance configuration outside the repository](../decisions/0006-instance-configuration.md)
+- [Usage scenarios that define parity](scenarios.md)
+
+### Phase 1: Inventory
+
+One file per domain in `docs/inventory/`, each with stable feature IDs: [guards](../inventory/guards.md),
+[providers](../inventory/providers.md), [request links](../inventory/links.md),
+[dependencies](../inventory/dependencies.md), [backlog](../inventory/backlog.md),
+[categorisation](../inventory/categorisation.md), [CI robot](../inventory/ci-robot.md),
+[work queues](../inventory/work-queues.md), [themes](../inventory/themes.md), [forecasting](../inventory/forecast.md),
+[weekly report](../inventory/weekly-report.md), [release notes](../inventory/release-notes.md),
+[collaborative priorities](../inventory/collaborative-priorities.md),
+[exports and sharing](../inventory/exports-and-sharing.md), [settings and roles](../inventory/settings.md),
+[desktop](../inventory/desktop.md).
+
+### Phase 2: Parity oracle
+
+- Export golden fixtures from the reference implementation (#25).
+
+### Phase 3: Specifications
+
+- The documentation site (#31), first development: specs, decisions, plan and traceability on one site.
+- The traceability check, inventory ↔ spec ↔ test, in CI (#26).
+- One spec per domain, in this order: guards, neutral model and connectors, dependencies, work queues, CI robot and
+  triage, links and sync, forecasting, reports and exports, release notes, collaborative priorities,
+  settings/roles/sharing, desktop. Each spec is written when its inventory is done.
+
+### Phase 4: Walking skeleton
+
+- Gradle KMP project, CI and packaging (#27).
+
+### Phase 5: Vertical slices
+
+Each slice gets its own issue when it starts, and follows the same loop: spec approved, then conformance tests green,
+then shadow run with zero difference, then done.
+
+- Guards, GitLab connector, storage.
+- Dependency engine and native WALL-E. This is the first real replacement: the generated Python script disappears.
+- Work queues ("To do", planner, copies).
+- Backlog steering (inventory, edit, bulk, milestones, labels).
+- Redmine connector, links and sync.
+- Categorisation and author reminders.
+- Forecasting, roadmap, weekly report.
+- Release notes and exports.
+- Settings, secrets, roles, sharing, history.
+- Desktop packaging.
+- An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1.
+
+### Phase 6: Cutover
+
+- Import the reference data and retire the Python version (#28).
+
+### Phase 7: Second provider
+
+- Choose the tracker (Jira or GitHub Issues), write its profile, and list what had to change in the core. The target
+  is nothing.
+
+### Phase 8: Kairos integration and ML forecasting
+
+- [HERMES and Kairos working together](../decisions/0007-kairos-integration.md).
+- [Machine-learning forecasts](../decisions/0008-ml-forecasting.md).
+
+## Risks
+
+- **Premature genericity.** This is the main risk. It is countered by principle 3.
+- **PDF rendering will not match pixel for pixel.** Parity is defined on content (sections, order, values, embedded
+  images), not on layout.
+- **Scope.** About 18,600 lines of application code and 11,300 lines of tests are being rewritten. Working domain by
+  domain keeps something usable at each step.
