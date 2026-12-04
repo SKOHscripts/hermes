@@ -12,6 +12,9 @@ HERMES will help teams steer their IT products. It keeps the backlog in sync acr
 prioritisation between stakeholders, resolves dependencies between tickets, and forecasts delivery dates
 probabilistically.
 
+HERMES is part of [[wip]](https://github.com/SKOHscripts/wip), a suite with
+[Kairos](https://github.com/SKOHscripts/Kairos), which plans each person's day. Each tool works on its own.
+
 ## Follow the work
 
 - [Documentation site](https://skohscripts.github.io/hermes/): the plan, the decisions, the feature inventory, the
