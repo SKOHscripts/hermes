@@ -13,6 +13,10 @@ deliberate break with the French of the dotfiles version. Translate what you tak
 **Public repository**: never commit customer, employer or instance-specific data. That means no server names,
 internal URLs, ticket contents, tokens or real exports. Examples use invented data.
 
+**Part of the [wip] suite** with Kairos ([decision 0009](docs/decisions/0009-wip-suite.md)). The suite plan, the
+labels shared by the three repositories and the common tooling live in
+[SKOHscripts/wip](https://github.com/SKOHscripts/wip).
+
 ## The four steps
 
 Every contribution follows these steps, in this order (skill `hermes-spec`):
@@ -81,7 +85,23 @@ Preview the site: `python3 tools/make_site.py --out _site && python3 -m http.ser
 
 CI runs the same commands on every PR (`docs/spec/continuous-integration.md`).
 
+## Planning and questions
+
+- **Every action is an issue.** A choice to make is an issue labelled `decision`; work or a choice postponed on purpose
+  also carries `deferred`, so nothing is left implicit. Milestones are the phases of `docs/plan/README.md`. Work of the
+  suite plan also carries its `suite: N` label and is a sub-issue of the step epic in SKOHscripts/wip
+  (`docs/plan/README.md` there). The common label families come from SKOHscripts/wip `.github/labels.json`; the
+  `domain: …` and `inventory` labels are local.
+- **Questions to the owner** go to the owner's private register,
+  <https://github.com/SKOHscripts/dotfiles/issues/76>. Read it before asking: the answer may be there. Add a question
+  that the conversation does not answer; once answered, record the answer where it belongs (decision, issue, spec)
+  and mark the row as applied. A session that cannot reach the register asks the owner directly.
+
 ## Pull requests and commits
+
+**Every change reaches `main` through a pull request**, never a direct push: a rule shared with Kairos (only
+SKOHscripts/wip takes direct pushes). Open the pull request as a draft, close its issue with `Closes #<n>`, and merge
+once the checks are green.
 
 Titles, descriptions and review answers are in English, and fill every section of `.github/pull_request_template.md`.
 Commits follow the `commit` skill.
