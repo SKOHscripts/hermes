@@ -1,12 +1,11 @@
-# GitHub Pages of HERMES (docs/spec/continuous-integration.md § Pages): the code map at /code/ (docs/spec/code-map.md).
-# Prerequisite, once: Settings → Pages → Source: "GitHub Actions".
+# GitHub Pages of HERMES: the documentation site (docs/spec/docs-site.md, docs/spec/continuous-integration.md § Pages),
+# with the code map at /code/. Prerequisite, once: Settings → Pages → Source: "GitHub Actions".
 name: Pages
 
 on:
   push:
     branches: [main]
-    # The map depends on the code, the specs, the generator and the logo.
-    paths: ["app/**", "tools/**", "docs/spec/**", "assets/logo.svg", ".github/workflows/pages.yml"]
+    # No path filter: the site covers docs, guide, specs and code, and shows the commit it comes from.
   workflow_dispatch:
 
 permissions:
@@ -26,13 +25,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Code map
-        run: |
-          out="$RUNNER_TEMP/site"
-          python3 tools/make_code_map.py --html "$out/code/index.html" --stamp "$GITHUB_SHA"
-          cp assets/logo.svg "$out/logo.svg"
-          # No home page yet: the root sends to the code map.
-          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=code/"><title>HERMES</title><a href="code/">HERMES code map</a>\n' > "$out/index.html"
+      - run: pip install --require-hashes -r tools/requirements-site.txt
+      - name: Documentation site
+        run: python3 tools/make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/site

@@ -1,10 +1,12 @@
 # Continuous integration
 
-_Role: run the checks that keep HERMES releasable and its specs bijective, and publish the code map. Files covered:
+_Role: run the checks that keep HERMES releasable and its specs bijective, and publish the documentation site. Files
+covered:
 `.github/workflows/checks.yml`, `.github/workflows/pages.yml`, `.github/pull_request_template.md`. Tests: the
 workflow runs themselves._
 
-Status: implemented on 2026-11-25; application job switched from `pytest` to Gradle on 2026-12-04 (#2). Ported from
+Status: implemented on 2026-11-25; application job switched from `pytest` to Gradle on 2026-12-04 (#2); Pages
+publishes the documentation site since 2026-12-04 (#31). Ported from
 the Kairos workflows ("Kairos checks", "Pages") and from the HERMES CI in dotfiles. Ticket: none.
 
 ## 1. Business need
@@ -17,19 +19,21 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 ### Requirements
 
 - **R1.** On every PR and every push to `main`, with no path filter, the "HERMES checks" workflow runs the unit tests
-  of `tools/` and the code map check (`code-map.md` R3). A failure turns the PR red.
+  of `tools/`, the code map check (`code-map.md` R3) and the build check of the documentation site (`docs-site.md`
+  R2). A failure turns the PR red.
 - **R2.** In the same workflow, the application's checks (`./gradlew check`, every target's tests included) run when
-  `settings.gradle.kts` exists at the repository root. Before the Gradle project exists, the job succeeds without
+  the Gradle settings file (settings.gradle.kts) exists at the repository root. Before the Gradle project exists, the job succeeds without
   doing anything.
 - **R3.** A new commit on a PR cancels the PR's previous run. Runs on `main` and manual runs are never cancelled.
-- **R4.** On a push to `main` that touches `app/`, `tools/`, `docs/spec/`, the logo or the workflow, the "Pages"
-  workflow publishes the code map at `/code/`. The site root redirects to it.
+- **R4.** On every push to `main`, the "Pages" workflow publishes the documentation site (`docs-site.md` R1) at
+  `https://skohscripts.github.io/hermes/`, with the code map at `/code/`.
 - **R5.** The PR template asks for the spec, bijectivity, code and commit checks of `CLAUDE.md`, in English.
 
 ### Success criteria
 
 - R1 to R3: "HERMES checks" is green on the first commit of `main`, and its two jobs run in parallel.
-- R4: `https://skohscripts.github.io/hermes/code/` shows the map of the latest commit of `main`.
+- R4: `https://skohscripts.github.io/hermes/` shows the site of the latest commit of `main`, and its footer names that
+  commit.
 
 ### Out of scope / deferred
 
@@ -41,12 +45,12 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 
 ### Design
 
-- `checks.yml`, job `tools`: Python 3.11 (the minimum HERMES supports),
-  `python3 -m unittest discover -s tools -p 'test_*.py'`, then `python3 tools/make_code_map.py --check`.
+- `checks.yml`, job `tools`: Python 3.11 (the minimum HERMES supports), `pip install --require-hashes -r
+  tools/requirements-site.txt`, `python3 -m unittest discover -s tools -p 'test_*.py'`, then
+  `python3 tools/make_code_map.py --check` and `python3 tools/make_site.py --check`.
 - `checks.yml`, job `app`: every step carries `if: hashFiles('settings.gradle.kts') != ''`. Java 21 (Temurin) and the
   Gradle cache (`gradle/actions/setup-gradle`), then `./gradlew --no-daemon check`.
-- `pages.yml`: `make_code_map.py --html "$RUNNER_TEMP/site/code/index.html" --stamp "$GITHUB_SHA"`, copy of
-  `assets/logo.svg` to the site root (the page loads `../logo.svg`), a redirecting `index.html`, then
+- `pages.yml`: the same pinned installation, `make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, then
   `actions/upload-pages-artifact` and `actions/deploy-pages`.
 
 ### Decisions and pitfalls
@@ -62,3 +66,9 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - **Checks without a path filter** (as in Kairos): they take seconds, and a filter is the usual way a check gets
   skipped by mistake.
 - **Pages from GitHub Actions**, not from a `gh-pages` branch. Generated files never enter the history.
+- **Pages without a path filter** (2026-12-04, #31). The site covers the docs, the guide, the specs and the code, whose
+  Gradle module folders are not named yet; a filter would be the usual way a page goes stale. A publication takes
+  under a minute.
+- **The `tools` job installs the site's pinned dependencies** (2026-12-04, #31): `tools/test_make_site.py` needs
+  `markdown-it-py`. `--require-hashes` makes a tampered package fail the job. The code map itself stays standard library
+  only.

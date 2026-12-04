@@ -1,6 +1,7 @@
 # HERMES checks (docs/spec/continuous-integration.md): on every PR and every push to main, with no path filter, so nothing
 # escapes them. Two parallel jobs:
-# - tools: unit tests of tools/ and the spec/code bijectivity check of the code map (docs/spec/code-map.md);
+# - tools: unit tests of tools/, the spec/code bijectivity check of the code map (docs/spec/code-map.md) and the build
+#   check of the documentation site (docs/spec/docs-site.md);
 # - app: the application's Gradle checks, skipped while settings.gradle.kts is absent (Kotlin Multiplatform, issue #2).
 name: HERMES checks
 
@@ -26,9 +27,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      # Pinned with hashes: the site generator and its tests need markdown-it-py; the code map needs nothing.
+      - run: pip install --require-hashes -r tools/requirements-site.txt
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
       # Fails when an implemented spec cites code that does not exist; lists modules without spec as warnings.
       - run: python3 tools/make_code_map.py --check
+      # Fails on a broken link or anchor, an unknown requirement or feature, or a malformed decision file.
+      - run: python3 tools/make_site.py --check
 
   app:
     runs-on: ubuntu-latest
