@@ -216,7 +216,8 @@ code that reads them).
 ## Pre-commit checklist
 
 - [ ] Before pushing: the checks of `CLAUDE.md` (`python3 -m unittest discover -s tools -p 'test_*.py'`,
-      `python3 tools/make_code_map.py --check`, `./gradlew check` once the Gradle project exists)
+      `python3 tools/make_code_map.py --check`, `python3 tools/make_site.py --check`, `./gradlew check` once the
+      Gradle project exists)
 - [ ] All related files (or hunks) staged, nothing unrelated (`git status`, `git diff --staged`)
 - [ ] No secrets, credentials or private data
 - [ ] Message in English, follows the format, `[#n]` suffix when a ticket exists

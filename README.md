@@ -14,9 +14,11 @@ probabilistically.
 
 ## Follow the work
 
+- [Documentation site](https://skohscripts.github.io/hermes/): the plan, the decisions, the feature inventory, the
+  specifications, the traceability matrix and the code map, with search, regenerated on every change.
 - [Specifications](docs/spec/README.md): every behaviour is specified before it is coded, and specs stay in step with
   the code.
-- [Code map](https://skohscripts.github.io/hermes/code/): how the code is organised, regenerated on every change.
+- [Code map](https://skohscripts.github.io/hermes/code/): how the code is organised.
 
 ## License
 

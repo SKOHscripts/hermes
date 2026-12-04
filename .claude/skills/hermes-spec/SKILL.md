@@ -18,8 +18,9 @@ Never re-decide what is already decided.
 1. Read `docs/spec/README.md` and find the domains involved.
 2. Locate the code: run `python3 tools/make_code_map.py --index <filter>`. The filter is a piece of a module name or
    path. Then `grep -rn "<keyword>" docs/spec/ app/`: code comments carry the local "why".
-3. Read the "Decisions and pitfalls" and "Out of scope" sections of each domain involved. If the request contradicts
-   a recorded decision, **say so** and offer to reopen it explicitly. Never work around it silently.
+3. Read the "Decisions and pitfalls" and "Out of scope" sections of each domain involved, and the decision files of
+   `docs/decisions/` (all listed in the register of the documentation site). If the request contradicts a recorded
+   decision, **say so** and offer to reopen it explicitly. Never work around it silently.
 
 ## 1. Frame the need with the user
 
@@ -44,6 +45,8 @@ Copy the template from `docs/spec/README.md`. Fill both parts, in this order.
 - **Requirements** are numbered `R1`, `R2`… One observable behaviour each, written as "When <trigger>, HERMES
   <response>". IDs are never renumbered or reused. A dropped requirement stays, marked "(withdrawn on YYYY-MM-DD:
   reason)".
+- A requirement that covers features of the inventory cites their IDs in plain text, not in a code span
+  ("… (GRD-03, GRD-05)"): the traceability matrix of the site follows them.
 - Cover the **unhappy paths** for each requirement: empty input, huge input, duplicates, concurrent edits, an external
   service that is down or slow, an unauthorised user, malformed data, partial failure. Each one gets a defined
   behaviour that the user can see.
@@ -101,6 +104,8 @@ Checklist before pushing:
       name, function, default value and bound against the code.
 - [ ] `python3 tools/make_code_map.py --check` reports no error. Check the warnings of the modules you touched: a
       module without a spec is a gap.
+- [ ] `python3 tools/make_site.py --check` reports no error (links, requirement and feature references, decision
+      files), and the traceability matrix of the site shows no new gap for the requirements you touched.
 - [ ] The status is up to date ("not implemented" becomes "implemented in vX.Y.Z" or "implemented on YYYY-MM-DD"),
       and the open questions are empty.
 - [ ] The "Impacts on existing specs" have been reported into those specs and then removed from the list.

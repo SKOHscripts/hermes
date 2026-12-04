@@ -25,6 +25,7 @@ Closes #
 - [ ] Spec written or updated **before** the code (`docs/spec/`, two parts: business need, technical solution)
 - [ ] Every requirement has a success criterion that names its test, and the test exists
 - [ ] Spec and code are bijective: every behaviour is described, nothing describes missing code (`python3 tools/make_code_map.py --check`); index `docs/spec/README.md` updated
+- [ ] Documentation site builds without error (`python3 tools/make_site.py --check`)
 - [ ] Small decisions traced in "Decisions and pitfalls", and the local "why" in code comments
 - [ ] User-facing feature only: `README.md` updated; bug fix, refactor or internal decision: traced in the spec only
 

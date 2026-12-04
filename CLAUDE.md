@@ -4,7 +4,8 @@ HERMES is an open-source steering tool for IT products, under development. It is
 Multiplatform** (issue #2): the application on Desktop JVM, the CI robot WALL-E on Kotlin/Native. Until cutover, the
 working application is the *reference implementation*, in the `hermes/` directory of the SKOHscripts/dotfiles
 repository (Python, FastAPI, SQLAlchemy, Jinja). Its behaviour is inventoried, specified, then rewritten here, domain by
-domain; its code is never copied. The plan is in issue #1. The tooling in `tools/` stays in Python (standard library).
+domain; its code is never copied. The plan is in `docs/plan/README.md` (issue #1). The tooling in `tools/` stays in
+Python (standard library, plus the pinned dependencies of the documentation site).
 
 **Everything is in English**: code, comments, docstrings, logs, specs, README, commits, PRs, issues. This is a
 deliberate break with the French of the dotfiles version. Translate what you take from the reference implementation.
@@ -29,6 +30,13 @@ Every contribution follows these steps, in this order (skill `hermes-spec`):
 ## Where specs live
 
 - `docs/spec/`: **one spec per functional domain**, with the index and the template in `docs/spec/README.md`.
+- `docs/decisions/`: one file per project decision, `NNNN-<slug>.md`, whose first line under the title is
+  `Status: <proposed | accepted | rejected | superseded by NNNN> on YYYY-MM-DD. Issue: #<n>.` Smaller decisions stay in
+  the "Decisions and pitfalls" of their spec.
+- `docs/plan/`: vision, phases and usage scenarios. `docs/inventory/`: one file per domain, with the stable feature IDs
+  (`GRD-01`) that requirements cite in plain text.
+- Everything above is published at https://skohscripts.github.io/hermes/ (`docs/spec/docs-site.md`), with search, the
+  decision register, the traceability matrix and the code map.
 - Each spec has two parts, in this order. **Part 1, business need**: problem, users, numbered requirements `R1…`,
   rules, errors, non-functional requirements, success criteria naming their tests, out of scope. **Part 2, technical
   solution**: real files and functions, interfaces, traceability table, decisions and pitfalls.
@@ -39,9 +47,8 @@ Every contribution follows these steps, in this order (skill `hermes-spec`):
 
 Before browsing the code to locate a feature, run `python3 tools/make_code_map.py --index <filter>`. The filter is a
 piece of a module name or path, for example `sync` or `clients/`. The output lists modules, public declarations,
-project imports and the specs that cite each one. It reads Python sources only for now; Kotlin sources join it with
-the documentation site. The same source publishes `https://skohscripts.github.io/hermes/code/`
-(`docs/spec/code-map.md`). A module marked "no spec" is a bijectivity gap.
+project imports and the specs that cite each one, for Python and Kotlin sources. The same source feeds the code map
+page of the documentation site (`docs/spec/code-map.md`). A module marked "no spec" is a bijectivity gap.
 
 ## Traceability rules
 
@@ -63,10 +70,14 @@ the documentation site. The same source publishes `https://skohscripts.github.io
 ## Checks before pushing
 
 ```bash
+pip install --require-hashes -r tools/requirements-site.txt   # once, in a virtual environment
 python3 -m unittest discover -s tools -p 'test_*.py'
 python3 tools/make_code_map.py --check
+python3 tools/make_site.py --check   # broken links, unknown requirements or features, bad decision files
 ./gradlew check   # once the Gradle project exists
 ```
+
+Preview the site: `python3 tools/make_site.py --out _site && python3 -m http.server -d _site`.
 
 CI runs the same commands on every PR (`docs/spec/continuous-integration.md`).
 
