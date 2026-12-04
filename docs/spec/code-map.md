@@ -48,7 +48,7 @@ Contributors and coding agents read the index and the page. CI runs the check. N
 ### Business rules and data
 
 - Source directories: `app` and `tools` by default (`--src`), relative to `--root` (the repository by default). Missing
-  directories are skipped, so the map works before the application code is migrated.
+  directories are skipped, so the map works before the application code is written.
 - Production module: any `.py` file in a source directory. Excluded: files named conftest.py, test_*.py or *_test.py, anything
   under a `tests` directory, and the directories `.git`, `.venv`, `venv`, `__pycache__`, `node_modules`, `build`,
   `dist`, `_site`.
@@ -90,12 +90,13 @@ Contributors and coding agents read the index and the page. CI runs the check. N
 
 ### Out of scope / deferred
 
+- Kotlin sources and `.kt` citations. The application is rewritten in Kotlin (#2); the map reads only Python today.
+  Kotlin support comes with the documentation site, which extends the generator.
 - A call graph between functions: unstable from one commit to the next and hard to read. Modules are enough.
 - Jinja templates, static assets and scripts outside the source directories.
 - An index file committed to the repository. It would go stale between commits; generating it on demand is always
   correct.
-- Failing on modules without a spec. Deferred until the code migrated from dotfiles is fully specified (see
-  § Decisions).
+- Failing on modules without a spec. Deferred: reconsidered with the documentation site (see § Decisions).
 
 ## 2. Technical solution
 
@@ -153,7 +154,9 @@ Publication is described in `continuous-integration.md`.
   `app.clients` and `app.clients.redmine` as dependencies.
 - **"No spec" is a warning, not an error** (2026-11-25). The code migrated from dotfiles had 30 modules out of 44 cited
   by no spec. Failing on them would block the migration. Switch them to errors once the migrated code is fully
-  specified (the `shortcut:` comment in `main`).
+  specified (the `shortcut:` comment in `main`). Written when the Python code was to be migrated; with the Kotlin
+  rewrite (#2), every module is specified before it is written, so the switch is reconsidered with the documentation
+  site.
 - **Only `.py` citations are checked**. Workflow, template and configuration files are cited too, but stay unchecked
   until a spec cites one by mistake.
 - **The page embeds only the links between modules as JSON**. Files, declarations and specs are already in the HTML.
