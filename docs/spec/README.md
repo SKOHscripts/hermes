@@ -14,7 +14,7 @@ One spec per functional domain. Add a row when you add a spec, and update the st
 | [`code-map.md`](code-map.md) | Code map: index for contributors and coding agents, public page, and the spec/code bijectivity check. | implemented |
 | [`continuous-integration.md`](continuous-integration.md) | GitHub Actions: checks on every PR and push, publication of the documentation site. | implemented |
 | [`docs-site.md`](docs-site.md) | Documentation site: specs, decisions, plan, inventory, traceability, code map and contributor guide, with navigation and search. | implemented |
-| [`user-pages.md`](user-pages.md) | User pages of the documentation site: what HERMES does, its story, its roadmap and how to use it; the README points to them. | specified on 2026-12-06, not implemented |
+| [`user-pages.md`](user-pages.md) | User pages of the documentation site: what HERMES does, its story, its roadmap and how to use it; the README points to them. | implemented |
 
 ## Template
 

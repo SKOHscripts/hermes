@@ -4,7 +4,7 @@ _Role: the pages of the HERMES site written for users rather than contributors: 
 roadmap and how to use it. Files covered: `docs/about/*.md`, `tools/make_site.py` (the "About" section), `README.md`.
 Tests: `tools/test_make_site.py`._
 
-Status: specified on 2026-12-06, not implemented. Ticket: #40. Decision: [wip decision
+Status: implemented on 2026-12-06. Ticket: #40. Decision: [wip decision
 0002](https://github.com/SKOHscripts/wip/blob/main/docs/decisions/0002-sites-first.md), users read the sites.
 
 ## 1. Business need
@@ -44,11 +44,13 @@ section to the site, in English, content first: its look follows the current sit
 - Sources: `docs/about/index.md`, `story.md`, `roadmap.md`, `use.md`. The section order is fixed in that order.
 - The pages describe the reference implementation only in public terms: what it does, never where it runs or for whom
   (`CLAUDE.md`, public repository).
-- A phase's status on the roadmap page comes from the phases table of `docs/plan/README.md`, as on the home page.
+- A phase's status on the roadmap page comes from the phases table of `docs/plan/README.md`, as on the home page: the
+  line `<!-- phases -->` of `docs/about/roadmap.md` is replaced by that table when the site is built.
 
 ### Errors and edge cases
 
-- A missing `docs/about/` file fails the build with its path.
+- A missing `docs/about/` file fails the build with its path (`docs/about/story.md:1: missing: the About section needs
+  it (user-pages.md R1)`).
 
 ### Non-functional requirements
 
@@ -56,9 +58,9 @@ section to the site, in English, content first: its look follows the current sit
 
 ### Success criteria
 
-- R1, R2: the built site has the four pages in the sidebar after "Overview", and the home page links to them (`tools/test_make_site.py::test_about_section`).
-- R3: the README links to the four pages (`tools/test_make_site.py::test_readme_points_to_about`).
-- R4: a broken link in an "About" page fails the build (`tools/test_make_site.py::test_about_broken_link`).
+- R1, R2: the built site has the four pages in the sidebar after "Overview", the roadmap shows the phases table, and the home page links to them under its description (`tools/test_make_site.py::SiteTest.test_about_section`).
+- R3: the README links to the four pages (`tools/test_make_site.py::SiteTest.test_readme_points_to_about`).
+- R4: a broken link in an "About" page, or a missing page, fails the build (`tools/test_make_site.py::SiteTest.test_about_broken_link`).
 
 ### Out of scope / deferred
 
@@ -69,12 +71,20 @@ section to the site, in English, content first: its look follows the current sit
 
 ### Design
 
-`tools/make_site.py` gains the "About" section: it reads `docs/about/*.md` in the order of R1 and renders them like the
-plan pages, under `/about/`. The home page template adds the four links.
+`tools/make_site.py` has the "About" section in `SECTIONS`, after "Overview". `collect` reads the four files named
+in `ABOUT` (source, URL, sidebar label), in the order of R1, as documents of kind `about`, and replaces
+`PHASES_MARKER` in the roadmap with `phases_table(plan)`, the function the home page also uses. They are rendered like
+the plan pages: links, anchors, search. `home` adds the line "About HERMES:" with the four links right after the
+README's description, before the phases.
 
 ### Traceability
 
-To be filled when implemented.
+| Req. | Code | Tests |
+|------|------|-------|
+| R1 | `tools/make_site.py::collect`, `tools/make_site.py::phases_table`, `docs/about/index.md`, `docs/about/story.md`, `docs/about/roadmap.md`, `docs/about/use.md` | `tools/test_make_site.py::SiteTest.test_about_section` |
+| R2 | `tools/make_site.py::home` | `tools/test_make_site.py::SiteTest.test_about_section` |
+| R3 | `README.md` | `tools/test_make_site.py::SiteTest.test_readme_points_to_about` |
+| R4 | `tools/make_site.py::collect` | `tools/test_make_site.py::SiteTest.test_about_broken_link` |
 
 ### Decisions and pitfalls
 
@@ -82,12 +92,16 @@ To be filled when implemented.
   publication. Rejected: a separate landing site, which would duplicate them.
 - **Features by domain, from the inventory** (2026-12-06): the inventory already lists every feature with an ID; the
   "What HERMES does" page summarises each domain and links to it rather than copying the tables.
+- **A marker for the phases** (2026-12-06): the roadmap's status comes from the plan's table, never written twice.
+  Rejected: a status written by hand on the roadmap page, which drifts from the plan.
+- **Pitfall**: the phases table replaces one line of the roadmap source, so an error reported after the marker names a
+  line number of the expanded text. Keep the marker near the end of the page.
 
 ### Open questions
 
 None.
 
-### Impacts on existing specs
+### Impacts on existing specs (applied)
 
 - `docs-site.md`: R3 adds the "About" section after "Overview"; R4 adds the links on the home page; "Business rules"
   adds the `docs/about/` sources and the `/about/` URLs.

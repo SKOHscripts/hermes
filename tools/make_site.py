@@ -31,8 +31,13 @@ from mdit_py_plugins.tasklists import tasklists_plugin  # noqa: E402
 
 REPO = "https://github.com/SKOHscripts/hermes"
 SITE_DIR = pathlib.Path(__file__).resolve().parent / "site"
-SECTIONS = ["Overview", "Plan", "Inventory", "Specifications", "Decisions", "Traceability", "Code map",
+SECTIONS = ["Overview", "About", "Plan", "Inventory", "Specifications", "Decisions", "Traceability", "Code map",
             "Contributor guide"]
+# The user pages (user-pages.md R1), in this order: source in docs/about/, site path, sidebar label.
+ABOUT = [("index", "about/", "What HERMES does"), ("story", "about/story/", "Story"),
+         ("roadmap", "about/roadmap/", "Roadmap"), ("use", "about/use/", "Using HERMES")]
+# Replaced in docs/about/roadmap.md by the phases table of the plan (user-pages.md, business rules).
+PHASES_MARKER = "<!-- phases -->"
 SKILLS = ["hermes-spec", "commit", "hermes-monte-carlo"]
 
 FEATURE_RE = re.compile(r"\b([A-Z]{3})-(\d{2})\b")
@@ -61,7 +66,7 @@ class Doc:
     url: str  # site path: "" (home), "spec/code-map/"
     section: str
     title: str
-    kind: str  # home, plan, inventory, spec-index, spec, decision, register, traceability, code, guide
+    kind: str  # home, about, plan, inventory, spec-index, spec, decision, register, traceability, code, guide
     nav: str = ""  # label in the sidebar (the title by default)
     text: str = ""  # Markdown
     lead: str = ""  # plain text under the title
@@ -167,11 +172,29 @@ def first_title(text: str, default: str) -> str:
     return next((line[2:].strip() for line in text.splitlines() if line.startswith("# ")), default)
 
 
+def phases_table(plan: str) -> str:
+    """The phases table of the plan (docs/plan/README.md, "## Phases"), shown on the home and roadmap pages."""
+    m = re.search(r"^## Phases\n(.*?)(?=^#)", plan, re.MULTILINE | re.DOTALL)
+    return m.group(1).strip() if m else ""
+
+
 def collect(site: Site) -> None:
     """Every page, in sidebar order (R3)."""
     root = site.root
     add = site.docs.append
     add(Doc("README.md", "", "Overview", "HERMES documentation", "home", nav="Home"))
+
+    plan_text = (root / "docs" / "plan" / "README.md").read_text(encoding="utf-8") \
+        if (root / "docs" / "plan" / "README.md").is_file() else ""
+    for name, url, nav in ABOUT:
+        source = f"docs/about/{name}.md"
+        if not (root / source).is_file():
+            site.errors.append(f"{source}:1: missing: the About section needs it (user-pages.md R1)")
+            continue
+        if (text := read(site, root / source)) is not None:
+            if PHASES_MARKER in text:
+                text = text.replace(PHASES_MARKER, phases_table(plan_text))
+            add(Doc(source, url, "About", first_title(text, nav), "about", nav=nav, text=text))
 
     plan_dir = root / "docs" / "plan"
     for md in sorted(plan_dir.glob("*.md"), key=lambda p: (p.name != "README.md", p.name)) if plan_dir.is_dir() else []:
@@ -559,11 +582,11 @@ def home(site: Site, md: MarkdownIt, renderer: Renderer) -> None:
     intro = readme.split("\n## ", 1)[0]
     intro = "\n".join(line for line in intro.splitlines() if not line.startswith("<"))
     plan = site.by_source("docs/plan/README.md")
-    phases = ""
-    if plan is not None:
-        m = re.search(r"^## Phases\n(.*?)(?=^#)", plan.text, re.MULTILINE | re.DOTALL)
-        phases = m.group(1) if m else ""
-    doc.text = intro + ("\n\n## Phases\n" + phases if phases else "")
+    phases = phases_table(plan.text) if plan is not None else ""
+    # user-pages R2: the About pages, right under the description.
+    about = [f"[{d.nav}]({d.source})" for d in site.docs if d.kind == "about"]
+    links = "\n\n**About HERMES:** " + " · ".join(about) + "." if about else ""
+    doc.text = intro.rstrip() + links + ("\n\n## Phases\n\n" + phases + "\n" if phases else "")
     doc.tokens = md.parse(doc.text)
     taken = doc.anchors
     for i, t in enumerate(doc.tokens):

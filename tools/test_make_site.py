@@ -69,6 +69,10 @@ class SiteTest(unittest.TestCase):
                    "> [!WARNING]\n> **Early.** Nothing to install.\n\nHERMES steers IT products.\n\n"
                    "## Follow the work\n\n- [Specifications](docs/spec/README.md)\n")
         self.write("assets/logo.svg", '<svg xmlns="http://www.w3.org/2000/svg"/>\n')
+        self.write("docs/about/index.md", "# What HERMES does\n\nSee the [guards](../inventory/guards.md).\n")
+        self.write("docs/about/story.md", "# Story\n\nSee [decision 0001](../decisions/0001-no-delete.md).\n")
+        self.write("docs/about/roadmap.md", "# Roadmap\n\n## Where the work stands\n\n<!-- phases -->\n")
+        self.write("docs/about/use.md", "# Using HERMES\n\nNothing to install yet.\n")
         self.write("docs/plan/README.md", "# Plan\n\nIssue: #1.\n\n## Phases\n\n| Phase | Status |\n|---|---|\n"
                    "| 0. Framing | in progress |\n\n### Phase 0\n\n- [Decision 0001](../decisions/0001-no-delete.md)\n")
         self.write("docs/inventory/guards.md", "# Guards (GRD)\n\nPrefix: GRD. Issue: #9.\n\n## Features\n\n"
@@ -108,8 +112,8 @@ class SiteTest(unittest.TestCase):
         files, site = self.build()
         self.assertEqual([], site.errors)
         nav = re.findall(r"<summary>([^<]+)</summary>|class=\"single\"><a [^>]*>([^<]+)</a>", files["index.html"])
-        self.assertEqual(["Overview", "Plan", "Inventory", "Specifications", "Decisions", "Traceability", "Code map",
-                          "Contributor guide"], [a or b for a, b in nav])
+        self.assertEqual(["Overview", "About", "Plan", "Inventory", "Specifications", "Decisions", "Traceability",
+                          "Code map", "Contributor guide"], [a or b for a, b in nav])
         for page in ["plan/", "inventory/guards/", "spec/", "spec/sync/", "spec/next/", "decisions/",
                      "decisions/0001-no-delete/", "traceability/", "code/", "guide/", "guide/hermes-spec/"]:
             self.assertIn(page + "index.html", files)
@@ -126,6 +130,44 @@ class SiteTest(unittest.TestCase):
         self.assertIn("<h1>hermes-spec</h1>", skill)
         self.assertIn('<p class="lead">How to write a spec.</p>', skill)
         self.assertNotIn("name: hermes-spec", skill)
+
+    def test_about_section(self):
+        """user-pages R1, R2: four About pages after Overview, in order, the roadmap with the phases, home links."""
+        files, site = self.build()
+        self.assertEqual([], site.errors)
+        about = re.search(r"<summary>About</summary><ul>(.*?)</ul>", files["index.html"]).group(1)
+        self.assertEqual([("about/", "What HERMES does"), ("about/story/", "Story"), ("about/roadmap/", "Roadmap"),
+                          ("about/use/", "Using HERMES")], re.findall(r'<a href="([^"]+)"[^>]*>([^<]+)</a>', about))
+        self.assertIn("<h1>What HERMES does</h1>", files["about/index.html"])
+        self.assertIn('<a href="../inventory/guards/">guards</a>', files["about/index.html"])
+        self.assertIn('<a href="../../decisions/0001-no-delete/">decision 0001</a>', files["about/story/index.html"])
+        self.assertIn("<td>0. Framing</td>", files["about/roadmap/index.html"])
+        self.assertNotIn("phases --", files["about/roadmap/index.html"])
+        # The home page: the About pages right under the description, before the phases.
+        home = files["index.html"]
+        main = home[home.index('id="content"'):]
+        for href in ("about/", "about/story/", "about/roadmap/", "about/use/"):
+            self.assertIn(f'<a href="{href}">', main)
+        self.assertLess(main.index("HERMES steers IT products."), main.index('<a href="about/">'))
+        self.assertLess(main.index('<a href="about/use/">'), main.index('id="phases"'))
+
+    def test_about_broken_link(self):
+        """user-pages R4, R1: a broken link in an About page, or a missing About page, fails the build with its path."""
+        self.write("docs/about/use.md", "# Using HERMES\n\nSee [gone](gone.md).\n")
+        (self.root / "docs/about/story.md").unlink()
+        _, site = self.build()
+        self.assertIn("docs/about/use.md:3: link to gone.md: docs/about/gone.md does not exist", site.errors)
+        self.assertIn("docs/about/story.md:1: missing: the About section needs it (user-pages.md R1)", site.errors)
+
+    def test_readme_points_to_about(self):
+        """user-pages R3: the README links to the four About pages, and keeps "Follow the work" and the licence."""
+        readme = (pathlib.Path(ms.__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+        for heading, url in (("What HERMES does", "about/"), ("Story", "about/story/"), ("Roadmap", "about/roadmap/"),
+                             ("Using HERMES", "about/use/")):
+            self.assertIn(f"\n## {heading}\n", readme)
+            self.assertIn(f"(https://skohscripts.github.io/hermes/{url})", readme)
+        self.assertIn("\n## Follow the work\n", readme)
+        self.assertIn("\n## License\n", readme)
 
     def test_decision_status_badge(self):
         """docs-site R5: the status line becomes a badge on the decision page and in the register."""

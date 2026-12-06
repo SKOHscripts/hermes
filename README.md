@@ -15,6 +15,23 @@ probabilistically.
 HERMES is part of [[wip]](https://github.com/SKOHscripts/wip), a suite with
 [Kairos](https://github.com/SKOHscripts/Kairos), which plans each person's day. Each tool works on its own.
 
+## What HERMES does
+
+The features of HERMES, domain by domain: [What HERMES does](https://skohscripts.github.io/hermes/about/).
+
+## Story
+
+Where HERMES comes from and why it is rebuilt in the open: [Story](https://skohscripts.github.io/hermes/about/story/).
+
+## Roadmap
+
+The phases of the rebuild and where the work stands: [Roadmap](https://skohscripts.github.io/hermes/about/roadmap/).
+
+## Using HERMES
+
+What can be used today and what the first version will offer:
+[Using HERMES](https://skohscripts.github.io/hermes/about/use/).
+
 ## Follow the work
 
 - [Documentation site](https://skohscripts.github.io/hermes/): the plan, the decisions, the feature inventory, the
