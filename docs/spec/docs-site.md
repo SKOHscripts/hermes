@@ -5,8 +5,8 @@ contributor guide, traceability, code map) with a sidebar, tables of contents, f
 documents, the code and the code map, all generated from the repository by one generator. Files covered:
 `tools/make_site.py`, `tools/site/` (page template, stylesheet, script, fonts and their licence),
 `tools/requirements-site.txt`, `tools/make_code_map.py` (Kotlin sources, site links), `.github/workflows/pages.yml`,
-`.github/workflows/checks.yml`, `docs/decisions/`, `docs/plan/`, `docs/inventory/`. Tests: `tools/test_make_site.py`,
-`tools/test_make_code_map.py`._
+`.github/workflows/checks.yml`, `docs/decisions/`, `docs/plan/`, `docs/inventory/`, `docs/about/`. Tests:
+`tools/test_make_site.py`, `tools/test_make_code_map.py`._
 
 Status: implemented on 2026-12-04. Ticket: #31.
 
@@ -46,13 +46,15 @@ The site is public and read-only. Nobody needs a permission.
 #### Content
 
 - **R3.** The site has these sections, in this order in the sidebar:
-  "Overview" (home page), "Plan" (`docs/plan/`), "Inventory" (`docs/inventory/`, one page per domain),
+  "Overview" (home page), "About" (`docs/about/`, the user pages of `user-pages.md` R1), "Plan" (`docs/plan/`),
+  "Inventory" (`docs/inventory/`, one page per domain),
   "Specifications" (`docs/spec/`, one page per spec, in the order of the index in `docs/spec/README.md`),
   "Decisions" (`docs/decisions/`, one page per decision, plus the register of R9), "Traceability" (R10),
   "Code map" (R7), and "Contributor guide" (`CLAUDE.md`, then the skills `hermes-spec`, `commit` and
   `hermes-monte-carlo`).
-- **R4.** The home page shows the README's description of HERMES, the status of each phase of the plan, and the count
-  of specs per status (implemented, specified, not implemented), with links to each section.
+- **R4.** The home page shows the README's description of HERMES, the links to the "About" pages
+  (`user-pages.md` R2), the status of each phase of the plan, and the count of specs per status (implemented,
+  specified, not implemented), with links to each section.
 - **R5.** A decision is a file `docs/decisions/NNNN-<slug>.md` (four digits, never reused). Its title is its first
   line, and its first non-empty line under the title is
   `Status: <proposed | accepted | rejected | superseded by NNNN> on YYYY-MM-DD. Issue: #<n>.` The site shows the
@@ -128,11 +130,13 @@ The site is public and read-only. Nobody needs a permission.
 ### Business rules and data
 
 - Sources of each section: `README.md` (home description: the text before its first level-2 heading, without its HTML
-  header), `docs/plan/*.md` (the phases table of `docs/plan/README.md` is also shown on the home page),
+  header), `docs/about/{index,story,roadmap,use}.md` (`user-pages.md`), `docs/plan/*.md` (the phases table of
+  `docs/plan/README.md` is also shown on the home page and on the roadmap page),
   `docs/inventory/*.md`, `docs/spec/*.md` (`README.md` gives the order of the specs and is the section's first page,
   "Index and template"), `docs/decisions/*.md`, `CLAUDE.md`,
   `.claude/skills/{hermes-spec,commit,hermes-monte-carlo}/SKILL.md`.
-- Site URLs, one folder per page: `/`, `/plan/` (`docs/plan/README.md`), `/plan/<name>/`, `/inventory/<domain>/`,
+- Site URLs, one folder per page: `/`, `/about/`, `/about/story/`, `/about/roadmap/`, `/about/use/`, `/plan/`
+  (`docs/plan/README.md`), `/plan/<name>/`, `/inventory/<domain>/`,
   `/spec/` (`docs/spec/README.md`), `/spec/<name>/`, `/decisions/`
   (register), `/decisions/<NNNN-slug>/`, `/traceability/`, `/code/`, `/guide/` (`CLAUDE.md`), `/guide/<skill>/`.
 - Inventory files hold the tables of issues #9 to #24, with the same columns: ID, feature, reference source, usage.

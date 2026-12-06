@@ -28,8 +28,11 @@ Every contribution follows these steps, in this order (skill `hermes-spec`):
    described, and nothing in the spec describes code that does not exist. Small decisions that don't deserve a document
    but must not be re-decided go to "Decisions and pitfalls". The code comment carries the local "why"; the spec is the
    consolidated registry.
-4. **Document in the README if, and only if, it is a user-facing feature.** A fix, a refactor or an internal decision
-   is traced in the spec only.
+4. **Document on the site if, and only if, it is user-facing.** Users read the site, not GitHub (owner's decision of
+   2026-12-06, [wip decision 0002](https://github.com/SKOHscripts/wip/blob/main/docs/decisions/0002-sites-first.md)):
+   what HERMES does, its story, roadmap and usage go on the documentation site first, and the README keeps only a
+   heading, one sentence and a link per user section (`docs/spec/user-pages.md`). A fix, a refactor or an internal
+   decision is traced in the spec only.
 
 ## Where specs live
 
