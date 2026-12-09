@@ -1,6 +1,6 @@
 # Technical stack and module layout
 
-Status: proposed on 2026-12-03. Issue: #4.
+Status: accepted on 2026-12-09. Issue: #4.
 
 Depends on [0001](0001-kotlin-multiplatform-rewrite.md) and [0002](0002-ui-architecture.md).
 
@@ -17,7 +17,7 @@ rule, kept here).
 WALL-E is built with Kotlin/Native. So the core (model, rules, dependency engine, guards, connectors) must not depend
 on any JVM-only library.
 
-## Proposed modules
+## Modules
 
 | Module | Source set | Content |
 |---|---|---|
@@ -29,7 +29,7 @@ on any JVM-only library.
 | `wall-e` | linuxX64 | Native CI robot |
 | `conformance` | common | Golden fixtures and the harness that replays them |
 
-## Proposed libraries
+## Libraries
 
 | Need | Choice | Note |
 |---|---|---|
@@ -43,23 +43,32 @@ on any JVM-only library.
 | Server and templates | Ktor server + kotlinx.html | Option A of [0002](0002-ui-architecture.md) |
 | Tests | kotlin.test + Kotest property tests | Conformance fixtures are replayed in `commonTest` |
 
-## Inputs needed from the owner
+## Owner's inputs
 
-- [ ] Modules and libraries above: validate them, or name what to change.
-- [ ] Work network: can Gradle reach Maven Central directly, or only through a company mirror or proxy? This decides
-  whether the project builds on a work machine.
-- [ ] CI image where WALL-E will run: base image, whether `libcurl` is present, company CA certificates, proxy
-  variables. This decides between a dynamically and a statically linked binary.
-- [ ] Desktop targets: Linux only, as today, or also Windows and macOS?
-- [ ] jpackage bundles a Java runtime, about 50 to 80 MB per installer: is that acceptable?
+Answered on 2026-12-09:
+
+- [x] Modules and libraries above: accepted as they are.
+- [x] Desktop targets: Linux only, as today. Windows and macOS are not built until a user needs them.
+- [x] jpackage bundles a Java runtime, about 50 to 80 MB per installer: accepted.
+- [x] Work network (can Gradle reach Maven Central directly, or only through a company mirror or proxy?): not known
+  yet. It becomes a check of the walking skeleton (#27), below.
+- [x] CI image where WALL-E will run (base image, `libcurl`, company CA certificates, proxy variables): not known yet.
+  It becomes a check of the walking skeleton (#27), below; it decides between a dynamically and a statically linked
+  WALL-E.
 
 ## Points to check early (Phase 4)
 
 - [ ] Native WALL-E inside the target CI image: `libcurl` present or a statically linked build, system CA bundle,
-  proxy variables honoured.
+  proxy variables honoured. Until the image is known, WALL-E is built against `libcurl` (the Curl engine of Ktor), and
+  a statically linked build is the fallback.
+- [ ] The Gradle build on a work machine: Maven Central reached directly, or through a mirror or proxy set in the
+  user's Gradle settings, never in the repository.
 - [ ] OpenHTMLtoPDF renders the current release-note PDF with embedded `data:` images.
 - [ ] Same Kotlin version and same base libraries as Kairos.
 
 ## Decision
 
-To be taken once the inputs above are given. Each choice is then recorded in the relevant spec.
+The owner's decision of 2026-12-09: the modules and libraries above, the Kotlin version and base libraries of Kairos,
+and a Linux-only desktop packaged with jpackage. The two points the owner could not answer yet (work network, CI
+image) do not change the stack: they are checked early in the walking skeleton (#27), and only the way WALL-E is linked
+may follow from them. Each choice is recorded in the relevant spec when its code arrives.
