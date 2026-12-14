@@ -33,19 +33,24 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   differs from the `wip` submodule, and print a notice when the pin is behind wip `main`.
 - **R7.** Every week and on demand, "HERMES labels" applies the common labels of the suite to the repository without
   deleting any label.
+- **R8.** The checks fail when `suite.json`, at the root, is missing or is not `{"compatible": {"kairos": "<range>"}}`
+  with a valid range (SKOHscripts/wip decision 0005). It declares the Kairos versions HERMES works with: `*` while no
+  dependency exists; the pull request that creates the first dependency sets a range of final releases and adds a
+  contract test. The portal of wip derives the compatibility table of the suite from it.
 
 ### Success criteria
 
 - R1 to R3: "HERMES checks" is green on the first commit of `main`, and its two jobs run in parallel.
-- R6, R7: the workflows' runs; the scripts are tested in wip (SKOHscripts/wip `docs/spec/shared-skills.md`,
-  `docs/spec/templates.md`, `docs/spec/labels.md`).
+- R6, R7, R8: the workflows' runs; the scripts are tested in wip (SKOHscripts/wip `docs/spec/shared-skills.md`,
+  `docs/spec/templates.md`, `docs/spec/labels.md`, `docs/spec/versions.md`).
 - R4: `https://skohscripts.github.io/hermes/` shows the site of the latest commit of `main`, and its footer names that
   commit.
 
 ### Out of scope / deferred
 
 - Release workflow (jpackage application and native WALL-E on a `vX.Y.Z` tag): it comes with the walking skeleton
-  (#27).
+  (#27), with the release gate of the suite (`python3 wip/tools/versions.py release --tool hermes`: the pin is the
+  latest wip release of its major, and the range of `suite.json` holds a final Kairos release).
 - Linting and formatting: no tool is chosen yet.
 
 ## 2. Technical solution
@@ -56,7 +61,8 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   `pip install --require-hashes -r tools/requirements-site.txt`, `python3 -m unittest discover -s tools -p 'test_*.py'`,
   then `python3 wip/tools/make_code_map.py --check`, `python3 tools/make_site.py --check`,
   `python3 wip/tools/sync_claude.py --check --into .` (the shared skills, suite rules and templates match wip at the
-  pin, R6), and a notice, never a failure, when the `wip` pin is behind wip `main` (decision 0003 of SKOHscripts/wip).
+  pin, R6), `python3 wip/tools/versions.py suite --tool hermes` (R8), and a notice, never a failure, when the `wip`
+  pin is behind wip `main` (decision 0003 of SKOHscripts/wip).
 - `labels.yml` ("HERMES labels"), every Monday and on demand: `python3 wip/tools/apply_labels.py --repo
   "$GITHUB_REPOSITORY"` with the repository's `GITHUB_TOKEN` (`issues: write`), which creates or updates the common
   labels of the suite and never deletes one (R7).

@@ -40,6 +40,8 @@ jobs:
       # Skills, suite rules, PR template and issue forms: identical to wip at the pin (docs/spec/shared-skills.md and
       # templates.md of SKOHscripts/wip).
       - run: python3 wip/tools/sync_claude.py --check --into .
+      # The Kairos versions HERMES works with (decision 0005 of SKOHscripts/wip, docs/spec/continuous-integration.md R8).
+      - run: python3 wip/tools/versions.py suite --tool hermes
       # A pin behind wip main is a notice, never a failure (decision 0003 of SKOHscripts/wip).
       - name: wip pin
         run: |
