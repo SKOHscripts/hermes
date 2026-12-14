@@ -89,6 +89,7 @@ python3 -m unittest discover -s tools -p 'test_*.py'
 python3 wip/tools/make_code_map.py --check
 python3 tools/make_site.py --check   # broken links, unknown requirements or features, bad decision files
 python3 wip/tools/sync_claude.py --check --into .   # the shared skills, suite rules and templates match wip
+python3 wip/tools/versions.py suite --tool hermes   # suite.json: the Kairos versions HERMES works with
 ./gradlew check   # once the Gradle project exists
 ```
 
@@ -100,6 +101,12 @@ CI runs the same commands on every PR (`docs/spec/continuous-integration.md`).
 
 - Milestones are the phases of `docs/plan/README.md`. The `domain: …` and `inventory` labels are local; the common
   families come from SKOHscripts/wip and are applied every week by "HERMES labels" (`.github/workflows/labels.yml`).
+
+## Versions of the suite
+
+`suite.json` declares the Kairos versions HERMES works with (`*`: no dependency yet), and the future release workflow
+(#27) refuses a release whose `wip` pin is not the latest wip release of its major (decision 0005 of SKOHscripts/wip,
+`docs/spec/continuous-integration.md` R8).
 
 ## Pull requests
 
