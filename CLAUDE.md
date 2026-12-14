@@ -52,7 +52,8 @@ Every contribution follows these steps, in this order (skill `hermes-spec`):
 
 ## Code map
 
-Before browsing the code to locate a feature, run `python3 tools/make_code_map.py --index <filter>`. The filter is a
+Before browsing the code to locate a feature, run `python3 wip/tools/make_code_map.py --index <filter>` (the
+generator of the suite, in the `wip` submodule: `git submodule update --init` when `wip/` is empty). The filter is a
 piece of a module name or path, for example `sync` or `clients/`. The output lists modules, public declarations,
 project imports and the specs that cite each one, for Python and Kotlin sources. The same source feeds the code map
 page of the documentation site (`docs/spec/code-map.md`). A module marked "no spec" is a bijectivity gap.
@@ -60,8 +61,8 @@ page of the documentation site (`docs/spec/code-map.md`). A module marked "no sp
 ## Traceability rules
 
 - **Bijectivity**: every behaviour of the code has a spec trace, and every spec statement matches real code. Fix a gap
-  you notice in the same change. `python3 tools/make_code_map.py --check` fails when a spec cites a file, function or
-  test that does not exist.
+  you notice in the same change. `python3 wip/tools/make_code_map.py --check` fails when a spec cites a file, function
+  or test that does not exist.
 - **Never re-decide** a recorded decision without reopening it explicitly. Search `docs/spec/` and the code comments
   before redesigning anything.
 - Requirement IDs are stable. Each test's KDoc starts with the requirement it proves (`/** sync R3: … */`); the Python
@@ -79,7 +80,7 @@ page of the documentation site (`docs/spec/code-map.md`). A module marked "no sp
 ```bash
 pip install --require-hashes -r tools/requirements-site.txt   # once, in a virtual environment
 python3 -m unittest discover -s tools -p 'test_*.py'
-python3 tools/make_code_map.py --check
+python3 wip/tools/make_code_map.py --check
 python3 tools/make_site.py --check   # broken links, unknown requirements or features, bad decision files
 ./gradlew check   # once the Gradle project exists
 ```

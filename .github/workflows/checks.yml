@@ -24,6 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The code map generator comes from wip (decision 0003 of SKOHscripts/wip).
+          submodules: true
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -31,7 +34,7 @@ jobs:
       - run: pip install --require-hashes -r tools/requirements-site.txt
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
       # Fails when an implemented spec cites code that does not exist; lists modules without spec as warnings.
-      - run: python3 tools/make_code_map.py --check
+      - run: python3 wip/tools/make_code_map.py --check
       # Fails on a broken link or anchor, an unknown requirement or feature, or a malformed decision file.
       - run: python3 tools/make_site.py --check
 

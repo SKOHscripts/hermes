@@ -45,12 +45,12 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 
 ### Design
 
-- `checks.yml`, job `tools`: Python 3.11 (the minimum HERMES supports), `pip install --require-hashes -r
-  tools/requirements-site.txt`, `python3 -m unittest discover -s tools -p 'test_*.py'`, then
-  `python3 tools/make_code_map.py --check` and `python3 tools/make_site.py --check`.
+- `checks.yml`, job `tools`: checkout with the `wip` submodule, Python 3.11 (the minimum HERMES supports),
+  `pip install --require-hashes -r tools/requirements-site.txt`, `python3 -m unittest discover -s tools -p 'test_*.py'`,
+  then `python3 wip/tools/make_code_map.py --check` and `python3 tools/make_site.py --check`.
 - `checks.yml`, job `app`: every step carries `if: hashFiles('settings.gradle.kts') != ''`. Java 21 (Temurin) and the
   Gradle cache (`gradle/actions/setup-gradle`), then `./gradlew --no-daemon check`.
-- `pages.yml`: the same pinned installation, `make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, then
+- `pages.yml`: checkout with the `wip` submodule, the same pinned installation, `make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, then
   `actions/upload-pages-artifact` and `actions/deploy-pages`.
 
 ### Decisions and pitfalls
