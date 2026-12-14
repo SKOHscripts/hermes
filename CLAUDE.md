@@ -1,54 +1,46 @@
 # HERMES development workflow
 
+The rules shared by the three repositories of the [wip] suite come first, from `.claude/suite.md` (a checked copy of
+SKOHscripts/wip); the rules below are HERMES's own, and win where they differ.
+
+@.claude/suite.md
+
+## What HERMES is
+
 HERMES is an open-source steering tool for IT products, under development. It is being **rewritten in Kotlin
 Multiplatform** (issue #2): the application on Desktop JVM, the CI robot WALL-E on Kotlin/Native. Until cutover, the
 working application is the *reference implementation*, in the `hermes/` directory of the SKOHscripts/dotfiles
 repository (Python, FastAPI, SQLAlchemy, Jinja). Its behaviour is inventoried, specified, then rewritten here, domain by
 domain; its code is never copied. The plan is in `docs/plan/README.md` (issue #1). The tooling in `tools/` stays in
-Python (standard library, plus the pinned dependencies of the documentation site).
+Python (standard library, plus the pinned dependencies of the documentation site). HERMES and Kairos form the suite:
+[decision 0009](docs/decisions/0009-wip-suite.md).
 
-**Everything is in English**: code, comments, docstrings, logs, specs, README, commits, PRs, issues. This is a
+**Everything is in English**: code, comments, docstrings, logs, specs, README, commits, PRs, issues, site. This is a
 deliberate break with the French of the dotfiles version. Translate what you take from the reference implementation.
 
-**Public repository**: never commit customer, employer or instance-specific data. That means no server names,
-internal URLs, ticket contents, tokens or real exports. Examples use invented data.
+## The four steps, the HERMES way
 
-**Part of the [wip] suite** with Kairos ([decision 0009](docs/decisions/0009-wip-suite.md)). The suite plan, the
-labels shared by the three repositories and the common tooling live in
-[SKOHscripts/wip](https://github.com/SKOHscripts/wip).
+The steps are the suite's (skill `spec`, template `.claude/skills/spec/template.md`). What is HERMES's own:
 
-## The four steps
-
-Every contribution follows these steps, in this order (skill `hermes-spec`):
-
-1. **Specify first.** Before implementing, write the spec: a few lines added to an existing domain spec for a small
-   change, a new domain spec for a project. Get it approved before writing code.
-2. **Implement.** Write the tests named by the spec's success criteria first, then the code.
-3. **Trace in the spec.** The spec stays **exhaustive and bijective** with the code. Every behaviour of the code is
-   described, and nothing in the spec describes code that does not exist. Small decisions that don't deserve a document
-   but must not be re-decided go to "Decisions and pitfalls". The code comment carries the local "why"; the spec is the
-   consolidated registry.
-4. **Document on the site if, and only if, it is user-facing.** Users read the site, not GitHub (owner's decision of
-   2026-12-06, [wip decision 0002](https://github.com/SKOHscripts/wip/blob/main/docs/decisions/0002-sites-first.md)):
-   what HERMES does, its story, roadmap and usage go on the documentation site first, and the README keeps only a
-   heading, one sentence and a link per user section (`docs/spec/user-pages.md`). A fix, a refactor or an internal
-   decision is traced in the spec only.
+- **Approval**: every new spec is approved by the owner before code, as in the suite rules.
+- **Locate code** with the code map (§ Code map), and the reference implementation in SKOHscripts/dotfiles for a
+  domain being rewritten: its behaviour is described in `docs/inventory/`, with feature IDs (`GRD-01`) that
+  requirements cite in plain text.
+- **User documentation** goes on the documentation site, in `docs/about/` (`docs/spec/user-pages.md`); the README
+  keeps a heading, one sentence and a link per user section.
 
 ## Where specs live
 
-- `docs/spec/`: **one spec per functional domain**, with the index and the template in `docs/spec/README.md`.
+- `docs/spec/`: **one spec per functional domain**, in the format of the suite, with the index in
+  `docs/spec/README.md`. A spec not implemented yet says so in its status line and does not modify the other specs; it
+  lists its impacts on them instead.
 - `docs/decisions/`: one file per project decision, `NNNN-<slug>.md`, whose first line under the title is
   `Status: <proposed | accepted | rejected | superseded by NNNN> on YYYY-MM-DD. Issue: #<n>.` Smaller decisions stay in
   the "Decisions and pitfalls" of their spec.
-- `docs/plan/`: vision, phases and usage scenarios. `docs/inventory/`: one file per domain, with the stable feature IDs
-  (`GRD-01`) that requirements cite in plain text.
+- `docs/plan/`: vision, phases and usage scenarios. `docs/inventory/`: one file per domain of the reference
+  implementation.
 - Everything above is published at https://skohscripts.github.io/hermes/ (`docs/spec/docs-site.md`), with search, the
   decision register, the traceability matrix and the code map.
-- Each spec has two parts, in this order. **Part 1, business need**: problem, users, numbered requirements `R1…`,
-  rules, errors, non-functional requirements, success criteria naming their tests, out of scope. **Part 2, technical
-  solution**: real files and functions, interfaces, traceability table, decisions and pitfalls.
-- A spec that is not implemented yet says so in its status line and does not modify the other specs; it lists its
-  impacts on them instead.
 
 ## Code map
 
@@ -56,32 +48,47 @@ Before browsing the code to locate a feature, run `python3 wip/tools/make_code_m
 generator of the suite, in the `wip` submodule: `git submodule update --init` when `wip/` is empty). The filter is a
 piece of a module name or path, for example `sync` or `clients/`. The output lists modules, public declarations,
 project imports and the specs that cite each one, for Python and Kotlin sources. The same source feeds the code map
-page of the documentation site (`docs/spec/code-map.md`). A module marked "no spec" is a bijectivity gap.
+page of the documentation site (`docs/spec/code-map.md`). A module marked "no spec" is a bijectivity gap, and
+`python3 wip/tools/make_code_map.py --check` fails when a spec cites a file, function or test that does not exist.
 
-## Traceability rules
+## Tests and how they cite their requirement
 
-- **Bijectivity**: every behaviour of the code has a spec trace, and every spec statement matches real code. Fix a gap
-  you notice in the same change. `python3 wip/tools/make_code_map.py --check` fails when a spec cites a file, function
-  or test that does not exist.
-- **Never re-decide** a recorded decision without reopening it explicitly. Search `docs/spec/` and the code comments
-  before redesigning anything.
-- Requirement IDs are stable. Each test's KDoc starts with the requirement it proves (`/** sync R3: … */`); the Python
-  tests of `tools/` keep the docstring form (`"""code-map R3: …"""`).
+- Kotlin tests, once the Gradle project exists, live in each module's test source sets (`commonTest` first); each
+  test's KDoc starts with the requirement it proves (`/** sync R3: … */`), and specs cite them as
+  `<Domain>Test.kt::<testName>`.
+- The Python tests of `tools/` are `tools/test_*.py`; each docstring starts with the requirement
+  (`"""docs-site R3: …"""`), and specs cite them as `tools/test_<x>.py::<X>Test.test_<y>`.
 
 ## Repository skills (`.claude/skills/`)
 
-- `hermes-spec`: the workflow above, step by step: framing questions, template, self-review, bijectivity checklist.
-- `hermes-monte-carlo`: reproducible probabilistic forecasts in Kotlin, and their statistical tests.
-- `commit`: English conventional commits, `type(scope): description [#ticket]`, atomic, with partial staging that
-  doesn't need `git add -p`.
+- **Shared by the suite**, copies of the `wip` submodule checked in CI, never edited here (refresh with
+  `python3 wip/tools/sync_claude.py --into .` when the pin moves): `spec`, `commit`, `monte-carlo`. The PR template and
+  the issue forms of `.github/` follow the same rule.
+- **HERMES simulations** (for `monte-carlo`): the forecasting spec is `docs/spec/forecast.md`, written with the
+  forecasting domain. The reference implementation is `hermes/app/gitlab_queries.py` in SKOHscripts/dotfiles
+  (`weekly_throughput_samples`, `monte_carlo_forecast`: 10,000 trials and a 26-week window by default, in
+  `hermes/app/config.py`); its percentile rank, `results[int(n × p)]`, differs from nearest rank, a divergence to
+  settle in the forecast spec with the parity fixtures (#25). Kairos solves the same problems (`kmp/core/.../team/forecast/`,
+  `docs/spec/equipe-simulation.md` there): read it before designing, and record what is reused (#29). Budget to start
+  from: 10,000 trials × 500 items < 1 s on the JVM; on the server, run on `Dispatchers.Default`, cancelled with the page.
+  Display: the HERMES design charter (the `hermes-design` skill, still in dotfiles), figures in IBM Plex Mono.
+
+## Commits
+
+- **Scopes**: `spec`, `decisions`, `plan`, `inventory`, `codemap`, `site`, `pages`, `readme`, `workflow`, `ci`,
+  `build`, `app`, `forecast`, `license`, `claude`, `templates`, `labels`, and the domain names as they come
+  (`sync`, `queues`…).
+- Specs, inventory and site pages ship in the same commit as the code they describe.
 
 ## Checks before pushing
 
 ```bash
+git submodule update --init   # once: the code map generator and the shared files come from wip/
 pip install --require-hashes -r tools/requirements-site.txt   # once, in a virtual environment
 python3 -m unittest discover -s tools -p 'test_*.py'
 python3 wip/tools/make_code_map.py --check
 python3 tools/make_site.py --check   # broken links, unknown requirements or features, bad decision files
+python3 wip/tools/sync_claude.py --check --into .   # the shared skills, suite rules and templates match wip
 ./gradlew check   # once the Gradle project exists
 ```
 
@@ -89,23 +96,12 @@ Preview the site: `python3 tools/make_site.py --out _site && python3 -m http.ser
 
 CI runs the same commands on every PR (`docs/spec/continuous-integration.md`).
 
-## Planning and questions
+## Planning
 
-- **Every action is an issue.** A choice to make is an issue labelled `decision`; work or a choice postponed on purpose
-  also carries `deferred`, so nothing is left implicit. Milestones are the phases of `docs/plan/README.md`. Work of the
-  suite plan also carries its `suite: N` label and is a sub-issue of the step epic in SKOHscripts/wip
-  (`docs/plan/README.md` there). The common label families come from SKOHscripts/wip `.github/labels.json`; the
-  `domain: …` and `inventory` labels are local.
-- **Questions to the owner** go to the owner's private register,
-  <https://github.com/SKOHscripts/dotfiles/issues/76>. Read it before asking: the answer may be there. Add a question
-  that the conversation does not answer; once answered, record the answer where it belongs (decision, issue, spec)
-  and mark the row as applied. A session that cannot reach the register asks the owner directly.
+- Milestones are the phases of `docs/plan/README.md`. The `domain: …` and `inventory` labels are local; the common
+  families come from SKOHscripts/wip and are applied every week by "HERMES labels" (`.github/workflows/labels.yml`).
 
-## Pull requests and commits
+## Pull requests
 
-**Every change reaches `main` through a pull request**, never a direct push: a rule shared with Kairos (only
-SKOHscripts/wip takes direct pushes). Open the pull request as a draft, close its issue with `Closes #<n>`, and merge
-once the checks are green.
-
-Titles, descriptions and review answers are in English, and fill every section of `.github/pull_request_template.md`.
-Commits follow the `commit` skill.
+Open the pull request as a draft, close its issue with `Closes #<n>`, and merge once the checks are green. Its
+description fills every section of `.github/pull_request_template.md`, the suite's template.

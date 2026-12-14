@@ -43,7 +43,7 @@ ABOUT = [("index", "about/", "What HERMES does"), ("story", "about/story/", "Sto
          ("roadmap", "about/roadmap/", "Roadmap"), ("use", "about/use/", "Using HERMES")]
 # Replaced in docs/about/roadmap.md by the phases table of the plan (user-pages.md, business rules).
 PHASES_MARKER = "<!-- phases -->"
-SKILLS = ["hermes-spec", "commit", "hermes-monte-carlo"]
+SKILLS = ["spec", "commit", "monte-carlo"]  # the shared skills of the suite, copies of wip
 
 FEATURE_RE = re.compile(r"\b([A-Z]{3})-(\d{2})\b")
 PREFIX_RE = re.compile(r"^Prefix: ([A-Z]{3})\b", re.MULTILINE)

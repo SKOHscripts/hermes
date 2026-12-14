@@ -39,7 +39,7 @@ We start from clean foundations: no code is copied as is. Each feature is invent
 
 ## Principles
 
-1. **Spec first**, as the `hermes-spec` skill describes. Specs are written domain by domain: a domain is inventoried,
+1. **Spec first**, as the `spec` skill describes. Specs are written domain by domain: a domain is inventoried,
    specified, then built before the next one is fully specified.
 2. **Parity is measured, not claimed.** Golden fixtures come from the reference implementation. A domain ships when its
    conformance tests pass and a shadow run against real data shows zero difference in planned writes.
