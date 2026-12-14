@@ -31,12 +31,14 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   `CLAUDE.md`, in English.
 - **R6.** The checks fail when a copy of a shared file of the suite (skills, suite rules, PR template, issue forms)
   differs from the `wip` submodule, and print a notice when the pin is behind wip `main`.
+- **R7.** Every week and on demand, "HERMES labels" applies the common labels of the suite to the repository without
+  deleting any label.
 
 ### Success criteria
 
 - R1 to R3: "HERMES checks" is green on the first commit of `main`, and its two jobs run in parallel.
-- R6: the workflow's runs; the scripts are tested in wip (SKOHscripts/wip `docs/spec/shared-skills.md`,
-  `docs/spec/templates.md`).
+- R6, R7: the workflows' runs; the scripts are tested in wip (SKOHscripts/wip `docs/spec/shared-skills.md`,
+  `docs/spec/templates.md`, `docs/spec/labels.md`).
 - R4: `https://skohscripts.github.io/hermes/` shows the site of the latest commit of `main`, and its footer names that
   commit.
 
@@ -55,6 +57,9 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   then `python3 wip/tools/make_code_map.py --check`, `python3 tools/make_site.py --check`,
   `python3 wip/tools/sync_claude.py --check --into .` (the shared skills, suite rules and templates match wip at the
   pin, R6), and a notice, never a failure, when the `wip` pin is behind wip `main` (decision 0003 of SKOHscripts/wip).
+- `labels.yml` ("HERMES labels"), every Monday and on demand: `python3 wip/tools/apply_labels.py --repo
+  "$GITHUB_REPOSITORY"` with the repository's `GITHUB_TOKEN` (`issues: write`), which creates or updates the common
+  labels of the suite and never deletes one (R7).
 - `checks.yml`, job `app`: every step carries `if: hashFiles('settings.gradle.kts') != ''`. Java 21 (Temurin) and the
   Gradle cache (`gradle/actions/setup-gradle`), then `./gradlew --no-daemon check`.
 - `pages.yml`: checkout with the `wip` submodule, the same pinned installation, `make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, then
