@@ -88,7 +88,7 @@ class SiteTest(unittest.TestCase):
         self.write("docs/decisions/0001-no-delete.md", "# No delete\n\nStatus: accepted on 2026-12-03. Issue: #3.\n\n"
                    "## Context\n\nItems are precious.\n")
         self.write("CLAUDE.md", "# Workflow\n\n## Steps\n\nRead `sync.md` first.\n")
-        self.write(".claude/skills/hermes-spec/SKILL.md", "---\nname: hermes-spec\ndescription: How to write a spec.\n"
+        self.write(".claude/skills/spec/SKILL.md", "---\nname: spec\ndescription: How to write a spec.\n"
                    "---\n\n# Writing specs\n\nNo level-2 heading here.\n")
         self.write("app/sync.py", "def sync():\n    return 0\n")
         self.write("app/models.py", "class Item:\n    pass\n")
@@ -115,7 +115,7 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(["Overview", "About", "Plan", "Inventory", "Specifications", "Decisions", "Traceability",
                           "Code map", "Contributor guide"], [a or b for a, b in nav])
         for page in ["plan/", "inventory/guards/", "spec/", "spec/sync/", "spec/next/", "decisions/",
-                     "decisions/0001-no-delete/", "traceability/", "code/", "guide/", "guide/hermes-spec/"]:
+                     "decisions/0001-no-delete/", "traceability/", "code/", "guide/", "guide/spec/"]:
             self.assertIn(page + "index.html", files)
         home = files["index.html"]
         self.assertIn("HERMES steers IT products.", home)
@@ -126,10 +126,10 @@ class SiteTest(unittest.TestCase):
         # A spec missing from the index is published last, with a warning.
         self.assertEqual(["docs/spec/next.md: missing from the index of docs/spec/README.md"], site.warnings)
         self.assertLess(files["index.html"].index("spec/sync/"), files["index.html"].index("spec/next/"))
-        skill = files["guide/hermes-spec/index.html"]
-        self.assertIn("<h1>hermes-spec</h1>", skill)
+        skill = files["guide/spec/index.html"]
+        self.assertIn("<h1>spec</h1>", skill)
         self.assertIn('<p class="lead">How to write a spec.</p>', skill)
-        self.assertNotIn("name: hermes-spec", skill)
+        self.assertNotIn("name: spec", skill)
 
     def test_about_section(self):
         """user-pages R1, R2: four About pages after Overview, in order, the roadmap with the phases, home links."""
@@ -196,7 +196,7 @@ class SiteTest(unittest.TestCase):
                       page)
         self.assertIn('Generated from <a href="https://github.com/SKOHscripts/hermes/commit/' + STAMP
                       + '"><code>0123456</code></a> on 2026-12-04.', page)
-        self.assertNotIn('class="toc"', files["guide/hermes-spec/index.html"])  # no level-2 heading
+        self.assertNotIn('class="toc"', files["guide/spec/index.html"])  # no level-2 heading
         self.assertIn('aria-controls="sidebar"', page)  # menu button at phone width
 
     def test_anchors_for_headings_requirements_and_features(self):

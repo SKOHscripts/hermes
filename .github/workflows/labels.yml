@@ -1,0 +1,24 @@
+# Common labels of the suite (type, state, suite step): those of wip/.github/labels.json at the submodule's pin,
+# applied to this repository with its own token; creates or updates, never deletes a label (domain labels stay).
+# docs/spec/labels.md of SKOHscripts/wip, docs/spec/continuous-integration.md R7.
+name: HERMES labels
+
+on:
+  schedule:
+    - cron: "29 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Common labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 wip/tools/apply_labels.py --repo "$GITHUB_REPOSITORY"

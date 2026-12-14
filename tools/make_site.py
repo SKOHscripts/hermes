@@ -21,8 +21,13 @@ import re
 import sys
 from dataclasses import dataclass, field
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import make_code_map as cm  # noqa: E402  (same folder; one source for what a citation is)
+# The code map generator of the suite, from the `wip` submodule (SKOHscripts/wip docs/spec/code-map.md): one source for
+# what a citation is.
+WIP_TOOLS = pathlib.Path(__file__).resolve().parents[1] / "wip" / "tools"
+if not (WIP_TOOLS / "make_code_map.py").is_file():
+    sys.exit("make_site: wip/ is empty: run `git submodule update --init` (decision 0003 of SKOHscripts/wip)")
+sys.path.insert(0, str(WIP_TOOLS))
+import make_code_map as cm  # noqa: E402
 
 from markdown_it import MarkdownIt  # noqa: E402
 from markdown_it.token import Token  # noqa: E402
@@ -38,7 +43,7 @@ ABOUT = [("index", "about/", "What HERMES does"), ("story", "about/story/", "Sto
          ("roadmap", "about/roadmap/", "Roadmap"), ("use", "about/use/", "Using HERMES")]
 # Replaced in docs/about/roadmap.md by the phases table of the plan (user-pages.md, business rules).
 PHASES_MARKER = "<!-- phases -->"
-SKILLS = ["hermes-spec", "commit", "hermes-monte-carlo"]
+SKILLS = ["spec", "commit", "monte-carlo"]  # the shared skills of the suite, copies of wip
 
 FEATURE_RE = re.compile(r"\b([A-Z]{3})-(\d{2})\b")
 PREFIX_RE = re.compile(r"^Prefix: ([A-Z]{3})\b", re.MULTILINE)
@@ -258,7 +263,7 @@ def collect(site: Site) -> None:
             site.error(doc, index + 1, f"superseded by {status.group(2)}, which does not exist")
 
     add(Doc("tools/make_site.py", "traceability/", "Traceability", "Traceability", "traceability"))
-    add(Doc("tools/make_code_map.py", "code/", "Code map", "Code map", "code"))
+    add(Doc("wip/tools/make_code_map.py", "code/", "Code map", "Code map", "code"))
 
     guide = [("CLAUDE.md", "guide/")] + [(f".claude/skills/{s}/SKILL.md", f"guide/{s}/") for s in SKILLS]
     for source, url in guide:

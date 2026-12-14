@@ -1,0 +1,32 @@
+# Shared by the [wip] suite: maintained in SKOHscripts/wip, never edited in a copy (docs/spec/templates.md there).
+name: Planned work (maintainers)
+description: A scoped piece of work, written as Context / Need / Done when
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For planned work. Follow the workflow of `CLAUDE.md`: specify first in `docs/spec/`, implement, then make the spec match the code. Add **one type label** (`enhancement`, `bug`, `documentation`, `infrastructure`), a state label while it cannot start (`needs-decision`, `needs-spec`, `deferred`), the domain labels of the repository, and the `suite: N` label when it belongs to the plan of the suite. Then pick a milestone.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What exists today, which spec or decision is concerned (file and section), what was already ruled out and why.
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: Need
+      description: What a user or a contributor lives through today, in their words.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Verifiable criteria, as checkboxes. Name the tests, the specs and the site pages to update.
+      placeholder: |
+        - [ ] …
+        - [ ] Spec updated (`docs/spec/….md`)
+    validations:
+      required: true

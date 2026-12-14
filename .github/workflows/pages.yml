@@ -22,6 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The site imports the code map generator of wip (decision 0003 of SKOHscripts/wip).
+          submodules: true
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

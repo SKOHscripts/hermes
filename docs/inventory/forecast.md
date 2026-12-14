@@ -37,5 +37,5 @@ _None yet._
 
 ## Genericity notes
 
-- Recorded divergence to settle at the migration: the percentile rank used by `monte_carlo_forecast` (see the `hermes-monte-carlo` skill).
+- Recorded divergence to settle at the migration: the percentile rank used by `monte_carlo_forecast` (see the `monte-carlo` skill and `CLAUDE.md` § Repository skills).
 - The holiday calendar becomes a configurable calendar (country plus extra days).
