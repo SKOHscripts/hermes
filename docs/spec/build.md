@@ -81,12 +81,13 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     for 7 days.
 
   A failure in either job turns the pull request red.
-- **R9.** The conformance replay runs in `check` on both targets: it lists the fixture files of
-  `conformance/fixtures/`. With none (until #25), it prints "conformance: 0 fixtures replayed (none yet, #25)." and
-  passes; with one or more and no replay defined for them, it fails with "conformance: <n> fixtures found but no
-  replay is defined: #25 defines their format and extends this test.", so a fixture is never added unreplayed. Until
-  the traceability check exists (#26), the `tools` job prints the notice "Traceability check not written yet (#26)."
-  and reports nothing as checked.
+- **R9.** The conformance replay runs in `check` on both targets: it lists the fixture files (`*.json`, at any depth)
+  of `conformance/fixtures/`, whose format #25 defines; each file names its domain and its function, and a replay is
+  registered for a domain and a function. The test holds the list of the domains whose rewrite has started, empty in
+  the skeleton. A file of a listed domain with no replay fails the test, naming the file, so a domain is never
+  rewritten with a fixture left unreplayed; a file of another domain is pending. The test prints "conformance: <r>
+  files replayed, <p> pending (domains not rewritten yet)." Until the traceability check exists (#26), the `tools` job
+  prints the notice "Traceability check not written yet (#26)." and reports nothing as checked.
 
 #### Release
 
@@ -273,8 +274,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   check.
 - **Conformance replay**: `conformance/src/commonTest/kotlin/com/skohscripts/hermes/conformance/ConformanceReplayTest.kt`
   lists `conformance/fixtures/` with kotlinx-io, relative to the module directory, which both test tasks use as their
-  working directory. #25 defines the fixture format and the replay; until then the directory holds a `README.md` only,
-  which the test does not count.
+  working directory. #25 defines the fixture format and the comparison rules; the test counts `*.json` files only, so
+  the `README.md` of the directory is not a fixture. The fixtures of #25 arrive before their domains are rewritten
+  (Phase 5): they are pending until a slice lists its domain.
 - **`release.yml`** ("HERMES release"), `workflow_dispatch` with the input `version`, concurrency group
   `hermes-release` without cancellation, `contents: read` by default:
   - `gate`: checkout of `main` with `fetch-depth: 0` and `submodules: true`; the checks of R11 in order (ref, format,
@@ -372,9 +374,12 @@ None.
 - **BOT-07 disappears** (2026-12-17), as the inventory's note foresaw: WALL-E is a binary, not source inserted into the
   host repository, so there is no host style to fit. The inventory records it as dropped when the CI robot spec is
   written.
-- **A conformance hook that fails on unreplayed fixtures** (2026-12-17): a step that only says "nothing to replay"
-  would stay green the day fixtures arrive without their replay. Rejected: a workflow notice (it does not run on
-  linuxX64, where decision 0003 wants the fixtures replayed too, and nothing replaces it by itself).
+- **A conformance hook that fails on unreplayed fixtures, domain by domain** (2026-12-17, amended on 2026-12-18): a
+  step that only says "nothing to replay" would stay green the day a domain is rewritten without replaying its
+  fixtures. The fixtures of #25 are exported ahead of the rewrite, so failing on every file without a replay would
+  turn the build red until Phase 5 ends: the test fails only for the domains it lists as started. Rejected: a
+  workflow notice (it does not run on linuxX64, where decision 0003 wants the fixtures replayed too, and nothing
+  replaces it by itself); failing on any unreplayed file (blocks #25).
 - **No automatic licence check** (2026-12-17): about fifteen artefacts, each added by a reviewed pull request with its
   licence. Rejected: a licence-report plugin, one more build plugin whose Gradle 9 support must be followed. To reopen
   when the dependencies stop being reviewable by hand.
