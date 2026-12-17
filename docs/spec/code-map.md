@@ -75,7 +75,7 @@ Contributors and coding agents read the index and the page. CI runs the check. N
 
 ### Design
 
-- The generator is make_code_map in `wip/tools/`, at the commit the submodule pins. The site generator of wip,
+- The generator is make_code_map in `wip/tools/`, at the commit the submodule pins. The site generator of wip
   (make_site in `wip/tools/`) imports it and renders the page with `data`, `svg` and `module_list`, with links to the
   site's spec pages (wip `docs-site.md` R7).
 - `.github/workflows/checks.yml` checks out the submodule and runs `--check`.

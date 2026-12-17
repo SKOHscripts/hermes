@@ -23,14 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The site imports the code map generator of wip (decision 0003 of SKOHscripts/wip).
+          # The generator of the site is wip's (decision 0003 of SKOHscripts/wip).
           submodules: true
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install --require-hashes -r tools/requirements-site.txt
+      - run: pip install --require-hashes -r wip/tools/requirements-site.txt
       - name: Documentation site
-        run: python3 tools/make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"
+        run: python3 wip/tools/make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/site

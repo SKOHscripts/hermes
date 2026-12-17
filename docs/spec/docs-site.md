@@ -132,8 +132,7 @@ and are withdrawn in favour of the same numbers in the wip spec, except R14.
 ### Data model and migrations
 
 - `docs/decisions/`, `docs/plan/`, `docs/inventory/`, filled from the issues in #31 (unchanged).
-- `tools/requirements-site.txt`, `tools/site/` and `tools/make_site.py` are removed; the generator, its assets, its
-  dependencies and its tests are `wip/tools/`.
+- The former generator of `tools/` (script, assets, dependencies, tests) is removed; they are in `wip/tools/`.
 
 ### Interfaces
 

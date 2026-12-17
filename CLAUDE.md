@@ -11,8 +11,9 @@ HERMES is an open-source steering tool for IT products, under development. It is
 Multiplatform** (issue #2): the application on Desktop JVM, the CI robot WALL-E on Kotlin/Native. Until cutover, the
 working application is the *reference implementation*, in the `hermes/` directory of the SKOHscripts/dotfiles
 repository (Python, FastAPI, SQLAlchemy, Jinja). Its behaviour is inventoried, specified, then rewritten here, domain by
-domain; its code is never copied. The plan is in `docs/plan/README.md` (issue #1). The tooling in `tools/` stays in
-Python (standard library, plus the pinned dependencies of the documentation site). HERMES and Kairos form the suite:
+domain; its code is never copied. The plan is in `docs/plan/README.md` (issue #1). The tooling of `tools/` stays in
+Python (standard library); the documentation site is built by the generator of the `wip` submodule, configured by
+`docs-site.json`. HERMES and Kairos form the suite:
 [decision 0009](docs/decisions/0009-wip-suite.md).
 
 **Everything is in English**: code, comments, docstrings, logs, specs, README, commits, PRs, issues, site. This is a
@@ -83,17 +84,17 @@ page of the documentation site (`docs/spec/code-map.md`). A module marked "no sp
 ## Checks before pushing
 
 ```bash
-git submodule update --init   # once: the code map generator and the shared files come from wip/
-pip install --require-hashes -r tools/requirements-site.txt   # once, in a virtual environment
+git submodule update --init   # once: the generators and the shared files come from wip/
+pip install --require-hashes -r wip/tools/requirements-site.txt   # once, in a virtual environment
 python3 -m unittest discover -s tools -p 'test_*.py'
 python3 wip/tools/make_code_map.py --check
-python3 tools/make_site.py --check   # broken links, unknown requirements or features, bad decision files
+python3 wip/tools/make_site.py --check   # broken links, unknown requirements or features, bad decision files
 python3 wip/tools/sync_claude.py --check --into .   # the shared skills, suite rules and templates match wip
 python3 wip/tools/versions.py suite --tool hermes   # suite.json: the Kairos versions HERMES works with
 ./gradlew check   # once the Gradle project exists
 ```
 
-Preview the site: `python3 tools/make_site.py --out _site && python3 -m http.server -d _site`.
+Preview the site: `python3 wip/tools/make_site.py --out _site && python3 -m http.server -d _site`.
 
 CI runs the same commands on every PR (`docs/spec/continuous-integration.md`).
 
