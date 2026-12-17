@@ -13,12 +13,12 @@ These are the features of this domain in the reference implementation (Python, `
 
 | ID | Feature | Reference source | Usage |
 |---|---|---|---|
-| QUE-01 | One queue per step, from the most advanced to the least: acceptance (configurable prefix), integrated, to integrate, control and monitoring, development, next to start (ready and solvable), to specify, to draft requirements, to qualify (no state) | `app/gitlab_queries.py::work_queues` | ? |
-| QUE-02 | Order inside a queue by readable rules: importance (optional always last), then due soon (overdue or within N days), then priority. A blocker inherits urgency transitively and goes first. Ties: unblocks most, then oldest in state, then number | `work_queues`, `order_key` | ? |
-| QUE-03 | Each line says why it is there: priority for !x, due date, unblocks !y, in state for n days | `templates/_work_items.html::work_item_why` | ? |
-| QUE-04 | Waiting list grouped by blocker (request or work item), the most penalising first | `plan_by_macros` | ? |
+| QUE-01 | One queue per step, from the most advanced to the least: acceptance validated (to close), acceptance in progress, acceptance to assign, other acceptance values (to launch), integrated, to integrate, control and monitoring, development, next to start (ready and solvable), to specify, to draft requirements, other states, to qualify (no state); empty queues are not shown | `app/gitlab_queries.py::work_queues`, `_PLAN_STEPS` | ? |
+| QUE-02 | Order inside a queue by readable rules: importance (optional always last), then due soon (overdue or within N days, 30 by default, 0 = off), then priority, then due date. A blocker inherits the strongest urgency of what it blocks, transitively. Ties: waits for nothing first (depth in the chain), unblocks most, oldest in state (state entry date, else creation), then number | `work_queues`, `plan_urgency` | ? |
+| QUE-03 | Each line says why it is there, in its dependencies cell: unblocks !y, priority for !x (inherited urgency), blocked by (work items or requests); the due date column turns bold when overdue | `templates/gitlab_plan.html::deps_cell` | ? |
+| QUE-04 | Waiting list (items in the blocked state) grouped by blocker (request or work item, a multi-blocked item appears under each), the group holding the most urgent item first, then the largest, then initiative rank; items waiting only for work items are not here but in "next to start" (QUE-13) | `work_queues`, `plan_by_macros` | ? |
 | QUE-05 | Inconsistencies listed apart: in progress without assignee, cites a blocker without being blocked (or the reverse), no state, no priority | `work_queues` | ? |
-| QUE-06 | Queue limit (10 by default, 0 = all) set at the top of the page and saved for everyone (capability), or in settings; a link shows everything | `POST /gitlab/plan/limite` | ? |
+| QUE-06 | Queue limit (10 by default, 0 = all), set at the top of the page and saved for everyone (capability), or in settings; a non-numeric input changes nothing; a one-off query parameter overrides it without saving (the page has no link for it) | `POST /gitlab/plan/limite`, `GET /gitlab/plan` | ? |
 | QUE-07 | Legacy view by milestone then theme, collapsed under the list | `templates/gitlab_plan.html` | ? |
 | QUE-08 | Initiatives: ordered name, themes (sub-themes included) and weight, plus a weight for other themes; stored in the application settings, nothing written to the tracker | `POST /gitlab/plan/macros` | ? |
 | QUE-09 | Weighted smooth round-robin in each queue; weight 0 = after all others | `app/gitlab_queries.py::interleave` | ? |
@@ -30,6 +30,20 @@ These are the features of this domain in the reference implementation (Python, `
 | QUE-15 | "Copy for the team": rich copy (HTML with inline styles, plus plain text) with the explanation (initiative order, share of places, construction rules) | `copy_block_script` | ? |
 | QUE-16 | "Copy next dev and analysis": the same explanation, with only "Next to start" and "To specify" | `copy_block_script(brief=true)` | ? |
 | QUE-17 | Summary line: total, count per step, optional count, waiting count | `templates/gitlab_plan.html` | ? |
+| QUE-18 | Step of an item: blocked label first (waiting list), then the acceptance label value (validated, in progress, to assign, any other value goes to "to launch"; prefix configurable, empty = off, case ignored), then its workflow state, no state = "to qualify", an unmapped state = "other states" | `app/gitlab_queries.py::plan_step` | ? |
+| QUE-19 | Mapping of states to queues is by state short name, case ignored: integrated; to integrate (several states); control and monitoring (two states); development; next to start (ready and solvable); to specify; to draft requirements | `_PLAN_STEPS` | ? |
+| QUE-20 | Only open items are planned; closed items never appear | `work_queues` | ? |
+| QUE-21 | Dependency graph used for ordering counts work-item links only; a blocker in a near-final state no longer blocks; cycles are tolerated (the cycle edge is ignored for depth) | `app/gitlab_queries.py::_dependency_graph` | ? |
+| QUE-22 | The limit applies only to the not-started queues (acceptance to assign and to launch, next to start, to specify, to draft, other, to qualify) and to the waiting groups, with a "+ N more, same order" line; queues in progress are always complete | `work_queues`, `plan_by_macros` | ? |
+| QUE-23 | An item is attached to the highest-ranked initiative among its own themes and those of items it unblocks (transitively), shown as "via !x" when inherited; sub-themes and case are matched; no match = "other themes" | `plan_by_macros`, `_macro_index` | ? |
+| QUE-24 | Each initiative shows its share of places: percent of the total of positive weights, rounded; weight 0 means "after the others" | `plan_by_macros` | ? |
+| QUE-25 | Initiatives form (management capability): rank number orders rows (invalid rank = position), a row without name or themes is dropped, themes comma or semicolon separated with optional prefix, weight a whole number at least 0 (invalid = 1), other-themes weight (empty = 0, invalid = 1), three blank rows to add; other roles see a read-only message | `POST /gitlab/plan/macros`, `normalize_macros` | ? |
+| QUE-26 | Copy mechanics: rich HTML plus plain text to the clipboard with a selection fallback, a confirmation text on the button, a message when impossible; styles are inline so mail clients keep them | `templates/_work_items.html::copy_block_script` | ? |
+| QUE-27 | Capacity panel: historic cadence with its period; per dated milestone: open items, due date, weeks left (one decimal), cumulative needed rate (items not done of this and earlier milestones, near-final excluded, divided by weeks left), "overdue" or "above cadence" badges | `app/gitlab_queries.py::work_plan` | ? |
+| QUE-28 | Legacy view detail: grouped by milestone then by the leaf themes of the item, ordered importance, milestone due date then version, priority, state, number, each line "item, priority and importance, title, state, assignees, blocked by"; has its own copy button; hidden without open items | `work_plan`, `work_order_key`, `templates/_work_items.html::work_item_line` | ? |
+| QUE-29 | Empty states: no open item gives a message to refresh the backlog; the page needs the backlog read capability | `templates/gitlab_plan.html` | ? |
+| QUE-30 | Waiting group row: the blocker as a tracker link or request link (link only when the base address is configured), the retained items listed | `templates/gitlab_plan.html` | ? |
+| QUE-31 | Defects to decide: the "in state for n days" explanation and the state-entry age are computed but not displayed on the current page | `templates/_work_items.html::work_item_why` | ? |
 
 ## Decisions
 
@@ -46,3 +60,4 @@ _None yet._
 
 - The list of steps and their mapping to workflow states is profile configuration. Today it is partly hard-coded in `_PLAN_STEPS`.
 - The planner is pure: it is the best candidate for exhaustive golden fixtures.
+- The mapping of states and acceptance values to queues (QUE-18, QUE-19) is hard-coded by state names: in the native version it is part of the profile (ordered states with a queue each).
