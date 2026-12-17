@@ -23,6 +23,9 @@ Owner's decision of 2026-12-17.
 3. **Autonomous agents exercise the application on this use case**, through its interface, **within bounds** that keep
    them from breaking the real planning of the suite. The bounds are enforced by the application, not left to the
    agent, and are specified before any agent run.
+4. **The bounds** (owner, 2026-12-17): on the three real repositories of the suite the agents only read; they write
+   for real only in a sandbox repository, created for that purpose when the time comes. The repositories that may be
+   written are listed in the profile, and the write guard of the application enforces the list.
 
 ## Consequences
 
@@ -37,6 +40,5 @@ Owner's decision of 2026-12-17.
 
 ## Deferred
 
-- How the bounds work (read-only or dry-run by default, a sandbox repository, an allowlist of writes, or a mix): in
-  the spec of #46.
+- What an agent may write inside the sandbox, and how its runs are reported: in the spec of #46.
 - A Jira profile: Phase 7 no longer waits for it; it can come later as a third provider.
