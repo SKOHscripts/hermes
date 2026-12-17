@@ -15,6 +15,7 @@ One spec per functional domain. Add a row when you add a spec, and update the st
 | [`continuous-integration.md`](continuous-integration.md) | GitHub Actions: checks on every PR and push, publication of the documentation site. | implemented |
 | [`docs-site.md`](docs-site.md) | Documentation site: its publication, its configuration and its checks; the generator is wip's. | implemented |
 | [`user-pages.md`](user-pages.md) | User pages of the documentation site: what HERMES does, its story, its roadmap and how to use it; the README points to them. | implemented |
+| [`build.md`](build.md) | Gradle project, modules and their dependency rule, versions, packaging of the application and of WALL-E, release workflow and gate. | specified, not implemented |
 
 ## Template
 
