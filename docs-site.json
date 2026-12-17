@@ -1,0 +1,8 @@
+{
+  "name": "HERMES",
+  "logo": "assets/logo.svg",
+  "sections": ["About", "Plan", "Inventory", "Specifications", "Decisions", "Traceability", "Code map",
+               "Contributor guide"],
+  "about": [["index", "What HERMES does"], ["story", "Story"], ["roadmap", "Roadmap"], ["use", "Using HERMES"]],
+  "decision_issue": true
+}

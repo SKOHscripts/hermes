@@ -4,11 +4,11 @@ _Role: describe how the HERMES code is organised (packages, modules, declaration
 them) from a single source, and check that specs only describe code that exists. The generator is the suite's, in the
 `wip` submodule (SKOHscripts/wip `docs/spec/code-map.md`); this spec covers how HERMES uses it. Files covered:
 `code-map.json`, `.github/workflows/checks.yml`, `CLAUDE.md` (§ Code map). The public page is a page of the
-documentation site (`docs-site.md`). Tests: those of the generator, in wip, and `tools/test_make_site.py` for the
-page._
+documentation site (`docs-site.md`), built by the generator of wip. Tests: those of the generators, in wip._
 
 Status: implemented on 2026-11-25; Kotlin sources and the page in the documentation site on 2026-12-04 (#31); the
-generator moved to SKOHscripts/wip on 2026-12-14 (#35, SKOHscripts/wip#17), where it also serves Kairos.
+generator moved to SKOHscripts/wip on 2026-12-14 (#35, SKOHscripts/wip#17), where it also serves Kairos; the page's
+renderer followed with the site generator on 2026-12-17 (#35, SKOHscripts/wip#18).
 
 ## 1. Business need
 
@@ -51,8 +51,8 @@ Contributors and coding agents read the index and the page. CI runs the check. N
 
 ### Errors and edge cases
 
-- `wip/` empty (clone without submodules): the commands fail; `tools/make_site.py` says to run
-  `git submodule update --init`.
+- `wip/` empty (clone without submodules): the commands and the site build are not there to run; `git submodule
+  update --init` fixes it.
 
 ### Non-functional requirements
 
@@ -63,23 +63,21 @@ Contributors and coding agents read the index and the page. CI runs the check. N
 - R1, R2, R3, R5: the generator's tests in SKOHscripts/wip (its tools/test_make_code_map.py), and its parity check on
   this repository on 2026-12-14: index and check identical to the former HERMES generator.
 - R3: the "HERMES checks" workflow runs the check.
-- R4: `tools/test_make_site.py::SiteTest.test_code_map_links_to_spec_pages`.
+- R4: the generator's tests in SKOHscripts/wip (its tools/test_make_site.py, the code map page).
 - R6: the "Pages" workflow is green on `main` (checked on GitHub, not by a unit test).
 
 ### Out of scope / deferred
 
 - A call graph between functions: unstable from one commit to the next and hard to read. Modules are enough.
 - Failing on modules without a spec: deferred to the traceability check (#26).
-- The documentation-site generator moves to wip with SKOHscripts/wip#18; until then `tools/make_site.py` renders the
-  page from the generator's model.
 
 ## 2. Technical solution
 
 ### Design
 
-- The generator is make_code_map in `wip/tools/`, at the commit the submodule pins. `tools/make_site.py` imports
-  it from there (`docs-site.md` § Design) and renders the page with `data`, `svg` and `module_list`, with links to the
-  site's spec pages.
+- The generator is make_code_map in `wip/tools/`, at the commit the submodule pins. The site generator of wip
+  (make_site in `wip/tools/`) imports it and renders the page with `data`, `svg` and `module_list`, with links to the
+  site's spec pages (wip `docs-site.md` R7).
 - `.github/workflows/checks.yml` checks out the submodule and runs `--check`.
 
 ### Data model and migrations
@@ -99,7 +97,7 @@ None.
 |------|------|-------|
 | R1, R2, R3, R5 | `code-map.json` and the generator of wip | its tests, in wip |
 | R3 | `.github/workflows/checks.yml` | the workflow run |
-| R4 | `tools/make_site.py::code_page` | `tools/test_make_site.py::SiteTest.test_code_map_links_to_spec_pages` |
+| R4 | the site generator of wip | its tests, in wip |
 | R6 | `.github/workflows/pages.yml` | the workflow run |
 
 ### Decisions and pitfalls
@@ -121,4 +119,4 @@ None.
 
 ### Impacts on existing specs
 
-- `docs-site.md`: R14 is now met by the generator of wip.
+- `docs-site.md`: R14 is now met by the generator of wip, and the page by the site generator of wip.

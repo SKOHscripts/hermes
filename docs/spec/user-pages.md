@@ -1,8 +1,9 @@
 # User pages of the documentation site
 
 _Role: the pages of the HERMES site written for users rather than contributors: what HERMES does, its story, its
-roadmap and how to use it. Files covered: `docs/about/*.md`, `tools/make_site.py` (the "About" section), `README.md`.
-Tests: `tools/test_make_site.py`._
+roadmap and how to use it. Files covered: `docs/about/*.md`, `docs-site.json` (the "About" pages), `README.md`. The
+"About" section is built by the site generator of wip. Tests: those of the generator, in wip, and
+`tools/test_user_pages.py`._
 
 Status: implemented on 2026-12-06. Ticket: #40. Decision: [wip decision
 0002](https://github.com/SKOHscripts/wip/blob/main/docs/decisions/0002-sites-first.md), users read the sites.
@@ -37,11 +38,12 @@ section to the site, in English, content first: its look follows the current sit
 - **R3.** The README keeps its header, its warning, its two-paragraph description and its licence; its user sections
   become a heading, one sentence and a link each ("What HERMES does", "Story", "Roadmap", "Using HERMES"); "Follow the
   work", which is for contributors, stays as it is.
-- **R4.** The build fails (`docs-site.md` R16) when an "About" page links to a file that does not exist, like any page.
+- **R4.** The build fails (wip `docs-site.md` R16) when an "About" page links to a file that does not exist, like any page.
 
 ### Business rules and data
 
-- Sources: `docs/about/index.md`, `story.md`, `roadmap.md`, `use.md`. The section order is fixed in that order.
+- Sources: `docs/about/index.md`, `story.md`, `roadmap.md`, `use.md`. The section order and the sidebar labels are the
+  `about` key of `docs-site.json`, in that order.
 - The pages describe the reference implementation only in public terms: what it does, never where it runs or for whom
   (`CLAUDE.md`, public repository).
 - A phase's status on the roadmap page comes from the phases table of `docs/plan/README.md`, as on the home page: the
@@ -58,9 +60,9 @@ section to the site, in English, content first: its look follows the current sit
 
 ### Success criteria
 
-- R1, R2: the built site has the four pages in the sidebar after "Overview", the roadmap shows the phases table, and the home page links to them under its description (`tools/test_make_site.py::SiteTest.test_about_section`).
-- R3: the README links to the four pages (`tools/test_make_site.py::SiteTest.test_readme_points_to_about`).
-- R4: a broken link in an "About" page, or a missing page, fails the build (`tools/test_make_site.py::SiteTest.test_about_broken_link`).
+- R1, R2: the built site has the four pages in the sidebar after "Overview", the roadmap shows the phases table, and the home page links to them under its description (the generator's `test_about_section`, in SKOHscripts/wip, tools/test_make_site.py).
+- R3: the README links to the four pages (`tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about`).
+- R4: a broken link in an "About" page, or a missing page, fails the build (the generator's `test_about_broken_link`, in SKOHscripts/wip, tools/test_make_site.py).
 
 ### Out of scope / deferred
 
@@ -71,20 +73,20 @@ section to the site, in English, content first: its look follows the current sit
 
 ### Design
 
-`tools/make_site.py` has the "About" section in `SECTIONS`, after "Overview". `collect` reads the four files named
-in `ABOUT` (source, URL, sidebar label), in the order of R1, as documents of kind `about`, and replaces
-`PHASES_MARKER` in the roadmap with `phases_table(plan)`, the function the home page also uses. They are rendered like
-the plan pages: links, anchors, search. `home` adds the line "About HERMES:" with the four links right after the
-README's description, before the phases.
+`docs-site.json` lists "About" among the sections and names the four pages (`about`, wip `docs-site.md` R18). The
+site generator of wip reads them as documents of kind `about`, replaces the line `<!-- phases -->` of the roadmap with
+the phases table of the plan, which the home page also uses, and renders them like the plan pages: links, anchors,
+search. The home page adds the line "About HERMES:" with the four links right after the README's description, before
+the phases (wip `docs-site.md` R3, R4).
 
 ### Traceability
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 | `tools/make_site.py::collect`, `tools/make_site.py::phases_table`, `docs/about/index.md`, `docs/about/story.md`, `docs/about/roadmap.md`, `docs/about/use.md` | `tools/test_make_site.py::SiteTest.test_about_section` |
-| R2 | `tools/make_site.py::home` | `tools/test_make_site.py::SiteTest.test_about_section` |
-| R3 | `README.md` | `tools/test_make_site.py::SiteTest.test_readme_points_to_about` |
-| R4 | `tools/make_site.py::collect` | `tools/test_make_site.py::SiteTest.test_about_broken_link` |
+| R1 | `docs-site.json`, `docs/about/index.md`, `docs/about/story.md`, `docs/about/roadmap.md`, `docs/about/use.md` | the generator's tests, in wip |
+| R2 | `docs-site.json` | the generator's tests, in wip |
+| R3 | `README.md` | `tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about` |
+| R4 | `docs-site.json` | the generator's tests, in wip |
 
 ### Decisions and pitfalls
 

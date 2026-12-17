@@ -58,8 +58,8 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 ### Design
 
 - `checks.yml`, job `tools`: checkout with the `wip` submodule, Python 3.11 (the minimum HERMES supports),
-  `pip install --require-hashes -r tools/requirements-site.txt`, `python3 -m unittest discover -s tools -p 'test_*.py'`,
-  then `python3 wip/tools/make_code_map.py --check`, `python3 tools/make_site.py --check`,
+  `pip install --require-hashes -r wip/tools/requirements-site.txt`, `python3 -m unittest discover -s tools -p 'test_*.py'`,
+  then `python3 wip/tools/make_code_map.py --check`, `python3 wip/tools/make_site.py --check`,
   `python3 wip/tools/sync_claude.py --check --into .` (the shared skills, suite rules and templates match wip at the
   pin, R6), `python3 wip/tools/versions.py suite --tool hermes` (R8), and a notice, never a failure, when the `wip`
   pin is behind wip `main` (decision 0003 of SKOHscripts/wip).
@@ -68,7 +68,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   labels of the suite and never deletes one (R7).
 - `checks.yml`, job `app`: every step carries `if: hashFiles('settings.gradle.kts') != ''`. Java 21 (Temurin) and the
   Gradle cache (`gradle/actions/setup-gradle`), then `./gradlew --no-daemon check`.
-- `pages.yml`: checkout with the `wip` submodule, the same pinned installation, `make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, then
+- `pages.yml`: checkout with the `wip` submodule, the same pinned installation, `python3 wip/tools/make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, then
   `actions/upload-pages-artifact` and `actions/deploy-pages`.
 
 ### Decisions and pitfalls
@@ -87,6 +87,6 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - **Pages without a path filter** (2026-12-04, #31). The site covers the docs, the guide, the specs and the code, whose
   Gradle module folders are not named yet; a filter would be the usual way a page goes stale. A publication takes
   under a minute.
-- **The `tools` job installs the site's pinned dependencies** (2026-12-04, #31): `tools/test_make_site.py` needs
-  `markdown-it-py`. `--require-hashes` makes a tampered package fail the job. The code map itself stays standard library
+- **The `tools` job installs the site's pinned dependencies** (2026-12-04, #31; the file moved to
+  `wip/tools/requirements-site.txt` on 2026-12-17, #35): the site generator needs `markdown-it-py`. `--require-hashes` makes a tampered package fail the job. The code map itself stays standard library
   only.
