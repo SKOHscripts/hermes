@@ -1,6 +1,6 @@
 # Domain glossary: a provider-neutral model
 
-Status: proposed on 2026-12-03. Issue: #5.
+Status: accepted on 2026-12-17. Issue: #5.
 
 ## Context
 
@@ -8,7 +8,7 @@ Genericity depends on the words the core uses. Each instance-specific notion of 
 to a neutral notion. Connectors and profiles translate between the two. Planned location of the final glossary:
 `docs/spec/glossary.md`.
 
-## Draft mapping
+## Mapping
 
 | Reference implementation | Neutral notion | Note |
 |---|---|---|
@@ -30,9 +30,17 @@ to a neutral notion. Connectors and profiles translate between the two. Planned 
 | Delivery team response | **Theme report** | |
 | CI robot (WALL-E) | **Scheduled automation** | |
 
-## To decide
+## Decision
 
-- [ ] Final names, especially *work item* vs *issue* and *initiative* vs *macro-subject*.
-- [ ] Which notions are core and which are optional capabilities ([0005](0005-provider-capabilities.md)).
-- [ ] Mapping of the work item to the Kairos task: priority scale, points or weight, due date, dependencies, assignee
-  ([0007](0007-kairos-integration.md)).
+Owner's decision of 2026-12-17.
+
+1. **The names of the mapping above are final.** The core says *work item*, not *issue*: an issue is what one tracker
+   calls it. It says *initiative*, not *macro-subject*.
+2. **The mapping of the work item to the Kairos task waits for Phase 8**: priority scale, points or weight, due date,
+   dependencies and assignee are settled with the exchange contract ([0007](0007-kairos-integration.md)).
+
+## Deferred
+
+- Which notions are core and which are optional: a notion is optional when a capability of
+  [0005](0005-provider-capabilities.md) can be absent for it. The list is fixed in the spec of the neutral model and
+  the connectors (Phase 3), which also holds the final glossary.
