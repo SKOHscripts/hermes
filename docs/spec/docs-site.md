@@ -1,28 +1,27 @@
 # Documentation site
 
 _Role: publish the whole documentation of HERMES on GitHub Pages (specifications, decisions, plan and inventory,
-contributor guide, traceability, code map) with a sidebar, tables of contents, full-text search, and links between the
-documents, the code and the code map, all generated from the repository by one generator. Files covered:
-`tools/make_site.py`, `tools/site/` (page template, stylesheet, script, fonts and their licence),
-`tools/requirements-site.txt`, `.github/workflows/pages.yml`, `.github/workflows/checks.yml`, `docs/decisions/`,
-`docs/plan/`, `docs/inventory/`, `docs/about/`. The code map model comes from the generator of the suite, in the `wip`
-submodule (SKOHscripts/wip `docs/spec/code-map.md`). Tests: `tools/test_make_site.py`._
+contributor guide, traceability, code map) and check it on every pull request. The generator is the suite's, in the
+`wip` submodule (SKOHscripts/wip `docs/spec/docs-site.md`, where requirements R3 to R17 now live); this spec covers
+what is HERMES's own: its publication, its configuration, its checks. Files covered: `docs-site.json`,
+`.github/workflows/pages.yml`, `.github/workflows/checks.yml`, `docs/decisions/`, `docs/plan/`, `docs/inventory/`,
+`docs/about/`. Tests: those of the generator, in wip._
 
-Status: implemented on 2026-12-04. Ticket: #31.
+Status: implemented on 2026-12-04; the generator moved to SKOHscripts/wip on 2026-12-17 (#35, SKOHscripts/wip#18),
+where it also serves Kairos and wip. Ticket: #31.
 
 ## 1. Business need
 
 ### Problem and goal
 
-HERMES is specified before it is coded, and the specs must stay one-to-one with the code and the decisions. Today the
-specs are Markdown files read one by one on GitHub. The decisions are scattered across GitHub issues and the "Decisions
-and pitfalls" sections of each spec. The feature inventory lives only in issues. The code map is a separate page that
-links to GitHub, never to the specs. Nobody can navigate this as one body of knowledge, search it, or see at a glance
-what is specified, decided, tested and coded.
+HERMES is specified before it is coded, and the specs must stay one-to-one with the code and the decisions. The
+documentation site makes this one body of knowledge: a public site, regenerated on every change to `main`, where every
+document is one click away from the code it describes and from the decisions behind it, with search, the decision
+register, the traceability matrix and the code map.
 
-The goal is a public site, regenerated on every change to `main`, where every document is one click away from the code
-it describes and from the decisions behind it. It is built before any application code, so that the first line of
-Kotlin lands in a documented, traceable frame.
+HERMES built its own generator for it (#31). The three repositories of the suite need the same one, so it moved to
+wip ([wip spec](https://github.com/SKOHscripts/wip/blob/main/docs/spec/docs-site.md)) and HERMES runs it from its
+`wip` submodule, configured by `docs-site.json`. The published site does not change (#35).
 
 ### Users and roles
 
@@ -40,224 +39,109 @@ The site is public and read-only. Nobody needs a permission.
 
 - **R1.** On every push to `main`, HERMES publishes the site at `https://skohscripts.github.io/hermes/`. The previous
   version stays online until the new one is deployed.
-- **R2.** On every pull request, the checks workflow builds the site without publishing it. Any build error (R16)
-  turns the PR red.
+- **R2.** On every pull request, the checks workflow builds the site without publishing it. Any build error (wip
+  docs-site R16) turns the PR red.
 
-#### Content
+#### Moved to wip
 
-- **R3.** The site has these sections, in this order in the sidebar:
-  "Overview" (home page), "About" (`docs/about/`, the user pages of `user-pages.md` R1), "Plan" (`docs/plan/`),
-  "Inventory" (`docs/inventory/`, one page per domain),
-  "Specifications" (`docs/spec/`, one page per spec, in the order of the index in `docs/spec/README.md`),
-  "Decisions" (`docs/decisions/`, one page per decision, plus the register of R9), "Traceability" (R10),
-  "Code map" (R7), and "Contributor guide" (`CLAUDE.md`, then the shared skills `spec`, `commit` and
-  `monte-carlo`).
-- **R4.** The home page shows the README's description of HERMES, the links to the "About" pages
-  (`user-pages.md` R2), the status of each phase of the plan, and the count of specs per status (implemented,
-  specified, not implemented), with links to each section.
-- **R5.** A decision is a file `docs/decisions/NNNN-<slug>.md` (four digits, never reused). Its title is its first
-  line, and its first non-empty line under the title is
-  `Status: <proposed | accepted | rejected | superseded by NNNN> on YYYY-MM-DD. Issue: #<n>.` The site shows the
-  status as a badge on the page and in the register.
+Requirements R3 to R17 described the generator. They keep their numbers here, so that references to them stay valid,
+and are withdrawn in favour of the same numbers in the wip spec, except R14.
 
-#### Navigation
+- **R3.** (withdrawn on 2026-12-17: the sections of the site are wip docs-site R3; HERMES lists its own in R18.)
+- **R4.** (withdrawn on 2026-12-17: the home page is wip docs-site R4.)
+- **R5.** (withdrawn on 2026-12-17: the format of a decision is wip docs-site R5; HERMES requires the issue in its
+  status line, R18.)
+- **R6.** (withdrawn on 2026-12-17: now wip docs-site R6.)
+- **R7.** (withdrawn on 2026-12-17: now wip docs-site R7.)
+- **R8.** (withdrawn on 2026-12-17: now wip docs-site R8.)
+- **R9.** (withdrawn on 2026-12-17: now wip docs-site R9.)
+- **R10.** (withdrawn on 2026-12-17: now wip docs-site R10.)
+- **R11.** (withdrawn on 2026-12-17: now wip docs-site R11.)
+- **R12.** (withdrawn on 2026-12-17: now wip docs-site R12.)
+- **R13.** (withdrawn on 2026-12-17: now wip docs-site R13.)
+- **R14.** (withdrawn on 2026-12-17: reading Kotlin is the code map generator's, wip code-map R1 to R3.)
+- **R15.** (withdrawn on 2026-12-17: now wip docs-site R15.)
+- **R16.** (withdrawn on 2026-12-17: now wip docs-site R16.)
+- **R17.** (withdrawn on 2026-12-17: now wip docs-site R17; the command is `python3 wip/tools/make_site.py`.)
 
-- **R6.** Every page has:
-  - a top bar with the HERMES logo and name (link to the home page), the search field (R12) and a link to the
-    repository;
-  - a left sidebar with every section and its pages, the current page highlighted and its section expanded;
-  - an "On this page" table of contents built from the page's level-2 and level-3 headings, highlighting the heading
-    being read;
-  - a footer with "Edit this page" (the source file on GitHub) and "Generated from <short commit> on <YYYY-MM-DD>".
+#### Configuration
 
-  At 360 px wide, the sidebar opens from a menu button, the table of contents folds into a block at the top of the
-  page, and the page never scrolls horizontally (wide tables and code blocks scroll inside their own box).
-- **R7.** The code map (`code-map.md` R4) is a page of the site at `/code/`, with the same top bar and sidebar. Each
-  module's specs link to their site page, not to GitHub.
-- **R8.** Every heading has a stable anchor derived from its text, and a link icon on hover or focus to copy its URL.
-  Every requirement `**Rn.**` of a spec has the anchor `rn` (`/spec/code-map/#r3`). Every feature ID of an inventory
-  (`GRD-01`) has its own anchor.
-
-#### Links between documents, code and decisions
-
-- **R9.** The "Decisions" section opens on a **register**: one row per decision file (number, title, status, date) and
-  one row per entry of every spec's "Decisions and pitfalls" section (its bold lead, its date, its spec). The register
-  is sorted by date, newest first, and filtered as the user types.
-- **R10.** The "Traceability" page shows, for every feature ID of the inventory, the requirements that cite it, the
-  tests that prove them (from the success criteria), whether each test exists, and the code files of the spec's
-  traceability table. Below, the same columns list every requirement of every spec. Gaps are shown in their own
-  column, in words and not by colour alone: "no requirement", "no test", "test not found", "test does not cite its
-  requirement", and "not implemented yet" for a requirement of a spec that is not implemented.
-- **R11.** In every rendered document:
-  - a relative Markdown link to another document (`[spec](code-map.md)`, `../decisions/0001-…md#context`) becomes a
-    link to its site page;
-  - a backticked citation of a source file (`.py`, `.kt`, `.kts`), with or without `::name`, becomes a link to the file
-    on GitHub at the published commit (at the declaration's line for `::name`), followed by a link to the module in the
-    code map;
-  - a requirement reference written `<spec> Rn` or `` `<spec>.md` Rn `` (`code-map R3`) becomes a link to that
-    requirement, and a bare `Rn` inside a spec becomes a link to the spec's own requirement;
-  - a backticked spec file name (`` `code-map.md` ``) becomes a link to the spec's page;
-  - a feature ID (`GRD-01`) becomes a link to its inventory row;
-  - `#<n>` becomes a link to the GitHub issue or pull request `n`.
-
-#### Search
-
-- **R12.** The search field searches the full text of every page (titles, headings, body, requirement and feature IDs,
-  cited file names). Results appear as the user types, grouped by section, each with its page, its heading and a
-  snippet with the matching words highlighted. An exact ID or file name (`R3`, `GRD-01`, `make_site.py`) is listed first.
-  The `/` key focuses the field; arrow keys move through the results; Enter opens one; Escape closes the list. A search
-  with no result says "No result for "<query>"".
-- **R13.** The search works from the published files alone: no service, no request outside the site.
-
-#### Code map and Kotlin
-
-- **R14.** The code map reads Kotlin sources (`.kt`) under the source directories as well as Python: package,
-  top-level declarations that are not private (`class`, `interface`, `object`, `fun`, `val`, `var`, `typealias`), and
-  imports of project packages. A spec citation of a `.kt` or `.kts` file, or of a `::name` it does not declare, is
-  checked like a `.py` citation (`code-map.md` R3). Since 2026-12-14 (#35) the generator of the suite does it
-  (SKOHscripts/wip `docs/spec/code-map.md`, R1 to R3).
-
-#### Build
-
-- **R15.** For the same repository content and the same `--stamp`, the generated site is identical byte for byte,
-  apart from the date of the footer.
-- **R16.** The build fails, listing each error with its file and line, when a document has: a relative link to a file
-  or anchor that does not exist; a requirement reference or feature ID that does not exist; two requirements with the
-  same ID in one spec; a decision file whose name or status line breaks R5. A code citation that does not resolve fails
-  the build only in an implemented spec, as in `code-map.md` R3.
-- **R17.** `python3 tools/make_site.py --out DIR` writes the site into DIR. With `--check`, it builds in memory, reports
-  the errors of R16 and writes nothing. With `--stamp TEXT`, the footer shows TEXT as the commit.
+- **R18.** HERMES configures the generator in `docs-site.json` at its root (wip docs-site R18), and its repository URL
+  is the `repo` of `code-map.json`. The site, the pages workflow, the checks and a local preview run from the
+  repository root with no option other than `--out`, `--check` and `--stamp`.
 
 ### Business rules and data
 
-- Sources of each section: `README.md` (home description: the text before its first level-2 heading, without its HTML
-  header), `docs/about/{index,story,roadmap,use}.md` (`user-pages.md`), `docs/plan/*.md` (the phases table of
-  `docs/plan/README.md` is also shown on the home page and on the roadmap page),
-  `docs/inventory/*.md`, `docs/spec/*.md` (`README.md` gives the order of the specs and is the section's first page,
-  "Index and template"), `docs/decisions/*.md`, `CLAUDE.md`,
+- `docs-site.json`:
+
+  | Key | Value | Why |
+  |-----|-------|-----|
+  | `name` | `HERMES` | The name in the top bar and the titles. |
+  | `logo` | `assets/logo.svg` | The logo of the top bar and the icon of the pages. |
+  | `sections` | About, Plan, Inventory, Specifications, Decisions, Traceability, Code map, Contributor guide | The sections HERMES has, in the sidebar order it has always had (the home page, "Overview", comes first). |
+  | `about` | `index` "What HERMES does", `story` "Story", `roadmap` "Roadmap", `use` "Using HERMES" | The user pages of `user-pages.md` R1, from `docs/about/`. |
+  | `decision_issue` | `true` | Every HERMES decision names its issue (`CLAUDE.md`, "Where specs live"). |
+
+- Sources of each section: `README.md` (home description), `docs/about/`, `docs/plan/`, `docs/inventory/`,
+  `docs/spec/` (the index `README.md` gives the order), `docs/decisions/`, `CLAUDE.md` and the shared skills
   `.claude/skills/{spec,commit,monte-carlo}/SKILL.md` (copies of wip).
-- Site URLs, one folder per page: `/`, `/about/`, `/about/story/`, `/about/roadmap/`, `/about/use/`, `/plan/`
-  (`docs/plan/README.md`), `/plan/<name>/`, `/inventory/<domain>/`,
-  `/spec/` (`docs/spec/README.md`), `/spec/<name>/`, `/decisions/`
-  (register), `/decisions/<NNNN-slug>/`, `/traceability/`, `/code/`, `/guide/` (`CLAUDE.md`), `/guide/<skill>/`.
-- Inventory files hold the tables of issues #9 to #24, with the same columns: ID, feature, reference source, usage.
-  From this change on, the files are the source of truth, and the issues keep the discussion and link to the files.
-- A feature ID matches `[A-Z]{3}-[0-9]{2}`. The first three letters name the inventory file through its front line
-  `Prefix: GRD`.
-- A requirement reference in another document is a spec file name without `.md`, a space, then `R` and a number.
-- A spec cites a feature in plain text. A feature ID in a code span is an example: it is not linked and does not count
-  in the traceability matrix.
-- A requirement's tests are the backticked `file::name` citations of its success criteria line, which starts with the
-  requirement IDs (`R1, R2:` or `R1 to R3:`). Its code is the citations of its row in the traceability table.
-- A test cites its requirement when its docstring (Python) or KDoc (Kotlin) starts with the spec name and the
-  requirement (`sync R3: …`, or `sync R3, R4: …`).
-- Inventory files cite the reference implementation in their "Reference source" column, a different repository:
-  their code citations are shown as code, never linked or checked.
-- A code citation links to GitHub at the commit given by `--stamp` (`main` without it), so the links of a published
-  page always show the code that page was generated from.
-- The search index holds, per heading section: page title, section heading, anchor, plain text (Markdown removed), and
-  the IDs found in it.
-- The skills' front matter (`name`, `description`) is shown as the page title and lead, not as raw text.
+- Site URLs and the format of decisions, features and requirements: those of the wip spec.
+- The site is built from the commit of the push: the Pages workflow passes `--stamp "$GITHUB_SHA"`.
 
 ### Errors and edge cases
 
-- Empty folder (`docs/decisions/` before the first decision): the section exists and says "No decision yet."
-- A page with no level-2 heading has no "On this page" block.
-- A spec missing from the index of `docs/spec/README.md` is still published, at the end of the "Specifications"
-  section, and listed as a warning.
-- A document that is not valid UTF-8 fails the build with its path.
-- JavaScript disabled: every page and link works. Search, the "On this page" highlight and the sidebar menu at phone
-  width need JavaScript; without it, the search field is hidden and the sidebar is shown above the content.
-- An issue reference `#n` is not checked: issues live on GitHub, outside the build.
+- Clone without submodules: `wip/` is empty and the generator is not there; `git submodule update --init` fixes it
+  (`CLAUDE.md`, "Checks before pushing").
+- The rest, as in the wip spec: broken links, unknown references, malformed decisions, missing "About" pages or logo.
 
 ### Non-functional requirements
 
-- **No third party at runtime**: no script, stylesheet, font or image from another origin. Fonts are served by the
-  site.
-- **Design**: the colours, typography and spacing of the HERMES design charter (`hermes-design` skill in the dotfiles
-  repository: palette, IBM Plex Sans and IBM Plex Mono), as CSS custom properties. The theme follows the system light
-  or dark setting. Instance-specific names in the charter are not carried over.
-- **Accessibility**: WCAG 2.1 AA contrast; every control reachable and usable with the keyboard; a "Skip to content"
-  link; the sidebar menu and the search results announced to screen readers (`aria-expanded`, `role="listbox"`).
-- **Performance**: building the current documentation takes under 10 s on a CI runner. A page weighs under 200 kB
-  without the search index; the search index stays under 1.5 MB uncompressed and loads only when the search field is
-  first focused. A search returns in under 50 ms on that index.
-- **Dependencies**: Python ≥ 3.11; `markdown-it-py` and `mdit-py-plugins` pinned with hashes in
-  `tools/requirements-site.txt`. The code map's `--index` and `--check` keep working with the standard library alone.
+- Those of the generator (wip spec): no third party at run time, accessible, deterministic, fast.
+- **Dependencies**: Python ≥ 3.11; `markdown-it-py` and `mdit-py-plugins`, pinned with hashes in
+  `wip/tools/requirements-site.txt`. HERMES's own tools keep running with the standard library alone.
 
 ### Success criteria
 
 - R1, R2: the "Pages" workflow publishes the site from `main`, and the checks workflow fails on a PR with a broken
   link (checked on GitHub, not by a unit test).
-- R3, R4, R5: `tools/test_make_site.py::SiteTest.test_sections_order_and_home_counts`,
-  `tools/test_make_site.py::SiteTest.test_decision_status_badge`.
-- R6, R8: `tools/test_make_site.py::SiteTest.test_page_layout_sidebar_toc_footer`,
-  `tools/test_make_site.py::SiteTest.test_anchors_for_headings_requirements_and_features`.
-- R7: `tools/test_make_site.py::SiteTest.test_code_map_links_to_spec_pages`.
-- R9: `tools/test_make_site.py::SiteTest.test_decision_register_rows_and_order`.
-- R10: `tools/test_make_site.py::SiteTest.test_traceability_gaps`.
-- R11: `tools/test_make_site.py::SiteTest.test_links_documents_code_requirements_features_issues`.
-- R12, R13: `tools/test_make_site.py::SiteTest.test_search_index_content_and_size`; the search behaviour is checked in
-  a browser on the published site at 360 px and on desktop, in light and dark themes (manual check, listed in the PR).
-- R14: the Kotlin tests of the generator in wip (KotlinTest of its tools/test_make_code_map.py).
-- R15: `tools/test_make_site.py::SiteTest.test_output_is_deterministic`.
-- R16, R17: `tools/test_make_site.py::SiteTest.test_build_errors_with_file_and_line`,
-  `tools/test_make_site.py::SiteTest.test_check_mode_writes_nothing`.
-- Non-functional, third party: `tools/test_make_site.py::SiteTest.test_no_third_party_resource`.
+- R3 to R17: the generator's tests in SKOHscripts/wip (its tools/test_make_site.py), and its parity check on this
+  repository on 2026-12-17: the site built by the former HERMES generator and by wip 1.1.0 with `docs-site.json`,
+  same commit and `--stamp`, differs only by what the generator changed since (headers of `style.css`, the search
+  engine moved to `suite/suite.js`, its script tag, and the footer links to the generator); the pages and the search
+  index are identical.
+- R18: the workflows run the generator with this configuration (the checks job fails on an invalid `docs-site.json`).
 
 ### Out of scope / deferred
 
-- Syntax highlighting of code blocks: it would add a dependency for little value in specs, which quote little code.
-- Versioned documentation (one site per release): there is no release yet.
-- Translations: the repository is in English (`CLAUDE.md`).
-- Making coverage gaps fail the build (feature without requirement, requirement without test). The matrix shows them;
-  turning them into errors, domain by domain, is #26.
-- API documentation generated from KDoc (Dokka): reconsidered once there is Kotlin code.
+- Everything the generator does not do, as listed in the wip spec (syntax highlighting, versioned documentation,
+  translations, API documentation).
+- Making coverage gaps fail the build (feature without requirement, requirement without test): #26.
+- The suite bar on the HERMES site: #36.
 
 ## 2. Technical solution
 
 ### Design
 
-- `tools/make_site.py` works in passes over `Doc` records, one per page, gathered in a `Site`:
-  1. `collect` reads every source of § Business rules in sidebar order, with the decision status lines (R5).
-  2. `parse` turns Markdown into tokens with `markdown-it-py` (CommonMark, tables, and the front matter and task list
-     plugins of `mdit-py-plugins`; raw HTML is escaped), drops the title (shown by the template) and sets the anchors
-     of headings, requirements, features and "Decisions and pitfalls" entries (R8).
-  3. `Renderer.render` rewrites the token stream (R11): `Renderer.relative` for links, `Renderer.citation` for code
-     spans, `Renderer.references` for requirement, feature and issue references in text. Code blocks are separate
-     tokens, so they are never touched. `search_entries` then builds the page's part of the search index.
-  4. `home`, `register` (with `pitfalls`), `traceability` (with `criteria`, `test_state`, `test_doc`) and `code_page`
-     build the generated pages; `page` puts each one in the template with `sidebar` and `toc`.
-- It imports the code map generator of the suite from `wip/tools/` for the model (modules, declarations, `names_in`
-  for `::name`), and stops with "run `git submodule update --init`" when `wip/` is empty. There is one source for
-  citations, so the site, the code map and `--check` agree on what a citation is.
-- `tools/site/page.html` is the single page template. `tools/site/style.css` holds the charter tokens and the layout.
-  `tools/site/site.js` loads `search-index.json` and runs the search, highlights the table of contents, opens the
-  sidebar menu, filters the register and drives the code map graph. `tools/site/fonts/` holds IBM Plex Sans and
-  Mono in WOFF2, with their licence (SIL OFL 1.1).
-- The code map page puts `make_code_map.svg` and `make_code_map.module_list` in the same template, with spec links to
-  site pages.
-- `pages.yml` installs `tools/requirements-site.txt`, runs `make_site.py --out "$RUNNER_TEMP/site" --stamp
-  "$GITHUB_SHA"`, and deploys. `checks.yml` runs `make_site.py --check` in the `tools` job.
+- `pages.yml` checks out the repository with its submodules, installs `wip/tools/requirements-site.txt` (with
+  `--require-hashes`), runs `python3 wip/tools/make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, and
+  deploys.
+- `checks.yml`, job `tools`, runs `python3 wip/tools/make_site.py --check` after installing the same dependencies.
+- The generator is the one of the `wip` submodule at the pinned commit: moving the pin moves the generator for the
+  site, the checks and the preview.
 
 ### Data model and migrations
 
-- New folders, filled in the same change from the existing issues:
-  - `docs/decisions/`: one file per issue labelled "decision" (#2 to #7, #29, #30), with its current status;
-  - `docs/plan/README.md` (vision, phases, from #1) and `docs/plan/scenarios.md` (#8);
-  - `docs/inventory/<domain>.md` (#9 to #24).
-- Each migrated issue gets a link to its file.
+- `docs/decisions/`, `docs/plan/`, `docs/inventory/`, filled from the issues in #31 (unchanged).
+- `tools/requirements-site.txt`, `tools/site/` and `tools/make_site.py` are removed; the generator, its assets, its
+  dependencies and its tests are `wip/tools/`.
 
 ### Interfaces
 
-| Option | Effect |
-|--------|--------|
-| `--out DIR` | Writes the site into DIR, creating it if needed. |
-| `--check` | Builds in memory, prints the errors (R16) on standard error, exits 1 if there is one. |
-| `--stamp TEXT` | Commit shown in the footer (CI passes `$GITHUB_SHA`). |
-| `--root DIR` | Repository root (default: the parent of `tools/`). |
-
-Local preview: `python3 tools/make_site.py --out _site && python3 -m http.server -d _site`.
+```bash
+pip install --require-hashes -r wip/tools/requirements-site.txt   # once, in a virtual environment
+python3 wip/tools/make_site.py --check                             # CI check
+python3 wip/tools/make_site.py --out _site && python3 -m http.server -d _site   # local preview
+```
 
 ### Traceability
 
@@ -265,45 +149,28 @@ Local preview: `python3 tools/make_site.py --out _site && python3 -m http.server
 |------|------|-------|
 | R1 | `.github/workflows/pages.yml` | the workflow run |
 | R2 | `.github/workflows/checks.yml` | the workflow run |
-| R3 | `tools/make_site.py::collect`, `tools/make_site.py::sidebar` | `tools/test_make_site.py::SiteTest.test_sections_order_and_home_counts` |
-| R4 | `tools/make_site.py::home` | `tools/test_make_site.py::SiteTest.test_sections_order_and_home_counts` |
-| R5 | `tools/make_site.py::collect`, `tools/make_site.py::badge` | `tools/test_make_site.py::SiteTest.test_decision_status_badge` |
-| R6 | `tools/make_site.py::page`, `tools/make_site.py::sidebar`, `tools/make_site.py::toc`, `tools/site/page.html`, `tools/site/site.js` | `tools/test_make_site.py::SiteTest.test_page_layout_sidebar_toc_footer` |
-| R7 | `tools/make_site.py::code_page`, `module_list` of the wip generator | `tools/test_make_site.py::SiteTest.test_code_map_links_to_spec_pages` |
-| R8 | `tools/make_site.py::parse`, `tools/make_site.py::Renderer.render` | `tools/test_make_site.py::SiteTest.test_anchors_for_headings_requirements_and_features` |
-| R9 | `tools/make_site.py::register`, `tools/make_site.py::pitfalls` | `tools/test_make_site.py::SiteTest.test_decision_register_rows_and_order` |
-| R10 | `tools/make_site.py::traceability`, `tools/make_site.py::criteria`, `tools/make_site.py::test_state`, `tools/make_site.py::test_doc` | `tools/test_make_site.py::SiteTest.test_traceability_gaps` |
-| R11 | `tools/make_site.py::Renderer.inline`, `tools/make_site.py::Renderer.relative`, `tools/make_site.py::Renderer.citation`, `tools/make_site.py::Renderer.references` | `tools/test_make_site.py::SiteTest.test_links_documents_code_requirements_features_issues` |
-| R12, R13 | `tools/make_site.py::search_entries`, `tools/site/site.js` | `tools/test_make_site.py::SiteTest.test_search_index_content_and_size` |
-| R14 | the wip generator (SKOHscripts/wip `docs/spec/code-map.md`) | its KotlinTest, in wip |
-| R15 | `tools/make_site.py::build` (sorted output, compact JSON) | `tools/test_make_site.py::SiteTest.test_output_is_deterministic` |
-| R16 | `tools/make_site.py::collect`, `tools/make_site.py::parse`, `tools/make_site.py::Renderer.relative`, `tools/make_site.py::Renderer.citation` | `tools/test_make_site.py::SiteTest.test_build_errors_with_file_and_line` |
-| R17 | `tools/make_site.py::main` | `tools/test_make_site.py::SiteTest.test_check_mode_writes_nothing` |
-| Third party | `tools/site/style.css` (fonts served by the site) | `tools/test_make_site.py::SiteTest.test_no_third_party_resource` |
+| R3 to R17 | the generator of wip | its tests, in wip |
+| R18 | `docs-site.json`, `code-map.json`, `.github/workflows/pages.yml` | the workflow run |
 
 ### Decisions and pitfalls
 
-- **In-house generator on `markdown-it-py`, rather than MkDocs Material** (2026-12-04). The features that matter here
-  (citations linked to code and code map, requirement and feature references, decision register, traceability matrix)
-  need the model the code map already builds; with MkDocs, each would be a plugin around a theme we would have to
-  override to follow the charter. A Markdown parser is the only part not worth writing: CommonMark has too many edge
-  cases. Rejected: a standard-library-only Markdown subset (fragile), MkDocs Material (theme and plugin coupling).
+- **In-house generator on `markdown-it-py`, rather than MkDocs Material** (2026-12-04). Recorded in the wip spec, which
+  carries the generator. Rejected: a standard-library-only Markdown subset (fragile), MkDocs Material (theme and plugin
+  coupling).
 - **Plan, inventory and decisions versioned in the repository** (2026-12-04, owner's choice). Issues cannot be
   checked by CI or linked one-to-one with specs; files can.
-- **Search index loaded on first focus**: pages stay light, and the index is fetched once.
-- **IBM Plex served by the site** (2026-12-04, owner's choice). The charter's typefaces, with no third party. Only the
-  Latin-1 subsets of the weights used are shipped (Sans 400, 500, 600, 700 and Mono 400, 500, 600, plus the Sans
-  "Pi" subset for arrows and mathematical signs): about 170 kB, each file loaded only when a page uses it.
-- **Body text at 15 px, interface at 13 px** (2026-12-04). The charter's 13 px base is for a dense application. Long
-  specs are read, not scanned, so the prose is larger; the sidebar, tables of contents and tables keep 13 px.
-- **The matrix also lists every requirement** (2026-12-04). Until the first domain spec cites the inventory, every
-  feature shows "no requirement"; the requirement table already shows the state of the tooling specs, and keeps doing
-  so for requirements that cover no inventory feature.
-- **Anchors computed by the generator, not by a plugin** (2026-12-04). Requirement, feature and decision anchors need
-  the same "taken" set as heading anchors to stay unique, and a GitHub-like slug keeps links copied from GitHub working.
-- **One page source for the code map** (2026-12-04). The site renders the graph and the module list from
-  the code map generator in its own template; the standalone `--html` page is removed rather than kept in step.
+- **The generator moved to wip, requirements withdrawn rather than renumbered** (2026-12-17, #35): the numbers R3 to
+  R17 are cited by other specs and by commits, and the wip spec keeps them. Rejected: renumbering this spec to its
+  two remaining requirements.
+- **The HERMES design and decisions about the look of the site** (fonts, text sizes, anchors, the matrix listing every
+  requirement) moved with the generator, in the wip spec; this site's look is the generator's until the suite theme.
+- **Pitfall: the "Source of this page" links of the traceability and code map pages** lead to `wip/tools/`, which
+  GitHub does not browse from a tool's site (wip spec, § Decisions and pitfalls).
 
 ### Open questions
 
 None.
+
+### Impacts on existing specs (applied)
+
+- `code-map.md`, `user-pages.md`, `continuous-integration.md`: cite the generator and its tests as wip's.
