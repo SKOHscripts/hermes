@@ -14,7 +14,8 @@ skeleton, and daily use with the cutover.
   in CI.
 - **5. Vertical slices**: the domains arrive one at a time, each one tested against the reference.
 - **6. Cutover**: the new HERMES replaces the reference implementation in daily use.
-- **7. Second provider**: a second tracker works without changing the core, proving HERMES is generic.
+- **7. Second provider**: a second tracker, GitHub Issues, works without changing the core: HERMES steers the three
+  repositories of the [wip] suite, its own included, proving it is generic.
 - **8. Kairos integration and ML forecasting**: HERMES and Kairos work together, and machine-learning forecasts join
   the statistical ones where they do better.
 

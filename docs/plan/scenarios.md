@@ -24,6 +24,15 @@ step cites the feature IDs it exercises.
 | S11 | Onboarding a colleague: give a role password, they enter their own token in "My connections" | ? |
 | S12 | Author reminders: WALL-E comments on incomplete issues after N days, with follow-ups | ? |
 
+## Beyond parity
+
+Replayed at the end of Phase 7, not at cutover: the reference implementation cannot play it
+([decision 0010](../decisions/0010-second-provider-github-issues.md), #46).
+
+| # | Scenario | Frequency |
+|---|---|---|
+| S13 | Steering the [wip] suite: sync the issues of wip, HERMES and Kairos from GitHub, follow the epics, their sub-issues and the "blocked by" links across the three repositories, read the progress of each step; autonomous agents replay it through the interface, within their bounds | ? |
+
 ## Done when
 
 - [ ] Every scenario confirmed or removed, and its frequency filled.

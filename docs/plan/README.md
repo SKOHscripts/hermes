@@ -23,7 +23,8 @@ We start from clean foundations: no code is copied as is. Each feature is invent
 - **Usage parity.** Every feature and every usage of the reference implementation works the same way at the end. The
   exact definition of "the same" is the set of [usage scenarios](scenarios.md) plus the parity fixtures (#25).
 - **Genericity.** Nothing in the core assumes a given tracker, label scheme or workflow. Instance-specific behaviour
-  becomes configuration. A second real tracker proves it (Phase 7).
+  becomes configuration. A second real tracker proves it (Phase 7): GitHub Issues, with HERMES steering the [wip]
+  suite's own repositories ([decision 0010](../decisions/0010-second-provider-github-issues.md)).
 - **Traceability.** Every feature has an ID (Phase 1). Every spec requirement cites the features it covers (Phase 3).
   Every test cites its requirement. CI enforces the bijection.
 
@@ -61,7 +62,7 @@ Each phase is a GitHub milestone. The status column is updated when a phase star
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | not started |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | not started |
 | 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | not started |
-| 7. Second provider | A second real tracker and its profile | Works without changing the core | not started |
+| 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | not started |
 | 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | not started |
 
 ### Phase 0: Framing
@@ -125,8 +126,10 @@ then shadow run with zero difference, then done.
 
 ### Phase 7: Second provider
 
-- Choose the tracker (Jira or GitHub Issues), write its profile, and list what had to change in the core. The target
+- [The second provider is GitHub Issues](../decisions/0010-second-provider-github-issues.md) (accepted): steer wip,
+  HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
   is nothing.
+- Autonomous agents exercise the application on this use case, within bounds specified first (#46).
 
 ### Phase 8: Kairos integration and ML forecasting
 
