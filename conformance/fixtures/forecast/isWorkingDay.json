@@ -1,0 +1,78 @@
+{
+  "cases": [
+    {
+      "description": "A Wednesday is a working day.",
+      "expected": true,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "weekday",
+      "input": {
+        "day": "2026-03-18",
+        "holidays": null
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Saturday is not a working day.",
+      "expected": false,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "saturday",
+      "input": {
+        "day": "2026-03-21",
+        "holidays": null
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Sunday is not a working day.",
+      "expected": false,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "sunday",
+      "input": {
+        "day": "2026-03-22",
+        "holidays": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A holiday on a weekday is not a working day.",
+      "expected": false,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "holiday",
+      "input": {
+        "day": "2026-04-06",
+        "holidays": [
+          "2026-04-06"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A weekday that is not in the holidays is a working day.",
+      "expected": true,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "other-holiday",
+      "input": {
+        "day": "2026-04-07",
+        "holidays": [
+          "2026-04-06"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "isWorkingDay",
+  "kind": "function",
+  "reference": "app/workdays.py::is_workday"
+}

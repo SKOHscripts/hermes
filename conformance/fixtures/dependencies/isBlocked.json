@@ -1,0 +1,348 @@
+{
+  "cases": [
+    {
+      "description": "An item without blocker is not blocked.",
+      "expected": false,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "nothing-declared",
+      "input": {
+        "item": {
+          "blockedBy": [],
+          "id": 1,
+          "liftedRequests": [],
+          "open": true,
+          "requestBlockers": []
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A closed item is never blocked.",
+      "expected": false,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "closed-item",
+      "input": {
+        "item": {
+          "blockedBy": [
+            2
+          ],
+          "id": 1,
+          "liftedRequests": [],
+          "open": false,
+          "requestBlockers": [
+            101
+          ]
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": [
+          {
+            "id": 2,
+            "labels": [],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A request blocker blocks until marked lifted.",
+      "expected": true,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "request-not-lifted",
+      "input": {
+        "item": {
+          "blockedBy": [],
+          "id": 1,
+          "liftedRequests": [],
+          "open": true,
+          "requestBlockers": [
+            101
+          ]
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Every request blocker lifted: not blocked.",
+      "expected": false,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "requests-all-lifted",
+      "input": {
+        "item": {
+          "blockedBy": [],
+          "id": 1,
+          "liftedRequests": [
+            101,
+            102
+          ],
+          "open": true,
+          "requestBlockers": [
+            101,
+            102
+          ]
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "One request blocker still active is enough.",
+      "expected": true,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "one-request-left",
+      "input": {
+        "item": {
+          "blockedBy": [],
+          "id": 1,
+          "liftedRequests": [
+            102
+          ],
+          "open": true,
+          "requestBlockers": [
+            101,
+            102
+          ]
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An open work-item blocker blocks.",
+      "expected": true,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "work-item-open",
+      "input": {
+        "item": {
+          "blockedBy": [
+            2
+          ],
+          "id": 1,
+          "liftedRequests": [],
+          "open": true,
+          "requestBlockers": []
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": [
+          {
+            "id": 2,
+            "labels": [
+              "state::review"
+            ],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A closed work-item blocker is lifted.",
+      "expected": false,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "work-item-closed",
+      "input": {
+        "item": {
+          "blockedBy": [
+            2
+          ],
+          "id": 1,
+          "liftedRequests": [],
+          "open": true,
+          "requestBlockers": []
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": [
+          {
+            "id": 2,
+            "labels": [],
+            "open": false
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A work-item blocker in a near-final state is lifted.",
+      "expected": false,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "work-item-near-final",
+      "input": {
+        "item": {
+          "blockedBy": [
+            2
+          ],
+          "id": 1,
+          "liftedRequests": [],
+          "open": true,
+          "requestBlockers": []
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": [
+          {
+            "id": 2,
+            "labels": [
+              "state::integration"
+            ],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A work-item blocker that was not read blocks.",
+      "expected": true,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "work-item-unread",
+      "input": {
+        "item": {
+          "blockedBy": [
+            7
+          ],
+          "id": 1,
+          "liftedRequests": [],
+          "open": true,
+          "requestBlockers": []
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An item listed as its own blocker is ignored.",
+      "expected": false,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "blocks-itself",
+      "input": {
+        "item": {
+          "blockedBy": [
+            1
+          ],
+          "id": 1,
+          "liftedRequests": [],
+          "open": true,
+          "requestBlockers": []
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": [
+          {
+            "id": 1,
+            "labels": [],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "One active blocker among lifted ones is enough.",
+      "expected": true,
+      "features": [
+        "DEP-03",
+        "DEP-06"
+      ],
+      "id": "one-of-two-active",
+      "input": {
+        "item": {
+          "blockedBy": [
+            2,
+            3
+          ],
+          "id": 1,
+          "liftedRequests": [],
+          "open": true,
+          "requestBlockers": []
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ],
+        "workItems": [
+          {
+            "id": 2,
+            "labels": [],
+            "open": false
+          },
+          {
+            "id": 3,
+            "labels": [],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "isBlocked",
+  "kind": "function",
+  "reference": "app/dependency_rules.py::is_blocked"
+}

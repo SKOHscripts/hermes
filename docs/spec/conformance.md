@@ -5,7 +5,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `conformance/features.json`, `conformance/fixtures/` (one JSON file per exported function, and a `README.md`),
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
-Status: specified on 2026-12-18, not implemented. Ticket: #25.
+Status: implemented on 2026-12-18, with the fixtures of the dependencies and forecast domains; the write recorder of
+the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -40,7 +41,7 @@ must say which features of the inventory they prove, so that the missing ones ar
 - **R3.** When a fixture file is checked, it must be in canonical form: UTF-8, keys sorted, two-space indent, one
   trailing newline, exactly as the standard JSON serialiser writes it; every string in Unicode NFC with no carriage
   return; every non-integer number with at most 9 decimals, no NaN nor infinity; every list named in `unordered`
-  sorted ascending. A file that differs is reported with the first rule it breaks.
+  made of numbers or strings only, sorted ascending. A file that differs is reported with the first rule it breaks.
 - **R4.** When `python3 tools/conformance.py check` runs, it validates every `*.json` file under
   `conformance/fixtures/` (any depth; `README.md` files are skipped) against the schema and the rules of R3, and also
   checks that the file's path is `<domain>/<function>.json` with the file's own domain and function, that the domain
@@ -82,14 +83,16 @@ must say which features of the inventory they prove, so that the missing ones ar
   case needs another day, and never the clock.
 - **Dates and times**: a date is `YYYY-MM-DD`; a date-time is `YYYY-MM-DDTHH:MM:SSZ`, in UTC. The exporter converts
   any other zone or format before writing.
-- **No value is `null`.** The reference's empty-string sentinels ("no due date", "no milestone") are written `null`;
+- **Empty-string sentinels become `null`; absent is not `null`.** The reference's empty-string sentinels ("no due date", "no milestone") are written `null`;
   an absent key means the neutral model has no such field, which differs from `null`.
 - **Item IDs** in function cases are small invented integers (work items from 1, requests from 101). In journal cases,
   an ID the tracker creates during the operation is written `"{{created:<n>}}"`, numbered in order of first
   appearance, because the rewrite's tracker may number differently.
 - **Lists** keep the reference's order when order is part of the behaviour. A set (holidays, cycle members) is written
   sorted ascending (numbers by value, strings by code point) and its path listed in `unordered`, with `*` for every
-  element of a list (`changes/*/blocked`) and the empty path for the expected value itself.
+  element of a list (`changes/*/blocked`) and the empty path for the expected value itself. An unordered list holds
+  numbers or strings only: per-item results that the reference keeps in a map (the changes of a propagation plan)
+  are written as a list of objects sorted by item ID and compared in that order.
 - **Numbers**: integers are exact. Non-integers are written rounded to 9 decimals and match within 1e-9.
 - **Text**: NFC, `\n` line endings. A message of the reference is never compared as text (R2): the Kotlin wording is
   the domain spec's, and parity is on the cause.
@@ -97,9 +100,10 @@ must say which features of the inventory they prove, so that the missing ones ar
   shape, equals the expected one after sorting the `unordered` paths, with numbers compared as above and each
   `tolerance` field within its gap; every key of the expected output must be present, and no other key.
 - **Monte Carlo**: the expected statistics are the reference's percentiles p50, p85 and p95 in weeks, at 10,000
-  trials and its default seed, with a tolerance of 1 week each; the number of trials is exact. The exporter keeps a
-  random case only when the reference with 20 other seeds stays within that tolerance, so the gap absorbs the
-  generators' noise; the rules themselves are pinned by exact cases with constant samples.
+  trials and its default seed, with a tolerance of 1 week each; the number of trials is exact. The exporter fails
+  rather than write a random case for which the reference with one of 20 other seeds (1 to 20) leaves that
+  tolerance, so the gap absorbs the generators' noise; the rules themselves are pinned by exact cases with constant
+  samples.
 - **Journal kind**: `input` is `{"tracker": <state>, "operation": {"name": <string>, "parameters": <object>}}`;
   `expected` is `{"writes": [{"method", "path", "body"}], "finalState": <state>}`. Method is `POST`, `PUT`, `PATCH` or
   `DELETE`; path starts with `/`, without host, its query parameters sorted; body is a JSON object (a form body is
@@ -117,6 +121,10 @@ must say which features of the inventory they prove, so that the missing ones ar
   - `forecast`: `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday`, `holidayCalendar`,
     `teamThroughput`, `weeklyThroughputSamples`, `monteCarloForecast`, `remainingEffort`, `releaseReadiness`,
     `versionOrder`, `versionOverlaps`.
+  - Not exported in this slice: the reference's state costs (read from its store; the cases give costs directly),
+    the measurement period in words (display text in another language), the mapping of a request's version to a
+    release and the harmonisation of unprefixed releases (hard-coded instance value, listed in `propagationPlan`'s
+    `excluded`), and two working-day helpers that no inventory row cites and the reference does not use.
 
 ### Errors and edge cases
 
@@ -251,16 +259,18 @@ None: files only.
 - **Pitfall: the reference's paths are never written with their extension in a spec code span**: the code map check
   would look for them in this repository.
 
+- **Pitfall: fixtures arrive before their replays** (2026-12-18). The walking skeleton (#27, not merged) fails its
+  replay test on a fixture without a replay (`build.md R9`), and the 17 fixtures of this slice belong to domains
+  rewritten in Phase 5. Whichever of #25 and #27 merges second must reconcile them; the recommendation to #27 is that
+  R9 fail only for a fixture of a domain whose spec is implemented and list the others as pending. #27 also has to
+  list `*.json` files at any depth under `conformance/fixtures/` (the schema lives outside it), key its replays by
+  domain and function, and compare as § Business rules says.
+
 ### Open questions
 
-- Merge order with the walking skeleton (#27): its `build.md R9` fails on a fixture without a replay. If this ships
-  first, the skeleton's replay test meets 17 fixtures whose Kotlin domains do not exist yet. Recommended: R9 fails only
-  for a fixture of a domain whose spec is implemented, and lists the others as pending.
+None.
 
-### Impacts on existing specs
+### Impacts on existing specs (applied)
 
 - `continuous-integration.md`: R1 and § Design add the two steps of R11.
 - `README.md` of `docs/spec/`: a row for this spec.
-- The walking skeleton (#27, not merged): `build.md R9` lists `*.json` files at any depth under `conformance/fixtures/`
-  (the schema lives outside it), keys its replays by domain and function, and follows § Business rules for the
-  comparison.

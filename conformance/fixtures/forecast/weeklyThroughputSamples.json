@@ -1,0 +1,259 @@
+{
+  "cases": [
+    {
+      "description": "One count per week, most recent first; zero weeks are kept; older items are ignored.",
+      "expected": [
+        2,
+        1,
+        1,
+        0
+      ],
+      "features": [
+        "FCS-11",
+        "FCS-12"
+      ],
+      "id": "four-weeks",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "weeks": 4,
+        "workItems": [
+          {
+            "closedAt": "2026-03-18T07:00:00Z",
+            "id": 1,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2026-03-12T07:00:00Z",
+            "id": 2,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2026-03-11T07:00:00Z",
+            "id": 3,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "stateSince": "2026-02-27",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": "2026-02-18T07:00:00Z",
+            "id": 5,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2026-02-17T23:00:00Z",
+            "id": 6,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Dates after today and items without a done date are ignored.",
+      "expected": [
+        0,
+        0,
+        1
+      ],
+      "features": [
+        "FCS-11",
+        "FCS-12"
+      ],
+      "id": "future-and-undated-ignored",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "weeks": 3,
+        "workItems": [
+          {
+            "closedAt": "2026-03-20T07:00:00Z",
+            "id": 1,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "stateSince": null,
+            "workflowState": "delivered"
+          },
+          {
+            "closedAt": "2026-03-04T07:00:00Z",
+            "id": 4,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The 26-week window of the forecast.",
+      "expected": [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "features": [
+        "FCS-11",
+        "FCS-12"
+      ],
+      "id": "standard-window",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "weeks": 26,
+        "workItems": [
+          {
+            "closedAt": "2026-03-17T16:30:00Z",
+            "id": 1,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2026-02-02T08:00:00Z",
+            "id": 2,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2025-12-24T10:00:00Z",
+            "id": 3,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "stateSince": "2026-03-02",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "stateSince": "2026-01-05",
+            "workflowState": "delivered"
+          },
+          {
+            "closedAt": null,
+            "id": 6,
+            "open": true,
+            "stateSince": "2026-03-10",
+            "workflowState": "review"
+          },
+          {
+            "closedAt": null,
+            "id": 7,
+            "open": true,
+            "stateSince": null,
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 8,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2025-06-01T09:00:00Z",
+            "id": 9,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "weeklyThroughputSamples",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::weekly_throughput_samples"
+}

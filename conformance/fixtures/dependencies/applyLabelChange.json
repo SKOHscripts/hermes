@@ -1,0 +1,120 @@
+{
+  "cases": [
+    {
+      "description": "A scoped label replaces the labels of the same scope.",
+      "expected": [
+        "kind::bug",
+        "state::blocked"
+      ],
+      "features": [
+        "DEP-06"
+      ],
+      "id": "scoped-replaces-scope",
+      "input": {
+        "add": [
+          "state::blocked"
+        ],
+        "labels": [
+          "kind::bug",
+          "state::ready"
+        ],
+        "remove": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The scope is everything before the last double colon.",
+      "expected": [
+        "state::ready",
+        "state::step::two"
+      ],
+      "features": [
+        "DEP-06"
+      ],
+      "id": "nested-scope",
+      "input": {
+        "add": [
+          "state::step::two"
+        ],
+        "labels": [
+          "state::step::one",
+          "state::ready"
+        ],
+        "remove": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A label without scope is appended.",
+      "expected": [
+        "kind::bug",
+        "urgent"
+      ],
+      "features": [
+        "DEP-06"
+      ],
+      "id": "plain-label-appended",
+      "input": {
+        "add": [
+          "urgent"
+        ],
+        "labels": [
+          "kind::bug"
+        ],
+        "remove": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A label already present is not added twice.",
+      "expected": [
+        "urgent",
+        "kind::bug"
+      ],
+      "features": [
+        "DEP-06"
+      ],
+      "id": "no-duplicate",
+      "input": {
+        "add": [
+          "urgent"
+        ],
+        "labels": [
+          "urgent",
+          "kind::bug"
+        ],
+        "remove": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Removals apply first, then additions.",
+      "expected": [
+        "kind::bug",
+        "state::unblocked"
+      ],
+      "features": [
+        "DEP-06"
+      ],
+      "id": "remove-then-add",
+      "input": {
+        "add": [
+          "state::unblocked"
+        ],
+        "labels": [
+          "state::blocked",
+          "kind::bug"
+        ],
+        "remove": [
+          "state::blocked"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "applyLabelChange",
+  "kind": "function",
+  "reference": "app/dependency_rules.py::apply_label_change"
+}

@@ -1,0 +1,91 @@
+{
+  "cases": [
+    {
+      "description": "Numbers compare as numbers: v1.10 comes after v1.2.",
+      "expected": [
+        "v1.2.0",
+        "v1.9.3",
+        "v1.10.0"
+      ],
+      "features": [
+        "FCS-19"
+      ],
+      "id": "numeric",
+      "input": {
+        "titles": [
+          "v1.10.0",
+          "v1.2.0",
+          "v1.9.3"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A title without number goes last.",
+      "expected": [
+        "v1.0",
+        "v2.0",
+        "Backlog"
+      ],
+      "features": [
+        "FCS-19"
+      ],
+      "id": "without-number-last",
+      "input": {
+        "titles": [
+          "Backlog",
+          "v2.0",
+          "v1.0"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Every number of the title counts, in order.",
+      "expected": [
+        "Release 1",
+        "Release 2 - phase 3",
+        "Release 2 - phase 10"
+      ],
+      "features": [
+        "FCS-19"
+      ],
+      "id": "all-numbers-of-the-title",
+      "input": {
+        "titles": [
+          "Release 2 - phase 3",
+          "Release 2 - phase 10",
+          "Release 1"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Titles with the same numbers keep their input order.",
+      "expected": [
+        "1.2",
+        "v1.2",
+        "Later",
+        "Soon"
+      ],
+      "features": [
+        "FCS-19"
+      ],
+      "id": "ties-keep-order",
+      "input": {
+        "titles": [
+          "1.2",
+          "v1.2",
+          "Later",
+          "Soon"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "versionOrder",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::parse_version"
+}
