@@ -12,6 +12,7 @@ One spec per functional domain. Add a row when you add a spec, and update the st
 | Spec | Scope | Status |
 |------|-------|--------|
 | [`code-map.md`](code-map.md) | Code map: index for contributors and coding agents, public page, and the spec/code bijectivity check. | implemented |
+| [`conformance.md`](conformance.md) | Parity oracle: golden fixtures exported from the reference implementation, their format, checks and coverage. | specified |
 | [`continuous-integration.md`](continuous-integration.md) | GitHub Actions: checks on every PR and push, publication of the documentation site. | implemented |
 | [`docs-site.md`](docs-site.md) | Documentation site: its publication, its configuration and its checks; the generator is wip's. | implemented |
 | [`user-pages.md`](user-pages.md) | User pages of the documentation site: what HERMES does, its story, its roadmap and how to use it; the README points to them. | implemented |
