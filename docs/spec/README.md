@@ -16,6 +16,7 @@ One spec per functional domain. Add a row when you add a spec, and update the st
 | [`docs-site.md`](docs-site.md) | Documentation site: its publication, its configuration and its checks; the generator is wip's. | implemented |
 | [`user-pages.md`](user-pages.md) | User pages of the documentation site: what HERMES does, its story, its roadmap and how to use it; the README points to them. | implemented |
 | [`build.md`](build.md) | Gradle project, modules and their dependency rule, versions, packaging of the application and of WALL-E, release workflow and gate. | specified, not implemented |
+| [`skeleton.md`](skeleton.md) | Walking skeleton: the work items of a GitLab project read by the connector, listed by the application and printed by native WALL-E in dry run, on a synthetic tracker shared by tests and the demo; early checks. Transient: moves to the domain specs of Phase 5. | specified, not implemented |
 
 ## Template
 
