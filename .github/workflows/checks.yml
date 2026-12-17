@@ -1,7 +1,8 @@
 # HERMES checks (docs/spec/continuous-integration.md): on every PR and every push to main, with no path filter, so nothing
 # escapes them. Two parallel jobs:
 # - tools: unit tests of tools/, the spec/code bijectivity check of the code map (docs/spec/code-map.md), the build
-#   check of the documentation site (docs/spec/docs-site.md), the copies of the suite's shared files and the wip pin;
+#   check of the documentation site (docs/spec/docs-site.md), the conformance fixtures and their coverage
+#   (docs/spec/conformance.md), the copies of the suite's shared files and the wip pin;
 # - app: the application's Gradle checks, skipped while settings.gradle.kts is absent (Kotlin Multiplatform, issue #2).
 name: HERMES checks
 
@@ -37,6 +38,9 @@ jobs:
       - run: python3 wip/tools/make_code_map.py --check
       # Fails on a broken link or anchor, an unknown requirement or feature, or a malformed decision file.
       - run: python3 wip/tools/make_site.py --check
+      # Conformance fixtures: schema and normalisation fail the job; the coverage only reports (docs/spec/conformance.md).
+      - run: python3 tools/conformance.py check
+      - run: python3 tools/conformance.py coverage
       # Skills, suite rules, PR template and issue forms: identical to wip at the pin (docs/spec/shared-skills.md and
       # templates.md of SKOHscripts/wip).
       - run: python3 wip/tools/sync_claude.py --check --into .
