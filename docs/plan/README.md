@@ -71,7 +71,7 @@ Each phase is a GitHub milestone. The status column is updated when a phase star
 - [UI architecture](../decisions/0002-ui-architecture.md) (accepted)
 - [Technical stack and module layout](../decisions/0003-technical-stack.md) (accepted)
 - [Domain glossary](../decisions/0004-domain-glossary.md) (accepted)
-- [Provider capabilities](../decisions/0005-provider-capabilities.md)
+- [Provider capabilities](../decisions/0005-provider-capabilities.md) (accepted)
 - [Instance configuration outside the repository](../decisions/0006-instance-configuration.md)
 - [Usage scenarios that define parity](scenarios.md)
 
