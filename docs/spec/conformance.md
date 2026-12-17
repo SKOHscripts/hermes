@@ -259,12 +259,12 @@ None: files only.
 - **Pitfall: the reference's paths are never written with their extension in a spec code span**: the code map check
   would look for them in this repository.
 
-- **Pitfall: fixtures arrive before their replays** (2026-12-18). The walking skeleton (#27, not merged) fails its
-  replay test on a fixture without a replay (`build.md R9`), and the 17 fixtures of this slice belong to domains
-  rewritten in Phase 5. Whichever of #25 and #27 merges second must reconcile them; the recommendation to #27 is that
-  R9 fail only for a fixture of a domain whose spec is implemented and list the others as pending. #27 also has to
-  list `*.json` files at any depth under `conformance/fixtures/` (the schema lives outside it), key its replays by
-  domain and function, and compare as § Business rules says.
+- **Fixtures arrive before their replays** (2026-12-18). The 17 fixtures of this slice belong to domains rewritten in
+  Phase 5, after the walking skeleton (#27). The replay test of #27 (`build.md R9`, in its pull request) therefore
+  fails only for a fixture of a domain whose rewrite has started, and counts the others as pending; it lists the
+  `*.json` files at any depth under `conformance/fixtures/` (the schema lives outside it), keys its replays by domain
+  and function, and compares as § Business rules says. Rejected: failing on any file without a replay, which would
+  keep the build red from this export to the end of Phase 5.
 
 ### Open questions
 
