@@ -87,8 +87,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   registered for a domain and a function. The test holds the list of the domains whose rewrite has started, empty in
   the skeleton. A file of a listed domain with no replay fails the test, naming the file, so a domain is never
   rewritten with a fixture left unreplayed; a file of another domain is pending. The test prints "conformance: <r>
-  files replayed, <p> pending (domains not rewritten yet)." Until the traceability check exists (#26), the `tools` job
-  prints the notice "Traceability check not written yet (#26)." and reports nothing as checked.
+  files replayed, <p> pending (domains not rewritten yet).".
 
 #### Release
 
@@ -209,8 +208,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `hermes.version`.
 - R6, R7, R8: the `jvm` and `native` jobs of "HERMES checks" are green on the implementing pull request, including the
   start of the packaged application and the `ldd` step.
-- R9: `ConformanceReplayTest.kt::replaysEveryFixture`, on the JVM and on linuxX64; the notice appears in the summary
-  of every run of the `tools` job.
+- R9: `ConformanceReplayTest.kt::replaysEveryFixture`, on the JVM and on linuxX64.
 - R10, R11: the release `v0.1.0` is published by "HERMES release" with its three files, after a pull request that
   moves the `wip` pin; before it, one run started with a version other than `hermes.version` is refused by the gate
   and creates no tag.
@@ -280,8 +278,6 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     `gradle/libs.versions.toml`, then `./gradlew --no-daemon linuxX64Test :wall-e:linkReleaseExecutableLinuxX64`,
     `wall-e.kexe --version`, `ldd wall-e.kexe` printed and failed on `libcurl|libssl|libcrypto`, and
     `actions/upload-artifact` of the binary as `wall-e-linux-x64`, 7 days.
-- **`tools` job**: one more step after the code map check, the notice of R9 for #26, which #26 replaces with its
-  check.
 - **Conformance replay**: `conformance/src/commonTest/kotlin/com/skohscripts/hermes/conformance/ConformanceReplayTest.kt`
   lists `conformance/fixtures/` with kotlinx-io, relative to the module directory, which both test tasks use as their
   working directory. #25 defines the fixture format and the comparison rules; the test counts `*.json` files only, so
@@ -330,7 +326,7 @@ None.
 | R6 | `app/build.gradle.kts` | the `jvm` job |
 | R7 | `wall-e/build.gradle.kts` | the `native` job |
 | R8 | `.github/workflows/checks.yml` | the workflow runs |
-| R9 | `ConformanceReplayTest.kt`, `.github/workflows/checks.yml` | `ConformanceReplayTest.kt::replaysEveryFixture`, the workflow runs |
+| R9 | `ConformanceReplayTest.kt` | `ConformanceReplayTest.kt::replaysEveryFixture` |
 | R10, R11 | `.github/workflows/release.yml` | the release `v0.1.0` and one refused run |
 
 ### Decisions and pitfalls

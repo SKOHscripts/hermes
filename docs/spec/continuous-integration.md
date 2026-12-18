@@ -21,7 +21,8 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 
 - **R1.** On every PR and every push to `main`, with no path filter, the "HERMES checks" workflow runs the unit tests
   of `tools/`, the code map check (`code-map.md` R3), the build check of the documentation site (`docs-site.md`
-  R2) and the check of the conformance fixtures (`conformance.md` R4). A failure turns the PR red. The coverage report
+  R2), the check of the conformance fixtures (`conformance.md` R4) and the traceability check (`traceability.md` R9).
+  A failure turns the PR red. The coverage report
   of the fixtures (`conformance.md` R8) runs too and never fails.
 - **R2.** On every pull request and every push to `main`, the same workflow runs the application's checks, `build.md`
   R8 and R9.
@@ -60,7 +61,8 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 
 - `checks.yml`, job `tools`: checkout with the `wip` submodule, Python 3.11 (the minimum HERMES supports),
   `pip install --require-hashes -r wip/tools/requirements-site.txt`, `python3 -m unittest discover -s tools -p 'test_*.py'`,
-  then `python3 wip/tools/make_code_map.py --check`, `python3 wip/tools/make_site.py --check`,
+  then `python3 wip/tools/make_code_map.py --check`, `python3 tools/traceability.py check`,
+  `python3 wip/tools/make_site.py --check`,
   `python3 tools/conformance.py check` and `python3 tools/conformance.py coverage` (`conformance.md` R11),
   `python3 wip/tools/sync_claude.py --check --into .` (the shared skills, suite rules and templates match wip at the
   pin, R6), `python3 wip/tools/versions.py suite --tool hermes` (R8), and a notice, never a failure, when the `wip`
@@ -69,8 +71,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   "$GITHUB_REPOSITORY"` with the repository's `GITHUB_TOKEN` (`issues: write`), which creates or updates the common
   labels of the suite and never deletes one (R7).
 - `checks.yml`, jobs `jvm` ("Application (JVM)") and `native` ("WALL-E (linuxX64)"): the application's checks, its
-  packaged start and the native binary, as `build.md` § Design describes them; the `tools` job also prints the notice
-  of `build.md` R9 until the traceability check exists (#26).
+  packaged start and the native binary, as `build.md` § Design describes them.
 - `release.yml` ("HERMES release"): the gate, the builds and the publication of `build.md` R10 and R11.
 - `pages.yml`: checkout with the `wip` submodule, the same pinned installation, `python3 wip/tools/make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, then
   `actions/upload-pages-artifact` and `actions/deploy-pages`.
