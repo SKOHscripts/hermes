@@ -7,7 +7,14 @@ import kotlinx.io.readString
 import com.skohscripts.hermes.core.guards.DescriptionProblem
 import com.skohscripts.hermes.core.guards.DescriptionRules
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.guards.TimestampLines
 import com.skohscripts.hermes.core.guards.descriptionProblems
+import com.skohscripts.hermes.core.guards.isFinishedStatus
+import com.skohscripts.hermes.core.guards.moveBlockToEnd
+import com.skohscripts.hermes.core.guards.replaceOrAppendBlock
+import com.skohscripts.hermes.core.guards.sameBlockContent
+import com.skohscripts.hermes.core.guards.textileCellText
+import com.skohscripts.hermes.core.guards.writeAllowed
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,14 +31,29 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ConformanceReplayTest {
-    /** The domains whose rewrite has started: each of their fixture files needs a replay. Empty in the skeleton. */
-    private val startedDomains: Set<String> = emptySet()
+    /** The domains whose rewrite has started: each of their fixture files needs a replay. */
+    private val startedDomains: Set<String> = setOf("guards")
 
     /** The replays, by domain and function; each compares the cases of one fixture file (docs/spec/conformance.md). */
     private val replays: Map<Pair<String, String>, (JsonObject) -> Unit> = mapOf(
         ("guards" to "descriptionGuard") to cases { problems(descriptionProblems(it.text("old"), it.text("new"), workItemRules(it))) },
         ("guards" to "requestDescriptionGuard") to cases {
             problems(descriptionProblems(it.text("old"), it.text("new"), DescriptionRules(REQUEST_ATTACHMENTS, markers(it))))
+        },
+        ("guards" to "steeringBlockSame") to cases { JsonPrimitive(sameBlockContent(it.text("a"), it.text("b"), timestamps(it))) },
+        ("guards" to "requestBlockSame") to cases { JsonPrimitive(sameBlockContent(it.text("a"), it.text("b"), timestamps(it))) },
+        ("guards" to "steeringBlockUpsert") to cases {
+            JsonPrimitive(replaceOrAppendBlock(it.text("description"), it.text("block")!!, markers(it)))
+        },
+        ("guards" to "requestBlockUpsert") to cases { JsonPrimitive(moveBlockToEnd(it.text("description"), it.text("block")!!, markers(it))) },
+        ("guards" to "requestCellText") to cases { JsonPrimitive(textileCellText(it.text("text"))) },
+        ("guards" to "finishedRequestStatus") to cases { JsonPrimitive(isFinishedStatus(it.text("status"), it.strings("finishedStatuses")!!)) },
+        ("guards" to "writeLock") to cases {
+            val allowed = writeAllowed(
+                it.text("method")!!, it.text("path")!!, it.strings("required")!!.toSet(), it.strings("roleCapabilities")?.toSet(),
+                READ_ONLY_PATHS,
+            )
+            JsonPrimitive(allowed)
         },
     )
 
@@ -67,7 +89,12 @@ class ConformanceReplayTest {
 
     private fun JsonObject.text(key: String): String? = this[key]!!.jsonPrimitive.contentOrNull
 
+    private fun JsonObject.strings(key: String): List<String>? = (this[key] as? JsonArray)?.map { it.jsonPrimitive.content }
+
     private fun markers(input: JsonObject) = input["steeringMarkers"]!!.jsonObject.let { Markers(it.text("start")!!, it.text("end")!!) }
+
+    private fun timestamps(input: JsonObject) =
+        input["timestampLines"]!!.jsonObject.let { TimestampLines(it.text("syncLinePrefix")!!, it.text("modifiedRowLabel")!!) }
 
     private fun workItemRules(input: JsonObject) =
         DescriptionRules(WORK_ITEM_ATTACHMENTS, markers(input), input["section"]!!.jsonObject.text("heading"))
@@ -107,5 +134,6 @@ class ConformanceReplayTest {
             Regex("attachment:[^\\s|)\\]\"'>]+"),
             Regex("!\\s*(?:\\{[^}]*\\}|[<>=])?\\s*([^\\s!()]+\\.(?:png|jpe?g|gif|bmp|svg|webp|tiff?))", RegexOption.IGNORE_CASE),
         )
+        val READ_ONLY_PATHS = listOf("/api/graphql")
     }
 }

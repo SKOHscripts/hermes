@@ -5,7 +5,9 @@ import com.skohscripts.hermes.core.guards.DescriptionProblem.LostAttachments
 import com.skohscripts.hermes.core.guards.DescriptionProblem.LostLines
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Invented tracker syntax, so that nothing here assumes a real tracker. */
 class GuardsTest {
@@ -98,5 +100,81 @@ class GuardsTest {
             "The description is not written, as it would lose content: team lines would disappear: \"Gone\"",
             refusalMessage(listOf(LostLines(listOf("Gone"), 0))),
         )
+    }
+
+    /** guards R6: line endings, timestamp lines and blank edges do not count; any other change does. */
+    @Test
+    fun ignoresTimestampsAndLineEndings() {
+        val timestamps = TimestampLines("_Synced on:", "Changed at")
+        val a = "START\n| Rank | 2 |\n| Changed at | 2026-03-17 |\n_Synced on: 2026-03-18_\nEND"
+        val b = "\r\nSTART\r\n| Rank | 2 |\r|  Changed at  | 2026-03-18 |\r\n_Synced on: 2026-03-19_\r\nEND\n\n"
+        assertTrue(sameBlockContent(a, b, timestamps))
+        assertFalse(sameBlockContent(a, a.replace("| 2 |", "| 1 |"), timestamps))
+        // Only whole timestamp lines are ignored, not the label elsewhere.
+        assertFalse(sameBlockContent(a, a.replace("| Rank |", "| Rank Changed at |"), timestamps))
+        assertTrue(sameBlockContent(null, "\n", timestamps))
+    }
+
+    /** guards R7: an existing steering block is replaced where it is; otherwise the block is appended. */
+    @Test
+    fun replacesOrAppendsTheSteeringBlock() {
+        val block = "${steering.start}\nnew \$1 \\n\n${steering.end}"
+        assertEquals(
+            "Goal\n\n$block\n\nNotes",
+            replaceOrAppendBlock("Goal\n\n${steering.start}\nold\n${steering.end}\n\nNotes", block, steering),
+        )
+        assertEquals("Goal\n\n$block\n", replaceOrAppendBlock("Goal \n\n", block, steering))
+        assertEquals("$block\n", replaceOrAppendBlock(null, block, steering))
+        assertEquals("$block\n", replaceOrAppendBlock(" \n", block, steering))
+    }
+
+    /** guards R8: the request section is removed wherever it is and appended as the last lines. */
+    @Test
+    fun movesTheRequestSectionToTheEnd() {
+        val block = "${steering.start}\nnew\n${steering.end}"
+        assertEquals(
+            "Goal\n\n\n\nLater\n\n$block\n",
+            moveBlockToEnd("Goal\n\n${steering.start}\nold\n${steering.end}\n\nLater", block, steering),
+        )
+        assertEquals("Goal\n\n$block\n", moveBlockToEnd("Goal", block, steering))
+        assertEquals("$block\n", moveBlockToEnd("${steering.start}\nold\n${steering.end}\n", block, steering))
+        assertEquals("$block\n", moveBlockToEnd(null, block, steering))
+    }
+
+    /** guards R9: cell text is flattened, its separator escaped and its markup wrapped; nothing is a dash. */
+    @Test
+    fun makesCellTextInert() {
+        assertEquals("==a b c==", textileCellText(" a\n\tb\u00a0 c\r\n"))
+        assertEquals("==x &#124; *y*==", textileCellText("x | *y*"))
+        assertEquals("-", textileCellText("\n "))
+        assertEquals("-", textileCellText(null))
+    }
+
+    /** guards R10: a status is finished when it starts with a finished one, case and accents ignored on both sides. */
+    @Test
+    fun recognisesFinishedStatuses() {
+        val finished = listOf("Done", " Résumé sent ")
+        assertTrue(isFinishedStatus("DONE: shipped", finished))
+        assertTrue(isFinishedStatus("resume sent", finished))
+        assertTrue(isFinishedStatus("Re\u0301sume\u0301 sent twice", finished)) // already decomposed accents
+        assertTrue(isFinishedStatus("RÉSUMÉ SENT", listOf("resume")))
+        assertFalse(isFinishedStatus("Not done", finished))
+        assertFalse(isFinishedStatus("", finished))
+        assertFalse(isFinishedStatus(null, finished))
+        assertFalse(isFinishedStatus("Done", emptyList()))
+    }
+
+    /** guards R11: reads and read-only paths pass; a write needs one required capability, unless there is no role. */
+    @Test
+    fun locksWritesTheRoleLacks() {
+        val required = setOf("items.write", "admin")
+        val readOnly = listOf("/query")
+        assertTrue(writeAllowed("head", "/items/1", required, emptySet(), readOnly))
+        assertTrue(writeAllowed("POST", "/v1/query", required, emptySet(), readOnly))
+        assertFalse(writeAllowed("POST", "/query/run", required, emptySet(), readOnly))
+        assertFalse(writeAllowed("PATCH", "/items/1", required, setOf("links.write"), readOnly))
+        assertTrue(writeAllowed("PATCH", "/items/1", required, setOf("admin"), readOnly))
+        assertTrue(writeAllowed("DELETE", "/items/1", required, null, readOnly))
+        assertFalse(writeAllowed("DELETE", "/items/1", emptySet(), emptySet(), readOnly))
     }
 }

@@ -8,7 +8,8 @@ the connectors, the sync and WALL-E call before they write. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/guards/WriteLock.kt`. Tests: `GuardsTest.kt`, and the replay
 of `conformance/fixtures/guards/` in `ConformanceReplayTest.kt`._
 
-Status: specified on 2026-12-18, not implemented. Ticket: #62.
+Status: implemented on 2026-12-18, for the pure guards; the writes that call them come with their slices (§ Out of
+scope). Ticket: #62.
 
 ## 1. Business need
 
@@ -69,7 +70,7 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   blank text is "-" (GRD-20).
 - **R10.** When HERMES decides whether a request is finished, a status that starts with one of the finished statuses
   of the profile, both compared in lower case, without accents and trimmed, is finished, and an empty or missing
-  status is not; a finished request is never written to (GRD-11).
+  status is not (GRD-11).
 - **R11.** When a tracker request is about to be sent, the write lock lets it pass when it is a read (method GET, HEAD
   or OPTIONS, in any case, or a path ending with one of the connector's read-only paths, such as a query endpoint
   reached with POST), when there is no current role (outside an interactive request: start-up, scripts, tests, batch
@@ -162,6 +163,8 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
     the GitLab connector and storage slices, then the request-tracker connector slice.
   - GRD-10 (the request-tracker write is opt-in, off by default, a section at the end with no link to work items):
     the request-tracker connector slice, which builds the section and reads the setting; R8 and R9 are its pure parts.
+  - Skipping the steering-section write of a finished request (the rest of GRD-11, which R10 decides): the
+    request-tracker connector slice.
   - The refusal message of the write lock, which says that the role is at fault and not the token (the message part
     of GRD-17), and the per-tracker capabilities a write requires: the GitLab connector slice, with the client hook
     that calls R11. Setting and releasing the current role per HTTP request (the scoping part of GRD-18): the
@@ -171,6 +174,11 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   connector slice for the sync, and the dependency engine and native WALL-E slice; both are scenarios of the oracle.
 - **The scheduled automation**: GRD-24 (WALL-E re-reads, defers and guards each rewrite): the dependency engine and
   native WALL-E slice.
+- **The list of repositories that may be written**, which the write guard enforces for autonomous agents
+  ([decision 0010](../decisions/0010-second-provider-github-issues.md), point 4): Phase 7, in the spec of #46.
+- **The profile keys** for the markers, the blocked-by heading, the timestamp texts and the finished statuses: they
+  arrive in `profiles/profile.schema.json` with the slices that read them; until then the callers, the tests and the
+  replay give the values.
 - **The text of the blocks** (their headings, rows and labels): display text, built by the connector slices; the
   guards only compare, place and escape it.
 - **The shadow run** of this slice against real data waits for the writes above: the guards alone plan no write.
@@ -258,7 +266,8 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
 ### Open questions
 
 The reference's doubtful behaviours found while writing this slice, recorded rather than chosen. Each keeps the
-reference's behaviour until the owner answers.
+reference's behaviour until the owner answers; they are left open on purpose while the status says implemented, an
+exception to the suite's rule that the answers close.
 
 1. **Short team lines are found too easily.** A line is kept when it appears anywhere in the new text, so a short line
    ("-", "Goal") is almost always found. Recommendation: keep the rule (it lets a line move into a table cell), and
@@ -269,9 +278,12 @@ reference's behaviour until the owner answers.
    silently stops every request write. Recommendation: the profile schema refuses an empty entry, in the settings
    slice.
 4. **`==` inside a cell's text ends the inert wrapper early** (R9), so the rest of the text is read as markup.
-   Recommendation: treat it as a reference defect and escape `=` in the request-tracker connector slice, with its own
-   requirement.
+   Recommendation: treat it as a reference defect and escape `=` in `textileCellText` (R9, in the core), with a new
+   requirement, before the request-tracker connector slice writes cells.
 5. **The blocked-by heading loses the reference's accent tolerance**: the reference accepts its own heading with or
    without an accent, while the profile gives one heading compared ignoring case only, so a description using the
    other spelling would be read as team text in the shadow run. Recommendation: let the profile list the accepted
    spellings of the heading, with the dependencies slice that owns the section.
+6. **Three small divergences from the reference**, recorded in § Decisions and pitfalls: the timestamp line matched on
+   its prefix without the closing `_`, an upload path's reported name cut at a `:`, and lines split at CR LF, LF and
+   CR only. No fixture case shows any of them. Recommendation: keep them.
