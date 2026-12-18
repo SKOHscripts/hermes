@@ -255,12 +255,13 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **Version.** `core/build.gradle.kts` generates `HermesBuild.VERSION` into a generated `commonMain` source directory
   from `hermes.version`, as Kairos generates `KairosBuild`; `app` and `wall-e` print it.
 - **Application image.** `app/build.gradle.kts` registers two `Exec` tasks that call the toolchain JDK's own tools:
-  `jlinkRuntime` (`jlink --add-modules <list> --strip-debug --no-header-files --no-man-pages`) and `packageAppImage`
+  `jlinkRuntime` (`jlink --add-modules <list> --strip-debug --no-header-files --no-man-pages --compress zip-6`) and `packageAppImage`
   (`jpackage --type app-image --name hermes --app-version <hermes.version> --input <jar directory> --main-jar
   <app jar> --main-class com.skohscripts.hermes.app.MainKt --runtime-image <jlinkRuntime output> --dest
-  app/build/jpackage`). The jar directory holds the `jvmJar` of `app` and its `jvmRuntimeClasspath`. The module list
-  is what `jdeps --print-module-deps` reports for those jars, plus `jdk.crypto.ec`, written in the build file with a
-  comment.
+  app/build/jpackage`). The jar directory, `app/build/jpackage-input`, written by the `Sync` task `collectJars`, holds
+  the `jvmJar` of `app` and its `jvmRuntimeClasspath`. The module list is what `jdeps --multi-release 21
+  --ignore-missing-deps --print-module-deps` reports for those jars, plus `jdk.crypto.ec`, written in the build file
+  with a comment.
 - **Native binary.** `wall-e/build.gradle.kts`: `linuxX64 { binaries.executable { baseName = "wall-e"; entryPoint =
   "com.skohscripts.hermes.walle.main" } }`.
 - **`checks.yml`**, after this spec ships (the `tools` job unchanged):
@@ -373,6 +374,13 @@ None.
 - **A portable application image, not a single file** (2026-12-17). jpackage makes an installer or a directory, never
   one executable file; the `.tar.gz` of the directory is the closest to the reference's single executable (DSK-01),
   and runs on any Linux distribution, which a `.deb` does not. The size accepted in decision 0003 holds.
+- **The runtime compressed** (2026-12-18, at implementation): without `--compress zip-6`, the image weighs 108 MB, above
+  the 80 MB of decision 0003; with it, 77 MB (54 MB as `.tar.gz`), measured with the JDK 21 of an Arch Linux machine.
+  Rejected: dropping `java.desktop`, which `jdeps` reports for the libraries of the keyring (a class missing at run
+  time would only show on that path).
+- **Pitfall: "pure virtual method called"**: the jpackage launcher of the JDK 21 packaged by Arch Linux prints these
+  two lines on its standard error at each start, even for an empty program, and the program runs normally. Temurin's,
+  which CI uses, is the reference.
 - **`jdk.crypto.ec` added to the runtime by hand** (2026-12-17): `jdeps` does not report it, and without it a TLS
   handshake with an elliptic-curve certificate fails at run time in the packaged application only.
 - **Release by a dispatched workflow, not by a pushed tag** (2026-12-17). The issue says "a release workflow on a
