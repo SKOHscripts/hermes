@@ -91,7 +91,7 @@ writing the trackers, and the run that applies the plan, follow in the second is
   the dependencies between two reported items are left out, so that a cycle keeps its values, while a dependency with
   one end outside still propagates (DEP-12).
 - **R10.** When HERMES plans the priorities (DEP-09), level 1 being the highest and the lowest level being the size of
-  the profile's priority scale, every item on a dependency that R9 keeps and that has no priority starts at the lowest
+  the profile's priority scale (at least one level, else the plan is refused), every item on a dependency that R9 keeps and that has no priority starts at the lowest
   level; then, repeatedly until nothing changes, a blocker whose level is lower than one level above the item it
   blocks (level 1 at best) is raised to that level. A priority is never lowered, and only work-item blockers raise one.
   When an item at level 1 is blocked by one at level 1, both stay there and the pair is reported as a tie (sorted by
@@ -165,8 +165,8 @@ writing the trackers, and the run that applies the plan, follow in the second is
 - An item listed as its own blocker: ignored by R7; R9 reports it among the cycles, as the reference does.
 - A blocker that is not read: blocking (R6, R7), propagates nothing (R9), and keeps the status its row says (R13).
 - A request blocker without a known version: no release required (R11).
-- An empty priority scale: no priority is planned; a scale of one level ties every blocked item at level 1 with its
-  blocker (R10).
+- An empty priority scale: the plan is refused, as there is no lowest level (R10); a scale of one level ties every
+  blocked item at level 1 with its blocker.
 - Hundreds of items: the fixed points of R10 and R11 run at most as many passes as items plus two, each pass linear in
   the dependencies; a description is read in time linear in its length times its number of lines.
 
@@ -199,7 +199,7 @@ writing the trackers, and the run that applies the plan, follow in the second is
   (`DependenciesTest.kt::putsTheDerivedStatesInLine`); the fixture `dependencies/blockedLabelChange.json` replays.
 - R9: closed and unread blockers, cycles and their downstream items, a blocker outside a cycle
   (`DependenciesTest.kt::leavesCyclesAndClosedItemsOut`); the fixture `dependencies/propagationPlan.json` replays.
-- R10: one level above, never lowered, chains, ties, default priority, causes
+- R10: one level above, never lowered, chains, ties, default priority, causes, an empty scale refused
   (`DependenciesTest.kt::raisesBlockersOneLevelAbove`); the fixture `dependencies/propagationPlan.json` replays.
 - R11: blocker releases by version, request versions, prefix harmonised, never lowered, causes
   (`DependenciesTest.kt::propagatesReleases`); the fixture `dependencies/propagationPlan.json` replays.

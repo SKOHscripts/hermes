@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.guards.blockedBySection
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -240,6 +241,8 @@ class DependenciesTest {
             listOf(PlannedChange(1, 3, Cause(CauseKind.DEFAULT_PRIORITY), null, null), raised(2, 2, 1)),
             plan(DependencyItem(1, true, blockedBy = listOf(2)), DependencyItem(2, true), DependencyItem(3, true)).changes,
         )
+        // An empty scale has no lowest level: refused rather than planning level 0.
+        assertFailsWith<IllegalArgumentException> { propagationPlan(listOf(DependencyItem(1, true, blockedBy = listOf(2)), DependencyItem(2, true)), emptyMap(), 0, suffix) }
         // Two items blocked by one: the cause names both, sorted.
         assertEquals(
             listOf(raised(3, 1, 1, 2)),

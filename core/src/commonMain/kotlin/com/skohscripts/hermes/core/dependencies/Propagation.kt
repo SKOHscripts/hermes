@@ -23,6 +23,7 @@ data class PropagationPlan(val changes: List<PlannedChange>, val cycles: List<Lo
  * suffix of the release convention. Nothing is lowered; the cycles keep their values.
  */
 fun propagationPlan(items: List<DependencyItem>, requestVersions: Map<Long, String>, lowestPriority: Int, releaseSuffix: String): PropagationPlan {
+    require(lowestPriority >= 1) { "the priority scale needs at least one level" }
     val open = items.filter { it.open }
     val openIds = open.map { it.id }.toSet()
     // A dependency is (blocked, blocker), between two open items read (R9).
