@@ -413,6 +413,13 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   their keys, types, required keys or rules differ. Rejected: a JSON Schema validator library at run time (the ones on
   Maven Central are JVM-only, so WALL-E could not use them, and they bring Jackson); YAML or TOML (one more library,
   and the reference's settings are JSON).
+- **The wording of a profile's problems** (2026-12-18, at implementation): `<key>` is the dotted path of the key
+  (`deliveryTracker.apiUrl`), and `$` the whole file. The problems are "required key missing", "unknown key",
+  "expected a string", "expected an object", "must be from <min> to <max> characters", "must match <pattern>", "must
+  be one of: <values>" and "not valid JSON: <first line of the parser's message>". Unknown keys of an object are listed
+  before its rules, in the order of the file, then the rules in the order of `PROFILE_RULES`. The pattern of `apiUrl`
+  is `^https?://[^/?#\s]+(/[^?#\s]*)?$`. `ProfileFilesTest.kt` reads files of the repository, so it runs on the JVM
+  only (`core/src/jvmTest`); `ProfileTest.kt` runs on both targets.
 - **No `schemaVersion` key yet** (2026-12-17): unknown and missing keys are refused, so a future format change is
   detected; the settings spec decides how profiles migrate (CFG-05 is replaced by an import at cutover, #28).
 - **Token from the environment before the keyring** (2026-12-17): CI and headless runs have no Secret Service; the
