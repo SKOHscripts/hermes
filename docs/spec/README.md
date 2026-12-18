@@ -19,6 +19,7 @@ One spec per functional domain. Add a row when you add a spec, and update the st
 | [`traceability.md`](traceability.md) | Traceability check: inventory feature, spec requirement and test, in both directions, strict domain by domain. | implemented |
 | [`build.md`](build.md) | Gradle project, modules and their dependency rule, versions, packaging of the application and of WALL-E, release workflow and gate. | implemented |
 | [`guards.md`](guards.md) | Data safety guards: the description guard, the managed regions and their change detection, finished requests and the role write lock. | implemented |
+| [`providers.md`](providers.md) | Connectors: the delivery-tracker connector's reads and writes behind the tracker abstraction, decided by capabilities, guarded and locked by role; the GitLab connector and an in-memory test connector. | specified |
 | [`skeleton.md`](skeleton.md) | Walking skeleton: the work items of a GitLab project read by the connector, listed by the application and printed by native WALL-E in dry run, on a synthetic tracker shared by tests and the demo; early checks. Transient: moves to the domain specs of Phase 5. | implemented |
 
 ## Template

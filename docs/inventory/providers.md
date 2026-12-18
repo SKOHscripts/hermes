@@ -1,8 +1,8 @@
 # Connectors, cache, sync orchestration and history (PRV)
 
-Prefix: PRV. Issue: #10. Spec to write: `providers.md`.
+Prefix: PRV. Issue: #10. Spec: `providers.md`.
 
-Part of #1. Spec to write: `docs/spec/providers.md` and `docs/spec/sync.md`.
+Part of #1. Specs: `docs/spec/providers.md`, and `docs/spec/sync.md` to write.
 
 These are the features of this domain in the reference implementation (Python, `hermes/` in the private dotfiles repository; source paths below are relative to that folder). There is one row per observable behaviour. Each ID is stable: spec requirements will cite it.
 
