@@ -312,7 +312,7 @@ None.
 | `./gradlew checkModuleDependencies` | The module rule (R3). |
 | `./gradlew :app:packageAppImage` | The application image in `app/build/jpackage/hermes/` (R6). |
 | `./gradlew :wall-e:linkReleaseExecutableLinuxX64` | The native binary (R7). |
-| `./gradlew --write-verification-metadata sha256 check :app:packageAppImage :wall-e:linkReleaseExecutableLinuxX64` | Regenerates `gradle/verification-metadata.xml` after a version change (R4); the diff is reviewed. |
+| `./gradlew --write-verification-metadata sha256 check :app:packageAppImage :wall-e:linkReleaseExecutableLinuxX64` | Regenerates `gradle/verification-metadata.xml` after a version change (R4); the diff is reviewed. Run it with an empty Gradle home (`GRADLE_USER_HOME=<new folder>`): a metadata file already in the local cache is not always recorded, and the build then fails on the first machine that downloads it (four BOM files were missing in the first run of the `jvm` and `native` jobs). |
 | Actions → "HERMES release" → Run workflow on `main`, `version: X.Y.Z` | A release (R10, R11). |
 
 | Configuration | Type | Default | Bounds |
