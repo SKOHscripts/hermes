@@ -57,7 +57,7 @@ Each phase is a GitHub milestone. The status column is updated when a phase star
 |---|---|---|---|
 | 0. Framing | Decisions, glossary, scenarios | Decisions recorded, especially the UI architecture | in progress |
 | 1. Inventory | One inventory per domain, feature IDs | Every feature confirmed with its usage frequency | in progress |
-| 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | not started |
+| 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | in progress |
 | 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | in progress |
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | not started |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | not started |
