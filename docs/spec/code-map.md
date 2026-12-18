@@ -70,7 +70,6 @@ Contributors and coding agents read the index and the page. CI runs the check. N
 ### Out of scope / deferred
 
 - A call graph between functions: unstable from one commit to the next and hard to read. Modules are enough.
-- Failing on modules without a spec: deferred to the traceability check (#26).
 
 ## 2. Technical solution
 
@@ -110,7 +109,7 @@ None.
 - **Modules, not packages, as graph nodes** (2026-11-25): HERMES has a few dozen modules; Kairos uses the generator's
   "package" graph instead.
 - **"No spec" is a warning, not an error** (2026-11-25): coverage gaps become errors in the traceability check (#26),
-  domain by domain.
+  domain by domain; a module without spec is one since 2026-12-18 (`traceability.md` R7).
 - **The page lives in the documentation site** (2026-12-04, #31): one template, one navigation and one search for the
   whole documentation.
 

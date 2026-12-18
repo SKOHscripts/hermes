@@ -1,6 +1,7 @@
 # HERMES checks (docs/spec/continuous-integration.md): on every PR and every push to main, with no path filter, so nothing
 # escapes them. Three parallel jobs:
-# - tools: unit tests of tools/, the spec/code bijectivity check of the code map (docs/spec/code-map.md), the build
+# - tools: unit tests of tools/, the spec/code bijectivity check of the code map (docs/spec/code-map.md), the
+#   traceability check inventory -> spec -> test (docs/spec/traceability.md), the build
 #   check of the documentation site (docs/spec/docs-site.md), the conformance fixtures and their coverage
 #   (docs/spec/conformance.md), the copies of the suite's shared files and the wip pin;
 # - jvm: the Gradle checks but the linuxX64 tests, then the packaged application started on its demo (docs/spec/build.md R8);
@@ -37,9 +38,10 @@ jobs:
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
       # Fails when an implemented spec cites code that does not exist; lists modules without spec as warnings.
       - run: python3 wip/tools/make_code_map.py --check
-      # docs/spec/build.md R9: replaced by the traceability check when it exists.
+      # Fails when a feature of a specified domain, a requirement of an implemented domain spec or a test breaks the
+      # chain inventory -> spec -> test (docs/spec/traceability.md).
       - name: Traceability
-        run: echo "::notice::Traceability check not written yet (#26)."
+        run: python3 tools/traceability.py check
       # Fails on a broken link or anchor, an unknown requirement or feature, or a malformed decision file.
       - run: python3 wip/tools/make_site.py --check
       # Conformance fixtures: schema and normalisation fail the job; the coverage only reports (docs/spec/conformance.md).

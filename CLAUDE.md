@@ -12,7 +12,8 @@ Multiplatform** (issue #2): the application on Desktop JVM, the CI robot WALL-E 
 working application is the *reference implementation*, in the `hermes/` directory of the SKOHscripts/dotfiles
 repository (Python, FastAPI, SQLAlchemy, Jinja). Its behaviour is inventoried, specified, then rewritten here, domain by
 domain; its code is never copied. The plan is in `docs/plan/README.md` (issue #1). The tooling of `tools/` stays in
-Python (standard library); the documentation site is built by the generator of the `wip` submodule, configured by
+Python (standard library; `tools/traceability.py` also needs the site's pinned dependencies, as it reads the documents
+through the site generator); the documentation site is built by the generator of the `wip` submodule, configured by
 `docs-site.json`. HERMES and Kairos form the suite:
 [decision 0009](docs/decisions/0009-wip-suite.md).
 
@@ -59,6 +60,9 @@ page of the documentation site (`docs/spec/code-map.md`). A module marked "no sp
   `<Domain>Test.kt::<testName>`.
 - The Python tests of `tools/` are `tools/test_*.py`; each docstring starts with the requirement
   (`"""docs-site R3: …"""`), and specs cite them as `tools/test_<x>.py::<X>Test.test_<y>`.
+- A test that runs an acceptance step of a spec, `**A<n>.**`, cites it the same way (`/** skeleton A2: … */`), and the
+  step names the test. `python3 tools/traceability.py check` fails when a test cites nothing, or cites a requirement
+  that does not name it (`docs/spec/traceability.md`).
 
 ## Repository skills (`.claude/skills/`)
 
@@ -88,6 +92,7 @@ git submodule update --init   # once: the generators and the shared files come f
 pip install --require-hashes -r wip/tools/requirements-site.txt   # once, in a virtual environment
 python3 -m unittest discover -s tools -p 'test_*.py'
 python3 wip/tools/make_code_map.py --check
+python3 tools/traceability.py check   # inventory feature -> requirement -> test, both ways, domain by domain
 python3 wip/tools/make_site.py --check   # broken links, unknown requirements or features, bad decision files
 python3 wip/tools/sync_claude.py --check --into .   # the shared skills, suite rules and templates match wip
 python3 wip/tools/versions.py suite --tool hermes   # suite.json: the Kairos versions HERMES works with

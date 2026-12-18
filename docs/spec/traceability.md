@@ -4,7 +4,7 @@ _Role: fail the checks when the chain inventory feature → spec requirement →
 by domain as the specs are written. Files covered: `tools/traceability.py`, `.github/workflows/checks.yml` (one step of
 the `tools` job). Tests: `tools/test_traceability.py`._
 
-Status: specified on 2026-12-18, not implemented. Ticket: #26.
+Status: implemented on 2026-12-18. Ticket: #26.
 
 ## 1. Business need
 
@@ -82,6 +82,8 @@ each domain when its spec is written.
 - A domain spec that is "not implemented": R1 applies (the spec is written whole, with its inventory), R3 does not.
 - A test that cites two requirements must be named by both.
 - A spec with no requirement: R3 has nothing to check.
+- A Kotlin test with a backticked name (`` fun `reads pages`() ``) fails R5: the code map does not read such names,
+  so its KDoc cannot be found. HERMES names its tests in camelCase.
 - A file that is not valid UTF-8 or a document the site cannot read: left to the site check (wip `docs-site.md` R16),
   as are a requirement reference or a feature ID that does not exist and a requirement defined twice.
 
@@ -184,8 +186,8 @@ None.
   (red today, and nothing to fix but the wording); a list of exempted requirements (one more file to maintain).
 - **The tests are bijective with the success criteria** (2026-12-18): a test cites its requirement (R5) and the
   requirement names the test (R6), as the requirement names its tests and they cite it (R4). Four tests cited a
-  requirement that did not name them (skeleton R6, skeleton R13, skeleton R15, skeleton R16): the implementing
-  change adds their names to `skeleton.md`. Rejected: checking only that the cited requirement exists (a test could
+  requirement that did not name them (skeleton R6, skeleton R13, skeleton R15, skeleton R16): their names were added
+  to `skeleton.md`. Rejected: checking only that the cited requirement exists (a test could
   prove a requirement that its spec does not know it proves).
 - **Acceptance steps are citable** (2026-12-18): `PdfEarlyCheckTest.kt` runs step A2 of `skeleton.md`, an early
   check of decision 0003 that no requirement states. Rejected: rewriting its KDoc to cite a requirement it does not
@@ -209,7 +211,7 @@ None.
 
 None.
 
-### Impacts on existing specs
+### Impacts on existing specs (applied)
 
 - `build.md` R9 loses its notice sentence, and `build.md` loses its "`tools` job" entry of § Design and the notice in
   its success criteria.
