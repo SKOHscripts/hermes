@@ -1,0 +1,33 @@
+{
+  "cases": [
+    {
+      "description": "Trailing slashes are removed.",
+      "expected": "https://steering.example.org/app",
+      "features": [
+        "EXP-06"
+      ],
+      "id": "trailing-slash",
+      "input": {
+        "shareBaseUrl": "https://steering.example.org/app//"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Empty means the browser's own origin.",
+      "expected": null,
+      "features": [
+        "EXP-06"
+      ],
+      "id": "empty",
+      "input": {
+        "shareBaseUrl": ""
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "exports-and-sharing",
+  "format": 1,
+  "function": "shareBase",
+  "kind": "function",
+  "reference": "app/config.py::share_base"
+}

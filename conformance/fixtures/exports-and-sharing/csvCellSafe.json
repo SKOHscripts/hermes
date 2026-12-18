@@ -1,0 +1,114 @@
+{
+  "cases": [
+    {
+      "description": "A leading equals sign gets an apostrophe.",
+      "expected": "'=SUM(A1:A3)",
+      "features": [
+        "EXP-12"
+      ],
+      "id": "equals",
+      "input": {
+        "value": "=SUM(A1:A3)"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A leading plus sign gets an apostrophe.",
+      "expected": "'+33 call",
+      "features": [
+        "EXP-12"
+      ],
+      "id": "plus",
+      "input": {
+        "value": "+33 call"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A leading at sign gets an apostrophe.",
+      "expected": "'@owner",
+      "features": [
+        "EXP-12"
+      ],
+      "id": "at",
+      "input": {
+        "value": "@owner"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A leading tab gets an apostrophe.",
+      "expected": "'\tindented",
+      "features": [
+        "EXP-12"
+      ],
+      "id": "tab",
+      "input": {
+        "value": "\tindented"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A leading minus sign is left as is.",
+      "expected": "- to check",
+      "features": [
+        "EXP-12"
+      ],
+      "id": "minus-kept",
+      "input": {
+        "value": "- to check"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A trigger elsewhere than first is left as is.",
+      "expected": "a=b",
+      "features": [
+        "EXP-12"
+      ],
+      "id": "inner-trigger",
+      "input": {
+        "value": "a=b"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty text is left as is.",
+      "expected": "",
+      "features": [
+        "EXP-12"
+      ],
+      "id": "empty",
+      "input": {
+        "value": ""
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A number is left as is.",
+      "expected": 3,
+      "features": [
+        "EXP-12"
+      ],
+      "id": "number",
+      "input": {
+        "value": 3
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "exports-and-sharing",
+  "excluded": [
+    {
+      "behaviour": "A leading carriage return gets an apostrophe.",
+      "features": [
+        "EXP-12"
+      ],
+      "reason": "fixture format: strings never hold a carriage return (R3)."
+    }
+  ],
+  "format": 1,
+  "function": "csvCellSafe",
+  "kind": "function",
+  "reference": "app/csv_export.py::_csv_safe"
+}

@@ -6,7 +6,7 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot, collaborative-priorities, release-notes, guards, providers, links and weekly-report domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report and exports-and-sharing domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -233,6 +233,15 @@ must say which features of the inventory they prove, so that the missing ones ar
     ongoing releases table (RPT-14, releases neither done nor empty, whose figures are those of `releaseReadiness`),
     both in the reference's web module, which writes a settings file as soon as it is imported; RPT-14 stays without
     a case.
+  - `exports-and-sharing`: `csvCellSafe`, `csvExport`, `filterRecall`, `shareBase`. The CSV export runs on an
+    in-memory store built from the case; its columns become neutral keys (`request`, `parentRequest`, `batch`,
+    `subject`, `status`, `version`, `followed:<field>`, `workItems`, `workItemState`, `finalPriority`,
+    `weightedMean`, `priority:<stakeholder>`, `comment:<stakeholder>`: the reference's titles are in another
+    language), its numeric cells are numbers or `null` when blank (their text form is the reference language's own),
+    and every other cell is the text written. The filters recalled under the e-mail table become a list of
+    `{kind, values}`, `null` standing for "unrated". Not exported: the PDF, e-mail table and clipboard renderings,
+    the share link composed by the page, and the network-sharing diagnostic script (scenarios), a leading carriage
+    return in a CSV cell (listed in `excluded`, R3); EXP-20 is a defect and has no case.
 
 ### Errors and edge cases
 

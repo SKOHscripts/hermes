@@ -1,0 +1,109 @@
+{
+  "cases": [
+    {
+      "description": "No filter: nothing recalled.",
+      "expected": [],
+      "features": [
+        "EXP-14"
+      ],
+      "id": "none",
+      "input": {
+        "filters": {}
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Batch, status, version and my priority with unrated, then the active flags, in this order.",
+      "expected": [
+        {
+          "kind": "batch",
+          "values": [
+            "Batch A",
+            "Batch B"
+          ]
+        },
+        {
+          "kind": "status",
+          "values": [
+            "New"
+          ]
+        },
+        {
+          "kind": "version",
+          "values": [
+            "2.1.0"
+          ]
+        },
+        {
+          "kind": "myPriority",
+          "values": [
+            "0",
+            null
+          ]
+        },
+        {
+          "kind": "remainingOnly"
+        },
+        {
+          "kind": "resolvedOnly"
+        },
+        {
+          "kind": "driftOnly"
+        },
+        {
+          "kind": "withoutWorkItem"
+        }
+      ],
+      "features": [
+        "EXP-14"
+      ],
+      "id": "every-filter",
+      "input": {
+        "filters": {
+          "batches": [
+            "Batch A",
+            "Batch B"
+          ],
+          "driftOnly": true,
+          "myPriorities": [
+            "0",
+            "none"
+          ],
+          "remainingOnly": true,
+          "resolvedOnly": true,
+          "statuses": [
+            "New"
+          ],
+          "versions": [
+            "2.1.0"
+          ],
+          "withoutWorkItem": true
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A flag alone.",
+      "expected": [
+        {
+          "kind": "driftOnly"
+        }
+      ],
+      "features": [
+        "EXP-14"
+      ],
+      "id": "flag-only",
+      "input": {
+        "filters": {
+          "driftOnly": true
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "exports-and-sharing",
+  "format": 1,
+  "function": "filterRecall",
+  "kind": "function",
+  "reference": "app/html_export.py::filter_summary"
+}

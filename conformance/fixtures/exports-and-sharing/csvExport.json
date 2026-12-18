@@ -1,0 +1,309 @@
+{
+  "cases": [
+    {
+      "description": "Every link in the dashboard order: the columns, then each cell as text; priorities rounded to two decimals (a weighted mean of 4/3 gives 1.33) and blank when unrated, one priority and comment pair per stakeholder.",
+      "expected": {
+        "byteOrderMark": true,
+        "columns": [
+          "request",
+          "parentRequest",
+          "batch",
+          "subject",
+          "status",
+          "version",
+          "followed:Impact",
+          "followed:Owner team",
+          "workItems",
+          "workItemState",
+          "finalPriority",
+          "weightedMean",
+          "priority:amy",
+          "comment:amy",
+          "priority:bo",
+          "comment:bo",
+          "priority:cy",
+          "comment:cy"
+        ],
+        "rows": [
+          [
+            102.0,
+            null,
+            "Batch A",
+            "Login; timeout",
+            "Resolved",
+            "2.0.0",
+            "",
+            "Team Blue",
+            "13",
+            "opened",
+            0.0,
+            0.0,
+            0.0,
+            "",
+            null,
+            "",
+            null,
+            ""
+          ],
+          [
+            106.0,
+            102.0,
+            "Batch A",
+            "Request 106",
+            "New",
+            "2.0.0",
+            "",
+            "",
+            "16",
+            "opened",
+            null,
+            null,
+            null,
+            "",
+            null,
+            "",
+            null,
+            ""
+          ],
+          [
+            104.0,
+            null,
+            "Batch A",
+            "Request 104",
+            "New",
+            "2.1.0",
+            "",
+            "",
+            "14",
+            "closed",
+            1.0,
+            1.0,
+            null,
+            "",
+            1.0,
+            "",
+            null,
+            ""
+          ],
+          [
+            105.0,
+            null,
+            "Batch A",
+            "Request 105",
+            "Resolved",
+            "2.0.0",
+            "",
+            "",
+            "15",
+            "closed",
+            1.0,
+            1.0,
+            1.0,
+            "",
+            null,
+            "",
+            null,
+            ""
+          ],
+          [
+            103.0,
+            null,
+            "Batch A",
+            "Request 103",
+            "In progress",
+            "",
+            "",
+            "",
+            "",
+            "",
+            null,
+            null,
+            null,
+            "",
+            null,
+            "",
+            null,
+            ""
+          ],
+          [
+            107.0,
+            null,
+            "Batch B",
+            "Request 107",
+            "New",
+            "",
+            "",
+            "",
+            "17,18",
+            "opened",
+            1.33,
+            1.33,
+            1.0,
+            "",
+            2.0,
+            "Needed\nsoon",
+            null,
+            ""
+          ],
+          [
+            101.0,
+            null,
+            "Batch B",
+            "Faster export",
+            "New",
+            "2.1.0",
+            "High",
+            "",
+            "12",
+            "opened",
+            2.0,
+            2.0,
+            2.0,
+            "'=risky formula",
+            null,
+            "",
+            null,
+            ""
+          ]
+        ],
+        "separator": ";"
+      },
+      "features": [
+        "EXP-02",
+        "EXP-04",
+        "EXP-11"
+      ],
+      "id": "all-links",
+      "input": {
+        "followedFields": [
+          "Impact",
+          "Owner team"
+        ],
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "comments": {
+              "amy": "=risky formula"
+            },
+            "followed": {
+              "Impact": "High"
+            },
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "subject": "Faster export",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "followed": {
+              "Owner team": "Team Blue"
+            },
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "subject": "Login; timeout",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "subject": "Request 103",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "subject": "Request 104",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "subject": "Request 105",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "subject": "Request 106",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          },
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "comments": {
+              "bo": "Needed\nsoon"
+            },
+            "ratings": {
+              "amy": 1,
+              "bo": 2
+            },
+            "request": 107,
+            "status": "New",
+            "subject": "Request 107",
+            "version": null,
+            "workItemState": "opened",
+            "workItems": "17; 18"
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "name": "Amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "name": "Bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "name": "Cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "exports-and-sharing",
+  "format": 1,
+  "function": "csvExport",
+  "kind": "function",
+  "reference": "app/csv_export.py::export_csv"
+}
