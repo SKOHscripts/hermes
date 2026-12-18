@@ -1,0 +1,109 @@
+{
+  "cases": [
+    {
+      "description": "The same text is equivalent.",
+      "expected": true,
+      "features": [
+        "DEP-27"
+      ],
+      "id": "identical",
+      "input": {
+        "a": "Goal\n\n- one",
+        "b": "Goal\n\n- one"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Trailing spaces of each line are ignored.",
+      "expected": true,
+      "features": [
+        "DEP-27"
+      ],
+      "id": "trailing-spaces",
+      "input": {
+        "a": "Goal  \n- one\t",
+        "b": "Goal\n- one"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Blank lines at the start and the end are ignored.",
+      "expected": true,
+      "features": [
+        "DEP-27"
+      ],
+      "id": "edge-blank-lines",
+      "input": {
+        "a": "\n\nGoal\n- one\n\n",
+        "b": "Goal\n- one"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blank line inside the text is a real difference.",
+      "expected": false,
+      "features": [
+        "DEP-27"
+      ],
+      "id": "inner-blank-line",
+      "input": {
+        "a": "Goal\n\n- one",
+        "b": "Goal\n- one"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Leading spaces are a real difference.",
+      "expected": false,
+      "features": [
+        "DEP-27"
+      ],
+      "id": "leading-spaces",
+      "input": {
+        "a": "  Goal",
+        "b": "Goal"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty description equals one made of blank lines.",
+      "expected": true,
+      "features": [
+        "DEP-27"
+      ],
+      "id": "empty",
+      "input": {
+        "a": "",
+        "b": " \n \n"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Changed content is not equivalent.",
+      "expected": false,
+      "features": [
+        "DEP-27"
+      ],
+      "id": "content-changed",
+      "input": {
+        "a": "Goal\n- one",
+        "b": "Goal\n- two"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "excluded": [
+    {
+      "behaviour": "Carriage-return line endings count as plain line endings.",
+      "features": [
+        "DEP-27"
+      ],
+      "reason": "fixture format: strings never hold a carriage return (R3)."
+    }
+  ],
+  "format": 1,
+  "function": "descriptionsEquivalent",
+  "kind": "function",
+  "reference": "app/dependencies.py::descriptions_equivalent"
+}
