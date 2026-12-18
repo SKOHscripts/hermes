@@ -6,7 +6,7 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot, collaborative-priorities, release-notes, guards and providers domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities, release-notes, guards, providers and links domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -217,6 +217,14 @@ must say which features of the inventory they prove, so that the missing ones ar
     exported: the removal of state samples older than 550 days (a write to the store), the precedence of a CA bundle
     over the TLS-verification switch (set in the clients' transport), and the links put in history
     details (display, class `none`: the reference's web module writes a settings file as soon as it is imported).
+  - `links`: `workItemIds`, `linkDrift`, `solvableStatus`, `opinionsDiverge`, `linkFilters`, `linkGroups`,
+    `linkStats` (LNK-11 has no case: the reference function computing it is named after the instance's request
+    tracker). The functions that read links run on an in-memory store built from the
+    case. The group of links without batch or without version is `null` (a label in another language in the
+    reference), and the dashboard counts give the links without version apart from the named versions, whose list
+    is sorted by name. The trigger statuses and the divergence threshold are given in the case. Everything that reads
+    a request or writes a work item (the sync, the steering block, the related marks, the solvable state, the version
+    and arbitration labels, sub-request discovery, the blocker lines written) is left for end-to-end scenarios.
 
 ### Errors and edge cases
 

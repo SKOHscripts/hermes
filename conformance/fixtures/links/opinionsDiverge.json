@@ -1,0 +1,141 @@
+{
+  "cases": [
+    {
+      "description": "Two ratings or more whose spread reaches the threshold diverge.",
+      "expected": true,
+      "features": [
+        "LNK-20"
+      ],
+      "id": "spread-reaches-threshold",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 1,
+          "bo": 3
+        },
+        "stakeholders": [
+          "amy",
+          "bo",
+          "cy"
+        ],
+        "threshold": 2
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A spread below the threshold converges.",
+      "expected": false,
+      "features": [
+        "LNK-20"
+      ],
+      "id": "spread-below",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 1,
+          "bo": 2,
+          "cy": 2
+        },
+        "stakeholders": [
+          "amy",
+          "bo",
+          "cy"
+        ],
+        "threshold": 2
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A single rating never diverges.",
+      "expected": false,
+      "features": [
+        "LNK-20"
+      ],
+      "id": "single-rating",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 0
+        },
+        "stakeholders": [
+          "amy",
+          "bo",
+          "cy"
+        ],
+        "threshold": 1
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A final priority set by hand ends the divergence.",
+      "expected": false,
+      "features": [
+        "LNK-20"
+      ],
+      "id": "arbitrated",
+      "input": {
+        "arbitration": 2,
+        "ratings": {
+          "amy": 0,
+          "bo": 4
+        },
+        "stakeholders": [
+          "amy",
+          "bo",
+          "cy"
+        ],
+        "threshold": 2
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Ratings of undeclared stakeholders do not count.",
+      "expected": false,
+      "features": [
+        "LNK-20"
+      ],
+      "id": "undeclared-ignored",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 1,
+          "dee": 4
+        },
+        "stakeholders": [
+          "amy",
+          "bo",
+          "cy"
+        ],
+        "threshold": 2
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Priority 0 is a rating.",
+      "expected": true,
+      "features": [
+        "LNK-20"
+      ],
+      "id": "zero-counts",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 0,
+          "cy": 3
+        },
+        "stakeholders": [
+          "amy",
+          "bo",
+          "cy"
+        ],
+        "threshold": 3
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "links",
+  "format": 1,
+  "function": "opinionsDiverge",
+  "kind": "function",
+  "reference": "app/sync.py::_divergent"
+}

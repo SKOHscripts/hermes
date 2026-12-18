@@ -1,0 +1,135 @@
+{
+  "cases": [
+    {
+      "description": "Resolved (with its percentage), remaining, actionable, drifted, without work item, and per version (links without version apart).",
+      "expected": {
+        "actionable": 1,
+        "byVersion": [
+          {
+            "remaining": 2,
+            "total": 3,
+            "version": "2.0.0"
+          },
+          {
+            "remaining": 1,
+            "total": 2,
+            "version": "2.1.0"
+          }
+        ],
+        "drifted": 2,
+        "remaining": 4,
+        "resolved": 2,
+        "resolvedPercent": 33,
+        "total": 6,
+        "withoutVersion": {
+          "remaining": 1,
+          "total": 1
+        },
+        "withoutWorkItem": 1
+      },
+      "features": [
+        "LNK-10"
+      ],
+      "id": "counts",
+      "input": {
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No link: zero everywhere.",
+      "expected": {
+        "actionable": 0,
+        "byVersion": [],
+        "drifted": 0,
+        "remaining": 0,
+        "resolved": 0,
+        "resolvedPercent": 0,
+        "total": 0,
+        "withoutVersion": null,
+        "withoutWorkItem": 0
+      },
+      "features": [
+        "LNK-10"
+      ],
+      "id": "empty",
+      "input": {
+        "links": []
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "links",
+  "format": 1,
+  "function": "linkStats",
+  "kind": "function",
+  "reference": "app/queries.py::dashboard_stats"
+}
