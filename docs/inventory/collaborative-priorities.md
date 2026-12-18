@@ -47,7 +47,8 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Decisions
 
-_None yet._
+- **Reference defects are fixed, not reproduced** (owner, 2026-12-18): the rewrite corrects PRI-12 (only the last error of the stakeholder form is reported) and PRI-23 (an import row reported as an error is still applied in part, and the report miscounts). The corrected behaviour is written in the
+  domain's spec, and the parity oracle does not pin the defect ([conformance spec](../spec/conformance.md)).
 
 ## Done when
 

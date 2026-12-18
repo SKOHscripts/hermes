@@ -47,7 +47,8 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Decisions
 
-_None yet._
+- **Reference defects are fixed, not reproduced** (owner, 2026-12-18): the rewrite corrects QUE-31. The corrected behaviour is written in the
+  domain's spec, and the parity oracle does not pin the defect ([conformance spec](../spec/conformance.md)).
 
 ## Done when
 

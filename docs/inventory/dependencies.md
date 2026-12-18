@@ -45,7 +45,8 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Decisions
 
-_None yet._
+- **Reference defects are fixed, not reproduced** (owner, 2026-12-18): the rewrite corrects DEP-05 (non-positive numbers are re-appended when blockers are merged) and DEP-15 (themes downstream of a cycle are listed as cycles). The corrected behaviour is written in the
+  domain's spec, and the parity oracle does not pin the defect ([conformance spec](../spec/conformance.md)).
 
 ## Done when
 
