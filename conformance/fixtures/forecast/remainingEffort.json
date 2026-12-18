@@ -1,0 +1,219 @@
+{
+  "cases": [
+    {
+      "description": "An item without state has everything left.",
+      "expected": 1.0,
+      "features": [
+        "FCS-02"
+      ],
+      "id": "no-state",
+      "input": {
+        "costs": {
+          "analysis": 4.0,
+          "delivered": 1.0,
+          "in-progress": 6.0,
+          "integration": 2.0,
+          "ready": 1.0,
+          "review": 2.0
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItem": {
+          "id": 1,
+          "workflowState": null
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An item in the first state has everything left.",
+      "expected": 1.0,
+      "features": [
+        "FCS-02"
+      ],
+      "id": "first-state",
+      "input": {
+        "costs": {
+          "analysis": 4.0,
+          "delivered": 1.0,
+          "in-progress": 6.0,
+          "integration": 2.0,
+          "ready": 1.0,
+          "review": 2.0
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItem": {
+          "id": 1,
+          "workflowState": "analysis"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The share of the costs from the current state to the last.",
+      "expected": 0.6875,
+      "features": [
+        "FCS-02"
+      ],
+      "id": "middle-state",
+      "input": {
+        "costs": {
+          "analysis": 4.0,
+          "delivered": 1.0,
+          "in-progress": 6.0,
+          "integration": 2.0,
+          "ready": 1.0,
+          "review": 2.0
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItem": {
+          "id": 1,
+          "workflowState": "in-progress"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An item in the last state has only that state's cost left.",
+      "expected": 0.0625,
+      "features": [
+        "FCS-02"
+      ],
+      "id": "last-state",
+      "input": {
+        "costs": {
+          "analysis": 4.0,
+          "delivered": 1.0,
+          "in-progress": 6.0,
+          "integration": 2.0,
+          "ready": 1.0,
+          "review": 2.0
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItem": {
+          "id": 1,
+          "workflowState": "delivered"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Uniform costs: the remaining share is the remaining number of states.",
+      "expected": 0.5,
+      "features": [
+        "FCS-02"
+      ],
+      "id": "uniform",
+      "input": {
+        "costs": {
+          "analysis": 1.0,
+          "delivered": 1.0,
+          "in-progress": 1.0,
+          "integration": 1.0,
+          "ready": 1.0,
+          "review": 1.0
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItem": {
+          "id": 1,
+          "workflowState": "review"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Costs summing to zero count as everything left.",
+      "expected": 1.0,
+      "features": [
+        "FCS-02"
+      ],
+      "id": "zero-costs",
+      "input": {
+        "costs": {
+          "analysis": 0.0,
+          "delivered": 0.0,
+          "in-progress": 0.0,
+          "integration": 0.0,
+          "ready": 0.0,
+          "review": 0.0
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItem": {
+          "id": 1,
+          "workflowState": "review"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "remainingEffort",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::remaining_effort_units"
+}

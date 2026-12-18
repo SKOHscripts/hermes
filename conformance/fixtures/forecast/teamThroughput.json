@@ -1,0 +1,336 @@
+{
+  "cases": [
+    {
+      "description": "Done items of the window (closed, or near-final with an entry date) over its weeks.",
+      "expected": {
+        "basis": "recent",
+        "throughput": 0.416666667
+      },
+      "features": [
+        "FCS-01",
+        "FCS-12"
+      ],
+      "id": "recent-window",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "weeks": 12,
+        "workItems": [
+          {
+            "closedAt": "2026-03-17T16:30:00Z",
+            "id": 1,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2026-02-02T08:00:00Z",
+            "id": 2,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2025-12-24T10:00:00Z",
+            "id": 3,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "stateSince": "2026-03-02",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "stateSince": "2026-01-05",
+            "workflowState": "delivered"
+          },
+          {
+            "closedAt": null,
+            "id": 6,
+            "open": true,
+            "stateSince": "2026-03-10",
+            "workflowState": "review"
+          },
+          {
+            "closedAt": null,
+            "id": 7,
+            "open": true,
+            "stateSince": null,
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 8,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2025-06-01T09:00:00Z",
+            "id": 9,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An item done exactly on the first day of the window counts.",
+      "expected": {
+        "basis": "recent",
+        "throughput": 0.083333333
+      },
+      "features": [
+        "FCS-01",
+        "FCS-12"
+      ],
+      "id": "window-start-included",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "weeks": 12,
+        "workItems": [
+          {
+            "closedAt": "2025-12-24T00:00:00Z",
+            "id": 1,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "With no done item in the window, the whole history since the first done item is used.",
+      "expected": {
+        "basis": "extended",
+        "throughput": 0.125
+      },
+      "features": [
+        "FCS-01",
+        "FCS-12"
+      ],
+      "id": "extended",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "weeks": 12,
+        "workItems": [
+          {
+            "closedAt": "2025-10-01T12:00:00Z",
+            "id": 1,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2025-11-20T12:00:00Z",
+            "id": 2,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2025-12-01T12:00:00Z",
+            "id": 3,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "With no done item at all the throughput is undetermined.",
+      "expected": {
+        "basis": "none",
+        "throughput": 0.0
+      },
+      "features": [
+        "FCS-01",
+        "FCS-12"
+      ],
+      "id": "none",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "weeks": 12,
+        "workItems": [
+          {
+            "closedAt": null,
+            "id": 1,
+            "open": true,
+            "stateSince": "2026-03-01",
+            "workflowState": "review"
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A 4-week window.",
+      "expected": {
+        "basis": "recent",
+        "throughput": 0.5
+      },
+      "features": [
+        "FCS-01",
+        "FCS-12"
+      ],
+      "id": "short-window",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "weeks": 4,
+        "workItems": [
+          {
+            "closedAt": "2026-03-17T16:30:00Z",
+            "id": 1,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2026-02-02T08:00:00Z",
+            "id": 2,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2025-12-24T10:00:00Z",
+            "id": 3,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "stateSince": "2026-03-02",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "stateSince": "2026-01-05",
+            "workflowState": "delivered"
+          },
+          {
+            "closedAt": null,
+            "id": 6,
+            "open": true,
+            "stateSince": "2026-03-10",
+            "workflowState": "review"
+          },
+          {
+            "closedAt": null,
+            "id": 7,
+            "open": true,
+            "stateSince": null,
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 8,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": "2025-06-01T09:00:00Z",
+            "id": 9,
+            "open": false,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "excluded": [
+    {
+      "behaviour": "The measurement period shown in words.",
+      "features": [
+        "FCS-01"
+      ],
+      "reason": "display text in the reference's language: the rewrite words it in its spec."
+    }
+  ],
+  "format": 1,
+  "function": "teamThroughput",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::team_velocity"
+}

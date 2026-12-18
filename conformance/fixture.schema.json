@@ -1,0 +1,119 @@
+{
+  "$defs": {
+    "excluded": {
+      "additionalProperties": false,
+      "description": "A reference behaviour deliberately not exported: a recorded defect or a hard-coded instance value.",
+      "properties": {
+        "behaviour": {"type": "string"},
+        "features": {"$ref": "#/$defs/features"},
+        "reason": {"type": "string"}
+      },
+      "required": ["behaviour", "features", "reason"],
+      "type": "object"
+    },
+    "features": {
+      "items": {"pattern": "^[A-Z]{3}-[0-9]{2}$", "type": "string"},
+      "minItems": 1,
+      "type": "array"
+    },
+    "functionCase": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {"type": "string"},
+        "expected": {"description": "The output of the function, in the neutral model."},
+        "features": {"$ref": "#/$defs/features"},
+        "id": {"$ref": "#/$defs/id"},
+        "input": {"description": "The named arguments of the function.", "type": "object"},
+        "today": {"$ref": "#/$defs/today"},
+        "tolerance": {
+          "additionalProperties": {"minimum": 0, "type": "number"},
+          "description": "Absolute gap allowed per field of the expected object (Monte Carlo statistics).",
+          "type": "object"
+        }
+      },
+      "required": ["description", "expected", "features", "id", "input", "today"],
+      "type": "object"
+    },
+    "id": {"pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "type": "string"},
+    "journalCase": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {"type": "string"},
+        "expected": {
+          "additionalProperties": false,
+          "properties": {
+            "finalState": {"type": "object"},
+            "writes": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "body": {"type": ["object", "null"]},
+                  "method": {"enum": ["POST", "PUT", "PATCH", "DELETE"]},
+                  "path": {"pattern": "^/[^/]", "type": "string"}
+                },
+                "required": ["body", "method", "path"],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": ["finalState", "writes"],
+          "type": "object"
+        },
+        "features": {"$ref": "#/$defs/features"},
+        "id": {"$ref": "#/$defs/id"},
+        "input": {
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {"type": "string"},
+                "parameters": {"type": "object"}
+              },
+              "required": ["name", "parameters"],
+              "type": "object"
+            },
+            "tracker": {"type": "object"}
+          },
+          "required": ["operation", "tracker"],
+          "type": "object"
+        },
+        "today": {"$ref": "#/$defs/today"}
+      },
+      "required": ["description", "expected", "features", "id", "input", "today"],
+      "type": "object"
+    },
+    "today": {"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "type": "string"}
+  },
+  "$id": "https://skohscripts.github.io/hermes/conformance/fixture.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One fixture file: the cases of one function of the reference implementation (docs/spec/conformance.md).",
+  "oneOf": [
+    {
+      "properties": {
+        "cases": {"items": {"$ref": "#/$defs/functionCase"}},
+        "kind": {"const": "function"}
+      }
+    },
+    {
+      "properties": {
+        "cases": {"items": {"$ref": "#/$defs/journalCase"}},
+        "kind": {"const": "journal"}
+      }
+    }
+  ],
+  "properties": {
+    "cases": {"minItems": 1, "type": "array"},
+    "domain": {"pattern": "^[a-z]+(-[a-z]+)*$", "type": "string"},
+    "excluded": {"items": {"$ref": "#/$defs/excluded"}, "type": "array"},
+    "format": {"const": 1},
+    "function": {"pattern": "^[a-z][A-Za-z0-9]*$", "type": "string"},
+    "kind": {"enum": ["function", "journal"]},
+    "reference": {"pattern": "^[A-Za-z0-9_/]+\\.py::[A-Za-z0-9_]+$", "type": "string"},
+    "unordered": {"items": {"type": "string"}, "type": "array"}
+  },
+  "required": ["cases", "domain", "format", "function", "kind", "reference"],
+  "title": "HERMES conformance fixture"
+}

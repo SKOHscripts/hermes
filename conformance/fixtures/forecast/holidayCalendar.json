@@ -1,0 +1,160 @@
+{
+  "cases": [
+    {
+      "description": "Without the national calendar and extra days the set is empty.",
+      "expected": [],
+      "features": [
+        "FCS-34",
+        "FCS-04"
+      ],
+      "id": "off",
+      "input": {
+        "extra": [],
+        "france": false,
+        "years": [
+          2026
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The national calendar of one year: 8 fixed and 3 Easter-based days.",
+      "expected": [
+        "2026-01-01",
+        "2026-04-06",
+        "2026-05-01",
+        "2026-05-08",
+        "2026-05-14",
+        "2026-05-25",
+        "2026-07-14",
+        "2026-08-15",
+        "2026-11-01",
+        "2026-11-11",
+        "2026-12-25"
+      ],
+      "features": [
+        "FCS-34",
+        "FCS-04"
+      ],
+      "id": "france-one-year",
+      "input": {
+        "extra": [],
+        "france": true,
+        "years": [
+          2026
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Two years of the national calendar.",
+      "expected": [
+        "2027-01-01",
+        "2027-03-29",
+        "2027-05-01",
+        "2027-05-06",
+        "2027-05-08",
+        "2027-05-17",
+        "2027-07-14",
+        "2027-08-15",
+        "2027-11-01",
+        "2027-11-11",
+        "2027-12-25",
+        "2028-01-01",
+        "2028-04-17",
+        "2028-05-01",
+        "2028-05-08",
+        "2028-05-25",
+        "2028-06-05",
+        "2028-07-14",
+        "2028-08-15",
+        "2028-11-01",
+        "2028-11-11",
+        "2028-12-25"
+      ],
+      "features": [
+        "FCS-34",
+        "FCS-04"
+      ],
+      "id": "france-two-years",
+      "input": {
+        "extra": [],
+        "france": true,
+        "years": [
+          2027,
+          2028
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Extra dates of any year are added; blank and unreadable ones are ignored.",
+      "expected": [
+        "2026-07-15",
+        "2026-08-14",
+        "2031-01-02"
+      ],
+      "features": [
+        "FCS-34",
+        "FCS-04"
+      ],
+      "id": "extra-only",
+      "input": {
+        "extra": [
+          "2026-08-14",
+          " 2031-01-02 ",
+          "",
+          "not a date",
+          "2026-13-01",
+          "2026-07-15T10:00:00"
+        ],
+        "france": false,
+        "years": [
+          2026
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Extra dates are merged with the national calendar.",
+      "expected": [
+        "2026-01-01",
+        "2026-04-06",
+        "2026-05-01",
+        "2026-05-08",
+        "2026-05-14",
+        "2026-05-15",
+        "2026-05-25",
+        "2026-07-14",
+        "2026-08-15",
+        "2026-11-01",
+        "2026-11-11",
+        "2026-12-25"
+      ],
+      "features": [
+        "FCS-34",
+        "FCS-04"
+      ],
+      "id": "france-and-extra",
+      "input": {
+        "extra": [
+          "2026-05-15",
+          "2026-05-01"
+        ],
+        "france": true,
+        "years": [
+          2026
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "holidayCalendar",
+  "kind": "function",
+  "reference": "app/workdays.py::build_holidays",
+  "unordered": [
+    ""
+  ]
+}

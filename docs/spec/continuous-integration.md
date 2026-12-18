@@ -19,8 +19,9 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 ### Requirements
 
 - **R1.** On every PR and every push to `main`, with no path filter, the "HERMES checks" workflow runs the unit tests
-  of `tools/`, the code map check (`code-map.md` R3) and the build check of the documentation site (`docs-site.md`
-  R2). A failure turns the PR red.
+  of `tools/`, the code map check (`code-map.md` R3), the build check of the documentation site (`docs-site.md`
+  R2) and the check of the conformance fixtures (`conformance.md` R4). A failure turns the PR red. The coverage report
+  of the fixtures (`conformance.md` R8) runs too and never fails.
 - **R2.** In the same workflow, the application's checks (`./gradlew check`, every target's tests included) run when
   the Gradle settings file (settings.gradle.kts) exists at the repository root. Before the Gradle project exists, the job succeeds without
   doing anything.
@@ -60,6 +61,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - `checks.yml`, job `tools`: checkout with the `wip` submodule, Python 3.11 (the minimum HERMES supports),
   `pip install --require-hashes -r wip/tools/requirements-site.txt`, `python3 -m unittest discover -s tools -p 'test_*.py'`,
   then `python3 wip/tools/make_code_map.py --check`, `python3 wip/tools/make_site.py --check`,
+  `python3 tools/conformance.py check` and `python3 tools/conformance.py coverage` (`conformance.md` R11),
   `python3 wip/tools/sync_claude.py --check --into .` (the shared skills, suite rules and templates match wip at the
   pin, R6), `python3 wip/tools/versions.py suite --tool hermes` (R8), and a notice, never a failure, when the `wip`
   pin is behind wip `main` (decision 0003 of SKOHscripts/wip).

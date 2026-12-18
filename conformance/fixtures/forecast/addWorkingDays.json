@@ -1,0 +1,130 @@
+{
+  "cases": [
+    {
+      "description": "Adding 0 days returns the start.",
+      "expected": "2026-03-21",
+      "features": [
+        "FCS-33"
+      ],
+      "id": "zero",
+      "input": {
+        "days": 0,
+        "holidays": null,
+        "start": "2026-03-21"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Adding a negative number of days returns the start.",
+      "expected": "2026-03-18",
+      "features": [
+        "FCS-33"
+      ],
+      "id": "negative",
+      "input": {
+        "days": -3,
+        "holidays": null,
+        "start": "2026-03-18"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "One working day after a Friday is the Monday.",
+      "expected": "2026-03-23",
+      "features": [
+        "FCS-33"
+      ],
+      "id": "friday-plus-one",
+      "input": {
+        "days": 1,
+        "holidays": null,
+        "start": "2026-03-20"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Five working days after a Wednesday is the next Wednesday.",
+      "expected": "2026-03-25",
+      "features": [
+        "FCS-33"
+      ],
+      "id": "one-week",
+      "input": {
+        "days": 5,
+        "holidays": null,
+        "start": "2026-03-18"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Counting starts the day after the start, even on a weekend.",
+      "expected": "2026-03-23",
+      "features": [
+        "FCS-33"
+      ],
+      "id": "from-saturday",
+      "input": {
+        "days": 1,
+        "holidays": null,
+        "start": "2026-03-21"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A holiday is skipped.",
+      "expected": "2026-04-07",
+      "features": [
+        "FCS-33"
+      ],
+      "id": "skips-holiday",
+      "input": {
+        "days": 1,
+        "holidays": [
+          "2026-04-06"
+        ],
+        "start": "2026-04-03"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Holidays and weekends across a year end are skipped.",
+      "expected": "2026-12-30",
+      "features": [
+        "FCS-33"
+      ],
+      "id": "year-boundary",
+      "input": {
+        "days": 3,
+        "holidays": [
+          "2026-12-25",
+          "2027-01-01"
+        ],
+        "start": "2026-12-24"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Sixty working days.",
+      "expected": "2026-06-15",
+      "features": [
+        "FCS-33"
+      ],
+      "id": "long",
+      "input": {
+        "days": 60,
+        "holidays": [
+          "2026-04-06",
+          "2026-05-01",
+          "2026-05-08"
+        ],
+        "start": "2026-03-18"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "addWorkingDays",
+  "kind": "function",
+  "reference": "app/workdays.py::add_business_days"
+}

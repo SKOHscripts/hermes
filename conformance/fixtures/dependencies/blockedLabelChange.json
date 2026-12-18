@@ -1,0 +1,211 @@
+{
+  "cases": [
+    {
+      "description": "A blocked item without the blocked label gets it.",
+      "expected": {
+        "add": [
+          "state::blocked"
+        ],
+        "remove": []
+      },
+      "features": [
+        "DEP-06"
+      ],
+      "id": "set-when-blocked",
+      "input": {
+        "blocked": true,
+        "blockedLabel": "state::blocked",
+        "fallbackState": "state::unblocked",
+        "labels": [
+          "kind::bug",
+          "state::ready"
+        ],
+        "states": [
+          "state::analysis",
+          "state::ready",
+          "state::blocked",
+          "state::in-progress",
+          "state::integration"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocked item that has the label, whatever its case, is left alone.",
+      "expected": {
+        "add": [],
+        "remove": []
+      },
+      "features": [
+        "DEP-06"
+      ],
+      "id": "already-set",
+      "input": {
+        "blocked": true,
+        "blockedLabel": "state::blocked",
+        "fallbackState": "state::unblocked",
+        "labels": [
+          "State::Blocked"
+        ],
+        "states": [
+          "state::analysis",
+          "state::ready",
+          "state::blocked",
+          "state::in-progress",
+          "state::integration"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "When lifted, the label goes and a remaining state is kept.",
+      "expected": {
+        "add": [],
+        "remove": [
+          "state::blocked"
+        ]
+      },
+      "features": [
+        "DEP-06"
+      ],
+      "id": "lift-with-state-left",
+      "input": {
+        "blocked": false,
+        "blockedLabel": "state::blocked",
+        "fallbackState": "state::unblocked",
+        "labels": [
+          "state::blocked",
+          "state::in-progress"
+        ],
+        "states": [
+          "state::analysis",
+          "state::ready",
+          "state::blocked",
+          "state::in-progress",
+          "state::integration"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "When lifted with no state left, the fallback state is added in the same write.",
+      "expected": {
+        "add": [
+          "state::unblocked"
+        ],
+        "remove": [
+          "state::blocked"
+        ]
+      },
+      "features": [
+        "DEP-06"
+      ],
+      "id": "lift-to-fallback",
+      "input": {
+        "blocked": false,
+        "blockedLabel": "state::blocked",
+        "fallbackState": "state::unblocked",
+        "labels": [
+          "kind::bug",
+          "state::blocked"
+        ],
+        "states": [
+          "state::analysis",
+          "state::ready",
+          "state::blocked",
+          "state::in-progress",
+          "state::integration"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without fallback state, lifting only removes the label.",
+      "expected": {
+        "add": [],
+        "remove": [
+          "state::blocked"
+        ]
+      },
+      "features": [
+        "DEP-06"
+      ],
+      "id": "lift-without-fallback",
+      "input": {
+        "blocked": false,
+        "blockedLabel": "state::blocked",
+        "fallbackState": null,
+        "labels": [
+          "state::blocked"
+        ],
+        "states": [
+          "state::analysis",
+          "state::ready",
+          "state::blocked",
+          "state::in-progress",
+          "state::integration"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An unblocked item without the label is left alone.",
+      "expected": {
+        "add": [],
+        "remove": []
+      },
+      "features": [
+        "DEP-06"
+      ],
+      "id": "not-blocked-no-label",
+      "input": {
+        "blocked": false,
+        "blockedLabel": "state::blocked",
+        "fallbackState": "state::unblocked",
+        "labels": [
+          "state::ready"
+        ],
+        "states": [
+          "state::analysis",
+          "state::ready",
+          "state::blocked",
+          "state::in-progress",
+          "state::integration"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty blocked label switches the derived states off.",
+      "expected": {
+        "add": [],
+        "remove": []
+      },
+      "features": [
+        "DEP-06"
+      ],
+      "id": "switched-off",
+      "input": {
+        "blocked": true,
+        "blockedLabel": null,
+        "fallbackState": "state::unblocked",
+        "labels": [
+          "state::ready"
+        ],
+        "states": [
+          "state::analysis",
+          "state::ready",
+          "state::blocked",
+          "state::in-progress",
+          "state::integration"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "blockedLabelChange",
+  "kind": "function",
+  "reference": "app/dependency_rules.py::blocked_label_change"
+}

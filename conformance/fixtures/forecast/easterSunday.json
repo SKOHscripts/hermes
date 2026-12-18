@@ -1,0 +1,69 @@
+{
+  "cases": [
+    {
+      "description": "Easter Sunday of 2024.",
+      "expected": "2024-03-31",
+      "features": [
+        "FCS-34"
+      ],
+      "id": "year-2024",
+      "input": {
+        "year": 2024
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Easter Sunday of 2025.",
+      "expected": "2025-04-20",
+      "features": [
+        "FCS-34"
+      ],
+      "id": "year-2025",
+      "input": {
+        "year": 2025
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Easter Sunday of 2026.",
+      "expected": "2026-04-05",
+      "features": [
+        "FCS-34"
+      ],
+      "id": "year-2026",
+      "input": {
+        "year": 2026
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Easter Sunday of 2038.",
+      "expected": "2038-04-25",
+      "features": [
+        "FCS-34"
+      ],
+      "id": "year-2038",
+      "input": {
+        "year": 2038
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Easter Sunday of 2285.",
+      "expected": "2285-03-22",
+      "features": [
+        "FCS-34"
+      ],
+      "id": "year-2285",
+      "input": {
+        "year": 2285
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "easterSunday",
+  "kind": "function",
+  "reference": "app/workdays.py::easter_sunday"
+}
