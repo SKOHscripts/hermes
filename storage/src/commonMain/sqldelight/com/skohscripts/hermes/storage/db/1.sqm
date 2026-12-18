@@ -1,0 +1,19 @@
+-- Version 2: the work-item and milestone cache (docs/spec/storage.md R9 to R11).
+CREATE TABLE work_item (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    state TEXT NOT NULL,
+    web_url TEXT NOT NULL,
+    PRIMARY KEY (tracker, project, number)
+);
+
+CREATE TABLE milestone (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    due_date TEXT,
+    PRIMARY KEY (tracker, project, id)
+);

@@ -1,0 +1,11 @@
+-- Version 1: the description backups (docs/spec/storage.md R5 to R8).
+CREATE TABLE description_backup (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    item TEXT NOT NULL,
+    description TEXT NOT NULL,
+    saved_at INTEGER NOT NULL
+);
+
+CREATE INDEX description_backup_item ON description_backup (tracker, project, item);

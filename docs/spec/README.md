@@ -21,6 +21,7 @@ One spec per functional domain. Add a row when you add a spec, and update the st
 | [`guards.md`](guards.md) | Data safety guards: the description guard, the managed regions and their change detection, finished requests and the role write lock. | implemented |
 | [`providers.md`](providers.md) | Connectors: the delivery-tracker connector's reads and writes behind the tracker abstraction, decided by capabilities, guarded and locked by role; the GitLab connector and an in-memory test connector. | implemented |
 | [`dependencies.md`](dependencies.md) | Dependency engine: the blockers read from the blocked-by section and the native links, the derived states, the propagation of releases and priorities, and the section HERMES writes back. | implemented |
+| [`storage.md`](storage.md) | Local store: the SQLite file, its schema versions and migrations, the description backups and the work-item and milestone cache. | implemented |
 | [`skeleton.md`](skeleton.md) | Walking skeleton: the work items of a GitLab project read by the connector, listed by the application and printed by native WALL-E in dry run, on a synthetic tracker shared by tests and the demo; early checks. Transient: moves to the domain specs of Phase 5. | implemented |
 
 ## Template
