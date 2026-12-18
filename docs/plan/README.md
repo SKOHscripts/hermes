@@ -60,7 +60,7 @@ Each phase is a GitHub milestone. The status column is updated when a phase star
 | 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | in progress |
 | 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | in progress |
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | in progress |
-| 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | not started |
+| 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | in progress |
 | 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | not started |
 | 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | not started |
 | 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | not started |
@@ -108,7 +108,8 @@ One file per domain in `docs/inventory/`, each with stable feature IDs: [guards]
 Each slice gets its own issue when it starts, and follows the same loop: spec approved, then conformance tests green,
 then shadow run with zero difference, then done.
 
-- Guards, GitLab connector, storage.
+- Guards, GitLab connector, storage. The guards are in [`guards.md`](../spec/guards.md) (#62): conformance tests
+  green; their shadow run waits for the connector's writes.
 - Dependency engine and native WALL-E. This is the first real replacement: the generated Python script disappears.
 - Work queues ("To do", planner, copies).
 - Backlog steering (inventory, edit, bulk, milestones, labels).
