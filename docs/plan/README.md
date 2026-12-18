@@ -115,8 +115,7 @@ then shadow run with zero difference, then done.
   replay; nothing opens it until the application gives its backups to the connector and the pages read the cache.
 - Dependency engine and native WALL-E. This is the first real replacement: the generated Python script disappears.
   The engine's pure computations and the run that applies its plan through the connector are in
-  [`dependencies.md`](../spec/dependencies.md) (#70, #73), with their conformance tests green but for two cases to
-  export again; native WALL-E, which reads a profile and runs it in a scheduled pipeline, is in
+  [`dependencies.md`](../spec/dependencies.md) (#70, #73), with their conformance tests green; native WALL-E, which reads a profile and runs it in a scheduled pipeline, is in
   [`ci-robot.md`](../spec/ci-robot.md) (#73). What remains is the owner's: approving the specs, and the shadow run of
   the dependency run against the reference script (`ci-robot.md` A1).
 - Work queues ("To do", planner, copies).

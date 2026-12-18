@@ -22,3 +22,6 @@ kotlin {
         }
     }
 }
+
+// The fixtures are an input of the replay: changing one runs the tests again (docs/spec/build.md § Design).
+tasks.withType<AbstractTestTask>().configureEach { inputs.dir("fixtures") }
