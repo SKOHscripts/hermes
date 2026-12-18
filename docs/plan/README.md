@@ -112,6 +112,9 @@ then shadow run with zero difference, then done.
   connector in [`providers.md`](../spec/providers.md) (#66): conformance tests green; the shadow run of the guards and
   of the connector's writes is its acceptance step A1, the owner's, on the reference tracker.
 - Dependency engine and native WALL-E. This is the first real replacement: the generated Python script disappears.
+  In progress: the engine's pure computations are in [`dependencies.md`](../spec/dependencies.md) (#70), with their
+  conformance tests green but for two cases to export again; the run that applies its plan through the connector,
+  and native WALL-E, follow in their own issue.
 - Work queues ("To do", planner, copies).
 - Backlog steering (inventory, edit, bulk, milestones, labels).
 - Redmine connector, links and sync.
