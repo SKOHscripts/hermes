@@ -1,0 +1,21 @@
+workItems:
+SELECT number, title, state, web_url FROM work_item
+WHERE tracker = ? AND project = ?
+ORDER BY number;
+
+deleteWorkItems:
+DELETE FROM work_item WHERE tracker = ? AND project = ?;
+
+insertWorkItem:
+INSERT INTO work_item (tracker, project, number, title, state, web_url) VALUES (?, ?, ?, ?, ?, ?);
+
+milestones:
+SELECT id, title, due_date FROM milestone
+WHERE tracker = ? AND project = ?
+ORDER BY id;
+
+deleteMilestones:
+DELETE FROM milestone WHERE tracker = ? AND project = ?;
+
+insertMilestone:
+INSERT INTO milestone (tracker, project, id, title, due_date) VALUES (?, ?, ?, ?, ?);

@@ -7,7 +7,7 @@ milestones of a project that a refresh replaces. Files covered:
 migrations and queries of `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`. Tests:
 `StorageTest.kt`._
 
-Status: specified on 2026-12-18, not implemented. Ticket: #67.
+Status: implemented on 2026-12-18; no part of the application opens the store yet (§ Out of scope). Ticket: #67.
 
 ## 1. Business need
 
@@ -119,7 +119,7 @@ scope).
 
 ### Success criteria
 
-- R1: a missing file and an empty file get version 2 and both tables of the cache and the backups; a reopened file
+- R1: a missing file and an empty file get version 2 and the tables of the backups and of the cache; a reopened file
   keeps its data (`StorageTest.kt::createsTheSchemaInANewFile`).
 - R2: a file at version 1 with backups opens at version 2 with its backups and an empty cache
   (`StorageTest.kt::upgradesAVersionOneFileKeepingItsBackups`).
@@ -127,8 +127,8 @@ scope).
   (`StorageTest.kt::refusesAFileOfANewerHermes`).
 - R4: a SQLite file with another application's table is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAnotherApplicationsDatabase`).
-- R5: 25 saves of one item keep the 20 newest; an empty text and a text equal to the newest one are saved; the time
-  comes from the store's clock (`StorageTest.kt::keepsTheTwentyNewestBackupsOfAnItem`).
+- R5: 25 saves of one item keep the 20 newest; an empty text and a text equal to the newest one are saved, in the
+  order of saving when they share an instant; the time comes from the store's clock (`StorageTest.kt::keepsTheTwentyNewestBackupsOfAnItem`).
 - R6: the same number in two projects, and the same project on two trackers, keep separate backups and separate
   counts of 20 (`StorageTest.kt::keepsBackupsApartByTrackerProjectAndItem`).
 - R7: backups read newest first; an unknown item has none
@@ -197,10 +197,9 @@ scope).
 - The SQL is in `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`: the migrations `0.sqm` and
   `1.sqm`, and the queries `DescriptionBackup.sq` and `Cache.sq`; SQLDelight generates the database class
   `HermesDatabase` and its queries into `storage/build/`, and derives the schema from the migrations.
-- The functions are blocking (JDBC): a caller in a coroutine runs them on `Dispatchers.IO`. The application adapts the
-  connector's backup function as `{ itemId, previous -> withContext(Dispatchers.IO) {
-  store.saveDescriptionBackup(tracker, project, itemId, previous) } }`, with the tracker and project of that
-  connector.
+- The functions are blocking (JDBC): a caller in a coroutine runs them on `Dispatchers.IO`. No code calls the store
+  yet; the slice that wires the connector to it (§ Out of scope) adapts `saveDescriptionBackup` to the connector's
+  `suspend (itemId: String, previous: String) -> Unit`, with the tracker and project of that connector.
 
 ### Data model and migrations
 
@@ -292,10 +291,3 @@ owner answers.
 3. **The tracker part of the key is the API address as written.** Two spellings of one address split the backups and
    the cache. Recommendation: keep it; the profile schema, in the settings slice, normalises the address (no trailing
    `/`) when it is loaded.
-
-### Impacts on existing specs
-
-- `build.md`: the SQLDelight plugin and its SQLite driver in the libraries table, with their transitive licences, and
-  the plugin declared once at the root.
-- `README.md` of the specs: the index row.
-- The plan (`docs/plan/README.md`, Phase 5): the storage part of the first slice.

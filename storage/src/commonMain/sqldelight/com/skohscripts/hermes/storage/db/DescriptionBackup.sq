@@ -1,0 +1,18 @@
+insert:
+INSERT INTO description_backup (tracker, project, item, description, saved_at)
+VALUES (?, ?, ?, ?, ?);
+
+-- Keeps the :kept newest backups of an item, by order of saving (storage R5).
+deleteBeyond:
+DELETE FROM description_backup
+WHERE tracker = :tracker AND project = :project AND item = :item AND id NOT IN (
+    SELECT id FROM description_backup
+    WHERE tracker = :tracker AND project = :project AND item = :item
+    ORDER BY id DESC
+    LIMIT :kept
+);
+
+ofItem:
+SELECT description, saved_at FROM description_backup
+WHERE tracker = ? AND project = ? AND item = ?
+ORDER BY id DESC;
