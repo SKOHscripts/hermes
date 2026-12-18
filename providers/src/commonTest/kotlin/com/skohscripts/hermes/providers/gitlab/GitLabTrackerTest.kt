@@ -8,6 +8,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpMethod
@@ -160,6 +161,9 @@ class GitLabTrackerTest {
         assertTrue("web_url" in messageOf(cases[8]), messageOf(cases[8]))
         val error = assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, unreachable).workItems() }
         assertEquals("cannot reach gitlab.example.org: Connection refused", error.message)
+        val silent = HttpClient(MockEngine { throw HttpRequestTimeoutException(it.url.toString(), 20_000) })
+        val timeout = assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, silent).workItems() }
+        assertTrue(timeout.message!!.startsWith("cannot reach gitlab.example.org: Request timeout has expired"), timeout.message)
         assertEquals(0, fake.writeAttempts)
     }
 
