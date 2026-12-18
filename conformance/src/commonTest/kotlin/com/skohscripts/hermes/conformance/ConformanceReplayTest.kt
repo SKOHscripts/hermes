@@ -29,6 +29,7 @@ import com.skohscripts.hermes.core.guards.replaceOrAppendBlock
 import com.skohscripts.hermes.core.guards.sameBlockContent
 import com.skohscripts.hermes.core.guards.textileCellText
 import com.skohscripts.hermes.core.guards.writeAllowed
+import com.skohscripts.hermes.core.robot.dryRunMode
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -74,6 +75,14 @@ class ConformanceReplayTest {
                 READ_ONLY_PATHS,
             )
             JsonPrimitive(allowed)
+        },
+        ("ci-robot" to "dryRunMode") to cases { input ->
+            val mode = dryRunMode(input["dryRunFlag"]!!.jsonPrimitive.boolean, input.text("variable"))
+            buildJsonObject {
+                put("error", if (mode == null) "unknownValue" else null)
+                put("origin", mode?.let { camel(it.origin) })
+                put("simulate", mode?.simulate)
+            }
         },
         ("dependencies" to "blockedBySectionBounds") to cases { input ->
             blockedBySection(input.text("description")!!, sectionFormat(input).headings)
