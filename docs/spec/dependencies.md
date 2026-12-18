@@ -100,9 +100,9 @@ writing the trackers, and the run that applies the plan, follow in the second is
   pair is reported as a tie (sorted by the blocked item, then the blocker). Each new priority gives its cause: one level
   above the items it blocks whose final level put it there (sorted ascending), else the default priority of an item in a
   dependency.
-- **R11.** When HERMES plans the releases (DEP-07), it first adds the version prefix `v` to every release read that
-  follows the profile's release convention (it ends with the convention's suffix, and the part before the suffix
-  starts with a digit). A request blocker's version becomes the release of the convention: the version trimmed,
+- **R11.** When HERMES plans the releases (DEP-07), it first adds the version prefix `v` to the release of every open
+  item read that follows the profile's release convention (it ends with the convention's suffix, and the part before
+  the suffix starts with a digit); a closed item keeps its release (DEP-25). A request blocker's version becomes the release of the convention: the version trimmed,
   prefixed with `v` unless it starts with `v` or `V`, then the suffix; an empty version gives none. An open item
   requires the highest of its request blockers' releases (the first one on equal versions). Then, repeatedly until
   nothing changes, a blocked item takes its blocker's release when the blocker's version is higher, and an item takes
@@ -205,7 +205,7 @@ writing the trackers, and the run that applies the plan, follow in the second is
   (`DependenciesTest.kt::leavesCyclesAndClosedItemsOut`); the fixture `dependencies/propagationPlan.json` replays.
 - R10: one level above, never lowered, chains, ties, default priority, causes, an empty scale refused
   (`DependenciesTest.kt::raisesBlockersOneLevelAbove`); the fixture `dependencies/propagationPlan.json` replays.
-- R11: blocker releases by version, request versions, prefix harmonised, never lowered, causes
+- R11: blocker releases by version, request versions, prefix harmonised on open items only, never lowered, causes
   (`DependenciesTest.kt::propagatesReleases`); the fixture `dependencies/propagationPlan.json` replays.
 - R12: the plan's order, the labels swapped, the milestone by ID or left out, no write for nothing
   (`DependenciesTest.kt::turnsAPlannedChangeIntoOneWrite`).
@@ -342,6 +342,10 @@ The fixtures' inputs map to these parameters: `section.heading` and `section.lif
      downstream receive nothing from the cycle but propagate with the others. Applied: R9, found by a search per item
      rather than the reference's topological sort, which leaves the downstream items with the members; the case is
      removed from the export and listed in the file's `excluded` (`conformance.md` § Business rules).
+  2. *The releases of closed items were harmonised too* (R11): the prefix was added to every release read, a closed
+     item included, while every other part of the propagation leaves closed items out (DEP-25). Answer: add it to open
+     items only. Applied: R11; no exported case showed a closed item harmonised, and the reference's behaviour is listed
+     in the `excluded` of `propagationPlan.json` so that no case pins it.
 
 ### Open questions
 
@@ -349,9 +353,6 @@ The reference's doubtful behaviours found while writing this slice, recorded rat
 reference's behaviour (or the smallest option, said so) until the owner answers; they are left open on purpose while
 the status says implemented, an exception to the suite's rule that the answers close, as `guards.md` did.
 
-2. **The releases of closed items are harmonised too** (R11): the prefix is added to every release read, a closed
-   item included, while every other part of the propagation leaves closed items out (DEP-25). Recommendation: add it
-   to open items only.
 3. **A version is the first number found** (R11): a release outside the convention, such as "Sprint 12", compares as
    version 12.0.0, so it can win over a versioned release and be propagated to the items it blocks. No fixture case
    shows it. Recommendation: keep it for parity, and revisit after the shadow run.

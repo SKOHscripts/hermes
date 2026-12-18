@@ -46,7 +46,9 @@ fun propagationPlan(items: List<DependencyItem>, requestVersions: Map<Long, Stri
     val priorities = items.associate { it.id to it.priority }
     val inDependency = edges.flatMap { it.toList() }.toSet()
     val startPriorities = priorities.mapValues { (id, level) -> level ?: if (id in inDependency) lowestPriority else null }
-    val newReleases = resolveReleases(releases.mapValues { harmonised(it.value, releaseSuffix) }, edges, required)
+    // Only an open item's release is harmonised; a closed item keeps its own (R11).
+    val start = releases.mapValues { (id, title) -> if (id in openIds) harmonised(title, releaseSuffix) else title }
+    val newReleases = resolveReleases(start, edges, required)
     val newPriorities = resolvePriorities(startPriorities, edges)
 
     val raisedFor = LinkedHashMap<Long, MutableList<Long>>()

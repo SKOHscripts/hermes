@@ -1178,6 +1178,13 @@
         "DEP-12"
       ],
       "reason": "reference defect: not reproduced, the rewrite reports only the members of a cycle (owner's decision)."
+    },
+    {
+      "behaviour": "The release of a closed item that follows the release convention without its version prefix gets the prefix too.",
+      "features": [
+        "DEP-07"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite harmonises the releases of open items only (owner's decision)."
     }
   ],
   "format": 1,

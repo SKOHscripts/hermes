@@ -284,7 +284,8 @@ class DependenciesTest {
 
     /**
      * dependencies R11: a blocked item takes a higher release of its blocker, through chains; a request's version becomes a
-     * release of the convention; an unprefixed release of the convention gets its prefix; nothing is lowered.
+     * release of the convention; an unprefixed release of the convention gets its prefix, on open items only; nothing is
+     * lowered.
      */
     @Test
     fun propagatesReleases() {
@@ -303,6 +304,7 @@ class DependenciesTest {
             DependencyItem(5, true, requestBlockers = listOf(105), release = "1.2.0$suffix"),
             DependencyItem(6, true, release = "1.2.0"),
             DependencyItem(7, true, release = "Sprint 2"),
+            DependencyItem(8, false, release = "1.2.0$suffix"),
             versions = mapOf(101L to " 1.3.0 ", 102L to "V1.10.0", 103L to "1.4", 104L to "2.0", 105L to ""),
         ).changes
         assertEquals(
