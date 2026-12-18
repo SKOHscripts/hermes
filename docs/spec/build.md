@@ -346,8 +346,9 @@ None.
   module's tests use it. Rejected: listing it as a fifth library of `core` (it would be allowed in main code too).
 - **Gradle dependency verification with SHA-256** (2026-12-17): the `tools` job already installs its Python packages
   with `--require-hashes`; the same promise holds for Kotlin. Cost: the metadata is regenerated at each version
-  change. The Kotlin/Native toolchain is downloaded by the Kotlin plugin outside Gradle's dependency resolution and is
-  not covered.
+  change. The Kotlin/Native distribution (`kotlin-native-prebuilt`) is resolved by Gradle and covered (corrected on
+  2026-12-18, at implementation: the first wording said it was not); the LLVM, sysroot and libffi archives it then
+  downloads into `~/.konan/dependencies` come from JetBrains outside Gradle's resolution and are not covered.
 - **Equality with Kairos is not checked over the network** (2026-12-17). Reading Kairos's catalog from GitHub in each
   run would turn HERMES's checks red, or noisy, at every Kairos change, which SKOHscripts/wip decision 0003 refuses for
   the pins. The check belongs where both catalogs are local: with the included build (SKOHscripts/wip decision 0006,
