@@ -91,7 +91,7 @@ python3 wip/tools/make_code_map.py --check
 python3 wip/tools/make_site.py --check   # broken links, unknown requirements or features, bad decision files
 python3 wip/tools/sync_claude.py --check --into .   # the shared skills, suite rules and templates match wip
 python3 wip/tools/versions.py suite --tool hermes   # suite.json: the Kairos versions HERMES works with
-./gradlew check   # once the Gradle project exists
+./gradlew check   # every module on every target (docs/spec/build.md R1)
 ```
 
 Preview the site: `python3 wip/tools/make_site.py --out _site && python3 -m http.server -d _site`.
@@ -105,9 +105,9 @@ CI runs the same commands on every PR (`docs/spec/continuous-integration.md`).
 
 ## Versions of the suite
 
-`suite.json` declares the Kairos versions HERMES works with (`*`: no dependency yet), and the future release workflow
-(#27) refuses a release whose `wip` pin is not the latest wip release of its major (decision 0005 of SKOHscripts/wip,
-`docs/spec/continuous-integration.md` R8).
+`suite.json` declares the Kairos versions HERMES works with (`*`: no dependency yet), and the release workflow refuses
+a release whose `wip` pin is not the latest wip release of its major (decision 0005 of SKOHscripts/wip,
+`docs/spec/build.md` R11, `docs/spec/continuous-integration.md` R8).
 
 ## Pull requests
 

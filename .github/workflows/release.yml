@@ -1,0 +1,175 @@
+# HERMES release (docs/spec/build.md R10, R11): started by hand from the Actions tab on main with the version X.Y.Z.
+# The gate checks the run before any build; the application image and WALL-E are then built and tested on the commit
+# it checked, and the last job publishes the tag vX.Y.Z and the GitHub release in one step, so a refused or failed run
+# leaves no tag and no release behind.
+name: HERMES release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, X.Y.Z: hermes.version of gradle.properties on main"
+        required: true
+        type: string
+
+# Two runs at once: the second waits for the first.
+concurrency:
+  group: hermes-release
+  cancel-in-progress: false
+
+# Only the publishing job writes.
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # The release gate of the suite reads the wip pin (SKOHscripts/wip decision 0005).
+          submodules: true
+      - name: Release gate
+        id: gate
+        # Inputs pass through the environment, never into the script.
+        env:
+          VERSION: ${{ inputs.version }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::A release runs on main, not on $REF."
+            exit 1
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$VERSION is not a version X.Y.Z."
+            exit 1
+          fi
+          declared=$(sed -n 's/^hermes\.version=//p' gradle.properties)
+          if [ "$VERSION" != "$declared" ]; then
+            echo "::error::Version $VERSION, but gradle.properties says hermes.version=$declared."
+            exit 1
+          fi
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then
+            echo "::error::The tag v$VERSION already exists: release the next version."
+            exit 1
+          fi
+          if [ ! -f wip/tools/versions.py ]; then
+            echo "::error::wip/ is empty: check out the submodule (git submodule update --init)."
+            exit 1
+          fi
+          # The wip pin is the latest wip release of its major; the ranges of suite.json hold a final Kairos release.
+          python3 wip/tools/versions.py release --tool hermes
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  jvm:
+    name: Application (JVM)
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          submodules: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Checks but the linuxX64 tests
+        run: ./gradlew --no-daemon check -x linuxX64Test
+      - name: Application image
+        run: ./gradlew --no-daemon :app:packageAppImage
+      - name: Start the packaged application
+        run: |
+          app/build/jpackage/hermes/bin/hermes --demo --port 8000 > "$RUNNER_TEMP/hermes.log" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items"; then
+              kill "$pid"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/hermes.log"
+          kill "$pid" || true
+          echo "::error::The packaged application did not serve /work-items within 60 s."
+          exit 1
+      - name: Archive of the image
+        env:
+          VERSION: ${{ inputs.version }}
+        run: tar -C app/build/jpackage -czf "hermes-$VERSION-linux-x64.tar.gz" hermes
+      - uses: actions/upload-artifact@v6
+        with:
+          name: hermes-image
+          path: hermes-${{ inputs.version }}-linux-x64.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
+  native:
+    name: WALL-E (linuxX64)
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          submodules: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: linuxX64 tests and the release binary
+        run: ./gradlew --no-daemon linuxX64Test :wall-e:linkReleaseExecutableLinuxX64
+      - name: Version and libraries of the binary
+        run: |
+          bin=wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe
+          "$bin" --version
+          ldd "$bin" | tee "$RUNNER_TEMP/ldd.txt"
+          if grep -E 'libcurl|libssl|libcrypto' "$RUNNER_TEMP/ldd.txt"; then
+            echo "::error::WALL-E links libcurl or OpenSSL dynamically (docs/spec/build.md R7)."
+            exit 1
+          fi
+      - name: Release name of the binary
+        env:
+          VERSION: ${{ inputs.version }}
+        run: cp wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe "wall-e-$VERSION-linux-x64"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wall-e-binary
+          path: wall-e-${{ inputs.version }}-linux-x64
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: [gate, jvm, native]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: files
+          merge-multiple: true
+      # The tag is created by `gh release create`, on the commit the gate checked: nothing exists before this step.
+      - name: Tag and release
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd files
+          chmod +x "wall-e-$VERSION-linux-x64"
+          sha256sum "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "HERMES $VERSION" \
+            --generate-notes "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" SHA256SUMS

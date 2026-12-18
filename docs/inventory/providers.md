@@ -61,5 +61,5 @@ _None yet._
 ## Genericity notes
 
 - PRV-01 and PRV-02 become implementations of the provider interfaces; their capabilities are declared (Phase 0).
-- PRV-13: the mock server becomes an in-memory connector, which is also the second implementation that keeps the abstraction honest.
+- PRV-13: the mock server becomes an in-memory connector, which is also the second implementation that keeps the abstraction honest. The walking skeleton chose a synthetic GitLab behind the real connector instead, for tests and the demo ([skeleton spec](../spec/skeleton.md), decision "The mock connector is a synthetic GitLab behind the real connector"); the in-memory connector stays the plan for the second implementation of Phase 5.
 - PRV-14: probably dropped (one-off migrations). Decide explicitly. The default-priority pass hard-codes a milestone exception list: instance-specific, it would be configuration if kept.

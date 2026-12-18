@@ -9,7 +9,8 @@ suite. Files covered: `settings.gradle.kts`, `build.gradle.kts`, `gradle.propert
 `.github/workflows/release.yml`, `conformance/fixtures/`. Tests: the Gradle task `checkModuleDependencies`, the
 workflow runs, `ConformanceReplayTest.kt`, and the tests of `skeleton.md` that print the version._
 
-Status: specified on 2026-12-17, not implemented. Ticket: #27.
+Status: implemented on 2026-12-18; the release workflow (R10, R11) has not run yet: its first run is the release
+`v0.1.0`. Ticket: #27.
 
 ## 1. Business need
 
@@ -142,17 +143,21 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | Library | Modules | Licence |
   |---|---|---|
   | Kotlin, kotlinx-coroutines, kotlinx-serialization | all | Apache-2.0 |
-  | Ktor 3.6.3: client core (`providers`), CIO client (`app`), Curl client (`wall-e`), CIO server and HTML builder with kotlinx.html (`app`, `conformance`), client mock and server test host (tests) | see column | Apache-2.0 |
+  | Ktor 3.6.3: client core (`providers`), CIO client (`app`), Curl client (`wall-e`), CIO server (`app`, `conformance`), HTML builder with kotlinx.html (`app`), client mock and server test host (tests) | see column | Apache-2.0 |
   | java-keyring 1.0.4 (`app`), with secret-service, dbus-java and JNA | `app` | BSD-3-Clause; secret-service MIT; JNA LGPL-2.1-or-later or Apache-2.0; dbus-java listed by the implementing pull request |
   | kotlinx-io (tests of `conformance`; already a dependency of Ktor) | `conformance` | Apache-2.0 |
   | SLF4J simple binding (`app`, Ktor needs an SLF4J binding) | `app` | MIT |
   | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`) and PDFBox 3 (tests of `reports` only) | `reports` | LGPL-2.1-or-later; Apache-2.0 |
+| jsoup 1.24.1 (tests of `reports` only: reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
 
 - **Licences.** A dependency's licence must let HERMES be distributed under AGPL-3.0-or-later: Apache-2.0, MIT,
-  BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, or a licence the owner adds to this list. EPL-1.0, CDDL
-  and proprietary licences are refused. A pull request that adds a library adds its row above and its catalog
-  comment, and lists its new transitive dependencies (`./gradlew :<module>:dependencies`) with their licences.
-- **Version numbers.** `X.Y.Z`, final releases only (`versions.py` reads only `vX.Y.Z` tags). HERMES stays on `0.y.z`
+  BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, the curl licence (an MIT variant, for the libcurl that the
+  Curl engine links into WALL-E), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
+  are refused. The rule applies to what HERMES distributes: the libraries in the application image and those linked
+  into WALL-E; a test-only dependency is listed with its licence but not refused (§ Decisions). A pull request that
+  adds a library adds its row above and its catalog comment, and lists its new transitive dependencies
+  (`./gradlew :<module>:dependencies`) with their licences.
+- **Version numbers.** `X.Y.Z`, final releases only (the versions script of wip reads only `vX.Y.Z` tags). HERMES stays on `0.y.z`
   until it replaces the reference implementation: the walking skeleton is `0.1.0`, each slice of Phase 5 raises the
   minor, and `1.0.0` is the cutover release (Phase 6). `main` carries the next version to release: after a release,
   a pull request raises `hermes.version`.
@@ -162,8 +167,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 ### Errors and edge cases
 
-- **`wip/` empty** (a clone without submodules): the build works (R1); the release gate fails, since
-  `wip/tools/versions.py` is missing, and the run says to check out the submodule. The workflows check it out.
+- **`wip/` empty** (a clone without submodules): the build works (R1); the release gate fails, since the versions
+  script of `wip/tools/` is missing, and the run says to check out the submodule. The workflows check it out.
 - **A Gradle module added outside the table**: R3 fails until this spec's table lists it, in the same pull request.
 - **A dependency bumped without its verification entry**: R4 fails, naming the artefact; the contributor regenerates
   the file (§ Interfaces) and reviews the diff.
@@ -237,9 +242,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **Root build.** `settings.gradle.kts`: `rootProject.name = "hermes"`, the plugin and dependency repositories
   (Maven Central and the Gradle plugin portal only), the seven `include(...)` lines. `build.gradle.kts`: the plugins
-  declared once with `apply false` (Kotlin Multiplatform, Kotlin serialization), the `testLogging` of Kairos (a failed
-  test prints its message and full stack), the task `checkModuleDependencies` and its tables, and `check` depending on
-  it. `gradle.properties`: `hermes.version`, `org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8`,
+  declared once with `apply false` (Kotlin Multiplatform, Kotlin serialization) and `base`, which gives the root its
+  `check`, the `testLogging` of Kairos (a failed test prints its message and full stack), on every test task, native
+  ones included, the task `checkModuleDependencies` and its tables, and `check` depending on it. `gradle.properties`: `hermes.version`, `org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8`,
   `org.gradle.caching=true`, `kotlin.code.style=official`. Every configuration of every module gets
   `resolutionStrategy { failOnDynamicVersions(); failOnChangingVersions() }` (R4), and `gradle/verification-metadata.xml`
   turns on SHA-256 verification.
@@ -247,15 +252,20 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `*CompileOnly`, `*RuntimeOnly`, main and test), compares each project dependency with the table of § Business
   rules, and, for `core` only, each external dependency's group and name with the allowlist. It fails with one line
   per violation: `checkModuleDependencies: <module> <configuration> -> <dependency>: not allowed (docs/spec/build.md)`.
+  The same table, `moduleRules` in the root build file, gives each module's targets: a module outside the table fails
+  with `checkModuleDependencies: <module>: not in the module table (docs/spec/build.md)`, and a module whose Kotlin
+  targets differ from its row with `checkModuleDependencies: <module>: targets [...], the table says [...]
+  (docs/spec/build.md)` (R2). A configuration is a test one when its name contains `Test`.
 - **Version.** `core/build.gradle.kts` generates `HermesBuild.VERSION` into a generated `commonMain` source directory
   from `hermes.version`, as Kairos generates `KairosBuild`; `app` and `wall-e` print it.
 - **Application image.** `app/build.gradle.kts` registers two `Exec` tasks that call the toolchain JDK's own tools:
-  `jlinkRuntime` (`jlink --add-modules <list> --strip-debug --no-header-files --no-man-pages`) and `packageAppImage`
-  (`jpackage --type app-image --name hermes --app-version <hermes.version> --input <jar directory> --main-jar
-  <app jar> --main-class com.skohscripts.hermes.app.MainKt --runtime-image <jlinkRuntime output> --dest
-  app/build/jpackage`). The jar directory holds the `jvmJar` of `app` and its `jvmRuntimeClasspath`. The module list
-  is what `jdeps --print-module-deps` reports for those jars, plus `jdk.crypto.ec`, written in the build file with a
-  comment.
+  `jlinkRuntime` (`jlink --add-modules <list> --strip-debug --no-header-files --no-man-pages --compress zip-6`) and
+  `packageAppImage` (`jpackage --type app-image --name hermes --app-version <hermes.version> --input <jar directory>
+  --main-jar <app jar> --main-class com.skohscripts.hermes.app.MainKt --runtime-image <jlinkRuntime output> --dest
+  app/build/jpackage`). The jar directory, `app/build/jpackage-input`, written by the `Sync` task `collectJars`, holds
+  the `jvmJar` of `app` and its `jvmRuntimeClasspath`. The module list is what `jdeps --multi-release 21
+  --ignore-missing-deps --print-module-deps` reports for those jars, plus `jdk.crypto.ec`, written in the build file
+  with a comment.
 - **Native binary.** `wall-e/build.gradle.kts`: `linuxX64 { binaries.executable { baseName = "wall-e"; entryPoint =
   "com.skohscripts.hermes.walle.main" } }`.
 - **`checks.yml`**, after this spec ships (the `tools` job unchanged):
@@ -302,7 +312,7 @@ None.
 | `./gradlew checkModuleDependencies` | The module rule (R3). |
 | `./gradlew :app:packageAppImage` | The application image in `app/build/jpackage/hermes/` (R6). |
 | `./gradlew :wall-e:linkReleaseExecutableLinuxX64` | The native binary (R7). |
-| `./gradlew --write-verification-metadata sha256 check :app:packageAppImage :wall-e:linkReleaseExecutableLinuxX64` | Regenerates `gradle/verification-metadata.xml` after a version change (R4); the diff is reviewed. |
+| `./gradlew --write-verification-metadata sha256 check :app:packageAppImage :wall-e:linkReleaseExecutableLinuxX64` | Regenerates `gradle/verification-metadata.xml` after a version change (R4); the diff is reviewed. Run it with an empty Gradle home (`GRADLE_USER_HOME=<new folder>`): a metadata file already in the local cache is not always recorded, and the build then fails on the first machine that downloads it (four BOM files were missing in the first run of the `jvm` and `native` jobs). |
 | Actions → "HERMES release" → Run workflow on `main`, `version: X.Y.Z` | A release (R10, R11). |
 
 | Configuration | Type | Default | Bounds |
@@ -313,10 +323,10 @@ None.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1, R2 | `settings.gradle.kts`, the modules' `build.gradle.kts` | the `jvm` and `native` jobs |
-| R3 | `build.gradle.kts` (`checkModuleDependencies`) | the `jvm` job |
-| R4 | `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `settings.gradle.kts` | the `jvm` and `native` jobs |
-| R5 | `gradle.properties`, `core/build.gradle.kts` | `LaunchTest.kt::versionPrintsHermesVersion`, `WallETest.kt::versionPrintsWallEVersion` |
+| R1, R2 | `settings.gradle.kts`, `build.gradle.kts` (`moduleRules`), the modules' `build.gradle.kts` | the `jvm` and `native` jobs, `./gradlew projects` |
+| R3 | `build.gradle.kts` (`checkModuleDependencies`) | the `jvm` job; the failing run of the implementing pull request |
+| R4 | `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `build.gradle.kts` (resolution rules) | the `jvm` and `native` jobs; the failing runs of the implementing pull request |
+| R5 | `gradle.properties`, `core/build.gradle.kts`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `LaunchTest.kt::versionPrintsHermesVersion`, `WallETest.kt::versionPrintsWallEVersion` |
 | R6 | `app/build.gradle.kts` | the `jvm` job |
 | R7 | `wall-e/build.gradle.kts` | the `native` job |
 | R8 | `.github/workflows/checks.yml` | the workflow runs |
@@ -335,14 +345,26 @@ None.
   code map's import graph (it sees imports, not declared dependencies, and runs in Python outside Gradle); a
   third-party architecture-test library (one more dependency for a seven-row table).
 - **`wall-e` packages under `walle`** (2026-12-17): a hyphen is not allowed in a package name.
+- **`kotlin-test` in the tests of `core`** (2026-12-18, at implementation): the allowlist of R3 names the Kotlin
+  standard library; its test library, `kotlin-test`, is allowed in the test configurations of `core` only, since every
+  module's tests use it. Rejected: listing it as a fifth library of `core` (it would be allowed in main code too).
 - **Gradle dependency verification with SHA-256** (2026-12-17): the `tools` job already installs its Python packages
   with `--require-hashes`; the same promise holds for Kotlin. Cost: the metadata is regenerated at each version
-  change. The Kotlin/Native toolchain is downloaded by the Kotlin plugin outside Gradle's dependency resolution and is
-  not covered.
+  change. The Kotlin/Native distribution (`kotlin-native-prebuilt`) is resolved by Gradle and covered (corrected on
+  2026-12-18, at implementation: the first wording said it was not); the LLVM, sysroot and libffi archives it then
+  downloads into `~/.konan/dependencies` come from JetBrains outside Gradle's resolution and are not covered.
 - **Equality with Kairos is not checked over the network** (2026-12-17). Reading Kairos's catalog from GitHub in each
   run would turn HERMES's checks red, or noisy, at every Kairos change, which SKOHscripts/wip decision 0003 refuses for
   the pins. The check belongs where both catalogs are local: with the included build (SKOHscripts/wip decision 0006,
   point 2.5, under review).
+- **jsoup in the early check of OpenHTMLtoPDF** (2026-12-18, at implementation): OpenHTMLtoPDF's own parser takes
+  XHTML only, and the reference exports HTML (`<br>`, `<meta>` without end tag), so step A2 of `skeleton.md` could not
+  render the owner's sample as first written. jsoup parses HTML as browsers do and hands OpenHTMLtoPDF a W3C document.
+  Rejected: asking the owner to convert the sample to XHTML (A2 would then not test what the reports slice will
+  render). The reports slice decides whether jsoup moves to its main code.
+- **No HTML builder in `conformance`** (2026-12-18, at implementation): the synthetic tracker answers JSON only, so
+  the HTML builder is a library of `app` alone. Rejected: declaring it in `conformance` as first listed (an unused
+  dependency).
 - **Ktor 3.6.3** (checked on Maven Central on 2026-12-17): the latest release; it depends on kotlinx-coroutines
   1.11.0, Kairos's version, and is compiled with Kotlin 2.3.21, which Kotlin 2.4.20 reads.
 - **The Curl engine of Ktor 3.6.3 links libcurl 8.20.0, OpenSSL and nghttp2 statically** (read in the manifest of its
@@ -357,12 +379,19 @@ None.
 - **A portable application image, not a single file** (2026-12-17). jpackage makes an installer or a directory, never
   one executable file; the `.tar.gz` of the directory is the closest to the reference's single executable (DSK-01),
   and runs on any Linux distribution, which a `.deb` does not. The size accepted in decision 0003 holds.
+- **The runtime compressed** (2026-12-18, at implementation): without `--compress zip-6`, the image weighs 108 MB, above
+  the 80 MB of decision 0003; with it, 77 MB (54 MB as `.tar.gz`), measured with the JDK 21 of an Arch Linux machine.
+  Rejected: dropping `java.desktop`, which `jdeps` reports for the libraries of the keyring (a class missing at run
+  time would only show on that path).
+- **Pitfall: "pure virtual method called"**: the jpackage launcher of the JDK 21 packaged by Arch Linux prints these
+  two lines on its standard error at each start, even for an empty program, and the program runs normally. Temurin's,
+  which CI uses, is the reference.
 - **`jdk.crypto.ec` added to the runtime by hand** (2026-12-17): `jdeps` does not report it, and without it a TLS
   handshake with an elliptic-curve certificate fails at run time in the packaged application only.
 - **Release by a dispatched workflow, not by a pushed tag** (2026-12-17). The issue says "a release workflow on a
   `vX.Y.Z` tag": the release is still tagged `vX.Y.Z`, but the tag is created by the last step, after the gate and the
   builds. A workflow triggered by a pushed tag runs its gate after the tag is public, and a refused release leaves a
-  tag that `versions.py` and the portal of wip then read as a release. wip and Kairos check before tagging for the same
+  tag that the versions script and the portal of wip then read as a release. wip and Kairos check before tagging for the same
   reason (SKOHscripts/wip decision 0005, Pitfalls). Rejected also: two workflows as in Kairos ("tag" then "release"),
   needed there only because a tag pushed with the workflow's token starts no other workflow; one workflow does both
   here.
@@ -380,6 +409,11 @@ None.
   turn the build red until Phase 5 ends: the test fails only for the domains it lists as started. Rejected: a
   workflow notice (it does not run on linuxX64, where decision 0003 wants the fixtures replayed too, and nothing
   replaces it by itself); failing on any unreplayed file (blocks #25).
+- **The licence rule covers what is distributed** (2026-12-18, at implementation, to be confirmed by the owner):
+  `kotlin-test` on the JVM brings JUnit 4.13.2 (EPL-1.0) and Hamcrest 1.3 into the tests, never into a release file,
+  and the rule as first written refused EPL-1.0 without saying whether tests count. The curl licence is listed for the
+  same reason: the static libcurl of the Curl engine, chosen above, ships in WALL-E. Rejected: `kotlin-test-testng`
+  (Apache-2.0, but it changes the JVM test runner of every module); JUnit 5 (EPL-2.0, not on the list either).
 - **No automatic licence check** (2026-12-17): about fifteen artefacts, each added by a reviewed pull request with its
   licence. Rejected: a licence-report plugin, one more build plugin whose Gradle 9 support must be followed. To reopen
   when the dependencies stop being reviewable by hand.
@@ -387,12 +421,18 @@ None.
   the JVM result arrives first. `check -x linuxX64Test` keeps any future check in the `jvm` job without listing it.
 - **Pitfall: the `ldd` of a Kotlin/Native binary** lists the C library, the math library, the dynamic loader and
   zlib; a glibc older than Kotlin/Native's sysroot cannot run it, and a musl image (Alpine) cannot run it at all.
+  Measured on the first build (2026-12-18): WALL-E also needs `libresolv.so.2`, `libpthread.so.0`, `libutil.so.1`,
+  `libcrypt.so.1`, `librt.so.1`, `libdl.so.2` and `libgcc_s.so.1`, and weighs 12.7 MB. `libcrypt.so.1` is missing on
+  distributions that ship only libxcrypt's `libcrypt.so.2` (it then comes from a compatibility package, such as
+  `libxcrypt-compat`): A1 checks it in the pipeline image.
 
 ### Open questions
 
 None.
 
 ### Impacts on existing specs
+
+Applied on 2026-12-18 (#27), with the implementation.
 
 - **`continuous-integration.md`**:
   - R2 becomes: "On every pull request and every push to `main`, the same workflow runs the application's checks,
@@ -401,10 +441,10 @@ None.
   - R8 gains: "At a release, the gate of `build.md` R11 runs `python3 wip/tools/versions.py release --tool hermes`."
   - "Out of scope": the release workflow line is replaced by a pointer to `build.md`.
   - "Files covered" and "Design" add `.github/workflows/release.yml` and the two jobs.
-- **`code-map.md`**: `code-map.json` gains `"strip": "com.skohscripts.hermes"`, so that the index and the page name
-  modules `core.…`, `app.…` rather than by their full package; the business rule that says `code-map.json` gives
-  only the repository's URL changes with it. The `build.gradle.kts` files are cited by this spec, so they are not
-  reported as "no spec".
+- **`code-map.md`**: `code-map.json` gains `"strip": "com.skohscripts.hermes."` (with its dot), so that the index and
+  the page name modules `core.…`, `app.…` rather than by their full package; the business rule that says
+  `code-map.json` gives only the repository's URL changes with it. The `build.gradle.kts` files are cited by this
+  spec, so they are not reported as "no spec".
 - **`docs-site.md`**: none; the Gradle modules appear on the code map page as they are added.
 - **`CLAUDE.md`**: "Checks before pushing" keeps `./gradlew check`, and "Versions of the suite" points to `build.md`
   R11 instead of "the future release workflow (#27)".

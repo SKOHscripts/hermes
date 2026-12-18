@@ -1,3 +1,4 @@
 {
-  "repo": "https://github.com/SKOHscripts/hermes"
+  "repo": "https://github.com/SKOHscripts/hermes",
+  "strip": "com.skohscripts.hermes."
 }

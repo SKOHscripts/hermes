@@ -59,7 +59,7 @@ Each phase is a GitHub milestone. The status column is updated when a phase star
 | 1. Inventory | One inventory per domain, feature IDs | Every feature confirmed with its usage frequency | in progress |
 | 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | in progress |
 | 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | in progress |
-| 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | not started |
+| 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | in progress |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | not started |
 | 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | not started |
 | 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | not started |

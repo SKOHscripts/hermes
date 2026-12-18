@@ -45,9 +45,10 @@ Contributors and coding agents read the index and the page. CI runs the check. N
 
 ### Business rules and data
 
-- `code-map.json` gives the repository's URL only: the generator's defaults fit HERMES (the whole repository, specs in
-  `docs/spec`, one box per module), so its Gradle modules are mapped as soon as they appear. The `wip` submodule is
-  never read.
+- `code-map.json` gives the repository's URL and `"strip": "com.skohscripts.hermes."` (with its dot, as in Kairos), so
+  that the index and the page name the Kotlin modules `core.…`, `app.…` rather than by their full package
+  (`build.md`). The generator's other defaults fit HERMES (the whole repository, specs in `docs/spec`, one box per
+  module), so its Gradle modules are mapped as soon as they appear. The `wip` submodule is never read.
 
 ### Errors and edge cases
 

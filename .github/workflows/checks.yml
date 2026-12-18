@@ -1,9 +1,10 @@
 # HERMES checks (docs/spec/continuous-integration.md): on every PR and every push to main, with no path filter, so nothing
-# escapes them. Two parallel jobs:
+# escapes them. Three parallel jobs:
 # - tools: unit tests of tools/, the spec/code bijectivity check of the code map (docs/spec/code-map.md), the build
 #   check of the documentation site (docs/spec/docs-site.md), the conformance fixtures and their coverage
 #   (docs/spec/conformance.md), the copies of the suite's shared files and the wip pin;
-# - app: the application's Gradle checks, skipped while settings.gradle.kts is absent (Kotlin Multiplatform, issue #2).
+# - jvm: the Gradle checks but the linuxX64 tests, then the packaged application started on its demo (docs/spec/build.md R8);
+# - native: the linuxX64 tests, then the release binary of WALL-E, its version and its libraries (docs/spec/build.md R8).
 name: HERMES checks
 
 on:
@@ -36,6 +37,9 @@ jobs:
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
       # Fails when an implemented spec cites code that does not exist; lists modules without spec as warnings.
       - run: python3 wip/tools/make_code_map.py --check
+      # docs/spec/build.md R9: replaced by the traceability check when it exists.
+      - name: Traceability
+        run: echo "::notice::Traceability check not written yet (#26)."
       # Fails on a broken link or anchor, an unknown requirement or feature, or a malformed decision file.
       - run: python3 wip/tools/make_site.py --check
       # Conformance fixtures: schema and normalisation fail the job; the coverage only reports (docs/spec/conformance.md).
@@ -55,18 +59,72 @@ jobs:
             echo "::notice::wip/ is pinned at ${pinned:0:7}, wip main is at ${latest:0:7}: move the pin forward in a pull request (decision 0003 of SKOHscripts/wip)."
           fi
 
-  app:
+  jvm:
+    name: Application (JVM)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # hashFiles() is not available in a job-level `if`: each step carries the guard.
+        with:
+          submodules: true
       - uses: actions/setup-java@v5
-        if: hashFiles('settings.gradle.kts') != ''
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Validates the wrapper and caches the Gradle home, written on main only.
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Checks but the linuxX64 tests
+        run: ./gradlew --no-daemon check -x linuxX64Test
+      - name: Application image
+        run: ./gradlew --no-daemon :app:packageAppImage
+      # The packaged application, with its own runtime, serves the demo work items within 60 s.
+      - name: Start the packaged application
+        run: |
+          app/build/jpackage/hermes/bin/hermes --demo --port 8000 > "$RUNNER_TEMP/hermes.log" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items"; then
+              echo "The packaged application serves the demo work items."
+              kill "$pid"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/hermes.log"
+          kill "$pid" || true
+          echo "::error::The packaged application did not serve /work-items within 60 s."
+          exit 1
+
+  native:
+    name: WALL-E (linuxX64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v5
-        if: hashFiles('settings.gradle.kts') != ''
-      - name: Run the checks
-        if: hashFiles('settings.gradle.kts') != ''
-        run: ./gradlew --no-daemon check
+      # The Kotlin/Native toolchain, which setup-gradle does not cache.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: linuxX64 tests and the release binary
+        run: ./gradlew --no-daemon linuxX64Test :wall-e:linkReleaseExecutableLinuxX64
+      - name: Version and libraries of the binary
+        run: |
+          bin=wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe
+          "$bin" --version
+          ldd "$bin" | tee "$RUNNER_TEMP/ldd.txt"
+          if grep -E 'libcurl|libssl|libcrypto' "$RUNNER_TEMP/ldd.txt"; then
+            echo "::error::WALL-E links libcurl or OpenSSL dynamically (docs/spec/build.md R7)."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wall-e-linux-x64
+          path: wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe
+          retention-days: 7
+          if-no-files-found: error

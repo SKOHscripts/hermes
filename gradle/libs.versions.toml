@@ -1,0 +1,53 @@
+# Every version of the build (docs/spec/build.md § Business rules): a module names a dependency through this catalog
+# only. The keys shared with Kairos (kmp/gradle/libs.versions.toml there) keep Kairos's names and values; Kairos leads.
+# Each library carries its licence; a library is added with its row in build.md and its transitive licences.
+[versions]
+kotlin = "2.4.20"
+coroutines = "1.11.0"
+serialization = "1.11.0"
+ktor = "3.6.3"
+# The version Ktor depends on.
+kotlinx-io = "0.9.3"
+java-keyring = "1.0.4"
+openhtmltopdf = "1.2.8"
+# The PDFBox version OpenHTMLtoPDF depends on.
+pdfbox = "3.0.8"
+jsoup = "1.24.1"
+# The SLF4J version Ktor depends on.
+slf4j = "2.0.20"
+
+[libraries]
+# Apache-2.0
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+# Apache-2.0
+kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
+# Apache-2.0
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+# Apache-2.0
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+# Apache-2.0
+ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
+# Apache-2.0; links libcurl, OpenSSL and nghttp2 statically (docs/spec/build.md § Decisions)
+ktor-client-curl = { module = "io.ktor:ktor-client-curl", version.ref = "ktor" }
+# Apache-2.0
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+# Apache-2.0
+ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
+# Apache-2.0; kotlinx.html (Apache-2.0) comes with it
+ktor-server-html-builder = { module = "io.ktor:ktor-server-html-builder", version.ref = "ktor" }
+# Apache-2.0
+ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
+# BSD-3-Clause; with secret-service (MIT), dbus-java (MIT), JNA (LGPL-2.1-or-later or Apache-2.0)
+java-keyring = { module = "com.github.javakeyring:java-keyring", version.ref = "java-keyring" }
+# LGPL-2.1-or-later; with PDFBox, its fonts and XMP (Apache-2.0) and pdfbox-graphics2d (Apache-2.0)
+openhtmltopdf-pdfbox = { module = "io.github.openhtmltopdf:openhtmltopdf-pdfbox", version.ref = "openhtmltopdf" }
+# Apache-2.0
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+# MIT
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+# MIT
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

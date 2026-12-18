@@ -1,0 +1,9 @@
+{
+  "$schema": "./profile.schema.json",
+  "name": "example",
+  "deliveryTracker": {
+    "provider": "gitlab",
+    "apiUrl": "https://gitlab.example.org/api/v4",
+    "project": "example-group/example-project"
+  }
+}

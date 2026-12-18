@@ -1,0 +1,88 @@
+// app: the application on the JVM: command line, server and pages (decision 0003, docs/spec/skeleton.md).
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+}
+
+// `hermes --demo` reads the example profile from the application's resources (skeleton R14).
+val exampleProfile = tasks.register<Sync>("exampleProfile") {
+    from(rootProject.layout.projectDirectory.file("profiles/example.json")) { into("profiles") }
+    into(layout.buildDirectory.dir("generated/exampleProfile"))
+}
+
+kotlin {
+    jvmToolchain(21)
+    jvm()
+
+    sourceSets {
+        jvmMain {
+            resources.srcDir(exampleProfile)
+            dependencies {
+                implementation(project(":providers"))
+                implementation(project(":conformance"))
+                implementation(libs.ktor.client.cio)
+                implementation(libs.ktor.server.cio)
+                implementation(libs.ktor.server.html.builder)
+                implementation(libs.java.keyring)
+                runtimeOnly(libs.slf4j.simple)
+            }
+        }
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
+            implementation(libs.ktor.server.test.host)
+        }
+    }
+}
+
+// Application image (docs/spec/build.md R6): jlink then jpackage, the JDK's own tools from the Java 21 toolchain.
+val jdkHome = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    .map { it.metadata.installationPath.asFile.absolutePath }
+val jpackageInput = layout.buildDirectory.dir("jpackage-input")
+val runtimeImage = layout.buildDirectory.dir("jlink/runtime")
+val appImage = layout.buildDirectory.dir("jpackage")
+
+val collectJars = tasks.register<Sync>("collectJars") {
+    from(tasks.named("jvmJar"))
+    from(configurations.named("jvmRuntimeClasspath"))
+    into(jpackageInput)
+}
+
+// `jdeps --multi-release 21 --ignore-missing-deps --print-module-deps build/jpackage-input/*.jar`, plus
+// jdk.crypto.ec, which jdeps does not report and without which a TLS handshake with an elliptic-curve certificate
+// fails in the image only (docs/spec/build.md § Decisions). Run jdeps again when a library is added.
+val runtimeModules = listOf(
+    "java.base", "java.desktop", "java.instrument", "java.logging", "java.management", "jdk.net",
+    "jdk.security.auth", "jdk.unsupported", "jdk.crypto.ec",
+)
+
+val jlinkRuntime = tasks.register<Exec>("jlinkRuntime") {
+    inputs.property("modules", runtimeModules)
+    outputs.dir(runtimeImage)
+    doFirst { runtimeImage.get().asFile.deleteRecursively() } // jlink refuses an existing directory
+    executable = "${jdkHome.get()}/bin/jlink"
+    args(
+        "--add-modules", runtimeModules.joinToString(","), "--strip-debug", "--no-header-files", "--no-man-pages",
+        "--compress", "zip-6",
+        "--output", runtimeImage.get().asFile.absolutePath,
+    )
+}
+
+tasks.register<Exec>("packageAppImage") {
+    group = "distribution"
+    description = "Writes the application image to app/build/jpackage/hermes/ (docs/spec/build.md R6)."
+    val version = providers.gradleProperty("hermes.version")
+    dependsOn(collectJars, jlinkRuntime)
+    inputs.dir(jpackageInput)
+    inputs.dir(runtimeImage)
+    inputs.property("version", version)
+    outputs.dir(appImage)
+    doFirst { appImage.get().asFile.deleteRecursively() } // jpackage refuses an existing image
+    executable = "${jdkHome.get()}/bin/jpackage"
+    args(
+        "--type", "app-image", "--name", "hermes", "--app-version", version.get(),
+        "--input", jpackageInput.get().asFile.absolutePath, "--main-jar", "app-jvm.jar",
+        "--main-class", "com.skohscripts.hermes.app.MainKt",
+        "--runtime-image", runtimeImage.get().asFile.absolutePath, "--dest", appImage.get().asFile.absolutePath,
+    )
+}

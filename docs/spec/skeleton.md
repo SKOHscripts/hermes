@@ -14,10 +14,11 @@ against a real tracker or against a synthetic one that tests and the demo share.
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Token.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/WorkItemsPage.kt`,
 `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt`, `profiles/profile.schema.json`,
-`profiles/example.json`. Tests: `ProfileTest.kt`, `ProfileFilesTest.kt`, `GitLabTrackerTest.kt`, `FakeGitLabTest.kt`,
+`profiles/example.json`, `app/src/jvmMain/resources/simplelogger.properties`. Tests: `ProfileTest.kt`, `ProfileFilesTest.kt`, `GitLabTrackerTest.kt`, `FakeGitLabTest.kt`,
 `LaunchTest.kt`, `TokenTest.kt`, `WorkItemsPageTest.kt`, `DemoTest.kt`, `WallETest.kt`, `PdfEarlyCheckTest.kt`._
 
-Status: specified on 2026-12-17, not implemented. Ticket: #27.
+Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, steps A1 to A4 are the owner's, before
+#27 closes. Ticket: #27.
 
 ## 1. Business need
 
@@ -218,11 +219,13 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R5: `GitLabTrackerTest.kt::mapsEveryErrorCase`, `GitLabTrackerTest.kt::errorsNeverContainTheToken`, and for the
   outputs that carry its messages, `WorkItemsPageTest.kt::pageNeverShowsTheToken` and
   `WallETest.kt::outputNeverShowsTheToken`.
-- R6: `ProfileTest.kt::listsEveryProblem`, `ProfileTest.kt::refusesUnknownKeysAndToken`.
+- R6: `ProfileTest.kt::decodesAValidProfile`, `ProfileTest.kt::listsEveryProblem`,
+  `ProfileTest.kt::refusesUnknownKeysAndToken`.
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
 - R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::stopsWithoutToken`.
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`.
-- R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`.
+- R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
+  `LaunchTest.kt::refusesUnknownOptions`.
 - R11: `WorkItemsPageTest.kt::listsWorkItems`, `WorkItemsPageTest.kt::escapesTitles`,
   `WorkItemsPageTest.kt::rootRedirectsAndOthersAreNotFound`.
 - R12: `WorkItemsPageTest.kt::showsEmptyState`.
@@ -231,7 +234,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R15: `WallETest.kt::dryRunPrintsDemoItems`, `WallETest.kt::flattensControlCharacters`.
 - R16: `WallETest.kt::refusesToRunWithoutDryRun`, `WallETest.kt::namesMissingConfiguration`,
   `WallETest.kt::reportsReadErrors`.
-- R17: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile` (the Curl engine's CA
+- R17: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`, `WallETest.kt::helpPrintsUsage` (the Curl engine's CA
   bundle is the file of `SSL_CERT_FILE` when it names one, the default path otherwise: Ktor's CIO server serves no TLS
   on linuxX64, so a real handshake is proven by A1), and acceptance step A1.
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`,
@@ -313,23 +316,30 @@ withdrawn in the index.
   decodes with kotlinx.serialization. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES` with the
   schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum` and `additionalProperties`.
 - **`providers`** (commonMain): `GitLabTracker(apiUrl, project, token, client: HttpClient) : DeliveryTracker`. The
-  caller passes the `HttpClient`, built on CIO by `app` and on Curl by `wall-e`, with `followRedirects = false`, a
-  20 s request timeout, and no logging plugin. Every request goes through one function that refuses any method but GET
-  (R4) and adds the `PRIVATE-TOKEN` header; the JSON body is decoded into the four fields with kotlinx.serialization,
-  unknown fields ignored. This function is where the write guards will go.
+  caller passes the `HttpClient`, built on CIO by `app` and on Curl by `wall-e`, without a logging plugin; the
+  connector derives its own client from it (`HttpClient.config`) with `followRedirects = false` and a 20 s request
+  timeout, so no caller can forget them. Every request goes through one function, `request`, that refuses any method
+  but GET (R4) and adds the `PRIVATE-TOKEN` header; the JSON body is decoded into the four fields with
+  kotlinx.serialization, unknown fields ignored. This function is where the write guards will go. A body that does not
+  decode gives the first line of the decoder's message as the detail of R5; an exception of the engine gives its
+  message as the cause.
 - **`conformance`** (commonMain): `FakeGitLab(token: String)`, a pure request handler over an in-memory state
   (projects, work items, write-attempt counter, fault switches); `FakeGitLabServer.start(fake, port = 0)` serves it with
   Ktor's CIO server on 127.0.0.1 and returns its address; `DemoData` fills the demo project (R19). Tests in memory wrap
   the handler in Ktor's `MockEngine`.
-- **`app`** (jvmMain): `Main.kt` parses the command line (R9, R10, R14, `--version`) and starts the Ktor CIO server;
-  `Token.kt` resolves and stores the token through a `Keyring` interface (get, set), implemented with java-keyring in
-  the application and in memory in `TokenTest.kt`, since CI has no Secret Service (R8, R9); `WorkItemsPage.kt` holds the routes and renders
-  the page with kotlinx.html (R11 to R13). `--demo` reads the example profile from the image's resources, copied from
-  `profiles/example.json` at build time. SLF4J simple, configured at WARN.
+- **`app`** (jvmMain): `Main.kt` parses the command line (R9, R10, R14, `--version`) in `launch(args, env, keyring,
+  out, err, readToken)`, which returns an exit code or the running server, so tests call it without a process, and
+  starts the Ktor CIO server; `main` reads the token line with `System.console().readPassword` on a terminal and as a
+  plain line otherwise. `Token.kt` resolves and stores the token through a `Keyring` interface (get, set), implemented
+  with java-keyring (`SystemKeyring`) in the application and in memory in `TokenTest.kt`, since CI has no Secret
+  Service (R8, R9); `WorkItemsPage.kt` holds the routes and renders the page with kotlinx.html (R11 to R13). `--demo`
+  reads the example profile from the image's resources, copied from `profiles/example.json` at build time. SLF4J
+  simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
 - **`wall-e`** (linuxX64Main): `Main.kt` parses arguments and environment into a run, builds the Curl client (its
   `caInfo` from R17; libcurl reads the proxy variables itself), and prints. `run(args, env, out, err): Int` holds the
   logic so tests call it without a process.
-- **`reports`**: no main code; the test of A2 only.
+- **`reports`**: no main code; the test of A2 only. It parses the HTML with jsoup before OpenHTMLtoPDF (`build.md`
+  § Decisions), and its test task declares `HERMES_PDF_SAMPLE` as an input, so a new sample reruns it.
 
 ### Data model and migrations
 
@@ -369,7 +379,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 |------|------|-------|
 | R1 to R5 | `GitLabTracker.kt`, `WorkItem.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt` |
 | R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
-| R8, R9 | `Token.kt` | `TokenTest.kt` |
+| R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 to R13 | `WorkItemsPage.kt` | `WorkItemsPageTest.kt` |
 | R15 to R17 | `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `WallETest.kt` |
@@ -392,11 +402,20 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   in-memory connector, is kept for Phase 5's second connector.
 - **The fake answers like GitLab, not like the reference's mock**: `per_page` is bounded at 100 with 20 by default,
   as GitLab does; the reference's mock had no bound.
+- **The synthetic tracker's details** (2026-12-18, at implementation): it checks a request in this order: method (405,
+  counted), token (401), fault, path (404 for anything but `…/projects/<project>/issues`, then for an unknown
+  project); `per_page` below 1 or not a number is 20 and above 100 is 100, `page` below 1 or not a number is 1;
+  `state` `opened` or `closed` filters, any other value lists all; errors carry GitLab's `{"message": …}` body. Each
+  item also carries a `labels` field, so the connector is shown to ignore unknown fields. The faults are a status, a
+  body answered with 200, a redirection (302 to a given address) and pages that never end. `writeAttempts` is not
+  atomic: no test writes concurrently.
 - **Strict pagination bound, not silent truncation** (2026-12-17). The reference application stops after 100 pages
   without a word, and its triage script follows pages without bound. A truncated list would be a wrong answer shown
   as right; an unbounded loop hangs on a broken server. 10,000 items is above any project the reference has met.
 - **Redirections not followed** (2026-12-17): the token is a custom header, which an HTTP client forwards to the new
-  host; GitLab's API does not redirect in normal use, so a redirection means a wrong address.
+  host; GitLab's API does not redirect in normal use, so a redirection means a wrong address. The connector sets it on its own client (2026-12-18, at implementation), rather than trusting each caller to
+  configure it as first written. Rejected: a shared client factory in `providers` (one more public function for two
+  callers).
 - **WALL-E refuses to run without `--dry-run`** (2026-12-17). In the reference, write mode is the default when
   `TRIAGE_DRY_RUN` is absent. A skeleton that silently simulated without the option would invert that default at the
   first slice that writes; refusing keeps the meaning of "no option" for the CI robot spec.
@@ -413,6 +432,13 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   their keys, types, required keys or rules differ. Rejected: a JSON Schema validator library at run time (the ones on
   Maven Central are JVM-only, so WALL-E could not use them, and they bring Jackson); YAML or TOML (one more library,
   and the reference's settings are JSON).
+- **The wording of a profile's problems** (2026-12-18, at implementation): `<key>` is the dotted path of the key
+  (`deliveryTracker.apiUrl`), and `$` the whole file. The problems are "required key missing", "unknown key",
+  "expected a string", "expected an object", "must be from <min> to <max> characters", "must match <pattern>", "must
+  be one of: <values>" and "not valid JSON: <first line of the parser's message>". Unknown keys of an object are listed
+  before its rules, in the order of the file, then the rules in the order of `PROFILE_RULES`. The pattern of `apiUrl`
+  is `^https?://[^/?#\s]+(/[^?#\s]*)?$`. `ProfileFilesTest.kt` reads files of the repository, so it runs on the JVM
+  only (`core/src/jvmTest`); `ProfileTest.kt` runs on both targets.
 - **No `schemaVersion` key yet** (2026-12-17): unknown and missing keys are refused, so a future format change is
   detected; the settings spec decides how profiles migrate (CFG-05 is replaced by an import at cutover, #28).
 - **Token from the environment before the keyring** (2026-12-17): CI and headless runs have no Secret Service; the
@@ -421,6 +447,27 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   `secret-tool`.
 - **The writable-repository list of decision 0010 is not a key yet**: the skeleton writes nothing; the key arrives
   with the first write, with its guard at the place of R4.
+- **Texts the spec left open** (2026-12-18, at implementation), all on the standard error with exit 2 unless said:
+  `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the four lines
+  of § Interfaces, after "usage: "), "--port must be a number from 1 to 65535", "--demo reads the example profile:
+  leave out --profile", "profile <path>: cannot be read: <cause>", and "cannot store the token in the keyring:
+  <cause>"; `hermes token set` prompts "Token: " on a terminal. The table's caption is "Work items of <project>". The
+  demo prints its tracker line before the line of R10.
+- **WALL-E's texts the spec left open** (2026-12-18, at implementation): a missing setting gives "wall-e: missing
+  <list>", the list joined by ", " from "--api-url or CI_API_V4_URL", "--project or CI_PROJECT_ID" and
+  "GITLAB_TRIAGE_TOKEN", an empty variable counting as missing; an option gives "wall-e: unknown option <option>" or
+  "wall-e: option <option> needs a value", then the usage. The usage is "usage: wall-e --dry-run [--api-url URL]
+  [--project ID_OR_PATH]", "wall-e --help | --version", and a sentence saying where the token, the address and the
+  project come from. The line "Mode: dry run, nothing is written." is printed before the read, so a failed run shows
+  it too. Control characters are U+0000 to U+001F and U+007F to U+009F. `SSL_CERT_FILE` "names a file" when it is a
+  regular file (`stat`); a trailing `/` of the API address is removed, as in a profile.
+- **The keyring's message in both cases** (2026-12-18, at implementation): java-keyring answers a missing secret and
+  an unreadable keyring with the same exception, so R8 prints the message of R8 then "keyring: <the keyring's
+  message>" in both cases. Rejected: telling them apart by the text of the message, which the library does not
+  promise.
+- **Only a web address becomes a link** (2026-12-18, at implementation): a work item's address that does not start with
+  `http://` or `https://` is shown as "#<number>" without a link, so a tracker cannot put a `javascript:` link on the
+  page.
 - **No browser window** (2026-12-17): the skeleton prints its address; opening a window in app mode is DSK-03, with
   the desktop slice.
 - **Page read live, no cache** (2026-12-17): storage is the next slice; a cache now would be specified twice.
@@ -433,6 +480,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 None.
 
 ### Impacts on existing specs
+
+Applied on 2026-12-18 (#27), with the implementation.
 
 - **`docs/inventory/providers.md`**: PRV-13's genericity note points to this spec's decision on the mock connector.
 - **`docs/plan/README.md`**: Phase 4 gets the status "in progress" when the implementation starts, and "done" when

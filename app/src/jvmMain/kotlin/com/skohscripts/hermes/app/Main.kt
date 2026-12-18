@@ -1,0 +1,170 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.conformance.DemoData
+import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.conformance.FakeGitLabServer
+import com.skohscripts.hermes.core.HermesBuild
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.ProfileException
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import io.ktor.client.HttpClient
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.embeddedServer
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import kotlin.system.exitProcess
+import io.ktor.client.engine.cio.CIO as ClientCIO
+
+const val USAGE = """usage: hermes [--profile PATH] [--port N]
+       hermes --demo [--port N]
+       hermes token set [--profile PATH]
+       hermes --version"""
+
+private const val HOST = "127.0.0.1"
+private val DEFAULT_PORTS = 8000..8019
+
+/** What a launch gives: an exit code, or a server that serves until the process stops. */
+sealed interface Launch {
+    data class Exit(val code: Int) : Launch
+
+    class Running(val server: EmbeddedServer<*, *>, val port: Int, val demo: FakeGitLab?, private val demoServer: FakeGitLabServer?) : Launch {
+        fun stop() {
+            server.stop(0, 0)
+            demoServer?.stop()
+        }
+    }
+}
+
+fun main(args: Array<String>) {
+    val launch = runBlocking {
+        launch(args.toList(), System.getenv(), SystemKeyring(), ::println, System.err::println) {
+            // No echo on a terminal (skeleton R9); a pipe is read as it comes.
+            System.console()?.readPassword("Token: ")?.let(::String) ?: readlnOrNull()
+        }
+    }
+    when (launch) {
+        is Launch.Exit -> exitProcess(launch.code)
+        is Launch.Running -> Thread.currentThread().join() // Ktor stops the server on Ctrl+C
+    }
+}
+
+/** The command line of `hermes` (skeleton R9, R10, R14; build R5); [readToken] reads the line of `hermes token set`. */
+suspend fun launch(
+    args: List<String>,
+    env: Map<String, String>,
+    keyring: Keyring,
+    out: (String) -> Unit,
+    err: (String) -> Unit,
+    readToken: () -> String?,
+): Launch {
+    val tokenSet = args.take(2) == listOf("token", "set")
+    var profilePath: String? = null
+    var port: Int? = null
+    var demo = false
+    val rest = ArrayDeque(if (tokenSet) args.drop(2) else args)
+    val known = if (tokenSet) setOf("--profile") else setOf("--version", "--profile", "--port", "--demo")
+    while (rest.isNotEmpty()) {
+        val option = rest.removeFirst()
+        if (option !in known) return usageError(err, "unknown option $option")
+        when (option) {
+            "--version" -> return Launch.Exit(0).also { out("HERMES ${HermesBuild.VERSION}") }
+            "--profile", "--port" -> {
+                val value = rest.removeFirstOrNull() ?: return usageError(err, "option $option needs a value")
+                if (option == "--profile") {
+                    profilePath = value
+                } else {
+                    port = value.toIntOrNull()?.takeIf { it in 1..65535 } ?: return usageError(err, "--port must be a number from 1 to 65535")
+                }
+            }
+            "--demo" -> demo = true
+        }
+    }
+    if (demo && profilePath != null) return usageError(err, "--demo reads the example profile: leave out --profile")
+
+    if (demo) return startDemo(port, out, err)
+    val path = profilePath ?: defaultProfilePath(env)
+    val profile = loadProfile(path, err) ?: return Launch.Exit(2)
+    if (tokenSet) return Launch.Exit(storeToken(readToken(), keyring, profile.name, out, err))
+    val token = try {
+        resolveToken(env, keyring, profile.name)
+    } catch (e: TokenException) {
+        e.message!!.lines().forEach(err)
+        return Launch.Exit(2)
+    }
+    val chosen = choosePort(port, err) ?: return Launch.Exit(2)
+    return serve(profile, token, chosen, null, null, out, err)
+}
+
+private fun usageError(err: (String) -> Unit, message: String): Launch {
+    err(message)
+    err(USAGE)
+    return Launch.Exit(2)
+}
+
+private fun defaultProfilePath(env: Map<String, String>): String {
+    val config = env["XDG_CONFIG_HOME"]?.takeIf { it.isNotEmpty() } ?: "${env["HOME"] ?: System.getProperty("user.home")}/.config"
+    return "$config/hermes/profile.json"
+}
+
+private fun loadProfile(path: String, err: (String) -> Unit): Profile? {
+    val file = File(path)
+    if (!file.exists()) {
+        err("no profile at $path: copy profiles/example.json there and edit it, or run hermes --demo")
+        return null
+    }
+    return try {
+        parseProfile(file.readText())
+    } catch (e: ProfileException) {
+        e.problems.forEach { err("profile $path: $it") }
+        null
+    } catch (e: IOException) {
+        err("profile $path: cannot be read: ${e.message}")
+        null
+    }
+}
+
+/** [requested], or the first free port from 8000 to 8019; null after printing why (skeleton § Errors). */
+private fun choosePort(requested: Int?, err: (String) -> Unit): Int? {
+    if (requested != null) return requested.takeIf(::isFree) ?: null.also { err("port $requested is in use") }
+    return DEFAULT_PORTS.firstOrNull(::isFree) ?: null.also { err("no free port from 8000 to 8019: use --port") }
+}
+
+// shortcut: another process may take the port between this probe and the server's bind, which then fails with a
+// stack trace; bind the server directly per port if that ever happens.
+private fun isFree(port: Int): Boolean = try {
+    ServerSocket().use { it.bind(InetSocketAddress(HOST, port)) }
+    true
+} catch (e: IOException) {
+    false
+}
+
+private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -> Unit): Launch {
+    val chosen = choosePort(port, err) ?: return Launch.Exit(2)
+    val fake = DemoData.fake()
+    val demoServer = FakeGitLabServer.start(fake)
+    val example = parseProfile(Launch::class.java.getResource("/profiles/example.json")!!.readText())
+    val profile = example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = demoServer.apiUrl))
+    out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
+    return serve(profile, DemoData.TOKEN, chosen, fake, demoServer, out, err)
+}
+
+private fun serve(
+    profile: Profile,
+    token: String,
+    port: Int,
+    demo: FakeGitLab?,
+    demoServer: FakeGitLabServer?,
+    out: (String) -> Unit,
+    err: (String) -> Unit,
+): Launch {
+    val settings = profile.deliveryTracker
+    val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO))
+    val server = embeddedServer(CIO, port = port, host = HOST) { workItemsPage(profile, tracker, err) }.start(wait = false)
+    out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
+    return Launch.Running(server, port, demo, demoServer)
+}

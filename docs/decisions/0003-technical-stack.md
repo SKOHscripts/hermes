@@ -60,11 +60,18 @@ Answered on 2026-12-09:
 
 - [ ] Native WALL-E inside the target CI image: `libcurl` present or a statically linked build, system CA bundle,
   proxy variables honoured. Until the image is known, WALL-E is built against `libcurl` (the Curl engine of Ktor), and
-  a statically linked build is the fallback.
+  a statically linked build is the fallback. Built on 2026-12-18 (#27): the Curl engine of Ktor 3.6.3 links libcurl
+  and OpenSSL statically, so the fallback is the default; the binary still needs glibc, zlib and `libcrypt.so.1`
+  ([`build.md`](../spec/build.md) § Decisions). Verdict in the image pending: acceptance step A1 of
+  [`skeleton.md`](../spec/skeleton.md).
 - [ ] The Gradle build on a work machine: Maven Central reached directly, or through a mirror or proxy set in the
   user's Gradle settings, never in the repository.
-- [ ] OpenHTMLtoPDF renders the current release-note PDF with embedded `data:` images.
-- [ ] Same Kotlin version and same base libraries as Kairos.
+- [ ] OpenHTMLtoPDF renders the current release-note PDF with embedded `data:` images. A synthetic page with a `data:`
+  PNG renders on 2026-12-18 (#27, `PdfEarlyCheckTest.kt`); the comparison with the reference's PDF is pending:
+  acceptance step A2.
+- [x] Same Kotlin version and same base libraries as Kairos. Checked on 2026-12-18 (#27, acceptance step A5) against
+  Kairos `main` at `fbc9a48`: Kotlin 2.4.20, kotlinx-coroutines 1.11.0, kotlinx-serialization 1.11.0, Gradle 9.8.0
+  and Java 21 are equal.
 
 ## Decision
 

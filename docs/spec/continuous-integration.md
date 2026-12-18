@@ -2,11 +2,12 @@
 
 _Role: run the checks that keep HERMES releasable and its specs bijective, and publish the documentation site. Files
 covered:
-`.github/workflows/checks.yml`, `.github/workflows/pages.yml`, `.github/pull_request_template.md`. Tests: the
-workflow runs themselves._
+`.github/workflows/checks.yml`, `.github/workflows/release.yml`, `.github/workflows/pages.yml`,
+`.github/pull_request_template.md`. Tests: the workflow runs themselves._
 
 Status: implemented on 2026-11-25; application job switched from `pytest` to Gradle on 2026-12-04 (#2); Pages
-publishes the documentation site since 2026-12-04 (#31). Ported from
+publishes the documentation site since 2026-12-04 (#31); the `jvm` and `native` jobs and the release workflow of
+`build.md` since 2026-12-18 (#27). Ported from
 the Kairos workflows ("Kairos checks", "Pages") and from the HERMES CI in dotfiles. Ticket: none.
 
 ## 1. Business need
@@ -22,9 +23,8 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   of `tools/`, the code map check (`code-map.md` R3), the build check of the documentation site (`docs-site.md`
   R2) and the check of the conformance fixtures (`conformance.md` R4). A failure turns the PR red. The coverage report
   of the fixtures (`conformance.md` R8) runs too and never fails.
-- **R2.** In the same workflow, the application's checks (`./gradlew check`, every target's tests included) run when
-  the Gradle settings file (settings.gradle.kts) exists at the repository root. Before the Gradle project exists, the job succeeds without
-  doing anything.
+- **R2.** On every pull request and every push to `main`, the same workflow runs the application's checks, `build.md`
+  R8 and R9.
 - **R3.** A new commit on a PR cancels the PR's previous run. Runs on `main` and manual runs are never cancelled.
 - **R4.** On every push to `main`, the "Pages" workflow publishes the documentation site (`docs-site.md` R1) at
   `https://skohscripts.github.io/hermes/`, with the code map at `/code/`.
@@ -37,11 +37,13 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - **R8.** The checks fail when `suite.json`, at the root, is missing or is not `{"compatible": {"kairos": "<range>"}}`
   with a valid range (SKOHscripts/wip decision 0005). It declares the Kairos versions HERMES works with: `*` while no
   dependency exists; the pull request that creates the first dependency sets a range of final releases and adds a
-  contract test. The portal of wip derives the compatibility table of the suite from it.
+  contract test. The portal of wip derives the compatibility table of the suite from it. At a release, the gate of
+  `build.md` R11 runs `python3 wip/tools/versions.py release --tool hermes`.
 
 ### Success criteria
 
-- R1 to R3: "HERMES checks" is green on the first commit of `main`, and its two jobs run in parallel.
+- R1, R3: "HERMES checks" is green on the first commit of `main`, and its three jobs run in parallel.
+- R2: the `jvm` and `native` jobs are green (`build.md` R8).
 - R6, R7, R8: the workflows' runs; the scripts are tested in wip (SKOHscripts/wip `docs/spec/shared-skills.md`,
   `docs/spec/templates.md`, `docs/spec/labels.md`, `docs/spec/versions.md`).
 - R4: `https://skohscripts.github.io/hermes/` shows the site of the latest commit of `main`, and its footer names that
@@ -49,9 +51,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 
 ### Out of scope / deferred
 
-- Release workflow (jpackage application and native WALL-E on a `vX.Y.Z` tag): it comes with the walking skeleton
-  (#27), with the release gate of the suite (`python3 wip/tools/versions.py release --tool hermes`: the pin is the
-  latest wip release of its major, and the range of `suite.json` holds a final Kairos release).
+- The release workflow and its gate are specified in `build.md` (R10, R11).
 - Linting and formatting: no tool is chosen yet.
 
 ## 2. Technical solution
@@ -68,8 +68,10 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - `labels.yml` ("HERMES labels"), every Monday and on demand: `python3 wip/tools/apply_labels.py --repo
   "$GITHUB_REPOSITORY"` with the repository's `GITHUB_TOKEN` (`issues: write`), which creates or updates the common
   labels of the suite and never deletes one (R7).
-- `checks.yml`, job `app`: every step carries `if: hashFiles('settings.gradle.kts') != ''`. Java 21 (Temurin) and the
-  Gradle cache (`gradle/actions/setup-gradle`), then `./gradlew --no-daemon check`.
+- `checks.yml`, jobs `jvm` ("Application (JVM)") and `native` ("WALL-E (linuxX64)"): the application's checks, its
+  packaged start and the native binary, as `build.md` § Design describes them; the `tools` job also prints the notice
+  of `build.md` R9 until the traceability check exists (#26).
+- `release.yml` ("HERMES release"): the gate, the builds and the publication of `build.md` R10 and R11.
 - `pages.yml`: checkout with the `wip` submodule, the same pinned installation, `python3 wip/tools/make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, then
   `actions/upload-pages-artifact` and `actions/deploy-pages`.
 
@@ -78,9 +80,8 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - **Gradle replaces `pytest`** (2026-12-04, #2). The application is rewritten in Kotlin Multiplatform; `tools/` stays in
   Python and keeps its own job. Java 21 and the Gradle actions are the ones Kairos uses. The Gradle project lives at
   the repository root.
-- **`hashFiles()` in step conditions, not in the job condition** (2026-11-25). GitHub does not offer `hashFiles()` in
-  `jobs.<id>.if`. Without a guard, the job would fail before the Gradle
-  project exists.
+- **The `hashFiles()` guards were removed** (2026-12-18, #27) when the Gradle project arrived: they let the
+  application job succeed while `settings.gradle.kts` did not exist.
 - **Concurrency group per PR branch, unique per run otherwise**, copied from Kairos. A superseded PR run is useless,
   but a run on `main` must finish.
 - **Checks without a path filter** (as in Kairos): they take seconds, and a filter is the usual way a check gets

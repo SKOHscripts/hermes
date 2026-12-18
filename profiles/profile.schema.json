@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HERMES profile",
+  "description": "The tracker a HERMES profile reads (docs/spec/skeleton.md). Never a token: it lives in the keyring or the environment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "deliveryTracker"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "deliveryTracker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "apiUrl", "project"],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["gitlab"]
+        },
+        "apiUrl": {
+          "type": "string",
+          "pattern": "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      }
+    }
+  }
+}
