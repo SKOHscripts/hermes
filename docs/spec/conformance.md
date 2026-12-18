@@ -6,7 +6,7 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot and collaborative-priorities domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities and release-notes domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -171,6 +171,13 @@ must say which features of the inventory they prove, so that the missing ones ar
     another language), and the import date (written to the store with the clock); all three are listed in their
     file's `excluded`. The workbook export, the import report page and the staleness indicator are pages built from
     the store, class `scenario`.
+  - `release-notes`: `parentNumbers`, `defaultTitle`, `draftSections`, `componentTable`, `fallbackSource`,
+    `resyncMerge`, `imageSources`. The tracker is replaced by a stub that only answers the reads of the case (the
+    hierarchy, an item, its related items; `"error"` stands for a failed request), and the draft lives in an
+    in-memory store built from the case. The heading of the comments part of a section is written in the
+    reference's language: the cases carry `## Comments` in its place. Not exported: the author falling back to the
+    username, read from the tracker's answers by the client (listed in its file's `excluded`), the PDF rendering and
+    the image embedding, which run inside the export of a page (class `scenario`).
 
 ### Errors and edge cases
 

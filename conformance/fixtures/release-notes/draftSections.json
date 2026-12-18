@@ -1,0 +1,212 @@
+{
+  "cases": [
+    {
+      "description": "Each parent gives its own section, then one per child; bodies hold the description then the comments.",
+      "expected": [
+        {
+          "body": "Main changes.\n\n## Comments\n\nana — 2026-03-02 : Checked on staging.",
+          "heading": "#12 Spring release",
+          "included": true,
+          "item": 12,
+          "order": 0
+        },
+        {
+          "body": "Adds the export.\n\n## Comments\n\nana — 2026-03-02 : Checked on staging.\n\n? : Ready.",
+          "heading": "#13 Export to CSV",
+          "included": true,
+          "item": 13,
+          "order": 1
+        },
+        {
+          "body": "",
+          "heading": "#14",
+          "included": true,
+          "item": 14,
+          "order": 2
+        }
+      ],
+      "features": [
+        "REL-08",
+        "REL-09"
+      ],
+      "id": "parent-then-children",
+      "input": {
+        "parents": [
+          {
+            "children": [
+              {
+                "comments": [
+                  {
+                    "author": "ana",
+                    "body": " Checked on staging. ",
+                    "createdAt": "2026-03-02T10:15:00Z"
+                  },
+                  {
+                    "author": "",
+                    "body": "Ready.",
+                    "createdAt": ""
+                  }
+                ],
+                "description": "Adds the export.",
+                "id": 13,
+                "title": "Export to CSV"
+              },
+              {
+                "comments": [],
+                "description": "",
+                "id": 14,
+                "title": ""
+              }
+            ],
+            "comments": [
+              {
+                "author": "ana",
+                "body": " Checked on staging. ",
+                "createdAt": "2026-03-02T10:15:00Z"
+              }
+            ],
+            "description": "  Main changes.  ",
+            "id": 12,
+            "title": "Spring release"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An item met twice is kept once, at its first place.",
+      "expected": [
+        {
+          "body": "",
+          "heading": "#12 Spring",
+          "included": true,
+          "item": 12,
+          "order": 0
+        },
+        {
+          "body": "x",
+          "heading": "#13 Export",
+          "included": true,
+          "item": 13,
+          "order": 1
+        },
+        {
+          "body": "y",
+          "heading": "#15 Import",
+          "included": true,
+          "item": 15,
+          "order": 2
+        },
+        {
+          "body": "",
+          "heading": "#30 Summer",
+          "included": true,
+          "item": 30,
+          "order": 3
+        },
+        {
+          "body": "z",
+          "heading": "#31 Search",
+          "included": true,
+          "item": 31,
+          "order": 4
+        }
+      ],
+      "features": [
+        "REL-08"
+      ],
+      "id": "shared-items-once",
+      "input": {
+        "parents": [
+          {
+            "children": [
+              {
+                "description": "x",
+                "id": 13,
+                "title": "Export"
+              },
+              {
+                "description": "y",
+                "id": 15,
+                "title": "Import"
+              }
+            ],
+            "description": "",
+            "id": 12,
+            "title": "Spring"
+          },
+          {
+            "children": [
+              {
+                "description": "y",
+                "id": 15,
+                "title": "Import"
+              },
+              {
+                "description": "",
+                "id": 12,
+                "title": "Spring"
+              },
+              {
+                "description": "z",
+                "id": 31,
+                "title": "Search"
+              }
+            ],
+            "description": "",
+            "id": 30,
+            "title": "Summer"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without description the body starts with the comments.",
+      "expected": [
+        {
+          "body": "## Comments\n\n? : Ready.",
+          "heading": "#12 Spring",
+          "included": true,
+          "item": 12,
+          "order": 0
+        }
+      ],
+      "features": [
+        "REL-09"
+      ],
+      "id": "comments-only",
+      "input": {
+        "parents": [
+          {
+            "comments": [
+              {
+                "author": "",
+                "body": "Ready.",
+                "createdAt": ""
+              }
+            ],
+            "description": " ",
+            "id": 12,
+            "title": "Spring"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "release-notes",
+  "excluded": [
+    {
+      "behaviour": "The author falling back to the username when the display name is missing.",
+      "features": [
+        "REL-09"
+      ],
+      "reason": "read from the tracker's answers by the client: left for an end-to-end scenario."
+    }
+  ],
+  "format": 1,
+  "function": "draftSections",
+  "kind": "function",
+  "reference": "app/release_notes.py::build_sections_multi"
+}

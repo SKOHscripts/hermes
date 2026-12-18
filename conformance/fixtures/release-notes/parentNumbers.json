@@ -1,0 +1,62 @@
+{
+  "cases": [
+    {
+      "description": "A single number gives a list of one.",
+      "expected": [
+        42
+      ],
+      "features": [
+        "REL-07"
+      ],
+      "id": "one-number",
+      "input": {
+        "value": 42
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Non-numeric, zero, negative and duplicate numbers are dropped; spaces are trimmed; order kept.",
+      "expected": [
+        12,
+        7,
+        9
+      ],
+      "features": [
+        "REL-07"
+      ],
+      "id": "mixed",
+      "input": {
+        "value": [
+          "12",
+          " 7 ",
+          "abc",
+          "0",
+          "-3",
+          "12",
+          9,
+          "",
+          null,
+          "4.5"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No input gives no number.",
+      "expected": [],
+      "features": [
+        "REL-07"
+      ],
+      "id": "none",
+      "input": {
+        "value": []
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "release-notes",
+  "format": 1,
+  "function": "parentNumbers",
+  "kind": "function",
+  "reference": "app/release_notes.py::normalize_iids"
+}
