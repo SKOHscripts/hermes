@@ -537,23 +537,20 @@ string has at least one character, and every list holds strings of at least one 
   4. *A priority outside the scale is no priority* (R12): the reference reads any number after its priority prefix as
      a level, so a level beyond its scale counts; the rewrite reads only the labels of the profile's scale. Answer: keep
      the scale's labels only.
+  5. *The request link is a profile key* (R25): the request tracker's syntax belongs to its connector (decision 0005,
+     `guards.md` § Decisions), which comes with the slice "Redmine connector, links and sync"; until then a request link
+     that nobody reads would make R13 drop its row. Answer: keep the key until that slice, then let the connector
+     declare the pattern and remove the key.
+  6. *A rewrite refused by the guard is a failed write* (R22): the reference's script runs the guard while planning,
+     notes the refusal and plans nothing, so its run ends without error; the run guards when it sends, in the connector,
+     so the refusal is an error and the pipeline fails (`ci-robot.md` R5). Answer: keep the error, since a refused
+     rewrite needs a person; the shadow run's comparison of exit codes names it as the one known difference.
+  7. *Native "blocks" links are not detected* (above). Answer: keep the profile switch; detect the capability when a
+     second tracker edition without it is steered.
+  8. *A project with more than 100 milestones stops the run* (R15): the connector reads one page of 100 milestones
+     (`providers.md` R8), while the reference looks a milestone up by its title. Answer: before the shadow run, count
+     the reference project's milestones; past 100, add a lookup by title to the connector.
 
 ### Open questions
 
-The doubtful behaviours found while writing the run, recorded rather than chosen. Each keeps the reference's
-behaviour (or the smallest option, said so) until the owner answers; they are left open on purpose while the status
-says implemented, as `guards.md` did. Questions 1 to 4 are answered (§ Decisions and pitfalls).
-
-5. **The request link is a profile key** (R25): the request tracker's syntax belongs to its connector (decision 0005,
-   `guards.md` § Decisions), which comes with the slice "Redmine connector, links and sync"; until then a request link
-   that nobody reads would make R13 drop its row. Recommendation: keep the key until that slice, then let the connector
-   declare the pattern and remove the key.
-6. **A rewrite refused by the guard is a failed write** (R22): the reference's script runs the guard while planning,
-   notes the refusal and plans nothing, so its run ends without error; the run guards when it sends, in the connector,
-   so the refusal is an error and the pipeline fails (`ci-robot.md` R5). Recommendation: keep the error, since a refused
-   rewrite needs a person, and say so in the shadow run's comparison of exit codes.
-7. **Native "blocks" links are not detected** (§ Decisions). Recommendation: keep the profile switch; detect the
-   capability when a second tracker edition without it is steered.
-8. **A project with more than 100 milestones stops the run** (R15): the connector reads one page of 100 milestones
-   (`providers.md` R8), while the reference looks a milestone up by its title. Recommendation: before the shadow run,
-   count the reference project's milestones; past 100, add a lookup by title to the connector.
+None.

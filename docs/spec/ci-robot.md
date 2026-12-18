@@ -239,16 +239,13 @@ wall-e:
   write of its run; the cap is the robot's, as in the reference (BOT-15). The sort is stable, so an item's link writes
   come before its rewrite, whose sync marker then sees them.
 - **The dry run is capped like the real run** (2026-12-18, #73): the reference's script says that its simulation
-  shows the full list above the alert threshold, but then caps it as in write mode; WALL-E does what the script does.
-  Question 1.
+  shows the full list above the alert threshold, but then caps it as in write mode; WALL-E does what the script does
+  and its message promises no full list (R4). Asked as a question of this slice; the owner's answer (2026-12-18) keeps
+  the cap and changes the message rather than the behaviour.
 - **`dryRunMode` is in `core`** (2026-12-18, #73): the replay of `conformance` cannot reach `wall-e` (`build.md`
   § Business rules); the function is a pure rule of a few lines. The reference's words in its own language are left
   out, as the fixture excludes them.
 
 ### Open questions
 
-The reference's doubtful behaviours found while writing this slice, recorded rather than chosen, as in
-`dependencies.md`.
-
-1. **The dry run above the alert threshold is capped** (R4): the reference's message promises the full list, its code
-   caps it. Recommendation: keep the cap, and change the message rather than the behaviour, as WALL-E does.
+None.
