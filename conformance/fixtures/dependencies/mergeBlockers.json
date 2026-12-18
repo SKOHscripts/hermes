@@ -122,12 +122,10 @@
       "today": "2026-03-18"
     },
     {
-      "description": "Duplicates are dropped; a non-positive number, which the description parser never yields, is moved after the others.",
+      "description": "Duplicates are dropped, each reference keeping its first place.",
       "expected": [
         4,
-        2,
-        -1,
-        0
+        2
       ],
       "features": [
         "DEP-05"
@@ -137,9 +135,8 @@
         "description": [
           4,
           4,
-          0,
-          -1,
-          2
+          2,
+          4
         ],
         "native": [
           2
@@ -172,6 +169,15 @@
     }
   ],
   "domain": "dependencies",
+  "excluded": [
+    {
+      "behaviour": "A number that is not positive, which the section parser never yields, is dropped from the description order but put back after the others.",
+      "features": [
+        "DEP-05"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite fixes it (owner's decision)."
+    }
+  ],
   "format": 1,
   "function": "mergeBlockers",
   "kind": "function",

@@ -125,6 +125,12 @@ must say which features of the inventory they prove, so that the missing ones ar
 - **Exclusions**: a reference defect recorded by the inventory audit is never a fixture; it is listed in the file's
   `excluded` with its features and reason. So is a behaviour blocked by a hard-coded instance value that cannot be
   translated (R2).
+- **Defects found while exporting**: the rewrite fixes the reference's defects (owner's decision), so no case demands
+  one. When a defect is found after its case was exported, the case's input is changed so that it no longer reaches
+  the defect, or, when the defect is all the case shows, the case is removed: the only way a case ID leaves a file,
+  as case IDs are otherwise never renamed nor reused. Either way the defect is listed in the file's `excluded`, with
+  the reason "reference defect: not reproduced". A fixture never states the corrected behaviour: the domain's spec
+  does, with its slice.
 - **Exported functions**, per domain. The first slice took two domains, chosen because they need no instance
   configuration and feed the first Kotlin slices (the dependency engine shared with native WALL-E, and the forecast):
   - `dependencies`: `propagationPlan`, `blockerStatus`, `isBlocked`, `blockedLabelChange`, `applyLabelChange`,

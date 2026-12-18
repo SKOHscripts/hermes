@@ -131,35 +131,18 @@
         ]
       },
       "today": "2026-03-18"
-    },
-    {
-      "description": "Several errors: only the last one found is reported.",
-      "expected": {
-        "error": "missingIdOrName",
-        "stakeholders": []
-      },
-      "features": [
-        "PRI-12"
-      ],
-      "id": "last-error-wins",
-      "input": {
-        "rows": [
-          {
-            "id": "amy",
-            "name": "Amy Lind",
-            "weight": "heavy"
-          },
-          {
-            "id": "bo",
-            "name": "",
-            "weight": "1"
-          }
-        ]
-      },
-      "today": "2026-03-18"
     }
   ],
   "domain": "collaborative-priorities",
+  "excluded": [
+    {
+      "behaviour": "With several errors in the form, only the last one found is reported.",
+      "features": [
+        "PRI-12"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite fixes it (owner's decision)."
+    }
+  ],
   "format": 1,
   "function": "stakeholderForm",
   "kind": "function",

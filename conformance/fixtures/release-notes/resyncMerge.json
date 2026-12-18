@@ -143,114 +143,18 @@
         }
       },
       "today": "2026-03-18"
-    },
-    {
-      "description": "A new item listed before known ones takes its position in the fresh list, which can equal a kept order number; ties keep the fresh list order.",
-      "expected": {
-        "components": [],
-        "extra": "Thanks",
-        "intro": "Summary",
-        "sections": [
-          {
-            "body": "a",
-            "heading": "#12 Spring",
-            "included": true,
-            "item": 12,
-            "order": 0
-          },
-          {
-            "body": "New.",
-            "heading": "#18 Early item",
-            "included": true,
-            "item": 18,
-            "order": 1
-          },
-          {
-            "body": "b",
-            "heading": "#14 Search",
-            "included": true,
-            "item": 14,
-            "order": 1
-          },
-          {
-            "body": "c",
-            "heading": "#13 Export",
-            "included": true,
-            "item": 13,
-            "order": 2
-          }
-        ],
-        "title": "Spring notes"
-      },
-      "features": [
-        "REL-03",
-        "REL-16"
-      ],
-      "id": "new-item-order-tie",
-      "input": {
-        "draft": {
-          "components": [],
-          "extra": "Thanks",
-          "intro": "Summary",
-          "parents": [
-            12
-          ],
-          "sections": [
-            {
-              "body": "a",
-              "heading": "#12 Spring",
-              "included": true,
-              "item": 12,
-              "order": 0
-            },
-            {
-              "body": "b",
-              "heading": "#14 Search",
-              "included": true,
-              "item": 14,
-              "order": 1
-            },
-            {
-              "body": "c",
-              "heading": "#13 Export",
-              "included": true,
-              "item": 13,
-              "order": 2
-            }
-          ],
-          "title": "Spring notes"
-        },
-        "tracker": {
-          "hierarchy": {
-            "12": {
-              "children": [
-                {
-                  "description": "New.",
-                  "id": 18,
-                  "title": "Early item"
-                },
-                {
-                  "description": "c",
-                  "id": 13,
-                  "title": "Export"
-                },
-                {
-                  "description": "b",
-                  "id": 14,
-                  "title": "Search"
-                }
-              ],
-              "description": "",
-              "id": 12,
-              "title": "Spring"
-            }
-          }
-        }
-      },
-      "today": "2026-03-18"
     }
   ],
   "domain": "release-notes",
+  "excluded": [
+    {
+      "behaviour": "A new item takes its position in the fresh list as its order number, which can equal the order of a kept section; the tie is then broken by the fresh list order.",
+      "features": [
+        "REL-16"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite fixes it (owner's decision)."
+    }
+  ],
   "format": 1,
   "function": "resyncMerge",
   "kind": "function",
