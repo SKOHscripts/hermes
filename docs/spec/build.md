@@ -283,7 +283,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     `actions/upload-artifact` of the binary as `wall-e-linux-x64`, 7 days.
 - **Conformance replay**: `conformance/src/commonTest/kotlin/com/skohscripts/hermes/conformance/ConformanceReplayTest.kt`
   lists `conformance/fixtures/` with kotlinx-io, relative to the module directory, which both test tasks use as their
-  working directory. #25 defines the fixture format and the comparison rules; the test counts `*.json` files only, so
+  working directory. The directory is declared as an input of both test tasks, so a changed fixture runs the
+  replay again (#75). #25 defines the fixture format and the comparison rules; the test counts `*.json` files only, so
   the `README.md` of the directory is not a fixture. The fixtures of #25 arrive before their domains are rewritten
   (Phase 5): they are pending until a slice lists its domain.
 - **`release.yml`** ("HERMES release"), `workflow_dispatch` with the input `version`, concurrency group
