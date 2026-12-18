@@ -168,8 +168,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   out. For each blocker wanted without such a link: when the item already "blocks" it, the run notes "#<n> and #<m>
   block each other: the native link is not created"; otherwise it plans the link, journaled ""blocked by" link to
   #<m>", preceded, when a "relates to" link joins them, by that link's removal, the journal ending with " (replaces
-  "relates to")". For each "is blocked by" link no longer wanted, it plans the removal, journaled ""blocked by" link to
-  #<m> removed". Then it writes the section (R13) with the blockers wanted, each row keeping the status it says, and a
+  "relates to")". As R5 keeps every native link, the mirror never removes an "is blocked by" link: a blocker leaves
+  only when a person removes the link. Then it writes the section (R13) with the blockers wanted, each row keeping the
+  status it says, and a
   sync marker recording the links expected after these writes; when the result is not equivalent to the description
   (R4), it plans the rewrite, journaled "blocked-by section: " followed by the blockers added (`+#<m>`) then removed
   (`-#<m>`), separated by ", ", or "blocked-by section synchronised with the native links" when the list is the same.
@@ -195,8 +196,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
   no note of a missing milestone; without links, no mirror (R17), the section alone declaring the work-item blockers;
   without description writes, no section rewrite (R17, R19). A write left with nothing to send is not planned.
 - **R22.** When HERMES applies the planned writes, in the order its caller gives, it sends each one through the
-  connector on its own (GRD-23): a link removal; a link creation, after the removal of the "relates to" link it
-  replaces; a change of labels and milestone, in one write; a description rewrite, guarded (GRD-24): the item is read
+  connector on its own (GRD-23): a link creation, after the removal of the "relates to" link it replaces; a change of labels and milestone, in one write; a description rewrite, guarded (GRD-24): the item is read
   again just before, and when its description is no longer equivalent (R4) to the one read by R15, the write fails
   with "the description changed since it was read: rewrite deferred to the next run"; the sync marker of a rewrite
   planned by R17 is set to the item's "is blocked by" links of its own project, read just then and sorted, so that a
@@ -239,8 +239,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - **The run** works on a copy of the items read: a planned change updates the copy (labels removed then added, the
   milestone's title, the description), so each step sees the earlier ones, in planning and in plan mode alike; the
   answers of the connector are not read back, since a connector in plan mode answers the item unchanged
-  (`providers.md` R15). A **write** of the run is one of: a link removal, a link creation (with the "relates to" link
-  it replaces), or one change of labels, milestone and description, on one item.
+  (`providers.md` R15). A **write** of the run is either a link creation (with the "relates to" link it replaces) or
+  one change of labels, milestone and description, on one item.
 - **A work item as the engine sees it**: its number; open or closed; its labels; its work-item blockers (R5) and its
   request blockers and lifted requests (R2); its priority level (R12); its release, the title of its milestone or none.
 - **Numbers** are positive integers; a reference whose number does not fit in a signed 64-bit integer is not read.
@@ -315,8 +315,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (`DependencyRunTest.kt::stopsWhenTheProjectCannotBeRead`).
 - R16: ancestors once and in order, closed items included, the must-have milestone set or noted missing
   (`DependencyRunTest.kt::addsAncestorLabelsAndTheMustHaveMilestone`).
-- R17: a link created, one replacing "relates to", one removed, a mutual block noted, another project's link and the
-  item itself left alone, unreadable links noted, the section rewritten with its marker, the mirror switched off
+- R17: a link created, one replacing "relates to", a mutual block noted, a native link brought back into the section,
+  another project's link and the item itself left alone, unreadable links noted, the section rewritten with its marker,
+  the mirror switched off
   (`DependencyRunTest.kt::mirrorsTheNativeLinks`).
 - R18: priorities and releases with their causes, a cycle and a tie noted, a missing milestone noted
   (`DependencyRunTest.kt::propagatesPrioritiesAndReleases`).
@@ -424,8 +425,8 @@ The fixtures' inputs map to these parameters: `section.heading` and `section.lif
 `contextMarkers` to `Markers`, `nearFinal` to near-final states, `lowestPriority` to the lowest level.
 
 A `RunWrite` holds its item, its `RunStep` (`THEMES`, `LINKS`, `PROPAGATION`, `SECTIONS`, `DERIVED_STATES`), its
-text (R16 to R20), and what it sends: a link ID to remove (`unlink`), a blocker to link (`link`, with the `replaces`
-link ID), or a `WorkItemChange`, with the description read by R15 (`read`) and whether the sync marker is set when it
+text (R16 to R20), and what it sends: a blocker to link (`link`, with the `replaces` link ID of a "relates to"
+link), or a `WorkItemChange`, with the description read by R15 (`read`) and whether the sync marker is set when it
 is sent (`syncLinks`).
 
 **Profile keys** (R25), in the optional `dependencies` object of a profile; every key is required unless said, every
@@ -501,6 +502,8 @@ string has at least one character, and every list holds strings of at least one 
   colons apart; the one rule gives the same answer but for a rest starting with three colons, which no label has.
 - **Links of the item's own project** (2026-12-18, #73): a link is compared by its project ID with the work item's,
   which the connector now reads (`providers.md` R1), as the reference compares them.
+- **The mirror removes no link** (2026-12-18, #73): the reference's script plans the removal of an "is blocked by" link
+  that is not wanted, but its merge keeps every native link, so that branch never runs; the run leaves it out (R17).
 - **Native "blocks" links are not detected at run time** (2026-12-18, #73): a tracker edition without them refuses the
   link creation, a failed write (R22) at each run, until the team switches the mirror off (`nativeLinks`), as the
   reference's setting does. `providers.md` § Out of scope gave the detection to this slice: question 7.

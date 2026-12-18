@@ -1,0 +1,360 @@
+package com.skohscripts.hermes.providers
+
+import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.DescriptionWrites
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.PlannedWrite
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.DependencyRun
+import com.skohscripts.hermes.core.dependencies.RunStep
+import com.skohscripts.hermes.core.dependencies.RunWrite
+import com.skohscripts.hermes.core.dependencies.declaredBlockers
+import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.dependencies.syncedBlockers
+import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.profile.DependencySettings
+import com.skohscripts.hermes.core.profile.MarkerSettings
+import com.skohscripts.hermes.core.profile.MustHaveSettings
+import com.skohscripts.hermes.core.profile.ThemeSettings
+import com.skohscripts.hermes.providers.gitlab.GitLabStub
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+private const val API = "https://tracker.example.org/api/v4"
+private const val PROJECT = "group/app"
+private val LINK = GitLabTracker.WORK_ITEM_LINK
+
+/**
+ * The dependency run (dependencies R15 to R24) on the GitLab connector, answered by [GitLabStub], and on the in-memory
+ * connector, with invented items of one project (ID 1).
+ */
+class DependencyRunTest {
+    private val settings = DependencySettings(
+        headings = listOf("Blocked by"),
+        columns = listOf("Blocker", "Source", "Version", "Status", "Blocking"),
+        workItemSource = "Tracker",
+        requestSource = "Request",
+        liftedWords = listOf("lifted"),
+        blockingWord = "**blocking**",
+        openWord = "open",
+        developmentFinishedWord = "development finished",
+        closedWord = "closed",
+        help = "_Add a work item number or a request link here._",
+        tableMarkers = MarkerSettings("<!-- BLOCKERS:START -->", "<!-- BLOCKERS:END -->"),
+        syncMarker = "<!-- BLOCKERS:SYNC {ids} -->",
+        contextMarkers = MarkerSettings("<!-- BLOCKERS:CONTEXT {id} -->", "<!-- BLOCKERS:CONTEXT:END -->"),
+        steeringMarkers = MarkerSettings("<!-- STEERING:START -->", "<!-- STEERING:END -->"),
+        requestLink = "/issues/(\\d+)",
+        nearFinalStates = listOf("state::review"),
+        workflowStates = listOf("state::ready", "state::doing", "state::review", "state::blocked"),
+        blockedLabel = "state::blocked",
+        fallbackState = "state::ready",
+        priorityScale = listOf("priority::1", "priority::2", "priority::3", "priority::4"),
+        releaseSuffix = " - maintenance",
+        themes = ThemeSettings("theme:", ":"),
+        mustHave = MustHaveSettings("scope::must-have", "Backlog"),
+    )
+    private val quiet = settings.copy(blockedLabel = null, themes = null, mustHave = null)
+    private val format = settings.sectionFormat(LINK)
+    private val writes = DescriptionWrites(Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->"), settings.headings) { _, _ -> }
+    private val milestones = listOf(
+        Milestone(40, "Backlog", true),
+        Milestone(41, "v3.0 - maintenance", true),
+        Milestone(42, "v2.0 - maintenance", true),
+        Milestone(43, "v4.0 - maintenance", true),
+    )
+
+    private fun item(number: Long, description: String = "", labels: List<String> = emptyList(), milestone: String? = null, open: Boolean = true) =
+        WorkItem(
+            number, "Item $number", if (open) WorkItemState.OPEN else WorkItemState.CLOSED, "https://tracker.example.org/$PROJECT/-/issues/$number",
+            description, labels, milestone, projectId = 1,
+        )
+
+    private fun section(vararg blockers: String) = "Goal of the item\n\n## Blocked by\n\n" + blockers.joinToString(" ")
+
+    private fun stub(vararg items: WorkItem, links: Map<Long, List<Link>> = emptyMap()) = GitLabStub(items.toList(), milestones = milestones, links = links)
+
+    private fun gitlab(stub: GitLabStub, plan: MutableList<PlannedWrite>? = null) = GitLabTracker(API, PROJECT, "token", stub.client, writes, plan = plan)
+
+    private fun run(tracker: DeliveryTracker, with: DependencySettings = settings, versions: Map<Long, String> = emptyMap()) =
+        DependencyRun(tracker, with, LINK, versions)
+
+    private fun List<RunWrite>.journal(step: RunStep? = null) =
+        filter { step == null || it.step == step }.map { "#${it.item} ${it.step}: ${it.text}" }
+
+    /** dependencies R15, R23: the five steps are planned in order, each on what the earlier ones planned, and journaled. */
+    @Test
+    fun plansTheStepsInOrder() = runTest {
+        val stub = stub(item(5, section("#6"), listOf("theme:a:b", "scope::must-have")), item(6))
+        val plan = run(gitlab(stub)).plan()
+        assertEquals(2, plan.items)
+        assertEquals(emptyList(), plan.notes)
+        assertEquals(
+            listOf(
+                "#5 THEMES: ancestor labels theme:a; milestone \"Backlog\"",
+                "#5 LINKS: \"blocked by\" link to #6",
+                "#5 LINKS: blocked-by section synchronised with the native links, normalised",
+                "#5 PROPAGATION: propagation: priority priority::4 (default priority of an item in a dependency)",
+                "#6 PROPAGATION: propagation: priority priority::3 (one level above #5 that it blocks)",
+                "#5 DERIVED_STATES: \"state::blocked\" set",
+            ),
+            plan.writes.journal(),
+        )
+        assertEquals(emptyList(), stub.writes)
+        assertTrue(run(gitlab(stub)).apply(plan.writes).all { it.error == null })
+        val five = stub.items.getValue(5)
+        assertEquals(listOf("theme:a:b", "scope::must-have", "theme:a", "priority::4", "state::blocked"), five.labels)
+        assertEquals("Backlog", five.milestone)
+        assertEquals(listOf(6L), syncedBlockers(five.description, format))
+        assertEquals(listOf("priority::3"), stub.items.getValue(6).labels)
+        assertEquals(listOf(6L), stub.links.getValue(5).map { it.number })
+    }
+
+    /** dependencies R15: a project that cannot be read stops the run with the connector's error, before any write. */
+    @Test
+    fun stopsWhenTheProjectCannotBeRead() = runTest {
+        val failing = HttpClient(MockEngine { respond("", HttpStatusCode.InternalServerError) })
+        val error = assertFailsWith<TrackerException> { run(GitLabTracker(API, PROJECT, "token", failing, retries = 0)).plan() }
+        assertEquals("the tracker answered HTTP 500", error.message)
+    }
+
+    /** dependencies R16: ancestors once and in order, closed items included, the must-have milestone set or noted missing. */
+    @Test
+    fun addsAncestorLabelsAndTheMustHaveMilestone() = runTest {
+        val items = arrayOf(
+            item(1, labels = listOf("theme:x:y:z", "theme:x"), open = false),
+            item(2, labels = listOf("theme::scoped:a", "theme:a:b", "theme:c:d", "theme:a:e")),
+            item(3, labels = listOf("scope::must-have"), milestone = "v2.0 - maintenance"),
+            item(4, labels = listOf("scope::must-have")),
+            item(5, labels = listOf("theme:q:r", "scope::must-have")),
+        )
+        val plan = run(gitlab(stub(*items))).plan()
+        assertEquals(
+            listOf(
+                "#1 THEMES: ancestor labels theme:x:y",
+                "#2 THEMES: ancestor labels theme:a, theme:c",
+                "#4 THEMES: milestone \"Backlog\"",
+                "#5 THEMES: ancestor labels theme:q; milestone \"Backlog\"",
+            ),
+            plan.writes.journal(),
+        )
+        assertEquals(WorkItemChange(addLabels = listOf("theme:q"), milestoneId = 40), plan.writes.last().change)
+        val missing = run(gitlab(stub(*items)), settings.copy(mustHave = MustHaveSettings("scope::must-have", "Later"))).plan()
+        assertEquals(listOf("milestone \"Later\" not found: the must-have milestone is not set"), missing.notes)
+        assertEquals(3, missing.writes.size)
+    }
+
+    /** dependencies R17: the native links are mirrored, a mutual block noted, other projects and unreadable links left alone. */
+    @Test
+    fun mirrorsTheNativeLinks() = runTest {
+        val description = section("#11 #12") + "\n<!-- BLOCKERS:SYNC 13 -->"
+        val links = mapOf(
+            10L to listOf(
+                Link(101, 13, 1, LinkType.IS_BLOCKED_BY),
+                Link(102, 11, 1, LinkType.RELATES_TO),
+                Link(103, 12, 1, LinkType.BLOCKS),
+                Link(104, 14, 1, LinkType.IS_BLOCKED_BY),
+                Link(105, 15, 2, LinkType.IS_BLOCKED_BY),
+                Link(106, 10, 1, LinkType.IS_BLOCKED_BY),
+            ),
+        )
+        val stub = stub(item(10, description), item(20, section("#21")), item(30, section("#31"), open = false), links = links)
+        val tracker = gitlab(stub)
+        // Item 20's links cannot be read.
+        val flaky = object : DeliveryTracker by tracker {
+            override suspend fun links(number: Long): List<Link> =
+                if (number == 20L) throw TrackerException(TrackerError.HttpStatus(502)) else tracker.links(number)
+        }
+        val plan = run(flaky, quiet).plan()
+        assertEquals(
+            listOf("#10 and #12 block each other: the native link is not created", "links of #20 unreadable (the tracker answered HTTP 502): synchronisation deferred"),
+            plan.notes,
+        )
+        assertEquals(
+            listOf(
+                "#10 LINKS: \"blocked by\" link to #11 (replaces \"relates to\")",
+                "#10 LINKS: blocked-by section: +#13, +#14",
+            ),
+            plan.writes.journal(RunStep.LINKS),
+        )
+        assertEquals(102, plan.writes.first().replaces)
+        val rewrite = plan.writes.single { it.item == 10L && it.change?.description != null }
+        assertEquals(listOf(11L, 12L, 13L, 14L), declaredBlockers(rewrite.change!!.description, format).workItems)
+        assertEquals(listOf(11L, 13L, 14L), syncedBlockers(rewrite.change!!.description, format))
+        assertTrue(run(flaky, quiet).apply(plan.writes).all { it.error == null })
+        assertEquals(listOf(13L, 12L, 14L, 15L, 10L, 11L), stub.links.getValue(10).map { it.number })
+        assertEquals(listOf(10L, 11L, 13L, 14L), syncedBlockers(stub.items.getValue(10).description, format))
+        assertEquals(emptyList(), run(gitlab(stub(item(10, description), links = links)), quiet.copy(nativeLinks = false)).plan().writes.journal(RunStep.LINKS))
+    }
+
+    /** dependencies R18, R24: priorities and releases with their causes, a cycle and a tie noted, a missing milestone noted. */
+    @Test
+    fun propagatesPrioritiesAndReleases() = runTest {
+        val items = arrayOf(
+            item(30, section("#31"), listOf("priority::2"), "v2.0 - maintenance"),
+            item(31, milestone = "v3.0 - maintenance"),
+            item(32, milestone = "1.5 - maintenance"),
+            item(33, section("#34")),
+            item(34, section("#33")),
+            item(35, section("#36"), listOf("priority::1")),
+            item(36, labels = listOf("priority::1")),
+            item(37, section("https://requests.example.org/issues/101")),
+        )
+        val plan = run(gitlab(stub(*items)), quiet, mapOf(101L to "4.0")).plan()
+        assertEquals(
+            listOf(
+                "cycle: #33, #34 keep their values",
+                "#35 and its blocker #36 are both at the top priority",
+                "milestone \"v1.5 - maintenance\" not found: not set on #32",
+            ),
+            plan.notes,
+        )
+        assertEquals(
+            listOf(
+                "#30 PROPAGATION: propagation: milestone \"v3.0 - maintenance\" (release of its blocker #31)",
+                "#31 PROPAGATION: propagation: priority priority::1 (one level above #30 that it blocks)",
+                "#37 PROPAGATION: propagation: milestone \"v4.0 - maintenance\" (release required by a request blocker)",
+            ),
+            plan.writes.journal(RunStep.PROPAGATION),
+        )
+        assertEquals(WorkItemChange(milestoneId = 41), plan.writes.first { it.item == 30L && it.step == RunStep.PROPAGATION }.change)
+        val withoutVersions = run(gitlab(stub(*items)), quiet).plan()
+        assertEquals(listOf(30L, 31L), withoutVersions.writes.filter { it.step == RunStep.PROPAGATION }.map { it.item })
+    }
+
+    /** dependencies R19: a closed item is normalised, and a mirror rewrite and its normalisation are one write. */
+    @Test
+    fun rewritesADescriptionOnce() = runTest {
+        val plan = run(gitlab(stub(item(40, section("#41"), open = false), item(41), item(42, section("#41")))), quiet).plan()
+        val rewrites = plan.writes.filter { it.change?.description != null }
+        assertEquals(
+            listOf("#42 LINKS: blocked-by section synchronised with the native links, normalised", "#40 SECTIONS: blocked-by section normalised"),
+            rewrites.journal(),
+        )
+        assertTrue(rewrites.all { "| #41 | Tracker | - | open | **blocking** |" in it.change!!.description!! })
+        assertEquals(listOf(true, false), rewrites.map { it.syncLinks })
+        assertEquals(section("#41"), rewrites.last().read)
+    }
+
+    /** dependencies R20: the blocked label is set, lifted, or lifted to the fallback state; a closed item is left alone. */
+    @Test
+    fun setsAndLiftsTheBlockedLabel() = runTest {
+        val items = arrayOf(
+            item(50, section("#51")),
+            item(51),
+            item(52, section("#53"), listOf("state::blocked")),
+            item(53, open = false),
+            item(54, section("#55"), listOf("state::blocked", "state::doing")),
+            item(55, labels = listOf("state::review")),
+            item(56, labels = listOf("state::blocked"), open = false),
+        )
+        val plan = run(gitlab(stub(*items)), settings.copy(nativeLinks = false, themes = null, mustHave = null)).plan()
+        assertEquals(
+            listOf(
+                "#50 DERIVED_STATES: \"state::blocked\" set",
+                "#52 DERIVED_STATES: \"state::blocked\" lifted, moved to \"state::ready\"",
+                "#54 DERIVED_STATES: \"state::blocked\" lifted",
+            ),
+            plan.writes.journal(RunStep.DERIVED_STATES),
+        )
+        assertEquals(WorkItemChange(addLabels = listOf("state::ready"), removeLabels = listOf("state::blocked")), plan.writes.single { it.item == 52L && it.step == RunStep.DERIVED_STATES }.change)
+    }
+
+    /** dependencies R21: on the in-memory connector, without labels and links, only milestones and descriptions are planned. */
+    @Test
+    fun leavesOutWhatTheTrackerLacks() = runTest {
+        val tracker = InMemoryTracker(
+            listOf(item(60, section("#61"), listOf("theme:a:b", "scope::must-have"), "v1.0 - maintenance"), item(61, milestone = "v2.0 - maintenance")),
+            milestones,
+            descriptionWrites = writes,
+        )
+        val plan = run(tracker).plan()
+        assertEquals(
+            listOf(
+                "#60 PROPAGATION: propagation: milestone \"v2.0 - maintenance\" (release of its blocker #61)",
+                "#60 SECTIONS: blocked-by section normalised",
+            ),
+            plan.writes.journal(),
+        )
+        assertTrue(run(tracker).apply(plan.writes).all { it.error == null })
+        assertEquals("v2.0 - maintenance", tracker.workItem(60).milestone)
+        assertEquals(plan.writes.last().change!!.description, tracker.workItem(60).description)
+    }
+
+    /** dependencies R22, R23: a failed write keeps its error and the next ones are sent; the marker records the links present. */
+    @Test
+    fun appliesEachWriteOnItsOwn() = runTest {
+        val stub = stub(item(70, labels = listOf("theme:a:b")), item(71, labels = listOf("theme:c:d")), item(72, section("#73")), item(73))
+        val tracker = gitlab(stub)
+        val failing = object : DeliveryTracker by tracker {
+            override suspend fun update(number: Long, change: WorkItemChange) =
+                if (number == 70L) throw TrackerException(TrackerError.HttpStatus(500)) else tracker.update(number, change)
+
+            override suspend fun addLink(number: Long, target: Long, type: LinkType) = throw TrackerException(TrackerError.HttpStatus(409))
+        }
+        val plan = run(failing, settings.copy(blockedLabel = null, mustHave = null)).plan()
+        val results = run(failing, settings.copy(blockedLabel = null, mustHave = null)).apply(plan.writes)
+        assertEquals(
+            listOf(
+                "#70 THEMES: ancestor labels theme:a" to "the tracker answered HTTP 500",
+                "#71 THEMES: ancestor labels theme:c" to null,
+                "#72 LINKS: \"blocked by\" link to #73" to "the tracker answered HTTP 409",
+                "#72 LINKS: blocked-by section synchronised with the native links, normalised" to null,
+                "#72 PROPAGATION: propagation: priority priority::4 (default priority of an item in a dependency)" to null,
+                "#73 PROPAGATION: propagation: priority priority::3 (one level above #72 that it blocks)" to null,
+            ),
+            results.map { "#${it.write.item} ${it.write.step}: ${it.write.text}" to it.error },
+        )
+        assertEquals(listOf("theme:a:b"), stub.items.getValue(70).labels)
+        assertEquals(listOf("theme:c:d", "theme:c"), stub.items.getValue(71).labels)
+        // The link failed, so the marker records none, and the next run tries it again.
+        assertEquals(emptyList(), syncedBlockers(stub.items.getValue(72).description, format))
+        assertEquals("#72 LINKS: \"blocked by\" link to #73", run(tracker, quiet).plan().writes.journal(RunStep.LINKS).first())
+    }
+
+    /** dependencies R22: a description changed since it was read is not rewritten, and the change waits for the next run. */
+    @Test
+    fun defersAChangedDescription() = runTest {
+        val stub = stub(item(80, section("#81"), open = false), item(81))
+        val plan = run(gitlab(stub), quiet).plan()
+        stub.items[80] = stub.items.getValue(80).copy(description = section("#81", "#82"))
+        val result = run(gitlab(stub), quiet).apply(plan.writes).single()
+        assertEquals("the description changed since it was read: rewrite deferred to the next run", result.error)
+        assertEquals(section("#81", "#82"), stub.items.getValue(80).description)
+        assertEquals(emptyList(), stub.writes)
+    }
+
+    /** dependencies R22: the connector in plan mode records the requests that the real run sends, and sends nothing. */
+    @Test
+    fun plansTheSameWritesInPlanMode() = runTest {
+        fun seed() = stub(
+            item(90, section("#91"), listOf("theme:a:b", "priority::2"), open = true),
+            item(91, labels = listOf("state::doing"), milestone = "v3.0 - maintenance"),
+            item(92, section("#91"), open = false),
+        )
+        val dry = seed()
+        val recorded = mutableListOf<PlannedWrite>()
+        val planned = run(gitlab(dry, recorded), settings.copy(nativeLinks = false)).let { it.apply(it.plan().writes) }
+        assertTrue(planned.all { it.error == null })
+        assertEquals(emptyList(), dry.writes)
+        val real = seed()
+        run(gitlab(real), settings.copy(nativeLinks = false)).let { it.apply(it.plan().writes) }
+        assertEquals(recorded, real.writes.map { PlannedWrite(it.method.value, it.url.encodedPath, GitLabStub.bodyOf(it)) })
+        assertEquals(6, recorded.size)
+    }
+}

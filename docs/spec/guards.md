@@ -179,9 +179,9 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
     settings, roles and sharing slice.
 - **What a refused or failed write does to a run**: GRD-22 (a failed request-section write does not fail the sync) and
   GRD-23 (a refused write is isolated to its item, in the sync and in the dependency engine): the request-tracker
-  connector slice for the sync, and the dependency engine and native WALL-E slice; both are scenarios of the oracle.
-- **The scheduled automation**: GRD-24 (WALL-E re-reads, defers and guards each rewrite): the dependency engine and
-  native WALL-E slice.
+  connector slice for the sync; the dependency engine's part is `dependencies.md` R22.
+- **The scheduled automation**: GRD-24 (WALL-E re-reads, defers and guards each rewrite): `dependencies.md` R22, which
+  native WALL-E runs (`ci-robot.md` R5).
 - **The list of repositories that may be written**, which the write guard enforces for autonomous agents
   ([decision 0010](../decisions/0010-second-provider-github-issues.md), point 4): Phase 7, in the spec of #46.
 - **The profile keys** for the markers, the accepted spellings of the blocked-by heading, the timestamp texts and the finished statuses: they
