@@ -5,8 +5,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `conformance/features.json`, `conformance/fixtures/` (one JSON file per exported function, and a `README.md`),
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
-Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation and
-ci-robot domains; the write recorder of the journal kind is deferred. Ticket: #25.
+Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
+ci-robot and collaborative-priorities domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -161,6 +161,16 @@ must say which features of the inventory they prove, so that the missing ones ar
     from the "Blocked by" section, hard-coded instance value), the true and false words of the reference's language
     for the dry-run variable (both listed in their file's `excluded`), the reminder text (display text in another
     language, class `writes` with the comment it posts), and everything that reads or writes the tracker.
+  - `collaborative-priorities`: `finalPriority`, `stakeholders`, `stakeholderForm`, `requestOrder`, `excelImport`.
+    The import merge runs on an in-memory store built from the case: its input is the stored requests and the sheet,
+    its output the import report and the requests after the import. The technical keys of the sheet's first row are
+    written with neutral names (`requestId`, `priority:<id>`, `comment:<id>`, `arbitration`, `followed:<key>`): the
+    reference's request ID key carries the name of an instance tool. Errors and divergences become kinds and fields.
+    Not exported: the identifiers and names of the default stakeholders (display text in another language: the cases
+    name them by role), the refusal message for a file that starts with the labels row (recognised by labels in
+    another language), and the import date (written to the store with the clock); all three are listed in their
+    file's `excluded`. The workbook export, the import report page and the staleness indicator are pages built from
+    the store, class `scenario`.
 
 ### Errors and edge cases
 
