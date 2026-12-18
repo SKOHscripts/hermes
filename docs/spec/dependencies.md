@@ -182,7 +182,7 @@ writing the trackers, and the run that applies the plan, follow in the second is
 
 - R1: any level, case, colon, spaces between words, the second spelling of the list, a heading inside a sentence
   refused (`DependenciesTest.kt::findsTheSectionByAnyAcceptedSpelling`); the fixture
-  `dependencies/blockedBySectionBounds.json` replays, but for two cases that the exporter got wrong (question 5).
+  `dependencies/blockedBySectionBounds.json` replays.
 - R2: rows by source, free text by kind, links and anchors, context tables and the help sentence skipped, duplicates
   and 0 dropped, lifted spellings (`DependenciesTest.kt::readsTheBlockersOfTheSection`); the fixture
   `dependencies/blockedBySection.json` replays.
@@ -261,7 +261,7 @@ applies these plans through the connector (#66) and replaces the generated scrip
 - The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) registers the replays of nine fixture files of
   `conformance/fixtures/dependencies/`; the domain joins the started domains with its last slice ("Backlog steering"),
   so its four other files stay pending until then. The replay holds the link syntax and the texts that the fixtures do
-  not give, and skips by name the two cases of question 5 until they are exported again.
+  not give.
 
 ### Data model and migrations
 
@@ -350,10 +350,3 @@ the status says implemented, an exception to the suite's rule that the answers c
 4. **A priority outside the scale is no priority** (R12): the reference reads any number after its priority prefix as
    a level, so a level beyond its scale counts; the rewrite reads only the labels of the profile's scale (the smallest
    option). Recommendation: keep the scale's labels only.
-5. **Two section bounds were exported on another text** (R1): in the cases `table` and `context-ignored` of
-   `blockedBySectionBounds.json`, the section runs to the end of the description, and the expected end is two
-   characters short of it. The reference's lifted word is written in its function body, so the exporter fed the
-   reference its own word and wrote the neutral one, two characters longer, in the fixture, without shifting the
-   offset it had computed. Not a reference defect: the reference finds the end of the text it reads, and so does the
-   rewrite. The fixture is not edited here (it comes from the exporter); the replay skips the two cases by name.
-   Recommendation: compute the offsets on the text the exporter writes, export the file again, and remove the skip.

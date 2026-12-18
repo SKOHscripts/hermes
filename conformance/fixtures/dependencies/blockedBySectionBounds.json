@@ -122,7 +122,7 @@
     {
       "description": "Table rows are read by their source column; a bare number on a request row is a request; a request marked lifted is listed as lifted. Bounds are character offsets: the heading start, the next heading.",
       "expected": {
-        "end": 333,
+        "end": 335,
         "start": 0
       },
       "features": [
@@ -172,7 +172,7 @@
     {
       "description": "A request's context table, between its markers, is never parsed. Bounds are character offsets: the heading start, the next heading.",
       "expected": {
-        "end": 399,
+        "end": 401,
         "start": 0
       },
       "features": [

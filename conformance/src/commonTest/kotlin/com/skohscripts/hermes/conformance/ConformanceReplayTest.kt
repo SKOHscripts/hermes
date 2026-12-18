@@ -162,7 +162,6 @@ class ConformanceReplayTest {
     private fun cases(compute: (JsonObject) -> JsonElement): (JsonObject) -> Unit = { fixture ->
         for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
             val name = "${fixture["function"]!!.jsonPrimitive.content}/${case["id"]!!.jsonPrimitive.content}"
-            if (name in EXPORT_DEFECTS) continue
             assertEquals(case["expected"], compute(case["input"]!!.jsonObject), name)
         }
     }
@@ -295,10 +294,6 @@ class ConformanceReplayTest {
             Regex("attachment:[^\\s|)\\]\"'>]+"),
             Regex("!\\s*(?:\\{[^}]*\\}|[<>=])?\\s*([^\\s!()]+\\.(?:png|jpe?g|gif|bmp|svg|webp|tiff?))", RegexOption.IGNORE_CASE),
         )
-        // Cases whose expected output the exporter computed on another text than the one it wrote, skipped by name until
-        // they are exported again (docs/spec/dependencies.md, open question 5): the section's end is offset by the
-        // translation of the lifted word.
-        val EXPORT_DEFECTS = setOf("blockedBySectionBounds/table", "blockedBySectionBounds/context-ignored")
         // The reference trackers' links, which their connectors will declare with the run (docs/spec/dependencies.md
         // § Business rules): a work item's issue or work-item path, then a request's issue path.
         val WORK_ITEM_LINK = Regex("/-/(?:issues|work_items)/(\\d+)")
