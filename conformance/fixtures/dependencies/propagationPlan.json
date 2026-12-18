@@ -846,56 +846,6 @@
       "today": "2026-03-18"
     },
     {
-      "description": "An item blocked by a cycle member is reported with the cycle and receives nothing from it.",
-      "expected": {
-        "changes": [],
-        "cycles": [
-          1,
-          2,
-          3
-        ],
-        "ties": []
-      },
-      "features": [
-        "DEP-12"
-      ],
-      "id": "cycle-downstream",
-      "input": {
-        "lowestPriority": 3,
-        "releaseSuffix": " - maintenance",
-        "workItems": [
-          {
-            "blockedBy": [
-              2
-            ],
-            "id": 1,
-            "open": true,
-            "priority": 3,
-            "release": null
-          },
-          {
-            "blockedBy": [
-              1
-            ],
-            "id": 2,
-            "open": true,
-            "priority": 3,
-            "release": null
-          },
-          {
-            "blockedBy": [
-              1
-            ],
-            "id": 3,
-            "open": true,
-            "priority": 3,
-            "release": null
-          }
-        ]
-      },
-      "today": "2026-03-18"
-    },
-    {
       "description": "A blocker outside a cycle is still raised above the cycle member it blocks.",
       "expected": {
         "changes": [
@@ -1221,6 +1171,15 @@
     }
   ],
   "domain": "dependencies",
+  "excluded": [
+    {
+      "behaviour": "An item blocked by a cycle member, directly or through others, is reported with the cycle and receives nothing from it.",
+      "features": [
+        "DEP-12"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite reports only the members of a cycle (owner's decision)."
+    }
+  ],
   "format": 1,
   "function": "propagationPlan",
   "kind": "function",

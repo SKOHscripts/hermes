@@ -191,8 +191,8 @@ class DependenciesTest {
         PlannedChange(item, level, Cause(CauseKind.ONE_LEVEL_ABOVE_BLOCKED, blocked.toList()), null, null)
 
     /**
-     * dependencies R9: closed and unread blockers propagate nothing; an item on a cycle or downstream of one is reported,
-     * keeps its values, and a blocker outside the cycle is still raised.
+     * dependencies R9: closed and unread blockers propagate nothing; only an item on a cycle is reported, the cycle keeps
+     * its values and gives nothing to the items it blocks, which propagate with the others; a blocker outside is raised.
      */
     @Test
     fun leavesCyclesAndClosedItemsOut() {
@@ -206,11 +206,41 @@ class DependenciesTest {
             ),
         )
         assertEquals(
-            PropagationPlan(emptyList(), listOf(1, 2, 3), emptyList()),
+            PropagationPlan(emptyList(), listOf(1, 2), emptyList()),
             plan(
                 DependencyItem(1, true, blockedBy = listOf(2), priority = 3),
                 DependencyItem(2, true, blockedBy = listOf(1), priority = 3, release = "v1.1.0"),
                 DependencyItem(3, true, blockedBy = listOf(1), priority = 3),
+            ),
+        )
+        // Item 3 is downstream of the cycle: not reported, given nothing by member 1, and it propagates with 6 and 7.
+        assertEquals(
+            PropagationPlan(
+                listOf(
+                    PlannedChange(3, 2, Cause(CauseKind.ONE_LEVEL_ABOVE_BLOCKED, listOf(7)), "v2.0.0", Cause(CauseKind.BLOCKER_RELEASE, listOf(6))),
+                    raised(6, 1, 3),
+                    PlannedChange(7, null, null, "v2.0.0", Cause(CauseKind.BLOCKER_RELEASE, listOf(3))),
+                ),
+                listOf(1, 2),
+                emptyList(),
+            ),
+            plan(
+                DependencyItem(1, true, blockedBy = listOf(2), priority = 3, release = "v3.0.0"),
+                DependencyItem(2, true, blockedBy = listOf(1), priority = 3),
+                DependencyItem(3, true, blockedBy = listOf(1, 6), priority = 3),
+                DependencyItem(6, true, priority = 3, release = "v2.0.0"),
+                DependencyItem(7, true, blockedBy = listOf(3), priority = 3),
+            ),
+        )
+        // Item 3, between two cycles, is on neither: only the cycles' members are reported.
+        assertEquals(
+            PropagationPlan(listOf(raised(3, 2, 4)), listOf(1, 2, 4, 5), emptyList()),
+            plan(
+                DependencyItem(1, true, blockedBy = listOf(2), priority = 3),
+                DependencyItem(2, true, blockedBy = listOf(1), priority = 3),
+                DependencyItem(3, true, blockedBy = listOf(1), priority = 3),
+                DependencyItem(4, true, blockedBy = listOf(3, 5), priority = 3),
+                DependencyItem(5, true, blockedBy = listOf(4), priority = 3),
             ),
         )
         assertEquals(
