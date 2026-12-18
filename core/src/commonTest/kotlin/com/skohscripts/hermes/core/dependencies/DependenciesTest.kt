@@ -295,4 +295,68 @@ class DependenciesTest {
         assertNull(PlannedChange(1, null, null, "v9.0.0", null).toWorkItemChange(2, scale, ids))
         assertEquals(WorkItemChange(milestoneId = 7), PlannedChange(1, null, null, "v1.2.0", null).toWorkItemChange(2, scale, ids))
     }
+
+    private val steering = Markers("<!-- STEER:START -->", "<!-- STEER:END -->")
+
+    private fun section(vararg rows: String, links: String? = null, contexts: List<String> = emptyList()) = (
+        listOf("## Waiting on", "", "<!-- WAIT:START -->") + listOfNotNull(links) +
+            listOf("| Blocker | Origin | Version | State | Blocking |", "| --- | --- | --- | --- | --- |") + rows + contexts +
+            listOf("<!-- WAIT:END -->", "", format.help)
+        ).joinToString("\n")
+
+    /**
+     * dependencies R13: requests keep what their row says, work items show their status (or keep it when unread), an
+     * older table is rewritten with its versions, contexts stay, the sync marker is written or kept, cells are escaped,
+     * and writing the result again changes nothing.
+     */
+    @Test
+    fun writesTheSectionFromTheProfileTexts() {
+        val old = "Goal\n\n### waits on:\n\n| #101 | Desk | 1.3 | Taken | _cleared_ |\n| Desk | #102 _(v2.0)_ |\n" +
+            "| #12 | Board | - | built | cleared |\n| #13 | Board | - | open | **blocking** |\nhttps://requests.example.org/desk/103 and #14\n" +
+            "<!-- WAIT:START -->\n<!-- WAIT:LINKS 12 -->\n<!-- WAIT:CONTEXT 102 -->\n| Field | Value |\n<!-- WAIT:CONTEXT:END -->\n" +
+            "<!-- WAIT:CONTEXT 7 -->\nGone\n<!-- WAIT:CONTEXT:END -->\n<!-- WAIT:END -->\n"
+        val statuses = mapOf(12L to BlockerStatus.UNREAD, 13L to BlockerStatus.CLOSED, 14L to BlockerStatus.OPEN)
+        val written = withBlockedBySection(old, listOf(12, 13, 14, 13, 0), statuses, null, format, steering)
+        val expected = "Goal\n\n" + section(
+            "| [#101](https://requests.example.org/desk/101) | Desk | 1.3 | Taken | cleared |",
+            "| [#102](https://requests.example.org/desk/102) | Desk | v2.0 | - | **blocking** |",
+            "| [#103](https://requests.example.org/desk/103) | Desk | - | - | **blocking** |",
+            "| [#12](https://tracker.example.org/board/items/12) | Board | - | built | cleared |",
+            "| [#13](https://tracker.example.org/board/items/13) | Board | - | done | cleared |",
+            "| [#14](https://tracker.example.org/board/items/14) | Board | - | open | **blocking** |",
+            links = "<!-- WAIT:LINKS 12 -->",
+            contexts = listOf("", "<!-- WAIT:CONTEXT 102 -->", "| Field | Value |", "<!-- WAIT:CONTEXT:END -->"),
+        )
+        assertEquals(expected, written)
+        assertEquals(written, withBlockedBySection(written, listOf(12, 13, 14), statuses, null, format, steering))
+        // Short references without addresses, a cell escaped, the native links given recorded sorted without duplicates.
+        val plain = format.copy(workItemUrl = null, requestUrl = null, openWord = " to do | next\nweek ")
+        assertEquals(
+            section("| #3 | Board | - | to do \\| next week | **blocking** |", links = "<!-- WAIT:LINKS 2,3 -->"),
+            withBlockedBySection("## Waiting on\n| #3 | Board | - | x |\n", listOf(3), mapOf(3L to BlockerStatus.OPEN), listOf(3, 2, 3), plain, steering),
+        )
+        // No blocker left: a row of dashes, no marker kept when there was none.
+        assertEquals(section("| - | - | - | - | - |"), withBlockedBySection("## Waits on\n", emptyList(), emptyMap(), null, plain, steering))
+    }
+
+    /** dependencies R14: above the steering block, in place, appended, alone; no empty section is created. */
+    @Test
+    fun placesTheSection() {
+        val plain = format.copy(workItemUrl = null, requestUrl = null)
+        val block = section("| #3 | Board | - | open | **blocking** |")
+        val open = mapOf(3L to BlockerStatus.OPEN)
+        fun write(text: String?, blockers: List<Long> = listOf(3), synced: List<Long>? = null) =
+            withBlockedBySection(text, blockers, open, synced, plain, steering)
+        val steered = "${steering.start}\n### Steering\n| a |\n${steering.end}"
+        assertEquals("Goal\n\n$block\n\n$steered\n", write("Goal\n\n$steered\n"))
+        // A section above the block is replaced; one that the block follows directly does not swallow it.
+        assertEquals("Goal\n\n$block\n\n$steered\n\n## Notes\nN\n", write("Goal\n## Waiting on\n#3\n$steered\n\n## Notes\nN"))
+        assertEquals("Intro\n\n## Goal\nG\n\n$block\n\n$steered\n", write("Intro\n## Waiting on\n#3\n## Goal\nG\n$steered"))
+        assertEquals("Goal\n\n$block\n\n## Notes\nN", write("Goal\n## Waiting on\n#3\n\n\n## Notes\nN"))
+        assertEquals("$block\n\n## Notes", write("## Waiting on\n#3\n## Notes"))
+        assertEquals("Goal\n\n$block\n", write("Goal  \n\n"))
+        assertEquals("$block\n", write(null))
+        assertEquals("Goal\n", write("Goal\n", blockers = emptyList(), synced = emptyList()))
+        assertEquals(" ", write(" ", blockers = emptyList()))
+    }
 }

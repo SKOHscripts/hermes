@@ -104,6 +104,86 @@ fun mergeBlockers(section: List<Long>, native: List<Long>, synced: List<Long>?):
     return ordered + keep.filter { it !in ordered }.sorted()
 }
 
+/**
+ * [description] with its blocked-by section written from the profile's texts (dependencies R13) and placed above the
+ * steering block, in place, or at the end (R14): the requests it declares, then the work-item blockers [workItems]
+ * with their [statuses]; the native links [synced] recorded, `null` keeping the marker in place. A description without
+ * a section, given no blocker and no native link, is returned unchanged.
+ */
+fun withBlockedBySection(
+    description: String?,
+    workItems: List<Long>,
+    statuses: Map<Long, BlockerStatus>,
+    synced: List<Long>?,
+    format: SectionFormat,
+    steering: Markers,
+): String {
+    val text = description.orEmpty()
+    val blockers = distinctPositive(workItems)
+    if (blockedBySection(text, format.headings) == null && blockers.isEmpty() && synced.isNullOrEmpty()) return text
+    val rows = blockerRows(text, format).associateBy { it.source to it.id }
+    val contexts = format.table.region.find(text)?.value
+        ?.let { table -> format.context.findAll(table).associate { it.groupValues[1].toLongOrNull() to it.groupValues[2].trim() } }.orEmpty()
+    val lines = mutableListOf("## " + format.headings.first(), "", format.table.start)
+    (synced?.distinct()?.sorted() ?: syncedBlockers(text, format))?.let { lines += format.syncMarker.replace("{ids}", it.joinToString(",")) }
+    lines += "| " + format.columns.joinToString(" | ") + " |"
+    lines += "| " + format.columns.joinToString(" | ") { "---" } + " |"
+    val requests = declaredBlockers(text, format).requests
+    for (id in requests) {
+        val row = rows[BlockerSource.REQUEST to id]
+        lines += row(link(format.requestUrl, id), format.requestSource, row?.version, row?.status, row?.lifted == true, format)
+    }
+    for (id in blockers) {
+        // An unread blocker keeps the status its row says (R13).
+        val status = statuses[id]?.let { format.word(it) } ?: rows[BlockerSource.WORK_ITEM to id]?.status.orEmpty()
+        val lifted = status == format.developmentFinishedWord || status == format.closedWord
+        lines += row(link(format.workItemUrl, id), format.workItemSource, null, status, lifted, format)
+    }
+    if (requests.isEmpty() && blockers.isEmpty()) lines += "| " + format.columns.joinToString(" | ") { "-" } + " |"
+    for (id in requests) {
+        val context = contexts[id]?.takeIf { it.isNotEmpty() } ?: continue
+        lines += listOf("", format.contextMarkers.start.replace("{id}", id.toString()), context, format.contextMarkers.end)
+    }
+    lines += listOf(format.table.end, "", format.help)
+    return place(text, lines.joinToString("\n"), format.headings, steering)
+}
+
+private fun SectionFormat.word(status: BlockerStatus): String? = when (status) {
+    BlockerStatus.UNREAD -> null
+    BlockerStatus.OPEN -> openWord
+    BlockerStatus.DEVELOPMENT_FINISHED -> developmentFinishedWord
+    BlockerStatus.CLOSED -> closedWord
+}
+
+private fun row(reference: String, source: String, version: String?, status: String?, lifted: Boolean, format: SectionFormat) =
+    "| $reference | $source | ${cell(version)} | ${cell(status)} | ${if (lifted) format.liftedWords.first() else format.blockingWord} |"
+
+private fun link(url: String?, id: Long) = if (url == null) "#$id" else "[#$id](${url.replace("{id}", id.toString())})"
+
+private fun cell(text: String?) = text.orEmpty().replace("|", "\\|").replace("\n", " ").trim().ifEmpty { "-" }
+
+/** The section [block] put into [text]: above the steering block, else in place of the section, else at the end (R14). */
+private fun place(text: String, block: String, headings: List<String>, steering: Markers): String {
+    if (steering.start in text) {
+        var rest = text
+        blockedBySection(rest, headings)?.let { section ->
+            // A steering block that starts inside the section is not part of it: its own heading ends the section late.
+            val steeringAt = rest.indexOf(steering.start, section.first)
+            val end = if (steeringAt in section) steeringAt else section.last + 1
+            rest = rest.substring(0, section.first).trimEnd() + "\n\n" + rest.substring(end).trimStart('\n')
+        }
+        val at = rest.indexOf(steering.start)
+        return listOf(rest.substring(0, at).trimEnd(), block, rest.substring(at).trim('\n')).filter { it.isNotEmpty() }.joinToString("\n\n") + "\n"
+    }
+    val section = blockedBySection(text, headings)
+    if (section != null) {
+        val before = text.substring(0, section.first).trimEnd()
+        val after = text.substring(section.last + 1).trimStart('\n')
+        return listOf(before, block).filter { it.isNotEmpty() }.joinToString("\n\n") + if (after.isNotEmpty()) "\n\n$after" else ""
+    }
+    return if (text.isNotBlank()) text.trimEnd() + "\n\n" + block + "\n" else block + "\n"
+}
+
 private class ScannedRow(val source: BlockerSource, val ids: List<Long>, val cells: List<String>, val older: Boolean)
 
 // Not after a word character, `#` or `!` (headings, anchors), and a whole number.
