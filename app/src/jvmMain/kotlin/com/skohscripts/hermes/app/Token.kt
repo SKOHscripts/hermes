@@ -1,0 +1,66 @@
+package com.skohscripts.hermes.app
+
+/** The system keyring, under the service "HERMES" (skeleton R8, R9); in memory in the tests, since CI has none. */
+interface Keyring {
+    /** The secret of [account], or null when none is stored; throws [KeyringException] when the keyring cannot be read. */
+    fun get(account: String): String?
+
+    /** Stores [secret] for [account], replacing any previous one; throws [KeyringException]. */
+    fun set(account: String, secret: String)
+}
+
+class KeyringException(message: String) : Exception(message)
+
+/** Why the application cannot start without a token; [message] may span two lines. */
+class TokenException(message: String) : Exception(message)
+
+const val TOKEN_VARIABLE = "HERMES_DELIVERY_TRACKER_TOKEN"
+
+fun tokenAccount(profileName: String) = "$profileName/delivery-tracker"
+
+/** The token of the profile's delivery tracker: the environment first, then the keyring (skeleton R8). */
+fun resolveToken(env: Map<String, String>, keyring: Keyring, profileName: String): String {
+    env[TOKEN_VARIABLE]?.takeIf { it.isNotEmpty() }?.let { return it }
+    val missing = "no token for the delivery tracker of profile $profileName: run `hermes token set` or set $TOKEN_VARIABLE"
+    val stored = try {
+        keyring.get(tokenAccount(profileName))
+    } catch (e: KeyringException) {
+        throw TokenException("$missing\nkeyring: ${e.message}")
+    }
+    return stored?.takeIf { it.isNotEmpty() } ?: throw TokenException(missing)
+}
+
+/** `hermes token set`: stores [line], read without echo, in the keyring; returns the exit code (skeleton R9). */
+fun storeToken(line: String?, keyring: Keyring, profileName: String, out: (String) -> Unit, err: (String) -> Unit): Int {
+    if (line.isNullOrEmpty()) {
+        err("empty token: nothing stored")
+        return 2
+    }
+    try {
+        keyring.set(tokenAccount(profileName), line)
+    } catch (e: KeyringException) {
+        err("cannot store the token in the keyring: ${e.message}")
+        return 2
+    }
+    out("Token stored in the keyring for profile $profileName.")
+    return 0
+}
+
+/** The keyring of the desktop session through java-keyring (Secret Service on Linux). */
+class SystemKeyring : Keyring {
+    // java-keyring answers a missing secret and an unreadable keyring with the same exception: both are reported
+    // with the keyring's message.
+    override fun get(account: String): String? = use { it.getPassword(SERVICE, account) }
+
+    override fun set(account: String, secret: String) = use { it.setPassword(SERVICE, account, secret) }
+
+    private fun <T> use(action: (com.github.javakeyring.Keyring) -> T): T = try {
+        com.github.javakeyring.Keyring.create().use(action)
+    } catch (e: Exception) {
+        throw KeyringException(e.message ?: e::class.java.simpleName)
+    }
+
+    private companion object {
+        const val SERVICE = "HERMES"
+    }
+}

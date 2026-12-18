@@ -222,7 +222,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
 - R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::stopsWithoutToken`.
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`.
-- R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`.
+- R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
+  `LaunchTest.kt::refusesUnknownOptions`.
 - R11: `WorkItemsPageTest.kt::listsWorkItems`, `WorkItemsPageTest.kt::escapesTitles`,
   `WorkItemsPageTest.kt::rootRedirectsAndOthersAreNotFound`.
 - R12: `WorkItemsPageTest.kt::showsEmptyState`.
@@ -324,11 +325,14 @@ withdrawn in the index.
   (projects, work items, write-attempt counter, fault switches); `FakeGitLabServer.start(fake, port = 0)` serves it with
   Ktor's CIO server on 127.0.0.1 and returns its address; `DemoData` fills the demo project (R19). Tests in memory wrap
   the handler in Ktor's `MockEngine`.
-- **`app`** (jvmMain): `Main.kt` parses the command line (R9, R10, R14, `--version`) and starts the Ktor CIO server;
-  `Token.kt` resolves and stores the token through a `Keyring` interface (get, set), implemented with java-keyring in
-  the application and in memory in `TokenTest.kt`, since CI has no Secret Service (R8, R9); `WorkItemsPage.kt` holds the routes and renders
-  the page with kotlinx.html (R11 to R13). `--demo` reads the example profile from the image's resources, copied from
-  `profiles/example.json` at build time. SLF4J simple, configured at WARN.
+- **`app`** (jvmMain): `Main.kt` parses the command line (R9, R10, R14, `--version`) in `launch(args, env, keyring,
+  out, err, readToken)`, which returns an exit code or the running server, so tests call it without a process, and
+  starts the Ktor CIO server; `main` reads the token line with `System.console().readPassword` on a terminal and as a
+  plain line otherwise. `Token.kt` resolves and stores the token through a `Keyring` interface (get, set), implemented
+  with java-keyring (`SystemKeyring`) in the application and in memory in `TokenTest.kt`, since CI has no Secret
+  Service (R8, R9); `WorkItemsPage.kt` holds the routes and renders the page with kotlinx.html (R11 to R13). `--demo`
+  reads the example profile from the image's resources, copied from `profiles/example.json` at build time. SLF4J
+  simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
 - **`wall-e`** (linuxX64Main): `Main.kt` parses arguments and environment into a run, builds the Curl client (its
   `caInfo` from R17; libcurl reads the proxy variables itself), and prints. `run(args, env, out, err): Int` holds the
   logic so tests call it without a process.
@@ -433,6 +437,19 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   `secret-tool`.
 - **The writable-repository list of decision 0010 is not a key yet**: the skeleton writes nothing; the key arrives
   with the first write, with its guard at the place of R4.
+- **Texts the spec left open** (2026-12-18, at implementation), all on the standard error with exit 2 unless said:
+  `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the four lines
+  of § Interfaces, after "usage: "), "--port must be a number from 1 to 65535", "--demo reads the example profile:
+  leave out --profile", "profile <path>: cannot be read: <cause>", and "cannot store the token in the keyring:
+  <cause>"; `hermes token set` prompts "Token: " on a terminal. The table's caption is "Work items of <project>". The
+  demo prints its tracker line before the line of R10.
+- **The keyring's message in both cases** (2026-12-18, at implementation): java-keyring answers a missing secret and
+  an unreadable keyring with the same exception, so R8 prints the message of R8 then "keyring: <the keyring's
+  message>" in both cases. Rejected: telling them apart by the text of the message, which the library does not
+  promise.
+- **Only a web address becomes a link** (2026-12-18, at implementation): a work item's address that does not start with
+  `http://` or `https://` is shown as "#<number>" without a link, so a tracker cannot put a `javascript:` link on the
+  page.
 - **No browser window** (2026-12-17): the skeleton prints its address; opening a window in app mode is DSK-03, with
   the desktop slice.
 - **Page read live, no cache** (2026-12-17): storage is the next slice; a cache now would be specified twice.
