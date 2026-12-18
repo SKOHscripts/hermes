@@ -21,6 +21,8 @@ import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
 import io.ktor.client.HttpClient
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
@@ -79,7 +81,7 @@ class GitLabTracker(
             retryIf { _, _ -> false } // Ktor's default retries 5xx answers
             // A read only: common code cannot tell whether a failed write reached the tracker (R7).
             retryOnExceptionIf { request, cause ->
-                request.method == HttpMethod.Get && cause !is HttpRequestTimeoutException && cause !is CancellationException
+                request.method == HttpMethod.Get && !isTimeout(cause) && cause !is CancellationException
             }
             delayMillis { retry -> 500L shl (retry - 1) } // 0.5 s, 1 s, 2 s
         }
@@ -204,7 +206,7 @@ class GitLabTracker(
         } catch (e: Exception) {
             if (e is CancellationException) currentCoroutineContext().ensureActive() // a timeout is a failure, a cancellation is not
             val detail = e.message ?: e::class.simpleName ?: "unknown error"
-            val kind = if (e is HttpRequestTimeoutException) "timeout" else "connect"
+            val kind = if (isTimeout(e)) "timeout" else "connect"
             throw TrackerException(TrackerError.Unreachable(host, detail), ErrorDescription.Network(kind, url, detail))
         }
         val status = response.status.value
@@ -237,6 +239,9 @@ class GitLabTracker(
             dueDate, weight, commentCount,
         )
     }
+
+    /** The 20 s time-out, or the engine's own connect or socket time-out (CIO's fires first on a silent host). */
+    private fun isTimeout(e: Throwable) = e is HttpRequestTimeoutException || e is ConnectTimeoutException || e is SocketTimeoutException
 
     private fun unexpected(detail: String) = TrackerException(TrackerError.UnexpectedAnswer(detail))
 

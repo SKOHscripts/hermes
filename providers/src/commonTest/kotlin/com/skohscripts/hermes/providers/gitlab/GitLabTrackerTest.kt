@@ -20,6 +20,7 @@ import com.skohscripts.hermes.core.guards.Markers
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.Headers
@@ -293,6 +294,10 @@ class GitLabTrackerTest {
         calls = 0
         assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, failing(5) { HttpRequestTimeoutException(it.url.toString(), 20_000) }).workItems() }
         assertEquals(1, calls)
+        calls = 0
+        val connect = assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, failing(5) { ConnectTimeoutException("connect timeout") }).workItems() }
+        assertEquals(1, calls)
+        assertEquals("timeout", (connect.description as ErrorDescription.Network).error)
         calls = 0
         assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, failing(5)).update(1, WorkItemChange(milestoneId = 3)) }
         assertEquals(1, calls)

@@ -77,10 +77,11 @@ the same tests, so the abstraction does not quietly become GitLab's.
 - **R6.** When a request fails with an HTTP status or before any answer, the error also carries its description, which
   the history and the per-request badge of later slices show: for an HTTP status, the status, the URL, and the body
   with its surrounding whitespace removed and each line break replaced by a space, cut at 300 characters followed by
-  "…" when longer; for a failure before any answer, its kind ("timeout" for the 20 s time-out, "connect" otherwise),
+  "…" when longer; for a failure before any answer, its kind ("timeout" for the 20 s time-out or the engine's own
+  connect or socket time-out, "connect" otherwise),
   the URL, the detail (the HTTP engine's message), and a certificate hint, set when the detail contains "CERTIFICATE"
   or "SSL" in any case, so that the text shown can tell the user to give the tracker's CA bundle (PRV-17).
-- **R7.** When a read fails before any answer, other than by the time-out, the connector tries it again, up to 3 more
+- **R7.** When a read fails before any answer, other than by a time-out (R6), the connector tries it again, up to 3 more
   times by default (a parameter of the connector, 0 or more, until the settings slice makes it a setting), waiting
   0.5 s, then 1 s, then 2 s; every attempt gives up after 20 s, connection included. A write, an HTTP status and a
   time-out are never retried, so a write is never sent twice (PRV-16).
@@ -178,13 +179,15 @@ the same tests, so the abstraction does not quietly become GitLab's.
 
 ### Errors and edge cases
 
-- A tracker that does not answer: each attempt gives up after 20 s; a read is tried up to 4 times in all (R7).
+- A tracker that does not answer: one attempt, which gives up after 20 s, or sooner when the engine's own connect
+  time-out fires; a time-out is not retried. A refused connection: a read is tried up to 4 times in all, with 3.5 s of
+  waits (R7).
 - A work item with no description, labels, milestone, assignees, dates or weight: empty or absent fields (R1), never an
   error; a missing number, title, state or web address is an error (R5).
 - A 2xx status other than 200 to a read (204 with an empty body): the body does not decode, "unexpected answer" (R5).
 - A link of type "blocks" sent to a tracker edition without it: the tracker's refusal, as an error of R5; detecting
   that capability is the dependency engine slice's.
-- A change that holds nothing: one request with an empty body, as the reference sends.
+- A change that holds nothing: one request with the body `{}`, as the reference sends.
 - A change whose description is refused: the error of R12, and nothing of the change is sent; the caller isolates the
   item (GRD-23, a later slice).
 - A role lacking every required capability: R14, even when the token would allow the write; an empty set of
@@ -315,7 +318,8 @@ Phase 5, named here.
 - **`providers`**, `GitLabTracker.kt`: `GitLabTracker(apiUrl, project, token, client, descriptionWrites = null,
   retries = 3, plan = null)`. It derives its own client from the caller's (`HttpClient.config`): no redirection
   followed, 20 s per attempt, and Ktor's `HttpRequestRetry` restricted to GET requests that fail before an answer other
-  than by the time-out (R7). Every request goes through `send`, which asks the lock (R14), records a write in the plan
+  than by a time-out (R7): Ktor's `HttpRequestTimeoutException`, `ConnectTimeoutException` or
+  `SocketTimeoutException`. Every request goes through `send`, which asks the lock (R14), records a write in the plan
   or sends it with the token, and maps the answer to R5 and R6; the paginated reads share `pages`, which enforces the
   bounds of R2. A body that does not decode gives the first line of the decoder's message as the detail of R5, and an
   exception of the engine gives its message as the cause and the detail of R6. `ATTACHMENTS`, the upload path, is the connector's declaration for the guard (R12), which the
@@ -429,11 +433,13 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
   registered, so it runs anyway, and the domain joins the list with its last slice (`build.md` R9).
 - **Pitfall: Ktor's `HttpRequestRetry` retries on 5xx by default**: the connector sets `retryIf { false }` for
   answers, and its own condition for exceptions.
+- **Pitfall: an engine's connect time-out fires before the 20 s one** (CIO has its own): its exception is a time-out
+  too, neither retried nor described as "connect", so a silent host never takes 4 attempts.
 
 ### Open questions
 
 The reference's behaviours that this slice changes or leaves, recorded rather than chosen. Each keeps the smallest
-option until the owner answers; they are left open on purpose while the status says implemented, as `guards.md` did.
+option until the owner answers; they are left open on purpose while the status says implemented, as `guards.md` did before the owner answered.
 
 1. **Milestones in one page of 100.** The reference reads one page of the tracker's default size, 20 on GitLab, and
    loses the others without a word. Recommendation: keep one page of 100 with the error above, and follow pages the
