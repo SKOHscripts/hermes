@@ -286,7 +286,8 @@ Phase 5, named here.
 - **The synthetic tracker beyond the reads of work items**, the rest of PRV-13: the synthetic GitLab of `skeleton.md`
   R18 serves the reads of R1 only, and grows with the slice whose pages the demo shows next ("Backlog steering"); the
   demo seed stays the skeleton's.
-- **The one-off maintenance scripts**, PRV-14: decided at cutover (Phase 6, #28); see the open questions.
+- **The one-off maintenance scripts**, PRV-14: dropped at cutover (Phase 6, #28), question 3 of the owner's answers
+  (§ Decisions).
 - **The reference database's upgrade in place**, PRV-31: the rewrite imports the reference's data at cutover (#28)
   instead of upgrading its database; the migrations of the rewrite's own store are the storage slice's.
 - **Writes this slice does not offer**: creating, renaming and deleting labels, and creating and editing milestones,
@@ -402,7 +403,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 - **Strict bounds on every paginated read** (2026-12-18), as the skeleton decided for work items: the reference stops
   silently after 10 pages of labels and 20 pages of events, and a truncated list would be a wrong answer shown as
   right. Milestones and members are one page of 100, an error above; the reference reads milestones in one page of
-  the tracker's default size (20 on GitLab), see the open questions.
+  the tracker's default size (20 on GitLab), see question 1 of the owner's answers, below.
 - **Only reads are retried** (2026-12-18): the reference retries failed connections for every method. Common Kotlin
   cannot tell a connection that failed before the request was sent from one that failed after (the engines throw
   different exceptions), and a link sent twice is a duplicate; a read is safe to repeat. Rejected: Ktor's default
@@ -436,21 +437,23 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 - **Pitfall: an engine's connect time-out fires before the 20 s one** (CIO has its own): its exception is a time-out
   too, neither retried nor described as "connect", so a silent host never takes 4 attempts.
 
+- **The owner's answers to the questions of this slice** (owner, 2026-12-18: every recommendation taken). The
+  questions were recorded while writing the slice, each keeping the smallest option until answered:
+  1. *Milestones in one page of 100*: the reference reads one page of the tracker's default size, 20 on GitLab, and
+     loses the others without a word. Answer: keep one page of 100 with the error above, and follow pages the day a
+     project has more.
+  2. *Writes are never retried* (R7), where the reference retries a write whose connection failed. Answer: keep; the
+     caller reports the failure, and the user or the next run tries again.
+  3. *The one-off maintenance scripts, PRV-14*. Answer: dropped at cutover (#28), and recorded in the inventory's
+     decisions; the default-priority pass hard-codes an instance's milestones, and the project reassignment fixed a
+     one-time migration.
+  4. *The proxy for acceptance step A4 of `skeleton.md`*: with PRV-11 deferred to the settings slice, A4 on a network
+     that needs a proxy for the application waits for that slice. Answer: wait; reading the standard proxy variables
+     into the application's engine is a few lines if A4 is needed sooner.
+
 ### Open questions
 
-The reference's behaviours that this slice changes or leaves, recorded rather than chosen. Each keeps the smallest
-option until the owner answers; they are left open on purpose while the status says implemented, as `guards.md` did before the owner answered.
-
-1. **Milestones in one page of 100.** The reference reads one page of the tracker's default size, 20 on GitLab, and
-   loses the others without a word. Recommendation: keep one page of 100 with the error above, and follow pages the
-   day a project has more.
-2. **Writes are never retried** (R7), where the reference retries a write whose connection failed. Recommendation:
-   keep; the caller reports the failure, and the user or the next run tries again.
-3. **The one-off maintenance scripts, PRV-14.** Recommendation: drop them at cutover (#28); the default-priority
-   pass hard-codes an instance's milestones, and the project reassignment fixed a one-time migration.
-4. **The proxy for acceptance step A4 of `skeleton.md`.** With PRV-11 deferred to the settings slice, A4 on a network
-   that needs a proxy for the application waits for that slice. Recommendation: wait; reading the standard proxy
-   variables into the application's engine is a few lines if A4 is needed sooner.
+None.
 
 ### Impacts on existing specs (applied)
 
