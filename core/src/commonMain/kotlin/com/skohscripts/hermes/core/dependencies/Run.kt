@@ -136,7 +136,7 @@ class DependencyRun(
             ).joinToString("; ")
             writes += RunWrite(copy.number, RunStep.THEMES, text, WorkItemChange(addLabels = missing, milestoneId = mustHaveId.takeIf { setMilestone }))
             copy.labels += missing
-            if (setMilestone) copy.milestone = mustHave?.milestone
+            if (setMilestone) copy.milestone = mustHave.milestone
         }
     }
 
