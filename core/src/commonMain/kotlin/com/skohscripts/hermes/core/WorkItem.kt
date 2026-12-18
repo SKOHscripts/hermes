@@ -27,6 +27,8 @@ data class WorkItem(
     /** Read, never written (GRD-08); absent on a tracker edition without weights. */
     val weight: Int? = null,
     val commentCount: Int = 0,
+    /** The tracker's ID of the item's project, which its links name (dependencies R17); absent when the tracker gives none. */
+    val projectId: Long? = null,
 )
 
 enum class WorkItemState { OPEN, CLOSED }

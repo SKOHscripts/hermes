@@ -136,6 +136,7 @@ class GitLabStub(
         put("due_date", text(item.dueDate))
         put("weight", item.weight?.let(::JsonPrimitive) ?: JsonNull)
         put("user_notes_count", item.commentCount)
+        put("project_id", item.projectId?.let(::JsonPrimitive) ?: JsonNull)
     }
 
     private fun label(label: Label) = buildJsonObject {

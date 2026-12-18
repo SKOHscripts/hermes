@@ -236,7 +236,7 @@ class GitLabTracker(
         return WorkItem(
             iid, title, state, webUrl, description.orEmpty(), labels, milestone?.title, milestone?.dueDate,
             assignees.mapNotNull { it.username?.takeIf(String::isNotEmpty) }, author?.username, createdAt, updatedAt, closedAt,
-            dueDate, weight, commentCount,
+            dueDate, weight, commentCount, projectId,
         )
     }
 
@@ -263,6 +263,7 @@ class GitLabTracker(
         @SerialName("due_date") val dueDate: String? = null,
         val weight: Int? = null,
         @SerialName("user_notes_count") val commentCount: Int = 0,
+        @SerialName("project_id") val projectId: Long? = null,
     )
 
     @Serializable
@@ -319,6 +320,12 @@ class GitLabTracker(
          * path, compared whole.
          */
         val ATTACHMENTS: List<Regex> = listOf(Regex("/uploads/[0-9a-f]{32}/[^\\s)\"'>\\]]+"))
+
+        /**
+         * GitLab's link to a work item of a description, the number in its first group (dependencies § Business rules):
+         * an issue's or a work item's path.
+         */
+        val WORK_ITEM_LINK: Regex = Regex("/-/(?:issues|work_items)/(\\d+)")
 
         /** None: the connector sends nothing to the query endpoint, so a request there is a write for the lock (R14). */
         val READ_ONLY_PATHS: List<String> = emptyList()

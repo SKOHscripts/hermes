@@ -206,7 +206,8 @@ class ConformanceReplayTest {
 
     /**
      * The section of a dependencies fixture: its heading, sources, lifted word and context markers; the texts it does not
-     * give are invented here, and the link syntax is the reference trackers', held until their connectors declare it.
+     * give are invented here; the work-item link is the GitLab connector's, the request link the reference tracker's,
+     * held until its connector declares it.
      */
     private fun sectionFormat(input: JsonObject): SectionFormat {
         val section = input["section"]!!.jsonObject
@@ -224,7 +225,7 @@ class ConformanceReplayTest {
             table = Markers("<!-- BLOCKERS:START -->", "<!-- BLOCKERS:END -->"),
             syncMarker = "<!-- BLOCKERS:SYNC {ids} -->",
             contextMarkers = input["contextMarkers"]!!.jsonObject.let { Markers(it.text("start")!!, it.text("end")!!) },
-            workItemLink = WORK_ITEM_LINK,
+            workItemLink = GitLabTracker.WORK_ITEM_LINK,
             requestLink = REQUEST_LINK,
             workItemUrl = null,
             requestUrl = null,
@@ -294,9 +295,7 @@ class ConformanceReplayTest {
             Regex("attachment:[^\\s|)\\]\"'>]+"),
             Regex("!\\s*(?:\\{[^}]*\\}|[<>=])?\\s*([^\\s!()]+\\.(?:png|jpe?g|gif|bmp|svg|webp|tiff?))", RegexOption.IGNORE_CASE),
         )
-        // The reference trackers' links, which their connectors will declare with the run (docs/spec/dependencies.md
-        // § Business rules): a work item's issue or work-item path, then a request's issue path.
-        val WORK_ITEM_LINK = Regex("/-/(?:issues|work_items)/(\\d+)")
+        // The request tracker's link, which its connector will declare (docs/spec/dependencies.md § Business rules).
         val REQUEST_LINK = Regex("/issues/(\\d+)")
         // The reference's query endpoint, for the lock's own fixture; the GitLab connector declares none (providers R14).
         val READ_ONLY_PATHS = listOf("/api/graphql")

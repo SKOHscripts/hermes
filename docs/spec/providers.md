@@ -46,9 +46,9 @@ the same tests, so the abstraction does not quietly become GitLab's.
   following the tracker's pages until the last one; two items with the same number keep the one read last, and the list
   is sorted by number, ascending. Each work item has its number, title, state ("open" or "closed") and web address, and
   also its description, labels, milestone title and milestone due date, assignees' usernames, author's username,
-  creation, update and closing dates, due date, weight and number of comments; a field the tracker leaves out is empty
-  (no description, no label, no assignee, no comment) or absent (the others) (PRV-01, reads of work items; GRD-08: the
-  weight is read).
+  creation, update and closing dates, due date, weight, number of comments and the ID of its project (which its links
+  name, `dependencies.md` R17); a field the tracker leaves out is empty (no description, no label, no assignee, no
+  comment) or absent (the others) (PRV-01, reads of work items; GRD-08: the weight is read).
 - **R2.** When a read is paginated, it asks for 100 entries per page and follows only the tracker's next-page header;
   it stops with an error, rather than return a truncated list or loop, when the tracker still names a next page at the
   bound, or names a next page that is not greater than the current one. The bounds are 100 pages of work items
@@ -291,10 +291,11 @@ Phase 5, named here.
   instead of upgrading its database; the migrations of the rewrite's own store are the storage slice's.
 - **Writes this slice does not offer**: creating, renaming and deleting labels, and creating and editing milestones,
   are the slice "Backlog steering" (BKL-06, BKL-07); downloading authenticated attachments, the slice "Release notes
-  and exports"; reading the project's ID and incremental reads of the items updated after a date, the slices that need
-  them ("Dependency engine and native WALL-E", "Backlog steering").
-- **Capabilities detected at run time** (decision 0005): native "blocks" links, with the slice "Dependency engine and
-  native WALL-E", and exclusive scoped labels, with "Backlog steering".
+  and exports"; incremental reads of the items updated after a date, the slice "Backlog steering". The project's ID is
+  read with each work item (R1), for the dependency run.
+- **Capabilities detected at run time** (decision 0005): exclusive scoped labels, with "Backlog steering". Native
+  "blocks" links are not detected: the dependency run's mirror has a profile switch instead (`dependencies.md`
+  § Decisions, question 7).
 - **Setting and releasing the current role per HTTP request**, the scoping part of GRD-18: the slice "Settings,
   secrets, roles, sharing, history"; this slice only reads the current role (R14).
 - **Keeping the last 20 descriptions**, the store's part of GRD-07: the storage slice; this slice hands each one over
@@ -323,7 +324,9 @@ Phase 5, named here.
   or sends it with the token, and maps the answer to R5 and R6; the paginated reads share `pages`, which enforces the
   bounds of R2. A body that does not decode gives the first line of the decoder's message as the detail of R5, and an
   exception of the engine gives its message as the cause and the detail of R6. `ATTACHMENTS`, the upload path, is the connector's declaration for the guard (R12), which the
-  conformance replay of `guards/descriptionGuard.json` uses too.
+  conformance replay of `guards/descriptionGuard.json` uses too; `WORK_ITEM_LINK`, an issue's or a work item's path,
+  its declaration of a work-item link for the dependency run (`dependencies.md` § Business rules), which the replay of
+  `conformance/fixtures/dependencies/` uses too.
 - **`conformance`**, `InMemoryTracker.kt`: `InMemoryTracker(items, milestones, members, descriptionWrites = null)`
   (R16), over a mutable map of work items; for a change it checks the labels capability, re-reads the item, uses
   `guardDescription`, then asks `checkWriteLock` with `PUT /work-items/<number>`, so its guarded path is the GitLab
