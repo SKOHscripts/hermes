@@ -1,0 +1,81 @@
+{
+  "cases": [
+    {
+      "description": "Plain text is wrapped so the markup stays inert.",
+      "expected": "==Needed for the audit==",
+      "features": [
+        "GRD-20"
+      ],
+      "id": "plain",
+      "input": {
+        "text": "Needed for the audit"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Line breaks and runs of spaces become one space.",
+      "expected": "==First line second line==",
+      "features": [
+        "GRD-20"
+      ],
+      "id": "flattened",
+      "input": {
+        "text": "First line\n\nsecond   line "
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The column separator is escaped.",
+      "expected": "==a &#124; b==",
+      "features": [
+        "GRD-20"
+      ],
+      "id": "separator",
+      "input": {
+        "text": "a | b"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Markup characters are kept inside the inert wrapper.",
+      "expected": "==*bold* _it_ #1==",
+      "features": [
+        "GRD-20"
+      ],
+      "id": "markup",
+      "input": {
+        "text": "*bold* _it_ #1"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty value is a dash.",
+      "expected": "-",
+      "features": [
+        "GRD-20"
+      ],
+      "id": "empty",
+      "input": {
+        "text": "  \n "
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No value is a dash.",
+      "expected": "-",
+      "features": [
+        "GRD-20"
+      ],
+      "id": "none",
+      "input": {
+        "text": null
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "guards",
+  "format": 1,
+  "function": "requestCellText",
+  "kind": "function",
+  "reference": "app/redmine_block.py::_cell"
+}

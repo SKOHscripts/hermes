@@ -1,0 +1,110 @@
+{
+  "cases": [
+    {
+      "description": "Emptying a non-empty description is refused.",
+      "expected": [
+        {
+          "kind": "erased"
+        }
+      ],
+      "features": [
+        "GRD-13",
+        "GRD-16"
+      ],
+      "id": "erased",
+      "input": {
+        "new": "",
+        "old": "h2. Goal",
+        "steeringMarkers": {
+          "end": "<!-- STEERING-REQUEST:END -->",
+          "start": "<!-- STEERING-REQUEST:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Attachment links and inline images are kept by file name, whatever their style or alignment.",
+      "expected": [
+        {
+          "kind": "lostAttachments",
+          "names": [
+            "logo.svg",
+            "plan.pdf"
+          ]
+        },
+        {
+          "kind": "lostLines",
+          "lines": [
+            "Goal attachment:plan.pdf",
+            "!{width:50%}diagram.png!",
+            "!>logo.svg(Logo)!"
+          ],
+          "others": 1
+        }
+      ],
+      "features": [
+        "GRD-13",
+        "GRD-16"
+      ],
+      "id": "attachments",
+      "input": {
+        "new": "Goal\n!diagram.png!",
+        "old": "Goal attachment:plan.pdf\n!{width:50%}diagram.png!\n!>logo.svg(Logo)!\n!not an image!",
+        "steeringMarkers": {
+          "end": "<!-- STEERING-REQUEST:END -->",
+          "start": "<!-- STEERING-REQUEST:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The steering section may change or go; the team text may not.",
+      "expected": [
+        {
+          "kind": "lostLines",
+          "lines": [
+            "Team line"
+          ],
+          "others": 0
+        }
+      ],
+      "features": [
+        "GRD-13",
+        "GRD-16"
+      ],
+      "id": "managed-section-free",
+      "input": {
+        "new": "Goal",
+        "old": "Goal\nTeam line\n\n<!-- STEERING-REQUEST:START -->\n|_. Field |_. Value |\n| *Final priority* | *2* |\n<!-- STEERING-REQUEST:END -->\n",
+        "steeringMarkers": {
+          "end": "<!-- STEERING-REQUEST:END -->",
+          "start": "<!-- STEERING-REQUEST:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A team line may move.",
+      "expected": [],
+      "features": [
+        "GRD-13",
+        "GRD-16"
+      ],
+      "id": "moved",
+      "input": {
+        "new": "Team line\nGoal",
+        "old": "Goal\nTeam line",
+        "steeringMarkers": {
+          "end": "<!-- STEERING-REQUEST:END -->",
+          "start": "<!-- STEERING-REQUEST:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "guards",
+  "format": 1,
+  "function": "requestDescriptionGuard",
+  "kind": "function",
+  "reference": "app/redmine_guard.py::check_description_change"
+}

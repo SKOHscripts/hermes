@@ -1,0 +1,69 @@
+{
+  "cases": [
+    {
+      "description": "Lines that only carry a timestamp do not count.",
+      "expected": true,
+      "features": [
+        "GRD-19"
+      ],
+      "id": "timestamps-only",
+      "input": {
+        "a": "<!-- STEERING-REQUEST:START -->\n| *Final priority* | *2* |\n| Modified in the request tracker | 2026-03-17 10:00 |\n\n_Last synchronised: 2026-03-18 09:00_\n<!-- STEERING-REQUEST:END -->",
+        "b": "<!-- STEERING-REQUEST:START -->\n| *Final priority* | *2* |\n| Modified in the request tracker | 2026-03-18 08:00 |\n\n_Last synchronised: 2026-03-18 10:30_\n<!-- STEERING-REQUEST:END -->",
+        "timestampLines": {
+          "modifiedRowLabel": "Modified in the request tracker",
+          "syncLinePrefix": "_Last synchronised:"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Blank lines around the block do not count.",
+      "expected": true,
+      "features": [
+        "GRD-19"
+      ],
+      "id": "blank-edges",
+      "input": {
+        "a": "<!-- STEERING-REQUEST:START -->\n| *Final priority* | *2* |\n| Modified in the request tracker | 2026-03-17 10:00 |\n\n_Last synchronised: 2026-03-18 09:00_\n<!-- STEERING-REQUEST:END -->",
+        "b": "\n<!-- STEERING-REQUEST:START -->\n| *Final priority* | *2* |\n| Modified in the request tracker | 2026-03-17 10:00 |\n\n_Last synchronised: 2026-03-18 09:00_\n<!-- STEERING-REQUEST:END -->\n\n",
+        "timestampLines": {
+          "modifiedRowLabel": "Modified in the request tracker",
+          "syncLinePrefix": "_Last synchronised:"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A changed value counts.",
+      "expected": false,
+      "features": [
+        "GRD-19"
+      ],
+      "id": "content-changed",
+      "input": {
+        "a": "<!-- STEERING-REQUEST:START -->\n| *Final priority* | *2* |\n| Modified in the request tracker | 2026-03-17 10:00 |\n\n_Last synchronised: 2026-03-18 09:00_\n<!-- STEERING-REQUEST:END -->",
+        "b": "<!-- STEERING-REQUEST:START -->\n| *Final priority* | *1* |\n| Modified in the request tracker | 2026-03-17 10:00 |\n\n_Last synchronised: 2026-03-18 09:00_\n<!-- STEERING-REQUEST:END -->",
+        "timestampLines": {
+          "modifiedRowLabel": "Modified in the request tracker",
+          "syncLinePrefix": "_Last synchronised:"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "guards",
+  "excluded": [
+    {
+      "behaviour": "Carriage-return line endings count as plain line endings.",
+      "features": [
+        "GRD-19"
+      ],
+      "reason": "fixture format: strings never hold a carriage return (R3)."
+    }
+  ],
+  "format": 1,
+  "function": "requestBlockSame",
+  "kind": "function",
+  "reference": "app/redmine_block.py::same_content"
+}

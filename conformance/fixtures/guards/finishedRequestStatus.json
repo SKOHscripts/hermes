@@ -1,0 +1,99 @@
+{
+  "cases": [
+    {
+      "description": "A status starting with a finished status is finished.",
+      "expected": true,
+      "features": [
+        "GRD-11"
+      ],
+      "id": "prefix",
+      "input": {
+        "finishedStatuses": [
+          "Resolved",
+          "Rejected",
+          "Closed",
+          "Déclined"
+        ],
+        "status": "Resolved – duplicate"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Case and accents are ignored on both sides.",
+      "expected": true,
+      "features": [
+        "GRD-11"
+      ],
+      "id": "case-and-accents",
+      "input": {
+        "finishedStatuses": [
+          "Resolved",
+          "Rejected",
+          "Closed",
+          "Déclined"
+        ],
+        "status": "DECLINED by owner"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Another status is not finished.",
+      "expected": false,
+      "features": [
+        "GRD-11"
+      ],
+      "id": "other",
+      "input": {
+        "finishedStatuses": [
+          "Resolved",
+          "Rejected",
+          "Closed",
+          "Déclined"
+        ],
+        "status": "In progress"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The finished status must start the status.",
+      "expected": false,
+      "features": [
+        "GRD-11"
+      ],
+      "id": "inner-word",
+      "input": {
+        "finishedStatuses": [
+          "Resolved",
+          "Rejected",
+          "Closed",
+          "Déclined"
+        ],
+        "status": "Not closed yet"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty status is not finished.",
+      "expected": false,
+      "features": [
+        "GRD-11"
+      ],
+      "id": "empty",
+      "input": {
+        "finishedStatuses": [
+          "Resolved",
+          "Rejected",
+          "Closed",
+          "Déclined"
+        ],
+        "status": ""
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "guards",
+  "format": 1,
+  "function": "finishedRequestStatus",
+  "kind": "function",
+  "reference": "app/sync.py::status_is_terminal"
+}

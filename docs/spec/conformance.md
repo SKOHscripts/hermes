@@ -6,7 +6,7 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot, collaborative-priorities and release-notes domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities, release-notes and guards domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -196,6 +196,20 @@ must say which features of the inventory they prove, so that the missing ones ar
     reference's language: the cases carry `## Comments` in its place. Not exported: the author falling back to the
     username, read from the tracker's answers by the client (listed in its file's `excluded`), the PDF rendering and
     the image embedding, which run inside the export of a page (class `scenario`).
+  - `guards`: `descriptionGuard`, `requestDescriptionGuard`, `steeringBlockSame`, `requestBlockSame`,
+    `steeringBlockUpsert`, `requestBlockUpsert`, `requestCellText`, `writeLock`, `finishedRequestStatus`. A refusal
+    becomes a list of problems (`erased`; `lostAttachments` with the file names; `lostLines` with at most three lines
+    cut at 60 characters and the count of the others). Translated values (R2): the markers of the steering block,
+    `<!-- STEERING:START -->` and `<!-- STEERING:END -->`, and of the request tracker's steering section,
+    `<!-- STEERING-REQUEST:START -->` and `<!-- STEERING-REQUEST:END -->` (input `steeringMarkers`); the timestamp
+    lines that change detection ignores, a line starting with `_Last synchronised:` and a table row labelled
+    `Modified in the request tracker` (input `timestampLines`); the blocked-by section as for `dependencies`. The
+    capabilities of `writeLock` are invented names given in the case, the finished statuses of
+    `finishedRequestStatus` a list given in the case. Not exported: carriage-return line endings in change detection
+    (listed in `excluded`, R3), which capabilities each tracker's writes require (set where the reference builds its
+    clients: class `writes`, with the re-read, the local backup and the absence of delete and comment writes), the
+    text of the blocks written (display text in another language), and the isolation of a refused write in a sync or
+    a robot run (class `scenario`).
 
 ### Errors and edge cases
 
