@@ -1,0 +1,127 @@
+{
+  "cases": [
+    {
+      "description": "Blank rows ignored; a prefix without trailing colon gets the exclusive double colon; multi-value deduced from the prefix.",
+      "expected": {
+        "criteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          },
+          {
+            "multiple": false,
+            "name": "Kind",
+            "prefix": "kind::"
+          }
+        ],
+        "error": null
+      },
+      "features": [
+        "TRI-16",
+        "TRI-02"
+      ],
+      "id": "cleaned",
+      "input": {
+        "rows": [
+          {
+            "name": " Priority ",
+            "prefix": " priority "
+          },
+          {
+            "name": "",
+            "prefix": ""
+          },
+          {
+            "name": "Team",
+            "prefix": "team:"
+          },
+          {
+            "name": "Kind",
+            "prefix": "kind::"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A row with only a name or only a prefix is an error and is left out.",
+      "expected": {
+        "criteria": [
+          {
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "error": "missingNameOrPrefix"
+      },
+      "features": [
+        "TRI-16",
+        "TRI-02"
+      ],
+      "id": "name-or-prefix-missing",
+      "input": {
+        "rows": [
+          {
+            "name": "Team",
+            "prefix": "team:"
+          },
+          {
+            "name": "Lonely"
+          },
+          {
+            "prefix": "kind::"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Two criteria cannot share a prefix.",
+      "expected": {
+        "criteria": [
+          {
+            "multiple": false,
+            "name": "Kind",
+            "prefix": "kind::"
+          },
+          {
+            "multiple": false,
+            "name": "Type",
+            "prefix": "kind::"
+          }
+        ],
+        "error": "duplicatePrefix"
+      },
+      "features": [
+        "TRI-16",
+        "TRI-02"
+      ],
+      "id": "duplicate-prefix",
+      "input": {
+        "rows": [
+          {
+            "name": "Kind",
+            "prefix": "kind"
+          },
+          {
+            "name": "Type",
+            "prefix": "kind::"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "categorisation",
+  "format": 1,
+  "function": "normalizeCriteria",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::normalize_triage_criteria"
+}

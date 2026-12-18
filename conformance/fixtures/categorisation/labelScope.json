@@ -1,0 +1,79 @@
+{
+  "cases": [
+    {
+      "description": "Without configured prefix, the scope is everything up to the last double colon.",
+      "expected": "kind::",
+      "features": [
+        "TRI-14"
+      ],
+      "id": "natural-scope",
+      "input": {
+        "label": "kind::bug",
+        "prefixes": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Nested scopes keep all but the last value.",
+      "expected": "area::web::",
+      "features": [
+        "TRI-14"
+      ],
+      "id": "nested-natural-scope",
+      "input": {
+        "label": "area::web::forms",
+        "prefixes": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A label without double colon has no natural scope.",
+      "expected": "",
+      "features": [
+        "TRI-14"
+      ],
+      "id": "no-scope",
+      "input": {
+        "label": "team:alpha",
+        "prefixes": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The longest configured prefix wins.",
+      "expected": "team:alpha:",
+      "features": [
+        "TRI-14"
+      ],
+      "id": "longest-prefix",
+      "input": {
+        "label": "team:alpha:core",
+        "prefixes": [
+          "team:",
+          "team:alpha:"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A prefix that does not start the label is ignored.",
+      "expected": "kind::",
+      "features": [
+        "TRI-14"
+      ],
+      "id": "prefix-not-matching",
+      "input": {
+        "label": "kind::bug",
+        "prefixes": [
+          "team:"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "categorisation",
+  "format": 1,
+  "function": "labelScope",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::label_scope"
+}

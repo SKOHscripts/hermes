@@ -1,0 +1,252 @@
+{
+  "cases": [
+    {
+      "description": "Only open items with a declared blocker are listed, by number.",
+      "expected": [
+        {
+          "active": true,
+          "item": 3,
+          "liftedBlockers": [],
+          "liftedRequests": [],
+          "openBlockers": [
+            1
+          ],
+          "requestBlockers": [],
+          "themes": [
+            "beta"
+          ]
+        }
+      ],
+      "features": [
+        "DEP-16"
+      ],
+      "id": "open-with-blockers-only",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "beta"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 2,
+            "liftedRequests": [],
+            "open": false,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 4,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "alpha"
+            ],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Lifted work items and requests are listed; only open work items make it active.",
+      "expected": [
+        {
+          "active": false,
+          "item": 1,
+          "liftedBlockers": [
+            2,
+            3
+          ],
+          "liftedRequests": [
+            102
+          ],
+          "openBlockers": [],
+          "requestBlockers": [
+            101
+          ],
+          "themes": []
+        },
+        {
+          "active": false,
+          "item": 5,
+          "liftedBlockers": [],
+          "liftedRequests": [],
+          "openBlockers": [],
+          "requestBlockers": [
+            103
+          ],
+          "themes": []
+        }
+      ],
+      "features": [
+        "DEP-16"
+      ],
+      "id": "lifted-and-requests",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "blockedBy": [
+              2,
+              3
+            ],
+            "id": 1,
+            "liftedRequests": [
+              102
+            ],
+            "open": true,
+            "release": null,
+            "requestBlockers": [
+              101,
+              102
+            ],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "liftedRequests": [],
+            "open": false,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": "delivered"
+          },
+          {
+            "blockedBy": [],
+            "id": 5,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [
+              103
+            ],
+            "themes": [],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocker that was not read counts as open.",
+      "expected": [
+        {
+          "active": true,
+          "item": 1,
+          "liftedBlockers": [],
+          "liftedRequests": [],
+          "openBlockers": [
+            8
+          ],
+          "requestBlockers": [],
+          "themes": [
+            "alpha:core"
+          ]
+        }
+      ],
+      "features": [
+        "DEP-16"
+      ],
+      "id": "unread-blocker",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "blockedBy": [
+              8
+            ],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "alpha:core"
+            ],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "blockedItems",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::blocked_issues_view"
+}

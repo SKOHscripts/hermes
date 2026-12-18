@@ -1,0 +1,451 @@
+{
+  "cases": [
+    {
+      "description": "Every item closed, a due date and no slip: GO.",
+      "expected": {
+        "checks": [
+          {
+            "check": "allClosed",
+            "count": null,
+            "ok": true
+          },
+          {
+            "check": "mustHaveClosed",
+            "items": [],
+            "ok": true
+          },
+          {
+            "check": "noBlockedItem",
+            "items": [],
+            "ok": true
+          },
+          {
+            "check": "remainingNearFinal",
+            "count": null,
+            "ok": true
+          },
+          {
+            "check": "dueDateSet",
+            "dueDate": "2026-04-30",
+            "ok": true
+          },
+          {
+            "check": "noProjectedSlip",
+            "ok": true,
+            "slipDays": null
+          }
+        ],
+        "go": true
+      },
+      "features": [
+        "FCS-23"
+      ],
+      "id": "go",
+      "input": {
+        "dueDate": "2026-04-30",
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "otherItems": [],
+        "releaseItems": [
+          {
+            "blockedBy": [],
+            "id": 1,
+            "mustHave": false,
+            "open": false,
+            "requestBlockers": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "mustHave": true,
+            "open": false,
+            "requestBlockers": [],
+            "workflowState": null
+          }
+        ],
+        "slipDays": null,
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Open items all near-final: only the first check fails.",
+      "expected": {
+        "checks": [
+          {
+            "check": "allClosed",
+            "count": 1,
+            "ok": false
+          },
+          {
+            "check": "mustHaveClosed",
+            "items": [],
+            "ok": true
+          },
+          {
+            "check": "noBlockedItem",
+            "items": [],
+            "ok": true
+          },
+          {
+            "check": "remainingNearFinal",
+            "count": null,
+            "ok": true
+          },
+          {
+            "check": "dueDateSet",
+            "dueDate": "2026-04-30",
+            "ok": true
+          },
+          {
+            "check": "noProjectedSlip",
+            "ok": true,
+            "slipDays": null
+          }
+        ],
+        "go": false
+      },
+      "features": [
+        "FCS-23"
+      ],
+      "id": "near-final-remaining",
+      "input": {
+        "dueDate": "2026-04-30",
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "otherItems": [],
+        "releaseItems": [
+          {
+            "blockedBy": [],
+            "id": 1,
+            "mustHave": false,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "integration"
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "mustHave": false,
+            "open": false,
+            "requestBlockers": [],
+            "workflowState": null
+          }
+        ],
+        "slipDays": 0,
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Must-have, blocked and upstream items are listed or counted; no due date; a slip.",
+      "expected": {
+        "checks": [
+          {
+            "check": "allClosed",
+            "count": 9,
+            "ok": false
+          },
+          {
+            "check": "mustHaveClosed",
+            "items": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "ok": false
+          },
+          {
+            "check": "noBlockedItem",
+            "items": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "ok": false
+          },
+          {
+            "check": "remainingNearFinal",
+            "count": 9,
+            "ok": false
+          },
+          {
+            "check": "dueDateSet",
+            "dueDate": null,
+            "ok": false
+          },
+          {
+            "check": "noProjectedSlip",
+            "ok": false,
+            "slipDays": 6
+          }
+        ],
+        "go": false
+      },
+      "features": [
+        "FCS-23"
+      ],
+      "id": "everything-fails",
+      "input": {
+        "dueDate": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "otherItems": [
+          {
+            "blockedBy": [],
+            "id": 20,
+            "mustHave": false,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": null
+          }
+        ],
+        "releaseItems": [
+          {
+            "blockedBy": [
+              20
+            ],
+            "id": 1,
+            "mustHave": true,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "ready"
+          },
+          {
+            "blockedBy": [
+              20
+            ],
+            "id": 2,
+            "mustHave": true,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "ready"
+          },
+          {
+            "blockedBy": [
+              20
+            ],
+            "id": 3,
+            "mustHave": true,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "ready"
+          },
+          {
+            "blockedBy": [
+              20
+            ],
+            "id": 4,
+            "mustHave": true,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "ready"
+          },
+          {
+            "blockedBy": [
+              20
+            ],
+            "id": 5,
+            "mustHave": true,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "ready"
+          },
+          {
+            "blockedBy": [
+              20
+            ],
+            "id": 6,
+            "mustHave": true,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "ready"
+          },
+          {
+            "blockedBy": [
+              20
+            ],
+            "id": 7,
+            "mustHave": true,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "ready"
+          },
+          {
+            "blockedBy": [
+              20
+            ],
+            "id": 8,
+            "mustHave": true,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "ready"
+          },
+          {
+            "blockedBy": [],
+            "id": 9,
+            "mustHave": false,
+            "open": true,
+            "requestBlockers": [
+              101
+            ],
+            "workflowState": null
+          }
+        ],
+        "slipDays": 6,
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A closed blocker never blocks; an open one does, even near-final; any listed request does.",
+      "expected": {
+        "checks": [
+          {
+            "check": "allClosed",
+            "count": 3,
+            "ok": false
+          },
+          {
+            "check": "mustHaveClosed",
+            "items": [],
+            "ok": true
+          },
+          {
+            "check": "noBlockedItem",
+            "items": [
+              2
+            ],
+            "ok": false
+          },
+          {
+            "check": "remainingNearFinal",
+            "count": null,
+            "ok": true
+          },
+          {
+            "check": "dueDateSet",
+            "dueDate": "2026-04-30",
+            "ok": true
+          },
+          {
+            "check": "noProjectedSlip",
+            "ok": true,
+            "slipDays": null
+          }
+        ],
+        "go": false
+      },
+      "features": [
+        "FCS-23"
+      ],
+      "id": "blockers",
+      "input": {
+        "dueDate": "2026-04-30",
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "otherItems": [
+          {
+            "blockedBy": [],
+            "id": 20,
+            "mustHave": false,
+            "open": false,
+            "requestBlockers": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 21,
+            "mustHave": false,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "delivered"
+          }
+        ],
+        "releaseItems": [
+          {
+            "blockedBy": [
+              20
+            ],
+            "id": 1,
+            "mustHave": false,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "integration"
+          },
+          {
+            "blockedBy": [
+              21
+            ],
+            "id": 2,
+            "mustHave": false,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "integration"
+          },
+          {
+            "blockedBy": [
+              22
+            ],
+            "id": 3,
+            "mustHave": false,
+            "open": true,
+            "requestBlockers": [],
+            "workflowState": "delivered"
+          }
+        ],
+        "slipDays": -3,
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "goNoGo",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::release_go_no_go"
+}

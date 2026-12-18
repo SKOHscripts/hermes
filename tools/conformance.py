@@ -21,7 +21,8 @@ INVENTORY = "docs/inventory"
 # The subset of JSON Schema the validator enforces (R5): any other keyword fails the check.
 KEYWORDS = {"$schema", "$id", "$defs", "$ref", "title", "description", "type", "properties", "required",
             "additionalProperties", "items", "minItems", "enum", "const", "pattern", "minimum", "oneOf"}
-CLASSES = ("computes", "writes", "none")
+CLASSES = ("computes", "writes", "scenario", "none")
+END_TO_END = ("writes", "scenario")  # proven by a journal case, not by a function case
 EXAMPLE_HOSTS = ("example.org", "example.com", "example.net")  # RFC 2606 names reserved for documentation
 ROW_RE = re.compile(r"^\| ([A-Z]{3}-\d{2}) \|", re.MULTILINE)
 URL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://([^/\s:?#\"]+)", re.IGNORECASE)
@@ -251,7 +252,8 @@ def features_errors(root: pathlib.Path, known: set[str]) -> list[str]:
 
 
 def coverage(root: pathlib.Path = ROOT) -> list[str]:
-    """Report lines: per classified domain, its features that compute or write and those without a case."""
+    """Report lines: per classified domain, its features that compute or write, those without a case and those left
+    for end-to-end scenarios."""
     classes = read_features(root)
     cited: set[str] = set()
     if (root / FIXTURES).is_dir():
@@ -268,11 +270,14 @@ def coverage(root: pathlib.Path = ROOT) -> list[str]:
         if not any(fid in classes for fid in ids):
             unclassified_domains += 1
             continue
-        needed = [fid for fid in ids if classes.get(fid) in ("computes", "writes")]
+        needed = [fid for fid in ids if classes.get(fid, "none") != "none"]
         missing = [fid for fid in needed if fid not in cited]
+        gaps = [fid for fid in missing if classes[fid] not in END_TO_END]
+        later = [fid for fid in missing if classes[fid] in END_TO_END]
         prefix = ids[0][:3]
         lines.append(f"  {domain} ({prefix}): {len(needed) - len(missing)} of {len(needed)} covered"
-                     + (f"; without a case: {', '.join(missing)}" if missing else ""))
+                     + (f"; without a case: {', '.join(gaps)}" if gaps else "")
+                     + (f"; left for end-to-end scenarios: {', '.join(later)}" if later else ""))
     lines.append(f"  not classified yet: {unclassified_domains} domains, {unclassified} features ({FEATURES})")
     return lines
 

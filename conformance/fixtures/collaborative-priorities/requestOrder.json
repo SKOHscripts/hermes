@@ -1,0 +1,125 @@
+{
+  "cases": [
+    {
+      "description": "By batch (none first), final priority ascending, unrated last, then ID; a sub-request follows its parent; one whose parent is absent goes last.",
+      "expected": [
+        109,
+        104,
+        103,
+        101,
+        106,
+        102,
+        107,
+        105,
+        108
+      ],
+      "features": [
+        "PRI-15"
+      ],
+      "id": "batch-priority-parent",
+      "input": {
+        "requests": [
+          {
+            "batch": "Batch B",
+            "request": 105,
+            "reviews": {
+              "amy": {
+                "priority": 0
+              }
+            }
+          },
+          {
+            "batch": "Batch A",
+            "request": 101,
+            "reviews": {
+              "amy": {
+                "priority": 2
+              }
+            }
+          },
+          {
+            "batch": "Batch A",
+            "request": 102,
+            "reviews": {}
+          },
+          {
+            "batch": "Batch A",
+            "request": 103,
+            "reviews": {
+              "amy": {
+                "priority": 1
+              },
+              "bo": {
+                "priority": 3
+              }
+            }
+          },
+          {
+            "arbitration": 0,
+            "batch": "Batch A",
+            "request": 104,
+            "reviews": {}
+          },
+          {
+            "batch": "Batch A",
+            "request": 106,
+            "reviews": {
+              "amy": {
+                "priority": 2
+              }
+            }
+          },
+          {
+            "batch": "Batch A",
+            "parent": 102,
+            "request": 107,
+            "reviews": {
+              "amy": {
+                "priority": 0
+              }
+            }
+          },
+          {
+            "batch": "Batch A",
+            "parent": 199,
+            "request": 108,
+            "reviews": {
+              "amy": {
+                "priority": 0
+              }
+            }
+          },
+          {
+            "batch": null,
+            "request": 109,
+            "reviews": {
+              "amy": {
+                "priority": 4
+              }
+            }
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "collaborative-priorities",
+  "format": 1,
+  "function": "requestOrder",
+  "kind": "function",
+  "reference": "app/queries.py::filter_tickets"
+}

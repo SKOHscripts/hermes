@@ -1,0 +1,226 @@
+{
+  "cases": [
+    {
+      "description": "A hierarchy with children is used as is.",
+      "expected": {
+        "children": [
+          {
+            "comments": [],
+            "description": "e",
+            "id": 13,
+            "state": "opened",
+            "title": "Export"
+          }
+        ],
+        "comments": [],
+        "description": "d",
+        "id": 12,
+        "title": "Spring"
+      },
+      "features": [
+        "REL-01"
+      ],
+      "id": "hierarchy",
+      "input": {
+        "parent": 12,
+        "tracker": {
+          "hierarchy": {
+            "12": {
+              "children": [
+                {
+                  "description": "e",
+                  "id": 13,
+                  "title": "Export"
+                }
+              ],
+              "comments": [],
+              "description": "d",
+              "id": 12,
+              "title": "Spring"
+            }
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A hierarchy without child keeps its title and description; children are the related items, read one by one without comments; an unreadable one is skipped.",
+      "expected": {
+        "children": [
+          {
+            "comments": [],
+            "description": "f",
+            "id": 20,
+            "state": "closed",
+            "title": "Fix login"
+          },
+          {
+            "comments": [],
+            "description": "g",
+            "id": 22,
+            "state": "opened",
+            "title": "Docs"
+          }
+        ],
+        "comments": [],
+        "description": "d",
+        "id": 12,
+        "title": "Spring"
+      },
+      "features": [
+        "REL-11"
+      ],
+      "id": "no-children",
+      "input": {
+        "parent": 12,
+        "tracker": {
+          "hierarchy": {
+            "12": {
+              "children": [],
+              "comments": [
+                {
+                  "author": "ana",
+                  "body": "c",
+                  "createdAt": "2026-03-02T10:15:00Z"
+                }
+              ],
+              "description": "d",
+              "id": 12,
+              "title": "Spring"
+            }
+          },
+          "items": {
+            "20": {
+              "description": "f",
+              "state": "closed",
+              "title": "Fix login"
+            },
+            "22": {
+              "description": "g",
+              "title": "Docs"
+            }
+          },
+          "links": {
+            "12": [
+              20,
+              21,
+              22
+            ]
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "When the hierarchy fails, the parent is read through the item API.",
+      "expected": {
+        "children": [
+          {
+            "comments": [],
+            "description": "f",
+            "id": 20,
+            "state": "opened",
+            "title": "Fix login"
+          }
+        ],
+        "comments": [],
+        "description": "d",
+        "id": 12,
+        "title": "Spring"
+      },
+      "features": [
+        "REL-11"
+      ],
+      "id": "hierarchy-unavailable",
+      "input": {
+        "parent": 12,
+        "tracker": {
+          "hierarchy": {
+            "12": "error"
+          },
+          "items": {
+            "12": {
+              "description": "d",
+              "title": "Spring"
+            },
+            "20": {
+              "description": "f",
+              "title": "Fix login"
+            }
+          },
+          "links": {
+            "12": [
+              20
+            ]
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A hierarchy without title also reads the parent through the item API.",
+      "expected": {
+        "children": [],
+        "comments": [],
+        "description": "new",
+        "id": 12,
+        "title": "Spring"
+      },
+      "features": [
+        "REL-11"
+      ],
+      "id": "untitled-hierarchy",
+      "input": {
+        "parent": 12,
+        "tracker": {
+          "hierarchy": {
+            "12": {
+              "children": [],
+              "description": "old",
+              "id": 12,
+              "title": ""
+            }
+          },
+          "items": {
+            "12": {
+              "description": "new",
+              "title": "Spring"
+            }
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Nothing readable and a failing relation lookup: an empty parent.",
+      "expected": {
+        "children": [],
+        "comments": [],
+        "description": "",
+        "id": 12,
+        "title": ""
+      },
+      "features": [
+        "REL-11"
+      ],
+      "id": "nothing-readable",
+      "input": {
+        "parent": 12,
+        "tracker": {
+          "hierarchy": {
+            "12": "error"
+          },
+          "links": {
+            "12": "error"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "release-notes",
+  "format": 1,
+  "function": "fallbackSource",
+  "kind": "function",
+  "reference": "app/release_notes.py::fetch_parent"
+}

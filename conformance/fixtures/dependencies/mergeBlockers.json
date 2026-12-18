@@ -1,0 +1,179 @@
+{
+  "cases": [
+    {
+      "description": "Without a previous sync both sides are kept: the description order, then new native links.",
+      "expected": [
+        3,
+        2,
+        4,
+        5
+      ],
+      "features": [
+        "DEP-05"
+      ],
+      "id": "first-sync-union",
+      "input": {
+        "description": [
+          3,
+          2
+        ],
+        "native": [
+          5,
+          2,
+          4
+        ],
+        "synced": null
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A native link stays even when the description never listed it.",
+      "expected": [
+        2,
+        6
+      ],
+      "features": [
+        "DEP-05"
+      ],
+      "id": "native-kept",
+      "input": {
+        "description": [
+          2
+        ],
+        "native": [
+          2,
+          6
+        ],
+        "synced": [
+          2
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A reference added to the description since the last sync is imported.",
+      "expected": [
+        2,
+        7
+      ],
+      "features": [
+        "DEP-05"
+      ],
+      "id": "added-in-description",
+      "input": {
+        "description": [
+          2,
+          7
+        ],
+        "native": [
+          2
+        ],
+        "synced": [
+          2
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A reference removed from the description alone comes back.",
+      "expected": [
+        2,
+        3
+      ],
+      "features": [
+        "DEP-05"
+      ],
+      "id": "removed-from-description-only",
+      "input": {
+        "description": [],
+        "native": [
+          2,
+          3
+        ],
+        "synced": [
+          2,
+          3
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A native link removed since the last sync disappears from the description.",
+      "expected": [
+        2
+      ],
+      "features": [
+        "DEP-05"
+      ],
+      "id": "native-removed",
+      "input": {
+        "description": [
+          2,
+          3
+        ],
+        "native": [
+          2
+        ],
+        "synced": [
+          2,
+          3
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Duplicates are dropped; a non-positive number, which the description parser never yields, is moved after the others.",
+      "expected": [
+        4,
+        2,
+        -1,
+        0
+      ],
+      "features": [
+        "DEP-05"
+      ],
+      "id": "duplicates-and-invalid",
+      "input": {
+        "description": [
+          4,
+          4,
+          0,
+          -1,
+          2
+        ],
+        "native": [
+          2
+        ],
+        "synced": [
+          2
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A recorded empty sync: every reference of the description is new.",
+      "expected": [
+        8,
+        9
+      ],
+      "features": [
+        "DEP-05"
+      ],
+      "id": "empty-sync",
+      "input": {
+        "description": [
+          8,
+          9
+        ],
+        "native": [],
+        "synced": []
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "mergeBlockers",
+  "kind": "function",
+  "reference": "app/dependencies.py::merge_blockers"
+}

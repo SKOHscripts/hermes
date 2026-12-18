@@ -1,0 +1,167 @@
+{
+  "cases": [
+    {
+      "description": "Empty rows are ignored, an empty weight is 1.0, values are trimmed.",
+      "expected": {
+        "error": null,
+        "stakeholders": [
+          {
+            "id": "amy",
+            "name": "Amy Lind",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "name": "Bo Chen",
+            "weight": 1.0
+          }
+        ]
+      },
+      "features": [
+        "PRI-12"
+      ],
+      "id": "valid",
+      "input": {
+        "rows": [
+          {
+            "id": " amy ",
+            "name": "Amy Lind",
+            "weight": "2"
+          },
+          {
+            "id": "",
+            "name": " ",
+            "weight": "3"
+          },
+          {
+            "id": "bo",
+            "name": "Bo Chen",
+            "weight": ""
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A row with an ID and no name is an error and is left out.",
+      "expected": {
+        "error": "missingIdOrName",
+        "stakeholders": [
+          {
+            "id": "amy",
+            "name": "Amy Lind",
+            "weight": 1.0
+          }
+        ]
+      },
+      "features": [
+        "PRI-12"
+      ],
+      "id": "missing-name",
+      "input": {
+        "rows": [
+          {
+            "id": "amy",
+            "name": "Amy Lind",
+            "weight": "1"
+          },
+          {
+            "id": "bo",
+            "name": "",
+            "weight": "1"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A weight that is not a number is an error.",
+      "expected": {
+        "error": "invalidWeight",
+        "stakeholders": []
+      },
+      "features": [
+        "PRI-12"
+      ],
+      "id": "bad-weight",
+      "input": {
+        "rows": [
+          {
+            "id": "amy",
+            "name": "Amy Lind",
+            "weight": "heavy"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Two stakeholders cannot share an ID.",
+      "expected": {
+        "error": "duplicateId",
+        "stakeholders": [
+          {
+            "id": "amy",
+            "name": "Amy Lind",
+            "weight": 1.0
+          },
+          {
+            "id": "amy",
+            "name": "Amy Two",
+            "weight": 1.0
+          }
+        ]
+      },
+      "features": [
+        "PRI-12"
+      ],
+      "id": "duplicate",
+      "input": {
+        "rows": [
+          {
+            "id": "amy",
+            "name": "Amy Lind",
+            "weight": "1"
+          },
+          {
+            "id": "amy",
+            "name": "Amy Two",
+            "weight": "1"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Several errors: only the last one found is reported.",
+      "expected": {
+        "error": "missingIdOrName",
+        "stakeholders": []
+      },
+      "features": [
+        "PRI-12"
+      ],
+      "id": "last-error-wins",
+      "input": {
+        "rows": [
+          {
+            "id": "amy",
+            "name": "Amy Lind",
+            "weight": "heavy"
+          },
+          {
+            "id": "bo",
+            "name": "",
+            "weight": "1"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "collaborative-priorities",
+  "format": 1,
+  "function": "stakeholderForm",
+  "kind": "function",
+  "reference": "app/routes_settings.py::_participants_from_form"
+}

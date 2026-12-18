@@ -1,0 +1,137 @@
+{
+  "cases": [
+    {
+      "description": "Without the variable, the robot writes.",
+      "expected": {
+        "error": null,
+        "origin": "variableAbsent",
+        "simulate": false
+      },
+      "features": [
+        "BOT-06"
+      ],
+      "id": "absent",
+      "input": {
+        "dryRunFlag": false,
+        "variable": null
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty value means write.",
+      "expected": {
+        "error": null,
+        "origin": "variable",
+        "simulate": false
+      },
+      "features": [
+        "BOT-06"
+      ],
+      "id": "empty",
+      "input": {
+        "dryRunFlag": false,
+        "variable": ""
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A true value means simulate, case and spaces ignored.",
+      "expected": {
+        "error": null,
+        "origin": "variable",
+        "simulate": true
+      },
+      "features": [
+        "BOT-06"
+      ],
+      "id": "true-values",
+      "input": {
+        "dryRunFlag": false,
+        "variable": " Yes "
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "1 means simulate.",
+      "expected": {
+        "error": null,
+        "origin": "variable",
+        "simulate": true
+      },
+      "features": [
+        "BOT-06"
+      ],
+      "id": "one",
+      "input": {
+        "dryRunFlag": false,
+        "variable": "1"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A false value means write.",
+      "expected": {
+        "error": null,
+        "origin": "variable",
+        "simulate": false
+      },
+      "features": [
+        "BOT-06"
+      ],
+      "id": "false-value",
+      "input": {
+        "dryRunFlag": false,
+        "variable": "off"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The dry-run flag forces simulation over a false value.",
+      "expected": {
+        "error": null,
+        "origin": "flag",
+        "simulate": true
+      },
+      "features": [
+        "BOT-06"
+      ],
+      "id": "flag-forces",
+      "input": {
+        "dryRunFlag": true,
+        "variable": "0"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Any other value stops the robot, even with the flag.",
+      "expected": {
+        "error": "unknownValue",
+        "origin": null,
+        "simulate": null
+      },
+      "features": [
+        "BOT-06"
+      ],
+      "id": "unknown-value",
+      "input": {
+        "dryRunFlag": true,
+        "variable": "maybe"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "ci-robot",
+  "excluded": [
+    {
+      "behaviour": "True and false words of the reference's language.",
+      "features": [
+        "BOT-06"
+      ],
+      "reason": "language of the reference: the rewrite takes its words from its spec."
+    }
+  ],
+  "format": 1,
+  "function": "dryRunMode",
+  "kind": "function",
+  "reference": "app/triage_script.py::mode_simulation"
+}

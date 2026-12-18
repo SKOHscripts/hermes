@@ -1,0 +1,583 @@
+{
+  "cases": [
+    {
+      "description": "Without a dependency between open items there is nothing to order.",
+      "expected": {
+        "blockedCount": {},
+        "blockingCount": {},
+        "cycles": [],
+        "edges": [],
+        "hasDependencies": false,
+        "order": []
+      },
+      "features": [
+        "DEP-15"
+      ],
+      "id": "no-dependency",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "blockedBy": [],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "alpha"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              3
+            ],
+            "id": 2,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "beta"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "liftedRequests": [],
+            "open": false,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "gamma"
+            ],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A theme whose items block another theme's items comes first.",
+      "expected": {
+        "blockedCount": {
+          "alpha": 1,
+          "gamma": 1
+        },
+        "blockingCount": {
+          "alpha": 1,
+          "beta": 1
+        },
+        "cycles": [],
+        "edges": [
+          {
+            "blocked": "gamma",
+            "blocker": "alpha"
+          },
+          {
+            "blocked": "alpha",
+            "blocker": "beta"
+          }
+        ],
+        "hasDependencies": true,
+        "order": [
+          "beta",
+          "alpha",
+          "gamma"
+        ]
+      },
+      "features": [
+        "DEP-15"
+      ],
+      "id": "blockers-first",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "alpha"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "beta"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "gamma"
+            ],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Among ready themes, the one blocking more themes comes first, then by name.",
+      "expected": {
+        "blockedCount": {
+          "alpha": 1,
+          "beta": 1,
+          "gamma": 1
+        },
+        "blockingCount": {
+          "delta": 2,
+          "epsilon": 1
+        },
+        "cycles": [],
+        "edges": [
+          {
+            "blocked": "alpha",
+            "blocker": "delta"
+          },
+          {
+            "blocked": "beta",
+            "blocker": "delta"
+          },
+          {
+            "blocked": "gamma",
+            "blocker": "epsilon"
+          }
+        ],
+        "hasDependencies": true,
+        "order": [
+          "delta",
+          "epsilon",
+          "alpha",
+          "beta",
+          "gamma"
+        ]
+      },
+      "features": [
+        "DEP-15"
+      ],
+      "id": "larger-blockers-first",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "blockedBy": [
+              4
+            ],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "alpha"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              4
+            ],
+            "id": 2,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "beta"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              5
+            ],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "gamma"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 4,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "delta"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 5,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "epsilon"
+            ],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Lifted blockers and dependencies inside one theme add no edge.",
+      "expected": {
+        "blockedCount": {
+          "alpha": 1
+        },
+        "blockingCount": {
+          "alpha": 1
+        },
+        "cycles": [],
+        "edges": [],
+        "hasDependencies": false,
+        "order": []
+      },
+      "features": [
+        "DEP-15"
+      ],
+      "id": "lifted-and-same-theme",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "blockedBy": [
+              2,
+              3
+            ],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "alpha"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "beta"
+            ],
+            "workflowState": "integration"
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "alpha"
+            ],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Themes of a cycle, and every theme downstream of it, are reported apart and not ordered.",
+      "expected": {
+        "blockedCount": {
+          "alpha": 1,
+          "beta": 1,
+          "delta": 1,
+          "gamma": 1
+        },
+        "blockingCount": {
+          "alpha": 2,
+          "beta": 1,
+          "gamma": 1
+        },
+        "cycles": [
+          "alpha",
+          "beta",
+          "delta",
+          "gamma"
+        ],
+        "edges": [
+          {
+            "blocked": "beta",
+            "blocker": "alpha"
+          },
+          {
+            "blocked": "gamma",
+            "blocker": "alpha"
+          },
+          {
+            "blocked": "alpha",
+            "blocker": "beta"
+          },
+          {
+            "blocked": "delta",
+            "blocker": "gamma"
+          }
+        ],
+        "hasDependencies": true,
+        "order": []
+      },
+      "features": [
+        "DEP-15"
+      ],
+      "id": "cycle",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "alpha"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 2,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "beta"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "gamma"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              3
+            ],
+            "id": 4,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "delta"
+            ],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Every theme of both items counts; an unread blocker blocks but has no theme.",
+      "expected": {
+        "blockedCount": {
+          "alpha": 1,
+          "alpha:core": 1
+        },
+        "blockingCount": {
+          "alpha": 1,
+          "alpha:core": 1,
+          "beta": 1
+        },
+        "cycles": [],
+        "edges": [
+          {
+            "blocked": "alpha",
+            "blocker": "beta"
+          },
+          {
+            "blocked": "alpha:core",
+            "blocker": "beta"
+          }
+        ],
+        "hasDependencies": true,
+        "order": [
+          "beta",
+          "alpha",
+          "alpha:core"
+        ]
+      },
+      "features": [
+        "DEP-15"
+      ],
+      "id": "several-themes-and-unread",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "blockedBy": [
+              2,
+              9
+            ],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "alpha",
+              "alpha:core"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [
+              "beta"
+            ],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "themeDependencyOrder",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::subject_dependency_order",
+  "unordered": [
+    "cycles"
+  ]
+}

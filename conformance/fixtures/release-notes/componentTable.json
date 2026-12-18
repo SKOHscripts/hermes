@@ -1,0 +1,119 @@
+{
+  "cases": [
+    {
+      "description": "One component per position across the field lists; values trimmed; missing values empty.",
+      "expected": [
+        {
+          "date": "2026-03-18",
+          "format": "",
+          "releaseNoteUrl": "",
+          "software": "Billing",
+          "type": "",
+          "url": "[site](https://tracker.example.org/billing)",
+          "version": "2.1.0"
+        },
+        {
+          "date": "",
+          "format": "",
+          "releaseNoteUrl": "https://tracker.example.org/search/notes",
+          "software": "Search",
+          "type": "",
+          "url": "",
+          "version": "1.4.0"
+        }
+      ],
+      "features": [
+        "REL-14"
+      ],
+      "id": "columns",
+      "input": {
+        "fields": {
+          "date": [
+            "2026-03-18"
+          ],
+          "releaseNoteUrl": [
+            "",
+            "https://tracker.example.org/search/notes"
+          ],
+          "software": [
+            " Billing ",
+            "Search"
+          ],
+          "url": [
+            "[site](https://tracker.example.org/billing)"
+          ],
+          "version": [
+            "2.1.0",
+            "1.4.0",
+            ""
+          ]
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A component whose fields are all empty is dropped; unknown fields are ignored.",
+      "expected": [
+        {
+          "date": "",
+          "format": "",
+          "releaseNoteUrl": "",
+          "software": "Billing",
+          "type": "",
+          "url": "",
+          "version": "2.1.0"
+        },
+        {
+          "date": "",
+          "format": "",
+          "releaseNoteUrl": "",
+          "software": "Search",
+          "type": "",
+          "url": "",
+          "version": "1.4.0"
+        }
+      ],
+      "features": [
+        "REL-14"
+      ],
+      "id": "empty-column-dropped",
+      "input": {
+        "fields": {
+          "owner": [
+            "ana",
+            "ben",
+            "cy"
+          ],
+          "software": [
+            "Billing",
+            " ",
+            "Search"
+          ],
+          "version": [
+            "2.1.0",
+            "",
+            "1.4.0"
+          ]
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No field gives no component.",
+      "expected": [],
+      "features": [
+        "REL-14"
+      ],
+      "id": "nothing",
+      "input": {
+        "fields": {}
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "release-notes",
+  "format": 1,
+  "function": "componentTable",
+  "kind": "function",
+  "reference": "app/release_notes.py::build_components"
+}

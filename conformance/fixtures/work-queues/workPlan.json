@@ -1,0 +1,620 @@
+{
+  "cases": [
+    {
+      "description": "Per dated release: weeks left, cumulative needed rate of items not done, overdue or above cadence.",
+      "expected": {
+        "releases": [
+          {
+            "count": 1,
+            "dueDate": "2026-03-10",
+            "groups": [
+              {
+                "items": [
+                  1
+                ],
+                "themes": []
+              }
+            ],
+            "neededRate": null,
+            "overCapacity": true,
+            "overdue": true,
+            "release": "v1.1.0",
+            "remaining": 1,
+            "weeksLeft": -1.1
+          },
+          {
+            "count": 2,
+            "dueDate": "2026-04-15",
+            "groups": [
+              {
+                "items": [
+                  2,
+                  3
+                ],
+                "themes": []
+              }
+            ],
+            "neededRate": 0.5,
+            "overCapacity": false,
+            "overdue": false,
+            "release": "v1.2.0",
+            "remaining": 1,
+            "weeksLeft": 4.0
+          },
+          {
+            "count": 2,
+            "dueDate": "2026-06-17",
+            "groups": [
+              {
+                "items": [
+                  4,
+                  5
+                ],
+                "themes": []
+              }
+            ],
+            "neededRate": 0.3,
+            "overCapacity": false,
+            "overdue": false,
+            "release": "v1.3.0",
+            "remaining": 2,
+            "weeksLeft": 13.0
+          },
+          {
+            "count": 1,
+            "dueDate": null,
+            "groups": [
+              {
+                "items": [
+                  6
+                ],
+                "themes": []
+              }
+            ],
+            "neededRate": null,
+            "overCapacity": false,
+            "overdue": false,
+            "release": null,
+            "remaining": 1,
+            "weeksLeft": null
+          }
+        ],
+        "throughput": 1.5,
+        "total": 6
+      },
+      "features": [
+        "QUE-27"
+      ],
+      "id": "capacity",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "throughputWeeks": 4,
+        "workItems": [
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 1,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": "v1.1.0",
+            "releaseDue": "2026-03-10",
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 2,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": "v1.2.0",
+            "releaseDue": "2026-04-15",
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "review"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 3,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": "v1.2.0",
+            "releaseDue": "2026-04-15",
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "integration"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 4,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": "v1.3.0",
+            "releaseDue": "2026-06-17",
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "ready"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 5,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": "v1.3.0",
+            "releaseDue": "2026-06-17",
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "ready"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 6,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "ready"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 7,
+            "importance": null,
+            "open": false,
+            "priority": 2,
+            "release": "v1.0.0",
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "delivered"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "closedAt": "2026-03-02T10:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 10,
+            "importance": null,
+            "open": false,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "closedAt": "2026-03-03T10:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 11,
+            "importance": null,
+            "open": false,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "closedAt": "2026-03-04T10:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 12,
+            "importance": null,
+            "open": false,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "closedAt": "2026-03-05T10:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 13,
+            "importance": null,
+            "open": false,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "closedAt": "2026-03-06T10:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 14,
+            "importance": null,
+            "open": false,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "closedAt": "2026-03-07T10:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 15,
+            "importance": null,
+            "open": false,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Importance, release due date then version, priority, then state (most advanced first), number; grouped by release then by leaf themes, each group at the place of its best item.",
+      "expected": {
+        "releases": [
+          {
+            "count": 1,
+            "dueDate": "2026-06-30",
+            "groups": [
+              {
+                "items": [
+                  2
+                ],
+                "themes": []
+              }
+            ],
+            "neededRate": 0.3,
+            "overCapacity": true,
+            "overdue": false,
+            "release": "v2.1.0",
+            "remaining": 1,
+            "weeksLeft": 14.9
+          },
+          {
+            "count": 3,
+            "dueDate": "2026-05-29",
+            "groups": [
+              {
+                "items": [
+                  4,
+                  7
+                ],
+                "themes": [
+                  "reports"
+                ]
+              },
+              {
+                "items": [
+                  3
+                ],
+                "themes": []
+              }
+            ],
+            "neededRate": 0.3,
+            "overCapacity": true,
+            "overdue": false,
+            "release": "v2.10.0",
+            "remaining": 3,
+            "weeksLeft": 10.3
+          },
+          {
+            "count": 2,
+            "dueDate": null,
+            "groups": [
+              {
+                "items": [
+                  1
+                ],
+                "themes": [
+                  "core:api"
+                ]
+              },
+              {
+                "items": [
+                  5
+                ],
+                "themes": []
+              }
+            ],
+            "neededRate": null,
+            "overCapacity": false,
+            "overdue": false,
+            "release": "v2.0.0",
+            "remaining": 2,
+            "weeksLeft": null
+          },
+          {
+            "count": 1,
+            "dueDate": null,
+            "groups": [
+              {
+                "items": [
+                  6
+                ],
+                "themes": [
+                  "core:api"
+                ]
+              }
+            ],
+            "neededRate": null,
+            "overCapacity": false,
+            "overdue": false,
+            "release": null,
+            "remaining": 1,
+            "weeksLeft": null
+          }
+        ],
+        "throughput": 0.0,
+        "total": 7
+      },
+      "features": [
+        "QUE-28"
+      ],
+      "id": "order-and-groups",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "throughputWeeks": 4,
+        "workItems": [
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 1,
+            "importance": null,
+            "open": true,
+            "priority": 1,
+            "release": "v2.0.0",
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core",
+              "core:api"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 2,
+            "importance": "mustHave",
+            "open": true,
+            "priority": 2,
+            "release": "v2.1.0",
+            "releaseDue": "2026-06-30",
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "review"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 3,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": "v2.10.0",
+            "releaseDue": "2026-05-29",
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "ready"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 4,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": "v2.10.0",
+            "releaseDue": "2026-05-29",
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": "review"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 5,
+            "importance": "optional",
+            "open": true,
+            "priority": 1,
+            "release": "v2.0.0",
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 6,
+            "importance": null,
+            "open": true,
+            "priority": 3,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core:api"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 7,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": "v2.10.0",
+            "releaseDue": "2026-05-29",
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": "ready"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "work-queues",
+  "excluded": [
+    {
+      "behaviour": "The cadence with its measurement period in words.",
+      "features": [
+        "QUE-27"
+      ],
+      "reason": "display text in the reference's language: the rewrite words it in its spec."
+    }
+  ],
+  "format": 1,
+  "function": "workPlan",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::work_plan"
+}

@@ -1,0 +1,407 @@
+{
+  "cases": [
+    {
+      "description": "Without a start or a due date nothing is placed.",
+      "expected": null,
+      "features": [
+        "FCS-28"
+      ],
+      "id": "nothing-dated",
+      "input": {
+        "holidays": null,
+        "releases": [
+          {
+            "dueDate": null,
+            "projectedEnd": null,
+            "release": "v1.0.0",
+            "remaining": 0,
+            "risk": "ok",
+            "startDate": null
+          },
+          {
+            "dueDate": "2026-05-29",
+            "projectedEnd": null,
+            "release": "v1.1.0",
+            "remaining": 0,
+            "risk": "empty",
+            "startDate": null
+          }
+        ],
+        "throughput": 2.0
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Start defaults to today (or a past due date), end to the due date (or the start); empty ones are left out.",
+      "expected": {
+        "axisEnd": "2026-07-01",
+        "axisStart": "2026-03-06",
+        "gaps": [
+          {
+            "days": 12,
+            "from": "2026-03-06",
+            "nextRelease": "v1.3.0",
+            "release": "v1.2.0",
+            "to": "2026-03-18"
+          },
+          {
+            "days": 1,
+            "from": "2026-06-30",
+            "nextRelease": "v1.4.0",
+            "release": "v1.3.0",
+            "to": "2026-07-01"
+          }
+        ],
+        "months": [
+          "2026-04-01",
+          "2026-05-01",
+          "2026-06-01",
+          "2026-07-01"
+        ],
+        "overlaps": [],
+        "rows": [
+          {
+            "declaredStart": null,
+            "end": "2026-03-06",
+            "excess": 0,
+            "late": false,
+            "nextRelease": "v1.3.0",
+            "overloaded": false,
+            "release": "v1.2.0",
+            "remaining": 2,
+            "start": "2026-03-06",
+            "windowCapacity": null
+          },
+          {
+            "declaredStart": null,
+            "end": "2026-06-30",
+            "excess": 0,
+            "late": false,
+            "nextRelease": "v1.4.0",
+            "overloaded": false,
+            "release": "v1.3.0",
+            "remaining": 4,
+            "start": "2026-03-18",
+            "windowCapacity": 30
+          },
+          {
+            "declaredStart": "2026-07-01",
+            "end": "2026-07-01",
+            "excess": 0,
+            "late": false,
+            "nextRelease": null,
+            "overloaded": false,
+            "release": "v1.4.0",
+            "remaining": 1,
+            "start": "2026-07-01",
+            "windowCapacity": null
+          }
+        ],
+        "throughput": 2.0
+      },
+      "features": [
+        "FCS-28",
+        "FCS-09"
+      ],
+      "id": "placement",
+      "input": {
+        "holidays": null,
+        "releases": [
+          {
+            "dueDate": "2026-06-30",
+            "projectedEnd": null,
+            "release": "v1.3.0",
+            "remaining": 4,
+            "risk": "ok",
+            "startDate": null
+          },
+          {
+            "dueDate": "2026-03-06",
+            "projectedEnd": null,
+            "release": "v1.2.0",
+            "remaining": 2,
+            "risk": "overdue",
+            "startDate": null
+          },
+          {
+            "dueDate": null,
+            "projectedEnd": null,
+            "release": "v1.4.0",
+            "remaining": 1,
+            "risk": "ok",
+            "startDate": "2026-07-01"
+          },
+          {
+            "dueDate": null,
+            "projectedEnd": null,
+            "release": "v1.5.0",
+            "remaining": 0,
+            "risk": "empty",
+            "startDate": "2026-08-03"
+          }
+        ],
+        "throughput": 2.0
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Consecutive releases: an overlap when the next starts before this one ends, a gap when after.",
+      "expected": {
+        "axisEnd": "2026-07-31",
+        "axisStart": "2026-03-18",
+        "gaps": [
+          {
+            "days": 19,
+            "from": "2026-06-12",
+            "nextRelease": "v2.2.0",
+            "release": "v2.1.0",
+            "to": "2026-07-01"
+          }
+        ],
+        "months": [
+          "2026-04-01",
+          "2026-05-01",
+          "2026-06-01",
+          "2026-07-01"
+        ],
+        "overlaps": [
+          {
+            "days": 11,
+            "nextRelease": "v2.1.0",
+            "release": "v2.0.0"
+          }
+        ],
+        "rows": [
+          {
+            "declaredStart": "2026-04-01",
+            "end": "2026-05-15",
+            "excess": 0,
+            "late": true,
+            "nextRelease": "v2.1.0",
+            "overloaded": false,
+            "release": "v2.0.0",
+            "remaining": 3,
+            "start": "2026-04-01",
+            "windowCapacity": 6
+          },
+          {
+            "declaredStart": "2026-05-04",
+            "end": "2026-06-12",
+            "excess": 0,
+            "late": false,
+            "nextRelease": "v2.2.0",
+            "overloaded": false,
+            "release": "v2.1.0",
+            "remaining": 2,
+            "start": "2026-05-04",
+            "windowCapacity": 6
+          },
+          {
+            "declaredStart": "2026-07-01",
+            "end": "2026-07-31",
+            "excess": 0,
+            "late": false,
+            "nextRelease": null,
+            "overloaded": false,
+            "release": "v2.2.0",
+            "remaining": 1,
+            "start": "2026-07-01",
+            "windowCapacity": 4
+          }
+        ],
+        "throughput": 1.0
+      },
+      "features": [
+        "FCS-30",
+        "FCS-09"
+      ],
+      "id": "overlap-and-gap",
+      "input": {
+        "holidays": null,
+        "releases": [
+          {
+            "dueDate": "2026-05-15",
+            "projectedEnd": "2026-05-20",
+            "release": "v2.0.0",
+            "remaining": 3,
+            "risk": "ok",
+            "startDate": "2026-04-01"
+          },
+          {
+            "dueDate": "2026-06-12",
+            "projectedEnd": null,
+            "release": "v2.1.0",
+            "remaining": 2,
+            "risk": "ok",
+            "startDate": "2026-05-04"
+          },
+          {
+            "dueDate": "2026-07-31",
+            "projectedEnd": null,
+            "release": "v2.2.0",
+            "remaining": 1,
+            "risk": "ok",
+            "startDate": "2026-07-01"
+          }
+        ],
+        "throughput": 1.0
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Window capacity in working days, holidays excluded, past part included; excess carried to the next.",
+      "expected": {
+        "axisEnd": "2026-06-01",
+        "axisStart": "2026-03-02",
+        "gaps": [
+          {
+            "days": 3,
+            "from": "2026-04-10",
+            "nextRelease": "v3.1.0",
+            "release": "v3.0.0",
+            "to": "2026-04-13"
+          },
+          {
+            "days": 3,
+            "from": "2026-05-29",
+            "nextRelease": "v3.2.0",
+            "release": "v3.1.0",
+            "to": "2026-06-01"
+          }
+        ],
+        "months": [
+          "2026-04-01",
+          "2026-05-01",
+          "2026-06-01"
+        ],
+        "overlaps": [],
+        "rows": [
+          {
+            "declaredStart": "2026-03-02",
+            "end": "2026-04-10",
+            "excess": 6,
+            "late": true,
+            "nextRelease": "v3.1.0",
+            "overloaded": true,
+            "release": "v3.0.0",
+            "remaining": 20,
+            "start": "2026-03-02",
+            "windowCapacity": 14
+          },
+          {
+            "declaredStart": "2026-04-13",
+            "end": "2026-05-29",
+            "excess": 0,
+            "late": false,
+            "nextRelease": "v3.2.0",
+            "overloaded": false,
+            "release": "v3.1.0",
+            "remaining": 3,
+            "start": "2026-04-13",
+            "windowCapacity": 17
+          },
+          {
+            "declaredStart": "2026-06-01",
+            "end": "2026-06-01",
+            "excess": 0,
+            "late": false,
+            "nextRelease": null,
+            "overloaded": false,
+            "release": "v3.2.0",
+            "remaining": 9,
+            "start": "2026-06-01",
+            "windowCapacity": null
+          }
+        ],
+        "throughput": 2.5
+      },
+      "features": [
+        "FCS-31",
+        "FCS-09"
+      ],
+      "id": "overload",
+      "input": {
+        "holidays": [
+          "2026-04-06"
+        ],
+        "releases": [
+          {
+            "dueDate": "2026-04-10",
+            "projectedEnd": "2026-05-08",
+            "release": "v3.0.0",
+            "remaining": 20,
+            "risk": "atRisk",
+            "startDate": "2026-03-02"
+          },
+          {
+            "dueDate": "2026-05-29",
+            "projectedEnd": null,
+            "release": "v3.1.0",
+            "remaining": 3,
+            "risk": "ok",
+            "startDate": "2026-04-13"
+          },
+          {
+            "dueDate": "2026-06-01",
+            "projectedEnd": null,
+            "release": "v3.2.0",
+            "remaining": 9,
+            "risk": "ok",
+            "startDate": "2026-06-01"
+          }
+        ],
+        "throughput": 2.5
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A zero throughput gives a zero capacity, so any remainder overloads.",
+      "expected": {
+        "axisEnd": "2026-03-27",
+        "axisStart": "2026-03-16",
+        "gaps": [],
+        "months": [],
+        "overlaps": [],
+        "rows": [
+          {
+            "declaredStart": "2026-03-16",
+            "end": "2026-03-27",
+            "excess": 1,
+            "late": false,
+            "nextRelease": null,
+            "overloaded": true,
+            "release": "v4.0.0",
+            "remaining": 1,
+            "start": "2026-03-16",
+            "windowCapacity": 0
+          }
+        ],
+        "throughput": 0.0
+      },
+      "features": [
+        "FCS-31"
+      ],
+      "id": "no-throughput",
+      "input": {
+        "holidays": null,
+        "releases": [
+          {
+            "dueDate": "2026-03-27",
+            "projectedEnd": null,
+            "release": "v4.0.0",
+            "remaining": 1,
+            "risk": "ok",
+            "startDate": "2026-03-16"
+          }
+        ],
+        "throughput": 0.0
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "releaseRoadmap",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::milestone_roadmap"
+}

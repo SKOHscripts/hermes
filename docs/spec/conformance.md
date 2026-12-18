@@ -5,8 +5,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `conformance/features.json`, `conformance/fixtures/` (one JSON file per exported function, and a `README.md`),
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
-Status: implemented on 2026-12-18, with the fixtures of the dependencies and forecast domains; the write recorder of
-the journal kind is deferred. Ticket: #25.
+Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
+ci-robot, collaborative-priorities and release-notes domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -60,10 +60,11 @@ must say which features of the inventory they prove, so that the missing ones ar
   initial tracker state and the operation, and its expected output is the list of writes the operation sends (method,
   path, normalised body) and the final tracker state; the check validates this shape like the function kind.
 - **R8.** When `python3 tools/conformance.py coverage` runs, it prints, for each domain classified in
-  `conformance/features.json`, how many of its features that compute or write are cited by at least one case, and the
-  IDs that are not, then the number of domains and features not classified yet; it always exits 0. `check` fails when
-  `conformance/features.json` names a feature that does not exist or gives it a class other than `computes`, `writes`
-  or `none`.
+  `conformance/features.json`, how many of its features that compute or write are cited by at least one case, the IDs
+  of class `computes` that are not ("without a case"), and the IDs of class `writes` or `scenario` that are not ("left
+  for end-to-end scenarios"), then the number of domains and features not classified yet; it always exits 0. `check`
+  fails when `conformance/features.json` names a feature that does not exist or gives it a class other than
+  `computes`, `writes`, `scenario` or `none`.
 - **R9.** When the owner runs the exporter in the reference repository, it writes the whole fixture tree into the
   output folder given on its command line, in the canonical form of R3, from synthetic models written in the
   exporter; two runs write identical bytes. The owner copies the tree into `conformance/fixtures/` and runs `check`.
@@ -110,21 +111,73 @@ must say which features of the inventory they prove, so that the missing ones ar
   converted to one) or `null`. Writes compare in order within one path, and as a multiset across paths, because the
   rewrite may send independent writes in another order. The tracker state is the synthetic tracker's own JSON form.
 - **Coverage classes** (`conformance/features.json`): `computes` (calculates a value or decides a change), `writes`
-  (sends a write to a tracker or to the local store), `none` (displays, navigates or configures only). A feature that
-  computes or writes needs at least one case. Features are classified domain by domain, when the domain is exported;
-  an unclassified feature is counted, not required.
+  (sends a write to a tracker or to the local store), `scenario` (computes, but only inside a whole operation of the
+  application, such as a page built from the store or a run, with no pure function to export), `none` (displays,
+  navigates or configures only). A feature that computes or writes needs at least one case: a function case for
+  `computes`, a journal case for `writes` and `scenario`, which the report lists apart as left for end-to-end
+  scenarios. A function case may also cite a `writes` feature for the pure decision inside it (which native links to
+  keep). Features are classified domain by domain, when the domain is exported; an unclassified feature is counted,
+  not required.
 - **Exclusions**: a reference defect recorded by the inventory audit is never a fixture; it is listed in the file's
   `excluded` with its features and reason. So is a behaviour blocked by a hard-coded instance value (R2).
-- **First slice**: the pure functions of two domains, chosen because they need no instance configuration and feed the
-  first Kotlin slices (the dependency engine shared with native WALL-E, and the forecast):
-  - `dependencies`: `propagationPlan`, `blockerStatus`, `isBlocked`, `blockedLabelChange`, `applyLabelChange`.
+- **Exported functions**, per domain. The first slice took two domains, chosen because they need no instance
+  configuration and feed the first Kotlin slices (the dependency engine shared with native WALL-E, and the forecast):
+  - `dependencies`: `propagationPlan`, `blockerStatus`, `isBlocked`, `blockedLabelChange`, `applyLabelChange`,
+    `mergeBlockers`, `descriptionsEquivalent`, `themeDependencyOrder`, `blockedItems`, `versionInversions`. Not
+    exported: the reading of the "Blocked by" section and of its table rows (hard-coded instance value: the section
+    heading in the reference's language and the request tool's name in the source column, which no case can avoid);
+    carriage-return line endings in `descriptionsEquivalent` (a fixture string never holds one, R3, so they are listed
+    in its `excluded`).
   - `forecast`: `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday`, `holidayCalendar`,
     `teamThroughput`, `weeklyThroughputSamples`, `monteCarloForecast`, `remainingEffort`, `releaseReadiness`,
-    `versionOrder`, `versionOverlaps`.
-  - Not exported in this slice: the reference's state costs (read from its store; the cases give costs directly),
+    `versionOrder`, `versionOverlaps`, `releaseRoadmap`, `burnReconstruction`, `burnupChart`, `goNoGo`,
+    `serviceLevelExpectation`, `stateBottlenecks`, `agingWork`. The must-have label that `goNoGo` reads is hard-coded
+    in the reference: the cases carry a `mustHave` flag instead, and its six checks are keyed by neutral names in
+    their order.
+  - Not exported from `forecast`: the reference's state costs (read from its store; the cases give costs directly),
     the measurement period in words (display text in another language), the mapping of a request's version to a
     release and the harmonisation of unprefixed releases (hard-coded instance value, listed in `propagationPlan`'s
-    `excluded`), and two working-day helpers that no inventory row cites and the reference does not use.
+    `excluded`), two working-day helpers that no inventory row cites and the reference does not use, the burn-up
+    snapshots that replace the reconstruction (read from the store, listed in `burnReconstruction`'s `excluded`), and
+    the projections computed over the whole backlog whatever the filters (class `scenario`).
+  - `work-queues`: `workQueues`, `interleave`, `normalizeInitiatives`, `initiativePlan`, `workPlan`. The priority,
+    importance and theme labels that these functions read are hard-coded in the reference: the cases carry a
+    `priority` number, an `importance` (`mustHave`, `optional`) and `themes` instead, so the cases reach the queues
+    "acceptance to launch", "next to start" (an item deferred from the waiting list), "other states" and "to qualify".
+    Not exported: the queue of each workflow state and the acceptance queues named by their label value, with the
+    assignee check of the queues in progress (hard-coded instance value, listed in `workQueues`'s `excluded`), the
+    removal of the theme label prefix typed in an initiative (likewise, in `normalizeInitiatives`), and the cadence in
+    words (display text in another language, in `workPlan`).
+  - `categorisation`: `triageView`, `normalizeCriteria`, `labelScope`, `scopedLabelChange`, `unknownStateLabels`. The
+    precise-theme rule applies to the theme label family, whose prefix the reference hard-codes: the cases write the
+    invented family `theme:` and give it as `themePrefix`. Not exported: the default criteria used while no list is
+    saved, and the removal of a saved criterion on the retired prefix of an old state family (hard-coded instance
+    values, read from the settings).
+  - `ci-robot`: `missingCriteria`, `reminderRecipients`, `reminderPlan`, `reminderShare`, `reminderCoverage`,
+    `suggestedThemes`, `dryRunMode`. The reference keeps these rules in the robot script it generates: the exporter
+    generates it from invented settings and calls its functions without any tracker access. The "no answer" label is
+    the marker plus a hard-coded suffix in the reference's language: the cases carry a `noAnswer` flag instead; the
+    coverage summary lines become counts and flags. Not exported: the themes suggested from the item's blockers (read
+    from the "Blocked by" section, hard-coded instance value), the true and false words of the reference's language
+    for the dry-run variable (both listed in their file's `excluded`), the reminder text (display text in another
+    language, class `writes` with the comment it posts), and everything that reads or writes the tracker.
+  - `collaborative-priorities`: `finalPriority`, `stakeholders`, `stakeholderForm`, `requestOrder`, `excelImport`.
+    The import merge runs on an in-memory store built from the case: its input is the stored requests and the sheet,
+    its output the import report and the requests after the import. The technical keys of the sheet's first row are
+    written with neutral names (`requestId`, `priority:<id>`, `comment:<id>`, `arbitration`, `followed:<key>`): the
+    reference's request ID key carries the name of an instance tool. Errors and divergences become kinds and fields.
+    Not exported: the identifiers and names of the default stakeholders (display text in another language: the cases
+    name them by role), the refusal message for a file that starts with the labels row (recognised by labels in
+    another language), and the import date (written to the store with the clock); all three are listed in their
+    file's `excluded`. The workbook export, the import report page and the staleness indicator are pages built from
+    the store, class `scenario`.
+  - `release-notes`: `parentNumbers`, `defaultTitle`, `draftSections`, `componentTable`, `fallbackSource`,
+    `resyncMerge`, `imageSources`. The tracker is replaced by a stub that only answers the reads of the case (the
+    hierarchy, an item, its related items; `"error"` stands for a failed request), and the draft lives in an
+    in-memory store built from the case. The heading of the comments part of a section is written in the
+    reference's language: the cases carry `## Comments` in its place. Not exported: the author falling back to the
+    username, read from the tracker's answers by the client (listed in its file's `excluded`), the PDF rendering and
+    the image embedding, which run inside the export of a page (class `scenario`).
 
 ### Errors and edge cases
 
@@ -179,8 +232,9 @@ must say which features of the inventory they prove, so that the missing ones ar
 
 - **The write recorder of the synthetic tracker** (journal kind): the format is settled above and checked; the
   recorder in the reference's mock server and the first journal cases come with the domain that first writes (links
-  and sync, or the dependency engine's writes). Until then no feature of class `writes` has a fixture.
-- **The other fourteen domains**: exported and classified one by one, in the order of the specs (plan, Phase 3).
+  and sync, or the dependency engine's writes). Until then no feature of class `writes` or `scenario` has a journal
+  case, and `coverage` lists them as left for end-to-end scenarios.
+- **The other domains**: exported and classified one by one, in the order of the specs (plan, Phase 3).
 - **The Kotlin replay**: written by the walking skeleton (#27) and by each slice of Phase 5.
 - **Failing CI on coverage**: the report becomes a failure once every domain is classified and exported (Phase 2 exit
   criterion), by a change of this spec.
@@ -193,7 +247,8 @@ must say which features of the inventory they prove, so that the missing ones ar
   `conformance/features.json` of R8) and `coverage` (R8). It reads the inventories' tables for feature IDs and the
   inventory file names for domains.
 - `conformance/fixture.schema.json`: the schema of a fixture file, in the subset of § Interfaces.
-- `conformance/features.json`: `{"<feature ID>": "computes" | "writes" | "none"}`, classified domain by domain.
+- `conformance/features.json`: `{"<feature ID>": "computes" | "writes" | "scenario" | "none"}`, classified domain by
+  domain.
 - `conformance/fixtures/<domain>/<function>.json`: copied from the exporter's output, never edited by hand.
 - The exporter (reference repository, `hermes/oracle/`): one module per domain, a shared module for the frozen today,
   the canonical writing and the neutral mapping; run as `python -m oracle <output folder>` with the reference's
@@ -246,6 +301,11 @@ None: files only.
   rows untouched, and each domain is classified when it is exported, by the person who read its code. Rejected: a
   "computes or writes" column added to every inventory (449 rows to edit before any fixture exists) and requiring a
   fixture for every feature (most display features have nothing to compare).
+- **End-to-end features are a class, and the report lists them apart** (2026-12-18): some features compute only inside
+  a page or a run (the forecast computed over the whole backlog whatever the filters), and every `writes` feature
+  waits for the write recorder; mixed with the `computes` gaps, they hid the gaps a function case can close. Class
+  `scenario` keeps them required, so the Phase 2 failure on coverage still catches them. Rejected: classing them
+  `none` (they would never be proven) and a free-text note per feature (the report could not count it).
 - **Monte Carlo: percentiles within 1 week, the rules pinned exactly** (2026-12-18): the generators differ, so draws
   cannot match. The percentiles are integer weeks, and with 10,000 trials two generators agree except near a step of
   the distribution; the reference's rank `int(n × p)` also differs from nearest rank by one index out of 10,000. The
@@ -259,7 +319,7 @@ None: files only.
 - **Pitfall: the reference's paths are never written with their extension in a spec code span**: the code map check
   would look for them in this repository.
 
-- **Fixtures arrive before their replays** (2026-12-18). The 17 fixtures of this slice belong to domains rewritten in
+- **Fixtures arrive before their replays** (2026-12-18). The fixtures of the first slice belong to domains rewritten in
   Phase 5, after the walking skeleton (#27). The replay test of #27 (`build.md R9`, in its pull request) therefore
   fails only for a fixture of a domain whose rewrite has started, and counts the others as pending; it lists the
   `*.json` files at any depth under `conformance/fixtures/` (the schema lives outside it), keys its replays by domain

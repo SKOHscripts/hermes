@@ -1,0 +1,249 @@
+{
+  "cases": [
+    {
+      "description": "The chosen owner first, then the others by ID.",
+      "expected": [
+        {
+          "id": "cy",
+          "name": "Cy Moreau",
+          "owner": true,
+          "weight": 1.0
+        },
+        {
+          "id": "amy",
+          "name": "Amy Lind",
+          "owner": false,
+          "weight": 2.0
+        },
+        {
+          "id": "bo",
+          "name": "Bo Chen",
+          "owner": false,
+          "weight": 1.5
+        }
+      ],
+      "features": [
+        "PRI-10"
+      ],
+      "id": "owner-first",
+      "input": {
+        "declared": [
+          {
+            "id": "cy",
+            "name": "Cy Moreau",
+            "weight": null
+          },
+          {
+            "id": "amy",
+            "name": "Amy Lind",
+            "weight": "2"
+          },
+          {
+            "id": "bo",
+            "name": "Bo Chen",
+            "weight": "1.5"
+          }
+        ],
+        "ownerId": "cy"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An owner ID that is not declared falls back to the lowest ID.",
+      "expected": [
+        {
+          "id": "bo",
+          "name": "Bo Chen",
+          "owner": true,
+          "weight": 1.0
+        },
+        {
+          "id": "cy",
+          "name": "Cy Moreau",
+          "owner": false,
+          "weight": 1.0
+        }
+      ],
+      "features": [
+        "PRI-10"
+      ],
+      "id": "owner-unknown",
+      "input": {
+        "declared": [
+          {
+            "id": "cy",
+            "name": "Cy Moreau",
+            "weight": null
+          },
+          {
+            "id": "bo",
+            "name": "Bo Chen",
+            "weight": null
+          }
+        ],
+        "ownerId": "zed"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A weight that is not a number is 1.0; 0 is allowed; a blank name drops the stakeholder.",
+      "expected": [
+        {
+          "id": "amy",
+          "name": "Amy Lind",
+          "owner": true,
+          "weight": 1.0
+        },
+        {
+          "id": "bo",
+          "name": "Bo Chen",
+          "owner": false,
+          "weight": 0.0
+        }
+      ],
+      "features": [
+        "PRI-10"
+      ],
+      "id": "weights",
+      "input": {
+        "declared": [
+          {
+            "id": "amy",
+            "name": " Amy Lind ",
+            "weight": "heavy"
+          },
+          {
+            "id": "bo",
+            "name": "Bo Chen",
+            "weight": "0"
+          },
+          {
+            "id": "cy",
+            "name": "  ",
+            "weight": "3"
+          }
+        ],
+        "ownerId": null
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An ID with another character disappears; an ID ending with the reserved weight suffix is read as a weight and disappears too.",
+      "expected": [
+        {
+          "id": "amy",
+          "name": "Amy Lind",
+          "owner": true,
+          "weight": 1.0
+        }
+      ],
+      "features": [
+        "PRI-11"
+      ],
+      "id": "unreadable-ids",
+      "input": {
+        "declared": [
+          {
+            "id": "amy",
+            "name": "Amy Lind",
+            "weight": null
+          },
+          {
+            "id": "bo-2",
+            "name": "Bo Chen",
+            "weight": null
+          },
+          {
+            "id": "cy_WEIGHT",
+            "name": "Cy Moreau",
+            "weight": null
+          }
+        ],
+        "ownerId": null
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without any declared stakeholder: a lead (weight 2, the owner) and three reviewers.",
+      "expected": [
+        {
+          "id": "lead",
+          "owner": true,
+          "weight": 2.0
+        },
+        {
+          "id": "reviewer1",
+          "owner": false,
+          "weight": 1.0
+        },
+        {
+          "id": "reviewer2",
+          "owner": false,
+          "weight": 1.0
+        },
+        {
+          "id": "reviewer3",
+          "owner": false,
+          "weight": 1.0
+        }
+      ],
+      "features": [
+        "PRI-09"
+      ],
+      "id": "defaults",
+      "input": {
+        "declared": [],
+        "ownerId": null
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A declared owner among the defaults becomes the owner; the order stays.",
+      "expected": [
+        {
+          "id": "lead",
+          "owner": false,
+          "weight": 2.0
+        },
+        {
+          "id": "reviewer1",
+          "owner": false,
+          "weight": 1.0
+        },
+        {
+          "id": "reviewer2",
+          "owner": true,
+          "weight": 1.0
+        },
+        {
+          "id": "reviewer3",
+          "owner": false,
+          "weight": 1.0
+        }
+      ],
+      "features": [
+        "PRI-09"
+      ],
+      "id": "defaults-owner",
+      "input": {
+        "declared": [],
+        "ownerId": "reviewer2"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "collaborative-priorities",
+  "excluded": [
+    {
+      "behaviour": "The identifiers and names of the default stakeholders.",
+      "features": [
+        "PRI-09"
+      ],
+      "reason": "display text in the reference's language: the cases name them by role."
+    }
+  ],
+  "format": 1,
+  "function": "stakeholders",
+  "kind": "function",
+  "reference": "app/participants.py::parse_participants"
+}

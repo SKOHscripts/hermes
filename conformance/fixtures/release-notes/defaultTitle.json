@@ -1,0 +1,76 @@
+{
+  "cases": [
+    {
+      "description": "One parent with a title names the note after it.",
+      "expected": "Release Note — Spring release",
+      "features": [
+        "REL-10"
+      ],
+      "id": "one-parent",
+      "input": {
+        "parents": [
+          {
+            "id": 12,
+            "title": "Spring release"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "One parent without a title lists its number.",
+      "expected": "Release Note (#12)",
+      "features": [
+        "REL-10"
+      ],
+      "id": "one-untitled",
+      "input": {
+        "parents": [
+          {
+            "id": 12,
+            "title": ""
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Several parents are listed by number.",
+      "expected": "Release Note (#12, #30)",
+      "features": [
+        "REL-10"
+      ],
+      "id": "several",
+      "input": {
+        "parents": [
+          {
+            "id": 12,
+            "title": "A"
+          },
+          {
+            "id": 30,
+            "title": "B"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No parent gives the bare title.",
+      "expected": "Release Note",
+      "features": [
+        "REL-10"
+      ],
+      "id": "none",
+      "input": {
+        "parents": []
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "release-notes",
+  "format": 1,
+  "function": "defaultTitle",
+  "kind": "function",
+  "reference": "app/release_notes.py::_default_title"
+}

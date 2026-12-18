@@ -1,0 +1,100 @@
+{
+  "cases": [
+    {
+      "description": "A relative upload reference is fetched through the project API.",
+      "expected": [
+        "https://tracker.example.org/api/v4/projects/group%2Fapp/uploads/0123456789abcdef0123456789abcdef/screen%20shot.png"
+      ],
+      "features": [
+        "REL-23"
+      ],
+      "id": "relative-upload",
+      "input": {
+        "project": "group/app",
+        "trackerUrl": "https://tracker.example.org",
+        "url": "/uploads/0123456789abcdef0123456789abcdef/screen%20shot.png"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An absolute upload reference falls back to its own URL.",
+      "expected": [
+        "https://tracker.example.org/api/v4/projects/group%2Fapp/uploads/0123456789abcdef0123456789abcdef/screen%20shot.png",
+        "https://tracker.example.org/group/app/uploads/0123456789abcdef0123456789abcdef/screen%20shot.png"
+      ],
+      "features": [
+        "REL-23"
+      ],
+      "id": "absolute-upload",
+      "input": {
+        "project": "group/app",
+        "trackerUrl": "https://tracker.example.org/",
+        "url": "https://tracker.example.org/group/app/uploads/0123456789abcdef0123456789abcdef/screen%20shot.png"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Another web URL is fetched as is.",
+      "expected": [
+        "https://cdn.example.org/logo.png"
+      ],
+      "features": [
+        "REL-23"
+      ],
+      "id": "external",
+      "input": {
+        "project": "group/app",
+        "trackerUrl": "https://tracker.example.org",
+        "url": " https://cdn.example.org/logo.png "
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A data URI gives no source.",
+      "expected": [],
+      "features": [
+        "REL-23"
+      ],
+      "id": "data-uri",
+      "input": {
+        "project": "group/app",
+        "trackerUrl": "https://tracker.example.org",
+        "url": "data:image/png;base64,AAAA"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An unknown relative path gives no source.",
+      "expected": [],
+      "features": [
+        "REL-23"
+      ],
+      "id": "unknown-relative",
+      "input": {
+        "project": "group/app",
+        "trackerUrl": "https://tracker.example.org",
+        "url": "images/logo.png"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without tracker address an upload reference gives no source.",
+      "expected": [],
+      "features": [
+        "REL-23"
+      ],
+      "id": "no-tracker",
+      "input": {
+        "project": "group/app",
+        "trackerUrl": "",
+        "url": "/uploads/0123456789abcdef0123456789abcdef/screen%20shot.png"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "release-notes",
+  "format": 1,
+  "function": "imageSources",
+  "kind": "function",
+  "reference": "app/release_images.py::_candidate_urls"
+}

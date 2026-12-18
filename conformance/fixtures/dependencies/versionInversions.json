@@ -1,0 +1,263 @@
+{
+  "cases": [
+    {
+      "description": "An open item blocked by an open item of a later release is reported.",
+      "expected": [
+        {
+          "blocker": 2,
+          "blockerRelease": "v1.10.0",
+          "item": 1,
+          "release": "v1.2.0"
+        }
+      ],
+      "features": [
+        "DEP-17"
+      ],
+      "id": "later-blocker",
+      "input": {
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v1.2.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v1.10.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocker of an earlier or the same release is fine.",
+      "expected": [],
+      "features": [
+        "DEP-17"
+      ],
+      "id": "earlier-or-same",
+      "input": {
+        "workItems": [
+          {
+            "blockedBy": [
+              2,
+              3
+            ],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v1.2.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v1.1.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v1.2.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Closed items and items without release are not evaluated.",
+      "expected": [
+        {
+          "blocker": 4,
+          "blockerRelease": "v3.0.0",
+          "item": 1,
+          "release": "v1.0.0"
+        }
+      ],
+      "features": [
+        "DEP-17"
+      ],
+      "id": "closed-or-undated",
+      "input": {
+        "workItems": [
+          {
+            "blockedBy": [
+              2,
+              3,
+              4
+            ],
+            "id": 1,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v1.0.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "liftedRequests": [],
+            "open": false,
+            "release": "v2.0.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 4,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v3.0.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              4
+            ],
+            "id": 5,
+            "liftedRequests": [],
+            "open": false,
+            "release": "v1.0.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              4
+            ],
+            "id": 6,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Sorted by the blocked item's release, then its number.",
+      "expected": [
+        {
+          "blocker": 9,
+          "blockerRelease": "v2.1.0",
+          "item": 5,
+          "release": "v1.5.0"
+        },
+        {
+          "blocker": 9,
+          "blockerRelease": "v2.1.0",
+          "item": 3,
+          "release": "v2.0.0"
+        },
+        {
+          "blocker": 9,
+          "blockerRelease": "v2.1.0",
+          "item": 7,
+          "release": "v2.0.0"
+        }
+      ],
+      "features": [
+        "DEP-17"
+      ],
+      "id": "sorted",
+      "input": {
+        "workItems": [
+          {
+            "blockedBy": [
+              9
+            ],
+            "id": 7,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v2.0.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              9
+            ],
+            "id": 3,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v2.0.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [
+              9
+            ],
+            "id": 5,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v1.5.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 9,
+            "liftedRequests": [],
+            "open": true,
+            "release": "v2.1.0",
+            "requestBlockers": [],
+            "themes": [],
+            "workflowState": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "versionInversions",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::cross_version_blockers"
+}

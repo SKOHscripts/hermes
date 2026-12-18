@@ -1,0 +1,229 @@
+{
+  "cases": [
+    {
+      "description": "Lead times of closed dated items; the 85th percentile by linear interpolation.",
+      "expected": {
+        "hitRatePercent": null,
+        "horizonDays": null,
+        "medianDays": 8.5,
+        "sampleSize": 4,
+        "sleDays": 22.9,
+        "targetPercent": 85
+      },
+      "features": [
+        "FCS-25"
+      ],
+      "id": "percentile",
+      "input": {
+        "horizonDays": null,
+        "target": 0.85,
+        "workItems": [
+          {
+            "closedAt": "2026-01-07T21:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "id": 1,
+            "open": false
+          },
+          {
+            "closedAt": "2026-01-19T09:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "id": 2,
+            "open": false
+          },
+          {
+            "closedAt": "2026-02-05T09:00:00Z",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 3,
+            "open": false
+          },
+          {
+            "closedAt": "2026-03-12T15:00:00Z",
+            "createdAt": "2026-02-10T09:00:00Z",
+            "id": 4,
+            "open": false
+          },
+          {
+            "closedAt": null,
+            "createdAt": "2026-03-01T09:00:00Z",
+            "id": 5,
+            "open": true
+          },
+          {
+            "closedAt": "2026-03-04T09:00:00Z",
+            "createdAt": "2026-03-05T09:00:00Z",
+            "id": 6,
+            "open": false
+          },
+          {
+            "closedAt": "2026-03-04T09:00:00Z",
+            "createdAt": null,
+            "id": 7,
+            "open": false
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "With a horizon, the share delivered within it.",
+      "expected": {
+        "hitRatePercent": 50,
+        "horizonDays": 10,
+        "medianDays": 8.5,
+        "sampleSize": 4,
+        "sleDays": 22.9,
+        "targetPercent": 85
+      },
+      "features": [
+        "FCS-25"
+      ],
+      "id": "hit-rate",
+      "input": {
+        "horizonDays": 10,
+        "target": 0.85,
+        "workItems": [
+          {
+            "closedAt": "2026-01-07T21:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "id": 1,
+            "open": false
+          },
+          {
+            "closedAt": "2026-01-19T09:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "id": 2,
+            "open": false
+          },
+          {
+            "closedAt": "2026-02-05T09:00:00Z",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 3,
+            "open": false
+          },
+          {
+            "closedAt": "2026-03-12T15:00:00Z",
+            "createdAt": "2026-02-10T09:00:00Z",
+            "id": 4,
+            "open": false
+          },
+          {
+            "closedAt": null,
+            "createdAt": "2026-03-01T09:00:00Z",
+            "id": 5,
+            "open": true
+          },
+          {
+            "closedAt": "2026-03-04T09:00:00Z",
+            "createdAt": "2026-03-05T09:00:00Z",
+            "id": 6,
+            "open": false
+          },
+          {
+            "closedAt": "2026-03-04T09:00:00Z",
+            "createdAt": null,
+            "id": 7,
+            "open": false
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Another target percentile.",
+      "expected": {
+        "hitRatePercent": 50,
+        "horizonDays": 3,
+        "medianDays": 8.5,
+        "sampleSize": 4,
+        "sleDays": 8.5,
+        "targetPercent": 50
+      },
+      "features": [
+        "FCS-25"
+      ],
+      "id": "other-target",
+      "input": {
+        "horizonDays": 3,
+        "target": 0.5,
+        "workItems": [
+          {
+            "closedAt": "2026-01-07T21:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "id": 1,
+            "open": false
+          },
+          {
+            "closedAt": "2026-01-19T09:00:00Z",
+            "createdAt": "2026-01-05T09:00:00Z",
+            "id": 2,
+            "open": false
+          },
+          {
+            "closedAt": "2026-02-05T09:00:00Z",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 3,
+            "open": false
+          },
+          {
+            "closedAt": "2026-03-12T15:00:00Z",
+            "createdAt": "2026-02-10T09:00:00Z",
+            "id": 4,
+            "open": false
+          },
+          {
+            "closedAt": null,
+            "createdAt": "2026-03-01T09:00:00Z",
+            "id": 5,
+            "open": true
+          },
+          {
+            "closedAt": "2026-03-04T09:00:00Z",
+            "createdAt": "2026-03-05T09:00:00Z",
+            "id": 6,
+            "open": false
+          },
+          {
+            "closedAt": "2026-03-04T09:00:00Z",
+            "createdAt": null,
+            "id": 7,
+            "open": false
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No closed dated item: no expectation.",
+      "expected": {
+        "hitRatePercent": null,
+        "horizonDays": 10,
+        "medianDays": null,
+        "sampleSize": 0,
+        "sleDays": null,
+        "targetPercent": 85
+      },
+      "features": [
+        "FCS-25"
+      ],
+      "id": "nothing-closed",
+      "input": {
+        "horizonDays": 10,
+        "target": 0.85,
+        "workItems": [
+          {
+            "closedAt": null,
+            "createdAt": "2026-03-01T09:00:00Z",
+            "id": 1,
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "serviceLevelExpectation",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::service_level_expectation"
+}

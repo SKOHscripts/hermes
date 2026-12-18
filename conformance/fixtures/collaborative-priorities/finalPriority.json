@@ -1,0 +1,329 @@
+{
+  "cases": [
+    {
+      "description": "The weighted mean of the filled priorities.",
+      "expected": {
+        "finalPriority": 2.25,
+        "shown": 2.25,
+        "weightedMean": 2.25
+      },
+      "features": [
+        "PRI-02"
+      ],
+      "id": "weighted-mean",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 1,
+          "bo": 3,
+          "cy": 4
+        },
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An unrated stakeholder is skipped, never counted as 0.",
+      "expected": {
+        "finalPriority": 2.5,
+        "shown": 2.5,
+        "weightedMean": 2.5
+      },
+      "features": [
+        "PRI-02"
+      ],
+      "id": "unrated-skipped",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": null,
+          "bo": 3,
+          "cy": 2
+        },
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Priority 0 is the most urgent rating and counts.",
+      "expected": {
+        "finalPriority": 1.0,
+        "shown": 1.0,
+        "weightedMean": 1.0
+      },
+      "features": [
+        "PRI-02"
+      ],
+      "id": "zero-is-a-rating",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 0,
+          "bo": 3
+        },
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An arbitration value overrides the mean.",
+      "expected": {
+        "finalPriority": 5.0,
+        "shown": 5.0,
+        "weightedMean": 1.666666667
+      },
+      "features": [
+        "PRI-02"
+      ],
+      "id": "arbitration-wins",
+      "input": {
+        "arbitration": 5,
+        "ratings": {
+          "amy": 1,
+          "bo": 3
+        },
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An arbitration counts even when nobody rated.",
+      "expected": {
+        "finalPriority": 0.0,
+        "shown": 0.0,
+        "weightedMean": null
+      },
+      "features": [
+        "PRI-02"
+      ],
+      "id": "arbitration-alone",
+      "input": {
+        "arbitration": 0,
+        "ratings": {},
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Nobody rated and no arbitration: no final priority.",
+      "expected": {
+        "finalPriority": null,
+        "shown": null,
+        "weightedMean": null
+      },
+      "features": [
+        "PRI-02"
+      ],
+      "id": "nobody",
+      "input": {
+        "arbitration": null,
+        "ratings": {},
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A weight of 0 counts for nothing.",
+      "expected": {
+        "finalPriority": 4.0,
+        "shown": 4.0,
+        "weightedMean": 4.0
+      },
+      "features": [
+        "PRI-10"
+      ],
+      "id": "zero-weight",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 0,
+          "bo": 4
+        },
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 0.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Only weight-0 stakeholders rated: no mean.",
+      "expected": {
+        "finalPriority": null,
+        "shown": null,
+        "weightedMean": null
+      },
+      "features": [
+        "PRI-10"
+      ],
+      "id": "only-zero-weight",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 2
+        },
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 0.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A rating by a stakeholder who is not declared is ignored.",
+      "expected": {
+        "finalPriority": 2.0,
+        "shown": 2.0,
+        "weightedMean": 2.0
+      },
+      "features": [
+        "PRI-02"
+      ],
+      "id": "undeclared-ignored",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 2,
+          "dee": 0
+        },
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The mean is shown rounded to 2 decimals.",
+      "expected": {
+        "finalPriority": 1.666666667,
+        "shown": 1.67,
+        "weightedMean": 1.666666667
+      },
+      "features": [
+        "PRI-14"
+      ],
+      "id": "rounded",
+      "input": {
+        "arbitration": null,
+        "ratings": {
+          "amy": 1,
+          "bo": 2,
+          "cy": 2
+        },
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 1.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "collaborative-priorities",
+  "format": 1,
+  "function": "finalPriority",
+  "kind": "function",
+  "reference": "app/models.py::priority_final"
+}

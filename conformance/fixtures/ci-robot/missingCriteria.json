@@ -1,0 +1,219 @@
+{
+  "cases": [
+    {
+      "description": "Every criterion without a label of its prefix is missing, in criteria order.",
+      "expected": [
+        {
+          "kind": "criterion",
+          "multiple": false,
+          "name": "Priority",
+          "prefix": "priority::"
+        },
+        {
+          "kind": "criterion",
+          "multiple": true,
+          "name": "Theme",
+          "prefix": "theme:"
+        }
+      ],
+      "features": [
+        "BOT-16"
+      ],
+      "id": "all-missing",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "knownLabels": [],
+        "labels": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "One label per criterion is enough.",
+      "expected": [],
+      "features": [
+        "BOT-16"
+      ],
+      "id": "complete",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "knownLabels": [
+          "theme:billing",
+          "theme:billing:invoices"
+        ],
+        "labels": [
+          "priority::high",
+          "theme:billing:invoices"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A theme with known sub-themes and none on the item asks for a sub-theme.",
+      "expected": [
+        {
+          "kind": "preciseTheme",
+          "prefix": "theme:billing:"
+        }
+      ],
+      "features": [
+        "BOT-16"
+      ],
+      "id": "imprecise-theme",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "knownLabels": [
+          "theme:billing",
+          "theme:billing:invoices"
+        ],
+        "labels": [
+          "priority::high",
+          "theme:billing"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without the precise-theme rule, any theme fills the criterion.",
+      "expected": [],
+      "features": [
+        "BOT-16"
+      ],
+      "id": "precise-rule-off",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": false,
+          "startDate": "2026-03-01"
+        },
+        "knownLabels": [
+          "theme:billing:invoices"
+        ],
+        "labels": [
+          "priority::high",
+          "theme:billing"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A label of the old exclusive form does not fill a single-colon criterion.",
+      "expected": [
+        {
+          "kind": "criterion",
+          "multiple": true,
+          "name": "Theme",
+          "prefix": "theme:"
+        }
+      ],
+      "features": [
+        "BOT-16"
+      ],
+      "id": "old-exclusive-form",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "knownLabels": [],
+        "labels": [
+          "priority::high",
+          "theme::billing"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "ci-robot",
+  "format": 1,
+  "function": "missingCriteria",
+  "kind": "function",
+  "reference": "app/triage_script.py::criteres_manquants"
+}

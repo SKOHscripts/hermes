@@ -1,0 +1,181 @@
+{
+  "cases": [
+    {
+      "description": "Equal weights alternate, the first list first.",
+      "expected": [
+        "a1",
+        "b1",
+        "a2",
+        "b2",
+        "a3",
+        "b3"
+      ],
+      "features": [
+        "QUE-09"
+      ],
+      "id": "equal-weights",
+      "input": {
+        "lists": [
+          [
+            "a1",
+            "a2",
+            "a3"
+          ],
+          [
+            "b1",
+            "b2",
+            "b3"
+          ]
+        ],
+        "weights": [
+          1,
+          1
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Places are shared in proportion to the weights, smoothly.",
+      "expected": [
+        "a1",
+        "b1",
+        "a2",
+        "c1",
+        "b2",
+        "a3",
+        "a4",
+        "b3",
+        "a5",
+        "c2",
+        "a6"
+      ],
+      "features": [
+        "QUE-09"
+      ],
+      "id": "weighted",
+      "input": {
+        "lists": [
+          [
+            "a1",
+            "a2",
+            "a3",
+            "a4",
+            "a5",
+            "a6"
+          ],
+          [
+            "b1",
+            "b2",
+            "b3"
+          ],
+          [
+            "c1",
+            "c2"
+          ]
+        ],
+        "weights": [
+          3,
+          2,
+          1
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An exhausted list leaves its share to the others.",
+      "expected": [
+        "a1",
+        "b1",
+        "b2",
+        "b3",
+        "b4"
+      ],
+      "features": [
+        "QUE-09"
+      ],
+      "id": "exhausted-list",
+      "input": {
+        "lists": [
+          [
+            "a1"
+          ],
+          [
+            "b1",
+            "b2",
+            "b3",
+            "b4"
+          ]
+        ],
+        "weights": [
+          3,
+          1
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Lists of weight 0 come after all the others, in their order.",
+      "expected": [
+        "a1",
+        "b1",
+        "a2",
+        "z1",
+        "y1",
+        "y2"
+      ],
+      "features": [
+        "QUE-09"
+      ],
+      "id": "zero-weight-last",
+      "input": {
+        "lists": [
+          [
+            "a1",
+            "a2"
+          ],
+          [
+            "z1"
+          ],
+          [
+            "b1"
+          ],
+          [
+            "y1",
+            "y2"
+          ]
+        ],
+        "weights": [
+          1,
+          0,
+          1,
+          0
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No item gives an empty list.",
+      "expected": [],
+      "features": [
+        "QUE-09"
+      ],
+      "id": "empty",
+      "input": {
+        "lists": [
+          [],
+          []
+        ],
+        "weights": [
+          2,
+          1
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "work-queues",
+  "format": 1,
+  "function": "interleave",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::interleave"
+}

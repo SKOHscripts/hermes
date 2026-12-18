@@ -1,0 +1,118 @@
+{
+  "cases": [
+    {
+      "description": "A wanted label removes the held values of its scope.",
+      "expected": {
+        "add": [
+          "kind::feature"
+        ],
+        "remove": [
+          "kind::bug"
+        ]
+      },
+      "features": [
+        "TRI-14",
+        "TRI-05"
+      ],
+      "id": "replace-same-scope",
+      "input": {
+        "current": [
+          "kind::bug",
+          "team:alpha"
+        ],
+        "prefixes": [],
+        "wanted": [
+          "kind::feature"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A label already held is neither added nor removed.",
+      "expected": {
+        "add": [],
+        "remove": [
+          "kind::task"
+        ]
+      },
+      "features": [
+        "TRI-14",
+        "TRI-05"
+      ],
+      "id": "already-held",
+      "input": {
+        "current": [
+          "kind::bug",
+          "kind::task"
+        ],
+        "prefixes": [],
+        "wanted": [
+          "kind::bug"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A configured single-colon prefix makes its family exclusive here.",
+      "expected": {
+        "add": [
+          "team:gamma"
+        ],
+        "remove": [
+          "team:alpha",
+          "team:beta"
+        ]
+      },
+      "features": [
+        "TRI-14",
+        "TRI-05"
+      ],
+      "id": "configured-prefix",
+      "input": {
+        "current": [
+          "team:alpha",
+          "team:beta",
+          "kind::bug"
+        ],
+        "prefixes": [
+          "team:"
+        ],
+        "wanted": [
+          "team:gamma"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A label without scope is only added.",
+      "expected": {
+        "add": [
+          "urgent"
+        ],
+        "remove": []
+      },
+      "features": [
+        "TRI-14",
+        "TRI-05"
+      ],
+      "id": "no-scope-added",
+      "input": {
+        "current": [
+          "team:alpha"
+        ],
+        "prefixes": [],
+        "wanted": [
+          "urgent",
+          " ",
+          "urgent"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "categorisation",
+  "format": 1,
+  "function": "scopedLabelChange",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::plan_scoped_labels"
+}
