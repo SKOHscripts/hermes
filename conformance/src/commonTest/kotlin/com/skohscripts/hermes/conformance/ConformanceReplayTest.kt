@@ -101,7 +101,7 @@ class ConformanceReplayTest {
         input["timestampLines"]!!.jsonObject.let { TimestampLines(it.text("syncLinePrefix")!!, it.text("modifiedRowLabel")!!) }
 
     private fun workItemRules(input: JsonObject) =
-        DescriptionRules(GitLabTracker.ATTACHMENTS, markers(input), input["section"]!!.jsonObject.text("heading"))
+        DescriptionRules(GitLabTracker.ATTACHMENTS, markers(input), listOf(input["section"]!!.jsonObject.text("heading")!!))
 
     /** The description of a failure (providers R6), in the fixture's shape. */
     private fun errorDescription(error: JsonObject): JsonObject = buildJsonObject {

@@ -193,7 +193,7 @@ class GitLabTrackerTest {
     private fun ok(body: String) = Triple(200, body, emptyMap<String, String>())
 
     private val backups = mutableListOf<Pair<String, String>>()
-    private val writes = DescriptionWrites(Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->"), null) { id, previous -> backups += id to previous }
+    private val writes = DescriptionWrites(Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->"), emptyList()) { id, previous -> backups += id to previous }
 
     private fun stubbed(stub: GitLabStub, plan: MutableList<PlannedWrite>? = null) = GitLabTracker(API, PROJECT, TOKEN, stub.client, writes, plan = plan)
 

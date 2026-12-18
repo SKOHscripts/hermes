@@ -9,9 +9,9 @@ data class Markers(val start: String, val end: String) {
 /**
  * What the description guard must know of one tracker (guards R2 to R4): the [attachments] references of its markup,
  * each the regex's first group when it has one, else the whole match; the [steering] region HERMES writes; and the
- * [blockedByHeading] of the dependency section, `null` on a tracker that has none.
+ * accepted spellings of the [blockedByHeadings] of the dependency section, none on a tracker that has no section.
  */
-class DescriptionRules(val attachments: List<Regex>, val steering: Markers, val blockedByHeading: String? = null)
+class DescriptionRules(val attachments: List<Regex>, val steering: Markers, val blockedByHeadings: List<String> = emptyList())
 
 /** A rule that a description rewrite would break (guards R5). */
 sealed interface DescriptionProblem {
@@ -62,14 +62,18 @@ private fun attachmentReferences(text: String, rules: DescriptionRules): Set<Str
 /** [text] without the regions HERMES manages: every steering region, then the first blocked-by section. */
 private fun teamText(text: String, rules: DescriptionRules): String {
     val stripped = rules.steering.region.replace(text, "")
-    val section = rules.blockedByHeading?.let { blockedBySection(stripped, it) } ?: return stripped
+    val section = blockedBySection(stripped, rules.blockedByHeadings) ?: return stripped
     return stripped.removeRange(section)
 }
 
-/** The first blocked-by section of [text]: from its heading to the next heading, or to the end (guards R3). */
-internal fun blockedBySection(text: String, heading: String): IntRange? {
-    val words = heading.trim().split(Regex("[ \t]+")).joinToString("[ \t]+") { Regex.escape(it) }
-    val match = Regex("^[ \t]*#{1,6}[ \t]*$words[ \t]*:?[ \t]*$", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+/**
+ * The first blocked-by section of [text], its heading being one of the accepted [headings]: from the heading to the
+ * next heading, or to the end (guards R3, dependencies R1); none without a heading.
+ */
+internal fun blockedBySection(text: String, headings: List<String>): IntRange? {
+    if (headings.isEmpty()) return null
+    val spellings = headings.joinToString("|") { heading -> heading.trim().split(Regex("[ \t]+")).joinToString("[ \t]+") { Regex.escape(it) } }
+    val match = Regex("^[ \t]*#{1,6}[ \t]*(?:$spellings)[ \t]*:?[ \t]*$", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
         .find(text) ?: return null
     val rest = text.substring(match.range.last + 1)
     val next = NEXT_HEADING.find(rest)

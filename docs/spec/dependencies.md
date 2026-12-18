@@ -346,6 +346,5 @@ the status says implemented, an exception to the suite's rule that the answers c
 
 ### Impacts on existing specs
 
-- **`guards.md`**: the blocked-by heading becomes the list of accepted spellings (question 5 applied); the dependency
-  engine reuses `blockedBySection`.
-- **`providers.md`**: `DescriptionWrites` takes the accepted spellings of the heading.
+None left: the accepted spellings of the blocked-by heading are applied to `guards.md` and `providers.md` with their
+code, and the dependency engine reuses `blockedBySection` as `guards.md` foresaw.

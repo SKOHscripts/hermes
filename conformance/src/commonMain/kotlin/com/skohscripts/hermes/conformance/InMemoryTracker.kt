@@ -56,7 +56,7 @@ class InMemoryTracker(
         val live = workItem(number)
         change.description?.let { new ->
             val writes = descriptionWrites ?: throw TrackerException(TrackerError.NoManagedRegions())
-            guardDescription(number, live.description, new, DescriptionRules(emptyList(), writes.steering, writes.blockedByHeading), writes.backup)
+            guardDescription(number, live.description, new, DescriptionRules(emptyList(), writes.steering, writes.blockedByHeadings), writes.backup)
         }
         checkWriteLock("PUT", "/work-items/$number", DELIVERY_TRACKER_WRITE, emptyList())
         var updated = live

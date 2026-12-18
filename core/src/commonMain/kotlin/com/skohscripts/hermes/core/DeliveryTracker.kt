@@ -72,12 +72,13 @@ data class WorkItemChange(
 )
 
 /**
- * What a description write needs from its caller (providers R12, R13): the managed regions of the profile, and the
- * [backup] that receives the work item's number in decimal and its previous description.
+ * What a description write needs from its caller (providers R12, R13): the managed regions of the profile (the
+ * steering markers and the accepted spellings of the blocked-by heading, none for no section), and the [backup] that
+ * receives the work item's number in decimal and its previous description.
  */
 class DescriptionWrites(
     val steering: Markers,
-    val blockedByHeading: String?,
+    val blockedByHeadings: List<String>,
     val backup: suspend (itemId: String, previous: String) -> Unit,
 )
 

@@ -86,8 +86,9 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   an end marker opens no region. The markers are the profile's (neutral example: `<!-- STEERING:START -->` and
   `<!-- STEERING:END -->` for a work item, `<!-- STEERING-REQUEST:START -->` and `<!-- STEERING-REQUEST:END -->` for a
   request).
-- **Blocked-by heading**: a line made of 1 to 6 `#`, optional spaces or tabs, the profile's heading words separated by
-  spaces or tabs and compared in any case, an optional colon, and optional spaces or tabs; the section ends at the next
+- **Blocked-by heading**: a line made of 1 to 6 `#`, optional spaces or tabs, one of the accepted spellings of the
+  heading that the profile lists, its words separated by spaces or tabs and compared in any case, an optional colon,
+  and optional spaces or tabs; the section ends at the next
   line made of 1 to 6 `#` followed by a space or a tab and a non-blank character, or at the end of the text. Only the
   first section counts. A request has no such section.
 - **Attachment references**: each is declared by the connector as a pattern; the reference is the pattern's first
@@ -114,8 +115,8 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   looked up in the new text); no bound is set.
 - Two steering blocks in one description: both are managed regions (R3); R7 replaces both with the new block, R8
   removes both and appends one.
-- A heading that differs from the profile's by more than case, spaces, `#` count or a colon is not the blocked-by
-  section, and its lines are team text (R3).
+- A heading that differs from every accepted spelling by more than case, spaces, `#` count or a colon is not the
+  blocked-by section, and its lines are team text (R3); with no spelling given, there is no section.
 - No role capabilities at all (an empty set, not "no role"): every write is refused (R11).
 - Carriage returns in a description: lines are split at CR LF, LF and CR (R3), and change detection treats them as LF
   (R6).
@@ -134,8 +135,8 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
 - R2: lost references are named by file name, sorted, compared whole; an image compares by name
   (`GuardsTest.kt::refusesLosingAnAttachmentReference`).
 - R3: lines may move but not go, the managed regions are free, only the first section is managed
-  (`GuardsTest.kt::keepsEveryTeamLineOutsideManagedRegions`); the heading variants are found
-  (`GuardsTest.kt::findsTheBlockedBySectionWithItsVariants`).
+  (`GuardsTest.kt::keepsEveryTeamLineOutsideManagedRegions`); the heading variants and every accepted spelling are
+  found (`GuardsTest.kt::findsTheBlockedBySectionWithItsVariants`).
 - R4: a request applies the three rules with its section as only managed region
   (`GuardsTest.kt::appliesTheSameRulesToRequests`); the fixture `guards/requestDescriptionGuard.json` replays.
 - R5: problem order, three lines cut at 60 characters, duplicates and the count, and the message
@@ -183,7 +184,7 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   native WALL-E slice.
 - **The list of repositories that may be written**, which the write guard enforces for autonomous agents
   ([decision 0010](../decisions/0010-second-provider-github-issues.md), point 4): Phase 7, in the spec of #46.
-- **The profile keys** for the markers, the blocked-by heading, the timestamp texts and the finished statuses: they
+- **The profile keys** for the markers, the accepted spellings of the blocked-by heading, the timestamp texts and the finished statuses: they
   arrive in `profiles/profile.schema.json` with the slices that read them; until then the callers, the tests and the
   replay give the values.
 - **The text of the blocks** (their headings, rows and labels): display text, built by the connector slices; the
@@ -196,9 +197,10 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
 ### Design
 
 - `DescriptionGuard.kt`: `Markers` (with its `region` regex), `DescriptionRules` (the attachment patterns, the
-  steering markers and the optional blocked-by heading of one tracker), `DescriptionProblem` (`Erased`,
-  `LostAttachments`, `LostLines`), `descriptionProblems(old, new, rules)` (R1 to R5), `refusalMessage(problems)` (R5),
-  and `blockedBySection(text, heading)`, internal, the character range of the first section (R3).
+  steering markers and the accepted spellings of the blocked-by heading of one tracker), `DescriptionProblem`
+  (`Erased`, `LostAttachments`, `LostLines`), `descriptionProblems(old, new, rules)` (R1 to R5),
+  `refusalMessage(problems)` (R5), and `blockedBySection(text, headings)`, internal, the character range of the first
+  section (R3), which the dependency engine reuses (`dependencies.md` R1).
 - `ManagedBlocks.kt`: `TimestampLines` and `sameBlockContent(a, b, timestamps)` (R6), `replaceOrAppendBlock` (R7),
   `moveBlockToEnd` (R8), `textileCellText` (R9, R12), `isFinishedStatus` with its accent table (R10).
 - `WriteLock.kt`: `writeAllowed(method, path, required, roleCapabilities, readOnlyPaths)` (R11).
@@ -215,7 +217,7 @@ None.
 
 | Function | Parameters | Result |
 |---|---|---|
-| `descriptionProblems` | `old`, `new`: text or `null`; `rules`: `DescriptionRules(attachments: List<Regex>, steering: Markers, blockedByHeading: String? = null)` | the problems, empty when the write is safe |
+| `descriptionProblems` | `old`, `new`: text or `null`; `rules`: `DescriptionRules(attachments: List<Regex>, steering: Markers, blockedByHeadings: List<String> = [])` | the problems, empty when the write is safe |
 | `refusalMessage` | the problems | the sentence of R5 |
 | `sameBlockContent` | two blocks, `TimestampLines(syncLinePrefix, modifiedRowLabel)` | true when equal after R6's normalisation |
 | `replaceOrAppendBlock`, `moveBlockToEnd` | description or `null`, block, `Markers(start, end)` | the new description |
@@ -224,7 +226,7 @@ None.
 | `writeAllowed` | method, path, required capabilities, the role's capabilities or `null` for no role, read-only paths | true when the request may be sent |
 
 The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Markers`, `section.heading` to
-`blockedByHeading`, `timestampLines` to `TimestampLines`, `roleCapabilities: null` to no role.
+`blockedByHeadings` (a list of one spelling), `timestampLines` to `TimestampLines`, `roleCapabilities: null` to no role.
 
 ### Traceability
 
@@ -288,7 +290,8 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
   5. *The blocked-by heading loses the reference's accent tolerance*: the reference accepts its own heading with or
      without an accent, while the profile gives one heading compared ignoring case only, so a description using the
      other spelling would be read as team text. Answer: the profile lists the accepted spellings of the heading;
-     applied by the dependencies slice, which owns the section.
+     applied by the dependencies slice, which owns the section (#70): `DescriptionRules.blockedByHeadings`, given by
+     the caller until the profile key arrives (§ Out of scope).
   6. *Three small divergences from the reference*: the timestamp line matched on its prefix without the closing `_`,
      an upload path's reported name cut at a `:`, and lines split at CR LF, LF and CR only (the decisions above).
      Answer: keep them.
