@@ -220,7 +220,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   outputs that carry its messages, `WorkItemsPageTest.kt::pageNeverShowsTheToken` and
   `WallETest.kt::outputNeverShowsTheToken`.
 - R6: `ProfileTest.kt::decodesAValidProfile`, `ProfileTest.kt::listsEveryProblem`,
-  `ProfileTest.kt::refusesUnknownKeysAndToken`.
+  `ProfileTest.kt::refusesUnknownKeysAndToken`, and at start-up `LaunchTest.kt::stopsOnInvalidProfile`.
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
 - R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::stopsWithoutToken`.
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`.
@@ -229,11 +229,12 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R11: `WorkItemsPageTest.kt::listsWorkItems`, `WorkItemsPageTest.kt::escapesTitles`,
   `WorkItemsPageTest.kt::rootRedirectsAndOthersAreNotFound`.
 - R12: `WorkItemsPageTest.kt::showsEmptyState`.
-- R13: `WorkItemsPageTest.kt::showsErrorState`.
+- R13: `WorkItemsPageTest.kt::showsErrorState`, `WorkItemsPageTest.kt::pageNeverShowsTheToken`.
 - R14: `DemoTest.kt::demoServesTheDemoProjectOverHttp`.
-- R15: `WallETest.kt::dryRunPrintsDemoItems`, `WallETest.kt::flattensControlCharacters`.
+- R15: `WallETest.kt::dryRunPrintsDemoItems`, `WallETest.kt::flattensControlCharacters`,
+  `WallETest.kt::outputNeverShowsTheToken`.
 - R16: `WallETest.kt::refusesToRunWithoutDryRun`, `WallETest.kt::namesMissingConfiguration`,
-  `WallETest.kt::reportsReadErrors`.
+  `WallETest.kt::reportsReadErrors`, `WallETest.kt::outputNeverShowsTheToken`.
 - R17: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`, `WallETest.kt::helpPrintsUsage` (the Curl engine's CA
   bundle is the file of `SSL_CERT_FILE` when it names one, the default path otherwise: Ktor's CIO server serves no TLS
   on linuxX64, so a real handshake is proven by A1), and acceptance step A1.
@@ -378,7 +379,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | Req. | Code | Tests |
 |------|------|-------|
 | R1 to R5 | `GitLabTracker.kt`, `WorkItem.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt` |
-| R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
+| R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
 | R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 to R13 | `WorkItemsPage.kt` | `WorkItemsPageTest.kt` |
