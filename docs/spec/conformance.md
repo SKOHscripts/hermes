@@ -35,7 +35,8 @@ must say which features of the inventory they prove, so that the missing ones ar
   the reference behaviours it excludes, each with its features and its reason.
 - **R2.** When the exporter writes a fixture, its keys and values speak the neutral model of decision 0004, in
   camelCase English: no identifier, label value, message or name of the reference or of its instance appears, except
-  the reference function's path in the `reference` field. A label or state a function needs is an invented value
+  the reference function's path in the `reference` field (a function whose path names the instance itself, as a
+  tool name, is not exported). A label or state a function needs is an invented value
   passed in the input. A message of the reference becomes a structured cause (a kind and the item IDs it names). A
   value that the reference hard-codes for its instance (a label, a heading, a tool name, a table of states) is
   translated: while it computes a case, the exporter replaces the reference's module constant or setting by an
