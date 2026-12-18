@@ -283,7 +283,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   lists `conformance/fixtures/` with kotlinx-io, relative to the module directory, which both test tasks use as their
   working directory. #25 defines the fixture format and the comparison rules; the test counts `*.json` files only, so
   the `README.md` of the directory is not a fixture. The fixtures of #25 arrive before their domains are rewritten
-  (Phase 5): they are pending until a slice lists its domain.
+  (Phase 5): they are pending until a slice lists its domain. A case whose expected output the exporter got wrong is
+  skipped by name (`EXPORT_DEFECTS`), each one an open question of its domain spec until the owner exports it again.
 - **`release.yml`** ("HERMES release"), `workflow_dispatch` with the input `version`, concurrency group
   `hermes-release` without cancellation, `contents: read` by default:
   - `gate`: checkout of `main` with `fetch-depth: 0` and `submodules: true`; the checks of R11 in order (ref, format,

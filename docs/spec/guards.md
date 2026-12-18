@@ -199,7 +199,7 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
 - `DescriptionGuard.kt`: `Markers` (with its `region` regex), `DescriptionRules` (the attachment patterns, the
   steering markers and the accepted spellings of the blocked-by heading of one tracker), `DescriptionProblem`
   (`Erased`, `LostAttachments`, `LostLines`), `descriptionProblems(old, new, rules)` (R1 to R5),
-  `refusalMessage(problems)` (R5), and `blockedBySection(text, headings)`, internal, the character range of the first
+  `refusalMessage(problems)` (R5), and `blockedBySection(text, headings)`, the character range of the first
   section (R3), which the dependency engine reuses (`dependencies.md` R1).
 - `ManagedBlocks.kt`: `TimestampLines` and `sameBlockContent(a, b, timestamps)` (R6), `replaceOrAppendBlock` (R7),
   `moveBlockToEnd` (R8), `textileCellText` (R9, R12), `isFinishedStatus` with its accent table (R10).
