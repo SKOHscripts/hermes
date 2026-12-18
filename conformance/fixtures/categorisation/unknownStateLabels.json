@@ -1,0 +1,112 @@
+{
+  "cases": [
+    {
+      "description": "Labels of the state prefix that are neither a configured state (case ignored) nor the blocked label, on any item, closed included; most frequent first, then by name.",
+      "expected": [
+        {
+          "count": 2,
+          "label": "state::triage"
+        },
+        {
+          "count": 1,
+          "label": "state::qa"
+        },
+        {
+          "count": 1,
+          "label": "state::waiting"
+        }
+      ],
+      "features": [
+        "TRI-06"
+      ],
+      "id": "counted",
+      "input": {
+        "blockedLabel": "state::blocked",
+        "statePrefix": "state::",
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "labels": [
+              "state::triage",
+              "kind::bug"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": null,
+            "id": 2,
+            "labels": [
+              "State::Review"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": null,
+            "id": 3,
+            "labels": [
+              "state::triage"
+            ],
+            "open": false
+          },
+          {
+            "createdAt": null,
+            "id": 4,
+            "labels": [
+              "state::waiting",
+              "state::blocked"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": null,
+            "id": 5,
+            "labels": [
+              "state::qa"
+            ],
+            "open": true
+          }
+        ],
+        "workflowStates": [
+          "state::analysis",
+          "state::review",
+          "state::done"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without a state prefix nothing is flagged.",
+      "expected": [],
+      "features": [
+        "TRI-06"
+      ],
+      "id": "no-prefix",
+      "input": {
+        "blockedLabel": "state::blocked",
+        "statePrefix": null,
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "labels": [
+              "state::triage"
+            ],
+            "open": true
+          }
+        ],
+        "workflowStates": [
+          "state::analysis",
+          "state::review",
+          "state::done"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "categorisation",
+  "format": 1,
+  "function": "unknownStateLabels",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::unknown_workflow_labels"
+}

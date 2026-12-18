@@ -1,0 +1,1138 @@
+{
+  "cases": [
+    {
+      "description": "Open items created in the window; counters before the filters; complete items hidden; most recent first.",
+      "expected": {
+        "counts": {
+          "complete": 2,
+          "incomplete": 3,
+          "missingByCriterion": [
+            2,
+            1,
+            2
+          ],
+          "percentComplete": 40,
+          "total": 5
+        },
+        "criteria": [
+          {
+            "choices": [
+              "priority::high",
+              "priority::low"
+            ],
+            "index": 0,
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "choices": [
+              "theme:billing",
+              "theme:billing:invoices",
+              "theme:reports",
+              "theme:search"
+            ],
+            "index": 1,
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "choices": [
+              "team:alpha",
+              "team:beta",
+              "team:gamma"
+            ],
+            "index": 2,
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "rows": [
+          {
+            "imprecise": [],
+            "item": 2,
+            "missing": [
+              2
+            ],
+            "score": 2,
+            "values": [
+              [
+                "priority::low"
+              ],
+              [
+                "theme:billing"
+              ],
+              []
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 3,
+            "missing": [
+              0
+            ],
+            "score": 2,
+            "values": [
+              [],
+              [
+                "theme:search"
+              ],
+              [
+                "team:beta",
+                "team:gamma"
+              ]
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 4,
+            "missing": [
+              0,
+              1,
+              2
+            ],
+            "score": 0,
+            "values": [
+              [],
+              [],
+              []
+            ]
+          }
+        ],
+        "since": "2026-03-04"
+      },
+      "features": [
+        "TRI-01",
+        "TRI-10",
+        "TRI-12",
+        "TRI-13"
+      ],
+      "id": "window-and-counts",
+      "input": {
+        "criteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "days": 14,
+        "missing": null,
+        "preciseTheme": false,
+        "showComplete": false,
+        "sort": "recent",
+        "themePrefix": "theme:",
+        "workItems": [
+          {
+            "createdAt": "2026-03-16T09:00:00Z",
+            "id": 1,
+            "labels": [
+              "priority::high",
+              "theme:billing:invoices",
+              "team:alpha"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-12T09:00:00Z",
+            "id": 2,
+            "labels": [
+              "priority::low",
+              "theme:billing"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-10T09:00:00Z",
+            "id": 3,
+            "labels": [
+              "theme:search",
+              "team:beta",
+              "team:gamma"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-04T09:00:00Z",
+            "id": 4,
+            "labels": [
+              "kind::bug"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 5,
+            "labels": [
+              "priority::high",
+              "theme:search",
+              "team::alpha"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-17T09:00:00Z",
+            "id": 6,
+            "labels": [
+              "priority::high",
+              "theme:billing",
+              "team:beta"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 7,
+            "labels": [
+              "theme:reports"
+            ],
+            "open": false
+          },
+          {
+            "createdAt": null,
+            "id": 8,
+            "labels": [],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Only the items missing the chosen criterion are kept.",
+      "expected": {
+        "counts": {
+          "complete": 2,
+          "incomplete": 5,
+          "missingByCriterion": [
+            3,
+            2,
+            4
+          ],
+          "percentComplete": 29,
+          "total": 7
+        },
+        "criteria": [
+          {
+            "choices": [
+              "priority::high",
+              "priority::low"
+            ],
+            "index": 0,
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "choices": [
+              "theme:billing",
+              "theme:billing:invoices",
+              "theme:reports",
+              "theme:search"
+            ],
+            "index": 1,
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "choices": [
+              "team:alpha",
+              "team:beta",
+              "team:gamma"
+            ],
+            "index": 2,
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "rows": [
+          {
+            "imprecise": [],
+            "item": 4,
+            "missing": [
+              0,
+              1,
+              2
+            ],
+            "score": 0,
+            "values": [
+              [],
+              [],
+              []
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 8,
+            "missing": [
+              0,
+              1,
+              2
+            ],
+            "score": 0,
+            "values": [
+              [],
+              [],
+              []
+            ]
+          }
+        ],
+        "since": null
+      },
+      "features": [
+        "TRI-11",
+        "TRI-04"
+      ],
+      "id": "missing-filter",
+      "input": {
+        "criteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "days": 0,
+        "missing": 1,
+        "preciseTheme": false,
+        "showComplete": false,
+        "sort": "recent",
+        "themePrefix": "theme:",
+        "workItems": [
+          {
+            "createdAt": "2026-03-16T09:00:00Z",
+            "id": 1,
+            "labels": [
+              "priority::high",
+              "theme:billing:invoices",
+              "team:alpha"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-12T09:00:00Z",
+            "id": 2,
+            "labels": [
+              "priority::low",
+              "theme:billing"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-10T09:00:00Z",
+            "id": 3,
+            "labels": [
+              "theme:search",
+              "team:beta",
+              "team:gamma"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-04T09:00:00Z",
+            "id": 4,
+            "labels": [
+              "kind::bug"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 5,
+            "labels": [
+              "priority::high",
+              "theme:search",
+              "team::alpha"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-17T09:00:00Z",
+            "id": 6,
+            "labels": [
+              "priority::high",
+              "theme:billing",
+              "team:beta"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 7,
+            "labels": [
+              "theme:reports"
+            ],
+            "open": false
+          },
+          {
+            "createdAt": null,
+            "id": 8,
+            "labels": [],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Complete items shown; least filled first, the most recent first among equals.",
+      "expected": {
+        "counts": {
+          "complete": 2,
+          "incomplete": 5,
+          "missingByCriterion": [
+            3,
+            2,
+            4
+          ],
+          "percentComplete": 29,
+          "total": 7
+        },
+        "criteria": [
+          {
+            "choices": [
+              "priority::high",
+              "priority::low"
+            ],
+            "index": 0,
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "choices": [
+              "theme:billing",
+              "theme:billing:invoices",
+              "theme:reports",
+              "theme:search"
+            ],
+            "index": 1,
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "choices": [
+              "team:alpha",
+              "team:beta",
+              "team:gamma"
+            ],
+            "index": 2,
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "rows": [
+          {
+            "imprecise": [],
+            "item": 4,
+            "missing": [
+              0,
+              1,
+              2
+            ],
+            "score": 0,
+            "values": [
+              [],
+              [],
+              []
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 8,
+            "missing": [
+              0,
+              1,
+              2
+            ],
+            "score": 0,
+            "values": [
+              [],
+              [],
+              []
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 2,
+            "missing": [
+              2
+            ],
+            "score": 2,
+            "values": [
+              [
+                "priority::low"
+              ],
+              [
+                "theme:billing"
+              ],
+              []
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 3,
+            "missing": [
+              0
+            ],
+            "score": 2,
+            "values": [
+              [],
+              [
+                "theme:search"
+              ],
+              [
+                "team:beta",
+                "team:gamma"
+              ]
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 5,
+            "missing": [
+              2
+            ],
+            "score": 2,
+            "values": [
+              [
+                "priority::high"
+              ],
+              [
+                "theme:search"
+              ],
+              []
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 6,
+            "missing": [],
+            "score": 3,
+            "values": [
+              [
+                "priority::high"
+              ],
+              [
+                "theme:billing"
+              ],
+              [
+                "team:beta"
+              ]
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 1,
+            "missing": [],
+            "score": 3,
+            "values": [
+              [
+                "priority::high"
+              ],
+              [
+                "theme:billing:invoices"
+              ],
+              [
+                "team:alpha"
+              ]
+            ]
+          }
+        ],
+        "since": null
+      },
+      "features": [
+        "TRI-11",
+        "TRI-12"
+      ],
+      "id": "least-filled-with-complete",
+      "input": {
+        "criteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "days": 0,
+        "missing": null,
+        "preciseTheme": false,
+        "showComplete": true,
+        "sort": "leastFilled",
+        "themePrefix": "theme:",
+        "workItems": [
+          {
+            "createdAt": "2026-03-16T09:00:00Z",
+            "id": 1,
+            "labels": [
+              "priority::high",
+              "theme:billing:invoices",
+              "team:alpha"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-12T09:00:00Z",
+            "id": 2,
+            "labels": [
+              "priority::low",
+              "theme:billing"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-10T09:00:00Z",
+            "id": 3,
+            "labels": [
+              "theme:search",
+              "team:beta",
+              "team:gamma"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-04T09:00:00Z",
+            "id": 4,
+            "labels": [
+              "kind::bug"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 5,
+            "labels": [
+              "priority::high",
+              "theme:search",
+              "team::alpha"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-17T09:00:00Z",
+            "id": 6,
+            "labels": [
+              "priority::high",
+              "theme:billing",
+              "team:beta"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 7,
+            "labels": [
+              "theme:reports"
+            ],
+            "open": false
+          },
+          {
+            "createdAt": null,
+            "id": 8,
+            "labels": [],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "With the precise-theme rule, a theme that has known sub-themes and none on the item counts as missing.",
+      "expected": {
+        "counts": {
+          "complete": 1,
+          "incomplete": 6,
+          "missingByCriterion": [
+            3,
+            4,
+            4
+          ],
+          "percentComplete": 14,
+          "total": 7
+        },
+        "criteria": [
+          {
+            "choices": [
+              "priority::high",
+              "priority::low"
+            ],
+            "index": 0,
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "choices": [
+              "theme:billing",
+              "theme:billing:invoices",
+              "theme:reports",
+              "theme:search"
+            ],
+            "index": 1,
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "choices": [
+              "team:alpha",
+              "team:beta",
+              "team:gamma"
+            ],
+            "index": 2,
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "rows": [
+          {
+            "imprecise": [
+              "theme:billing"
+            ],
+            "item": 6,
+            "missing": [
+              1
+            ],
+            "score": 2,
+            "values": [
+              [
+                "priority::high"
+              ],
+              [
+                "theme:billing"
+              ],
+              [
+                "team:beta"
+              ]
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 1,
+            "missing": [],
+            "score": 3,
+            "values": [
+              [
+                "priority::high"
+              ],
+              [
+                "theme:billing:invoices"
+              ],
+              [
+                "team:alpha"
+              ]
+            ]
+          },
+          {
+            "imprecise": [
+              "theme:billing"
+            ],
+            "item": 2,
+            "missing": [
+              1,
+              2
+            ],
+            "score": 1,
+            "values": [
+              [
+                "priority::low"
+              ],
+              [
+                "theme:billing"
+              ],
+              []
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 3,
+            "missing": [
+              0
+            ],
+            "score": 2,
+            "values": [
+              [],
+              [
+                "theme:search"
+              ],
+              [
+                "team:beta",
+                "team:gamma"
+              ]
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 4,
+            "missing": [
+              0,
+              1,
+              2
+            ],
+            "score": 0,
+            "values": [
+              [],
+              [],
+              []
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 5,
+            "missing": [
+              2
+            ],
+            "score": 2,
+            "values": [
+              [
+                "priority::high"
+              ],
+              [
+                "theme:search"
+              ],
+              []
+            ]
+          },
+          {
+            "imprecise": [],
+            "item": 8,
+            "missing": [
+              0,
+              1,
+              2
+            ],
+            "score": 0,
+            "values": [
+              [],
+              [],
+              []
+            ]
+          }
+        ],
+        "since": null
+      },
+      "features": [
+        "TRI-09"
+      ],
+      "id": "precise-theme",
+      "input": {
+        "criteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "days": 0,
+        "missing": null,
+        "preciseTheme": true,
+        "showComplete": true,
+        "sort": "recent",
+        "themePrefix": "theme:",
+        "workItems": [
+          {
+            "createdAt": "2026-03-16T09:00:00Z",
+            "id": 1,
+            "labels": [
+              "priority::high",
+              "theme:billing:invoices",
+              "team:alpha"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-12T09:00:00Z",
+            "id": 2,
+            "labels": [
+              "priority::low",
+              "theme:billing"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-10T09:00:00Z",
+            "id": 3,
+            "labels": [
+              "theme:search",
+              "team:beta",
+              "team:gamma"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-04T09:00:00Z",
+            "id": 4,
+            "labels": [
+              "kind::bug"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 5,
+            "labels": [
+              "priority::high",
+              "theme:search",
+              "team::alpha"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-17T09:00:00Z",
+            "id": 6,
+            "labels": [
+              "priority::high",
+              "theme:billing",
+              "team:beta"
+            ],
+            "open": true
+          },
+          {
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 7,
+            "labels": [
+              "theme:reports"
+            ],
+            "open": false
+          },
+          {
+            "createdAt": null,
+            "id": 8,
+            "labels": [],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A label of the old exclusive form does not fill a single-colon criterion; an unknown index is ignored.",
+      "expected": {
+        "counts": {
+          "complete": 0,
+          "incomplete": 1,
+          "missingByCriterion": [
+            0,
+            0,
+            1
+          ],
+          "percentComplete": 0,
+          "total": 1
+        },
+        "criteria": [
+          {
+            "choices": [
+              "priority::high"
+            ],
+            "index": 0,
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "choices": [
+              "theme:search"
+            ],
+            "index": 1,
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "choices": [],
+            "index": 2,
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "rows": [
+          {
+            "imprecise": [],
+            "item": 5,
+            "missing": [
+              2
+            ],
+            "score": 2,
+            "values": [
+              [
+                "priority::high"
+              ],
+              [
+                "theme:search"
+              ],
+              []
+            ]
+          }
+        ],
+        "since": null
+      },
+      "features": [
+        "TRI-08"
+      ],
+      "id": "old-exclusive-form",
+      "input": {
+        "criteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "days": 0,
+        "missing": 9,
+        "preciseTheme": false,
+        "showComplete": true,
+        "sort": "recent",
+        "themePrefix": "theme:",
+        "workItems": [
+          {
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 5,
+            "labels": [
+              "priority::high",
+              "theme:search",
+              "team::alpha"
+            ],
+            "open": true
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without any item the counters are zero and 100 % complete.",
+      "expected": {
+        "counts": {
+          "complete": 0,
+          "incomplete": 0,
+          "missingByCriterion": [
+            0,
+            0,
+            0
+          ],
+          "percentComplete": 100,
+          "total": 0
+        },
+        "criteria": [
+          {
+            "choices": [],
+            "index": 0,
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "choices": [],
+            "index": 1,
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "choices": [],
+            "index": 2,
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "rows": [],
+        "since": "2026-03-11"
+      },
+      "features": [
+        "TRI-10"
+      ],
+      "id": "no-item",
+      "input": {
+        "criteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team:"
+          }
+        ],
+        "days": 7,
+        "missing": null,
+        "preciseTheme": false,
+        "showComplete": false,
+        "sort": "recent",
+        "themePrefix": "theme:",
+        "workItems": []
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "categorisation",
+  "format": 1,
+  "function": "triageView",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::triage_view"
+}

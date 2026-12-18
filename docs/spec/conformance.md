@@ -5,8 +5,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `conformance/features.json`, `conformance/fixtures/` (one JSON file per exported function, and a `README.md`),
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
-Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast and work-queues domains; the write
-recorder of the journal kind is deferred. Ticket: #25.
+Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues and categorisation
+domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -148,6 +148,11 @@ must say which features of the inventory they prove, so that the missing ones ar
     assignee check of the queues in progress (hard-coded instance value, listed in `workQueues`'s `excluded`), the
     removal of the theme label prefix typed in an initiative (likewise, in `normalizeInitiatives`), and the cadence in
     words (display text in another language, in `workPlan`).
+  - `categorisation`: `triageView`, `normalizeCriteria`, `labelScope`, `scopedLabelChange`, `unknownStateLabels`. The
+    precise-theme rule applies to the theme label family, whose prefix the reference hard-codes: the cases write the
+    invented family `theme:` and give it as `themePrefix`. Not exported: the default criteria used while no list is
+    saved, and the removal of a saved criterion on the retired prefix of an old state family (hard-coded instance
+    values, read from the settings).
 
 ### Errors and edge cases
 
