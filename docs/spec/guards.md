@@ -8,8 +8,8 @@ the connectors, the sync and WALL-E call before they write. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/guards/WriteLock.kt`. Tests: `GuardsTest.kt`, and the replay
 of `conformance/fixtures/guards/` in `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-18, for the pure guards; the writes that call them come with their slices (§ Out of
-scope). Ticket: #62.
+Status: implemented on 2026-12-18, for the pure guards; the delivery tracker's writes that call them are in
+[`providers.md`](providers.md) (#66), the others come with their slices (§ Out of scope). Ticket: #62.
 
 ## 1. Business need
 
@@ -161,18 +161,19 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
 - **The writes themselves**, which call these guards, come with the slice that writes to each tracker (plan, Phase 5):
   - GRD-01 (no delete operation, the only request write is its description), GRD-02 (the live item re-read just
     before its description is written), GRD-08 (weight read, never written) and GRD-12 (no comment written but the
-    robot's reminders): the GitLab connector slice, which owns the client's operations, and the request-tracker
-    connector slice ("Redmine connector, links and sync") for the requests.
+    robot's reminders): for the delivery tracker, `providers.md` R4 and R12; for the requests, the request-tracker
+    connector slice ("Redmine connector, links and sync").
   - GRD-07 (the last 20 descriptions of an item saved locally before a rewrite), GRD-14 (the same for a request,
     after a re-read) and GRD-15 (a backup only when the text changes, and a failed backup never blocks the write):
-    the GitLab connector and storage slices, then the request-tracker connector slice.
+    for the delivery tracker, the caller's side in `providers.md` R13 and the store in the storage slice; then the
+    request-tracker connector slice.
   - GRD-10 (the request-tracker write is opt-in, off by default, a section at the end with no link to work items):
     the request-tracker connector slice, which builds the section and reads the setting; R8 and R9 are its pure parts.
   - Skipping the steering-section write of a finished request (the rest of GRD-11, which R10 decides): the
     request-tracker connector slice.
   - The refusal message of the write lock, which says that the role is at fault and not the token (the message part
-    of GRD-17), and the per-tracker capabilities a write requires: the GitLab connector slice, with the client hook
-    that calls R11. Setting and releasing the current role per HTTP request (the scoping part of GRD-18): the
+    of GRD-17), and the per-tracker capabilities a write requires: `providers.md` R14, the client hook that calls
+    R11. Setting and releasing the current role per HTTP request (the scoping part of GRD-18): the
     settings, roles and sharing slice.
 - **What a refused or failed write does to a run**: GRD-22 (a failed request-section write does not fail the sync) and
   GRD-23 (a refused write is isolated to its item, in the sync and in the dependency engine): the request-tracker
@@ -186,7 +187,8 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   replay give the values.
 - **The text of the blocks** (their headings, rows and labels): display text, built by the connector slices; the
   guards only compare, place and escape it.
-- **The shadow run** of this slice against real data waits for the writes above: the guards alone plan no write.
+- **The shadow run** of this slice against real data is the one of the delivery tracker's writes, acceptance step A1
+  of `providers.md`: the guards alone plan no write.
 
 ## 2. Technical solution
 
@@ -288,12 +290,12 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
   6. *Three small divergences from the reference*: the timestamp line matched on its prefix without the closing `_`,
      an upload path's reported name cut at a `:`, and lines split at CR LF, LF and CR only (the decisions above).
      Answer: keep them.
+  7. *A read-only path is trusted on its path alone* (R11): the lock lets every request to a query endpoint pass, so it
+     holds only while no connector sends a mutation there. Answer: the GitLab connector slice proves it by a test, or
+     asks the lock per operation, whichever is smaller and true. Applied in `providers.md` R14: the connector sends
+     nothing to the query endpoint, so it declares no read-only path, and a test shows that a POST there is locked like
+     any write; the slice that adds the query endpoint client declares the path and proves that it builds queries only.
 
 ### Open questions
 
-Left open on purpose while the status says implemented, until the slice that answers it: question 7 of the list the
-owner answered on 2026-12-18 (§ Decisions and pitfalls), whose answer the GitLab connector slice applies.
-
-7. **A read-only path is trusted on its path alone** (R11): the lock lets every request to a query endpoint pass, so it
-   holds only while no connector sends a mutation there. Recommendation: the GitLab connector slice proves it with a
-   test (the connector's query endpoint client builds queries only), or asks the lock per operation.
+None.

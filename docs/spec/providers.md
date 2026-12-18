@@ -11,7 +11,8 @@ its history) comes with later slices (§ Out of scope). Files covered:
 `GitLabTrackerTest.kt`, `TrackerContractTest.kt`, and the replay of `conformance/fixtures/providers/errorDescription.json`
 in `ConformanceReplayTest.kt`._
 
-Status: specified on 2026-12-18, not implemented. Ticket: #66.
+Status: implemented on 2026-12-18, for the delivery-tracker connector; the rest of the domain comes with its slices
+(§ Out of scope), and acceptance step A1 is the owner's. Ticket: #66.
 
 ## 1. Business need
 
@@ -306,9 +307,9 @@ Phase 5, named here.
   `milestones`, `members`, `links`, `labelEvents`, `milestoneEvents`, `update`, `addLink`, `removeLink`); the enum
   `Capability`; `WorkItemChange`; `DescriptionWrites` (the managed regions and the backup); `CurrentRole`, a coroutine
   context element; `PlannedWrite`; `ErrorDescription` (R6) with its two cases and their normalisation;
-  `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`. Two functions shared by both
-  connectors: `checkWriteLock(method, path, required, readOnlyPaths)` (R14) and
-  `guardDescription(number, live, new, rules, backup)` (R12, R13).
+  `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`; `DELIVERY_TRACKER_WRITE`, the
+  capabilities of R14. Two functions shared by both connectors: `checkWriteLock(method, path, required,
+  readOnlyPaths)` (R14) and `guardDescription(number, live, new, rules, backup)` (R12, R13).
 - **`core`**, `WorkItem.kt`: `WorkItem` with R1's fields, the new ones with defaults so that the skeleton's callers
   build it as before; `Label`, `Milestone`, `Member`, `Link`, `LinkType`, `HistoryEvent`.
 - **`providers`**, `GitLabTracker.kt`: `GitLabTracker(apiUrl, project, token, client, descriptionWrites = null,
@@ -316,11 +317,13 @@ Phase 5, named here.
   followed, 20 s per attempt, and Ktor's `HttpRequestRetry` restricted to GET requests that fail before an answer other
   than by the time-out (R7). Every request goes through `send`, which asks the lock (R14), records a write in the plan
   or sends it with the token, and maps the answer to R5 and R6; the paginated reads share `pages`, which enforces the
-  bounds of R2. `ATTACHMENTS`, the upload path, is the connector's declaration for the guard (R12), which the
+  bounds of R2. A body that does not decode gives the first line of the decoder's message as the detail of R5, and an
+  exception of the engine gives its message as the cause and the detail of R6. `ATTACHMENTS`, the upload path, is the connector's declaration for the guard (R12), which the
   conformance replay of `guards/descriptionGuard.json` uses too.
 - **`conformance`**, `InMemoryTracker.kt`: `InMemoryTracker(items, milestones, members, descriptionWrites = null)`
-  (R16), over mutable maps; it asks `checkWriteLock` with its own method and path for each write and uses
-  `guardDescription`, so the guarded path is the GitLab connector's.
+  (R16), over a mutable map of work items; for a change it checks the labels capability, re-reads the item, uses
+  `guardDescription`, then asks `checkWriteLock` with `PUT /work-items/<number>`, so its guarded path is the GitLab
+  connector's, in the same order.
 - **Tests**: `TrackerContractTest.kt` (`providers` commonTest) runs each abstraction test on both connectors, the GitLab
   one answered by a stateful stub of the GitLab API behind Ktor's mock engine (`GitLabStub.kt`, a test file), seeded
   from the same data; `GitLabTrackerTest.kt` covers what is GitLab's own. `ConformanceReplayTest.kt` replays
@@ -418,6 +421,9 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 - **The in-memory connector lives in `conformance`** (2026-12-18), beside the synthetic tracker, so the tests of later
   slices can use it; it declares no attachment syntax, as it holds no attachments. Its capabilities are those of a
   tracker without labels or links, the shape of a request tracker (decision 0005's table).
+- **The in-memory connector's details** (2026-12-18): a milestone ID that it does not hold removes the milestone, as
+  0 does, and an assignee ID that it does not hold is left out; a change of a work item it does not hold fails with
+  R5's "work item #<n> was not found (HTTP 404)".
 - **The `providers` domain is not listed as started in the replay** (2026-12-18): its fixtures of later slices
   (`runEstimate`, `transitionDates`, `proxyEnvironment`) would fail the test; the replay of `errorDescription` is
   registered, so it runs anyway, and the domain joins the list with its last slice (`build.md` R9).
@@ -440,9 +446,9 @@ option until the owner answers; they are left open on purpose while the status s
    that needs a proxy for the application waits for that slice. Recommendation: wait; reading the standard proxy
    variables into the application's engine is a few lines if A4 is needed sooner.
 
-### Impacts on existing specs
+### Impacts on existing specs (applied)
 
-To report when this spec is implemented:
+Applied on 2026-12-18 (#66), with the implementation:
 
 - **`skeleton.md`**: R1 to R5 marked "(moved to `providers.md` R1 to R5 on 2026-12-18)", their success criteria,
   business rules on reading GitLab and design entry for `providers` pointing here; R20 no longer names

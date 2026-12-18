@@ -3,7 +3,6 @@ package com.skohscripts.hermes.conformance
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import io.ktor.http.decodeURLPart
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.put
@@ -87,7 +86,7 @@ class FakeGitLab(private val token: String) {
                     put("title", item.title)
                     put("state", if (item.state == WorkItemState.OPEN) "opened" else "closed")
                     put("web_url", item.webUrl)
-                    put("labels", buildJsonArray { add("example") }) // a field the connector ignores
+                    put("confidential", false) // a field the connector ignores
                 }
             }
         }
