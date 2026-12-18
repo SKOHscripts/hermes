@@ -108,11 +108,15 @@ One file per domain in `docs/inventory/`, each with stable feature IDs: [guards]
 Each slice gets its own issue when it starts, and follows the same loop: spec approved, then conformance tests green,
 then shadow run with zero difference, then done.
 
-- Guards, GitLab connector, storage. The guards are in [`guards.md`](../spec/guards.md) (#62): conformance tests
-  green; their shadow run waits for the connector's writes. The local store is in [`storage.md`](../spec/storage.md)
-  (#67): its description backups and work-item cache are tested, with no fixture to replay; nothing opens it until the
-  connector and the pages that read the cache call it.
+- Guards, GitLab connector, storage. The guards are in [`guards.md`](../spec/guards.md) (#62) and the delivery-tracker
+  connector in [`providers.md`](../spec/providers.md) (#66): conformance tests green; the shadow run of the guards and
+  of the connector's writes is its acceptance step A1, the owner's, on the reference tracker. The local store is in
+  [`storage.md`](../spec/storage.md) (#67): its description backups and work-item cache are tested, with no fixture to
+  replay; nothing opens it until the application gives its backups to the connector and the pages read the cache.
 - Dependency engine and native WALL-E. This is the first real replacement: the generated Python script disappears.
+  In progress: the engine's pure computations are in [`dependencies.md`](../spec/dependencies.md) (#70), with their
+  conformance tests green but for two cases to export again; the run that applies its plan through the connector,
+  and native WALL-E, follow in their own issue.
 - Work queues ("To do", planner, copies).
 - Backlog steering (inventory, edit, bulk, milestones, labels).
 - Redmine connector, links and sync.
@@ -121,7 +125,8 @@ then shadow run with zero difference, then done.
 - Release notes and exports.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.
-- An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1.
+- An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:
+  in [`providers.md`](../spec/providers.md) (#66), R16.
 
 ### Phase 6: Cutover
 

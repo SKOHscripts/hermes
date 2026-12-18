@@ -38,11 +38,13 @@ private fun appendBlock(text: String, block: String): String {
 
 /**
  * Free text made inert for a table cell of Textile markup (guards R9): whitespace runs, line breaks included, become
- * one space, the column separator becomes `&#124;`, and the rest is wrapped in `==…==`; no text is a dash.
+ * one space, the column separator becomes `&#124;`, every `=` becomes `&#61;` (guards R12), and the rest is wrapped in
+ * `==…==`; no text is a dash.
  */
 fun textileCellText(text: String?): String {
     val flat = text.orEmpty().map { if (it.isWhitespace()) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
-    return if (flat.isEmpty()) "-" else "==" + flat.replace("|", "&#124;") + "=="
+    // An "=" of the text would end the "==" wrapper early (R12).
+    return if (flat.isEmpty()) "-" else "==" + flat.replace("|", "&#124;").replace("=", "&#61;") + "=="
 }
 
 /**

@@ -1,114 +1,333 @@
 package com.skohscripts.hermes.providers.gitlab
 
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DELIVERY_TRACKER_WRITE
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.DescriptionWrites
+import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.Label
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Member
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.checkWriteLock
+import com.skohscripts.hermes.core.guardDescription
+import com.skohscripts.hermes.core.guards.DescriptionRules
 import io.ktor.client.HttpClient
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestRetry
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.request
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.Url
+import io.ktor.http.content.TextContent
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
- * Reads the work items of [project] from the GitLab API at [apiUrl] (skeleton R1 to R5). [client] brings the engine:
- * CIO in the application, Curl in WALL-E; the connector derives its own client from it, which never follows a
- * redirection and gives up on a request after 20 s, connection included.
+ * The GitLab connector (providers R1 to R15): reads [project] at the API address [apiUrl] and sends the writes of R10
+ * and R11, every description write guarded and every request locked by role. [client] brings the engine: CIO in the
+ * application, Curl in WALL-E; the connector derives its own client from it, which never follows a redirection, gives
+ * up on an attempt after 20 s, connection included, and retries a read up to [retries] more times (R7).
+ * [descriptionWrites] gives the managed regions and the backup (R12, R13); with a [plan], writes are recorded there and
+ * never sent (R15).
  */
 class GitLabTracker(
     private val apiUrl: String,
     private val project: String,
     private val token: String,
     client: HttpClient,
+    private val descriptionWrites: DescriptionWrites? = null,
+    retries: Int = 3,
+    private val plan: MutableList<PlannedWrite>? = null,
 ) : DeliveryTracker {
+    init {
+        require(retries >= 0) { "retries must be 0 or more" }
+    }
+
     private val client = client.config {
         followRedirects = false // the token header would follow the redirection to another host (R3)
         expectSuccess = false
         install(HttpTimeout) { requestTimeoutMillis = TIMEOUT_MILLIS }
+        install(HttpRequestRetry) {
+            maxRetries = retries
+            retryIf { _, _ -> false } // Ktor's default retries 5xx answers
+            // A read only: common code cannot tell whether a failed write reached the tracker (R7).
+            retryOnExceptionIf { request, cause ->
+                request.method == HttpMethod.Get && !isTimeout(cause) && cause !is CancellationException
+            }
+            delayMillis { retry -> 500L shl (retry - 1) } // 0.5 s, 1 s, 2 s
+        }
     }
     private val host = Url(apiUrl).host
+    private val projectUrl = "$apiUrl/projects/${project.encodeURLParameter()}"
+
+    override val capabilities: Set<Capability> = Capability.entries.toSet()
 
     override suspend fun workItems(): List<WorkItem> {
         val byNumber = mutableMapOf<Long, WorkItem>() // a duplicate number keeps the item read last
-        var page = 1
-        while (true) {
-            val url = "$apiUrl/projects/${project.encodeURLParameter()}/issues?state=all&order_by=created_at&sort=asc&per_page=100&page=$page"
-            val response = request(HttpMethod.Get, url)
-            for (item in decode(response.bodyAsText())) byNumber[item.number] = item
-            // Only X-Next-Page: GitLab leaves out its totals above 10,000 items (R2).
-            val next = response.headers["X-Next-Page"]
-            if (next.isNullOrEmpty()) break
-            val nextPage = next.toIntOrNull() ?: throw unexpected("X-Next-Page $next")
-            if (page == MAX_PAGES) throw TrackerException(TrackerError.TooManyItems())
-            if (nextPage <= page) throw unexpected("page $nextPage follows page $page")
-            page = nextPage
+        for (body in pages("$projectUrl/issues?state=all&order_by=created_at&sort=asc", 100, "10,000 work items")) {
+            for (item in decode(ListSerializer(GitLabIssue.serializer()), body)) byNumber[item.iid] = item.toWorkItem()
         }
         return byNumber.values.sortedBy { it.number }
     }
 
-    /** Every request goes through here: GET only, with the token (R3, R4). The write guards of later slices go here. */
-    internal suspend fun request(method: HttpMethod, url: String): HttpResponse {
-        if (method != HttpMethod.Get) throw TrackerException(TrackerError.WritesNotAvailable())
+    override suspend fun workItem(number: Long): WorkItem =
+        decode(GitLabIssue.serializer(), send(HttpMethod.Get, itemUrl(number), notFound = itemNotFound(number))!!.bodyAsText()).toWorkItem()
+
+    override suspend fun labels(): List<Label> = pages("$projectUrl/labels", 10, "1,000 labels")
+        .flatMap { decode(ListSerializer(GitLabLabel.serializer()), it) }
+        .mapNotNull { label -> label.name?.let { Label(label.id, it, label.color, label.isProjectLabel) } }
+
+    override suspend fun milestones(): List<Milestone> = pages("$projectUrl/milestones", 1, "100 milestones")
+        .flatMap { decode(ListSerializer(GitLabMilestone.serializer()), it) }
+        .map { Milestone(it.id, it.title, it.state != "closed", it.startDate, it.dueDate, it.description.orEmpty(), it.webUrl) }
+
+    override suspend fun members(): List<Member> = pages("$projectUrl/members/all", 1, "100 members")
+        .flatMap { decode(ListSerializer(GitLabMember.serializer()), it) }
+        .mapNotNull { member -> member.username?.takeIf { it.isNotEmpty() }?.let { Member(member.id, it, member.name) } }
+
+    override suspend fun links(number: Long): List<Link> {
+        val body = send(HttpMethod.Get, "${itemUrl(number)}/links", notFound = itemNotFound(number))!!.bodyAsText()
+        return decode(ListSerializer(GitLabLink.serializer()), body).mapNotNull { link ->
+            link.iid?.let { Link(link.linkId, it, link.projectId, LINK_TYPES[link.linkType] ?: LinkType.RELATES_TO) }
+        }
+    }
+
+    override suspend fun labelEvents(number: Long): List<HistoryEvent> =
+        events(number, "resource_label_events", "label") { it.label?.name }
+
+    override suspend fun milestoneEvents(number: Long): List<HistoryEvent> =
+        events(number, "resource_milestone_events", "milestone") { it.milestone?.title }
+
+    override suspend fun update(number: Long, change: WorkItemChange): WorkItem {
+        val live = change.description?.let { new ->
+            val writes = descriptionWrites ?: throw TrackerException(TrackerError.NoManagedRegions())
+            val rules = DescriptionRules(ATTACHMENTS, writes.steering, writes.blockedByHeadings)
+            // The live text, not a cache, is what the guard protects (GRD-02).
+            workItem(number).also { guardDescription(number, it.description, new, rules, writes.backup.takeIf { plan == null }) }
+        }
+        val body = buildJsonObject {
+            change.description?.let { put("description", it) }
+            if (change.addLabels.isNotEmpty()) put("add_labels", change.addLabels.joinToString(","))
+            if (change.removeLabels.isNotEmpty()) put("remove_labels", change.removeLabels.joinToString(","))
+            change.milestoneId?.let { put("milestone_id", it) }
+            change.assigneeIds?.let { ids -> put("assignee_ids", JsonArray(ids.map(::JsonPrimitive))) }
+        }
+        val response = send(HttpMethod.Put, itemUrl(number), body, itemNotFound(number)) ?: return live ?: workItem(number)
+        return decode(GitLabIssue.serializer(), response.bodyAsText()).toWorkItem()
+    }
+
+    override suspend fun addLink(number: Long, target: Long, type: LinkType) {
+        val body = buildJsonObject {
+            put("target_project_id", project)
+            put("target_issue_iid", target)
+            put("link_type", LINK_TYPES.entries.first { it.value == type }.key)
+        }
+        send(HttpMethod.Post, "${itemUrl(number)}/links", body, itemNotFound(number))
+    }
+
+    override suspend fun removeLink(number: Long, linkId: Long) {
+        send(HttpMethod.Delete, "${itemUrl(number)}/links/$linkId", notFound = itemNotFound(number))
+    }
+
+    private fun itemUrl(number: Long) = "$projectUrl/issues/$number"
+
+    private fun itemNotFound(number: Long) = TrackerError.WorkItemNotFound(number)
+
+    private suspend fun events(number: Long, kind: String, what: String, name: (GitLabEvent) -> String?): List<HistoryEvent> =
+        pages("${itemUrl(number)}/$kind", 20, "2,000 $what events of work item #$number", itemNotFound(number))
+            .flatMap { decode(ListSerializer(GitLabEvent.serializer()), it) }
+            .map { HistoryEvent(it.id, it.action == "add", it.createdAt, name(it).orEmpty()) }
+            .sortedBy { it.createdAt }
+
+    /** The bodies of every page of [url], at most [maxPages] of 100 entries; more is the error naming [bound] (R2). */
+    private suspend fun pages(url: String, maxPages: Int, bound: String, notFound: TrackerError? = null): List<String> {
+        val bodies = mutableListOf<String>()
+        var page = 1
+        while (true) {
+            val separator = if ('?' in url) '&' else '?'
+            val response = send(HttpMethod.Get, "$url${separator}per_page=100&page=$page", notFound = notFound)!!
+            bodies += response.bodyAsText()
+            // Only X-Next-Page: GitLab leaves out its totals above 10,000 items.
+            val next = response.headers["X-Next-Page"]
+            if (next.isNullOrEmpty()) return bodies
+            val nextPage = next.toIntOrNull() ?: throw unexpected("X-Next-Page $next")
+            if (page == maxPages) throw TrackerException(TrackerError.TooMany(bound))
+            if (nextPage <= page) throw unexpected("page $nextPage follows page $page")
+            page = nextPage
+        }
+    }
+
+    /**
+     * Every request goes through here (R3, R5, R6, R14, R15): the role write lock first, then a write is recorded in
+     * the [plan] (answer `null`) or sent with the token; any answer outside 2xx is an error.
+     */
+    internal suspend fun send(method: HttpMethod, url: String, body: JsonObject? = null, notFound: TrackerError? = null): HttpResponse? {
+        val path = Url(url).encodedPath
+        checkWriteLock(method.value, path, DELIVERY_TRACKER_WRITE, READ_ONLY_PATHS)
+        if (method != HttpMethod.Get && plan != null) {
+            plan += PlannedWrite(method.value, path, body)
+            return null
+        }
         val response = try {
             client.request(url) {
                 this.method = method
                 header("PRIVATE-TOKEN", token)
+                if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
             }
         } catch (e: Exception) {
             if (e is CancellationException) currentCoroutineContext().ensureActive() // a timeout is a failure, a cancellation is not
-            throw TrackerException(TrackerError.Unreachable(host, e.message ?: e::class.simpleName ?: "unknown error"))
+            val detail = e.message ?: e::class.simpleName ?: "unknown error"
+            val kind = if (isTimeout(e)) "timeout" else "connect"
+            throw TrackerException(TrackerError.Unreachable(host, detail), ErrorDescription.Network(kind, url, detail))
         }
         val status = response.status.value
-        throw TrackerException(
-            when (status) {
-                200 -> return response
-                401 -> TrackerError.TokenRefused()
-                403 -> TrackerError.AccessDenied(project)
-                404 -> TrackerError.ProjectNotFound(project)
-                in 300..399 -> TrackerError.Redirection(response.headers[HttpHeaders.Location] ?: "no address")
-                else -> TrackerError.HttpStatus(status)
-            },
+        if (status in 200..299) return response
+        val reason = when (status) {
+            401 -> TrackerError.TokenRefused()
+            403 -> TrackerError.AccessDenied(project)
+            404 -> notFound ?: TrackerError.ProjectNotFound(project)
+            in 300..399 -> TrackerError.Redirection(response.headers[HttpHeaders.Location] ?: "no address")
+            else -> TrackerError.HttpStatus(status)
+        }
+        throw TrackerException(reason, ErrorDescription.Http.of(status, url, response.bodyAsText()))
+    }
+
+    private fun <T> decode(deserializer: DeserializationStrategy<T>, body: String): T = try {
+        json.decodeFromString(deserializer, body)
+    } catch (e: IllegalArgumentException) { // SerializationException included
+        throw unexpected(e.message.orEmpty().lineSequence().first())
+    }
+
+    private fun GitLabIssue.toWorkItem(): WorkItem {
+        val state = when (state) {
+            "opened" -> WorkItemState.OPEN
+            "closed" -> WorkItemState.CLOSED
+            else -> throw unexpected("state $state of work item #$iid")
+        }
+        return WorkItem(
+            iid, title, state, webUrl, description.orEmpty(), labels, milestone?.title, milestone?.dueDate,
+            assignees.mapNotNull { it.username?.takeIf(String::isNotEmpty) }, author?.username, createdAt, updatedAt, closedAt,
+            dueDate, weight, commentCount,
         )
     }
 
-    private fun decode(body: String): List<WorkItem> {
-        val issues = try {
-            json.decodeFromString(ListSerializer(GitLabIssue.serializer()), body)
-        } catch (e: IllegalArgumentException) { // SerializationException included
-            throw unexpected(e.message.orEmpty().lineSequence().first())
-        }
-        return issues.map {
-            val state = when (it.state) {
-                "opened" -> WorkItemState.OPEN
-                "closed" -> WorkItemState.CLOSED
-                else -> throw unexpected("state ${it.state} of work item #${it.iid}")
-            }
-            WorkItem(it.iid, it.title, state, it.webUrl)
-        }
-    }
+    /** The 20 s time-out, or the engine's own connect or socket time-out (CIO's fires first on a silent host). */
+    private fun isTimeout(e: Throwable) = e is HttpRequestTimeoutException || e is ConnectTimeoutException || e is SocketTimeoutException
 
     private fun unexpected(detail: String) = TrackerException(TrackerError.UnexpectedAnswer(detail))
 
-    /** The four fields the skeleton reads of a GitLab issue; the others are ignored. */
+    /** The fields read of a GitLab issue (R1); the others are ignored. */
     @Serializable
-    private class GitLabIssue(val iid: Long, val title: String, val state: String, @SerialName("web_url") val webUrl: String)
+    private class GitLabIssue(
+        val iid: Long,
+        val title: String,
+        val state: String,
+        @SerialName("web_url") val webUrl: String,
+        val description: String? = null,
+        val labels: List<String> = emptyList(),
+        val milestone: GitLabMilestoneRef? = null,
+        val assignees: List<GitLabUser> = emptyList(),
+        val author: GitLabUser? = null,
+        @SerialName("created_at") val createdAt: String? = null,
+        @SerialName("updated_at") val updatedAt: String? = null,
+        @SerialName("closed_at") val closedAt: String? = null,
+        @SerialName("due_date") val dueDate: String? = null,
+        val weight: Int? = null,
+        @SerialName("user_notes_count") val commentCount: Int = 0,
+    )
 
-    private companion object {
-        const val MAX_PAGES = 100
-        const val TIMEOUT_MILLIS = 20_000L
-        val json = Json { ignoreUnknownKeys = true }
+    @Serializable
+    private class GitLabUser(val username: String? = null)
+
+    @Serializable
+    private class GitLabMilestoneRef(val title: String? = null, @SerialName("due_date") val dueDate: String? = null)
+
+    @Serializable
+    private class GitLabLabel(
+        val id: Long,
+        val name: String? = null,
+        val color: String? = null,
+        @SerialName("is_project_label") val isProjectLabel: Boolean = true,
+    )
+
+    @Serializable
+    private class GitLabMilestone(
+        val id: Long,
+        val title: String = "",
+        val state: String = "",
+        @SerialName("start_date") val startDate: String? = null,
+        @SerialName("due_date") val dueDate: String? = null,
+        val description: String? = null,
+        @SerialName("web_url") val webUrl: String = "",
+    )
+
+    @Serializable
+    private class GitLabMember(val id: Long, val username: String? = null, val name: String = "")
+
+    @Serializable
+    private class GitLabLink(
+        val iid: Long? = null,
+        @SerialName("project_id") val projectId: Long? = null,
+        @SerialName("link_type") val linkType: String? = null,
+        @SerialName("issue_link_id") val linkId: Long = 0,
+    )
+
+    @Serializable
+    private class GitLabEvent(
+        val id: Long = 0,
+        val action: String = "",
+        @SerialName("created_at") val createdAt: String = "",
+        val label: GitLabNamed? = null,
+        val milestone: GitLabNamed? = null,
+    )
+
+    @Serializable
+    private class GitLabNamed(val name: String? = null, val title: String? = null)
+
+    companion object {
+        /**
+         * GitLab's attachment references for the description guard (R12, `guards.md` § Business rules): an upload
+         * path, compared whole.
+         */
+        val ATTACHMENTS: List<Regex> = listOf(Regex("/uploads/[0-9a-f]{32}/[^\\s)\"'>\\]]+"))
+
+        /** None: the connector sends nothing to the query endpoint, so a request there is a write for the lock (R14). */
+        val READ_ONLY_PATHS: List<String> = emptyList()
+
+        private const val TIMEOUT_MILLIS = 20_000L
+        private val LINK_TYPES = mapOf("relates_to" to LinkType.RELATES_TO, "blocks" to LinkType.BLOCKS, "is_blocked_by" to LinkType.IS_BLOCKED_BY)
+        private val json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true // a null where a default exists takes the default (no labels, no comments)
+        }
     }
 }

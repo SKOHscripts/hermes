@@ -1,6 +1,10 @@
 package com.skohscripts.hermes.core
 
-/** A work item of a delivery tracker: the skeleton's part of the neutral model (decision 0004, skeleton R1). */
+/**
+ * A work item of a delivery tracker, the neutral model (decision 0004, providers R1). The fields after [webUrl] have
+ * defaults, so a tracker that gives only the first four builds it as the skeleton did. Dates are the tracker's ISO 8601
+ * text.
+ */
 data class WorkItem(
     /** Unique in its project, from 1. */
     val number: Long,
@@ -8,6 +12,46 @@ data class WorkItem(
     val title: String,
     val state: WorkItemState,
     val webUrl: String,
+    /** Empty when the tracker gives none. */
+    val description: String = "",
+    val labels: List<String> = emptyList(),
+    val milestone: String? = null,
+    val milestoneDueDate: String? = null,
+    /** Usernames. */
+    val assignees: List<String> = emptyList(),
+    val author: String? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+    val closedAt: String? = null,
+    val dueDate: String? = null,
+    /** Read, never written (GRD-08); absent on a tracker edition without weights. */
+    val weight: Int? = null,
+    val commentCount: Int = 0,
 )
 
 enum class WorkItemState { OPEN, CLOSED }
+
+/** A label of the project (providers R8); [projectLabel] is false for a label inherited from a group. */
+data class Label(val id: Long, val name: String, val color: String?, val projectLabel: Boolean)
+
+/** A milestone of the project, open or closed (providers R8). */
+data class Milestone(
+    val id: Long,
+    val title: String,
+    val open: Boolean,
+    val startDate: String? = null,
+    val dueDate: String? = null,
+    val description: String = "",
+    val webUrl: String = "",
+)
+
+/** A member of the project, inherited members included (providers R8). */
+data class Member(val id: Long, val username: String, val name: String)
+
+/** A link of a work item to another one (providers R8); [linkId] names it for its removal (R11). */
+data class Link(val linkId: Long, val number: Long, val projectId: Long?, val type: LinkType)
+
+enum class LinkType { RELATES_TO, BLOCKS, IS_BLOCKED_BY }
+
+/** One event of a work item's label or milestone history (providers R8); [name] is empty when the tracker lost it. */
+data class HistoryEvent(val id: Long, val added: Boolean, val createdAt: String, val name: String)

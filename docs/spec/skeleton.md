@@ -44,32 +44,12 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 #### Reading the work items of a project
 
-- **R1.** When HERMES or WALL-E reads the work items of a project from a GitLab delivery tracker, it gets every work
-  item of the project, open and closed, each with its number, its title, its state ("open" or "closed") and its web
-  address, by following the tracker's pages until the last one; two items with the same number keep the one read last.
-  The list is sorted by number, ascending (PRV-01, read of work items only).
-- **R2.** When page 100 still names a next page (more than 10,000 work items), or when a next page is not greater
-  than the current one, the read stops with an error, rather than return a truncated list or loop. Only `X-Next-Page`
-  is read: GitLab leaves out its total counts above 10,000 items.
-- **R3.** Every request carries the token in the `PRIVATE-TOKEN` header and goes only to the configured API address.
-  When the tracker answers with a redirection (3xx), the read stops with an error naming the target address, and the
-  token is not sent to it.
-- **R4.** The skeleton never writes to a tracker: the connector has no write operation, and the request layer of
-  `providers` refuses any method other than GET before it reaches the network, with the error "writes are not
-  available in this version" (GRD-01: nothing is ever deleted). The role write lock and the list of writable
-  repositories of decision 0010 come later, at that same place.
-- **R5.** When the read fails, the error is one of these, and its message never contains the token:
-
-  | Case | Message |
-  |---|---|
-  | Connection refused, DNS failure, TLS failure or no answer within 20 s | "cannot reach <host>: <cause>" |
-  | HTTP 401 | "the token was refused (HTTP 401)" |
-  | HTTP 403 | "access to <project> is denied (HTTP 403)" |
-  | HTTP 404 | "project <project> was not found (HTTP 404)" |
-  | HTTP 3xx | "unexpected redirection to <location>" |
-  | Any other HTTP status outside 200 | "the tracker answered HTTP <status>" |
-  | A body that is not a JSON list of work items, a missing number, title, state or web address, a state other than "opened" or "closed" | "unexpected answer from the tracker: <detail>" |
-  | R2 | "more than 10,000 work items: not supported by this version" or "unexpected answer from the tracker: page <n> follows page <m>" |
+- **R1.** (moved to `providers.md` R1 on 2026-12-18)
+- **R2.** (moved to `providers.md` R2 on 2026-12-18)
+- **R3.** (moved to `providers.md` R3 on 2026-12-18)
+- **R4.** (moved to `providers.md` R4 on 2026-12-18, where the connector's writes replace the refusal of every
+  write)
+- **R5.** (moved to `providers.md` R5 on 2026-12-18)
 
 #### Profile
 
@@ -154,14 +134,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 ### Business rules and data
 
-- **Work item** (the skeleton's part of the neutral model, [decision 0004](../decisions/0004-domain-glossary.md)):
-  a number, unique in its project (≥ 1); a title (any text, possibly empty); a state, open or closed (GitLab's
-  "opened" and "closed"); a web address. Nothing else is read: labels, milestones, assignees, dates and descriptions
-  come with the neutral model spec.
-- **Reading GitLab**: `GET <api>/projects/<project, URL-encoded>/issues?state=all&order_by=created_at&sort=asc&per_page=100&page=<n>`,
-  from page 1, while `X-Next-Page` is present and not empty; at most 100 pages. Oldest first, so that an item created
-  during the read lands on a later page instead of shifting the pages already read. Timeout: 20 s per request,
-  connection included. No retry.
+- **Work item** and **reading GitLab**: moved to `providers.md` with R1 to R5 on 2026-12-18.
 - **Profile** (JSON, the keys the skeleton reads; every other key is refused):
 
   | Key | Type | Required | Rule |
@@ -212,13 +185,6 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 ### Success criteria
 
-- R1: `GitLabTrackerTest.kt::readsAllPagesSortedByNumber`, `GitLabTrackerTest.kt::keepsTheLastOfTwoDuplicates`.
-- R2: `GitLabTrackerTest.kt::stopsAfterOneHundredPages`, `GitLabTrackerTest.kt::stopsWhenNextPageGoesBack`.
-- R3: `GitLabTrackerTest.kt::sendsTheTokenHeader`, `GitLabTrackerTest.kt::refusesRedirection`.
-- R4: `GitLabTrackerTest.kt::refusesAnyMethodButGet`.
-- R5: `GitLabTrackerTest.kt::mapsEveryErrorCase`, `GitLabTrackerTest.kt::errorsNeverContainTheToken`, and for the
-  outputs that carry its messages, `WorkItemsPageTest.kt::pageNeverShowsTheToken` and
-  `WallETest.kt::outputNeverShowsTheToken`.
 - R6: `ProfileTest.kt::decodesAValidProfile`, `ProfileTest.kt::listsEveryProblem`,
   `ProfileTest.kt::refusesUnknownKeysAndToken`, and at start-up `LaunchTest.kt::stopsOnInvalidProfile`.
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
@@ -241,7 +207,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`,
   `FakeGitLabTest.kt::countsWriteAttempts`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunPrintsDemoItems`.
-- R20: `GitLabTrackerTest.kt::readsAllPagesSortedByNumber`, `WorkItemsPageTest.kt::listsWorkItems`,
+- R20: `WorkItemsPageTest.kt::listsWorkItems`,
   `WallETest.kt::dryRunPrintsDemoItems`, each ending with zero write attempts.
 
 #### Acceptance steps (early checks of decision 0003)
@@ -274,8 +240,8 @@ names and item titles of the work environment are never committed or posted.
 - **A4. The thin path on the real tracker.** On the owner's machine, `hermes token set` with a read-only token, then
   `hermes` on the reference profile's project (a profile holding only the keys above): the page lists the project's
   work items, and their count equals the reference implementation's for the same project. If the work network needs a
-  proxy or a company CA for the application, A4 waits for the GitLab connector slice, which brings those settings
-  (PRV-11); #27 says so instead of working around it.
+  proxy or a company CA for the application, A4 waits for the settings slice, which brings those settings
+  (PRV-11, deferred there by `providers.md`); #27 says so instead of working around it.
 - **A5. The versions of Kairos.** The keys of `gradle/libs.versions.toml` shared with Kairos's
   `kmp/gradle/libs.versions.toml`, the Gradle wrapper and the Java version are compared with Kairos's `main` on the day
   of the implementing pull request. **Pass**: equal, or the difference is a Kairos change of the same week, then
@@ -287,9 +253,10 @@ Each part of this spec moves to the domain spec written for it in Phase 5; the r
 `<spec>` Rn on YYYY-MM-DD)" here, and its tests' KDoc cite the new spec. When nothing is left, this spec is marked
 withdrawn in the index.
 
-- R1 to R5 and R18 to R20: to the spec of the neutral model and the connectors (`providers.md`, with the GitLab
-  connector slice): the rest of PRV-01, capabilities ([decision 0005](../decisions/0005-provider-capabilities.md)),
-  cache, proxy and TLS settings (PRV-11), retries.
+- R1 to R5: moved to `providers.md` on 2026-12-18, with the rest of PRV-01, capabilities
+  ([decision 0005](../decisions/0005-provider-capabilities.md)) and retries; the cache and the proxy and TLS settings
+  (PRV-11) are slices of their own there. R18 to R20 stay here while the synthetic tracker serves only the reads of
+  `providers.md` R1; they move to `providers.md` with the slice that makes it serve more (the rest of PRV-13).
 - R6 to R9: to the settings spec: the settings file (CFG-02), the keyring with its fallback and diagnostic (CFG-03,
   CFG-04), roles and login (CFG-06).
 - R10 to R14: to the desktop spec and the specs of the pages: opening a window (DSK-03), reopening a running instance
@@ -308,22 +275,15 @@ withdrawn in the index.
 
 ### Design
 
-- **`core`** (commonMain): `WorkItem(number: Long, title: String, state: WorkItemState, webUrl: String)`,
-  `enum class WorkItemState { OPEN, CLOSED }`; `interface DeliveryTracker { suspend fun workItems(): List<WorkItem> }`;
-  `class TrackerException(val reason: TrackerError)` with one `TrackerError` case per row of R5; `Profile`,
+- **`core`** (commonMain): `WorkItem`, `DeliveryTracker` and `TrackerException` are in `providers.md`; `Profile`,
   `DeliveryTrackerSettings`, `PROFILE_RULES` (the profile table as data: key path, type, required, pattern, minimum
   and maximum length, allowed values) and `parseProfile(text: String): Profile`, which checks the parsed JSON against
   `PROFILE_RULES` (unknown keys refused, `$schema` allowed), collects every problem into a `ProfileException`, then
   decodes with kotlinx.serialization. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES` with the
   schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum` and `additionalProperties`.
-- **`providers`** (commonMain): `GitLabTracker(apiUrl, project, token, client: HttpClient) : DeliveryTracker`. The
-  caller passes the `HttpClient`, built on CIO by `app` and on Curl by `wall-e`, without a logging plugin; the
-  connector derives its own client from it (`HttpClient.config`) with `followRedirects = false` and a 20 s request
-  timeout, so no caller can forget them. Every request goes through one function, `request`, that refuses any method
-  but GET (R4) and adds the `PRIVATE-TOKEN` header; the JSON body is decoded into the four fields with
-  kotlinx.serialization, unknown fields ignored. This function is where the write guards will go. A body that does not
-  decode gives the first line of the decoder's message as the detail of R5; an exception of the engine gives its
-  message as the cause.
+- **`providers`** (commonMain): `GitLabTracker`, in `providers.md`. The page and WALL-E build it with the
+  `HttpClient` of their engine (CIO in `app`, Curl in `wall-e`, without a logging plugin), and no managed regions:
+  they only read.
 - **`conformance`** (commonMain): `FakeGitLab(token: String)`, a pure request handler over an in-memory state
   (projects, work items, write-attempt counter, fault switches); `FakeGitLabServer.start(fake, port = 0)` serves it with
   Ktor's CIO server on 127.0.0.1 and returns its address; `DemoData` fills the demo project (R19). Tests in memory wrap
@@ -378,7 +338,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R5 | `GitLabTracker.kt`, `WorkItem.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt` |
+| R1 to R5 | moved to `providers.md` | |
 | R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
 | R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
@@ -407,7 +367,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   counted), token (401), fault, path (404 for anything but `…/projects/<project>/issues`, then for an unknown
   project); `per_page` below 1 or not a number is 20 and above 100 is 100, `page` below 1 or not a number is 1;
   `state` `opened` or `closed` filters, any other value lists all; errors carry GitLab's `{"message": …}` body. Each
-  item also carries a `labels` field, so the connector is shown to ignore unknown fields. The faults are a status, a
+  item also carries a `confidential` field, so the connector is shown to ignore unknown fields (a `labels` field until
+  2026-12-18, when the connector started reading labels). The faults are a status, a
   body answered with 200, a redirection (302 to a given address) and pages that never end. `writeAttempts` is not
   atomic: no test writes concurrently.
 - **Strict pagination bound, not silent truncation** (2026-12-17). The reference application stops after 100 pages
@@ -447,7 +408,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   the settings page (CFG-10), and the account names java-keyring writes are not something to type by hand with
   `secret-tool`.
 - **The writable-repository list of decision 0010 is not a key yet**: the skeleton writes nothing; the key arrives
-  with the first write, with its guard at the place of R4.
+  in Phase 7 (`providers.md` § Out of scope), with its guard in the connector's request layer.
 - **Texts the spec left open** (2026-12-18, at implementation), all on the standard error with exit 2 unless said:
   `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the four lines
   of § Interfaces, after "usage: "), "--port must be a number from 1 to 65535", "--demo reads the example profile:
@@ -472,7 +433,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **No browser window** (2026-12-17): the skeleton prints its address; opening a window in app mode is DSK-03, with
   the desktop slice.
 - **Page read live, no cache** (2026-12-17): storage is the next slice; a cache now would be specified twice.
-- **CIO for the application's HTTP client** (decision 0003). Pitfall for the connector slice: CIO ignores the JVM's
+- **CIO for the application's HTTP client** (decision 0003). Pitfall for the settings slice (PRV-11, `providers.md`): CIO ignores the JVM's
   proxy system properties, so the proxy setting of PRV-11 must configure it explicitly; the JVM's trust store
   properties (`javax.net.ssl.trustStore`) do apply.
 

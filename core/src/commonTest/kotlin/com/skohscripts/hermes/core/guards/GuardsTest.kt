@@ -15,7 +15,7 @@ class GuardsTest {
 
     // A file link, compared whole, and an inline image, compared by its first group, the file name.
     private val attachments = listOf(Regex("/files/[0-9]+/[^\\s)]+"), Regex("@img\\{(?:[a-z]+:)?([^}]+)\\}"))
-    private val workItems = DescriptionRules(attachments, steering, blockedByHeading = "Waiting on")
+    private val workItems = DescriptionRules(attachments, steering, blockedByHeadings = listOf("Waiting on", "Dépend de"))
     private val requests = DescriptionRules(attachments, steering)
 
     /** guards R1: emptying a non-empty description is refused alone; blank stays blank; no text counts as empty. */
@@ -58,14 +58,22 @@ class GuardsTest {
         )
     }
 
-    /** guards R3: the section heading takes any level from 1 to 6, any case, touching hashes and a colon. */
+    /**
+     * guards R3: the section heading takes any level from 1 to 6, any case, touching hashes and a colon, and any of the
+     * accepted spellings; no spelling, no section.
+     */
     @Test
     fun findsTheBlockedBySectionWithItsVariants() {
-        assertEquals(7 until 31,blockedBySection("Intro\n\n### waiting  ON :\n\n#21\n\n# Next\n\n#22", "Waiting on"))
-        assertEquals(0 until 16, blockedBySection("##Waiting on\n#1\n## Next", "Waiting on"))
-        assertEquals(0 until 22, blockedBySection("#Waiting on\n#1\n#2 text", "Waiting on"))
-        assertNull(blockedBySection("####### Waiting on\nWaiting on", "Waiting on"))
-        assertNull(blockedBySection("## Waiting on it\n", "Waiting on"))
+        val headings = listOf("Waiting on", "Dépend de")
+        assertEquals(7 until 31, blockedBySection("Intro\n\n### waiting  ON :\n\n#21\n\n# Next\n\n#22", headings))
+        assertEquals(0 until 16, blockedBySection("##Waiting on\n#1\n## Next", headings))
+        assertEquals(0 until 22, blockedBySection("#Waiting on\n#1\n#2 text", headings))
+        assertNull(blockedBySection("####### Waiting on\nWaiting on", headings))
+        assertNull(blockedBySection("## Waiting on it\n", headings))
+        // The second spelling, upper case and accented: case is ignored beyond ASCII on both targets.
+        assertEquals(6 until 24, blockedBySection("Intro\n## DÉPEND DE\n- #3\n## Next", headings))
+        assertNull(blockedBySection("## Depend de\n- #3", headings))
+        assertNull(blockedBySection("## Waiting on\n- #3", emptyList()))
     }
 
     /** guards R4: a request has the same three rules, its steering section being its only managed region. */
@@ -148,6 +156,13 @@ class GuardsTest {
         assertEquals("==x &#124; *y*==", textileCellText("x | *y*"))
         assertEquals("-", textileCellText("\n "))
         assertEquals("-", textileCellText(null))
+    }
+
+    /** guards R12: an "=" of the text is escaped, so "==" inside it cannot end the inert wrapper early. */
+    @Test
+    fun escapesEqualsSignsInCells() {
+        assertEquals("==a &#61;&#61; *b* &#61;&#61; c==", textileCellText("a == *b* == c"))
+        assertEquals("==x&#61;==", textileCellText("x="))
     }
 
     /** guards R10: a status is finished when it starts with a finished one, case and accents ignored on both sides. */
