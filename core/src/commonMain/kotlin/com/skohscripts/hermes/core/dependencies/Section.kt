@@ -223,7 +223,10 @@ private fun references(cell: String, source: BlockerSource, format: SectionForma
     return links + numbers(SHORT_REFERENCE, format.workItemLink.replace(MARKDOWN_LINK.replace(cell, " "), " "))
 }
 
-private fun cells(rest: String): List<String> = rest.trim().trim('|').split('|').map { it.trim() }
+// A cell's `\|` is part of it (R13 escapes it): split at the other pipes, then unescape, so the value round-trips.
+private fun cells(rest: String): List<String> = rest.trim().trim('|').split(UNESCAPED_PIPE).map { it.trim().replace("\\|", "|") }
+
+private val UNESCAPED_PIPE = Regex("(?<!\\\\)\\|")
 
 // shortcut: a number past a signed 64-bit integer is not read; no tracker numbers its items that far.
 private fun numbers(regex: Regex, text: String): List<Long> = regex.findAll(text).mapNotNull { it.groupValues[1].toLongOrNull() }.toList()

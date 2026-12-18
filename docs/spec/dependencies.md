@@ -56,7 +56,7 @@ writing the trackers, and the run that applies the plan, follow in the second is
 - **R3.** When HERMES reads the rows already written in the table, it gives one row per blocker: its source, its
   number, its version, its status, and whether it is lifted (DEP-20). A current-format row gives the three cells after
   its source, in that order, a missing cell or a "-" being empty, and is lifted when its third cell is one of the
-  lifted spellings, as in R2; an older-format row gives only the version noted after each reference as ` _(<version>)_`
+  lifted spellings, as in R2, a cell's `\|` being a `|` of its text; an older-format row gives only the version noted after each reference as ` _(<version>)_`
   (a reference being `[#<n>](<address>)` or a bare `#<n>`), with no status, not lifted. A blocker listed twice keeps
   its first row; without a section there is no row.
 - **R4.** When HERMES compares the description it would write with the one in place, it counts them equivalent when
@@ -184,7 +184,7 @@ writing the trackers, and the run that applies the plan, follow in the second is
 - R2: rows by source, free text by kind, links and anchors, context tables and the help sentence skipped, duplicates
   and 0 dropped, lifted spellings (`DependenciesTest.kt::readsTheBlockersOfTheSection`); the fixture
   `dependencies/blockedBySection.json` replays.
-- R3: current and older formats, dashes, missing cells, first row kept
+- R3: current and older formats, dashes, missing cells, escaped pipes, first row kept
   (`DependenciesTest.kt::readsTheRowsAlreadyWritten`); the fixture `dependencies/blockedByRows.json` replays.
 - R4: line endings, trailing spaces, edge blank lines; leading spaces and inner blank lines count
   (`DependenciesTest.kt::comparesDescriptionsByTheirContent`); the fixture `dependencies/descriptionsEquivalent.json`
@@ -308,6 +308,10 @@ The fixtures' inputs map to these parameters: `section.heading` and `section.lif
 - **The help sentence is skipped by its text** (2026-12-18): the reference never reads it because its own sentence
   holds no reference; with a sentence from the profile, the reader skips its line instead, so no wording can create a
   blocker. Rejected: a profile rule refusing a reference in the sentence (one more check, in another slice).
+- **An escaped pipe stays in its cell** (2026-12-18): R13 writes a `|` of a value as `\|`, and the reference then
+  split the row at every pipe, so a version or status holding one was read back cut and rewritten at every run. The
+  rows are split at unescaped pipes and each cell unescaped, so that R13's result reads back the same. No fixture
+  holds a `\|`.
 - **Equivalence is its own function** (2026-12-18): the guards' `sameBlockContent` trims every edge whitespace and
   blanks the timestamp lines, so it would find "  Goal" equal to "Goal", which `descriptionsEquivalent.json` refuses.
 - **The placement is not the steering block's** (2026-12-18): the section has no end marker of its own (it runs to the

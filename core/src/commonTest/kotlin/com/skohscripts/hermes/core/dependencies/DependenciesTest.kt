@@ -83,6 +83,8 @@ class DependenciesTest {
             ),
             blockerRows(text, format),
         )
+        // An escaped pipe stays inside its cell, unescaped.
+        assertEquals(listOf(BlockerRow(BlockerSource.REQUEST, 7, "1.3 | beta", "Taken", true)), blockerRows("## Waiting on\n| #7 | Desk | 1.3 \\| beta | Taken | clear |", format))
         assertEquals(emptyList(), blockerRows("| #12 | Board | v1 | open | x |", format))
         assertEquals(emptyList(), blockerRows(null, format))
     }
@@ -314,14 +316,14 @@ class DependenciesTest {
      */
     @Test
     fun writesTheSectionFromTheProfileTexts() {
-        val old = "Goal\n\n### waits on:\n\n| #101 | Desk | 1.3 | Taken | _cleared_ |\n| Desk | #102 _(v2.0)_ |\n" +
+        val old = "Goal\n\n### waits on:\n\n| #101 | Desk | 1.3 \\| beta | Taken | _cleared_ |\n| Desk | #102 _(v2.0)_ |\n" +
             "| #12 | Board | - | built | cleared |\n| #13 | Board | - | open | **blocking** |\nhttps://requests.example.org/desk/103 and #14\n" +
             "<!-- WAIT:START -->\n<!-- WAIT:LINKS 12 -->\n<!-- WAIT:CONTEXT 102 -->\n| Field | Value |\n<!-- WAIT:CONTEXT:END -->\n" +
             "<!-- WAIT:CONTEXT 7 -->\nGone\n<!-- WAIT:CONTEXT:END -->\n<!-- WAIT:END -->\n"
         val statuses = mapOf(12L to BlockerStatus.UNREAD, 13L to BlockerStatus.CLOSED, 14L to BlockerStatus.OPEN)
         val written = withBlockedBySection(old, listOf(12, 13, 14, 13, 0), statuses, null, format, steering)
         val expected = "Goal\n\n" + section(
-            "| [#101](https://requests.example.org/desk/101) | Desk | 1.3 | Taken | cleared |",
+            "| [#101](https://requests.example.org/desk/101) | Desk | 1.3 \\| beta | Taken | cleared |",
             "| [#102](https://requests.example.org/desk/102) | Desk | v2.0 | - | **blocking** |",
             "| [#103](https://requests.example.org/desk/103) | Desk | - | - | **blocking** |",
             "| [#12](https://tracker.example.org/board/items/12) | Board | - | built | cleared |",
