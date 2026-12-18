@@ -25,7 +25,7 @@ one project, and refuses every write. This slice gives the later slices one conn
 and the only writes they may send, with the guards of [`guards.md`](guards.md) applied where the reference applies
 them: in the client, just before the network, so that no caller can forget them. What a tracker supports is declared by
 its connector ([decision 0005](../decisions/0005-provider-capabilities.md)); what belongs to an instance (the managed
-regions' markers, the blocked-by heading, the backup store, the current role) is given by the caller
+regions' markers, the accepted spellings of the blocked-by heading, the backup store, the current role) is given by the caller
 ([decision 0006](../decisions/0006-instance-configuration.md)). An in-memory connector with other capabilities runs
 the same tests, so the abstraction does not quietly become GitLab's.
 
@@ -121,7 +121,7 @@ the same tests, so the abstraction does not quietly become GitLab's.
 - **R12.** When a change holds a description, the connector first re-reads the work item live, then checks the change
   with the description guard (`guards.md` R1 to R5) against that live text, with its own attachment references (the
   upload path of `guards.md` § Business rules for GitLab) and the managed regions its caller gives (the steering
-  markers and the blocked-by heading of the profile). A refused change fails with the guard's sentence and nothing is
+  markers and the accepted spellings of the blocked-by heading, from the profile). A refused change fails with the guard's sentence and nothing is
   written, not even the labels, milestone or assignees of the same change (GRD-02, GRD-03, GRD-04, GRD-05, GRD-16). A
   change of description sent to a connector built without managed regions fails with "description writes need the
   managed regions of the profile" before any request.
@@ -168,7 +168,7 @@ the same tests, so the abstraction does not quietly become GitLab's.
 - **Time-out**: 20 s per attempt, connection included.
 - **What a write requires**: the capability `issues.write` or `repository.manage` (at least one); the names are the
   fixture's (`guards/writeLock.json`), which the roles of the settings slice define.
-- **Managed regions**: the steering markers and the blocked-by heading, values of the profile (`guards.md` § Business
+- **Managed regions**: the steering markers and the accepted spellings of the blocked-by heading, values of the profile (`guards.md` § Business
   rules), given by the caller when it builds the connector; the profile keys come with the slice that reads them first.
 - **Backup**: a function of the caller, given the work item's number in decimal and the previous description; keeping
   the last 20 versions per item is the storage slice's.
@@ -351,8 +351,8 @@ None: nothing is stored.
 
 `WorkItemChange(description: String? = null, addLabels: List<String> = [], removeLabels: List<String> = [],
 milestoneId: Long? = null, assigneeIds: List<Long>? = null)`: `null` and an empty list leave that part out.
-`DescriptionWrites(steering: Markers, blockedByHeading: String?, backup: suspend (itemId: String, previous: String) ->
-Unit)`. `CurrentRole(capabilities: Set<String>)`, set by the caller with `withContext`.
+`DescriptionWrites(steering: Markers, blockedByHeadings: List<String>, backup: suspend (itemId: String, previous:
+String) -> Unit)`, an empty list for no section. `CurrentRole(capabilities: Set<String>)`, set by the caller with `withContext`.
 
 GitLab requests, under the API address, `<project>` URL-encoded:
 

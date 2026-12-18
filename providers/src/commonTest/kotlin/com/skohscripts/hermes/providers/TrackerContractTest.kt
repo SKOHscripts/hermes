@@ -49,7 +49,7 @@ class TrackerContractTest {
     /** Backups handed over, as (item, previous description). */
     private val backups = mutableListOf<Pair<String, String>>()
     private var backupFails = false
-    private val writes = DescriptionWrites(MARKERS, "Blocked by") { id, previous ->
+    private val writes = DescriptionWrites(MARKERS, listOf("Blocked by")) { id, previous ->
         if (backupFails) error("the store is full")
         backups += id to previous
     }

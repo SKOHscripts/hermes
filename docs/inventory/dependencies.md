@@ -1,6 +1,6 @@
 # Dependency engine (DEP)
 
-Prefix: DEP. Issue: #12. Spec to write: `dependencies.md`.
+Prefix: DEP. Issue: #12. Spec: `dependencies.md`.
 
 These are the features of this domain in the reference implementation (Python, `hermes/` in the private dotfiles repository; source paths below are relative to that folder). There is one row per observable behaviour. Each ID is stable: spec requirements will cite it.
 

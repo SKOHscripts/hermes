@@ -130,7 +130,7 @@ class GitLabTracker(
     override suspend fun update(number: Long, change: WorkItemChange): WorkItem {
         val live = change.description?.let { new ->
             val writes = descriptionWrites ?: throw TrackerException(TrackerError.NoManagedRegions())
-            val rules = DescriptionRules(ATTACHMENTS, writes.steering, writes.blockedByHeading)
+            val rules = DescriptionRules(ATTACHMENTS, writes.steering, writes.blockedByHeadings)
             // The live text, not a cache, is what the guard protects (GRD-02).
             workItem(number).also { guardDescription(number, it.description, new, rules, writes.backup.takeIf { plan == null }) }
         }
