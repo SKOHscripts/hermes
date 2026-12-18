@@ -287,3 +287,6 @@ exception to the suite's rule that the answers close.
 6. **Three small divergences from the reference**, recorded in § Decisions and pitfalls: the timestamp line matched on
    its prefix without the closing `_`, an upload path's reported name cut at a `:`, and lines split at CR LF, LF and
    CR only. No fixture case shows any of them. Recommendation: keep them.
+7. **A read-only path is trusted on its path alone** (R11): the lock lets every request to a query endpoint pass, so it
+   holds only while no connector sends a mutation there. Recommendation: the GitLab connector slice proves it with a
+   test (the connector's query endpoint client builds queries only), or asks the lock per operation.
