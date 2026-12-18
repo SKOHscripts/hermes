@@ -1,0 +1,227 @@
+{
+  "cases": [
+    {
+      "description": "Several states: the most advanced counts, case ignored.",
+      "expected": {
+        "blocked": false,
+        "nearFinalStates": [
+          "flow:: done"
+        ],
+        "shown": "doing",
+        "state": "flow::doing",
+        "states": [
+          "flow::todo",
+          "flow::doing",
+          "flow:: done"
+        ]
+      },
+      "features": [
+        "BKL-10",
+        "BKL-43",
+        "BKL-44"
+      ],
+      "id": "most-advanced",
+      "input": {
+        "labels": [
+          "Flow::Todo",
+          "flow::DOING"
+        ],
+        "settings": {
+          "blocked": "flow::blocked",
+          "nearFinal": [
+            "FLOW:: DONE",
+            "flow::unknown"
+          ],
+          "prefix": "flow::",
+          "states": [
+            "flow::todo",
+            " flow::doing ",
+            "flow::todo",
+            "",
+            "flow:: done"
+          ]
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The blocked state is not a state but is shown as one.",
+      "expected": {
+        "blocked": true,
+        "nearFinalStates": [
+          "flow:: done"
+        ],
+        "shown": "blocked",
+        "state": null,
+        "states": [
+          "flow::todo",
+          "flow::doing",
+          "flow:: done"
+        ]
+      },
+      "features": [
+        "BKL-10",
+        "BKL-43",
+        "BKL-44"
+      ],
+      "id": "blocked-shown",
+      "input": {
+        "labels": [
+          "flow::blocked",
+          "x"
+        ],
+        "settings": {
+          "blocked": "flow::blocked",
+          "nearFinal": [
+            "FLOW:: DONE",
+            "flow::unknown"
+          ],
+          "prefix": "flow::",
+          "states": [
+            "flow::todo",
+            " flow::doing ",
+            "flow::todo",
+            "",
+            "flow:: done"
+          ]
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A state wins over the blocked state.",
+      "expected": {
+        "blocked": true,
+        "nearFinalStates": [
+          "flow:: done"
+        ],
+        "shown": "todo",
+        "state": "flow::todo",
+        "states": [
+          "flow::todo",
+          "flow::doing",
+          "flow:: done"
+        ]
+      },
+      "features": [
+        "BKL-10",
+        "BKL-43",
+        "BKL-44"
+      ],
+      "id": "state-wins",
+      "input": {
+        "labels": [
+          "flow::blocked",
+          "flow::todo"
+        ],
+        "settings": {
+          "blocked": "flow::blocked",
+          "nearFinal": [
+            "FLOW:: DONE",
+            "flow::unknown"
+          ],
+          "prefix": "flow::",
+          "states": [
+            "flow::todo",
+            " flow::doing ",
+            "flow::todo",
+            "",
+            "flow:: done"
+          ]
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A space after the prefix is ignored when shown.",
+      "expected": {
+        "blocked": false,
+        "nearFinalStates": [
+          "flow:: done"
+        ],
+        "shown": "done",
+        "state": "flow:: done",
+        "states": [
+          "flow::todo",
+          "flow::doing",
+          "flow:: done"
+        ]
+      },
+      "features": [
+        "BKL-10",
+        "BKL-43",
+        "BKL-44"
+      ],
+      "id": "space-after-prefix",
+      "input": {
+        "labels": [
+          "flow:: done"
+        ],
+        "settings": {
+          "blocked": "flow::blocked",
+          "nearFinal": [
+            "FLOW:: DONE",
+            "flow::unknown"
+          ],
+          "prefix": "flow::",
+          "states": [
+            "flow::todo",
+            " flow::doing ",
+            "flow::todo",
+            "",
+            "flow:: done"
+          ]
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A label of the prefix that is not a state is not one.",
+      "expected": {
+        "blocked": false,
+        "nearFinalStates": [
+          "flow:: done"
+        ],
+        "shown": null,
+        "state": null,
+        "states": [
+          "flow::todo",
+          "flow::doing",
+          "flow:: done"
+        ]
+      },
+      "features": [
+        "BKL-10",
+        "BKL-43",
+        "BKL-44"
+      ],
+      "id": "unknown",
+      "input": {
+        "labels": [
+          "flow::later"
+        ],
+        "settings": {
+          "blocked": "flow::blocked",
+          "nearFinal": [
+            "FLOW:: DONE",
+            "flow::unknown"
+          ],
+          "prefix": "flow::",
+          "states": [
+            "flow::todo",
+            " flow::doing ",
+            "flow::todo",
+            "",
+            "flow:: done"
+          ]
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "workflowStates",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::configure_workflow"
+}

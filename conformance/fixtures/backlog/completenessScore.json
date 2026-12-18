@@ -1,0 +1,108 @@
+{
+  "cases": [
+    {
+      "description": "One point each for a state, a theme, a release and an assignee.",
+      "expected": 4,
+      "features": [
+        "BKL-17"
+      ],
+      "id": "full",
+      "input": {
+        "blockedState": "blocked",
+        "item": {
+          "assignees": [
+            "amy"
+          ],
+          "id": 1,
+          "labels": [
+            "review",
+            "theme:billing"
+          ],
+          "release": "v1"
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "themePrefix": "theme:",
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Nothing set: 0.",
+      "expected": 0,
+      "features": [
+        "BKL-17"
+      ],
+      "id": "none",
+      "input": {
+        "blockedState": "blocked",
+        "item": {
+          "id": 2,
+          "labels": [
+            "other"
+          ]
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "themePrefix": "theme:",
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A label in the old exclusive form of the theme family is not a theme.",
+      "expected": 1,
+      "features": [
+        "BKL-17"
+      ],
+      "id": "old-scoped-theme",
+      "input": {
+        "blockedState": "blocked",
+        "item": {
+          "id": 3,
+          "labels": [
+            "theme::billing"
+          ],
+          "release": "v1"
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "themePrefix": "theme:",
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "completenessScore",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::completion_score"
+}

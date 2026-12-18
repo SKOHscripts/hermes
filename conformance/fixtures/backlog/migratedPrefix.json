@@ -1,0 +1,57 @@
+{
+  "cases": [
+    {
+      "description": "An exclusive prefix of a migrated family takes the single-colon form.",
+      "expected": "release:",
+      "features": [
+        "BKL-40"
+      ],
+      "id": "migrated",
+      "input": {
+        "families": [
+          "coverage",
+          "release"
+        ],
+        "prefix": "release::"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A prefix of another family is unchanged.",
+      "expected": "priority::",
+      "features": [
+        "BKL-40"
+      ],
+      "id": "other-family",
+      "input": {
+        "families": [
+          "coverage",
+          "release"
+        ],
+        "prefix": "priority::"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A single-colon prefix is unchanged.",
+      "expected": "coverage:",
+      "features": [
+        "BKL-40"
+      ],
+      "id": "already-multiple",
+      "input": {
+        "families": [
+          "coverage",
+          "release"
+        ],
+        "prefix": "coverage:"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "migratedPrefix",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::migrated_prefix"
+}

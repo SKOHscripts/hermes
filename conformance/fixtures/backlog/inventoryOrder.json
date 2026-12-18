@@ -1,0 +1,68 @@
+{
+  "cases": [
+    {
+      "description": "A child whose parent is in the list follows it, in list order; a child whose parent is absent keeps its place.",
+      "expected": {
+        "childCounts": [
+          {
+            "count": 2,
+            "parent": 1
+          },
+          {
+            "count": 1,
+            "parent": 5
+          }
+        ],
+        "children": [
+          2,
+          3,
+          6
+        ],
+        "order": [
+          1,
+          3,
+          6,
+          4,
+          5,
+          2
+        ]
+      },
+      "features": [
+        "BKL-15"
+      ],
+      "id": "parents-first",
+      "input": {
+        "items": [
+          {
+            "id": 1
+          },
+          {
+            "id": 2,
+            "parent": 5
+          },
+          {
+            "id": 3,
+            "parent": 1
+          },
+          {
+            "id": 4,
+            "parent": 99
+          },
+          {
+            "id": 5
+          },
+          {
+            "id": 6,
+            "parent": 1
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "inventoryOrder",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::hierarchy_view"
+}

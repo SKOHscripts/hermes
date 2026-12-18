@@ -6,7 +6,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing, settings and desktop domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing,
+settings, desktop and backlog domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -257,6 +258,16 @@ must say which features of the inventory they prove, so that the missing ones ar
     instance lock (in the reference's launcher, which imports the web module), a forced browser path naming an
     executable file (listed in `excluded`), and the processes, packaging, service and release workflow (scenarios,
     or class `none` for the reference's own build and service files).
+  - `backlog`: `backlogCounters`, `inventoryOrder`, `backlogHealth`, `completenessScore`, `workflowStates`,
+    `labelList`, `themeChanges`, `backlogCsv`, `migrationFamilies`, `labelMigrationPlan`, `migratedPrefix`. Item
+    lists become item numbers; an item linked to a request is `tracked`. The CSV columns become neutral keys (`id`,
+    `title`, `state`, `labels`, `release`, `releaseDue`, `assignees`, `author`, `createdAt`, `closedAt`,
+    `updatedAt`, `weight`, `tracked`, `blockedBy`, `requestBlockers`, `url`), the tracked column a boolean and the
+    number and weight numbers; the migration actions are `rename`, `merge` and `group`. The health check runs at
+    the case's `now`. Translated value (R2): the theme prefix `theme:` (input `themePrefix`); the workflow states,
+    their prefix and the blocked state are the case's. Not exported: every write of the edit panel, the bulk bar,
+    milestones and labels (class `writes`), and the page's filters, header and migration page (scenarios); BKL-13
+    is a defect and has no case, and the BKL-17 cases pin only the score, not the legend's wording.
 
 ### Errors and edge cases
 
