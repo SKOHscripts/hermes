@@ -336,7 +336,8 @@ withdrawn in the index.
 - **`wall-e`** (linuxX64Main): `Main.kt` parses arguments and environment into a run, builds the Curl client (its
   `caInfo` from R17; libcurl reads the proxy variables itself), and prints. `run(args, env, out, err): Int` holds the
   logic so tests call it without a process.
-- **`reports`**: no main code; the test of A2 only.
+- **`reports`**: no main code; the test of A2 only. It parses the HTML with jsoup before OpenHTMLtoPDF (`build.md`
+  § Decisions), and its test task declares `HERMES_PDF_SAMPLE` as an input, so a new sample reruns it.
 
 ### Data model and migrations
 

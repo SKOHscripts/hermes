@@ -9,6 +9,10 @@ ktor = "3.6.3"
 # The version Ktor depends on.
 kotlinx-io = "0.9.3"
 java-keyring = "1.0.4"
+openhtmltopdf = "1.2.8"
+# The PDFBox version OpenHTMLtoPDF depends on.
+pdfbox = "3.0.8"
+jsoup = "1.24.1"
 # The SLF4J version Ktor depends on.
 slf4j = "2.0.20"
 
@@ -35,6 +39,12 @@ ktor-server-html-builder = { module = "io.ktor:ktor-server-html-builder", versio
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
 # BSD-3-Clause; with secret-service (MIT), dbus-java (MIT), JNA (LGPL-2.1-or-later or Apache-2.0)
 java-keyring = { module = "com.github.javakeyring:java-keyring", version.ref = "java-keyring" }
+# LGPL-2.1-or-later; with PDFBox, its fonts and XMP (Apache-2.0) and pdfbox-graphics2d (Apache-2.0)
+openhtmltopdf-pdfbox = { module = "io.github.openhtmltopdf:openhtmltopdf-pdfbox", version.ref = "openhtmltopdf" }
+# Apache-2.0
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+# MIT
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 # MIT
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 

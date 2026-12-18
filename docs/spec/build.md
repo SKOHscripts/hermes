@@ -147,6 +147,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | kotlinx-io (tests of `conformance`; already a dependency of Ktor) | `conformance` | Apache-2.0 |
   | SLF4J simple binding (`app`, Ktor needs an SLF4J binding) | `app` | MIT |
   | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`) and PDFBox 3 (tests of `reports` only) | `reports` | LGPL-2.1-or-later; Apache-2.0 |
+| jsoup 1.24.1 (tests of `reports` only: reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
 
 - **Licences.** A dependency's licence must let HERMES be distributed under AGPL-3.0-or-later: Apache-2.0, MIT,
   BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, or a licence the owner adds to this list. EPL-1.0, CDDL
@@ -350,6 +351,11 @@ None.
   run would turn HERMES's checks red, or noisy, at every Kairos change, which SKOHscripts/wip decision 0003 refuses for
   the pins. The check belongs where both catalogs are local: with the included build (SKOHscripts/wip decision 0006,
   point 2.5, under review).
+- **jsoup in the early check of OpenHTMLtoPDF** (2026-12-18, at implementation): OpenHTMLtoPDF's own parser takes
+  XHTML only, and the reference exports HTML (`<br>`, `<meta>` without end tag), so step A2 of `skeleton.md` could not
+  render the owner's sample as first written. jsoup parses HTML as browsers do and hands OpenHTMLtoPDF a W3C document.
+  Rejected: asking the owner to convert the sample to XHTML (A2 would then not test what the reports slice will
+  render). The reports slice decides whether jsoup moves to its main code.
 - **No HTML builder in `conformance`** (2026-12-18, at implementation): the synthetic tracker answers JSON only, so
   the HTML builder is a library of `app` alone. Rejected: declaring it in `conformance` as first listed (an unused
   dependency).
