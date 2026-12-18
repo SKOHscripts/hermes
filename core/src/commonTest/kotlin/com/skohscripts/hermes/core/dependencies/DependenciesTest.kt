@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.dependencies
 
+import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.guards.blockedBySection
 import kotlin.test.Test
@@ -110,5 +111,72 @@ class DependenciesTest {
         assertEquals(listOf(2L, 3), syncedBlockers("Text\n<!-- WAIT:LINKS 2,3 -->\n", format))
         assertEquals(emptyList(), syncedBlockers("<!-- WAIT:LINKS  -->", format))
         assertNull(syncedBlockers("Text", format))
+    }
+
+    private val nearFinal = listOf("flow::testing", "flow::shipped")
+
+    /** dependencies R6: unread, closed (over a near-final state), near-final in any case, open. */
+    @Test
+    fun decidesTheStatusOfAWorkItemBlocker() {
+        assertEquals(BlockerStatus.UNREAD, blockerStatus(null, nearFinal))
+        assertEquals(BlockerStatus.CLOSED, blockerStatus(DependencyItem(2, open = false, labels = listOf("flow::testing")), nearFinal))
+        assertEquals(BlockerStatus.DEVELOPMENT_FINISHED, blockerStatus(DependencyItem(2, open = true, labels = listOf("kind::bug", "Flow::Shipped")), nearFinal))
+        assertEquals(BlockerStatus.OPEN, blockerStatus(DependencyItem(2, open = true, labels = listOf("flow::ready")), nearFinal))
+        assertEquals(BlockerStatus.OPEN, blockerStatus(DependencyItem(2, open = true, labels = listOf("flow::testing")), emptyList()))
+        assertFalse(BlockerStatus.UNREAD.lifted)
+        assertTrue(BlockerStatus.DEVELOPMENT_FINISHED.lifted && BlockerStatus.CLOSED.lifted)
+    }
+
+    /** dependencies R7: a closed item never; a request not lifted, or a work item not lifted (unread too) blocks; itself never. */
+    @Test
+    fun decidesWhetherAnItemIsBlocked() {
+        val read = listOf(
+            DependencyItem(2, open = false),
+            DependencyItem(3, open = true, labels = listOf("flow::testing")),
+            DependencyItem(4, open = true, labels = listOf("flow::review")),
+        ).associateBy { it.id }
+        fun blocked(item: DependencyItem) = isBlocked(item, read, nearFinal)
+        assertFalse(blocked(DependencyItem(1, open = false, blockedBy = listOf(4), requestBlockers = listOf(101))))
+        assertTrue(blocked(DependencyItem(1, open = true, requestBlockers = listOf(101, 102), liftedRequests = listOf(102))))
+        assertFalse(blocked(DependencyItem(1, open = true, requestBlockers = listOf(101, 102), liftedRequests = listOf(101, 102))))
+        assertFalse(blocked(DependencyItem(1, open = true, blockedBy = listOf(2, 3))))
+        assertTrue(blocked(DependencyItem(1, open = true, blockedBy = listOf(2, 4))))
+        assertTrue(blocked(DependencyItem(1, open = true, blockedBy = listOf(9))))
+        assertFalse(blocked(DependencyItem(1, open = true, blockedBy = listOf(1))))
+        assertFalse(blocked(DependencyItem(1, open = true)))
+    }
+
+    /**
+     * dependencies R8: the blocked label set, kept, lifted with a state left, lifted to the fallback state or to nothing,
+     * switched off; the plan leaves closed items and empty changes out.
+     */
+    @Test
+    fun putsTheDerivedStatesInLine() {
+        val states = listOf("flow::ready", "flow::stuck", "flow::doing")
+        fun change(labels: List<String>, blocked: Boolean, fallback: String? = "flow::free", label: String? = "flow::stuck") =
+            derivedStateChange(labels, blocked, label, fallback, states)
+        assertEquals(WorkItemChange(addLabels = listOf("flow::stuck")), change(listOf("kind::bug", "flow::ready"), blocked = true))
+        assertEquals(WorkItemChange(), change(listOf("Flow::Stuck"), blocked = true))
+        assertEquals(WorkItemChange(removeLabels = listOf("flow::stuck")), change(listOf("flow::stuck", "flow::doing"), blocked = false))
+        assertEquals(
+            WorkItemChange(addLabels = listOf("flow::free"), removeLabels = listOf("Flow::Stuck")),
+            change(listOf("kind::bug", "Flow::Stuck"), blocked = false),
+        )
+        assertEquals(WorkItemChange(removeLabels = listOf("flow::stuck")), change(listOf("flow::stuck"), blocked = false, fallback = null))
+        assertEquals(WorkItemChange(), change(listOf("flow::ready"), blocked = false))
+        assertEquals(WorkItemChange(), change(listOf("flow::ready"), blocked = true, label = null))
+        val items = listOf(
+            DependencyItem(1, open = true, labels = listOf("flow::ready"), blockedBy = listOf(2)),
+            DependencyItem(2, open = true, labels = listOf("flow::stuck")),
+            DependencyItem(3, open = false, labels = listOf("flow::stuck")),
+            DependencyItem(4, open = true, labels = listOf("flow::doing")),
+        )
+        assertEquals(
+            mapOf(
+                1L to WorkItemChange(addLabels = listOf("flow::stuck")),
+                2L to WorkItemChange(addLabels = listOf("flow::free"), removeLabels = listOf("flow::stuck")),
+            ),
+            derivedStateChanges(items, nearFinal, "flow::stuck", "flow::free", states),
+        )
     }
 }
