@@ -87,9 +87,11 @@ writing the trackers, and the run that applies the plan, follow in the second is
   back sets the label again, and a closed item is never changed. Only the items whose change is not empty are planned.
 - **R9.** When HERMES plans the propagation along the dependencies, it considers only the dependencies between two open
   work items read, a blocker that is not read or is closed propagating nothing (DEP-25). An item on a cycle of these
-  dependencies, or blocked by such an item directly or through others, is reported among the cycles (sorted ascending);
-  the dependencies between two reported items are left out, so that a cycle keeps its values, while a dependency with
-  one end outside still propagates (DEP-12).
+  dependencies (one that blocks itself, directly or through others) is reported among the cycles (sorted ascending);
+  an item that a cycle blocks without being on one is not. The dependencies whose blocker is on a cycle are left out,
+  so that a cycle member is never raised by the items it blocks and gives them nothing, not even a default priority,
+  while those items propagate with the others; a dependency whose blocker is on no cycle still propagates, even when the item
+  blocked is on a cycle (DEP-12).
 - **R10.** When HERMES plans the priorities (DEP-09), level 1 being the highest and the lowest level being the size of
   the profile's priority scale (at least one level, else the plan is refused), every item on a dependency that R9 keeps
   and that has no priority starts at the lowest level; then, repeatedly until nothing changes, a blocker whose level is
@@ -98,9 +100,9 @@ writing the trackers, and the run that applies the plan, follow in the second is
   pair is reported as a tie (sorted by the blocked item, then the blocker). Each new priority gives its cause: one level
   above the items it blocks whose final level put it there (sorted ascending), else the default priority of an item in a
   dependency.
-- **R11.** When HERMES plans the releases (DEP-07), it first adds the version prefix `v` to every release read that
-  follows the profile's release convention (it ends with the convention's suffix, and the part before the suffix
-  starts with a digit). A request blocker's version becomes the release of the convention: the version trimmed,
+- **R11.** When HERMES plans the releases (DEP-07), it first adds the version prefix `v` to the release of every open
+  item read that follows the profile's release convention (it ends with the convention's suffix, and the part before
+  the suffix starts with a digit); a closed item keeps its release (DEP-25). A request blocker's version becomes the release of the convention: the version trimmed,
   prefixed with `v` unless it starts with `v` or `V`, then the suffix; an empty version gives none. An open item
   requires the highest of its request blockers' releases (the first one on equal versions). Then, repeatedly until
   nothing changes, a blocked item takes its blocker's release when the blocker's version is higher, and an item takes
@@ -169,8 +171,8 @@ writing the trackers, and the run that applies the plan, follow in the second is
 - A request blocker without a known version: no release required (R11).
 - An empty priority scale: the plan is refused, as there is no lowest level (R10); a scale of one level ties every
   blocked item at level 1 with its blocker.
-- Hundreds of items: the fixed points of R10 and R11 run at most as many passes as items plus two, each pass linear in
-  the dependencies; a description is read in time linear in its length times its number of lines.
+- Hundreds of items: the cycles of R9 are found by one search per item, and the fixed points of R10 and R11 run at
+  most as many passes as items plus two, each search and each pass linear in the dependencies; a description is read in time linear in its length times its number of lines.
 
 ### Non-functional requirements
 
@@ -199,11 +201,11 @@ writing the trackers, and the run that applies the plan, follow in the second is
   (`DependenciesTest.kt::decidesWhetherAnItemIsBlocked`); the fixture `dependencies/isBlocked.json` replays.
 - R8: set, kept, lifted with a state left, lifted to the fallback, switched off, closed items untouched
   (`DependenciesTest.kt::putsTheDerivedStatesInLine`); the fixture `dependencies/blockedLabelChange.json` replays.
-- R9: closed and unread blockers, cycles and their downstream items, a blocker outside a cycle
+- R9: closed and unread blockers, cycles, items downstream of a cycle and between two cycles, a blocker outside a cycle
   (`DependenciesTest.kt::leavesCyclesAndClosedItemsOut`); the fixture `dependencies/propagationPlan.json` replays.
 - R10: one level above, never lowered, chains, ties, default priority, causes, an empty scale refused
   (`DependenciesTest.kt::raisesBlockersOneLevelAbove`); the fixture `dependencies/propagationPlan.json` replays.
-- R11: blocker releases by version, request versions, prefix harmonised, never lowered, causes
+- R11: blocker releases by version, request versions, prefix harmonised on open items only, never lowered, causes
   (`DependenciesTest.kt::propagatesReleases`); the fixture `dependencies/propagationPlan.json` replays.
 - R12: the plan's order, the labels swapped, the milestone by ID or left out, no write for nothing
   (`DependenciesTest.kt::turnsAPlannedChangeIntoOneWrite`).
@@ -324,29 +326,33 @@ The fixtures' inputs map to these parameters: `section.heading` and `section.lif
   would only copy `WorkItemChange`.
 - **The priority scale is a list of labels** (2026-12-18): the level is the position in the profile's list, which
   replaces the reference's hard-coded prefix and numbers (inventory, genericity notes); the label removed is the
-  scale's label for the current level, as the reference removes its canonical label. Question 4 below.
+  scale's label for the current level, as the reference removes its canonical label. Question 4 of the owner's
+  answers, below.
 - **Version numbers past a signed 64-bit integer** compare as the largest one; a reference number past it is not read.
   The code carries a `shortcut:` comment.
 - **Native pitfalls**: the markers with `{id}` or `{ids}` are split around the placeholder before each part is escaped,
   as an escaped text may be quoted as a whole; regions match with `[\s\S]*?`.
 
+- **The owner's answers to the questions of this slice** (owner, 2026-12-18: every recommendation taken). The
+  questions were recorded while writing the slice, each keeping the reference's behaviour (or the smallest option)
+  until answered:
+  1. *Items downstream of a cycle were reported as cycles* (R9): an item blocked by a cycle member was listed with the
+     cycle and received nothing from it, as `propagationPlan.json` pinned (case `cycle-downstream`); for themes the
+     owner had ruled the same behaviour a defect (DEP-15). Answer: report only the members of a cycle, and let an item
+     downstream receive nothing from the cycle but propagate with the others. Applied: R9, found by a search per item
+     rather than the reference's topological sort, which leaves the downstream items with the members; the case is
+     removed from the export and listed in the file's `excluded` (`conformance.md` § Business rules).
+  2. *The releases of closed items were harmonised too* (R11): the prefix was added to every release read, a closed
+     item included, while every other part of the propagation leaves closed items out (DEP-25). Answer: add it to open
+     items only. Applied: R11; no exported case showed a closed item harmonised, and the reference's behaviour is listed
+     in the `excluded` of `propagationPlan.json` so that no case pins it.
+  3. *A version is the first number found* (R11): a release outside the convention, such as "Sprint 12", compares as
+     version 12.0.0, so it can win over a versioned release and be propagated to the items it blocks. No fixture case
+     shows it. Answer: keep it for parity, and revisit after the shadow run.
+  4. *A priority outside the scale is no priority* (R12): the reference reads any number after its priority prefix as
+     a level, so a level beyond its scale counts; the rewrite reads only the labels of the profile's scale. Answer: keep
+     the scale's labels only.
+
 ### Open questions
 
-The reference's doubtful behaviours found while writing this slice, recorded rather than chosen. Each keeps the
-reference's behaviour (or the smallest option, said so) until the owner answers; they are left open on purpose while
-the status says implemented, an exception to the suite's rule that the answers close, as `guards.md` did.
-
-1. **Items downstream of a cycle are reported as cycles** (R9): an item blocked by a cycle member is listed with the
-   cycle and receives nothing from it, which `propagationPlan.json` pins (case `cycle-downstream`). For themes the
-   owner ruled the same behaviour a defect (DEP-15). Recommendation: report only the members of a cycle, and let an
-   item downstream receive nothing from the cycle but propagate with the others, as for themes; this needs a new
-   export of the case.
-2. **The releases of closed items are harmonised too** (R11): the prefix is added to every release read, a closed
-   item included, while every other part of the propagation leaves closed items out (DEP-25). Recommendation: add it
-   to open items only.
-3. **A version is the first number found** (R11): a release outside the convention, such as "Sprint 12", compares as
-   version 12.0.0, so it can win over a versioned release and be propagated to the items it blocks. No fixture case
-   shows it. Recommendation: keep it for parity, and revisit after the shadow run.
-4. **A priority outside the scale is no priority** (R12): the reference reads any number after its priority prefix as
-   a level, so a level beyond its scale counts; the rewrite reads only the labels of the profile's scale (the smallest
-   option). Recommendation: keep the scale's labels only.
+None.

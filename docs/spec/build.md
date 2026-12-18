@@ -150,11 +150,12 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | SLF4J simple binding (`app`, Ktor needs an SLF4J binding) | `app` | MIT |
   | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`) and PDFBox 3 (tests of `reports` only) | `reports` | LGPL-2.1-or-later; Apache-2.0 |
 | jsoup 1.24.1 (tests of `reports` only: reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
-| SQLDelight 2.4.0 (`app.cash.sqldelight`): its Gradle plugin, which generates the database code at build time, and its SQLite driver, with the SQLDelight runtime and JDBC driver and sqlite-jdbc 3.53.4.0 (`org.xerial`), which bundles the SQLite library (`storage.md`) | `storage` | Apache-2.0; the bundled SQLite is in the public domain (`storage.md` § Open questions); the plugin's own build-time dependencies, not distributed: KotlinPoet, sql-psi, jheaps (Apache-2.0), apfloat (MIT), JGraphT (EPL-2.0 or LGPL-2.1-or-later), the JUnit BOM (EPL-2.0) |
+| SQLDelight 2.4.0 (`app.cash.sqldelight`): its Gradle plugin, which generates the database code at build time, and its SQLite driver, with the SQLDelight runtime and JDBC driver and sqlite-jdbc 3.53.4.0 (`org.xerial`), which bundles the SQLite library (`storage.md`) | `storage` | Apache-2.0; the bundled SQLite is in the public domain (the licence list below); the plugin's own build-time dependencies, not distributed: KotlinPoet, sql-psi, jheaps (Apache-2.0), apfloat (MIT), JGraphT (EPL-2.0 or LGPL-2.1-or-later), the JUnit BOM (EPL-2.0) |
 
 - **Licences.** A dependency's licence must let HERMES be distributed under AGPL-3.0-or-later: Apache-2.0, MIT,
   BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, the curl licence (an MIT variant, for the libcurl that the
-  Curl engine links into WALL-E), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
+  Curl engine links into WALL-E), the public domain (the SQLite library that sqlite-jdbc bundles, owner, 2026-12-18,
+  `storage.md` § Decisions), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
   are refused. The rule applies to what HERMES distributes: the libraries in the application image and those linked
   into WALL-E; a test-only dependency is listed with its licence but not refused (§ Decisions). A pull request that
   adds a library adds its row above and its catalog comment, and lists its new transitive dependencies

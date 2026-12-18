@@ -145,7 +145,9 @@ must say which features of the inventory they prove, so that the missing ones ar
     request's context table, `<!-- BLOCKERS:CONTEXT <id> -->` and `<!-- BLOCKERS:CONTEXT:END -->` (input
     `contextMarkers`, `{id}` standing for the request number). Section bounds are
     character offsets, and the cases are ASCII. Not exported: carriage-return line endings in
-    `descriptionsEquivalent` (a fixture string never holds one, R3, so they are listed in its `excluded`).
+    `descriptionsEquivalent` (a fixture string never holds one, R3, so they are listed in its `excluded`), and the
+    reference defects the owner ruled out, listed in the `excluded` of `mergeBlockers` and `propagationPlan` (the
+    items downstream of a cycle reported as cycles, the releases of closed items harmonised).
   - `forecast`: `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday`, `holidayCalendar`,
     `teamThroughput`, `weeklyThroughputSamples`, `monteCarloForecast`, `remainingEffort`, `releaseReadiness`,
     `versionOrder`, `versionOverlaps`, `releaseRoadmap`, `burnReconstruction`, `burnupChart`, `goNoGo`,

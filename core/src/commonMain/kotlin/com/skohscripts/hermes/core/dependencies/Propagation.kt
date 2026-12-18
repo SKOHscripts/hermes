@@ -20,7 +20,7 @@ data class PropagationPlan(val changes: List<PlannedChange>, val cycles: List<Lo
 /**
  * The releases and priorities to propagate along the dependencies of the [items] read (dependencies R9 to R12):
  * [requestVersions] by request number, [lowestPriority] the size of the priority scale (≥ 1), [releaseSuffix] the
- * suffix of the release convention. Nothing is lowered; the cycles keep their values.
+ * suffix of the release convention. Nothing is lowered; a cycle member is never raised by what it blocks.
  */
 fun propagationPlan(items: List<DependencyItem>, requestVersions: Map<Long, String>, lowestPriority: Int, releaseSuffix: String): PropagationPlan {
     require(lowestPriority >= 1) { "the priority scale needs at least one level" }
@@ -28,8 +28,9 @@ fun propagationPlan(items: List<DependencyItem>, requestVersions: Map<Long, Stri
     val openIds = open.map { it.id }.toSet()
     // A dependency is (blocked, blocker), between two open items read (R9).
     val all = open.flatMap { item -> item.blockedBy.filter { it in openIds }.map { item.id to it } }
-    val cycles = cycleReport(all)
-    val edges = all.filterNot { it.first in cycles && it.second in cycles }
+    val cycles = cycleMembers(all)
+    // A cycle member blocks nothing here: never raised by the items it blocks, it gives them nothing either (R9).
+    val edges = all.filterNot { it.second in cycles }
 
     val required = LinkedHashMap<Long, String>()
     for (item in open) {
@@ -45,7 +46,9 @@ fun propagationPlan(items: List<DependencyItem>, requestVersions: Map<Long, Stri
     val priorities = items.associate { it.id to it.priority }
     val inDependency = edges.flatMap { it.toList() }.toSet()
     val startPriorities = priorities.mapValues { (id, level) -> level ?: if (id in inDependency) lowestPriority else null }
-    val newReleases = resolveReleases(releases.mapValues { harmonised(it.value, releaseSuffix) }, edges, required)
+    // Only an open item's release is harmonised; a closed item keeps its own (R11).
+    val start = releases.mapValues { (id, title) -> if (id in openIds) harmonised(title, releaseSuffix) else title }
+    val newReleases = resolveReleases(start, edges, required)
     val newPriorities = resolvePriorities(startPriorities, edges)
 
     val raisedFor = LinkedHashMap<Long, MutableList<Long>>()
@@ -104,22 +107,20 @@ fun PlannedChange.toWorkItemChange(currentPriority: Int?, scale: List<String>, m
 
 private fun oneLevelAbove(level: Int) = maxOf(1, level - 1)
 
-/**
- * The items on a cycle or downstream of one (R9): those left once the items that no dependency blocks are removed, one
- * after the other, as the reference's topological sort does.
- */
-private fun cycleReport(edges: List<Pair<Long, Long>>): Set<Long> {
-    val waiting = edges.groupingBy { it.first }.eachCount().toMutableMap()
-    val unblocks = edges.groupBy({ it.second }, { it.first })
-    val ready = ArrayDeque(edges.flatMap { it.toList() }.distinct().filter { (waiting[it] ?: 0) == 0 })
-    while (ready.isNotEmpty()) {
-        for (blocked in unblocks[ready.removeLast()].orEmpty()) {
-            val left = waiting.getValue(blocked) - 1
-            waiting[blocked] = left
-            if (left == 0) ready += blocked
+/** The items on a cycle (R9): those that reach themselves through their blockers, one search per item. */
+private fun cycleMembers(edges: List<Pair<Long, Long>>): Set<Long> {
+    val blockers = edges.groupBy({ it.first }, { it.second })
+    return blockers.keys.filterTo(HashSet()) { start ->
+        val seen = HashSet<Long>()
+        val next = ArrayDeque(blockers.getValue(start))
+        var found = false
+        while (next.isNotEmpty() && !found) {
+            val item = next.removeLast()
+            found = item == start
+            if (seen.add(item)) next += blockers[item].orEmpty()
         }
+        found
     }
-    return waiting.filterValues { it > 0 }.keys
 }
 
 /** Each blocked item takes a higher release of its blocker, each item a higher required release, until stable (R11). */

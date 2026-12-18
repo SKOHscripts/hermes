@@ -49,7 +49,10 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Decisions
 
-_None yet._
+- **PRV-14 is dropped at cutover** (owner, 2026-12-18): the one-off maintenance scripts are not rewritten; the
+  default-priority pass hard-codes an instance's milestones, and the reassignment of the delivery project of existing
+  links fixed a one-time migration. They disappear with the reference at cutover (#28)
+  ([connector spec](../spec/providers.md)).
 
 ## Done when
 
@@ -62,4 +65,4 @@ _None yet._
 
 - PRV-01 and PRV-02 become implementations of the provider interfaces; their capabilities are declared (Phase 0).
 - PRV-13: the mock server becomes an in-memory connector, which is also the second implementation that keeps the abstraction honest. The walking skeleton chose a synthetic GitLab behind the real connector instead, for tests and the demo ([skeleton spec](../spec/skeleton.md), decision "The mock connector is a synthetic GitLab behind the real connector"); the in-memory connector stays the plan for the second implementation of Phase 5.
-- PRV-14: probably dropped (one-off migrations). Decide explicitly. The default-priority pass hard-codes a milestone exception list: instance-specific, it would be configuration if kept.
+- PRV-14: dropped at cutover (§ Decisions). The default-priority pass hard-codes a milestone exception list: instance-specific, it would be configuration if kept.

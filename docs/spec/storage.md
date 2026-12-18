@@ -89,7 +89,8 @@ scope).
   - the item reference is the text the write path gives for the item, its number for a work item (`12`) or a request
     (`4321`).
   The same item written two ways (a trailing `/` on the tracker address) gets two keys: its backups are split, never
-  mixed with another item's.
+  mixed with another item's. The profile schema normalises the address when it is loaded, in the settings slice
+  (§ Decisions).
 - **Backups.** 20 per item, the newest kept, by order of saving; the time of a save is the store's clock in UTC, to
   the millisecond. There is no bound on the number of items.
 - **Work item.** As the core defines it: number (from 1, unique in its project), title (any text, possibly empty),
@@ -170,8 +171,10 @@ scope).
   "Desktop packaging" slice, which owns the data directory (DSK-09, DSK-11, DSK-14 name it); until then no part of the
   application opens the store. That slice also adds the JDK's `java.sql` module to the application image, which the
   SQLite driver needs.
-- **More fields of a work item or a milestone**: the connector slice may add fields to the core's work item; storing
-  them is the first real migration, with the slice that reads them from the cache.
+- **More fields of a work item or a milestone**: the connector slice added fields to the core's `WorkItem` and a core
+  `Milestone`; the slice that first refreshes the cache (the work queues slice, with the refresh run above) chooses
+  which of them the cache keeps, and replaces `CachedMilestone` by the core's `Milestone`, in one migration
+  (§ Decisions).
 - **Cleaning the cache of a project that is no longer configured**: its rows stay until a refresh of that project;
   nothing reads them.
 
@@ -269,25 +272,30 @@ version-2 file with data.
 - **Replace, not update** (2026-12-18): the cache holds only what a refresh reads, so deleting the project's rows and
   inserting the new ones gives the same result as an update, in fewer lines. The transition tracking turns it into an
   update when rows carry what the refresh does not read (§ Out of scope).
-- **The milestone type is the store's** (2026-12-18): the core has no milestone yet, and the connector slice, which
-  reads them, works on the core at the same time. `CachedMilestone` holds the three fields a reader of the cache needs
-  first (the due date of PRV-22). See the open questions.
+- **The milestone type is the store's until the cache is refreshed** (2026-12-18): the core had no milestone when this
+  slice was written, and the connector slice, which reads them, worked on the core at the same time. `CachedMilestone`
+  holds the three fields a reader of the cache needs first (the due date of PRV-22). The store takes the core's
+  `Milestone` instead (question 2 of the owner's answers, below), in the slice that first refreshes the cache.
 - **Blocking functions** (2026-12-18): JDBC is blocking, and the module is on the JVM only. The caller chooses its
   dispatcher. Rejected: SQLDelight's asynchronous generation, which only the browser driver needs.
 - **The SQL files are in `commonMain`** (2026-12-18), SQLDelight's default folder, though the module has only the JVM
   target; the Kotlin code is in `jvmMain`.
 
+- **The owner's answers to the questions of this slice** (owner, 2026-12-18: every recommendation taken). The
+  questions were recorded while writing the slice, each keeping the smallest option until answered:
+  1. *The licence of SQLite*: the SQLite JDBC driver (Apache-2.0) bundles the SQLite library, which is in the public
+     domain, a case the licence list of `build.md` did not name. Answer: the public domain joins that list, with SQLite
+     as its case (`build.md` § Business rules, "Licences"); it puts no condition on distribution.
+  2. *The milestone type*: `CachedMilestone` belonged to the store while the core had no milestone; the connector slice
+     has since added the core's `Milestone`. Answer: the store takes the core's `Milestone` in place of its own. Not
+     applied yet: nothing reads the cache, the core's type holds fields the cache does not keep (whether the milestone
+     is open, its start date, description and web address), and the slice that first refreshes the cache (the work
+     queues slice, § Out of scope) decides which of the new `WorkItem` and `Milestone` fields the cache keeps, in one
+     migration. Switching today would read back an open state the cache never stored, or need that migration now.
+  3. *The tracker part of the key is the API address as written* (§ Business rules, "Item key"): two spellings of one
+     address split the backups and the cache. Answer: keep it; the profile schema normalises the address (no trailing
+     `/`) when it is loaded, in the settings slice.
+
 ### Open questions
 
-Left open on purpose while the status says implemented, as in `guards.md`; each keeps the smallest option until the
-owner answers.
-
-1. **The licence of SQLite.** The SQLite JDBC driver (Apache-2.0) bundles the SQLite library, which is in the public
-   domain, a case the licence list of `build.md` does not name. Recommendation: add "public domain" to that list; it
-   puts no condition on distribution.
-2. **The milestone type.** `CachedMilestone` belongs to the store while the core has no milestone. Recommendation:
-   when the connector slice or the backlog steering slice adds a milestone to the core, the store takes it in place of
-   its own, with a migration if it brings fields to keep.
-3. **The tracker part of the key is the API address as written.** Two spellings of one address split the backups and
-   the cache. Recommendation: keep it; the profile schema, in the settings slice, normalises the address (no trailing
-   `/`) when it is loaded.
+None.
