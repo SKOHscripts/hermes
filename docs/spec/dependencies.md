@@ -117,13 +117,14 @@ writing the trackers, and the run that applies the plan, follow in the second is
 - **R13.** When HERMES writes the blocked-by section of a description, it builds it from the profile's texts (DEP-02):
   the first accepted heading as a level-2 heading, a blank line, the table's start marker, the sync marker when there
   is one, the five column titles and their separator row, one row per request (in the order R2 reads them) then one
-  row per work-item blocker (in the order given), or a single row of dashes when there is none, the context tables
+  row per work-item blocker (in the order given, each once, 0 dropped), or a single row of dashes when there is none, the context tables
   kept, the table's end marker, a blank line and the help sentence. A request row keeps the version, status and lifted
   state its row already says (empty and blocking when it has none), so that a lifted row stays until a person removes
   it (DEP-03, DEP-23); a work-item row has no version, and its status is the word of its R6 status, or, for an unread
   blocker, the status its row already says, the row being lifted when that word is the profile's word for development
   finished or closed. An older-format table is rewritten in the current format with its versions (DEP-20). A request's
-  context table that the section holds stays as written, after the rows, for every request still listed (DEP-04). Each
+  context table that the table holds, between the table's markers, stays as written, after the rows, for every request
+  still listed (DEP-04). Each
   cell is trimmed, its line breaks are spaces, its `|` is escaped `\|`, and an empty cell is "-". A reference is a link
   `[#<n>](<address>)` when the profile gives the address of that tracker, else `#<n>`. The sync marker records the
   numbers the caller gives, sorted ascending without duplicates, or else keeps the marker in place, if any. Writing the
@@ -159,7 +160,8 @@ writing the trackers, and the run that applies the plan, follow in the second is
 
 ### Errors and edge cases
 
-- No description, or one without a section: no blocker, no row, no sync marker (R1 to R3, R5).
+- No description, or one without a section: no blocker and no row (R1 to R3); a sync marker is read wherever it
+  stands (R5).
 - A heading inside a sentence, or with other words: not the section (R1); its references are team text.
 - A context table, or a help sentence holding a reference: never read as a blocker (R2).
 - An item listed as its own blocker: ignored by R7; R9 reports it among the cycles, as the reference does.
