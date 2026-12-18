@@ -397,6 +397,10 @@ None.
   the JVM result arrives first. `check -x linuxX64Test` keeps any future check in the `jvm` job without listing it.
 - **Pitfall: the `ldd` of a Kotlin/Native binary** lists the C library, the math library, the dynamic loader and
   zlib; a glibc older than Kotlin/Native's sysroot cannot run it, and a musl image (Alpine) cannot run it at all.
+  Measured on the first build (2026-12-18): WALL-E also needs `libresolv.so.2`, `libpthread.so.0`, `libutil.so.1`,
+  `libcrypt.so.1`, `librt.so.1`, `libdl.so.2` and `libgcc_s.so.1`, and weighs 12.7 MB. `libcrypt.so.1` is missing on
+  distributions that ship only libxcrypt's `libcrypt.so.2` (it then comes from a compatibility package, such as
+  `libxcrypt-compat`): A1 checks it in the pipeline image.
 
 ### Open questions
 

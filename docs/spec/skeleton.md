@@ -232,7 +232,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R15: `WallETest.kt::dryRunPrintsDemoItems`, `WallETest.kt::flattensControlCharacters`.
 - R16: `WallETest.kt::refusesToRunWithoutDryRun`, `WallETest.kt::namesMissingConfiguration`,
   `WallETest.kt::reportsReadErrors`.
-- R17: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile` (the Curl engine's CA
+- R17: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`, `WallETest.kt::helpPrintsUsage` (the Curl engine's CA
   bundle is the file of `SSL_CERT_FILE` when it names one, the default path otherwise: Ktor's CIO server serves no TLS
   on linuxX64, so a real handshake is proven by A1), and acceptance step A1.
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`,
@@ -443,6 +443,14 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   leave out --profile", "profile <path>: cannot be read: <cause>", and "cannot store the token in the keyring:
   <cause>"; `hermes token set` prompts "Token: " on a terminal. The table's caption is "Work items of <project>". The
   demo prints its tracker line before the line of R10.
+- **WALL-E's texts the spec left open** (2026-12-18, at implementation): a missing setting gives "wall-e: missing
+  <list>", the list joined by ", " from "--api-url or CI_API_V4_URL", "--project or CI_PROJECT_ID" and
+  "GITLAB_TRIAGE_TOKEN", an empty variable counting as missing; an option gives "wall-e: unknown option <option>" or
+  "wall-e: option <option> needs a value", then the usage. The usage is "usage: wall-e --dry-run [--api-url URL]
+  [--project ID_OR_PATH]", "wall-e --help | --version", and a sentence saying where the token, the address and the
+  project come from. The line "Mode: dry run, nothing is written." is printed before the read, so a failed run shows
+  it too. Control characters are U+0000 to U+001F and U+007F to U+009F. `SSL_CERT_FILE` "names a file" when it is a
+  regular file (`stat`); a trailing `/` of the API address is removed, as in a profile.
 - **The keyring's message in both cases** (2026-12-18, at implementation): java-keyring answers a missing secret and
   an unreadable keyring with the same exception, so R8 prints the message of R8 then "keyring: <the keyring's
   message>" in both cases. Rejected: telling them apart by the text of the message, which the library does not
