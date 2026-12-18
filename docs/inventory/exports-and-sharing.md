@@ -16,7 +16,7 @@ These are the features of this domain in the reference implementation (Python, `
 | EXP-01 | PDF prioritisation report by batch, on the filtered selection | `app/pdf.py::render_report_pdf`, `app/main.py::export_pdf`, `templates/pdf_report.html` | ? |
 | EXP-02 | CSV export of the links, with one priority/comment column pair per stakeholder | `app/csv_export.py::export_csv`, `app/main.py::export_csv_route` | ? |
 | EXP-03 | "Copy the table": the table as displayed, copied as inline-styled HTML plus plain text, with the applied filters recalled; fallback chain: rich clipboard, then copy of an off-screen selection, then opening `/export/html` | `app/html_export.py`, `templates/export_table.html`, `templates/dashboard.html` (script) | ? |
-| EXP-04 | Followed custom fields as a column right after the version in the four exports (PDF, Excel, CSV, e-mail table) | `app/pdf.py`, `app/excel.py`, `app/csv_export.py`, `app/html_export.py` | ? |
+| EXP-04 | Followed custom fields as a column right after the version in the four exports (PDF, Excel, CSV, e-mail table) | `app/pdf.py`, `app/excel.py`, `app/csv_export.py`, `app/html_export.py` | monthly |
 | EXP-05 | Read-only share link with a token: links dashboard, backlog, weekly report, roadmap, themes, theme report; no write possible. An empty token disables sharing and a wrong token answers "not found". The token routes are not exempt from the login redirect: once an administrator role exists, a visitor without a session is sent to the login screen first | `app/main.py::_check_share_token`, `shared_dashboard`, `shared_gitlab_pilotage`, `_require_login` | ? |
 | EXP-06 | Share base URL setting (trailing slash removed; empty means the browser's own origin) and a local diagnostic of network sharing | `app/config.py::share_base`, `scripts/diagnose-share.sh`, `make hermes-share` | ? |
 | EXP-07 | "Share" button on the links dashboard (shown only when a token is set and not in the shared view): copies `<base>/shared/<token>/?<active filters>&view=<grouping>`, base = share base URL, else the browser origin; if the clipboard is refused, a dialog shows the link to copy; the button briefly says the link was copied | `templates/dashboard.html` (script) | ? |
@@ -36,7 +36,8 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Decisions
 
-_None yet._
+- **Reference defects are fixed, not reproduced** (owner, 2026-12-18): the rewrite corrects EXP-20. The corrected behaviour is written in the
+  domain's spec, and the parity oracle does not pin the defect ([conformance spec](../spec/conformance.md)).
 
 ## Done when
 
