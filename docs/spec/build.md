@@ -132,8 +132,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **Versions.** `gradle/libs.versions.toml` holds every version: a module's build file names a dependency through
   the catalog only (a review rule; R4 catches what a build can). The keys HERMES shares with Kairos's
   `kmp/gradle/libs.versions.toml` have Kairos's names and values (SKOHscripts/Kairos at `aa9ffd6`, 2026-12-17):
-  `kotlin` 2.4.20, `coroutines` 1.11.0, `serialization` 1.11.0, and later `datetime` 0.8.0 and `sqldelight` 2.4.0
-  when a module first uses them; the wrapper is Gradle 9.8.0 and every module compiles with `jvmToolchain(21)`. A key
+  `kotlin` 2.4.20, `coroutines` 1.11.0, `serialization` 1.11.0, `sqldelight` 2.4.0 (with the library key
+  `sqldelight-sqlite-driver` and the plugin key `sqldelight`), and later `datetime` 0.8.0 when a module first uses it;
+  the wrapper is Gradle 9.8.0 and every module compiles with `jvmToolchain(21)`. A key
   is added only with the first module that uses it. Kairos leads: HERMES moves a shared version only to Kairos's
   value, in a pull request of its own.
 - **Libraries of the skeleton**, all free software on Maven Central, each with its licence in a comment of the
@@ -148,6 +149,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | SLF4J simple binding (`app`, Ktor needs an SLF4J binding) | `app` | MIT |
   | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`) and PDFBox 3 (tests of `reports` only) | `reports` | LGPL-2.1-or-later; Apache-2.0 |
 | jsoup 1.24.1 (tests of `reports` only: reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
+| SQLDelight 2.4.0 (`app.cash.sqldelight`): its Gradle plugin, which generates the database code at build time, and its SQLite driver, with the SQLDelight runtime and JDBC driver and sqlite-jdbc 3.53.4.0 (`org.xerial`), which bundles the SQLite library (`storage.md`) | `storage` | Apache-2.0; the bundled SQLite is in the public domain (`storage.md` § Open questions); the plugin's own build-time dependencies, not distributed: KotlinPoet, sql-psi, jheaps (Apache-2.0), apfloat (MIT), JGraphT (EPL-2.0 or LGPL-2.1-or-later), the JUnit BOM (EPL-2.0) |
 
 - **Licences.** A dependency's licence must let HERMES be distributed under AGPL-3.0-or-later: Apache-2.0, MIT,
   BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, the curl licence (an MIT variant, for the libcurl that the
@@ -240,7 +242,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **Root build.** `settings.gradle.kts`: `rootProject.name = "hermes"`, the plugin and dependency repositories
   (Maven Central and the Gradle plugin portal only), the seven `include(...)` lines. `build.gradle.kts`: the plugins
-  declared once with `apply false` (Kotlin Multiplatform, Kotlin serialization) and `base`, which gives the root its
+  declared once with `apply false` (Kotlin Multiplatform, Kotlin serialization, SQLDelight) and `base`, which gives the root its
   `check`, the `testLogging` of Kairos (a failed test prints its message and full stack), on every test task, native
   ones included, the task `checkModuleDependencies` and its tables, and `check` depending on it. `gradle.properties`: `hermes.version`, `org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8`,
   `org.gradle.caching=true`, `kotlin.code.style=official`. Every configuration of every module gets

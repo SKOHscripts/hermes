@@ -5,6 +5,7 @@ plugins {
     base // gives the root a `check` that runs checkModuleDependencies
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.sqldelight) apply false
 }
 
 /** One row of the module table of docs/spec/build.md § Business rules. */

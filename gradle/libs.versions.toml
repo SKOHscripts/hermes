@@ -5,6 +5,7 @@
 kotlin = "2.4.20"
 coroutines = "1.11.0"
 serialization = "1.11.0"
+sqldelight = "2.4.0"
 ktor = "3.6.3"
 # The version Ktor depends on.
 kotlinx-io = "0.9.3"
@@ -45,9 +46,13 @@ openhtmltopdf-pdfbox = { module = "io.github.openhtmltopdf:openhtmltopdf-pdfbox"
 pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 # MIT
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+# Apache-2.0; with sqlite-jdbc (Apache-2.0), which bundles SQLite (public domain)
+sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 # MIT
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+# Apache-2.0
+sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
