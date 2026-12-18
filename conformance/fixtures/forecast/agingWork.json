@@ -1,0 +1,528 @@
+{
+  "cases": [
+    {
+      "description": "Upstream open items by age since entering their state (creation when unknown), with levels.",
+      "expected": {
+        "counts": {
+          "beyondMedian": 2,
+          "beyondP85": 1,
+          "withinBounds": 1
+        },
+        "p50": 10,
+        "p85": 30,
+        "rows": [
+          {
+            "ageDays": 57,
+            "item": 1,
+            "level": "beyondP85",
+            "release": "v1.4.0",
+            "state": "review"
+          },
+          {
+            "ageDays": 21,
+            "item": 3,
+            "level": "beyondMedian",
+            "release": null,
+            "state": "analysis"
+          },
+          {
+            "ageDays": 12,
+            "item": 2,
+            "level": "beyondMedian",
+            "release": null,
+            "state": "in-progress"
+          },
+          {
+            "ageDays": 1,
+            "item": 6,
+            "level": "withinBounds",
+            "release": null,
+            "state": "ready"
+          }
+        ],
+        "total": 4
+      },
+      "features": [
+        "FCS-27"
+      ],
+      "id": "levels",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "p50": 10,
+        "p85": 30,
+        "topN": 20,
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "open": true,
+            "release": "v1.4.0",
+            "stateSince": "2026-01-20",
+            "workflowState": "review"
+          },
+          {
+            "createdAt": null,
+            "id": 2,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-06",
+            "workflowState": "in-progress"
+          },
+          {
+            "createdAt": "2026-02-25T10:00:00Z",
+            "id": 3,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "createdAt": null,
+            "id": 4,
+            "open": true,
+            "release": null,
+            "stateSince": "2025-12-01",
+            "workflowState": "integration"
+          },
+          {
+            "createdAt": "2025-11-01T10:00:00Z",
+            "id": 5,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "createdAt": null,
+            "id": 6,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-17",
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 7,
+            "open": false,
+            "release": null,
+            "stateSince": "2025-10-01",
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 8,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "ready"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Only the N oldest rows are kept; the counts cover them all.",
+      "expected": {
+        "counts": {
+          "beyondMedian": 2,
+          "beyondP85": 1,
+          "withinBounds": 1
+        },
+        "p50": 10,
+        "p85": 30,
+        "rows": [
+          {
+            "ageDays": 57,
+            "item": 1,
+            "level": "beyondP85",
+            "release": "v1.4.0",
+            "state": "review"
+          },
+          {
+            "ageDays": 21,
+            "item": 3,
+            "level": "beyondMedian",
+            "release": null,
+            "state": "analysis"
+          }
+        ],
+        "total": 4
+      },
+      "features": [
+        "FCS-27"
+      ],
+      "id": "top-n",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "p50": 10,
+        "p85": 30,
+        "topN": 2,
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "open": true,
+            "release": "v1.4.0",
+            "stateSince": "2026-01-20",
+            "workflowState": "review"
+          },
+          {
+            "createdAt": null,
+            "id": 2,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-06",
+            "workflowState": "in-progress"
+          },
+          {
+            "createdAt": "2026-02-25T10:00:00Z",
+            "id": 3,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "createdAt": null,
+            "id": 4,
+            "open": true,
+            "release": null,
+            "stateSince": "2025-12-01",
+            "workflowState": "integration"
+          },
+          {
+            "createdAt": "2025-11-01T10:00:00Z",
+            "id": 5,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "createdAt": null,
+            "id": 6,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-17",
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 7,
+            "open": false,
+            "release": null,
+            "stateSince": "2025-10-01",
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 8,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "ready"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without a p85 threshold only the median level can trigger.",
+      "expected": {
+        "counts": {
+          "beyondMedian": 3,
+          "beyondP85": 0,
+          "withinBounds": 1
+        },
+        "p50": 10,
+        "p85": null,
+        "rows": [
+          {
+            "ageDays": 57,
+            "item": 1,
+            "level": "beyondMedian",
+            "release": "v1.4.0",
+            "state": "review"
+          },
+          {
+            "ageDays": 21,
+            "item": 3,
+            "level": "beyondMedian",
+            "release": null,
+            "state": "analysis"
+          },
+          {
+            "ageDays": 12,
+            "item": 2,
+            "level": "beyondMedian",
+            "release": null,
+            "state": "in-progress"
+          },
+          {
+            "ageDays": 1,
+            "item": 6,
+            "level": "withinBounds",
+            "release": null,
+            "state": "ready"
+          }
+        ],
+        "total": 4
+      },
+      "features": [
+        "FCS-27"
+      ],
+      "id": "median-only",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "p50": 10,
+        "p85": null,
+        "topN": 20,
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "open": true,
+            "release": "v1.4.0",
+            "stateSince": "2026-01-20",
+            "workflowState": "review"
+          },
+          {
+            "createdAt": null,
+            "id": 2,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-06",
+            "workflowState": "in-progress"
+          },
+          {
+            "createdAt": "2026-02-25T10:00:00Z",
+            "id": 3,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "createdAt": null,
+            "id": 4,
+            "open": true,
+            "release": null,
+            "stateSince": "2025-12-01",
+            "workflowState": "integration"
+          },
+          {
+            "createdAt": "2025-11-01T10:00:00Z",
+            "id": 5,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "createdAt": null,
+            "id": 6,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-17",
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 7,
+            "open": false,
+            "release": null,
+            "stateSince": "2025-10-01",
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 8,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "ready"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without thresholds every item is within bounds.",
+      "expected": {
+        "counts": {
+          "beyondMedian": 0,
+          "beyondP85": 0,
+          "withinBounds": 4
+        },
+        "p50": null,
+        "p85": null,
+        "rows": [
+          {
+            "ageDays": 57,
+            "item": 1,
+            "level": "withinBounds",
+            "release": "v1.4.0",
+            "state": "review"
+          },
+          {
+            "ageDays": 21,
+            "item": 3,
+            "level": "withinBounds",
+            "release": null,
+            "state": "analysis"
+          },
+          {
+            "ageDays": 12,
+            "item": 2,
+            "level": "withinBounds",
+            "release": null,
+            "state": "in-progress"
+          },
+          {
+            "ageDays": 1,
+            "item": 6,
+            "level": "withinBounds",
+            "release": null,
+            "state": "ready"
+          }
+        ],
+        "total": 4
+      },
+      "features": [
+        "FCS-27"
+      ],
+      "id": "no-thresholds",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "p50": null,
+        "p85": null,
+        "topN": 20,
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "open": true,
+            "release": "v1.4.0",
+            "stateSince": "2026-01-20",
+            "workflowState": "review"
+          },
+          {
+            "createdAt": null,
+            "id": 2,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-06",
+            "workflowState": "in-progress"
+          },
+          {
+            "createdAt": "2026-02-25T10:00:00Z",
+            "id": 3,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "createdAt": null,
+            "id": 4,
+            "open": true,
+            "release": null,
+            "stateSince": "2025-12-01",
+            "workflowState": "integration"
+          },
+          {
+            "createdAt": "2025-11-01T10:00:00Z",
+            "id": 5,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "createdAt": null,
+            "id": 6,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-17",
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 7,
+            "open": false,
+            "release": null,
+            "stateSince": "2025-10-01",
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 8,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "ready"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "excluded": [
+    {
+      "behaviour": "The page passes lead-time statistics that carry no p85, so the p85 level never triggers there.",
+      "features": [
+        "FCS-27"
+      ],
+      "reason": "reference defect recorded by the inventory audit: not reproduced."
+    }
+  ],
+  "format": 1,
+  "function": "agingWork",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::aging_wip"
+}

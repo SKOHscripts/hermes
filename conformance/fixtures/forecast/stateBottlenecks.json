@@ -1,0 +1,270 @@
+{
+  "cases": [
+    {
+      "description": "Per state in workflow order: count, median and maximum age, oldest item; highest median tagged.",
+      "expected": [
+        {
+          "bottleneck": false,
+          "count": 1,
+          "maxDays": 7,
+          "medianDays": 7.0,
+          "nearFinal": false,
+          "oldest": 3,
+          "state": "analysis"
+        },
+        {
+          "bottleneck": false,
+          "count": 2,
+          "maxDays": 5,
+          "medianDays": 3.0,
+          "nearFinal": false,
+          "oldest": 5,
+          "state": "in-progress"
+        },
+        {
+          "bottleneck": false,
+          "count": 3,
+          "maxDays": 30,
+          "medianDays": 14.0,
+          "nearFinal": false,
+          "oldest": 2,
+          "state": "review"
+        },
+        {
+          "bottleneck": true,
+          "count": 1,
+          "maxDays": 47,
+          "medianDays": 47.0,
+          "nearFinal": true,
+          "oldest": 7,
+          "state": "delivered"
+        }
+      ],
+      "features": [
+        "FCS-26"
+      ],
+      "id": "per-state",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-04",
+            "workflowState": "review"
+          },
+          {
+            "createdAt": null,
+            "id": 2,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-02-16",
+            "workflowState": "review"
+          },
+          {
+            "createdAt": null,
+            "id": 3,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-11",
+            "workflowState": "analysis"
+          },
+          {
+            "createdAt": null,
+            "id": 4,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-16",
+            "workflowState": "review"
+          },
+          {
+            "createdAt": null,
+            "id": 5,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-13",
+            "workflowState": "in-progress"
+          },
+          {
+            "createdAt": null,
+            "id": 6,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-17",
+            "workflowState": "in-progress"
+          },
+          {
+            "createdAt": null,
+            "id": 7,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-01-30",
+            "workflowState": "delivered"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Closed items, items without state and items without entry date are left out.",
+      "expected": [
+        {
+          "bottleneck": true,
+          "count": 1,
+          "maxDays": 3,
+          "medianDays": 3.0,
+          "nearFinal": false,
+          "oldest": 4,
+          "state": "ready"
+        }
+      ],
+      "features": [
+        "FCS-26"
+      ],
+      "id": "ignored",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "open": false,
+            "release": null,
+            "stateSince": "2026-03-10",
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 2,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-10",
+            "workflowState": null
+          },
+          {
+            "createdAt": null,
+            "id": 3,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "ready"
+          },
+          {
+            "createdAt": null,
+            "id": 4,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-15",
+            "workflowState": "ready"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Ages of zero: no state is tagged as the bottleneck.",
+      "expected": [
+        {
+          "bottleneck": false,
+          "count": 1,
+          "maxDays": 0,
+          "medianDays": 0.0,
+          "nearFinal": false,
+          "oldest": 1,
+          "state": "ready"
+        }
+      ],
+      "features": [
+        "FCS-26"
+      ],
+      "id": "all-entered-today",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "open": true,
+            "release": null,
+            "stateSince": "2026-03-18",
+            "workflowState": "ready"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Nothing tracked yet: an empty table.",
+      "expected": [],
+      "features": [
+        "FCS-26"
+      ],
+      "id": "tracking-not-started",
+      "input": {
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "workItems": [
+          {
+            "createdAt": null,
+            "id": 1,
+            "open": true,
+            "release": null,
+            "stateSince": null,
+            "workflowState": "ready"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "stateBottlenecks",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::stage_bottlenecks"
+}

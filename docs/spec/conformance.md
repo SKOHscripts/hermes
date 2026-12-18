@@ -130,11 +130,16 @@ must say which features of the inventory they prove, so that the missing ones ar
     in its `excluded`).
   - `forecast`: `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday`, `holidayCalendar`,
     `teamThroughput`, `weeklyThroughputSamples`, `monteCarloForecast`, `remainingEffort`, `releaseReadiness`,
-    `versionOrder`, `versionOverlaps`.
+    `versionOrder`, `versionOverlaps`, `releaseRoadmap`, `burnReconstruction`, `burnupChart`, `goNoGo`,
+    `serviceLevelExpectation`, `stateBottlenecks`, `agingWork`. The must-have label that `goNoGo` reads is hard-coded
+    in the reference: the cases carry a `mustHave` flag instead, and its six checks are keyed by neutral names in
+    their order.
   - Not exported from `forecast`: the reference's state costs (read from its store; the cases give costs directly),
     the measurement period in words (display text in another language), the mapping of a request's version to a
     release and the harmonisation of unprefixed releases (hard-coded instance value, listed in `propagationPlan`'s
-    `excluded`), and two working-day helpers that no inventory row cites and the reference does not use.
+    `excluded`), two working-day helpers that no inventory row cites and the reference does not use, the burn-up
+    snapshots that replace the reconstruction (read from the store, listed in `burnReconstruction`'s `excluded`), and
+    the projections computed over the whole backlog whatever the filters (class `scenario`).
 
 ### Errors and edge cases
 
