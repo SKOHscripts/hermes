@@ -7,7 +7,7 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
 ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing,
-settings, desktop and backlog domains; the write recorder of the journal kind is deferred. Ticket: #25.
+settings, desktop, backlog and themes domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -268,6 +268,13 @@ must say which features of the inventory they prove, so that the missing ones ar
     their prefix and the blocked state are the case's. Not exported: every write of the edit panel, the bulk bar,
     milestones and labels (class `writes`), and the page's filters, header and migration page (scenarios); BKL-13
     is a defect and has no case, and the BKL-17 cases pin only the score, not the legend's wording.
+  - `themes`: `themesOverview`, `orphanItems`, `themeReport`. Items carry an abstract importance (`mustHave`,
+    `optional` or `null`) and priority (a number); the reference's labels for them are set inside the exporter and
+    never appear in a case. Translated value (R2): the theme prefix `theme:`. A blocked item is kept out of the
+    overview cases: the reference counts it as without state there, against BKL-43 and SUB-15 (listed in
+    `excluded`; see § Open questions). Not exported: the copyable answer block and the report's wording
+    (text in the reference's language, class `none`), the theme label writes (class `writes`), the collapsible
+    tree (SUB-10, a defect) and the live read of empty themes (scenario).
 
 ### Errors and edge cases
 
@@ -425,7 +432,8 @@ None: files only.
 
 ### Open questions
 
-None.
+- The themes overview of the reference counts a blocked item as without state, while BKL-43 and SUB-15 never do: is
+  it a defect the rewrite fixes, as the `themesOverview` fixture assumes by keeping blocked items out of its cases?
 
 ### Impacts on existing specs (applied)
 
