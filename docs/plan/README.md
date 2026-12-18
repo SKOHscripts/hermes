@@ -108,8 +108,9 @@ One file per domain in `docs/inventory/`, each with stable feature IDs: [guards]
 Each slice gets its own issue when it starts, and follows the same loop: spec approved, then conformance tests green,
 then shadow run with zero difference, then done.
 
-- Guards, GitLab connector, storage. The guards are in [`guards.md`](../spec/guards.md) (#62): conformance tests
-  green; their shadow run waits for the connector's writes.
+- Guards, GitLab connector, storage. The guards are in [`guards.md`](../spec/guards.md) (#62) and the delivery-tracker
+  connector in [`providers.md`](../spec/providers.md) (#66): conformance tests green; the shadow run of the guards and
+  of the connector's writes is its acceptance step A1, the owner's, on the reference tracker.
 - Dependency engine and native WALL-E. This is the first real replacement: the generated Python script disappears.
 - Work queues ("To do", planner, copies).
 - Backlog steering (inventory, edit, bulk, milestones, labels).
@@ -119,7 +120,8 @@ then shadow run with zero difference, then done.
 - Release notes and exports.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.
-- An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1.
+- An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:
+  in [`providers.md`](../spec/providers.md) (#66), R16.
 
 ### Phase 6: Cutover
 

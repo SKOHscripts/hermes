@@ -8,8 +8,8 @@ the connectors, the sync and WALL-E call before they write. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/guards/WriteLock.kt`. Tests: `GuardsTest.kt`, and the replay
 of `conformance/fixtures/guards/` in `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-18, for the pure guards; the writes that call them come with their slices (§ Out of
-scope). Ticket: #62.
+Status: implemented on 2026-12-18, for the pure guards; the delivery tracker's writes that call them are in
+[`providers.md`](providers.md) (#66), the others come with their slices (§ Out of scope). Ticket: #62.
 
 ## 1. Business need
 
@@ -76,6 +76,9 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   reached with POST), when there is no current role (outside an interactive request: start-up, scripts, tests, batch
   runs), or when the current role holds at least one of the capabilities the write requires; otherwise it refuses
   the request, even when the personal token would allow it (GRD-09, GRD-17, GRD-18).
+- **R12.** When HERMES puts free text in a table cell of the request tracker's Textile markup (R9), every "=" of the
+  text becomes "&#61;" before the text is wrapped, so that a "==" inside the text cannot end the inert wrapper early
+  and let the rest be read as markup (GRD-20).
 
 ### Business rules and data
 
@@ -89,8 +92,8 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   first section counts. A request has no such section.
 - **Attachment references**: each is declared by the connector as a pattern; the reference is the pattern's first
   group when it has one, else the whole match; its name is the text after its last `:`, then after its last `/`.
-  The reference trackers' patterns, which the replay uses until their connectors declare them: on the delivery
-  tracker, an upload path `/uploads/<32 hexadecimal digits>/<file name>`; on the request tracker, a link
+  The reference trackers' patterns: on the delivery tracker, declared by the GitLab connector (`providers.md` R12) and
+  used by the replay, an upload path `/uploads/<32 hexadecimal digits>/<file name>`; on the request tracker, which the replay holds until its connector declares it, a link
   `attachment:<file name>` and an inline image `!<file name>.<png, jpg, jpeg, gif, bmp, svg, webp, tif or tiff>!`, in
   any case, with an optional style in braces or an alignment `<`, `>` or `=` before the name.
 - **Timestamp lines**: a line that starts with the profile's synchronisation prefix (neutral example:
@@ -150,24 +153,28 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   `guards/finishedRequestStatus.json` replays.
 - R11: reads, read-only paths, one capability enough, no role, empty role
   (`GuardsTest.kt::locksWritesTheRoleLacks`); the fixture `guards/writeLock.json` replays.
+- R12: "==" and a trailing "=" are escaped (`GuardsTest.kt::escapesEqualsSignsInCells`); no case of the fixture
+  `guards/requestCellText.json` holds an "=", so none depends on the reference's defect.
 
 ### Out of scope / deferred
 
 - **The writes themselves**, which call these guards, come with the slice that writes to each tracker (plan, Phase 5):
   - GRD-01 (no delete operation, the only request write is its description), GRD-02 (the live item re-read just
     before its description is written), GRD-08 (weight read, never written) and GRD-12 (no comment written but the
-    robot's reminders): the GitLab connector slice, which owns the client's operations, and the request-tracker
-    connector slice ("Redmine connector, links and sync") for the requests.
+    robot's reminders): for the delivery tracker, `providers.md` R4 and R12; for the requests, the request-tracker
+    connector slice ("Redmine connector, links and sync").
   - GRD-07 (the last 20 descriptions of an item saved locally before a rewrite), GRD-14 (the same for a request,
     after a re-read) and GRD-15 (a backup only when the text changes, and a failed backup never blocks the write):
-    the GitLab connector and storage slices, then the request-tracker connector slice.
+    for the delivery tracker, the caller's side in `providers.md` R13 and the store in the storage slice; then the
+    request-tracker connector slice.
   - GRD-10 (the request-tracker write is opt-in, off by default, a section at the end with no link to work items):
     the request-tracker connector slice, which builds the section and reads the setting; R8 and R9 are its pure parts.
   - Skipping the steering-section write of a finished request (the rest of GRD-11, which R10 decides): the
     request-tracker connector slice.
   - The refusal message of the write lock, which says that the role is at fault and not the token (the message part
-    of GRD-17), and the per-tracker capabilities a write requires: the GitLab connector slice, with the client hook
-    that calls R11. Setting and releasing the current role per HTTP request (the scoping part of GRD-18): the
+    of GRD-17), and the per-tracker capabilities a write requires: `providers.md` R14 for the delivery tracker, with
+    the client hook that calls R11; the request tracker's (`repository.manage` alone), the slice "Redmine connector,
+    links and sync". Setting and releasing the current role per HTTP request (the scoping part of GRD-18): the
     settings, roles and sharing slice.
 - **What a refused or failed write does to a run**: GRD-22 (a failed request-section write does not fail the sync) and
   GRD-23 (a refused write is isolated to its item, in the sync and in the dependency engine): the request-tracker
@@ -181,7 +188,8 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   replay give the values.
 - **The text of the blocks** (their headings, rows and labels): display text, built by the connector slices; the
   guards only compare, place and escape it.
-- **The shadow run** of this slice against real data waits for the writes above: the guards alone plan no write.
+- **The shadow run** of this slice against real data is the one of the delivery tracker's writes, acceptance step A1
+  of `providers.md`: the guards alone plan no write.
 
 ## 2. Technical solution
 
@@ -192,11 +200,12 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   `LostAttachments`, `LostLines`), `descriptionProblems(old, new, rules)` (R1 to R5), `refusalMessage(problems)` (R5),
   and `blockedBySection(text, heading)`, internal, the character range of the first section (R3).
 - `ManagedBlocks.kt`: `TimestampLines` and `sameBlockContent(a, b, timestamps)` (R6), `replaceOrAppendBlock` (R7),
-  `moveBlockToEnd` (R8), `textileCellText` (R9), `isFinishedStatus` with its accent table (R10).
+  `moveBlockToEnd` (R8), `textileCellText` (R9, R12), `isFinishedStatus` with its accent table (R10).
 - `WriteLock.kt`: `writeAllowed(method, path, required, roleCapabilities, readOnlyPaths)` (R11).
 - The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) lists `guards` among the started domains and
-  replays the nine fixture files of `conformance/fixtures/guards/` against these functions; it holds the reference
-  trackers' attachment patterns and read-only path until their connectors declare them.
+  replays the nine fixture files of `conformance/fixtures/guards/` against these functions; it takes the
+  delivery tracker's attachment pattern from the GitLab connector, and holds the request tracker's until its connector
+  declares it, and the reference's read-only path for the lock's own fixture.
 
 ### Data model and migrations
 
@@ -222,14 +231,14 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
 | Req. | Code | Tests |
 |------|------|-------|
 | R1 to R5 | `DescriptionGuard.kt` | `GuardsTest.kt`, `ConformanceReplayTest.kt` |
-| R6 to R10 | `ManagedBlocks.kt` | `GuardsTest.kt`, `ConformanceReplayTest.kt` |
+| R6 to R10, R12 | `ManagedBlocks.kt` | `GuardsTest.kt`, `ConformanceReplayTest.kt` |
 | R11 | `WriteLock.kt` | `GuardsTest.kt`, `ConformanceReplayTest.kt` |
 
 ### Decisions and pitfalls
 
 - **Reference defects are fixed, not reproduced** (owner, 2026-12-18): a fixture never demands a defect
   (`conformance.md` § Business rules). None of the nine guard fixtures lists one; the doubtful behaviours found while
-  writing this slice are open questions below, and keep the reference's behaviour until answered.
+  writing this slice were answered by the owner (§ "The owner's answers", below).
 - **Instance values are configuration; the fixtures use neutral ones** (owner, 2026-12-18: "translate"): markers,
   heading, timestamp texts, finished statuses, capabilities and read-only paths are parameters, given by the case in
   the replay and by the profile or the connector in the application. Rejected: constants in the core.
@@ -246,7 +255,7 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
   `attachments` case of the request fixture requires. The name is the text after the last `:` then the last `/`; for
   an upload path whose file name holds a `:`, the reported name is cut at it (display only, no case shows it).
 - **A team line is looked up in the whole new text** (2026-12-18), as the reference does on purpose: a line moved into
-  a table cell of a managed region is kept. See the open questions for the cost.
+  a table cell of a managed region is kept. Its cost is question 1 of the owner's answers, below.
 - **The timestamp line is matched on its prefix** (2026-12-18): the reference also requires the line to end with the
   `_` that closes its italics, a detail of the line its block builder writes; the rewrite's builder writes the whole
   line, so the prefix suffices. A hand-written line starting with the prefix without that closing is ignored here and
@@ -263,30 +272,32 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
 - **Native pitfalls**: regions match with `[\s\S]*?` rather than a dot-matches-all flag, and the replacement of R7 is
   a lambda so that `$` and `\` in a block stay literal.
 
+- **The owner's answers to the questions of this slice** (owner, 2026-12-18: every recommendation taken). The
+  questions were recorded while writing the slice, each keeping the reference's behaviour until answered:
+  1. *Short team lines are found too easily* (R3): a short line ("-", "Goal") is almost always found somewhere in the
+     new text. Answer: keep the rule, which lets a line move into a table cell, and revisit after the shadow run if a
+     loss slips through.
+  2. *Two steering blocks become two copies of the new block* (R7). Answer: keep; two blocks only come from a hand
+     copy, and replacing both keeps the guard's view consistent.
+  3. *An empty finished status makes every request finished* (R10: every status starts with the empty text), which
+     would silently stop every request write. Answer: the profile schema refuses an empty entry; applied by the
+     settings slice, which brings the key.
+  4. *`==` inside a cell's text ended the inert wrapper early* (R9), so the rest of the text was read as markup.
+     Answer: a reference defect, fixed: `textileCellText` escapes `=` (R12), before the request-tracker connector
+     slice writes cells. No fixture case depends on the defect.
+  5. *The blocked-by heading loses the reference's accent tolerance*: the reference accepts its own heading with or
+     without an accent, while the profile gives one heading compared ignoring case only, so a description using the
+     other spelling would be read as team text. Answer: the profile lists the accepted spellings of the heading;
+     applied by the dependencies slice, which owns the section.
+  6. *Three small divergences from the reference*: the timestamp line matched on its prefix without the closing `_`,
+     an upload path's reported name cut at a `:`, and lines split at CR LF, LF and CR only (the decisions above).
+     Answer: keep them.
+  7. *A read-only path is trusted on its path alone* (R11): the lock lets every request to a query endpoint pass, so it
+     holds only while no connector sends a mutation there. Answer: the GitLab connector slice proves it by a test, or
+     asks the lock per operation, whichever is smaller and true. Applied in `providers.md` R14: the connector sends
+     nothing to the query endpoint, so it declares no read-only path, and a test shows that a POST there is locked like
+     any write; the slice that adds the query endpoint client declares the path and proves that it builds queries only.
+
 ### Open questions
 
-The reference's doubtful behaviours found while writing this slice, recorded rather than chosen. Each keeps the
-reference's behaviour until the owner answers; they are left open on purpose while the status says implemented, an
-exception to the suite's rule that the answers close.
-
-1. **Short team lines are found too easily.** A line is kept when it appears anywhere in the new text, so a short line
-   ("-", "Goal") is almost always found. Recommendation: keep the rule (it lets a line move into a table cell), and
-   revisit after the shadow run if a loss slips through.
-2. **Two steering blocks become two copies of the new block** (R7). Recommendation: keep; two blocks only come from a
-   hand copy, and replacing both keeps the guard's view consistent.
-3. **An empty finished status makes every request finished** (R10: every status starts with the empty text), which
-   silently stops every request write. Recommendation: the profile schema refuses an empty entry, in the settings
-   slice.
-4. **`==` inside a cell's text ends the inert wrapper early** (R9), so the rest of the text is read as markup.
-   Recommendation: treat it as a reference defect and escape `=` in `textileCellText` (R9, in the core), with a new
-   requirement, before the request-tracker connector slice writes cells.
-5. **The blocked-by heading loses the reference's accent tolerance**: the reference accepts its own heading with or
-   without an accent, while the profile gives one heading compared ignoring case only, so a description using the
-   other spelling would be read as team text in the shadow run. Recommendation: let the profile list the accepted
-   spellings of the heading, with the dependencies slice that owns the section.
-6. **Three small divergences from the reference**, recorded in § Decisions and pitfalls: the timestamp line matched on
-   its prefix without the closing `_`, an upload path's reported name cut at a `:`, and lines split at CR LF, LF and
-   CR only. No fixture case shows any of them. Recommendation: keep them.
-7. **A read-only path is trusted on its path alone** (R11): the lock lets every request to a query endpoint pass, so it
-   holds only while no connector sends a mutation there. Recommendation: the GitLab connector slice proves it with a
-   test (the connector's query endpoint client builds queries only), or asks the lock per operation.
+None.

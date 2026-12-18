@@ -1,0 +1,205 @@
+package com.skohscripts.hermes.providers
+
+import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.CurrentRole
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.DescriptionWrites
+import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.Label
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Member
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.providers.gitlab.GitLabStub
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+private const val API = "https://tracker.example.org/api/v4"
+private const val PROJECT = "group/app"
+private val MARKERS = Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->")
+
+/**
+ * The abstraction tests (providers R16): each one runs on the GitLab connector, answered by [GitLabStub], and on the
+ * in-memory connector, from the same seed, and checks what the capabilities of each allow.
+ */
+class TrackerContractTest {
+    private val description = "Goal: ship the export\nKeep the old format\n$MARKERS_BLOCK"
+    private val seed = listOf(
+        item(3, "Third"),
+        item(1, "First", description = description, author = "sam"),
+        item(2, "Second", state = WorkItemState.CLOSED, closedAt = "2026-03-10T09:00:00.000Z"),
+    )
+    private val milestones = listOf(Milestone(4, "Release 1", true, "2026-03-01", "2026-06-30", "First release", "$WEB/milestones/4"))
+    private val members = listOf(Member(7, "alex", "Alex Example"), Member(8, "sam", "Sam Example"))
+    private val labels = listOf(Label(11, "type::feature", "#336699", true), Label(12, "shared", null, false))
+    private val links = mapOf(1L to listOf(Link(21, 2, 1, LinkType.BLOCKS)))
+    private val events = mapOf(1L to listOf(HistoryEvent(31, true, "2026-03-02T10:00:00.000Z", "Release 1")))
+
+    /** Backups handed over, as (item, previous description). */
+    private val backups = mutableListOf<Pair<String, String>>()
+    private var backupFails = false
+    private val writes = DescriptionWrites(MARKERS, "Blocked by") { id, previous ->
+        if (backupFails) error("the store is full")
+        backups += id to previous
+    }
+
+    /** Both connectors, named, built from the seed; [regions] false builds them without managed regions. */
+    private fun connectors(regions: Boolean = true): List<Pair<String, DeliveryTracker>> {
+        val given = writes.takeIf { regions }
+        val stub = GitLabStub(seed, labels, milestones, members, links, labelEvents = events, milestoneEvents = events)
+        return listOf(
+            "gitlab" to GitLabTracker(API, PROJECT, "token", stub.client, given),
+            "in-memory" to InMemoryTracker(seed, milestones, members, given),
+        )
+    }
+
+    private suspend fun failure(block: suspend () -> Unit) = assertFailsWith<TrackerException> { block() }.message!!
+
+    /** providers R1, R16: every work item, sorted by number, with the fields it was seeded with. */
+    @Test
+    fun readsWorkItemsSortedByNumber() = runTest {
+        for ((name, tracker) in connectors()) assertEquals(seed.sortedBy { it.number }, tracker.workItems(), name)
+    }
+
+    /** providers R8, R16: one work item, an unknown one, and every read its capabilities declare. */
+    @Test
+    fun readsWhatItsCapabilitiesAllow() = runTest {
+        for ((name, tracker) in connectors()) {
+            assertEquals(seed[1], tracker.workItem(1), name)
+            assertEquals("work item #99 was not found (HTTP 404)", failure { tracker.workItem(99) }, name)
+            val capabilities = tracker.capabilities
+            if (Capability.MILESTONES in capabilities) assertEquals(milestones, tracker.milestones(), name)
+            if (Capability.ASSIGNEES in capabilities) assertEquals(members, tracker.members(), name)
+            if (Capability.LABELS in capabilities) assertEquals(labels, tracker.labels(), name)
+            if (Capability.LINKS in capabilities) assertEquals(links[1], tracker.links(1), name)
+            if (Capability.HISTORY in capabilities) {
+                assertEquals(events[1], tracker.labelEvents(1), name)
+                assertEquals(events[1], tracker.milestoneEvents(1), name)
+            }
+        }
+    }
+
+    /** providers R9, R16: GitLab declares all six; an operation needing a missing capability fails before any change. */
+    @Test
+    fun refusesWhatItsCapabilitiesLack() = runTest {
+        val declared = mapOf(
+            "gitlab" to Capability.entries.toSet(),
+            "in-memory" to setOf(Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.ASSIGNEES),
+        )
+        for ((name, tracker) in connectors()) {
+            assertEquals(declared[name], tracker.capabilities, name)
+            val missing = Capability.entries - tracker.capabilities
+            if (Capability.LABELS in missing) {
+                assertEquals("the tracker does not support labels", failure { tracker.labels() }, name)
+                assertEquals("the tracker does not support labels", failure { tracker.labelEvents(1) }, name)
+                val change = WorkItemChange(description = "x", addLabels = listOf("a"), milestoneId = 4)
+                assertEquals("the tracker does not support labels", failure { tracker.update(1, change) }, name)
+            }
+            if (Capability.LINKS in missing) {
+                for (operation in listOf<suspend () -> Unit>({ tracker.links(1) }, { tracker.addLink(1, 2, LinkType.RELATES_TO) }, { tracker.removeLink(1, 21) })) {
+                    assertEquals("the tracker does not support links", failure(operation), name)
+                }
+            }
+            if (Capability.HISTORY in missing) assertEquals("the tracker does not support history", failure { tracker.milestoneEvents(1) }, name)
+            assertEquals(seed[1], tracker.workItem(1), name)
+            assertTrue(backups.isEmpty(), name)
+        }
+    }
+
+    /** providers R10, R16: a milestone and assignees are set, read back, then removed with 0 and an empty list. */
+    @Test
+    fun appliesAChange() = runTest {
+        for ((name, tracker) in connectors()) {
+            val set = tracker.update(2, WorkItemChange(milestoneId = 4, assigneeIds = listOf(7, 8)))
+            val expected = seed[2].copy(milestone = "Release 1", milestoneDueDate = "2026-06-30", assignees = listOf("alex", "sam"))
+            assertEquals(expected, set, name)
+            assertEquals(expected, tracker.workItem(2), name)
+            assertEquals(seed[2], tracker.update(2, WorkItemChange(milestoneId = 0, assigneeIds = emptyList())), name)
+            if (Capability.LABELS in tracker.capabilities) {
+                assertEquals(listOf("type::feature", "shared"), tracker.update(3, WorkItemChange(addLabels = listOf("type::feature", "shared"))).labels, name)
+                assertEquals(listOf("type::feature"), tracker.update(3, WorkItemChange(removeLabels = listOf("shared"))).labels, name)
+            }
+        }
+    }
+
+    /** providers R12, R16: an erased or a lost line is refused against the live text and nothing of the change is written. */
+    @Test
+    fun refusesADescriptionThatLosesContent() = runTest {
+        for ((name, tracker) in connectors()) {
+            val erased = failure { tracker.update(1, WorkItemChange(description = " ", milestoneId = 4)) }
+            assertEquals("The description is not written, as it would lose content: the whole description would be erased", erased, name)
+            val lost = failure { tracker.update(1, WorkItemChange(description = "Goal: ship the export\n$MARKERS_BLOCK")) }
+            assertEquals("The description is not written, as it would lose content: team lines would disappear: \"Keep the old format\"", lost, name)
+            assertEquals(seed[1], tracker.workItem(1), name)
+            assertTrue(backups.isEmpty(), name)
+        }
+        for ((name, tracker) in connectors(regions = false)) {
+            assertEquals("description writes need the managed regions of the profile", failure { tracker.update(1, WorkItemChange(description = description)) }, name)
+        }
+    }
+
+    /** providers R13, R16: the live text is backed up when it changes, not when it stays, and a failed backup blocks nothing. */
+    @Test
+    fun backsUpThePreviousDescription() = runTest {
+        for ((name, tracker) in connectors()) {
+            backups.clear()
+            backupFails = false
+            val rewritten = description.replace("old block", "new block")
+            assertEquals(rewritten, tracker.update(1, WorkItemChange(description = rewritten)).description, name)
+            assertEquals(listOf("1" to description), backups, name)
+            tracker.update(1, WorkItemChange(description = rewritten))
+            assertEquals(1, backups.size, name)
+            backupFails = true
+            val third = rewritten.replace("new block", "third block")
+            assertEquals(third, tracker.update(1, WorkItemChange(description = third)).description, name)
+        }
+    }
+
+    /** providers R14, R16: a role lacking both capabilities is refused; one capability, or no role at all, passes. */
+    @Test
+    fun locksWritesTheRoleLacks() = runTest {
+        val refusal = "the current role may not write to the delivery tracker: it has none of the capabilities issues.write, " +
+            "repository.manage. The personal token does not change this: the role is at fault."
+        for ((name, tracker) in connectors()) {
+            for (role in listOf(setOf("links.write"), emptySet())) {
+                withContext(CurrentRole(role)) {
+                    assertEquals(seed[2], tracker.workItem(2), name) // reads pass
+                    assertEquals(refusal, failure { tracker.update(2, WorkItemChange(milestoneId = 4)) }, name)
+                }
+            }
+            assertEquals(seed[2], tracker.workItem(2), name)
+            withContext(CurrentRole(setOf("repository.manage"))) { tracker.update(2, WorkItemChange(milestoneId = 4)) }
+            assertEquals("Release 1", tracker.workItem(2).milestone, name)
+            assertEquals(seed[2], tracker.update(2, WorkItemChange(milestoneId = 0)), name)
+        }
+    }
+
+    private companion object {
+        const val WEB = "https://tracker.example.org/group/app"
+        val MARKERS_BLOCK = "<!-- STEERING:START -->\n| Steering | old block |\n<!-- STEERING:END -->"
+
+        fun item(
+            number: Long,
+            title: String,
+            state: WorkItemState = WorkItemState.OPEN,
+            description: String = "",
+            author: String? = null,
+            closedAt: String? = null,
+        ) = WorkItem(
+            number, title, state, "$WEB/-/issues/$number", description,
+            author = author, createdAt = "2026-03-0${number}T09:00:00.000Z", closedAt = closedAt, weight = number.toInt(),
+            commentCount = 2,
+        )
+    }
+}

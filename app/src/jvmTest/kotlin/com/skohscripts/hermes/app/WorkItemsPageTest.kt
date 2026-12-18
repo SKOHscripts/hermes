@@ -120,7 +120,7 @@ class WorkItemsPageTest {
         assertEquals(listOf("work items: The delivery tracker could not be read: the tracker answered HTTP 500."), errors)
     }
 
-    /** skeleton R5, R13: neither the page nor the standard error ever shows the token, whatever the failure. */
+    /** skeleton R13: neither the page nor the standard error ever shows the token, whatever the failure. */
     @Test
     fun pageNeverShowsTheToken() {
         for (fault in listOf(null, Fault.Status(401), Fault.Status(403), Fault.Status(404), Fault.Redirect("https://gitlab.example.org/x"), Fault.Body("[{]"))) {

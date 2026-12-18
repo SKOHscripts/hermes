@@ -112,7 +112,7 @@ class WallETest {
         assertTrue(err.single().startsWith("wall-e: cannot reach 127.0.0.1: "), err.single())
     }
 
-    /** skeleton R5, R15, R16: neither output ever shows the token, on success or failure. */
+    /** skeleton R15, R16: neither output ever shows the token, on success or failure. */
     @Test
     fun outputNeverShowsTheToken() {
         val fake = DemoData.fake(TOKEN)

@@ -2,19 +2,36 @@ package com.skohscripts.hermes.providers.gitlab
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.CurrentRole
+import com.skohscripts.hermes.core.DescriptionWrites
+import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.Label
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Member
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.guards.Markers
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.HttpRequestData
+import io.ktor.http.Headers
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -50,7 +67,7 @@ class GitLabTrackerTest {
 
     private suspend fun failure(project: String = PROJECT) = assertFailsWith<TrackerException> { tracker(project).workItems() }.message!!
 
-    /** skeleton R1, R20: every item of every page, open and closed, sorted by number, with zero write attempts. */
+    /** providers R1: every item of every page, open and closed, sorted by number, with zero write attempts. */
     @Test
     fun readsAllPagesSortedByNumber() = runTest {
         fake.addProject(PROJECT, items((1L..250L).reversed()))
@@ -66,7 +83,7 @@ class GitLabTrackerTest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** skeleton R1: two items with the same number keep the one read last. */
+    /** providers R1: two items with the same number keep the one read last. */
     @Test
     fun keepsTheLastOfTwoDuplicates() = runTest {
         fake.addProject(PROJECT, items(listOf(5L)) { "First read" } + items(1L..150L) + items(listOf(5L)) { "Read last" })
@@ -75,7 +92,7 @@ class GitLabTrackerTest {
         assertEquals("Read last", read.single { it.number == 5L }.title)
     }
 
-    /** skeleton R2: 10,000 items (100 pages) are read; one more, or pages that never end, stop with an error. */
+    /** providers R2: 10,000 items (100 pages) are read; one more, or pages that never end, stop with an error. */
     @Test
     fun stopsAfterOneHundredPages() = runTest {
         fake.addProject("full", items(1L..10_000L))
@@ -87,7 +104,7 @@ class GitLabTrackerTest {
         assertEquals("more than 10,000 work items: not supported by this version", failure("small"))
     }
 
-    /** skeleton R2: a next page that is not after the current one stops the read instead of looping. */
+    /** providers R2: a next page that is not after the current one stops the read instead of looping. */
     @Test
     fun stopsWhenNextPageGoesBack() = runTest {
         val looping = HttpClient(MockEngine { respond("[]", HttpStatusCode.OK, headersOf("X-Next-Page", "1")) })
@@ -95,7 +112,7 @@ class GitLabTrackerTest {
         assertEquals("unexpected answer from the tracker: page 1 follows page 1", error.message)
     }
 
-    /** skeleton R3: every request carries the token in PRIVATE-TOKEN and goes to the configured API address only. */
+    /** providers R3: every request carries the token in PRIVATE-TOKEN and goes to the configured API address only. */
     @Test
     fun sendsTheTokenHeader() = runTest {
         fake.addProject(PROJECT, items(1L..120L))
@@ -107,24 +124,13 @@ class GitLabTrackerTest {
         }
     }
 
-    /** skeleton R3: a redirection stops the read, naming its target, and the token is never sent there. */
+    /** providers R3: a redirection stops the read, naming its target, and the token is never sent there. */
     @Test
     fun refusesRedirection() = runTest {
         fake.addProject(PROJECT, items(1L..3L))
         fake.fault = Fault.Redirect("https://elsewhere.example.net/api/v4/projects/1/issues")
         assertEquals("unexpected redirection to https://elsewhere.example.net/api/v4/projects/1/issues", failure())
         assertEquals(listOf("gitlab.example.org"), requests.map { it.url.host })
-    }
-
-    /** skeleton R4: the request layer refuses any method but GET before the network, and nothing is written. */
-    @Test
-    fun refusesAnyMethodButGet() = runTest {
-        for (method in listOf(HttpMethod.Post, HttpMethod.Put, HttpMethod.Patch, HttpMethod.Delete)) {
-            val error = assertFailsWith<TrackerException> { tracker().request(method, "$API/projects/1/issues") }
-            assertEquals("writes are not available in this version", error.message)
-        }
-        assertEquals(0, requests.size)
-        assertEquals(0, fake.writeAttempts)
     }
 
     /** One failure of the tracker and the start of its message (the whole message when [exact]). */
@@ -136,7 +142,7 @@ class GitLabTrackerTest {
         Case(null, "example-group/unknown", "project example-group/unknown was not found (HTTP 404)"),
         Case(Fault.Redirect("https://gitlab.example.org/moved"), PROJECT, "unexpected redirection to https://gitlab.example.org/moved"),
         Case(Fault.Status(500), PROJECT, "the tracker answered HTTP 500"),
-        Case(Fault.Status(204), PROJECT, "the tracker answered HTTP 204"),
+        Case(Fault.Status(204), PROJECT, "unexpected answer from the tracker: ", exact = false),
         Case(Fault.Body("<html>"), PROJECT, "unexpected answer from the tracker: ", exact = false),
         Case(Fault.Body("""{"message": "a list was expected"}"""), PROJECT, "unexpected answer from the tracker: ", exact = false),
         Case(Fault.Body("""[{"iid": 1, "title": "t", "state": "opened"}]"""), PROJECT, "unexpected answer from the tracker: ", exact = false),
@@ -151,7 +157,7 @@ class GitLabTrackerTest {
 
     private val unreachable = HttpClient(MockEngine { throw IllegalStateException("Connection refused") })
 
-    /** skeleton R5: each failure gives the message of its row. */
+    /** providers R5: each failure gives the message of its row. */
     @Test
     fun mapsEveryErrorCase() = runTest {
         for (case in cases) {
@@ -167,11 +173,281 @@ class GitLabTrackerTest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** skeleton R5: no error message holds the token. */
+    /** providers R5: no error message holds the token. */
     @Test
     fun errorsNeverContainTheToken() = runTest {
         for (case in cases) assertFalse(TOKEN in messageOf(case))
         assertFalse(TOKEN in assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, unreachable).workItems() }.message!!)
         assertFalse(TOKEN in assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, "wrong", client).workItems() }.message!!)
     }
+
+    /** A client whose answers [answer] gives per request: status, body, headers. */
+    private fun answering(answer: (HttpRequestData) -> Triple<Int, String, Map<String, String>>) = HttpClient(
+        MockEngine { request ->
+            requests += request
+            val (status, body, headers) = answer(request)
+            respond(body, HttpStatusCode.fromValue(status), Headers.build { headers.forEach { (name, value) -> append(name, value) } })
+        },
+    )
+
+    private fun ok(body: String) = Triple(200, body, emptyMap<String, String>())
+
+    private val backups = mutableListOf<Pair<String, String>>()
+    private val writes = DescriptionWrites(Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->"), null) { id, previous -> backups += id to previous }
+
+    private fun stubbed(stub: GitLabStub, plan: MutableList<PlannedWrite>? = null) = GitLabTracker(API, PROJECT, TOKEN, stub.client, writes, plan = plan)
+
+    private fun stubItem(number: Long, description: String = "") =
+        WorkItem(number, "Item $number", WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/$number", description)
+
+    /** providers R1: every field of a work item is read, and a field the tracker leaves out is empty or absent. */
+    @Test
+    fun readsEveryFieldOfAWorkItem() = runTest {
+        val full = """{"iid": 5, "title": "Export", "state": "opened", "web_url": "https://gitlab.example.org/x/-/issues/5",
+            "description": "Text", "labels": ["a", "b"], "milestone": {"id": 4, "title": "Release 1", "due_date": "2026-06-30"},
+            "assignees": [{"username": "alex"}, {"name": "No username"}], "author": {"username": "sam"},
+            "created_at": "2026-03-01T09:00:00.000Z", "updated_at": "2026-03-02T09:00:00.000Z", "closed_at": null,
+            "due_date": "2026-04-01", "weight": 3, "user_notes_count": 4}"""
+        val bare = """{"iid": 6, "title": "", "state": "closed", "web_url": "u", "description": null, "labels": null,
+            "milestone": null, "assignees": null, "weight": null, "user_notes_count": null}"""
+        val client = answering { if (it.url.encodedPath.endsWith("/issues/5")) ok(full) else ok("[$bare, $full]") }
+        val expected = WorkItem(
+            5, "Export", WorkItemState.OPEN, "https://gitlab.example.org/x/-/issues/5", "Text", listOf("a", "b"), "Release 1",
+            "2026-06-30", listOf("alex"), "sam", "2026-03-01T09:00:00.000Z", "2026-03-02T09:00:00.000Z", null, "2026-04-01", 3, 4,
+        )
+        val tracker = GitLabTracker(API, PROJECT, TOKEN, client)
+        assertEquals(listOf(expected, WorkItem(6, "", WorkItemState.CLOSED, "u")), tracker.workItems())
+        assertEquals(expected, tracker.workItem(5))
+        assertEquals("/api/v4/projects/example-group%2Fexample-project/issues/5", requests.last().url.encodedPath)
+    }
+
+    /** providers R2: labels stop after 10 pages, each history after 20, milestones and members after one, 100 per page. */
+    @Test
+    fun boundsEveryPaginatedRead() = runTest {
+        val endless = answering { Triple(200, "[]", mapOf("X-Next-Page" to "${it.url.parameters["page"]!!.toInt() + 1}")) }
+        val tracker = GitLabTracker(API, PROJECT, TOKEN, endless)
+        val bounds = listOf<Triple<suspend () -> Unit, String, Int>>(
+            Triple({ tracker.labels() }, "1,000 labels", 10),
+            Triple({ tracker.milestones() }, "100 milestones", 1),
+            Triple({ tracker.members() }, "100 members", 1),
+            Triple({ tracker.labelEvents(5) }, "2,000 label events of work item #5", 20),
+            Triple({ tracker.milestoneEvents(5) }, "2,000 milestone events of work item #5", 20),
+        )
+        for ((read, bound, pages) in bounds) {
+            requests.clear()
+            assertEquals("more than $bound: not supported by this version", assertFailsWith<TrackerException> { read() }.message)
+            assertEquals(pages, requests.size, bound)
+            assertTrue(requests.all { it.url.parameters["per_page"] == "100" }, bound)
+        }
+    }
+
+    /** providers R4: the only writes are a change, a new link and a removed link; no weight, no comment, no deletion of an item. */
+    @Test
+    fun sendsOnlyTheWritesOfThisSpec() = runTest {
+        val stub = GitLabStub(listOf(stubItem(1, "Line"), stubItem(2)), milestones = listOf(Milestone(3, "Release 1", true)), members = listOf(Member(7, "alex", "Alex")))
+        val tracker = stubbed(stub)
+        tracker.update(1, WorkItemChange("Line\nmore", listOf("a"), listOf("b"), 3, listOf(7)))
+        tracker.addLink(1, 2, LinkType.RELATES_TO)
+        tracker.removeLink(1, tracker.links(1).single().linkId)
+        val project = "/api/v4/projects/example-group%2Fexample-project/issues"
+        assertEquals(
+            listOf("PUT $project/1", "POST $project/1/links", "DELETE $project/1/links/1"),
+            stub.writes.map { "${it.method.value} ${it.url.encodedPath}" },
+        )
+        assertTrue(stub.writes.none { "weight" in GitLabStub.bodyOf(it).toString() || "notes" in it.url.encodedPath })
+        assertEquals(2, tracker.workItems().size)
+    }
+
+    /** providers R6: an HTTP status carries its status, URL and flattened body; a failure before any answer its kind and hint. */
+    @Test
+    fun describesEveryFailure() = runTest {
+        val url = "$API/projects/example-group%2Fexample-project/issues?state=all&order_by=created_at&sort=asc&per_page=100&page=1"
+        suspend fun described(client: HttpClient) =
+            assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, client, retries = 0).workItems() }.description
+        assertEquals(ErrorDescription.Http(500, url, "{\"message\": \"boom\"}"), described(answering { Triple(500, "  {\"message\":\n\"boom\"}\n", emptyMap()) }))
+        assertEquals(ErrorDescription.Http(401, url, "x".repeat(300) + "…"), described(answering { Triple(401, "x".repeat(400), emptyMap()) }))
+        val refused = described(HttpClient(MockEngine { throw IllegalStateException("Connection refused") }))
+        assertEquals(ErrorDescription.Network("connect", url, "Connection refused"), refused)
+        assertFalse((refused as ErrorDescription.Network).tlsHint)
+        val certificate = described(HttpClient(MockEngine { throw IllegalStateException("SSL handshake: certificate unknown") }))
+        assertTrue((certificate as ErrorDescription.Network).tlsHint)
+        val timeout = described(HttpClient(MockEngine { throw HttpRequestTimeoutException(it.url.toString(), 20_000) }))
+        assertEquals("timeout", (timeout as ErrorDescription.Network).error)
+    }
+
+    /** providers R7: a read that cannot connect is retried, a time-out, an HTTP status and a write never are. */
+    @Test
+    fun retriesOnlyReadsThatCannotConnect() = runTest {
+        var calls = 0
+        fun failing(times: Int, failure: (HttpRequestData) -> Throwable = { IllegalStateException("Connection refused") }) = HttpClient(
+            MockEngine {
+                calls++
+                if (calls <= times) throw failure(it)
+                respond("[]", HttpStatusCode.OK)
+            },
+        )
+        assertEquals(emptyList(), GitLabTracker(API, PROJECT, TOKEN, failing(2), retries = 2).workItems())
+        assertEquals(3, calls)
+        calls = 0
+        assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, failing(5), retries = 1).workItems() }
+        assertEquals(2, calls)
+        calls = 0
+        assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, failing(5) { HttpRequestTimeoutException(it.url.toString(), 20_000) }).workItems() }
+        assertEquals(1, calls)
+        calls = 0
+        val connect = assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, failing(5) { ConnectTimeoutException("connect timeout") }).workItems() }
+        assertEquals(1, calls)
+        assertEquals("timeout", (connect.description as ErrorDescription.Network).error)
+        calls = 0
+        assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, failing(5)).update(1, WorkItemChange(milestoneId = 3)) }
+        assertEquals(1, calls)
+        requests.clear()
+        assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, answering { Triple(500, "", emptyMap()) }).workItems() }
+        assertEquals(1, requests.size)
+        assertFailsWith<IllegalArgumentException> { GitLabTracker(API, PROJECT, TOKEN, client, retries = -1) }
+    }
+
+    /** providers R8: labels, milestones, members, links and both histories, with what is left out and the defaults. */
+    @Test
+    fun readsLabelsMilestonesMembersLinksAndHistories() = runTest {
+        val client = answering {
+            val path = it.url.encodedPath
+            ok(
+                when {
+                    path.endsWith("/labels") -> """[{"id": 1, "name": "a", "color": "#fff", "is_project_label": true}, {"id": 2, "name": null},
+                        {"id": 3, "name": "g", "color": "#000", "is_project_label": false}]"""
+                    path.endsWith("/milestones") -> """[{"id": 4, "title": "R1", "state": "active", "start_date": null, "due_date": "2026-06-30",
+                        "description": null, "web_url": "w"}, {"id": 5, "title": "R0", "state": "closed"}]"""
+                    path.endsWith("/members/all") -> """[{"id": 7, "username": "alex", "name": "Alex"}, {"id": 8, "username": "", "name": "Nobody"}]"""
+                    path.endsWith("/links") -> """[{"iid": 2, "project_id": 1, "link_type": "blocks", "issue_link_id": 21},
+                        {"iid": 3, "project_id": 9, "link_type": null, "issue_link_id": 22}, {"iid": null, "issue_link_id": 23}]"""
+                    path.endsWith("/resource_label_events") -> """[{"id": 2, "action": "remove", "created_at": "2026-03-03T09:00:00Z", "label": null},
+                        {"id": 1, "action": "add", "created_at": "2026-03-01T09:00:00Z", "label": {"name": "a"}}]"""
+                    else -> """[{"id": 3, "action": "add", "created_at": "2026-03-02T09:00:00Z", "milestone": {"title": "R1"}}]"""
+                },
+            )
+        }
+        val tracker = GitLabTracker(API, PROJECT, TOKEN, client)
+        assertEquals(listOf(Label(1, "a", "#fff", true), Label(3, "g", "#000", false)), tracker.labels())
+        assertEquals(listOf(Milestone(4, "R1", true, null, "2026-06-30", "", "w"), Milestone(5, "R0", false)), tracker.milestones())
+        assertEquals(listOf(Member(7, "alex", "Alex")), tracker.members())
+        assertEquals(listOf(Link(21, 2, 1, LinkType.BLOCKS), Link(22, 3, 9, LinkType.RELATES_TO)), tracker.links(5))
+        assertEquals(
+            listOf(HistoryEvent(1, true, "2026-03-01T09:00:00Z", "a"), HistoryEvent(2, false, "2026-03-03T09:00:00Z", "")),
+            tracker.labelEvents(5),
+        )
+        assertEquals(listOf(HistoryEvent(3, true, "2026-03-02T09:00:00Z", "R1")), tracker.milestoneEvents(5))
+        assertEquals(
+            listOf("labels", "milestones", "members/all", "issues/5/links", "issues/5/resource_label_events", "issues/5/resource_milestone_events"),
+            requests.map { it.url.encodedPath.substringAfter("example-project/") },
+        )
+    }
+
+    /** providers R10: one request with only the parts given, labels joined by commas; an empty change sends an empty body. */
+    @Test
+    fun sendsAChangeInOneRequest() = runTest {
+        val stub = GitLabStub(
+            listOf(stubItem(1, "Line").copy(labels = listOf("c"))),
+            milestones = listOf(Milestone(3, "Release 1", true, dueDate = "2026-06-30")),
+            members = listOf(Member(7, "alex", "Alex"), Member(8, "sam", "Sam")),
+        )
+        val tracker = stubbed(stub)
+        val updated = tracker.update(1, WorkItemChange("Line\nmore", listOf("a", "b"), listOf("c"), 3, listOf(7, 8)))
+        assertEquals(listOf("GET", "PUT"), stub.requests.map { it.method.value })
+        assertEquals(
+            """{"description":"Line\nmore","add_labels":"a,b","remove_labels":"c","milestone_id":3,"assignee_ids":[7,8]}""",
+            GitLabStub.bodyOf(stub.writes.single()).toString(),
+        )
+        assertEquals(stubItem(1, "Line\nmore").copy(labels = listOf("a", "b"), milestone = "Release 1", milestoneDueDate = "2026-06-30", assignees = listOf("alex", "sam")), updated)
+        stub.requests.clear()
+        tracker.update(1, WorkItemChange())
+        assertEquals(listOf("PUT"), stub.requests.map { it.method.value })
+        assertEquals("{}", GitLabStub.bodyOf(stub.writes.single()).toString())
+    }
+
+    /** providers R11: a link is sent with its type and removed by its ID, both items staying; an unknown item is named. */
+    @Test
+    fun addsAndRemovesLinks() = runTest {
+        val stub = GitLabStub(listOf(stubItem(1), stubItem(2)))
+        val tracker = stubbed(stub)
+        tracker.addLink(1, 2, LinkType.BLOCKS)
+        assertEquals(
+            """{"target_project_id":"example-group/example-project","target_issue_iid":2,"link_type":"blocks"}""",
+            GitLabStub.bodyOf(stub.writes.single()).toString(),
+        )
+        assertEquals(listOf(Link(1, 2, 1, LinkType.BLOCKS)), tracker.links(1))
+        tracker.removeLink(1, 1)
+        assertEquals(emptyList(), tracker.links(1))
+        assertEquals(listOf(1L, 2L), tracker.workItems().map { it.number })
+        assertEquals("work item #99 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker.addLink(99, 2, LinkType.RELATES_TO) }.message)
+    }
+
+    /** providers R12: the live text, re-read just before, is guarded with GitLab's upload paths; a refusal sends nothing. */
+    @Test
+    fun guardsADescriptionAgainstTheLiveText() = runTest {
+        val upload = "/uploads/0123456789abcdef0123456789abcdef/plan.png"
+        val read = "See $upload\nTeam line"
+        val stub = GitLabStub(listOf(stubItem(1, read)))
+        val tracker = stubbed(stub)
+        val lost = assertFailsWith<TrackerException> { tracker.update(1, WorkItemChange("Team line")) }.message
+        assertEquals("The description is not written, as it would lose content: attachments would disappear: plan.png; team lines would disappear: \"See $upload\"", lost)
+        stub.items[1] = stub.items[1]!!.copy(description = "$read\nAdded by a colleague") // written after the caller read it
+        val stale = assertFailsWith<TrackerException> { tracker.update(1, WorkItemChange("$read\nmore")) }.message
+        assertEquals("The description is not written, as it would lose content: team lines would disappear: \"Added by a colleague\"", stale)
+        assertEquals(listOf("GET", "GET"), stub.requests.map { it.method.value })
+        tracker.update(1, WorkItemChange("$read\nAdded by a colleague\nmore"))
+        assertEquals(listOf("GET", "GET", "GET", "PUT"), stub.requests.map { it.method.value })
+        stub.requests.clear()
+        val bare = GitLabTracker(API, PROJECT, TOKEN, stub.client)
+        assertEquals("description writes need the managed regions of the profile", assertFailsWith<TrackerException> { bare.update(1, WorkItemChange(read)) }.message)
+        assertEquals(0, stub.requests.size)
+    }
+
+    /** providers R14: every write is locked by role, a POST to the query endpoint included, as no path is declared read-only. */
+    @Test
+    fun locksEveryWriteItSends() = runTest {
+        val stub = GitLabStub(listOf(stubItem(1, "Line"), stubItem(2)), links = mapOf(1L to listOf(Link(21, 2, 1, LinkType.RELATES_TO))))
+        val tracker = stubbed(stub)
+        assertEquals(emptyList(), GitLabTracker.READ_ONLY_PATHS)
+        withContext(CurrentRole(emptySet())) {
+            val writes = listOf<suspend () -> Unit>(
+                { tracker.update(1, WorkItemChange("Line\nmore")) },
+                { tracker.addLink(1, 2, LinkType.RELATES_TO) },
+                { tracker.removeLink(1, 21) },
+                { tracker.send(HttpMethod.Post, "https://gitlab.example.org/api/graphql") },
+            )
+            for (write in writes) assertTrue(assertFailsWith<TrackerException> { write() }.message!!.startsWith("the current role may not write"))
+        }
+        assertEquals(emptyList(), stub.writes)
+    }
+
+    /** providers R15: with a plan, writes are recorded as method, path and body, never sent; no backup; the live item answers. */
+    @Test
+    fun plansWritesWithoutSendingThem() = runTest {
+        val stub = GitLabStub(listOf(stubItem(1, "Team line"), stubItem(2)), links = mapOf(1L to listOf(Link(21, 2, 1, LinkType.RELATES_TO))))
+        val plan = mutableListOf<PlannedWrite>()
+        val tracker = stubbed(stub, plan)
+        assertEquals(stubItem(1, "Team line"), tracker.update(1, WorkItemChange("Team line\nmore", addLabels = listOf("a"))))
+        tracker.addLink(1, 2, LinkType.IS_BLOCKED_BY)
+        tracker.removeLink(1, 21)
+        val project = "/api/v4/projects/example-group%2Fexample-project/issues"
+        assertEquals(
+            listOf(
+                PlannedWrite("PUT", "$project/1", Json.parseToJsonElement("""{"description":"Team line\nmore","add_labels":"a"}""").jsonObject),
+                PlannedWrite(
+                    "POST", "$project/1/links",
+                    Json.parseToJsonElement("""{"target_project_id":"example-group/example-project","target_issue_iid":2,"link_type":"is_blocked_by"}""").jsonObject,
+                ),
+                PlannedWrite("DELETE", "$project/1/links/21", null),
+            ),
+            plan,
+        )
+        assertFailsWith<TrackerException> { tracker.update(1, WorkItemChange("")) }
+        withContext(CurrentRole(emptySet())) { assertFailsWith<TrackerException> { tracker.update(2, WorkItemChange(milestoneId = 3)) } }
+        assertEquals(3, plan.size)
+        assertEquals(emptyList(), stub.writes)
+        assertEquals(emptyList(), backups)
+        assertFalse(TOKEN in plan.toString())
+    }
 }
+
