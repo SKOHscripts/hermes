@@ -1,37 +1,56 @@
 package com.skohscripts.hermes.walle
 
+import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
+import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.TrackerException
-import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.DependencyRun
+import com.skohscripts.hermes.core.dependencies.RunStep
+import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.profile.ProfileException
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.robot.DryRunMode
+import com.skohscripts.hermes.core.robot.ModeOrigin
+import com.skohscripts.hermes.core.robot.dryRunMode
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.curl.Curl
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.runBlocking
 import platform.posix.S_IFMT
 import platform.posix.S_IFREG
+import platform.posix.fclose
+import platform.posix.ferror
+import platform.posix.fopen
 import platform.posix.fputs
+import platform.posix.fread
 import platform.posix.getenv
 import platform.posix.stat
 import platform.posix.stderr
 import kotlin.system.exitProcess
 
-const val USAGE = """usage: wall-e --dry-run [--api-url URL] [--project ID_OR_PATH]
+const val USAGE = """usage: wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--api-url URL] [--project ID_OR_PATH]
        wall-e --help | --version
-The token is read from GITLAB_TRIAGE_TOKEN only; the API address and the project default to CI_API_V4_URL and
-CI_PROJECT_ID."""
+The token is read from GITLAB_TRIAGE_TOKEN only, the mode from TRIAGE_DRY_RUN; the API address and the project
+default to CI_API_V4_URL and CI_PROJECT_ID, then to the profile's."""
 
-/** The CA bundle when SSL_CERT_FILE names no file (skeleton R17). */
+/** The CA bundle when SSL_CERT_FILE names no file (ci-robot R7). */
 const val DEFAULT_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt"
 
-private val VARIABLES = listOf("CI_API_V4_URL", "CI_PROJECT_ID", "GITLAB_TRIAGE_TOKEN", "SSL_CERT_FILE")
+/** Planned writes above which WALL-E stops without --force (ci-robot R4). */
+const val ALERT_THRESHOLD = 500
 
-// A run of control characters in a title becomes one space on WALL-E's lines (skeleton R15).
-private val CONTROL = Regex("[\\u0000-\\u001f\\u007f-\\u009f]+")
+/** Writes sent per run without --max-writes (ci-robot R4). */
+const val DEFAULT_MAX_WRITES = 50
+
+private val VARIABLES = listOf("CI_API_V4_URL", "CI_PROJECT_ID", "GITLAB_TRIAGE_TOKEN", "SSL_CERT_FILE", "TRIAGE_DRY_RUN")
 
 @OptIn(ExperimentalForeignApi::class)
 fun main(args: Array<String>) {
@@ -40,52 +59,102 @@ fun main(args: Array<String>) {
     exitProcess(code)
 }
 
-/** WALL-E's command line (skeleton R15 to R17, build R5); returns the exit code. libcurl reads the proxy variables itself. */
+/** WALL-E's command line (ci-robot R1 to R7, build R5); returns the exit code. libcurl reads the proxy variables itself. */
 suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> Unit, err: (String) -> Unit): Int {
     var dryRun = false
-    var apiOption: String? = null
-    var projectOption: String? = null
+    var force = false
+    val values = mutableMapOf<String, String>()
     val rest = ArrayDeque(args)
     while (rest.isNotEmpty()) {
         when (val option = rest.removeFirst()) {
             "--help" -> return 0.also { out(USAGE) }
             "--version" -> return 0.also { out("wall-e ${HermesBuild.VERSION}") }
             "--dry-run" -> dryRun = true
-            "--api-url", "--project" -> {
-                val value = rest.removeFirstOrNull() ?: return usageError(err, "option $option needs a value")
-                if (option == "--api-url") apiOption = value else projectOption = value
-            }
+            "--force" -> force = true
+            "--profile", "--max-writes", "--api-url", "--project" ->
+                values[option] = rest.removeFirstOrNull() ?: return usageError(err, "option $option needs a value")
             else -> return usageError(err, "unknown option $option")
         }
     }
-    if (!dryRun) {
-        err("wall-e: this version only reads: run it with --dry-run. Nothing was written.")
-        return 2
-    }
-    val apiUrl = (apiOption ?: env["CI_API_V4_URL"])?.takeIf { it.isNotEmpty() }?.removeSuffix("/")
-    val project = (projectOption ?: env["CI_PROJECT_ID"])?.takeIf { it.isNotEmpty() }
+    val maxWrites = values["--max-writes"]?.let { it.toIntOrNull()?.takeIf { n -> n >= 0 } ?: return fail(err, "--max-writes must be a whole number of 0 or more") }
+        ?: DEFAULT_MAX_WRITES
+    val variable = env["TRIAGE_DRY_RUN"]
+    val mode = dryRunMode(dryRun, variable) ?: return fail(
+        err,
+        "TRIAGE_DRY_RUN=\"$variable\" is not recognised: 1, true, yes, y or on simulate; 0, false, no, n, off, empty or absent write. Nothing was written.",
+    )
+    val path = values["--profile"]
     val token = env["GITLAB_TRIAGE_TOKEN"]?.takeIf { it.isNotEmpty() }
-    if (apiUrl == null || project == null || token == null) {
-        val missing = listOfNotNull(
-            "--api-url or CI_API_V4_URL".takeIf { apiUrl == null },
-            "--project or CI_PROJECT_ID".takeIf { project == null },
-            "GITLAB_TRIAGE_TOKEN".takeIf { token == null },
+    if (path == null || token == null) {
+        return fail(err, "missing " + listOfNotNull("--profile".takeIf { path == null }, "GITLAB_TRIAGE_TOKEN".takeIf { token == null }).joinToString(", "))
+    }
+    val profile = try {
+        parseProfile(readText(path) ?: return fail(err, "profile $path: cannot be read"))
+    } catch (e: ProfileException) {
+        e.problems.forEach { err("wall-e: profile $path: $it") }
+        return 2
+    }
+    val settings = profile.dependencies ?: return fail(err, "profile $path: no dependencies settings")
+    val apiUrl = (values["--api-url"] ?: env["CI_API_V4_URL"]?.takeIf { it.isNotEmpty() } ?: profile.deliveryTracker.apiUrl).removeSuffix("/")
+    val project = values["--project"] ?: env["CI_PROJECT_ID"]?.takeIf { it.isNotEmpty() } ?: profile.deliveryTracker.project
+    out(modeLine(mode, variable))
+    val writes = DescriptionWrites(Markers(settings.steeringMarkers.start, settings.steeringMarkers.end), settings.headings) { _, _ -> }
+    val requests = if (mode.simulate) mutableListOf<PlannedWrite>() else null
+    return HttpClient(Curl) { engine { caInfo = caBundle(env) } }.use { client ->
+        val run = DependencyRun(GitLabTracker(apiUrl, project, token, client, writes, plan = requests), settings, GitLabTracker.WORK_ITEM_LINK)
+        val plan = try {
+            run.plan()
+        } catch (e: TrackerException) {
+            return@use fail(err, "${e.message}")
+        }
+        plan.notes.forEach { out("Note: $it") }
+        val counts = RunStep.entries.map { step -> plan.writes.count { it.step == step } }
+        out(
+            "${plan.items} work item(s) read from $project: ${plan.writes.size} write(s) planned (${counts[0]} ancestor labels and " +
+                "must-have milestone, ${counts[1]} native links, ${counts[2]} propagation, ${counts[3]} blocked-by sections, ${counts[4]} derived states).",
         )
-        err("wall-e: missing ${missing.joinToString(", ")}")
-        return 2
+        if (plan.writes.size > ALERT_THRESHOLD && !force) {
+            if (!mode.simulate) {
+                err("wall-e: ${plan.writes.size} writes planned, above the alert threshold of $ALERT_THRESHOLD: the settings are probably wrong. Run again with --force if this is intended.")
+                plan.writes.take(20).forEach { err("  #${it.item}: ${it.text}") }
+                err("Nothing was written.")
+                return@use 3
+            }
+            out("Dry run: in write mode, this run would stop here.")
+        }
+        // The sort is stable: an item's link writes stay before its rewrite, whose sync marker reads them (ci-robot § Decisions).
+        val ordered = plan.writes.sortedByDescending { it.item }
+        val kept = if (force) ordered else ordered.take(maxWrites)
+        if (kept.size < ordered.size) out("Slice of this run: ${kept.size} write(s), ${ordered.size - kept.size} postponed to the next run.")
+        var failed = 0
+        for (write in kept) {
+            out(if (mode.simulate) "dry run: #${write.item}: ${write.text}" else "#${write.item}: ${write.text}")
+            val recorded = requests?.size ?: 0
+            val error = run.apply(listOf(write)).single().error
+            requests?.drop(recorded)?.forEach { out("  ${it.method} ${it.path}" + (it.body?.let { body -> " $body" } ?: "")) }
+            if (error != null) {
+                failed++
+                err("wall-e: #${write.item}: $error")
+            }
+        }
+        if (failed == 0) return@use 0
+        err("wall-e: $failed write(s) failed: they are tried again at the next run.")
+        1
     }
-    out("Mode: dry run, nothing is written.")
-    val items = try {
-        HttpClient(Curl) { engine { caInfo = caBundle(env) } }.use { GitLabTracker(apiUrl, project, token, it).workItems() }
-    } catch (e: TrackerException) {
-        err("wall-e: ${e.message}")
-        return 2
+}
+
+private fun modeLine(mode: DryRunMode, variable: String?): String {
+    val origin = when (mode.origin) {
+        ModeOrigin.FLAG -> "--dry-run"
+        ModeOrigin.VARIABLE_ABSENT -> "TRIAGE_DRY_RUN absent"
+        ModeOrigin.VARIABLE -> "TRIAGE_DRY_RUN=\"$variable\""
     }
-    for (item in items) {
-        out("#${item.number}\t${if (item.state == WorkItemState.OPEN) "open" else "closed"}\t${item.title.replace(CONTROL, " ")}")
-    }
-    out("${items.size} work item(s) read from $project.")
-    return 0
+    return if (mode.simulate) "Mode: dry run, nothing is written ($origin)." else "Mode: write ($origin)."
+}
+
+private fun fail(err: (String) -> Unit, message: String): Int {
+    err("wall-e: $message")
+    return 2
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Int {
@@ -94,7 +163,25 @@ private fun usageError(err: (String) -> Unit, message: String): Int {
     return 2
 }
 
-/** The file of SSL_CERT_FILE when it names one, otherwise [DEFAULT_CA_BUNDLE] (skeleton R17). */
+/** The whole file at [path] as UTF-8, or `null` when it cannot be read (ci-robot R6). */
+@OptIn(ExperimentalForeignApi::class)
+private fun readText(path: String): String? {
+    val file = fopen(path, "rb") ?: return null
+    try {
+        val buffer = ByteArray(65_536)
+        var bytes = ByteArray(0)
+        while (true) {
+            val count = buffer.usePinned { fread(it.addressOf(0), 1u, buffer.size.convert(), file) }.toInt()
+            if (count <= 0) break
+            bytes += buffer.copyOf(count)
+        }
+        return if (ferror(file) != 0) null else bytes.decodeToString()
+    } finally {
+        fclose(file)
+    }
+}
+
+/** The file of SSL_CERT_FILE when it names one, otherwise [DEFAULT_CA_BUNDLE] (ci-robot R7). */
 fun caBundle(env: Map<String, String>): String =
     env["SSL_CERT_FILE"]?.takeIf { it.isNotEmpty() && isRegularFile(it) } ?: DEFAULT_CA_BUNDLE
 

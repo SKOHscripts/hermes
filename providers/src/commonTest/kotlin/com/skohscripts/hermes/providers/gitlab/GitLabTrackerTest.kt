@@ -200,20 +200,20 @@ class GitLabTrackerTest {
     private fun stubItem(number: Long, description: String = "") =
         WorkItem(number, "Item $number", WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/$number", description)
 
-    /** providers R1: every field of a work item is read, and a field the tracker leaves out is empty or absent. */
+    /** providers R1: every field of a work item is read, its project's ID included, and a field the tracker leaves out is empty or absent. */
     @Test
     fun readsEveryFieldOfAWorkItem() = runTest {
         val full = """{"iid": 5, "title": "Export", "state": "opened", "web_url": "https://gitlab.example.org/x/-/issues/5",
             "description": "Text", "labels": ["a", "b"], "milestone": {"id": 4, "title": "Release 1", "due_date": "2026-06-30"},
             "assignees": [{"username": "alex"}, {"name": "No username"}], "author": {"username": "sam"},
             "created_at": "2026-03-01T09:00:00.000Z", "updated_at": "2026-03-02T09:00:00.000Z", "closed_at": null,
-            "due_date": "2026-04-01", "weight": 3, "user_notes_count": 4}"""
+            "due_date": "2026-04-01", "weight": 3, "user_notes_count": 4, "project_id": 9}"""
         val bare = """{"iid": 6, "title": "", "state": "closed", "web_url": "u", "description": null, "labels": null,
             "milestone": null, "assignees": null, "weight": null, "user_notes_count": null}"""
         val client = answering { if (it.url.encodedPath.endsWith("/issues/5")) ok(full) else ok("[$bare, $full]") }
         val expected = WorkItem(
             5, "Export", WorkItemState.OPEN, "https://gitlab.example.org/x/-/issues/5", "Text", listOf("a", "b"), "Release 1",
-            "2026-06-30", listOf("alex"), "sam", "2026-03-01T09:00:00.000Z", "2026-03-02T09:00:00.000Z", null, "2026-04-01", 3, 4,
+            "2026-06-30", listOf("alex"), "sam", "2026-03-01T09:00:00.000Z", "2026-03-02T09:00:00.000Z", null, "2026-04-01", 3, 4, 9,
         )
         val tracker = GitLabTracker(API, PROJECT, TOKEN, client)
         assertEquals(listOf(expected, WorkItem(6, "", WorkItemState.CLOSED, "u")), tracker.workItems())

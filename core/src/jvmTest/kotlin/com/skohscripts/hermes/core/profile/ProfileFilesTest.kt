@@ -15,11 +15,13 @@ import kotlin.test.assertEquals
 private val profiles = File("../profiles")
 
 class ProfileFilesTest {
-    /** skeleton R7: the committed example profile is valid and holds the invented values of the spec. */
+    /** skeleton R7: the committed example profile is valid and holds the invented values of the spec, its dependency settings included. */
     @Test
     fun exampleProfileIsValid() {
         val profile = parseProfile(File(profiles, "example.json").readText())
-        assertEquals(Profile("example", DeliveryTrackerSettings("gitlab", "https://gitlab.example.org/api/v4", "example-group/example-project")), profile)
+        assertEquals(DeliveryTrackerSettings("gitlab", "https://gitlab.example.org/api/v4", "example-group/example-project"), profile.deliveryTracker)
+        assertEquals("example", profile.name)
+        assertEquals(listOf("Blocked by"), profile.dependencies!!.headings)
     }
 
     /** skeleton R7: the schema and PROFILE_RULES have the same keys, types, required keys and rules, and the schema refuses unknown keys at every level. */
@@ -37,16 +39,26 @@ class ProfileFilesTest {
             property as JsonObject
             val key = if (path.isEmpty()) name else "$path.$name"
             val type = ValueType.entries.single { it.json == property["type"]!!.jsonPrimitive.content }
-            val known = setOf("type", "additionalProperties", "required", "properties", "pattern", "minLength", "maxLength", "enum")
+            val known = setOf(
+                "type", "additionalProperties", "required", "properties", "pattern", "minLength", "maxLength", "enum", "items", "minItems",
+                "maxItems", "format",
+            )
             assertEquals(emptySet(), property.keys - known, "keywords of '$key' that the validation does not apply")
+            // A list holds strings, whose bounds are its items'.
+            val items = property["items"]?.jsonObject
+            if (type == ValueType.STRINGS) assertEquals(setOf("type", "minLength"), items!!.keys, "items of '$key'")
+            val strings = items ?: property
             val rule = ProfileRule(
                 key = key,
                 type = type,
                 required = name in required,
                 pattern = property["pattern"]?.jsonPrimitive?.content,
-                minLength = property["minLength"]?.jsonPrimitive?.int,
-                maxLength = property["maxLength"]?.jsonPrimitive?.int,
+                minLength = strings["minLength"]?.jsonPrimitive?.int,
+                maxLength = strings["maxLength"]?.jsonPrimitive?.int,
                 allowed = property["enum"]?.jsonArray?.map { it.jsonPrimitive.content },
+                minItems = property["minItems"]?.jsonPrimitive?.int,
+                maxItems = property["maxItems"]?.jsonPrimitive?.int,
+                format = property["format"]?.jsonPrimitive?.content,
             )
             listOf(rule) + if (type == ValueType.OBJECT) rulesOf(property, key) else emptyList()
         }

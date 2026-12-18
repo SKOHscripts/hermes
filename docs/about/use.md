@@ -19,3 +19,8 @@ The walking skeleton (phase 4) is the first version you can run: a desktop appli
 tracker, reads its issues and shows them, and the CI robot WALL-E running in the tracker's pipeline. Each following
 slice adds a domain from [what HERMES does](index.md): backlog, dependencies, queues, forecasts and the rest. A user
 guide will come with that version.
+
+The first slice that writes is the dependency engine: WALL-E, run by a scheduled job of the tracker's pipeline with a
+profile file, keeps the blocked-by sections, native links, priorities, releases and blocked label of a project in order,
+and can try it first in dry run. Its options, variables and the job to copy are in the
+[CI robot specification](../spec/ci-robot.md).

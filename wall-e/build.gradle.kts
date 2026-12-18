@@ -1,4 +1,4 @@
-// wall-e: the native CI robot (decision 0003, docs/spec/skeleton.md R15 to R17).
+// wall-e: the native CI robot (decision 0003, docs/spec/ci-robot.md).
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }

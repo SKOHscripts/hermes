@@ -4,6 +4,8 @@ import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import kotlinx.cinterop.ByteVar
@@ -15,11 +17,14 @@ import kotlinx.coroutines.runBlocking
 import platform.posix.fclose
 import platform.posix.fgets
 import platform.posix.fopen
+import platform.posix.fputs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val TOKEN = "glpat-RECOGNISABLE-test-token"
+private const val PROFILE = "../profiles/example.json"
+private const val PROJECT = "group/app"
 
 class WallETest {
     private val out = mutableListOf<String>()
@@ -28,16 +33,31 @@ class WallETest {
     private suspend fun wallE(vararg args: String, env: Map<String, String> = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN)) =
         run(args.toList(), env, out::add, err::add)
 
-    /** Runs [action] with the synthetic tracker of [fake] served over HTTP on 127.0.0.1, then checks that nothing was written. */
-    private fun withTracker(fake: FakeGitLab = DemoData.fake(TOKEN), action: suspend (apiUrl: String) -> Unit) = runBlocking {
+    private fun clear() {
+        out.clear()
+        err.clear()
+    }
+
+    /** Runs [action] with the synthetic tracker of [fake] served over HTTP on 127.0.0.1. */
+    private fun withTracker(fake: FakeGitLab, action: suspend (apiUrl: String) -> Unit) = runBlocking {
         val server = FakeGitLabServer.start(fake)
         try {
             action(server.apiUrl)
         } finally {
             server.stop()
         }
-        assertEquals(0, fake.writeAttempts)
     }
+
+    private fun item(number: Long, description: String = "", labels: List<String> = emptyList()) =
+        WorkItem(number, "Item $number", WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/$number", description, labels, projectId = 1)
+
+    private fun section(vararg blockers: String) = "Goal of the item\n\n## Blocked by\n\n" + blockers.joinToString(" ")
+
+    /** Item 1 lacks an ancestor label, item 2 is blocked by item 3 without the native link; no milestone. */
+    private fun project(vararg items: WorkItem = arrayOf(item(1, labels = listOf("theme:a:b")), item(2, section("#3")), item(3))) =
+        FakeGitLab(TOKEN).apply { addProject(PROJECT, items.toList()) }
+
+    private fun real(apiUrl: String) = arrayOf("--profile", PROFILE, "--api-url", apiUrl, "--project", PROJECT)
 
     /** build R5: `wall-e --version` prints "wall-e <hermes.version of gradle.properties>" and exits 0. */
     @Test
@@ -47,96 +67,264 @@ class WallETest {
         assertEquals(listOf("wall-e $version"), out)
     }
 
-    /** skeleton R15, R19, R20: the dry run prints the mode, the twelve demo items read over HTTP, and the count; nothing is written. */
+    /** skeleton R19, R20: the dry run reads the twelve demo items over HTTP, and nothing is written. */
     @Test
-    fun dryRunPrintsDemoItems() = withTracker { apiUrl ->
-        assertEquals(0, wallE("--dry-run", "--api-url", apiUrl, "--project", DemoData.PROJECT))
-        val expected = listOf("Mode: dry run, nothing is written.") +
-            DemoData.workItems.map { "#${it.number}\t${if (it.state == WorkItemState.OPEN) "open" else "closed"}\t${it.title}" } +
-            "12 work item(s) read from example-group/example-project."
-        assertEquals(expected, out)
+    fun dryRunReadsTheDemoItems() {
+        val fake = DemoData.fake(TOKEN)
+        withTracker(fake) { apiUrl ->
+            assertEquals(0, wallE("--dry-run", "--profile", PROFILE, "--api-url", apiUrl, "--project", DemoData.PROJECT))
+            val summary = out.single { "work item(s) read" in it }
+            assertTrue(summary.startsWith("12 work item(s) read from example-group/example-project: "), summary)
+        }
         assertEquals(emptyList(), err)
+        assertEquals(0, fake.writeAttempts)
     }
 
-    /** skeleton R15: each run of control characters in a title becomes one space. */
+    /** ci-robot R1: the address and project come from the options, else the pipeline's variables (a trailing slash, a numeric ID), else the profile. */
     @Test
-    fun flattensControlCharacters() {
+    fun takesItsSettingsFromThePipeline() {
         val fake = FakeGitLab(TOKEN).apply {
-            addProject("1", listOf(WorkItem(1, "a\tb\n\u0007c\r\nd\u007f", WorkItemState.OPEN, "https://gitlab.example.org/x/-/issues/1")))
+            addProject("42", listOf(item(1)))
+            addProject("group/other", listOf(item(1), item(2)))
         }
         withTracker(fake) { apiUrl ->
-            assertEquals(0, wallE("--dry-run", "--api-url", apiUrl, "--project", "1"))
-            assertEquals("#1\topen\ta b c d ", out[1])
+            val variables = mapOf("CI_API_V4_URL" to "$apiUrl/", "CI_PROJECT_ID" to "42", "GITLAB_TRIAGE_TOKEN" to TOKEN)
+            assertEquals(0, wallE("--profile", PROFILE, env = variables))
+            assertTrue(out.last().startsWith("1 work item(s) read from 42: 0 write(s)"), out.last())
+            clear()
+            assertEquals(0, wallE("--profile", PROFILE, "--project", "group/other", env = variables))
+            assertTrue(out.last().startsWith("2 work item(s) read from group/other: "), out.last())
+            clear()
+            val profile = "build/wall-e-profile.json"
+            writeFile(profile, readFile(PROFILE).replace("https://gitlab.example.org/api/v4", apiUrl).replace("example-group/example-project", "42"))
+            assertEquals(0, wallE("--profile", profile, env = mapOf("CI_API_V4_URL" to "", "CI_PROJECT_ID" to "", "GITLAB_TRIAGE_TOKEN" to TOKEN)))
+            assertTrue(out.last().startsWith("1 work item(s) read from 42: "), out.last())
         }
+        assertEquals(emptyList(), err)
+        assertEquals(0, fake.writeAttempts)
     }
 
-    /** skeleton R16: without --dry-run, WALL-E refuses to run (exit 2) and reads nothing. */
+    /** ci-robot R1, R3, R5: the real run prints its notes, its summary and each write, sends them in order, and exits 0. */
     @Test
-    fun refusesToRunWithoutDryRun() = withTracker { apiUrl ->
-        assertEquals(2, wallE("--api-url", apiUrl, "--project", DemoData.PROJECT))
-        assertEquals(listOf("wall-e: this version only reads: run it with --dry-run. Nothing was written."), err)
-        assertEquals(emptyList(), out)
+    fun runsTheDependencyRunForReal() {
+        val fake = project()
+        withTracker(fake) { apiUrl -> assertEquals(0, wallE(*real(apiUrl))) }
+        assertEquals(
+            listOf(
+                "Mode: write (TRIAGE_DRY_RUN absent).",
+                "Note: milestone \"Backlog\" not found: the must-have milestone is not set",
+                "3 work item(s) read from group/app: 6 write(s) planned (1 ancestor labels and must-have milestone, 2 native links, " +
+                    "2 propagation, 0 blocked-by sections, 1 derived states).",
+                "#3: propagation: priority priority::3 (one level above #2 that it blocks)",
+                "#2: \"blocked by\" link to #3",
+                "#2: blocked-by section synchronised with the native links, normalised",
+                "#2: propagation: priority priority::4 (default priority of an item in a dependency)",
+                "#2: \"state::blocked\" set",
+                "#1: ancestor labels theme:a",
+            ),
+            out,
+        )
+        assertEquals(emptyList(), err)
+        assertEquals(listOf("theme:a:b", "theme:a"), fake.workItem(PROJECT, 1).labels)
+        assertEquals(listOf("priority::4", "state::blocked"), fake.workItem(PROJECT, 2).labels)
+        assertTrue("<!-- BLOCKERS:SYNC 3 -->" in fake.workItem(PROJECT, 2).description, fake.workItem(PROJECT, 2).description)
+        assertEquals(listOf(3L), fake.links(PROJECT, 2).map { it.number })
+        assertEquals(6, fake.writes.size)
     }
 
-    /** skeleton R16: a missing address, project or token, an unknown option or an option without value is named (exit 2). */
+    /** ci-robot R2: the variable decides the mode, --dry-run forces the dry run, and an unknown value stops WALL-E. */
+    @Test
+    fun takesTheModeFromTheVariable() {
+        val fake = project(item(1))
+        withTracker(fake) { apiUrl ->
+            suspend fun mode(variable: String?, vararg flag: String): String {
+                clear()
+                val env = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN) + listOfNotNull(variable?.let { "TRIAGE_DRY_RUN" to it })
+                assertEquals(0, run(listOf(*flag) + real(apiUrl), env, out::add, err::add))
+                return out.first()
+            }
+            assertEquals("Mode: write (TRIAGE_DRY_RUN absent).", mode(null))
+            assertEquals("Mode: write (TRIAGE_DRY_RUN=\"\").", mode(""))
+            assertEquals("Mode: dry run, nothing is written (TRIAGE_DRY_RUN=\" Yes \").", mode(" Yes "))
+            assertEquals("Mode: write (TRIAGE_DRY_RUN=\"off\").", mode("off"))
+            assertEquals("Mode: dry run, nothing is written (--dry-run).", mode("0", "--dry-run"))
+            clear()
+            assertEquals(2, wallE("--dry-run", *real(apiUrl), env = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN, "TRIAGE_DRY_RUN" to "maybe")))
+            assertEquals(
+                listOf(
+                    "wall-e: TRIAGE_DRY_RUN=\"maybe\" is not recognised: 1, true, yes, y or on simulate; 0, false, no, n, off, " +
+                        "empty or absent write. Nothing was written.",
+                ),
+                err,
+            )
+            assertEquals(emptyList(), out)
+        }
+        assertEquals(0, fake.writeAttempts)
+    }
+
+    /** ci-robot R4: above 500 writes the real run stops and the dry run goes on; the writes are sorted, capped, or all kept with --force. */
+    @Test
+    fun capsAndOrdersTheWrites() {
+        val many = project(*(1L..501L).map { item(it, labels = listOf("theme:a:b")) }.toTypedArray())
+        withTracker(many) { apiUrl ->
+            assertEquals(3, wallE(*real(apiUrl)))
+            assertEquals(
+                listOf("wall-e: 501 writes planned, above the alert threshold of 500: the settings are probably wrong. Run again with --force if this is intended.") +
+                    (1L..20L).map { "  #$it: ancestor labels theme:a" } + "Nothing was written.",
+                err,
+            )
+            clear()
+            val dry = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN, "TRIAGE_DRY_RUN" to "1")
+            assertEquals(0, wallE(*real(apiUrl), env = dry))
+            assertEquals("Dry run: in write mode, this run would stop here.", out[3])
+            assertEquals("Slice of this run: 50 write(s), 451 postponed to the next run.", out[4])
+            assertEquals("dry run: #501: ancestor labels theme:a", out[5])
+            assertEquals(5 + 50 * 2, out.size)
+            clear()
+            assertEquals(0, wallE("--force", *real(apiUrl), env = dry))
+            assertEquals("dry run: #501: ancestor labels theme:a", out[3])
+            assertEquals(3 + 501 * 2, out.size)
+        }
+        assertEquals(0, many.writeAttempts)
+        val fake = project()
+        withTracker(fake) { apiUrl ->
+            assertEquals(0, wallE("--max-writes", "0", *real(apiUrl)))
+            assertEquals("Slice of this run: 0 write(s), 6 postponed to the next run.", out.last())
+            assertEquals(0, fake.writeAttempts)
+            clear()
+            assertEquals(0, wallE("--max-writes", "2", *real(apiUrl)))
+            assertEquals(listOf("#3: propagation: priority priority::3 (one level above #2 that it blocks)", "#2: \"blocked by\" link to #3"), out.takeLast(2))
+            assertEquals(listOf("PUT", "POST"), fake.writes.map { it.method })
+            clear()
+            // The next run plans again what is left, and --force sends it all.
+            assertEquals(0, wallE("--force", "--max-writes", "0", *real(apiUrl)))
+            assertEquals(4, out.count { it.startsWith("#") })
+        }
+        assertEquals(6, fake.writes.size)
+    }
+
+    /** ci-robot R5, A1: the dry run prints the requests that the real run then sends, and sends none. */
+    @Test
+    fun dryRunPlansWhatTheRealRunSends() {
+        // The native link exists, so the sync marker is the same in both runs.
+        fun seed() = project(item(1, labels = listOf("theme:a:b")), item(2, section("#3")), item(3)).apply {
+            addLink(PROJECT, 2, Link(77, 3, 1, LinkType.IS_BLOCKED_BY))
+            addLink(PROJECT, 3, Link(77, 2, 1, LinkType.BLOCKS))
+        }
+        val dry = seed()
+        withTracker(dry) { apiUrl -> assertEquals(0, wallE("--dry-run", *real(apiUrl))) }
+        assertEquals(0, dry.writeAttempts)
+        val planned = out.filter { it.startsWith("  ") }
+        assertEquals(5, out.count { it.startsWith("dry run: #") })
+        clear()
+        val real = seed()
+        withTracker(real) { apiUrl -> assertEquals(0, wallE(*real(apiUrl))) }
+        assertEquals(real.writes.map { "  ${it.method} ${it.path}" + (it.body?.let { body -> " $body" } ?: "") }, planned)
+        assertEquals(5, planned.size)
+    }
+
+    /** ci-robot R5: a write that fails is named, the others are sent, and the run exits 1. */
+    @Test
+    fun reportsFailedWrites() {
+        // Item 99 is not in the project: the tracker refuses the link.
+        val fake = project(item(2, section("#99")))
+        withTracker(fake) { apiUrl -> assertEquals(1, wallE(*real(apiUrl))) }
+        assertEquals(
+            listOf("wall-e: #2: work item #2 was not found (HTTP 404)", "wall-e: 1 write(s) failed: they are tried again at the next run."),
+            err,
+        )
+        assertEquals(listOf("PUT"), fake.writes.map { it.method }.distinct())
+    }
+
+    /** ci-robot R6: a missing profile or token, an unknown option, an option without value and a bad cap are named (exit 2). */
     @Test
     fun namesMissingConfiguration() = runBlocking {
-        assertEquals(2, wallE("--dry-run", env = emptyMap()))
-        assertEquals(listOf("wall-e: missing --api-url or CI_API_V4_URL, --project or CI_PROJECT_ID, GITLAB_TRIAGE_TOKEN"), err)
-        err.clear()
-        assertEquals(2, wallE("--dry-run", env = mapOf("CI_API_V4_URL" to "https://gitlab.example.org/api/v4", "CI_PROJECT_ID" to "", "GITLAB_TRIAGE_TOKEN" to TOKEN)))
-        assertEquals(listOf("wall-e: missing --project or CI_PROJECT_ID"), err)
-        err.clear()
-        assertEquals(2, wallE("--dry-run", "--write"))
+        assertEquals(2, wallE(env = emptyMap()))
+        assertEquals(listOf("wall-e: missing --profile, GITLAB_TRIAGE_TOKEN"), err)
+        clear()
+        assertEquals(2, wallE("--profile", PROFILE, env = mapOf("GITLAB_TRIAGE_TOKEN" to "")))
+        assertEquals(listOf("wall-e: missing GITLAB_TRIAGE_TOKEN"), err)
+        clear()
+        assertEquals(2, wallE("--write"))
         assertEquals(listOf("wall-e: unknown option --write") + USAGE.lines(), err)
-        err.clear()
-        assertEquals(2, wallE("--dry-run", "--project"))
-        assertEquals("wall-e: option --project needs a value", err.first())
+        clear()
+        assertEquals(2, wallE("--profile"))
+        assertEquals("wall-e: option --profile needs a value", err.first())
+        for (cap in listOf("-1", "x", "1.5")) {
+            clear()
+            assertEquals(2, wallE("--max-writes", cap, "--profile", PROFILE))
+            assertEquals(listOf("wall-e: --max-writes must be a whole number of 0 or more"), err)
+        }
         assertEquals(emptyList(), out)
     }
 
-    /** skeleton R16: a failed read exits 2 with the message of R5. */
+    /** ci-robot R6: a profile that cannot be read, is not valid or has no dependencies settings stops WALL-E (exit 2). */
     @Test
-    fun reportsReadErrors() {
-        val fake = DemoData.fake(TOKEN)
-        withTracker(fake) { apiUrl ->
-            assertEquals(2, wallE("--dry-run", "--api-url", apiUrl, "--project", "example-group/unknown"))
-            assertEquals(listOf("wall-e: project example-group/unknown was not found (HTTP 404)"), err)
-            err.clear()
-            fake.fault = Fault.Status(401)
-            assertEquals(2, wallE("--dry-run", "--api-url", apiUrl, "--project", DemoData.PROJECT))
-            assertEquals(listOf("wall-e: the token was refused (HTTP 401)"), err)
-        }
-        err.clear()
-        runBlocking { assertEquals(2, wallE("--dry-run", "--api-url", "http://127.0.0.1:1/api/v4", "--project", DemoData.PROJECT)) }
-        assertTrue(err.single().startsWith("wall-e: cannot reach 127.0.0.1: "), err.single())
+    fun reportsProfileProblems() = runBlocking {
+        assertEquals(2, wallE("--profile", "no-such-profile.json"))
+        assertEquals(listOf("wall-e: profile no-such-profile.json: cannot be read"), err)
+        clear()
+        assertEquals(2, wallE("--profile", ".."))
+        assertEquals(listOf("wall-e: profile ..: cannot be read"), err)
+        val example = readFile(PROFILE)
+        val bad = "build/wall-e-bad-profile.json"
+        writeFile(bad, example.replace("\"columns\": [\"Blocker\", ", "\"columns\": [").replace("\"nativeLinks\": true", "\"nativeLinks\": \"yes\""))
+        clear()
+        assertEquals(2, wallE("--profile", bad))
+        assertEquals(
+            listOf("wall-e: profile $bad: dependencies.columns: must hold from 5 to 5 items", "wall-e: profile $bad: dependencies.nativeLinks: expected true or false"),
+            err,
+        )
+        writeFile(bad, example.substringBefore(",\n  \"dependencies\"") + "\n}\n")
+        clear()
+        assertEquals(2, wallE("--profile", bad))
+        assertEquals(listOf("wall-e: profile $bad: no dependencies settings"), err)
+        assertEquals(emptyList(), out)
     }
 
-    /** skeleton R15, R16: neither output ever shows the token, on success or failure. */
+    /** ci-robot R6: a failed read exits 2 with the message of providers R5, after the mode line. */
+    @Test
+    fun reportsReadErrors() {
+        val fake = project()
+        withTracker(fake) { apiUrl ->
+            assertEquals(2, wallE("--profile", PROFILE, "--api-url", apiUrl, "--project", "group/unknown"))
+            assertEquals(listOf("wall-e: project group/unknown was not found (HTTP 404)"), err)
+            clear()
+            fake.fault = Fault.Status(401)
+            assertEquals(2, wallE(*real(apiUrl)))
+            assertEquals(listOf("wall-e: the token was refused (HTTP 401)"), err)
+            assertEquals(listOf("Mode: write (TRIAGE_DRY_RUN absent)."), out)
+        }
+        clear()
+        runBlocking { assertEquals(2, wallE("--profile", PROFILE, "--api-url", "http://127.0.0.1:1/api/v4")) }
+        assertTrue(err.single().startsWith("wall-e: cannot reach 127.0.0.1: "), err.single())
+        assertEquals(0, fake.writeAttempts)
+    }
+
+    /** ci-robot R6: neither output ever shows the token, on success or failure. */
     @Test
     fun outputNeverShowsTheToken() {
-        val fake = DemoData.fake(TOKEN)
+        val fake = project()
         withTracker(fake) { apiUrl ->
-            for (fault in listOf(null, Fault.Status(401), Fault.Status(500), Fault.Redirect("https://gitlab.example.org/x"), Fault.Body("{"))) {
+            for (fault in listOf(Fault.Status(401), Fault.Status(500), Fault.Redirect("https://gitlab.example.org/x"), Fault.Body("{"), null)) {
                 fake.fault = fault
-                wallE("--dry-run", "--api-url", apiUrl, "--project", DemoData.PROJECT)
+                wallE(*real(apiUrl))
             }
         }
         assertEquals(4, err.size)
+        assertTrue(out.size > 4)
         assertTrue((out + err).none { TOKEN in it })
     }
 
-    /** skeleton R17: the Curl engine reads over HTTP with the address and project of the GitLab CI variables (a numeric ID, a trailing slash). */
+    /** ci-robot R7: the Curl engine reads and writes over HTTP. */
     @Test
     fun readsOverHttpWithCurl() {
-        val fake = FakeGitLab(TOKEN).apply { addProject("42", DemoData.workItems.take(3)) }
-        withTracker(fake) { apiUrl ->
-            assertEquals(0, wallE("--dry-run", env = mapOf("CI_API_V4_URL" to "$apiUrl/", "CI_PROJECT_ID" to "42", "GITLAB_TRIAGE_TOKEN" to TOKEN)))
-            assertEquals("3 work item(s) read from 42.", out.last())
-        }
+        val fake = project()
+        withTracker(fake) { apiUrl -> assertEquals(0, wallE("--max-writes", "1", *real(apiUrl))) }
+        assertEquals(listOf("PUT"), fake.writes.map { it.method })
     }
 
-    /** skeleton R17: the CA bundle is the file of SSL_CERT_FILE when it names one, the system path otherwise. */
+    /** ci-robot R7: the CA bundle is the file of SSL_CERT_FILE when it names one, the system path otherwise. */
     @Test
     fun caBundleFollowsSslCertFile() {
         assertEquals("../gradle.properties", caBundle(mapOf("SSL_CERT_FILE" to "../gradle.properties")))
@@ -146,7 +334,7 @@ class WallETest {
         assertEquals("/etc/ssl/certs/ca-certificates.crt", caBundle(mapOf("SSL_CERT_FILE" to "..")))
     }
 
-    /** skeleton R17: `wall-e --help` prints the usage and exits 0. */
+    /** ci-robot R7: `wall-e --help` prints the usage and exits 0. */
     @Test
     fun helpPrintsUsage() = runBlocking {
         assertEquals(0, wallE("--help"))
@@ -164,6 +352,16 @@ private fun readFile(path: String): String {
                 while (fgets(buffer, 4096, file) != null) append(buffer.toKString())
             }
         }
+    } finally {
+        fclose(file)
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun writeFile(path: String, text: String) {
+    val file = fopen(path, "w") ?: error("cannot write $path")
+    try {
+        fputs(text, file)
     } finally {
         fclose(file)
     }

@@ -1,8 +1,8 @@
 # Walking skeleton
 
 _Role: the thinnest path through every layer, before any feature: the GitLab connector reads the work items of a
-project, the application lists them on a page, and native WALL-E reads the same items in dry run and prints them,
-against a real tracker or against a synthetic one that tests and the demo share. Files covered:
+project, the application lists them on a page, and native WALL-E reads the same items (its command line is now
+`ci-robot.md`'s), against a real tracker or against a synthetic one that tests and the demo share. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/WorkItem.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/DeliveryTracker.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt`,
@@ -13,7 +13,7 @@ against a real tracker or against a synthetic one that tests and the demo share.
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Token.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/WorkItemsPage.kt`,
-`wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt`, `profiles/profile.schema.json`,
+`profiles/profile.schema.json`,
 `profiles/example.json`, `app/src/jvmMain/resources/simplelogger.properties`. Tests: `ProfileTest.kt`, `ProfileFilesTest.kt`, `GitLabTrackerTest.kt`, `FakeGitLabTest.kt`,
 `LaunchTest.kt`, `TokenTest.kt`, `WorkItemsPageTest.kt`, `DemoTest.kt`, `WallETest.kt`, `PdfEarlyCheckTest.kt`._
 
@@ -99,38 +99,30 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 #### WALL-E
 
-- **R15.** When WALL-E runs as `wall-e --dry-run [--api-url URL] [--project ID_OR_PATH]`, it takes the API address
-  from `--api-url` or else `CI_API_V4_URL`, the project from `--project` or else `CI_PROJECT_ID`, and the token from
-  `GITLAB_TRIAGE_TOKEN` (never from an option), reads the work items (R1), prints on the standard output the line
-  "Mode: dry run, nothing is written.", one line per work item, `#<number><TAB><state><TAB><title>`, with each run of
-  control characters in the title replaced by one space, then "<n> work item(s) read from <project>.", and exits 0
-  (BOT-01, BOT-06: the dry-run option only).
-- **R16.** WALL-E exits 2, with one line on the standard error starting with "wall-e: ", and writes nothing to a
-  tracker, when:
-  - it runs without `--dry-run`: "wall-e: this version only reads: run it with --dry-run. Nothing was written.";
-  - the API address, the project or the token is missing: the message names the missing variables or options;
-  - an option is unknown or lacks its value: the message names it, followed by the usage;
-  - the read fails: the message of R5.
-- **R17.** WALL-E verifies the tracker's certificate against the bundle at the path in `SSL_CERT_FILE` when that
-  variable names a file, and against `/etc/ssl/certs/ca-certificates.crt` otherwise; it goes through the proxy given
-  by `https_proxy` or `HTTPS_PROXY` (and `http_proxy` for an `http` address), except for the hosts of `no_proxy` or
-  `NO_PROXY`. `wall-e --help` prints the usage and exits 0; `wall-e --version` is in `build.md` R5.
+- **R15.** (moved to `ci-robot.md` R1, R3 and R6 on 2026-12-18, where WALL-E runs the dependency run)
+- **R16.** (moved to `ci-robot.md` R2 and R6 on 2026-12-18, where WALL-E writes)
+- **R17.** (moved to `ci-robot.md` R7 on 2026-12-18)
 
 #### The synthetic tracker (mock connector)
 
-- **R18.** HERMES has a synthetic GitLab tracker that answers the requests of R1 the way GitLab does
+- **R18.** HERMES has a synthetic GitLab tracker that answers the requests of `providers.md` R1 the way GitLab does
   (`GET <api>/projects/<project>/issues` with `state`, `per_page` from 1 to 100, 20 by default, `page`, and the
   headers `X-Page`, `X-Per-Page`, `X-Next-Page`, and `X-Total` and `X-Total-Pages` up to 10,000 items, left out
-  above as GitLab does), only to the token it was given (401
-  otherwise), with 404 for an unknown project, and 405 for any method other than GET, which it also counts as a write
-  attempt. Tests use it in memory, without a socket; the demo (R14) and the native tests of WALL-E use it over HTTP on
+  above as GitLab does), and those of the dependency run (`dependencies.md` R15 to R22): one work item (`GET` and
+  `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`, `remove_labels` and `milestone_id`), its
+  links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
+  `.../links/<link ID>`), and the milestones (`GET .../milestones`, paged as the items). It answers only to the token
+  it was given (401 otherwise), with 404 for an unknown project, work item or link, and 405 for a method a path does
+  not take; it counts every request with a method other than GET as a write attempt, and records each write it
+  applies (method, path, body), as the connector's plan mode does (`providers.md` R15). Tests use it in memory, without a socket; the demo (R14) and the native tests of WALL-E use it over HTTP on
   127.0.0.1. Tests can make it answer a given status, a malformed body, a redirection, or pages that never end
   (PRV-13, the subset the skeleton reads).
 - **R19.** The synthetic tracker holds only invented data: the demo project `example-group/example-project` with 12
   work items numbered 1 to 12, 8 open and 4 closed, whose titles describe building HERMES itself; tests add their own
   generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
   application and WALL-E are shown to read the same items.
-- **R20.** In every test of this spec, the synthetic tracker records zero write attempts.
+- **R20.** In every test of this spec, the synthetic tracker records zero write attempts, WALL-E's dry run on the demo
+  project included.
 
 ### Business rules and data
 
@@ -144,6 +136,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `deliveryTracker.provider` | string | yes | `gitlab` |
   | `deliveryTracker.apiUrl` | string | yes | an absolute `http` or `https` address with a host, without query or fragment, such as `https://gitlab.example.org/api/v4`; a trailing `/` is removed |
   | `deliveryTracker.project` | string | yes | 1 to 255 characters: a numeric project ID or a path such as `group/project` |
+  | `dependencies` | object | no | the settings of the dependency run, whose keys and rules are in `dependencies.md` § Interfaces (R25) |
 
 - **Example profile**: `name` "example", `apiUrl` "https://gitlab.example.org/api/v4", `project`
   "example-group/example-project".
@@ -164,10 +157,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **A huge project**: 10,000 work items, 100 pages, are read and listed; one more is the error of R2. The page is not
   paginated.
 - **Concurrent requests** to `/work-items`: each reads on its own; nothing is shared or cached.
-- **Titles with control characters or markup**: shown as text on the page (R11), flattened on WALL-E's lines (R15).
+- **Titles with control characters or markup**: shown as text on the page (R11); WALL-E prints no title any more
+  (`ci-robot.md`).
 - **A tracker that does not answer**: the page answers within 20 s per page read, with the error of R5.
-- **`TRIAGE_DRY_RUN`** is not read by the skeleton: only `--dry-run` selects the dry run; the CI robot slice brings
-  the variable back with its rules (BOT-06).
+- **`TRIAGE_DRY_RUN`**: read again by WALL-E since the CI robot slice (`ci-robot.md` R2, BOT-06).
 
 ### Non-functional requirements
 
@@ -197,18 +190,13 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R12: `WorkItemsPageTest.kt::showsEmptyState`.
 - R13: `WorkItemsPageTest.kt::showsErrorState`, `WorkItemsPageTest.kt::pageNeverShowsTheToken`.
 - R14: `DemoTest.kt::demoServesTheDemoProjectOverHttp`.
-- R15: `WallETest.kt::dryRunPrintsDemoItems`, `WallETest.kt::flattensControlCharacters`,
-  `WallETest.kt::outputNeverShowsTheToken`.
-- R16: `WallETest.kt::refusesToRunWithoutDryRun`, `WallETest.kt::namesMissingConfiguration`,
-  `WallETest.kt::reportsReadErrors`, `WallETest.kt::outputNeverShowsTheToken`.
-- R17: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`, `WallETest.kt::helpPrintsUsage` (the Curl engine's CA
-  bundle is the file of `SSL_CERT_FILE` when it names one, the default path otherwise: Ktor's CIO server serves no TLS
-  on linuxX64, so a real handshake is proven by A1), and acceptance step A1.
+- R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
+  proven by acceptance step A1.
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`,
-  `FakeGitLabTest.kt::countsWriteAttempts`.
-- R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunPrintsDemoItems`.
+  `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`.
+- R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
 - R20: `WorkItemsPageTest.kt::listsWorkItems`,
-  `WallETest.kt::dryRunPrintsDemoItems`, each ending with zero write attempts.
+  `WallETest.kt::dryRunReadsTheDemoItems`, each ending with zero write attempts.
 
 #### Acceptance steps (early checks of decision 0003)
 
@@ -219,10 +207,10 @@ names and item titles of the work environment are never committed or posted.
 - **A1. Native WALL-E in the target pipeline image.** The owner takes `wall-e-linux-x64` from a green run (the
   artefact of `build.md` R8, or the release file) into a scratch project of the work tracker, and runs one manual job
   in the image the CI robot will use, with `GITLAB_TRIAGE_TOKEN` set and the proxy variables the runners have:
-  `ldd ./wall-e; ./wall-e --version; ./wall-e --dry-run`. **Pass**: `ldd` finds every library, `--version` prints the
-  version, and the dry run exits 0 with a count equal to the number of issues of the project (the reference's triage
-  dry run prints the same count, "<n> issue(s)"). If it fails on the certificate, the same job with `SSL_CERT_FILE`
-  set to the image's bundle decides whether R17 is enough. **The owner provides**, at that time: the image, how the
+  `ldd ./wall-e; ./wall-e --version; ./wall-e --dry-run --profile <profile>`. **Pass**: `ldd` finds every library,
+  `--version` prints the version, and the dry run exits 0 or 1 with a count equal to the number of issues of the project
+  (the reference's triage dry run prints the same count, "<n> issue(s)"). If it fails on the certificate, the same job
+  with `SSL_CERT_FILE` set to the image's bundle decides whether `ci-robot.md` R7 is enough. **The owner provides**, at that time: the image, how the
   binary may reach the pipeline (copied by hand, or downloaded from GitHub if the network allows), the proxy
   variables, and the place of the company CA bundle. The verdict also ticks the native point of decision 0003 and
   records how WALL-E is linked.
@@ -255,14 +243,15 @@ withdrawn in the index.
 
 - R1 to R5: moved to `providers.md` on 2026-12-18, with the rest of PRV-01, capabilities
   ([decision 0005](../decisions/0005-provider-capabilities.md)) and retries; the cache and the proxy and TLS settings
-  (PRV-11) are slices of their own there. R18 to R20 stay here while the synthetic tracker serves only the reads of
-  `providers.md` R1; they move to `providers.md` with the slice that makes it serve more (the rest of PRV-13).
+  (PRV-11) are slices of their own there. R18 to R20 stay here: the synthetic tracker serves the reads of
+  `providers.md` R1 and the requests of the dependency run; they move to `providers.md` with the slice that makes it
+  serve the rest of PRV-13.
 - R6 to R9: to the settings spec: the settings file (CFG-02), the keyring with its fallback and diagnostic (CFG-03,
   CFG-04), roles and login (CFG-06).
 - R10 to R14: to the desktop spec and the specs of the pages: opening a window (DSK-03), reopening a running instance
   (DSK-02), quitting (DSK-05), the home page (CFG-12), the suite's theme.
-- R15 to R17: to the spec of the CI robot: `TRIAGE_DRY_RUN` and write mode (BOT-06), the dependency engine (BOT-02),
-  the reminders (BOT-04), the caps (BOT-05).
+- R15 to R17: moved to `ci-robot.md` on 2026-12-18, with `TRIAGE_DRY_RUN` and write mode (BOT-06), the dependency
+  run (BOT-02) and the caps (BOT-05); the reminders (BOT-04) are the slice "Categorisation and author reminders".
 - **Capabilities**: the skeleton's connector does one thing, reading work items, which every connector must do
   (decision 0005), so it declares nothing yet; the declaration comes with the neutral model spec, which fixes the
   capability names (decision 0005, Deferred).
@@ -280,12 +269,13 @@ withdrawn in the index.
   and maximum length, allowed values) and `parseProfile(text: String): Profile`, which checks the parsed JSON against
   `PROFILE_RULES` (unknown keys refused, `$schema` allowed), collects every problem into a `ProfileException`, then
   decodes with kotlinx.serialization. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES` with the
-  schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum` and `additionalProperties`.
-- **`providers`** (commonMain): `GitLabTracker`, in `providers.md`. The page and WALL-E build it with the
-  `HttpClient` of their engine (CIO in `app`, Curl in `wall-e`, without a logging plugin), and no managed regions:
-  they only read.
+  schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum`, `additionalProperties`,
+  and for the `dependencies` object `items`, `minItems`, `maxItems` and `format`.
+- **`providers`** (commonMain): `GitLabTracker`, in `providers.md`. The page builds it with the `HttpClient` of CIO,
+  without a logging plugin and without managed regions: it only reads. WALL-E's is in `ci-robot.md`.
 - **`conformance`** (commonMain): `FakeGitLab(token: String)`, a pure request handler over an in-memory state
-  (projects, work items, write-attempt counter, fault switches); `FakeGitLabServer.start(fake, port = 0)` serves it with
+  (projects, work items, milestones, links, write-attempt counter, writes applied, fault switches), whose
+  `handle(method, path, query, privateToken, body)` the server calls with the body of a write; `FakeGitLabServer.start(fake, port = 0)` serves it with
   Ktor's CIO server on 127.0.0.1 and returns its address; `DemoData` fills the demo project (R19). Tests in memory wrap
   the handler in Ktor's `MockEngine`.
 - **`app`** (jvmMain): `Main.kt` parses the command line (R9, R10, R14, `--version`) in `launch(args, env, keyring,
@@ -296,9 +286,7 @@ withdrawn in the index.
   Service (R8, R9); `WorkItemsPage.kt` holds the routes and renders the page with kotlinx.html (R11 to R13). `--demo`
   reads the example profile from the image's resources, copied from `profiles/example.json` at build time. SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
-- **`wall-e`** (linuxX64Main): `Main.kt` parses arguments and environment into a run, builds the Curl client (its
-  `caInfo` from R17; libcurl reads the proxy variables itself), and prints. `run(args, env, out, err): Int` holds the
-  logic so tests call it without a process.
+- **`wall-e`**: moved to `ci-robot.md` § Design.
 - **`reports`**: no main code; the test of A2 only. It parses the HTML with jsoup before OpenHTMLtoPDF (`build.md`
   § Decisions), and its test task declares `HERMES_PDF_SAMPLE` as an input, so a new sample reruns it.
 
@@ -314,8 +302,7 @@ None: nothing is stored.
 | `hermes --demo [--port N]` | Demo on the synthetic tracker (R14). |
 | `hermes token set [--profile PATH]` | Stores the token (R9). |
 | `hermes --version` | `HERMES <version>` (`build.md` R5). |
-| `wall-e --dry-run [--api-url URL] [--project ID_OR_PATH]` | Prints the work items (R15). |
-| `wall-e --help`, `wall-e --version` | Usage (R17), version (`build.md` R5). |
+| `wall-e ...` | In `ci-robot.md` § Interfaces. |
 
 | Route | Answer |
 |---|---|
@@ -327,8 +314,7 @@ None: nothing is stored.
 |---|---|---|
 | `HERMES_DELIVERY_TRACKER_TOKEN` | `hermes` | Token, before the keyring (R8). |
 | `XDG_CONFIG_HOME` | `hermes` | Default profile path (R10). |
-| `CI_API_V4_URL`, `CI_PROJECT_ID`, `GITLAB_TRIAGE_TOKEN` | `wall-e` | API address, project, token (R15). |
-| `SSL_CERT_FILE`, `https_proxy`, `HTTPS_PROXY`, `http_proxy`, `no_proxy`, `NO_PROXY` | `wall-e` | Certificates and proxy (R17). |
+| `CI_API_V4_URL`, `CI_PROJECT_ID`, `GITLAB_TRIAGE_TOKEN`, `TRIAGE_DRY_RUN`, `SSL_CERT_FILE`, proxies | `wall-e` | In `ci-robot.md` § Interfaces. |
 | `HERMES_PDF_SAMPLE` | `PdfEarlyCheckTest.kt` | Local sample of A2. |
 
 Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalProperties: false` at every level),
@@ -343,7 +329,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 to R13 | `WorkItemsPage.kt` | `WorkItemsPageTest.kt` |
-| R15 to R17 | `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `WallETest.kt` |
+| R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
 
 ### Decisions and pitfalls
@@ -378,11 +364,12 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   host; GitLab's API does not redirect in normal use, so a redirection means a wrong address. The connector sets it on its own client (2026-12-18, at implementation), rather than trusting each caller to
   configure it as first written. Rejected: a shared client factory in `providers` (one more public function for two
   callers).
-- **WALL-E refuses to run without `--dry-run`** (2026-12-17). In the reference, write mode is the default when
+- **WALL-E refuses to run without `--dry-run`** (2026-12-17; superseded on 2026-12-18 by `ci-robot.md` § Decisions,
+  "WALL-E writes"). In the reference, write mode is the default when
   `TRIAGE_DRY_RUN` is absent. A skeleton that silently simulated without the option would invert that default at the
   first slice that writes; refusing keeps the meaning of "no option" for the CI robot spec.
 - **WALL-E keeps the reference's variable names** (2026-12-17): existing pipeline variables and schedules keep
-  working at cutover. `TRIAGE_DRY_RUN` is not read yet (§ Errors and edge cases).
+  working at cutover. `TRIAGE_DRY_RUN` is read again since `ci-robot.md` R2.
 - **`SSL_CERT_FILE` for WALL-E** (2026-12-17): the static libcurl of Ktor looks only at
   `/etc/ssl/certs/ca-certificates.crt` (`build.md` § Decisions), which images of the Red Hat family do not have under
   that name; `SSL_CERT_FILE` is the variable OpenSSL tools already use for that. Proxies need no code: libcurl reads
@@ -397,7 +384,10 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **The wording of a profile's problems** (2026-12-18, at implementation): `<key>` is the dotted path of the key
   (`deliveryTracker.apiUrl`), and `$` the whole file. The problems are "required key missing", "unknown key",
   "expected a string", "expected an object", "must be from <min> to <max> characters", "must match <pattern>", "must
-  be one of: <values>" and "not valid JSON: <first line of the parser's message>". Unknown keys of an object are listed
+  be one of: <values>" and "not valid JSON: <first line of the parser's message>"; the `dependencies` object
+  (`dependencies.md` R25) adds "must have at least <min> character(s)", "expected a list of strings", "must hold at
+  least <min> item(s)", "must hold from <min> to <max> items", "expected true or false" and "must be a regular
+  expression with a group", an item of a list named `<key>[<index>]`. Unknown keys of an object are listed
   before its rules, in the order of the file, then the rules in the order of `PROFILE_RULES`. The pattern of `apiUrl`
   is `^https?://[^/?#\s]+(/[^?#\s]*)?$`. `ProfileFilesTest.kt` reads files of the repository, so it runs on the JVM
   only (`core/src/jvmTest`); `ProfileTest.kt` runs on both targets.
@@ -415,7 +405,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   leave out --profile", "profile <path>: cannot be read: <cause>", and "cannot store the token in the keyring:
   <cause>"; `hermes token set` prompts "Token: " on a terminal. The table's caption is "Work items of <project>". The
   demo prints its tracker line before the line of R10.
-- **WALL-E's texts the spec left open** (2026-12-18, at implementation): a missing setting gives "wall-e: missing
+- **WALL-E's texts the spec left open** (2026-12-18, at implementation; replaced on 2026-12-18 by `ci-robot.md`
+  R2 to R6, which keeps the option messages and the empty variable counting as missing): a missing setting gives "wall-e: missing
   <list>", the list joined by ", " from "--api-url or CI_API_V4_URL", "--project or CI_PROJECT_ID" and
   "GITLAB_TRIAGE_TOKEN", an empty variable counting as missing; an option gives "wall-e: unknown option <option>" or
   "wall-e: option <option> needs a value", then the usage. The usage is "usage: wall-e --dry-run [--api-url URL]

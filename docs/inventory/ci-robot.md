@@ -1,6 +1,6 @@
 # CI robot WALL-E (BOT)
 
-Prefix: BOT. Issue: #15. Spec to write: `ci-robot.md`.
+Prefix: BOT. Issue: #15. Spec: `ci-robot.md`.
 
 These are the features of this domain in the reference implementation (Python, `hermes/` in the private dotfiles repository; source paths below are relative to that folder). There is one row per observable behaviour. Each ID is stable: spec requirements will cite it.
 
@@ -46,7 +46,10 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Decisions
 
-_None yet._
+- **The generation of a script disappears with native WALL-E** (owner, 2026-12-18): WALL-E is a binary that reads its
+  settings from a profile at run time, so the features that only exist to generate or install the script leave
+  parity: BOT-07, BOT-27, BOT-28 and BOT-29. The job definition (BOT-08) is given to copy instead of being generated
+  ([CI robot spec](../spec/ci-robot.md)).
 
 ## Done when
 

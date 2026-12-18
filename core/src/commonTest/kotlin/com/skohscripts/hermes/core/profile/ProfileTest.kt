@@ -60,4 +60,76 @@ class ProfileTest {
         assertEquals(listOf("token: unknown key", "deliveryTracker.token: unknown key", "deliveryTracker.extra: unknown key"), error.problems)
         assertTrue(error.problems.none { "glpat-x" in it })
     }
+
+    private val dependencies = """
+        "headings": ["Blocked by", "Waiting for"], "columns": ["Blocker", "Source", "Version", "Status", "Blocking"],
+        "workItemSource": "Tracker", "requestSource": "Request", "liftedWords": ["lifted"], "blockingWord": "blocking",
+        "openWord": "open", "developmentFinishedWord": "done", "closedWord": "closed", "help": "Add a blocker.",
+        "tableMarkers": {"start": "<!-- T -->", "end": "<!-- /T -->"}, "syncMarker": "<!-- S {ids} -->",
+        "contextMarkers": {"start": "<!-- C {id} -->", "end": "<!-- /C -->"},
+        "steeringMarkers": {"start": "<!-- ST -->", "end": "<!-- /ST -->"}, "requestLink": "/issues/(\\d+)",
+        "nearFinalStates": ["review"], "workflowStates": [], "priorityScale": ["p1", "p2"], "releaseSuffix": " - m"
+    """.trimIndent()
+
+    private fun withDependencies(keys: String) = valid.dropLast(1) + ", \"dependencies\": {$keys}}"
+
+    /** dependencies R25: a full dependencies object decodes; the optional keys take their defaults, the mirror on. */
+    @Test
+    fun readsTheDependencySettings() {
+        val settings = parseProfile(withDependencies(dependencies)).dependencies!!
+        assertEquals(listOf("Blocked by", "Waiting for"), settings.headings)
+        assertEquals(MarkerSettings("<!-- C {id} -->", "<!-- /C -->"), settings.contextMarkers)
+        assertEquals("/issues/(\\d+)", settings.requestLink)
+        assertEquals(listOf(null, null, null, null, null, null, true), with(settings) {
+            listOf(workItemAddress, requestAddress, blockedLabel, fallbackState, themes, mustHave, nativeLinks)
+        })
+        val full = parseProfile(
+            withDependencies(
+                dependencies + """, "workItemAddress": "https://tracker.example.org/group/app/-/issues/{id}", "blockedLabel": "blocked",
+                "themes": {"prefix": "theme:", "separator": ":"}, "mustHave": {"label": "must", "milestone": "Next"}, "nativeLinks": false""",
+            ),
+        ).dependencies!!
+        assertEquals(ThemeSettings("theme:", ":"), full.themes)
+        assertEquals(MustHaveSettings("must", "Next"), full.mustHave)
+        assertEquals(false, full.nativeLinks)
+        assertEquals(null, parseProfile(valid).dependencies)
+    }
+
+    /** dependencies R25: every problem of the dependencies object is listed, placeholders and the request link's group included. */
+    @Test
+    fun listsEveryProblemOfTheDependencySettings() {
+        val broken = dependencies
+            .replace("\"Waiting for\"", "\"\"")
+            .replace("\"Blocking\"]", "\"Blocking\", \"More\"]")
+            .replace("\"liftedWords\": [\"lifted\"]", "\"liftedWords\": []")
+            .replace("<!-- S {ids} -->", "<!-- S -->")
+            .replace("<!-- C {id} -->", "<!-- C -->")
+            .replace("/issues/(\\\\d+)", "/issues/\\\\d+")
+            .replace("\"priorityScale\": [\"p1\", \"p2\"]", "\"priorityScale\": \"p1\"")
+        val error = assertFailsWith<ProfileException> {
+            parseProfile(withDependencies("$broken, \"nativeLinks\": \"yes\", \"themes\": {\"prefix\": \"t:\"}, \"requestAddress\": \"x\", \"extra\": 1"))
+        }
+        assertEquals(
+            listOf(
+                "dependencies.extra: unknown key",
+                "dependencies.headings[1]: must have at least 1 character(s)",
+                "dependencies.columns: must hold from 5 to 5 items",
+                "dependencies.liftedWords: must hold at least 1 item(s)",
+                "dependencies.syncMarker: must match ^[\\s\\S]*\\{ids\\}[\\s\\S]*$",
+                "dependencies.contextMarkers.start: must match ^[\\s\\S]*\\{id\\}[\\s\\S]*$",
+                "dependencies.requestLink: must be a regular expression with a group",
+                "dependencies.requestAddress: must match ^[\\s\\S]*\\{id\\}[\\s\\S]*$",
+                "dependencies.priorityScale: expected a list of strings",
+                "dependencies.themes.separator: required key missing",
+                "dependencies.nativeLinks: expected true or false",
+            ),
+            error.problems,
+        )
+        assertEquals(
+            listOf("dependencies.requestLink: must be a regular expression with a group"),
+            assertFailsWith<ProfileException> {
+                parseProfile(withDependencies(dependencies.replace("/issues/(\\\\d+)", "/issues/(\\\\d+")))
+            }.problems,
+        )
+    }
 }

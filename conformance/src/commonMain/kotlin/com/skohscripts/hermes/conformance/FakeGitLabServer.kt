@@ -8,6 +8,7 @@ import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.route
@@ -33,7 +34,9 @@ class FakeGitLabServer private constructor(private val server: EmbeddedServer<*,
 
         private suspend fun answer(fake: FakeGitLab, call: ApplicationCall) {
             val query = call.request.queryParameters.names().associateWith { call.request.queryParameters[it]!! }
-            val response = fake.handle(call.request.httpMethod.value, call.request.path(), query, call.request.headers["PRIVATE-TOKEN"])
+            val method = call.request.httpMethod.value
+            val body = if (method == "GET") null else call.receiveText().ifEmpty { null }
+            val response = fake.handle(method, call.request.path(), query, call.request.headers["PRIVATE-TOKEN"], body)
             for ((name, value) in response.headers) call.response.header(name, value)
             call.respondText(response.body, ContentType.Application.Json, HttpStatusCode.fromValue(response.status))
         }

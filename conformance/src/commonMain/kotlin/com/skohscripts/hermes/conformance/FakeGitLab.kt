@@ -1,10 +1,21 @@
 package com.skohscripts.hermes.conformance
 
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import io.ktor.http.decodeURLPart
-import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 
 /** An answer of [FakeGitLab]: status, headers other than the content type (always JSON), and body. */
@@ -26,32 +37,50 @@ sealed interface Fault {
 }
 
 /**
- * The synthetic GitLab tracker (skeleton R18): answers the reads of work items the way GitLab does, over an
- * in-memory state, only to [token]. A pure handler: [FakeGitLabServer] serves it over HTTP, tests call it directly
- * or through Ktor's MockEngine.
+ * The synthetic GitLab tracker (skeleton R18): answers the reads and the writes of the dependency run the way GitLab
+ * does, over an in-memory state, only to [token]. A pure handler: [FakeGitLabServer] serves it over HTTP, tests call it
+ * directly or through Ktor's MockEngine.
  */
 class FakeGitLab(private val token: String) {
-    private val projects = mutableMapOf<String, List<WorkItem>>()
+    private val projects = mutableMapOf<String, MutableMap<Long, WorkItem>>()
+    private val milestones = mutableMapOf<String, List<Milestone>>()
+    private val links = mutableMapOf<Pair<String, Long>, MutableList<Link>>()
+    private var lastLinkId = 1000L
 
     /** Set by a test to make every request fail one way; null answers normally. */
     var fault: Fault? = null
 
-    /** Requests with a method other than GET (skeleton R20 expects 0). */
-    // shortcut: not atomic, enough for tests that write nothing; make it atomic if a test sends writes concurrently.
+    // shortcut: not atomic, enough for tests that send one request at a time; make it atomic if a test writes concurrently.
+    /** Requests with a method other than GET, answered or not (skeleton R20 expects 0 from a dry run). */
     var writeAttempts: Int = 0
         private set
 
-    /** Adds or replaces [project] (a path such as `group/project`, or a numeric ID) and its work items, oldest first. */
-    fun addProject(project: String, items: List<WorkItem>) {
-        projects[project] = items
+    /** The writes applied, in order, as the connector's plan mode records them (method, encoded path, JSON body). */
+    val writes = mutableListOf<PlannedWrite>()
+
+    /** Adds or replaces [project] (a path such as `group/project`, or a numeric ID), its work items, oldest first, and its milestones. */
+    fun addProject(project: String, items: List<WorkItem>, milestones: List<Milestone> = emptyList()) {
+        projects[project] = items.associateByTo(LinkedHashMap()) { it.number }
+        this.milestones[project] = milestones
     }
 
-    /** Answers a request: [path] is still URL-encoded, [query] holds its decoded parameters, [privateToken] its `PRIVATE-TOKEN` header. */
-    fun handle(method: String, path: String, query: Map<String, String>, privateToken: String?): FakeResponse {
-        if (method != "GET") {
-            writeAttempts++
-            return error(405, "405 Method Not Allowed")
-        }
+    /** Adds [link] to work item [number] of [project], as GitLab answers it, without its other side. */
+    fun addLink(project: String, number: Long, link: Link) {
+        links.getOrPut(project to number) { mutableListOf() } += link
+    }
+
+    /** The work item [number] of [project] as it stands. */
+    fun workItem(project: String, number: Long): WorkItem = projects.getValue(project).getValue(number)
+
+    /** The links of work item [number] of [project] as they stand. */
+    fun links(project: String, number: Long): List<Link> = links[project to number].orEmpty()
+
+    /**
+     * Answers a request: [path] is still URL-encoded, [query] holds its decoded parameters, [privateToken] its
+     * `PRIVATE-TOKEN` header, [body] the JSON body of a write.
+     */
+    fun handle(method: String, path: String, query: Map<String, String>, privateToken: String?, body: String? = null): FakeResponse {
+        if (method != "GET") writeAttempts++
         if (privateToken != token) return error(401, "401 Unauthorized")
         when (val fault = fault) {
             is Fault.Status -> return error(fault.code, "${fault.code}")
@@ -59,43 +88,118 @@ class FakeGitLab(private val token: String) {
             is Fault.Redirect -> return FakeResponse(302, mapOf("Location" to fault.location))
             Fault.EndlessPages, null -> {}
         }
-        val project = issuesPath.find(path)?.groupValues?.get(1)?.decodeURLPart() ?: return error(404, "404 Not Found")
-        val all = projects[project] ?: return error(404, "404 Project Not Found")
-        val items = when (query["state"]) {
-            "opened" -> all.filter { it.state == WorkItemState.OPEN }
-            "closed" -> all.filter { it.state == WorkItemState.CLOSED }
-            else -> all
+        val route = routes.firstNotNullOfOrNull { (name, regex) -> regex.find(path)?.let { name to it.groupValues } }
+        val allowed = when (route?.first) {
+            "item" -> setOf("GET", "PUT")
+            "links" -> setOf("GET", "POST")
+            "link" -> setOf("DELETE")
+            else -> setOf("GET")
         }
+        if (method !in allowed) return error(405, "405 Method Not Allowed")
+        if (route == null) return error(404, "404 Not Found")
+        val project = route.second[1].decodeURLPart()
+        val items = projects[project] ?: return error(404, "404 Project Not Found")
+        if (route.first == "issues") return page(items.values.filter { query["state"] == null || query["state"] == "all" || state(it) == query["state"] }, query) { issue(it) }
+        if (route.first == "milestones") return page(milestones.getValue(project), query) { milestone(it) }
+        val number = route.second[2].toLong()
+        val item = items[number] ?: return error(404, "404 Not found")
+        val json = body?.let { Json.parseToJsonElement(it).jsonObject }
+        val response = when (route.first) {
+            "item" -> {
+                val updated = if (json == null) item else update(project, item, json)
+                items[number] = updated
+                FakeResponse(200, body = issue(updated).toString())
+            }
+            "links" -> if (method == "GET") {
+                FakeResponse(200, body = JsonArray(links(project, number).map(::link)).toString())
+            } else {
+                val target = json!!["target_issue_iid"]!!.jsonPrimitive.long
+                if (target !in items) return error(404, "404 Not found")
+                val type = LINK_TYPES.getValue(json["link_type"]!!.jsonPrimitive.content)
+                val id = ++lastLinkId
+                addLink(project, number, Link(id, target, items.getValue(target).projectId, type))
+                // GitLab answers the link from the other side too.
+                addLink(project, target, Link(id, number, item.projectId, REVERSE.getValue(type)))
+                FakeResponse(201, body = "{}")
+            }
+            else -> {
+                val id = route.second[3].toLong()
+                if (links(project, number).none { it.linkId == id }) return error(404, "404 Not found")
+                links.values.forEach { list -> list.removeAll { it.linkId == id } }
+                FakeResponse(200, body = "{}")
+            }
+        }
+        if (method != "GET") writes += PlannedWrite(method, path, json)
+        return response
+    }
+
+    /** [item] with the description, labels and milestone of a PUT [body] applied, as GitLab does. */
+    private fun update(project: String, item: WorkItem, body: JsonObject): WorkItem {
+        fun names(key: String) = body[key]?.jsonPrimitive?.content?.split(",").orEmpty()
+        val milestone = body["milestone_id"]?.jsonPrimitive?.long?.let { id -> milestones.getValue(project).first { it.id == id }.title }
+        return item.copy(
+            description = body["description"]?.jsonPrimitive?.content ?: item.description,
+            labels = (item.labels - names("remove_labels").toSet() + names("add_labels")).distinct(),
+            milestone = milestone ?: item.milestone,
+        )
+    }
+
+    /** One page of [entries] with GitLab's headers: 20 by default, 100 at most. */
+    private fun <T> page(entries: List<T>, query: Map<String, String>, json: (T) -> JsonObject): FakeResponse {
         val perPage = query["per_page"]?.toIntOrNull()?.takeIf { it >= 1 }?.coerceAtMost(100) ?: 20
         val page = query["page"]?.toIntOrNull()?.takeIf { it >= 1 } ?: 1
-        val pages = (items.size + perPage - 1) / perPage
+        val pages = (entries.size + perPage - 1) / perPage
         val headers = mutableMapOf(
             "X-Page" to "$page",
             "X-Per-Page" to "$perPage",
             "X-Next-Page" to if (page < pages || fault == Fault.EndlessPages) "${page + 1}" else "",
         )
-        // GitLab leaves the totals out above 10,000 items.
-        if (items.size <= 10_000) {
-            headers["X-Total"] = "${items.size}"
+        // GitLab leaves the totals out above 10,000 entries.
+        if (entries.size <= 10_000) {
+            headers["X-Total"] = "${entries.size}"
             headers["X-Total-Pages"] = "$pages"
         }
-        val body = buildJsonArray {
-            for (item in items.drop((page - 1) * perPage).take(perPage)) {
-                addJsonObject {
-                    put("iid", item.number)
-                    put("title", item.title)
-                    put("state", if (item.state == WorkItemState.OPEN) "opened" else "closed")
-                    put("web_url", item.webUrl)
-                    put("confidential", false) // a field the connector ignores
-                }
-            }
-        }
-        return FakeResponse(200, headers, body.toString())
+        return FakeResponse(200, headers, JsonArray(entries.drop((page - 1) * perPage).take(perPage).map(json)).toString())
+    }
+
+    private fun state(item: WorkItem) = if (item.state == WorkItemState.OPEN) "opened" else "closed"
+
+    private fun issue(item: WorkItem) = buildJsonObject {
+        put("iid", item.number)
+        put("title", item.title)
+        put("state", state(item))
+        put("web_url", item.webUrl)
+        put("description", item.description)
+        put("labels", JsonArray(item.labels.map(::JsonPrimitive)))
+        put("milestone", item.milestone?.let { buildJsonObject { put("title", it) } } ?: JsonNull)
+        put("project_id", item.projectId)
+        put("confidential", false) // a field the connector ignores
+    }
+
+    private fun milestone(milestone: Milestone) = buildJsonObject {
+        put("id", milestone.id)
+        put("title", milestone.title)
+        put("state", if (milestone.open) "active" else "closed")
+    }
+
+    private fun link(link: Link) = buildJsonObject {
+        put("iid", link.number)
+        put("project_id", link.projectId)
+        put("link_type", LINK_TYPES.entries.first { it.value == link.type }.key)
+        put("issue_link_id", link.linkId)
     }
 
     private fun error(status: Int, message: String) = FakeResponse(status, body = """{"message":"$message"}""")
 
     private companion object {
-        val issuesPath = Regex("/projects/([^/]+)/issues$")
+        val routes = listOf(
+            "issues" to Regex("/projects/([^/]+)/issues$"),
+            "item" to Regex("/projects/([^/]+)/issues/(\\d+)$"),
+            "links" to Regex("/projects/([^/]+)/issues/(\\d+)/links$"),
+            "link" to Regex("/projects/([^/]+)/issues/(\\d+)/links/(\\d+)$"),
+            "milestones" to Regex("/projects/([^/]+)/milestones$"),
+        )
+        val LINK_TYPES = mapOf("relates_to" to LinkType.RELATES_TO, "blocks" to LinkType.BLOCKS, "is_blocked_by" to LinkType.IS_BLOCKED_BY)
+        val REVERSE = mapOf(LinkType.RELATES_TO to LinkType.RELATES_TO, LinkType.BLOCKS to LinkType.IS_BLOCKED_BY, LinkType.IS_BLOCKED_BY to LinkType.BLOCKS)
     }
 }
