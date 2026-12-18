@@ -76,6 +76,9 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   reached with POST), when there is no current role (outside an interactive request: start-up, scripts, tests, batch
   runs), or when the current role holds at least one of the capabilities the write requires; otherwise it refuses
   the request, even when the personal token would allow it (GRD-09, GRD-17, GRD-18).
+- **R12.** When HERMES puts free text in a table cell of the request tracker's Textile markup (R9), every "=" of the
+  text becomes "&#61;" before the text is wrapped, so that a "==" inside the text cannot end the inert wrapper early
+  and let the rest be read as markup (GRD-20).
 
 ### Business rules and data
 
@@ -150,6 +153,8 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   `guards/finishedRequestStatus.json` replays.
 - R11: reads, read-only paths, one capability enough, no role, empty role
   (`GuardsTest.kt::locksWritesTheRoleLacks`); the fixture `guards/writeLock.json` replays.
+- R12: "==" and a trailing "=" are escaped (`GuardsTest.kt::escapesEqualsSignsInCells`); no case of the fixture
+  `guards/requestCellText.json` holds an "=", so none depends on the reference's defect.
 
 ### Out of scope / deferred
 
@@ -192,7 +197,7 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   `LostAttachments`, `LostLines`), `descriptionProblems(old, new, rules)` (R1 to R5), `refusalMessage(problems)` (R5),
   and `blockedBySection(text, heading)`, internal, the character range of the first section (R3).
 - `ManagedBlocks.kt`: `TimestampLines` and `sameBlockContent(a, b, timestamps)` (R6), `replaceOrAppendBlock` (R7),
-  `moveBlockToEnd` (R8), `textileCellText` (R9), `isFinishedStatus` with its accent table (R10).
+  `moveBlockToEnd` (R8), `textileCellText` (R9, R12), `isFinishedStatus` with its accent table (R10).
 - `WriteLock.kt`: `writeAllowed(method, path, required, roleCapabilities, readOnlyPaths)` (R11).
 - The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) lists `guards` among the started domains and
   replays the nine fixture files of `conformance/fixtures/guards/` against these functions; it holds the reference
@@ -222,7 +227,7 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
 | Req. | Code | Tests |
 |------|------|-------|
 | R1 to R5 | `DescriptionGuard.kt` | `GuardsTest.kt`, `ConformanceReplayTest.kt` |
-| R6 to R10 | `ManagedBlocks.kt` | `GuardsTest.kt`, `ConformanceReplayTest.kt` |
+| R6 to R10, R12 | `ManagedBlocks.kt` | `GuardsTest.kt`, `ConformanceReplayTest.kt` |
 | R11 | `WriteLock.kt` | `GuardsTest.kt`, `ConformanceReplayTest.kt` |
 
 ### Decisions and pitfalls

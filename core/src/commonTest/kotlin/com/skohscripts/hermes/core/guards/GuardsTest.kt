@@ -150,6 +150,13 @@ class GuardsTest {
         assertEquals("-", textileCellText(null))
     }
 
+    /** guards R12: an "=" of the text is escaped, so "==" inside it cannot end the inert wrapper early. */
+    @Test
+    fun escapesEqualsSignsInCells() {
+        assertEquals("==a &#61;&#61; *b* &#61;&#61; c==", textileCellText("a == *b* == c"))
+        assertEquals("==x&#61;==", textileCellText("x="))
+    }
+
     /** guards R10: a status is finished when it starts with a finished one, case and accents ignored on both sides. */
     @Test
     fun recognisesFinishedStatuses() {
