@@ -36,8 +36,12 @@ must say which features of the inventory they prove, so that the missing ones ar
   camelCase English: no identifier, label value, message or name of the reference or of its instance appears, except
   the reference function's path in the `reference` field. A label or state a function needs is an invented value
   passed in the input. A message of the reference becomes a structured cause (a kind and the item IDs it names). A
-  function that hard-codes an instance value which a case cannot avoid is not exported: its behaviour is listed as
-  excluded, with the reason "hard-coded instance value".
+  value that the reference hard-codes for its instance (a label, a heading, a tool name, a table of states) is
+  translated: while it computes a case, the exporter replaces the reference's module constant or setting by an
+  invented neutral value, never editing a reference file, and the case carries that value in its input. Each
+  translated value is named in § Business rules ("Exported functions"), as a value the rewrite makes configurable.
+  Only a value that cannot be replaced without editing the reference leaves its behaviour excluded, with the reason
+  "hard-coded instance value".
 - **R3.** When a fixture file is checked, it must be in canonical form: UTF-8, keys sorted, two-space indent, one
   trailing newline, exactly as the standard JSON serialiser writes it; every string in Unicode NFC with no carriage
   return; every non-integer number with at most 9 decimals, no NaN nor infinity; every list named in `unordered`
@@ -119,15 +123,19 @@ must say which features of the inventory they prove, so that the missing ones ar
   keep). Features are classified domain by domain, when the domain is exported; an unclassified feature is counted,
   not required.
 - **Exclusions**: a reference defect recorded by the inventory audit is never a fixture; it is listed in the file's
-  `excluded` with its features and reason. So is a behaviour blocked by a hard-coded instance value (R2).
+  `excluded` with its features and reason. So is a behaviour blocked by a hard-coded instance value that cannot be
+  translated (R2).
 - **Exported functions**, per domain. The first slice took two domains, chosen because they need no instance
   configuration and feed the first Kotlin slices (the dependency engine shared with native WALL-E, and the forecast):
   - `dependencies`: `propagationPlan`, `blockerStatus`, `isBlocked`, `blockedLabelChange`, `applyLabelChange`,
-    `mergeBlockers`, `descriptionsEquivalent`, `themeDependencyOrder`, `blockedItems`, `versionInversions`. Not
-    exported: the reading of the "Blocked by" section and of its table rows (hard-coded instance value: the section
-    heading in the reference's language and the request tool's name in the source column, which no case can avoid);
-    carriage-return line endings in `descriptionsEquivalent` (a fixture string never holds one, R3, so they are listed
-    in its `excluded`).
+    `mergeBlockers`, `descriptionsEquivalent`, `themeDependencyOrder`, `blockedItems`, `versionInversions`,
+    `blockedBySection`, `blockedBySectionBounds`, `blockedByRows`. Translated values (R2): the suffix of the versioned
+    release convention, ` - maintenance` (input `releaseSuffix`), which a request blocker's version and the
+    harmonisation of an unprefixed release write; the section heading, `Blocked by`, matched with the reference's
+    tolerance (heading level 1 to 6, any case, optional colon); the source column's names, `Request` and `Tracker`;
+    the word that marks a request lifted, `lifted` (the last three in the input `section`). Section bounds are
+    character offsets, and the cases are ASCII. Not exported: carriage-return line endings in
+    `descriptionsEquivalent` (a fixture string never holds one, R3, so they are listed in its `excluded`).
   - `forecast`: `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday`, `holidayCalendar`,
     `teamThroughput`, `weeklyThroughputSamples`, `monteCarloForecast`, `remainingEffort`, `releaseReadiness`,
     `versionOrder`, `versionOverlaps`, `releaseRoadmap`, `burnReconstruction`, `burnupChart`, `goNoGo`,
@@ -306,6 +314,13 @@ None: files only.
   waits for the write recorder; mixed with the `computes` gaps, they hid the gaps a function case can close. Class
   `scenario` keeps them required, so the Phase 2 failure on coverage still catches them. Rejected: classing them
   `none` (they would never be proven) and a free-text note per feature (the report could not count it).
+- **Instance values are translated** (2026-12-18, owner's decision): a feature whose behaviour rests on a value the
+  reference hard-codes for its instance is still exported, with an invented neutral value put in place of the
+  constant while the exporter computes, and passed in the case's input. Accepted cost: such a fixture no longer
+  mirrors the reference to the letter (the reference never ran with these values), and a mistake in the exporter's
+  replacement would go unseen by the reference's own tests; in return the behaviour is pinned, and the rewrite gets
+  the list of values it must make configurable. Rejected: leaving these features without a case (about twenty of the
+  rules most specific to the reference) and publishing the instance values (forbidden in a public repository).
 - **Monte Carlo: percentiles within 1 week, the rules pinned exactly** (2026-12-18): the generators differ, so draws
   cannot match. The percentiles are integer weeks, and with 10,000 trials two generators agree except near a step of
   the distribution; the reference's rank `int(n × p)` also differs from nearest rank by one index out of 10,000. The

@@ -1,0 +1,126 @@
+{
+  "cases": [
+    {
+      "description": "One row per blocker: version, status and the lifted flag; a dash is empty.",
+      "expected": [
+        {
+          "id": 101,
+          "lifted": true,
+          "source": "request",
+          "status": "In progress",
+          "version": "1.3.0"
+        },
+        {
+          "id": 102,
+          "lifted": false,
+          "source": "request",
+          "status": "",
+          "version": ""
+        },
+        {
+          "id": 12,
+          "lifted": false,
+          "source": "workItem",
+          "status": "open",
+          "version": "v1.2.0"
+        }
+      ],
+      "features": [
+        "DEP-20"
+      ],
+      "id": "current-format",
+      "input": {
+        "description": "## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n| [#101](https://requests.example.org/issues/101) | Request | 1.3.0 | In progress | lifted |\n| #102 | Request | - | - | **blocking** |\n| [#12](https://tracker.example.org/group/app/-/issues/12) | Tracker | v1.2.0 | open | **blocking** |\n",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The older format gives the version noted after each reference, nothing else.",
+      "expected": [
+        {
+          "id": 101,
+          "lifted": false,
+          "source": "request",
+          "status": "",
+          "version": "1.3.0"
+        },
+        {
+          "id": 102,
+          "lifted": false,
+          "source": "request",
+          "status": "",
+          "version": "v2.0.0"
+        }
+      ],
+      "features": [
+        "DEP-20"
+      ],
+      "id": "old-format",
+      "input": {
+        "description": "## Blocked by\n\n| Source | References |\n|---|---|\n| Request | [#101](https://requests.example.org/issues/101) _(1.3.0)_, #102 _(v2.0.0)_ |\n| Tracker | #12, #13 |\n",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocker listed twice keeps its first row.",
+      "expected": [
+        {
+          "id": 12,
+          "lifted": false,
+          "source": "workItem",
+          "status": "open",
+          "version": "v1.0.0"
+        }
+      ],
+      "features": [
+        "DEP-20"
+      ],
+      "id": "first-row-wins",
+      "input": {
+        "description": "## Blocked by\n\n| #12 | Tracker | v1.0.0 | open | **blocking** |\n| #12 | Tracker | v2.0.0 | closed | lifted |\n",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without the section there is no row.",
+      "expected": [],
+      "features": [
+        "DEP-20"
+      ],
+      "id": "no-section",
+      "input": {
+        "description": "| #12 | Tracker | v1.0.0 | open | x |",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "blockedByRows",
+  "kind": "function",
+  "reference": "app/dependencies.py::existing_rows"
+}
