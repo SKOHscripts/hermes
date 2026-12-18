@@ -1,0 +1,54 @@
+{
+  "cases": [
+    {
+      "description": "Each proxy setting goes to its variable, lower and upper case.",
+      "expected": {
+        "HTTPS_PROXY": "http://proxy.example.org:3129",
+        "HTTP_PROXY": "http://proxy.example.org:3128",
+        "NO_PROXY": "127.0.0.1,localhost,.example.net",
+        "http_proxy": "http://proxy.example.org:3128",
+        "https_proxy": "http://proxy.example.org:3129",
+        "no_proxy": "127.0.0.1,localhost,.example.net"
+      },
+      "features": [
+        "PRV-18"
+      ],
+      "id": "set",
+      "input": {
+        "environmentBefore": {},
+        "settings": {
+          "httpProxy": "http://proxy.example.org:3128",
+          "httpsProxy": "http://proxy.example.org:3129",
+          "noProxy": "127.0.0.1,localhost,.example.net"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty setting removes its variables.",
+      "expected": {},
+      "features": [
+        "PRV-18"
+      ],
+      "id": "cleared",
+      "input": {
+        "environmentBefore": {
+          "HTTPS_PROXY": "http://old.example.org:8080",
+          "http_proxy": "http://old.example.org:8080",
+          "no_proxy": "old"
+        },
+        "settings": {
+          "httpProxy": "",
+          "httpsProxy": "",
+          "noProxy": ""
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "providers",
+  "format": 1,
+  "function": "proxyEnvironment",
+  "kind": "function",
+  "reference": "app/config.py::apply_proxy_env"
+}

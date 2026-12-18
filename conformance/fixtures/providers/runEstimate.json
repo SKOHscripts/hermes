@@ -1,0 +1,109 @@
+{
+  "cases": [
+    {
+      "description": "The mean of the five latest runs of the kind, rounded.",
+      "expected": 53,
+      "features": [
+        "PRV-09"
+      ],
+      "id": "mean-of-last-five",
+      "input": {
+        "kind": "sync",
+        "lastRuns": 5,
+        "runs": [
+          {
+            "kind": "sync",
+            "recordedAt": "2026-03-01T09:00:00Z",
+            "seconds": 30.0
+          },
+          {
+            "kind": "sync",
+            "recordedAt": "2026-03-02T09:00:00Z",
+            "seconds": 100.0
+          },
+          {
+            "kind": "sync",
+            "recordedAt": "2026-03-03T09:00:00Z",
+            "seconds": 40.0
+          },
+          {
+            "kind": "sync",
+            "recordedAt": "2026-03-04T09:00:00Z",
+            "seconds": 41.0
+          },
+          {
+            "kind": "sync",
+            "recordedAt": "2026-03-05T09:00:00Z",
+            "seconds": 42.0
+          },
+          {
+            "kind": "sync",
+            "recordedAt": "2026-03-06T09:00:00Z",
+            "seconds": 43.5
+          },
+          {
+            "kind": "backfill",
+            "recordedAt": "2026-03-07T09:00:00Z",
+            "seconds": 500.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Runs measured at zero do not count, within the five latest.",
+      "expected": 25,
+      "features": [
+        "PRV-09"
+      ],
+      "id": "zero-ignored",
+      "input": {
+        "kind": "sync",
+        "lastRuns": 5,
+        "runs": [
+          {
+            "kind": "sync",
+            "recordedAt": "2026-03-01T09:00:00Z",
+            "seconds": 20.0
+          },
+          {
+            "kind": "sync",
+            "recordedAt": "2026-03-02T09:00:00Z",
+            "seconds": 0.0
+          },
+          {
+            "kind": "sync",
+            "recordedAt": "2026-03-03T09:00:00Z",
+            "seconds": 30.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No run of the kind: no estimate (0).",
+      "expected": 0,
+      "features": [
+        "PRV-09"
+      ],
+      "id": "none",
+      "input": {
+        "kind": "sync",
+        "lastRuns": 5,
+        "runs": [
+          {
+            "kind": "backfill",
+            "recordedAt": "2026-03-01T09:00:00Z",
+            "seconds": 500.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "providers",
+  "format": 1,
+  "function": "runEstimate",
+  "kind": "function",
+  "reference": "app/orchestrator.py::estimated_run_seconds"
+}

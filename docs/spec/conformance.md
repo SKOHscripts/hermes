@@ -6,7 +6,7 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot, collaborative-priorities, release-notes and guards domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities, release-notes, guards and providers domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -210,6 +210,13 @@ must say which features of the inventory they prove, so that the missing ones ar
     clients: class `writes`, with the re-read, the local backup and the absence of delete and comment writes), the
     text of the blocks written (display text in another language), and the isolation of a refused write in a sync or
     a robot run (class `scenario`).
+  - `providers`: `transitionDates`, `runEstimate`, `errorDescription`, `proxyEnvironment`. Almost every feature of
+    this domain reads or writes a tracker or the local store and waits for end-to-end scenarios. The run estimate is
+    computed on an in-memory store built from the case; an error description becomes its fields (`http` with status,
+    URL and body, `network` with a neutral error kind, URL, detail and whether the certificate hint is added). Not
+    exported: the removal of state samples older than 550 days (a write to the store), the precedence of a CA bundle
+    over the TLS-verification switch (set in the clients' transport), and the links put in history
+    details (display, class `none`: the reference's web module writes a settings file as soon as it is imported).
 
 ### Errors and edge cases
 
