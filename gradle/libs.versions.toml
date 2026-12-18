@@ -3,6 +3,7 @@
 # Each library carries its licence; a library is added with its row in build.md and its transitive licences.
 [versions]
 kotlin = "2.4.20"
+coroutines = "1.11.0"
 serialization = "1.11.0"
 ktor = "3.6.3"
 # The version Ktor depends on.
@@ -13,6 +14,12 @@ kotlinx-io = "0.9.3"
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 # Apache-2.0
 kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
+# Apache-2.0
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+# Apache-2.0
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+# Apache-2.0
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 # Apache-2.0
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 

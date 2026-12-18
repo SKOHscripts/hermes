@@ -313,10 +313,13 @@ withdrawn in the index.
   decodes with kotlinx.serialization. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES` with the
   schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum` and `additionalProperties`.
 - **`providers`** (commonMain): `GitLabTracker(apiUrl, project, token, client: HttpClient) : DeliveryTracker`. The
-  caller passes the `HttpClient`, built on CIO by `app` and on Curl by `wall-e`, with `followRedirects = false`, a
-  20 s request timeout, and no logging plugin. Every request goes through one function that refuses any method but GET
-  (R4) and adds the `PRIVATE-TOKEN` header; the JSON body is decoded into the four fields with kotlinx.serialization,
-  unknown fields ignored. This function is where the write guards will go.
+  caller passes the `HttpClient`, built on CIO by `app` and on Curl by `wall-e`, without a logging plugin; the
+  connector derives its own client from it (`HttpClient.config`) with `followRedirects = false` and a 20 s request
+  timeout, so no caller can forget them. Every request goes through one function, `request`, that refuses any method
+  but GET (R4) and adds the `PRIVATE-TOKEN` header; the JSON body is decoded into the four fields with
+  kotlinx.serialization, unknown fields ignored. This function is where the write guards will go. A body that does not
+  decode gives the first line of the decoder's message as the detail of R5; an exception of the engine gives its
+  message as the cause.
 - **`conformance`** (commonMain): `FakeGitLab(token: String)`, a pure request handler over an in-memory state
   (projects, work items, write-attempt counter, fault switches); `FakeGitLabServer.start(fake, port = 0)` serves it with
   Ktor's CIO server on 127.0.0.1 and returns its address; `DemoData` fills the demo project (R19). Tests in memory wrap
@@ -396,7 +399,9 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   without a word, and its triage script follows pages without bound. A truncated list would be a wrong answer shown
   as right; an unbounded loop hangs on a broken server. 10,000 items is above any project the reference has met.
 - **Redirections not followed** (2026-12-17): the token is a custom header, which an HTTP client forwards to the new
-  host; GitLab's API does not redirect in normal use, so a redirection means a wrong address.
+  host; GitLab's API does not redirect in normal use, so a redirection means a wrong address. The connector sets it on its own client (2026-12-18, at implementation), rather than trusting each caller to
+  configure it as first written. Rejected: a shared client factory in `providers` (one more public function for two
+  callers).
 - **WALL-E refuses to run without `--dry-run`** (2026-12-17). In the reference, write mode is the default when
   `TRIAGE_DRY_RUN` is absent. A skeleton that silently simulated without the option would invert that default at the
   first slice that writes; refusing keeps the meaning of "no option" for the CI robot spec.
