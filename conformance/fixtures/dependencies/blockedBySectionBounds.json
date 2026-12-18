@@ -1,0 +1,203 @@
+{
+  "cases": [
+    {
+      "description": "Without the section there is no blocker, whatever the text says. Bounds are character offsets: the heading start, the next heading.",
+      "expected": null,
+      "features": [
+        "DEP-18"
+      ],
+      "id": "no-section",
+      "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
+        "description": "Goal\n\n#12 and https://requests.example.org/issues/101",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Free text of the section: work-item URLs (issue and work-item paths) first, then request URLs, then short references outside links; duplicates dropped in order of appearance; text after the next heading ignored. Bounds are character offsets: the heading start, the next heading.",
+      "expected": {
+        "end": 261,
+        "start": 6
+      },
+      "features": [
+        "DEP-18"
+      ],
+      "id": "free-text",
+      "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
+        "description": "Goal\n\n## Blocked by\n\n- #12 and !13, #12 again\n- https://tracker.example.org/group/app/-/issues/14\n- https://tracker.example.org/group/app/-/work_items/15\n- https://requests.example.org/issues/101\n- [#102](https://requests.example.org/issues/102)\n- ##not a ref\n\n## Notes\n\n#99",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Any heading level, any case and a trailing colon are accepted. Bounds are character offsets: the heading start, the next heading.",
+      "expected": {
+        "end": 30,
+        "start": 7
+      },
+      "features": [
+        "DEP-18"
+      ],
+      "id": "heading-variants",
+      "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
+        "description": "Intro\n\n### blocked by :\n\n#21\n\n# Next\n\n#22",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The hashes may touch the heading text. Bounds are character offsets: the heading start, the next heading.",
+      "expected": {
+        "end": 15,
+        "start": 0
+      },
+      "features": [
+        "DEP-18"
+      ],
+      "id": "heading-without-space",
+      "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
+        "description": "#Blocked by\n#23",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The words inside a sentence are not the section. Bounds are character offsets: the heading start, the next heading.",
+      "expected": null,
+      "features": [
+        "DEP-18"
+      ],
+      "id": "not-a-heading",
+      "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
+        "description": "This item is blocked by #24.",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Table rows are read by their source column; a bare number on a request row is a request; a request marked lifted is listed as lifted. Bounds are character offsets: the heading start, the next heading.",
+      "expected": {
+        "end": 333,
+        "start": 0
+      },
+      "features": [
+        "DEP-18"
+      ],
+      "id": "table",
+      "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
+        "description": "## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n| [#101](https://requests.example.org/issues/101) | Request | 1.3.0 | In progress | lifted |\n| #102 | Request | - | - | **blocking** |\n| [#12](https://tracker.example.org/group/app/-/issues/12) | Tracker | v1.2.0 | open | **blocking** |\n\nAlso #30.",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The older format, one row per source, is read too. Bounds are character offsets: the heading start, the next heading.",
+      "expected": {
+        "end": 161,
+        "start": 0
+      },
+      "features": [
+        "DEP-18"
+      ],
+      "id": "old-table",
+      "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
+        "description": "## Blocked by\n\n| Source | References |\n|---|---|\n| Request | [#101](https://requests.example.org/issues/101) _(1.3.0)_, #102 _(v2.0.0)_ |\n| Tracker | #12, #13 |\n",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A request's context table, between its markers, is never parsed. Bounds are character offsets: the heading start, the next heading.",
+      "expected": {
+        "end": 399,
+        "start": 0
+      },
+      "features": [
+        "DEP-18"
+      ],
+      "id": "context-ignored",
+      "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
+        "description": "## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n| [#101](https://requests.example.org/issues/101) | Request | 1.3.0 | In progress | lifted |\n| #102 | Request | - | - | **blocking** |\n| [#12](https://tracker.example.org/group/app/-/issues/12) | Tracker | v1.2.0 | open | **blocking** |\n<!-- BLOCKERS:CONTEXT 101 -->\n| Field | #555 |\n<!-- BLOCKERS:CONTEXT:END -->",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "blockedBySectionBounds",
+  "kind": "function",
+  "reference": "app/dependencies.py::_section_bounds"
+}

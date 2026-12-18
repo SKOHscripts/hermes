@@ -1,0 +1,69 @@
+{
+  "cases": [
+    {
+      "description": "Total, open, closed, tracked requests and development, with the tracked share rounded.",
+      "expected": {
+        "closed": 1,
+        "development": 2,
+        "open": 3,
+        "total": 4,
+        "tracked": 2,
+        "trackedPercent": 50
+      },
+      "features": [
+        "BKL-01",
+        "BKL-14"
+      ],
+      "id": "mixed",
+      "input": {
+        "items": [
+          {
+            "id": 1
+          },
+          {
+            "id": 2,
+            "open": false
+          },
+          {
+            "id": 3
+          },
+          {
+            "id": 4
+          }
+        ],
+        "tracked": [
+          1,
+          2,
+          9
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No item: zero everywhere.",
+      "expected": {
+        "closed": 0,
+        "development": 0,
+        "open": 0,
+        "total": 0,
+        "tracked": 0,
+        "trackedPercent": 0
+      },
+      "features": [
+        "BKL-01",
+        "BKL-14"
+      ],
+      "id": "empty",
+      "input": {
+        "items": [],
+        "tracked": []
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "backlogCounters",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::gitlab_stats"
+}

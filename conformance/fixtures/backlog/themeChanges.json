@@ -1,0 +1,92 @@
+{
+  "cases": [
+    {
+      "description": "Checked themes plus free ones (comma or semicolon, optional prefix, double separator read as single), ancestors added.",
+      "expected": {
+        "add": [
+          "theme:billing",
+          "theme:billing:invoices",
+          "theme:ops",
+          "theme:ops:alerts",
+          "theme:reports"
+        ],
+        "remove": [
+          "theme:old"
+        ]
+      },
+      "features": [
+        "BKL-04",
+        "BKL-28"
+      ],
+      "id": "checked-and-free",
+      "input": {
+        "checked": [
+          "billing:invoices"
+        ],
+        "free": "theme:reports; ops::alerts ,",
+        "labels": [
+          "other",
+          "theme:old"
+        ],
+        "themePrefix": "theme:"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A current theme no longer wanted stays while it is the ancestor of a kept one.",
+      "expected": {
+        "add": [],
+        "remove": [
+          "theme:legacy"
+        ]
+      },
+      "features": [
+        "BKL-04",
+        "BKL-28"
+      ],
+      "id": "ancestor-kept",
+      "input": {
+        "checked": [
+          "billing:invoices"
+        ],
+        "free": "",
+        "labels": [
+          "theme:billing",
+          "theme:billing:invoices",
+          "theme:legacy"
+        ],
+        "themePrefix": "theme:"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Nothing wanted: every theme goes, other labels stay.",
+      "expected": {
+        "add": [],
+        "remove": [
+          "theme:a"
+        ]
+      },
+      "features": [
+        "BKL-04",
+        "BKL-28"
+      ],
+      "id": "nothing-wanted",
+      "input": {
+        "checked": [],
+        "free": "",
+        "labels": [
+          "theme:a",
+          "x"
+        ],
+        "themePrefix": "theme:"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "themeChanges",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::plan_subject_changes"
+}

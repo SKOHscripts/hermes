@@ -649,199 +649,6 @@
       "today": "2026-03-18"
     },
     {
-      "description": "A row whose later cell is invalid keeps the stakeholders read before it, and a new request is created without being reported.",
-      "expected": {
-        "report": {
-          "created": [],
-          "divergences": [
-            {
-              "field": "priority",
-              "new": "0",
-              "old": "2",
-              "request": 101,
-              "stakeholder": "Amy Lind"
-            }
-          ],
-          "errors": [
-            {
-              "kind": "invalidValue",
-              "row": 3
-            },
-            {
-              "kind": "invalidValue",
-              "row": 4
-            }
-          ],
-          "undeclaredStakeholders": [
-            "dee"
-          ],
-          "updated": 0
-        },
-        "requests": [
-          {
-            "arbitration": null,
-            "followed": {},
-            "request": 101,
-            "reviews": {
-              "amy": {
-                "comment": "Needed for the audit",
-                "priority": 0
-              },
-              "bo": {
-                "comment": "",
-                "priority": 1
-              }
-            },
-            "workItems": [
-              1,
-              2
-            ]
-          },
-          {
-            "arbitration": 3,
-            "followed": {},
-            "request": 102,
-            "reviews": {
-              "amy": {
-                "comment": "Waiting",
-                "priority": null
-              }
-            },
-            "workItems": []
-          },
-          {
-            "arbitration": null,
-            "followed": {},
-            "request": 103,
-            "reviews": {},
-            "workItems": [
-              7
-            ]
-          },
-          {
-            "arbitration": null,
-            "followed": {},
-            "request": 107,
-            "reviews": {
-              "amy": {
-                "comment": "First",
-                "priority": 1
-              }
-            },
-            "workItems": []
-          }
-        ]
-      },
-      "features": [
-        "PRI-23"
-      ],
-      "id": "partial-row-on-error",
-      "input": {
-        "requests": [
-          {
-            "arbitration": null,
-            "request": 101,
-            "reviews": {
-              "amy": {
-                "comment": "Needed for the audit",
-                "priority": 2
-              },
-              "bo": {
-                "comment": "",
-                "priority": 1
-              }
-            },
-            "workItems": [
-              1,
-              2
-            ]
-          },
-          {
-            "arbitration": 3,
-            "request": 102,
-            "reviews": {
-              "amy": {
-                "comment": "Waiting",
-                "priority": null
-              }
-            },
-            "workItems": []
-          },
-          {
-            "arbitration": null,
-            "request": 103,
-            "reviews": {},
-            "workItems": [
-              7
-            ]
-          }
-        ],
-        "sheet": [
-          [
-            "requestId",
-            "batch",
-            "priority:amy",
-            "comment:amy",
-            "priority:bo",
-            "comment:bo",
-            "priority:dee",
-            "comment:dee",
-            "arbitration",
-            "followed:size"
-          ],
-          [
-            "Request",
-            "Batch",
-            "Amy priority",
-            "Amy comment",
-            "Bo priority",
-            "Bo comment",
-            "Dee priority",
-            "Dee comment",
-            "Arbitration",
-            "Size"
-          ],
-          [
-            107,
-            null,
-            1,
-            "First",
-            "high",
-            null,
-            null,
-            null,
-            null,
-            null
-          ],
-          [
-            101,
-            null,
-            0,
-            null,
-            "high",
-            null,
-            null,
-            null,
-            null,
-            null
-          ]
-        ],
-        "stakeholders": [
-          {
-            "id": "amy",
-            "name": "Amy Lind",
-            "weight": 2.0
-          },
-          {
-            "id": "bo",
-            "name": "Bo Chen",
-            "weight": 1.0
-          }
-        ]
-      },
-      "today": "2026-03-18"
-    },
-    {
       "description": "Without the request ID key the file is refused on row 1.",
       "expected": {
         "report": {
@@ -1094,6 +901,14 @@
         "PRI-22"
       ],
       "reason": "display text in the reference's language: the labels row is recognised by its labels."
+    },
+    {
+      "behaviour": "A row reported as an error keeps the stakeholder values read before the invalid cell, with their divergences, is not counted as updated, and a request it creates is stored without being listed as created.",
+      "features": [
+        "PRI-23",
+        "PRI-05"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite fixes it (owner's decision)."
     },
     {
       "behaviour": "The import date recorded at the end of the import.",

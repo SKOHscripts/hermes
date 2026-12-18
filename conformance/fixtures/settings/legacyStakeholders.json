@@ -1,0 +1,40 @@
+{
+  "cases": [
+    {
+      "description": "Stakeholders from USER_<ID> and USER_<ID>_WEIGHT: blank names skipped, an unreadable weight is 1.",
+      "expected": [
+        {
+          "id": "AMY",
+          "name": "Amy",
+          "weight": 2.0
+        },
+        {
+          "id": "BO",
+          "name": "Bo",
+          "weight": 1.0
+        }
+      ],
+      "features": [
+        "CFG-32"
+      ],
+      "id": "variables",
+      "input": {
+        "variables": {
+          "OTHER": "x",
+          "USER_AMY": "Amy",
+          "USER_AMY_WEIGHT": "2",
+          "USER_BO": "  Bo ",
+          "USER_BO_WEIGHT": "heavy",
+          "USER_CY": " ",
+          "USER_DEE_WEIGHT": "3"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "settings",
+  "format": 1,
+  "function": "legacyStakeholders",
+  "kind": "function",
+  "reference": "app/settings_store.py::_migrate_participants"
+}

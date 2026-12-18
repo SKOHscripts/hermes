@@ -1,0 +1,60 @@
+{
+  "cases": [
+    {
+      "description": "An existing section is removed where it is and appended at the end.",
+      "expected": "Goal\n\n\n\nTeam notes added later\n\n<!-- STEERING-REQUEST:START -->\n| *Final priority* | *1* |\n<!-- STEERING-REQUEST:END -->\n",
+      "features": [
+        "GRD-21"
+      ],
+      "id": "moved-to-end",
+      "input": {
+        "block": "<!-- STEERING-REQUEST:START -->\n| *Final priority* | *1* |\n<!-- STEERING-REQUEST:END -->",
+        "description": "Goal\n\n<!-- STEERING-REQUEST:START -->\n|_. Field |_. Value |\n| *Final priority* | *2* |\n<!-- STEERING-REQUEST:END -->\n\nTeam notes added later",
+        "steeringMarkers": {
+          "end": "<!-- STEERING-REQUEST:END -->",
+          "start": "<!-- STEERING-REQUEST:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without a section, it is appended after a blank line.",
+      "expected": "Goal\n\n<!-- STEERING-REQUEST:START -->\n| *Final priority* | *1* |\n<!-- STEERING-REQUEST:END -->\n",
+      "features": [
+        "GRD-21"
+      ],
+      "id": "append",
+      "input": {
+        "block": "<!-- STEERING-REQUEST:START -->\n| *Final priority* | *1* |\n<!-- STEERING-REQUEST:END -->",
+        "description": "Goal\n",
+        "steeringMarkers": {
+          "end": "<!-- STEERING-REQUEST:END -->",
+          "start": "<!-- STEERING-REQUEST:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty description receives the section alone.",
+      "expected": "<!-- STEERING-REQUEST:START -->\n| *Final priority* | *1* |\n<!-- STEERING-REQUEST:END -->\n",
+      "features": [
+        "GRD-21"
+      ],
+      "id": "empty",
+      "input": {
+        "block": "<!-- STEERING-REQUEST:START -->\n| *Final priority* | *1* |\n<!-- STEERING-REQUEST:END -->",
+        "description": "",
+        "steeringMarkers": {
+          "end": "<!-- STEERING-REQUEST:END -->",
+          "start": "<!-- STEERING-REQUEST:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "guards",
+  "format": 1,
+  "function": "requestBlockUpsert",
+  "kind": "function",
+  "reference": "app/redmine_block.py::upsert_block"
+}

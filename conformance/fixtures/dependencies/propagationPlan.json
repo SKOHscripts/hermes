@@ -13,6 +13,7 @@
       "id": "no-dependency",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [],
@@ -58,6 +59,7 @@
       "id": "blocker-one-level-above",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -92,6 +94,7 @@
       "id": "blocker-already-higher",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -139,6 +142,7 @@
       "id": "blocked-never-lowered",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -198,6 +202,7 @@
       "id": "chain-of-three",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -259,6 +264,7 @@
       "id": "top-level-tie",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -316,6 +322,7 @@
       "id": "default-priority",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -350,6 +357,7 @@
       "id": "closed-items-ignored",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -400,6 +408,7 @@
       "id": "unknown-blocker-ignored",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -455,6 +464,7 @@
       "id": "release-from-blocker",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -512,6 +522,7 @@
       "id": "release-never-lowered",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -587,6 +598,7 @@
       "id": "highest-release-of-blockers",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -674,6 +686,7 @@
       "id": "release-through-chain",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -760,6 +773,7 @@
       "id": "priority-and-release",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -807,6 +821,7 @@
       "id": "cycle-left-alone",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -847,6 +862,7 @@
       "id": "cycle-downstream",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -909,6 +925,7 @@
       "id": "cycle-upstream-blocker",
       "input": {
         "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
         "workItems": [
           {
             "blockedBy": [
@@ -939,25 +956,271 @@
         ]
       },
       "today": "2026-03-18"
+    },
+    {
+      "description": "A request blocker's version becomes a release of the convention, with the version prefix forced; the highest of the item's request blockers wins, and a release is never lowered.",
+      "expected": {
+        "changes": [
+          {
+            "item": 1,
+            "priority": null,
+            "priorityCause": null,
+            "release": "v1.10.0 - maintenance",
+            "releaseCause": {
+              "items": [],
+              "kind": "requestBlockerVersion"
+            }
+          },
+          {
+            "item": 2,
+            "priority": null,
+            "priorityCause": null,
+            "release": "v2.0 - maintenance",
+            "releaseCause": {
+              "items": [],
+              "kind": "requestBlockerVersion"
+            }
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-07"
+      ],
+      "id": "request-version-release",
+      "input": {
+        "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
+        "requestVersions": {
+          "101": "1.3.0",
+          "102": "v1.10.0",
+          "103": "2.0",
+          "104": ""
+        },
+        "workItems": [
+          {
+            "blockedBy": [],
+            "id": 1,
+            "open": true,
+            "priority": null,
+            "release": "v1.2.0 - maintenance",
+            "requestBlockers": [
+              101,
+              102
+            ]
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": null,
+            "release": null,
+            "requestBlockers": [
+              103
+            ]
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "open": true,
+            "priority": null,
+            "release": "v4.0.0 - maintenance",
+            "requestBlockers": [
+              103
+            ]
+          },
+          {
+            "blockedBy": [],
+            "id": 4,
+            "open": false,
+            "priority": null,
+            "release": null,
+            "requestBlockers": [
+              103
+            ]
+          },
+          {
+            "blockedBy": [],
+            "id": 5,
+            "open": true,
+            "priority": null,
+            "release": null,
+            "requestBlockers": [
+              104
+            ]
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A release from a request blocker travels down to the items blocked.",
+      "expected": {
+        "changes": [
+          {
+            "item": 1,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                2
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": "v3.1.0 - maintenance",
+            "releaseCause": {
+              "items": [],
+              "kind": "requestBlockerVersion"
+            }
+          },
+          {
+            "item": 2,
+            "priority": 3,
+            "priorityCause": {
+              "items": [],
+              "kind": "defaultPriority"
+            },
+            "release": "v3.1.0 - maintenance",
+            "releaseCause": {
+              "items": [
+                1
+              ],
+              "kind": "blockerRelease"
+            }
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-07"
+      ],
+      "id": "request-version-travels",
+      "input": {
+        "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
+        "requestVersions": {
+          "101": "3.1.0"
+        },
+        "workItems": [
+          {
+            "blockedBy": [],
+            "id": 1,
+            "open": true,
+            "priority": null,
+            "release": null,
+            "requestBlockers": [
+              101
+            ]
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 2,
+            "open": true,
+            "priority": null,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A release of the convention written without the version prefix gets it; other releases are left alone.",
+      "expected": {
+        "changes": [
+          {
+            "item": 1,
+            "priority": null,
+            "priorityCause": null,
+            "release": "v1.2.0 - maintenance",
+            "releaseCause": {
+              "items": [],
+              "kind": "versionPrefixAdded"
+            }
+          },
+          {
+            "item": 4,
+            "priority": 3,
+            "priorityCause": {
+              "items": [],
+              "kind": "defaultPriority"
+            },
+            "release": "v1.2.0 - maintenance",
+            "releaseCause": {
+              "items": [],
+              "kind": "versionPrefixAdded"
+            }
+          },
+          {
+            "item": 5,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                4
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-07"
+      ],
+      "id": "prefix-harmonised",
+      "input": {
+        "lowestPriority": 3,
+        "releaseSuffix": " - maintenance",
+        "requestVersions": {},
+        "workItems": [
+          {
+            "blockedBy": [],
+            "id": 1,
+            "open": true,
+            "priority": null,
+            "release": "1.2.0 - maintenance"
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": null,
+            "release": "Sprint 12"
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "open": true,
+            "priority": null,
+            "release": "1.2.0"
+          },
+          {
+            "blockedBy": [
+              5
+            ],
+            "id": 4,
+            "open": true,
+            "priority": null,
+            "release": "1.2.0 - maintenance"
+          },
+          {
+            "blockedBy": [],
+            "id": 5,
+            "open": true,
+            "priority": null,
+            "release": "v1.1.0 - maintenance"
+          }
+        ]
+      },
+      "today": "2026-03-18"
     }
   ],
   "domain": "dependencies",
-  "excluded": [
-    {
-      "behaviour": "A request blocker's version imposes the versioned release convention.",
-      "features": [
-        "DEP-07"
-      ],
-      "reason": "hard-coded instance value: the reference writes its own release suffix."
-    },
-    {
-      "behaviour": "Releases of the convention without the version prefix are harmonised.",
-      "features": [
-        "DEP-07"
-      ],
-      "reason": "hard-coded instance value: only releases with the reference's suffix are touched."
-    }
-  ],
   "format": 1,
   "function": "propagationPlan",
   "kind": "function",

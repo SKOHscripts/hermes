@@ -1,0 +1,230 @@
+{
+  "cases": [
+    {
+      "description": "Open items only: stale after 30 full days without update, without release, assignee, label or state (the blocked state counts as a state), and the oldest open ones.",
+      "expected": {
+        "counts": {
+          "open": 5,
+          "stale": 3,
+          "withoutAssignee": 3,
+          "withoutLabel": 1,
+          "withoutRelease": 3,
+          "withoutState": 2
+        },
+        "oldestOpen": [
+          6,
+          2,
+          3,
+          1,
+          4
+        ],
+        "stale": [
+          1,
+          3,
+          6
+        ],
+        "withoutAssignee": [
+          2,
+          3,
+          4
+        ],
+        "withoutLabel": [
+          2
+        ],
+        "withoutRelease": [
+          2,
+          3,
+          6
+        ],
+        "withoutState": [
+          2,
+          4
+        ]
+      },
+      "features": [
+        "BKL-09",
+        "BKL-43"
+      ],
+      "id": "thirty-days",
+      "input": {
+        "blockedState": "blocked",
+        "items": [
+          {
+            "assignees": [
+              "amy"
+            ],
+            "id": 1,
+            "labels": [
+              "ready"
+            ],
+            "release": "v1",
+            "updatedAt": "2026-02-16T12:00:00Z"
+          },
+          {
+            "createdAt": "2025-12-01T09:00:00Z",
+            "id": 2,
+            "updatedAt": "2026-02-17T12:00:01Z"
+          },
+          {
+            "createdAt": "2026-01-01T09:00:00Z",
+            "id": 3,
+            "labels": [
+              "blocked"
+            ],
+            "updatedAt": "2026-01-01T09:00:00Z"
+          },
+          {
+            "createdAt": "2026-01-06T09:00:00Z",
+            "id": 4,
+            "labels": [
+              "other"
+            ],
+            "release": "v1"
+          },
+          {
+            "id": 5,
+            "open": false,
+            "updatedAt": "2025-01-01T09:00:00Z"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "createdAt": "2025-11-01T09:00:00Z",
+            "id": 6,
+            "labels": [
+              "review"
+            ],
+            "updatedAt": "2025-11-01T09:00:00Z"
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "now": "2026-03-18T12:00:00Z",
+        "staleDays": 30,
+        "topSize": 20,
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Each list is cut to the top size; the counts are not.",
+      "expected": {
+        "counts": {
+          "open": 5,
+          "stale": 3,
+          "withoutAssignee": 3,
+          "withoutLabel": 1,
+          "withoutRelease": 3,
+          "withoutState": 2
+        },
+        "oldestOpen": [
+          6
+        ],
+        "stale": [
+          1
+        ],
+        "withoutAssignee": [
+          2
+        ],
+        "withoutLabel": [
+          2
+        ],
+        "withoutRelease": [
+          2
+        ],
+        "withoutState": [
+          2
+        ]
+      },
+      "features": [
+        "BKL-09",
+        "BKL-43"
+      ],
+      "id": "top-size",
+      "input": {
+        "blockedState": "blocked",
+        "items": [
+          {
+            "assignees": [
+              "amy"
+            ],
+            "id": 1,
+            "labels": [
+              "ready"
+            ],
+            "release": "v1",
+            "updatedAt": "2026-02-16T12:00:00Z"
+          },
+          {
+            "createdAt": "2025-12-01T09:00:00Z",
+            "id": 2,
+            "updatedAt": "2026-02-17T12:00:01Z"
+          },
+          {
+            "createdAt": "2026-01-01T09:00:00Z",
+            "id": 3,
+            "labels": [
+              "blocked"
+            ],
+            "updatedAt": "2026-01-01T09:00:00Z"
+          },
+          {
+            "createdAt": "2026-01-06T09:00:00Z",
+            "id": 4,
+            "labels": [
+              "other"
+            ],
+            "release": "v1"
+          },
+          {
+            "id": 5,
+            "open": false,
+            "updatedAt": "2025-01-01T09:00:00Z"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "createdAt": "2025-11-01T09:00:00Z",
+            "id": 6,
+            "labels": [
+              "review"
+            ],
+            "updatedAt": "2025-11-01T09:00:00Z"
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "now": "2026-03-18T12:00:00Z",
+        "staleDays": 30,
+        "topSize": 1,
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "backlogHealth",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::backlog_health"
+}

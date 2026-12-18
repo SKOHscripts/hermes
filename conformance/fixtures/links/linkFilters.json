@@ -1,0 +1,829 @@
+{
+  "cases": [
+    {
+      "description": "Every link, in the dashboard order.",
+      "expected": [
+        102,
+        106,
+        104,
+        105,
+        103,
+        101
+      ],
+      "features": [
+        "LNK-24"
+      ],
+      "id": "no-filter",
+      "input": {
+        "filters": {},
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Several values of one filter are alternatives; filters combine with AND.",
+      "expected": [
+        102,
+        106,
+        104,
+        105,
+        101
+      ],
+      "features": [
+        "LNK-25"
+      ],
+      "id": "several-values",
+      "input": {
+        "filters": {
+          "batches": [
+            "Batch A",
+            "Batch B"
+          ],
+          "statuses": [
+            "New",
+            "Resolved"
+          ]
+        },
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The version filter.",
+      "expected": [
+        104,
+        101
+      ],
+      "features": [
+        "LNK-25"
+      ],
+      "id": "versions",
+      "input": {
+        "filters": {
+          "versions": [
+            "2.1.0"
+          ]
+        },
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The owner's own rating, with not rated by me.",
+      "expected": [
+        102,
+        106,
+        104,
+        103
+      ],
+      "features": [
+        "LNK-25"
+      ],
+      "id": "my-priority",
+      "input": {
+        "filters": {
+          "myPriorities": [
+            "0",
+            "none"
+          ]
+        },
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Remaining: the work item is not closed.",
+      "expected": [
+        102,
+        106,
+        103,
+        101
+      ],
+      "features": [
+        "LNK-25"
+      ],
+      "id": "remaining-only",
+      "input": {
+        "filters": {
+          "remainingOnly": true
+        },
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Resolved: the request is finished.",
+      "expected": [
+        102,
+        105
+      ],
+      "features": [
+        "LNK-25"
+      ],
+      "id": "resolved-only",
+      "input": {
+        "filters": {
+          "resolvedOnly": true
+        },
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Only links with a drift.",
+      "expected": [
+        102,
+        104
+      ],
+      "features": [
+        "LNK-25"
+      ],
+      "id": "drift-only",
+      "input": {
+        "filters": {
+          "driftOnly": true
+        },
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Only links without work item.",
+      "expected": [
+        103
+      ],
+      "features": [
+        "LNK-25"
+      ],
+      "id": "without-work-item",
+      "input": {
+        "filters": {
+          "withoutWorkItem": true
+        },
+        "links": [
+          {
+            "batch": "Batch B",
+            "closedOn": null,
+            "ratings": {
+              "amy": 2
+            },
+            "request": 101,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "opened",
+            "workItems": "12"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-01",
+            "ratings": {
+              "amy": 0
+            },
+            "request": 102,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "13"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "request": 103,
+            "status": "In progress",
+            "version": null,
+            "workItemState": null,
+            "workItems": ""
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "ratings": {
+              "bo": 1
+            },
+            "request": 104,
+            "status": "New",
+            "version": "2.1.0",
+            "workItemState": "closed",
+            "workItems": "14"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": "2026-03-02",
+            "ratings": {
+              "amy": 1
+            },
+            "request": 105,
+            "status": "Resolved",
+            "version": "2.0.0",
+            "workItemState": "closed",
+            "workItems": "15"
+          },
+          {
+            "batch": "Batch A",
+            "closedOn": null,
+            "parent": 102,
+            "request": 106,
+            "status": "New",
+            "version": "2.0.0",
+            "workItemState": "opened",
+            "workItems": "16"
+          }
+        ],
+        "stakeholders": [
+          {
+            "id": "amy",
+            "weight": 2.0
+          },
+          {
+            "id": "bo",
+            "weight": 1.0
+          },
+          {
+            "id": "cy",
+            "weight": 1.0
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "links",
+  "format": 1,
+  "function": "linkFilters",
+  "kind": "function",
+  "reference": "app/queries.py::filter_tickets"
+}

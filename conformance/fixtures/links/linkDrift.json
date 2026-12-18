@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "description": "A finished request with an open work item is actionable.",
+      "expected": {
+        "actionable": true,
+        "drift": "actionable",
+        "hasWorkItem": true
+      },
+      "features": [
+        "LNK-23"
+      ],
+      "id": "actionable",
+      "input": {
+        "link": {
+          "batch": "Batch A",
+          "closedOn": "2026-03-01",
+          "request": 101,
+          "status": "Resolved",
+          "version": null,
+          "workItemState": "opened",
+          "workItems": "12"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A closed work item with a request still open is reopened.",
+      "expected": {
+        "actionable": false,
+        "drift": "reopened",
+        "hasWorkItem": true
+      },
+      "features": [
+        "LNK-23"
+      ],
+      "id": "reopened",
+      "input": {
+        "link": {
+          "batch": "Batch A",
+          "closedOn": null,
+          "request": 102,
+          "status": "New",
+          "version": null,
+          "workItemState": "closed",
+          "workItems": "12"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Both open: no drift.",
+      "expected": {
+        "actionable": false,
+        "drift": null,
+        "hasWorkItem": true
+      },
+      "features": [
+        "LNK-23"
+      ],
+      "id": "consistent-open",
+      "input": {
+        "link": {
+          "batch": "Batch A",
+          "closedOn": null,
+          "request": 103,
+          "status": "New",
+          "version": null,
+          "workItemState": "opened",
+          "workItems": "12"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Both finished: no drift.",
+      "expected": {
+        "actionable": false,
+        "drift": null,
+        "hasWorkItem": true
+      },
+      "features": [
+        "LNK-23"
+      ],
+      "id": "consistent-closed",
+      "input": {
+        "link": {
+          "batch": "Batch A",
+          "closedOn": "2026-03-01",
+          "request": 104,
+          "status": "New",
+          "version": null,
+          "workItemState": "closed",
+          "workItems": "12"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A link without work item has no drift, even finished.",
+      "expected": {
+        "actionable": true,
+        "drift": null,
+        "hasWorkItem": false
+      },
+      "features": [
+        "LNK-23"
+      ],
+      "id": "no-work-item",
+      "input": {
+        "link": {
+          "batch": "Batch A",
+          "closedOn": "2026-03-01",
+          "request": 105,
+          "status": "New",
+          "version": null,
+          "workItemState": null,
+          "workItems": ""
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Work items without delivery project count as none.",
+      "expected": {
+        "actionable": true,
+        "drift": null,
+        "hasWorkItem": false
+      },
+      "features": [
+        "LNK-23"
+      ],
+      "id": "no-project",
+      "input": {
+        "link": {
+          "batch": "Batch A",
+          "closedOn": "2026-03-01",
+          "project": "",
+          "request": 106,
+          "status": "New",
+          "version": null,
+          "workItemState": "opened",
+          "workItems": "12"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "links",
+  "format": 1,
+  "function": "linkDrift",
+  "kind": "function",
+  "reference": "app/models.py::drift"
+}

@@ -1,0 +1,682 @@
+{
+  "cases": [
+    {
+      "description": "A sliding window from today minus N days to today inclusive: created and closed newest first, new blockages and release entries of open items.",
+      "expected": {
+        "closed": [
+          5,
+          4,
+          3
+        ],
+        "created": [
+          11,
+          5,
+          1,
+          2
+        ],
+        "days": 7,
+        "newBlockages": [
+          6
+        ],
+        "releaseEntries": [
+          6,
+          9
+        ],
+        "since": "2026-03-11",
+        "until": "2026-03-18"
+      },
+      "features": [
+        "RPT-01",
+        "RPT-05",
+        "RPT-12",
+        "RPT-13"
+      ],
+      "id": "sliding-week",
+      "input": {
+        "items": [
+          {
+            "assignees": [
+              "amy"
+            ],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-12T10:00:00Z",
+            "id": 1,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "amy",
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-11T08:00:00Z",
+            "id": 2,
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-13T21:00:00Z",
+            "createdAt": "2026-03-01T09:00:00Z",
+            "id": 3,
+            "open": false,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": "2026-03-16T09:00:00Z",
+            "createdAt": "2026-02-20T09:00:00Z",
+            "id": 4,
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": "delivered"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-17T09:00:00Z",
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 5,
+            "open": false,
+            "release": "v1.3.0",
+            "releaseSince": null,
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-14",
+            "closedAt": null,
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 6,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-11",
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-10",
+            "closedAt": null,
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 7,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-10",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-14",
+            "closedAt": "2026-03-05T09:00:00Z",
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 8,
+            "open": false,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-14",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-04T09:00:00Z",
+            "id": 9,
+            "open": true,
+            "release": "v1.3.0",
+            "releaseSince": "2026-03-11",
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "cy"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-08T09:00:00Z",
+            "createdAt": "2026-02-25T09:00:00Z",
+            "id": 10,
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-18T23:00:00Z",
+            "id": 11,
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": null
+          }
+        ],
+        "period": {
+          "days": 7
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A free range in the past, both bounds included.",
+      "expected": {
+        "closed": [
+          10,
+          8
+        ],
+        "created": [
+          2
+        ],
+        "days": 6,
+        "newBlockages": [
+          7
+        ],
+        "releaseEntries": [
+          6,
+          7,
+          9
+        ],
+        "since": "2026-03-05",
+        "until": "2026-03-11"
+      },
+      "features": [
+        "RPT-05"
+      ],
+      "id": "free-range",
+      "input": {
+        "items": [
+          {
+            "assignees": [
+              "amy"
+            ],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-12T10:00:00Z",
+            "id": 1,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "amy",
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-11T08:00:00Z",
+            "id": 2,
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-13T21:00:00Z",
+            "createdAt": "2026-03-01T09:00:00Z",
+            "id": 3,
+            "open": false,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": "2026-03-16T09:00:00Z",
+            "createdAt": "2026-02-20T09:00:00Z",
+            "id": 4,
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": "delivered"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-17T09:00:00Z",
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 5,
+            "open": false,
+            "release": "v1.3.0",
+            "releaseSince": null,
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-14",
+            "closedAt": null,
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 6,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-11",
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-10",
+            "closedAt": null,
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 7,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-10",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-14",
+            "closedAt": "2026-03-05T09:00:00Z",
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 8,
+            "open": false,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-14",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-04T09:00:00Z",
+            "id": 9,
+            "open": true,
+            "release": "v1.3.0",
+            "releaseSince": "2026-03-11",
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "cy"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-08T09:00:00Z",
+            "createdAt": "2026-02-25T09:00:00Z",
+            "id": 10,
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-18T23:00:00Z",
+            "id": 11,
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": null
+          }
+        ],
+        "period": {
+          "since": "2026-03-05",
+          "until": "2026-03-11"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A start after the end swaps the bounds.",
+      "expected": {
+        "closed": [
+          10,
+          8
+        ],
+        "created": [
+          2
+        ],
+        "days": 6,
+        "newBlockages": [
+          7
+        ],
+        "releaseEntries": [
+          6,
+          7,
+          9
+        ],
+        "since": "2026-03-05",
+        "until": "2026-03-11"
+      },
+      "features": [
+        "RPT-05"
+      ],
+      "id": "bounds-swapped",
+      "input": {
+        "items": [
+          {
+            "assignees": [
+              "amy"
+            ],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-12T10:00:00Z",
+            "id": 1,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "amy",
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-11T08:00:00Z",
+            "id": 2,
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-13T21:00:00Z",
+            "createdAt": "2026-03-01T09:00:00Z",
+            "id": 3,
+            "open": false,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": "2026-03-16T09:00:00Z",
+            "createdAt": "2026-02-20T09:00:00Z",
+            "id": 4,
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": "delivered"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-17T09:00:00Z",
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 5,
+            "open": false,
+            "release": "v1.3.0",
+            "releaseSince": null,
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-14",
+            "closedAt": null,
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 6,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-11",
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-10",
+            "closedAt": null,
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 7,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-10",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-14",
+            "closedAt": "2026-03-05T09:00:00Z",
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 8,
+            "open": false,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-14",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-04T09:00:00Z",
+            "id": 9,
+            "open": true,
+            "release": "v1.3.0",
+            "releaseSince": "2026-03-11",
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "cy"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-08T09:00:00Z",
+            "createdAt": "2026-02-25T09:00:00Z",
+            "id": 10,
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-18T23:00:00Z",
+            "id": 11,
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": null
+          }
+        ],
+        "period": {
+          "since": "2026-03-11",
+          "until": "2026-03-05"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without an end, the range ends today.",
+      "expected": {
+        "closed": [
+          5,
+          4
+        ],
+        "created": [
+          11,
+          5
+        ],
+        "days": 4,
+        "newBlockages": [
+          6
+        ],
+        "releaseEntries": [],
+        "since": "2026-03-14",
+        "until": "2026-03-18"
+      },
+      "features": [
+        "RPT-05"
+      ],
+      "id": "end-defaults-today",
+      "input": {
+        "items": [
+          {
+            "assignees": [
+              "amy"
+            ],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-12T10:00:00Z",
+            "id": 1,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "amy",
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-11T08:00:00Z",
+            "id": 2,
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-13T21:00:00Z",
+            "createdAt": "2026-03-01T09:00:00Z",
+            "id": 3,
+            "open": false,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": "2026-03-16T09:00:00Z",
+            "createdAt": "2026-02-20T09:00:00Z",
+            "id": 4,
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": "delivered"
+          },
+          {
+            "assignees": [
+              "bo"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-17T09:00:00Z",
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 5,
+            "open": false,
+            "release": "v1.3.0",
+            "releaseSince": null,
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-14",
+            "closedAt": null,
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 6,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-11",
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-10",
+            "closedAt": null,
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 7,
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-10",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": "2026-03-14",
+            "closedAt": "2026-03-05T09:00:00Z",
+            "createdAt": "2026-01-10T09:00:00Z",
+            "id": 8,
+            "open": false,
+            "release": "v1.2.0",
+            "releaseSince": "2026-03-14",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-04T09:00:00Z",
+            "id": 9,
+            "open": true,
+            "release": "v1.3.0",
+            "releaseSince": "2026-03-11",
+            "workflowState": "analysis"
+          },
+          {
+            "assignees": [
+              "cy"
+            ],
+            "blockedSince": null,
+            "closedAt": "2026-03-08T09:00:00Z",
+            "createdAt": "2026-02-25T09:00:00Z",
+            "id": 10,
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-18T23:00:00Z",
+            "id": 11,
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "workflowState": null
+          }
+        ],
+        "period": {
+          "since": "2026-03-14"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "weekly-report",
+  "format": 1,
+  "function": "reportWindow",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::report_window"
+}

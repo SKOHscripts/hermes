@@ -1,0 +1,405 @@
+{
+  "cases": [
+    {
+      "description": "First sight: release entry at creation, state entry and blocked since at the last update.",
+      "expected": {
+        "since": {
+          "blocked": "2026-03-10",
+          "release": "2026-01-05",
+          "state": "2026-03-10"
+        },
+        "stateSamples": []
+      },
+      "features": [
+        "PRV-23"
+      ],
+      "id": "first-sight",
+      "input": {
+        "blockedState": "blocked",
+        "firstSight": true,
+        "item": {
+          "blocked": true,
+          "createdAt": "2026-01-05T09:00:00Z",
+          "id": 1,
+          "release": "v1.2.0",
+          "updatedAt": "2026-03-10T15:00:00Z",
+          "workflowState": "review"
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "previous": null,
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "First sight without release, state or block: no date.",
+      "expected": {
+        "since": {
+          "blocked": null,
+          "release": null,
+          "state": null
+        },
+        "stateSamples": []
+      },
+      "features": [
+        "PRV-23"
+      ],
+      "id": "first-sight-bare",
+      "input": {
+        "blockedState": "blocked",
+        "firstSight": true,
+        "item": {
+          "blocked": false,
+          "createdAt": "2026-01-05T09:00:00Z",
+          "id": 1,
+          "release": null,
+          "updatedAt": "2026-03-10T15:00:00Z",
+          "workflowState": null
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "previous": null,
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Nothing changed: the dates stay.",
+      "expected": {
+        "since": {
+          "blocked": "2026-03-05",
+          "release": "2026-02-01",
+          "state": "2026-03-01"
+        },
+        "stateSamples": []
+      },
+      "features": [
+        "PRV-04"
+      ],
+      "id": "unchanged",
+      "input": {
+        "blockedState": "blocked",
+        "firstSight": false,
+        "item": {
+          "blocked": true,
+          "createdAt": "2026-01-05T09:00:00Z",
+          "id": 1,
+          "release": "v1.2.0",
+          "since": {
+            "blocked": "2026-03-05",
+            "release": "2026-02-01",
+            "state": "2026-03-01"
+          },
+          "updatedAt": "2026-03-10T15:00:00Z",
+          "workflowState": "review"
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "previous": {
+          "blocked": true,
+          "release": "v1.2.0",
+          "workflowState": "review"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Release, state and block observed changing get today; leaving a state records the days spent in it.",
+      "expected": {
+        "since": {
+          "blocked": "2026-03-18",
+          "release": "2026-03-18",
+          "state": "2026-03-18"
+        },
+        "stateSamples": [
+          {
+            "days": 17,
+            "state": "review"
+          }
+        ]
+      },
+      "features": [
+        "PRV-04",
+        "PRV-24"
+      ],
+      "id": "changes-observed",
+      "input": {
+        "blockedState": "blocked",
+        "firstSight": false,
+        "item": {
+          "blocked": true,
+          "createdAt": "2026-01-05T09:00:00Z",
+          "id": 1,
+          "release": "v1.3.0",
+          "since": {
+            "blocked": "2026-03-05",
+            "release": "2026-02-01",
+            "state": "2026-03-01"
+          },
+          "updatedAt": "2026-03-10T15:00:00Z",
+          "workflowState": "integration"
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "previous": {
+          "blocked": false,
+          "release": "v1.2.0",
+          "workflowState": "review"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No release, state or block any more: the dates are cleared.",
+      "expected": {
+        "since": {
+          "blocked": null,
+          "release": null,
+          "state": null
+        },
+        "stateSamples": [
+          {
+            "days": 17,
+            "state": "review"
+          }
+        ]
+      },
+      "features": [
+        "PRV-04",
+        "PRV-24"
+      ],
+      "id": "cleared",
+      "input": {
+        "blockedState": "blocked",
+        "firstSight": false,
+        "item": {
+          "blocked": false,
+          "createdAt": "2026-01-05T09:00:00Z",
+          "id": 1,
+          "release": null,
+          "since": {
+            "blocked": "2026-03-05",
+            "release": "2026-02-01",
+            "state": "2026-03-01"
+          },
+          "updatedAt": "2026-03-10T15:00:00Z",
+          "workflowState": null
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "previous": {
+          "blocked": true,
+          "release": "v1.2.0",
+          "workflowState": "review"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A known item without a date gets today for what it has.",
+      "expected": {
+        "since": {
+          "blocked": "2026-03-18",
+          "release": "2026-03-18",
+          "state": "2026-03-18"
+        },
+        "stateSamples": []
+      },
+      "features": [
+        "PRV-04"
+      ],
+      "id": "missing-dates-filled",
+      "input": {
+        "blockedState": "blocked",
+        "firstSight": false,
+        "item": {
+          "blocked": true,
+          "createdAt": "2026-01-05T09:00:00Z",
+          "id": 1,
+          "release": "v1.2.0",
+          "since": {},
+          "updatedAt": "2026-03-10T15:00:00Z",
+          "workflowState": "review"
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "previous": {
+          "blocked": true,
+          "release": "v1.2.0",
+          "workflowState": "review"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without a blocked state configured, an item is blocked when it declares a blocker.",
+      "expected": {
+        "since": {
+          "blocked": "2026-03-18",
+          "release": "2026-02-01",
+          "state": "2026-03-01"
+        },
+        "stateSamples": []
+      },
+      "features": [
+        "PRV-25"
+      ],
+      "id": "blocked-by-dependencies",
+      "input": {
+        "blockedState": null,
+        "firstSight": false,
+        "item": {
+          "blocked": false,
+          "createdAt": "2026-01-05T09:00:00Z",
+          "id": 1,
+          "release": "v1.2.0",
+          "requestBlockers": [
+            101
+          ],
+          "since": {
+            "blocked": "2026-03-05",
+            "release": "2026-02-01",
+            "state": "2026-03-01"
+          },
+          "updatedAt": "2026-03-10T15:00:00Z",
+          "workflowState": "review"
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "previous": {
+          "blocked": false,
+          "release": "v1.2.0",
+          "workflowState": "review"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "With a blocked state configured, declared blockers alone do not count.",
+      "expected": {
+        "since": {
+          "blocked": null,
+          "release": "2026-02-01",
+          "state": "2026-03-01"
+        },
+        "stateSamples": []
+      },
+      "features": [
+        "PRV-25"
+      ],
+      "id": "blocked-state-wins",
+      "input": {
+        "blockedState": "blocked",
+        "firstSight": false,
+        "item": {
+          "blocked": false,
+          "blockedBy": [
+            2
+          ],
+          "createdAt": "2026-01-05T09:00:00Z",
+          "id": 1,
+          "release": "v1.2.0",
+          "since": {
+            "blocked": "2026-03-05",
+            "release": "2026-02-01",
+            "state": "2026-03-01"
+          },
+          "updatedAt": "2026-03-10T15:00:00Z",
+          "workflowState": "review"
+        },
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "previous": {
+          "blocked": true,
+          "release": "v1.2.0",
+          "workflowState": "review"
+        },
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "providers",
+  "format": 1,
+  "function": "transitionDates",
+  "kind": "function",
+  "reference": "app/gitlab_pilotage.py::_track_transitions"
+}

@@ -1,0 +1,25 @@
+{
+  "cases": [
+    {
+      "description": "Comma or semicolon separated, trailing colons ignored, duplicates dropped.",
+      "expected": [
+        "coverage",
+        "theme",
+        "release"
+      ],
+      "features": [
+        "BKL-37"
+      ],
+      "id": "cleaned",
+      "input": {
+        "text": "coverage::, theme:; release ;; coverage"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "migrationFamilies",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::migration_families"
+}

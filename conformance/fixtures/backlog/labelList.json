@@ -1,0 +1,25 @@
+{
+  "cases": [
+    {
+      "description": "Commas or line breaks separate; blanks and duplicates dropped, order kept.",
+      "expected": [
+        "b",
+        "a",
+        "c"
+      ],
+      "features": [
+        "BKL-44"
+      ],
+      "id": "commas-and-lines",
+      "input": {
+        "text": "b, a\n\n a ,c,,b"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "labelList",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::parse_label_list"
+}

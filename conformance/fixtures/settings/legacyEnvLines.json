@@ -1,0 +1,29 @@
+{
+  "cases": [
+    {
+      "description": "Key=value lines, comments and blank lines skipped, surrounding quotes removed when they match, other lines ignored, the last value of a key kept.",
+      "expected": {
+        "EMPTY": "",
+        "KEY": "a=b",
+        "MISMATCH": "\"open",
+        "QUOTED": "two words",
+        "SINGLE": "x",
+        "TRACKER_URL": "https://tracker.example.org",
+        "export_x": "1"
+      },
+      "features": [
+        "CFG-32"
+      ],
+      "id": "lines",
+      "input": {
+        "text": "# comment\n\nTRACKER_URL = https://tracker.example.org \nexport_x=1\nQUOTED=\"two words\"\nSINGLE='x'\nMISMATCH=\"open\n  not a line\nEMPTY=\nKEY=a=b\n"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "settings",
+  "format": 1,
+  "function": "legacyEnvLines",
+  "kind": "function",
+  "reference": "app/settings_store.py::_parse_dotenv"
+}

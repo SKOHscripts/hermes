@@ -1,0 +1,73 @@
+{
+  "cases": [
+    {
+      "description": "A status starting with a trigger status triggers.",
+      "expected": true,
+      "features": [
+        "LNK-18"
+      ],
+      "id": "prefix",
+      "input": {
+        "status": "Resolved in 2.1",
+        "triggerStatuses": [
+          "Resolved",
+          "Clôsed"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Case and accents are ignored.",
+      "expected": true,
+      "features": [
+        "LNK-18"
+      ],
+      "id": "case-and-accents",
+      "input": {
+        "status": "closed",
+        "triggerStatuses": [
+          "Resolved",
+          "Clôsed"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Another status does not trigger.",
+      "expected": false,
+      "features": [
+        "LNK-18"
+      ],
+      "id": "other",
+      "input": {
+        "status": "Rejected",
+        "triggerStatuses": [
+          "Resolved",
+          "Clôsed"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty status does not trigger.",
+      "expected": false,
+      "features": [
+        "LNK-18"
+      ],
+      "id": "empty",
+      "input": {
+        "status": "",
+        "triggerStatuses": [
+          "Resolved",
+          "Clôsed"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "links",
+  "format": 1,
+  "function": "solvableStatus",
+  "kind": "function",
+  "reference": "app/sync.py::status_is_solvable"
+}

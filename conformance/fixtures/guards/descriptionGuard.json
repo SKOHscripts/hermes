@@ -1,0 +1,239 @@
+{
+  "cases": [
+    {
+      "description": "The same text passes.",
+      "expected": [],
+      "features": [
+        "GRD-05"
+      ],
+      "id": "unchanged",
+      "input": {
+        "new": "Goal\n\n- one",
+        "old": "Goal\n\n- one",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        },
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Emptying a non-empty description is refused, and nothing else is reported.",
+      "expected": [
+        {
+          "kind": "erased"
+        }
+      ],
+      "features": [
+        "GRD-03",
+        "GRD-16"
+      ],
+      "id": "erased",
+      "input": {
+        "new": "  \n",
+        "old": "Goal\n![shot](/uploads/0123456789abcdef0123456789abcdef/shot.png)",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        },
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty description may stay empty.",
+      "expected": [],
+      "features": [
+        "GRD-03"
+      ],
+      "id": "empty-to-empty",
+      "input": {
+        "new": "",
+        "old": " ",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        },
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A lost attachment reference is refused, named by its file name; the line that held it is lost too.",
+      "expected": [
+        {
+          "kind": "lostAttachments",
+          "names": [
+            "shot.png"
+          ]
+        },
+        {
+          "kind": "lostLines",
+          "lines": [
+            "![shot](/uploads/0123456789abcdef0123456789abcdef/shot.png)"
+          ],
+          "others": 0
+        }
+      ],
+      "features": [
+        "GRD-04",
+        "GRD-16"
+      ],
+      "id": "lost-attachment",
+      "input": {
+        "new": "Goal\n[spec](/uploads/0123456789abcdef0123456789abcdef/spec.pdf)\nshot.png",
+        "old": "Goal\n![shot](/uploads/0123456789abcdef0123456789abcdef/shot.png)\n[spec](/uploads/0123456789abcdef0123456789abcdef/spec.pdf)",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        },
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A team line may move, even into a managed region.",
+      "expected": [],
+      "features": [
+        "GRD-05"
+      ],
+      "id": "moved-line",
+      "input": {
+        "new": "Goal\nAnd this\n\n## Blocked by\n\nKeep this",
+        "old": "Goal\nKeep this\nAnd this",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        },
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Lost team lines are refused, compared trimmed: three shown, cut at 60 characters, then the count.",
+      "expected": [
+        {
+          "kind": "lostLines",
+          "lines": [
+            "Line two",
+            "Line three",
+            "A team line long enough to be cut at sixty characters when i"
+          ],
+          "others": 2
+        }
+      ],
+      "features": [
+        "GRD-05",
+        "GRD-16"
+      ],
+      "id": "lost-lines",
+      "input": {
+        "new": "Goal",
+        "old": "  Goal  \nLine two\nLine three\nA team line long enough to be cut at sixty characters when it is reported back.\nLine five\nLine six",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        },
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Lines of the steering block and of the blocked-by section may change or go.",
+      "expected": [],
+      "features": [
+        "GRD-05"
+      ],
+      "id": "managed-regions-free",
+      "input": {
+        "new": "Goal\n\n## Notes\n\nKeep",
+        "old": "Goal\n\n<!-- STEERING:START -->\n| Final priority | 2 |\n<!-- STEERING:END -->\n\n## Blocked by\n\n- #12\n\n## Notes\n\nKeep",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        },
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Every broken rule is reported, attachments first.",
+      "expected": [
+        {
+          "kind": "lostAttachments",
+          "names": [
+            "shot.png"
+          ]
+        },
+        {
+          "kind": "lostLines",
+          "lines": [
+            "![shot](/uploads/0123456789abcdef0123456789abcdef/shot.png)",
+            "Team line"
+          ],
+          "others": 0
+        }
+      ],
+      "features": [
+        "GRD-16"
+      ],
+      "id": "several-rules",
+      "input": {
+        "new": "Goal",
+        "old": "Goal\n![shot](/uploads/0123456789abcdef0123456789abcdef/shot.png)\nTeam line",
+        "section": {
+          "heading": "Blocked by",
+          "liftedWord": "lifted",
+          "requestSource": "Request",
+          "workItemSource": "Tracker"
+        },
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "guards",
+  "format": 1,
+  "function": "descriptionGuard",
+  "kind": "function",
+  "reference": "app/description_guard.py::check_description_change"
+}

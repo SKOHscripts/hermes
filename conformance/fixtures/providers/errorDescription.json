@@ -1,0 +1,122 @@
+{
+  "cases": [
+    {
+      "description": "Status, URL and the body on one line.",
+      "expected": {
+        "body": "{\"message\": \"404 Not Found\"}",
+        "kind": "http",
+        "status": 404,
+        "url": "https://tracker.example.org/api/v4/projects/1/issues"
+      },
+      "features": [
+        "PRV-17"
+      ],
+      "id": "http-status",
+      "input": {
+        "error": {
+          "body": "{\"message\":\n\"404 Not Found\"}",
+          "kind": "http",
+          "status": 404,
+          "url": "https://tracker.example.org/api/v4/projects/1/issues"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A body longer than 300 characters is cut, with an ellipsis.",
+      "expected": {
+        "body": "{\"message\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+        "kind": "http",
+        "status": 500,
+        "url": "https://tracker.example.org/api/v4/projects/1/issues"
+      },
+      "features": [
+        "PRV-17"
+      ],
+      "id": "http-long-body",
+      "input": {
+        "error": {
+          "body": "{\"message\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+          "kind": "http",
+          "status": 500,
+          "url": "https://tracker.example.org/api/v4/projects/1/issues"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A network error names its kind and URL.",
+      "expected": {
+        "detail": "connection refused",
+        "error": "connect",
+        "kind": "network",
+        "tlsHint": false,
+        "url": "https://tracker.example.org/api/v4/projects/1/issues"
+      },
+      "features": [
+        "PRV-17"
+      ],
+      "id": "network",
+      "input": {
+        "error": {
+          "detail": "connection refused",
+          "error": "connect",
+          "kind": "network",
+          "url": "https://tracker.example.org/api/v4/projects/1/issues"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A certificate failure adds the hint to set a CA bundle or disable verification.",
+      "expected": {
+        "detail": "[SSL: CERTIFICATE_VERIFY_FAILED] unable to get issuer",
+        "error": "connect",
+        "kind": "network",
+        "tlsHint": true,
+        "url": "https://tracker.example.org/api/v4/projects/1/issues"
+      },
+      "features": [
+        "PRV-17"
+      ],
+      "id": "certificate",
+      "input": {
+        "error": {
+          "detail": "[SSL: CERTIFICATE_VERIFY_FAILED] unable to get issuer",
+          "error": "connect",
+          "kind": "network",
+          "url": "https://tracker.example.org/api/v4/projects/1/issues"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A timeout is a network error too.",
+      "expected": {
+        "detail": "timed out",
+        "error": "timeout",
+        "kind": "network",
+        "tlsHint": false,
+        "url": "https://tracker.example.org/api/v4/projects/1/issues"
+      },
+      "features": [
+        "PRV-17"
+      ],
+      "id": "timeout",
+      "input": {
+        "error": {
+          "detail": "timed out",
+          "error": "timeout",
+          "kind": "network",
+          "url": "https://tracker.example.org/api/v4/projects/1/issues"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "providers",
+  "format": 1,
+  "function": "errorDescription",
+  "kind": "function",
+  "reference": "app/sync.py::describe_error"
+}

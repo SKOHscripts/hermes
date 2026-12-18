@@ -1,0 +1,113 @@
+{
+  "cases": [
+    {
+      "description": "The columns, then one row per item in the given order: labels and assignees joined by spaces, blockers with their reference marks, the weight blank when unset.",
+      "expected": {
+        "byteOrderMark": true,
+        "columns": [
+          "id",
+          "title",
+          "state",
+          "labels",
+          "release",
+          "releaseDue",
+          "assignees",
+          "author",
+          "createdAt",
+          "closedAt",
+          "updatedAt",
+          "weight",
+          "tracked",
+          "blockedBy",
+          "requestBlockers",
+          "url"
+        ],
+        "rows": [
+          [
+            7,
+            "Export; fast",
+            "opened",
+            "review theme:billing",
+            "v1.2.0",
+            "2026-04-30",
+            "amy bo",
+            "cy",
+            "2026-01-05T09:00:00Z",
+            "",
+            "2026-03-10T09:00:00Z",
+            3,
+            true,
+            "!5 !6",
+            "#101",
+            "https://tracker.example.org/group/app/-/issues/7"
+          ],
+          [
+            5,
+            "Item 5",
+            "closed",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "2026-01-05T09:00:00Z",
+            "2026-03-01T09:00:00Z",
+            "2026-03-10T09:00:00Z",
+            null,
+            false,
+            "",
+            "",
+            "https://tracker.example.org/group/app/-/issues/5"
+          ]
+        ],
+        "separator": ";"
+      },
+      "features": [
+        "BKL-11",
+        "BKL-45"
+      ],
+      "id": "items",
+      "input": {
+        "items": [
+          {
+            "assignees": [
+              "amy",
+              "bo"
+            ],
+            "author": "cy",
+            "blockedBy": [
+              5,
+              6
+            ],
+            "id": 7,
+            "labels": [
+              "review",
+              "theme:billing"
+            ],
+            "release": "v1.2.0",
+            "releaseDue": "2026-04-30",
+            "requestBlockers": [
+              101
+            ],
+            "title": "Export; fast",
+            "weight": 3
+          },
+          {
+            "closedAt": "2026-03-01T09:00:00Z",
+            "id": 5,
+            "open": false
+          }
+        ],
+        "tracked": [
+          7
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "backlogCsv",
+  "kind": "function",
+  "reference": "app/gitlab_csv.py::export_gitlab_csv"
+}

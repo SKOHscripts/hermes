@@ -1,0 +1,60 @@
+{
+  "cases": [
+    {
+      "description": "An existing block is replaced where it is.",
+      "expected": "Goal\n\n<!-- STEERING:START -->\n| Final priority | 1 |\n<!-- STEERING:END -->\n\nTeam notes",
+      "features": [
+        "GRD-06"
+      ],
+      "id": "replace-in-place",
+      "input": {
+        "block": "<!-- STEERING:START -->\n| Final priority | 1 |\n<!-- STEERING:END -->",
+        "description": "Goal\n\n<!-- STEERING:START -->\n| Final priority | 2 |\n<!-- STEERING:END -->\n\nTeam notes",
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without a block, it is appended after a blank line.",
+      "expected": "Goal\n\n<!-- STEERING:START -->\n| Final priority | 1 |\n<!-- STEERING:END -->\n",
+      "features": [
+        "GRD-06"
+      ],
+      "id": "append",
+      "input": {
+        "block": "<!-- STEERING:START -->\n| Final priority | 1 |\n<!-- STEERING:END -->",
+        "description": "Goal\n\n",
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty description receives the block alone.",
+      "expected": "<!-- STEERING:START -->\n| Final priority | 1 |\n<!-- STEERING:END -->\n",
+      "features": [
+        "GRD-06"
+      ],
+      "id": "empty",
+      "input": {
+        "block": "<!-- STEERING:START -->\n| Final priority | 1 |\n<!-- STEERING:END -->",
+        "description": "  ",
+        "steeringMarkers": {
+          "end": "<!-- STEERING:END -->",
+          "start": "<!-- STEERING:START -->"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "guards",
+  "format": 1,
+  "function": "steeringBlockUpsert",
+  "kind": "function",
+  "reference": "app/gitlab_block.py::upsert_block"
+}

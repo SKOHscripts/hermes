@@ -1,0 +1,105 @@
+{
+  "cases": [
+    {
+      "description": "No role: open first-run mode.",
+      "expected": false,
+      "features": [
+        "CFG-16"
+      ],
+      "id": "open-mode",
+      "input": {
+        "roles": {}
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An enabled role with admin settings and a password ends the open mode.",
+      "expected": true,
+      "features": [
+        "CFG-16"
+      ],
+      "id": "admin-with-password",
+      "input": {
+        "roles": {
+          "Admin": {
+            "caps": [
+              "settings_admin"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A disabled admin role does not count.",
+      "expected": false,
+      "features": [
+        "CFG-16"
+      ],
+      "id": "admin-disabled",
+      "input": {
+        "roles": {
+          "Admin": {
+            "caps": [
+              "settings_admin"
+            ],
+            "enabled": false,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An admin role without password does not count.",
+      "expected": false,
+      "features": [
+        "CFG-16"
+      ],
+      "id": "admin-without-password",
+      "input": {
+        "roles": {
+          "Admin": {
+            "caps": [
+              "settings_admin"
+            ],
+            "enabled": true,
+            "pwd_hash": "",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Roles without admin settings keep the open mode.",
+      "expected": false,
+      "features": [
+        "CFG-16"
+      ],
+      "id": "no-admin",
+      "input": {
+        "roles": {
+          "Editor": {
+            "caps": [
+              "liaisons_write"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "settings",
+  "format": 1,
+  "function": "adminConfigured",
+  "kind": "function",
+  "reference": "app/auth.py::roles_configured"
+}

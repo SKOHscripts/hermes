@@ -1,0 +1,32 @@
+{
+  "cases": [
+    {
+      "description": "The desktop entry: the executable as command, an icon name and the window class of the application window.",
+      "expected": {
+        "fields": {
+          "Categories": "Utility;Development;",
+          "Exec": "\"/opt/apps/hermes-linux\"",
+          "Icon": "hermes",
+          "Name": "HERMÈS",
+          "StartupWMClass": "HERMES",
+          "Terminal": "false",
+          "Type": "Application"
+        },
+        "section": "Desktop Entry"
+      },
+      "features": [
+        "DSK-15"
+      ],
+      "id": "entry",
+      "input": {
+        "executable": "/opt/apps/hermes-linux"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "desktop",
+  "format": 1,
+  "function": "desktopEntry",
+  "kind": "function",
+  "reference": "app/desktop_browser.py::_desktop_entry_content"
+}

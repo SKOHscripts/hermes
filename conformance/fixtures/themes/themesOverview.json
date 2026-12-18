@@ -1,0 +1,204 @@
+{
+  "cases": [
+    {
+      "description": "One row per theme sorted by full name, with its depth, parent and children; counts, importance, weighted and closed progress, open items by state; open items by importance then priority; old exclusive labels ignored; known empty themes count as children.",
+      "expected": [
+        {
+          "byState": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "review"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedItems": [
+            4
+          ],
+          "closedPercent": 20,
+          "depth": 0,
+          "hasChildren": true,
+          "label": "theme:billing",
+          "mustHave": 2,
+          "name": "billing",
+          "open": 4,
+          "openItems": [
+            5,
+            1,
+            3,
+            2
+          ],
+          "optional": 1,
+          "parent": null,
+          "progress": 49,
+          "shortName": "billing",
+          "total": 5,
+          "withoutState": 1
+        },
+        {
+          "byState": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            }
+          ],
+          "closed": 0,
+          "closedItems": [],
+          "closedPercent": 0,
+          "depth": 1,
+          "hasChildren": false,
+          "label": "theme:billing:invoices",
+          "mustHave": 1,
+          "name": "billing:invoices",
+          "open": 2,
+          "openItems": [
+            5,
+            2
+          ],
+          "optional": 1,
+          "parent": "billing",
+          "progress": 7,
+          "shortName": "invoices",
+          "total": 2,
+          "withoutState": 1
+        },
+        {
+          "byState": [],
+          "closed": 1,
+          "closedItems": [
+            6
+          ],
+          "closedPercent": 100,
+          "depth": 0,
+          "hasChildren": true,
+          "label": "theme:ops",
+          "mustHave": 0,
+          "name": "ops",
+          "open": 0,
+          "openItems": [],
+          "optional": 0,
+          "parent": null,
+          "progress": 100,
+          "shortName": "ops",
+          "total": 1,
+          "withoutState": 0
+        }
+      ],
+      "features": [
+        "SUB-01",
+        "SUB-05",
+        "SUB-08",
+        "SUB-09"
+      ],
+      "id": "tree",
+      "input": {
+        "blockedState": "blocked",
+        "items": [
+          {
+            "id": 1,
+            "importance": "mustHave",
+            "priority": 2,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "review"
+          },
+          {
+            "id": 2,
+            "importance": "optional",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ]
+          },
+          {
+            "id": 3,
+            "priority": 1,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "integration"
+          },
+          {
+            "id": 4,
+            "open": false,
+            "themes": [
+              "billing"
+            ]
+          },
+          {
+            "id": 5,
+            "importance": "mustHave",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "id": 6,
+            "open": false,
+            "themes": [
+              "ops"
+            ]
+          },
+          {
+            "id": 7,
+            "labels": [
+              "theme::legacy"
+            ],
+            "workflowState": "ready"
+          },
+          {
+            "id": 8,
+            "open": false
+          }
+        ],
+        "knownThemes": [
+          "ops:alerts"
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "themePrefix": "theme:",
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "themes",
+  "excluded": [
+    {
+      "behaviour": "A blocked item counts as without state on the overview.",
+      "features": [
+        "SUB-08"
+      ],
+      "reason": "contradicts BKL-43 and SUB-15, which never count a blocked item as without state: not reproduced."
+    }
+  ],
+  "format": 1,
+  "function": "themesOverview",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::subjects_view"
+}

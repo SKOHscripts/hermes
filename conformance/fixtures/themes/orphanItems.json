@@ -1,0 +1,87 @@
+{
+  "cases": [
+    {
+      "description": "Open items without a theme; a label in the old exclusive form is not a theme.",
+      "expected": [
+        7
+      ],
+      "features": [
+        "SUB-02",
+        "SUB-05"
+      ],
+      "id": "open-without-theme",
+      "input": {
+        "items": [
+          {
+            "id": 1,
+            "importance": "mustHave",
+            "priority": 2,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "review"
+          },
+          {
+            "id": 2,
+            "importance": "optional",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ]
+          },
+          {
+            "id": 3,
+            "priority": 1,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "integration"
+          },
+          {
+            "id": 4,
+            "open": false,
+            "themes": [
+              "billing"
+            ]
+          },
+          {
+            "id": 5,
+            "importance": "mustHave",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "id": 6,
+            "open": false,
+            "themes": [
+              "ops"
+            ]
+          },
+          {
+            "id": 7,
+            "labels": [
+              "theme::legacy"
+            ],
+            "workflowState": "ready"
+          },
+          {
+            "id": 8,
+            "open": false
+          }
+        ],
+        "themePrefix": "theme:"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "themes",
+  "format": 1,
+  "function": "orphanItems",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::orphan_issues"
+}

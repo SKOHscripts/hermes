@@ -1,0 +1,135 @@
+{
+  "cases": [
+    {
+      "description": "A read always passes, whatever the role.",
+      "expected": true,
+      "features": [
+        "GRD-17"
+      ],
+      "id": "read-passes",
+      "input": {
+        "method": "GET",
+        "path": "/api/v4/projects/1/issues",
+        "required": [
+          "issues.write"
+        ],
+        "roleCapabilities": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "HEAD and OPTIONS are reads.",
+      "expected": true,
+      "features": [
+        "GRD-17"
+      ],
+      "id": "head-options",
+      "input": {
+        "method": "OPTIONS",
+        "path": "/api/v4/projects/1/issues",
+        "required": [
+          "issues.write"
+        ],
+        "roleCapabilities": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A write without any required capability is refused.",
+      "expected": false,
+      "features": [
+        "GRD-09",
+        "GRD-17"
+      ],
+      "id": "write-refused",
+      "input": {
+        "method": "PUT",
+        "path": "/api/v4/projects/1/issues/5",
+        "required": [
+          "issues.write",
+          "repository.manage"
+        ],
+        "roleCapabilities": [
+          "links.write"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "One of the required capabilities is enough.",
+      "expected": true,
+      "features": [
+        "GRD-17"
+      ],
+      "id": "write-allowed",
+      "input": {
+        "method": "POST",
+        "path": "/api/v4/projects/1/issues/5/links",
+        "required": [
+          "issues.write",
+          "repository.manage"
+        ],
+        "roleCapabilities": [
+          "repository.manage"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The GraphQL endpoint is a read even with POST.",
+      "expected": true,
+      "features": [
+        "GRD-09"
+      ],
+      "id": "graphql-read",
+      "input": {
+        "method": "POST",
+        "path": "/api/graphql",
+        "required": [
+          "issues.write"
+        ],
+        "roleCapabilities": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Outside an interactive request there is no role and writes pass.",
+      "expected": true,
+      "features": [
+        "GRD-18"
+      ],
+      "id": "no-request",
+      "input": {
+        "method": "DELETE",
+        "path": "/api/v4/projects/1/labels/9",
+        "required": [
+          "issues.write"
+        ],
+        "roleCapabilities": null
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The method is compared whatever its case.",
+      "expected": true,
+      "features": [
+        "GRD-17"
+      ],
+      "id": "lower-case-method",
+      "input": {
+        "method": "get",
+        "path": "/issues/101.json",
+        "required": [
+          "repository.manage"
+        ],
+        "roleCapabilities": []
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "guards",
+  "format": 1,
+  "function": "writeLock",
+  "kind": "function",
+  "reference": "app/write_guard.py::_check"
+}

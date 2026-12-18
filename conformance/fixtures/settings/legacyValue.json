@@ -1,0 +1,115 @@
+{
+  "cases": [
+    {
+      "description": "Legacy boolean values.",
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "features": [
+        "CFG-32"
+      ],
+      "id": "true-words",
+      "input": {
+        "type": "boolean",
+        "values": [
+          "1",
+          "TRUE",
+          " yes ",
+          "On"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Legacy boolean values.",
+      "expected": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "features": [
+        "CFG-32"
+      ],
+      "id": "false-words",
+      "input": {
+        "type": "boolean",
+        "values": [
+          "0",
+          "no",
+          "off",
+          ""
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Legacy integer values.",
+      "expected": [
+        42
+      ],
+      "features": [
+        "CFG-32"
+      ],
+      "id": "integer",
+      "input": {
+        "type": "integer",
+        "values": [
+          "42"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Legacy decimal values.",
+      "expected": [
+        0.85
+      ],
+      "features": [
+        "CFG-32"
+      ],
+      "id": "decimal",
+      "input": {
+        "type": "decimal",
+        "values": [
+          "0.85"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Legacy text values.",
+      "expected": [
+        " kept as is "
+      ],
+      "features": [
+        "CFG-32"
+      ],
+      "id": "text",
+      "input": {
+        "type": "text",
+        "values": [
+          " kept as is "
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "settings",
+  "excluded": [
+    {
+      "behaviour": "A word for true in the reference's language is accepted.",
+      "features": [
+        "CFG-32"
+      ],
+      "reason": "language of the reference: the rewrite takes its words from its spec."
+    }
+  ],
+  "format": 1,
+  "function": "legacyValue",
+  "kind": "function",
+  "reference": "app/settings_store.py::_coerce"
+}

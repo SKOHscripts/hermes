@@ -1,0 +1,57 @@
+{
+  "cases": [
+    {
+      "description": "Nothing saved: no list.",
+      "expected": null,
+      "features": [
+        "TRI-17"
+      ],
+      "id": "never-saved",
+      "input": {
+        "retiredPrefix": "legacy::",
+        "saved": null
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A criterion on the retired prefix is dropped, case ignored; the others stay.",
+      "expected": [
+        {
+          "multiple": false,
+          "name": "Priority",
+          "prefix": "priority::"
+        }
+      ],
+      "features": [
+        "TRI-17"
+      ],
+      "id": "retired-prefix-dropped",
+      "input": {
+        "retiredPrefix": "legacy::",
+        "saved": [
+          {
+            "multiple": false,
+            "name": "Old",
+            "prefix": "Legacy::"
+          },
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": false,
+            "name": "Old again",
+            "prefix": "legacy::"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "categorisation",
+  "format": 1,
+  "function": "savedCriteria",
+  "kind": "function",
+  "reference": "app/settings_store.py::triage_criteria"
+}

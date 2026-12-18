@@ -1,0 +1,112 @@
+{
+  "cases": [
+    {
+      "description": "Rename when the new name is free, merge when it exists, group labels apart; items carrying several values of one exclusive scope are listed.",
+      "expected": {
+        "rows": [
+          {
+            "action": "merge",
+            "issues": [
+              1,
+              2
+            ],
+            "new": "coverage:dev",
+            "old": "coverage::dev"
+          },
+          {
+            "action": "rename",
+            "issues": [
+              1
+            ],
+            "new": "coverage:ops",
+            "old": "coverage::ops"
+          },
+          {
+            "action": "rename",
+            "issues": [
+              3
+            ],
+            "new": "theme:billing:invoices",
+            "old": "theme::billing::invoices"
+          },
+          {
+            "action": "group",
+            "issues": [
+              3
+            ],
+            "new": "theme:shared",
+            "old": "theme::shared"
+          }
+        ],
+        "severalValues": [
+          {
+            "item": 1,
+            "labels": [
+              "coverage::dev",
+              "coverage::ops"
+            ]
+          }
+        ]
+      },
+      "features": [
+        "BKL-38"
+      ],
+      "id": "families",
+      "input": {
+        "families": [
+          "coverage",
+          "theme"
+        ],
+        "items": [
+          {
+            "id": 1,
+            "labels": [
+              "coverage::ops",
+              "coverage::dev"
+            ]
+          },
+          {
+            "id": 2,
+            "labels": [
+              "coverage::dev"
+            ]
+          },
+          {
+            "id": 3,
+            "labels": [
+              "theme::billing::invoices",
+              "theme::shared"
+            ]
+          }
+        ],
+        "labels": [
+          {
+            "name": "coverage::ops"
+          },
+          {
+            "name": "coverage::dev"
+          },
+          {
+            "name": "coverage:dev"
+          },
+          {
+            "name": "theme::billing::invoices"
+          },
+          {
+            "is_project_label": false,
+            "name": "theme::shared"
+          },
+          {
+            "name": "other::x"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "backlog",
+  "format": 1,
+  "function": "labelMigrationPlan",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::plan_label_migration"
+}

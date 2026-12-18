@@ -1,0 +1,458 @@
+{
+  "cases": [
+    {
+      "description": "Items carrying exactly the theme label; open ones in processing order computed over the whole backlog (importance, release, priority, blockers first); blocked items counted, not stateless.",
+      "expected": {
+        "blockedCount": 1,
+        "byState": [
+          {
+            "count": 1,
+            "nearFinal": false,
+            "state": "analysis"
+          },
+          {
+            "count": 1,
+            "nearFinal": false,
+            "state": "ready"
+          },
+          {
+            "count": 1,
+            "nearFinal": false,
+            "state": "review"
+          },
+          {
+            "count": 1,
+            "nearFinal": true,
+            "state": "integration"
+          }
+        ],
+        "closed": 1,
+        "closedItems": [
+          4
+        ],
+        "closedPercent": 14,
+        "label": "theme:billing",
+        "mustHave": 3,
+        "open": 6,
+        "openItems": [
+          9,
+          5,
+          1,
+          11,
+          3,
+          2
+        ],
+        "optional": 1,
+        "progress": 39,
+        "total": 7,
+        "withoutState": [
+          2
+        ]
+      },
+      "features": [
+        "SUB-03",
+        "SUB-15",
+        "SUB-16",
+        "SUB-22",
+        "SUB-24"
+      ],
+      "id": "theme-with-blocker",
+      "input": {
+        "blockedState": "blocked",
+        "items": [
+          {
+            "id": 1,
+            "importance": "mustHave",
+            "priority": 2,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "review"
+          },
+          {
+            "id": 2,
+            "importance": "optional",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ]
+          },
+          {
+            "id": 3,
+            "priority": 1,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "integration"
+          },
+          {
+            "id": 4,
+            "open": false,
+            "themes": [
+              "billing"
+            ]
+          },
+          {
+            "id": 5,
+            "importance": "mustHave",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "id": 6,
+            "open": false,
+            "themes": [
+              "ops"
+            ]
+          },
+          {
+            "id": 7,
+            "labels": [
+              "theme::legacy"
+            ],
+            "workflowState": "ready"
+          },
+          {
+            "id": 8,
+            "open": false
+          },
+          {
+            "blocked": true,
+            "blockedBy": [
+              10
+            ],
+            "id": 9,
+            "importance": "mustHave",
+            "priority": 3,
+            "release": "v1.2.0",
+            "releaseDue": "2026-04-30",
+            "themes": [
+              "billing"
+            ]
+          },
+          {
+            "id": 10,
+            "priority": 4,
+            "release": "v1.2.0",
+            "releaseDue": "2026-04-30",
+            "workflowState": "in-progress"
+          },
+          {
+            "id": 11,
+            "priority": 2,
+            "release": "v1.3.0",
+            "releaseDue": "2026-06-30",
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "ready"
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "theme": "billing",
+        "themePrefix": "theme:",
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A sub-theme holds only the items carrying its own label.",
+      "expected": {
+        "blockedCount": 0,
+        "byState": [
+          {
+            "count": 1,
+            "nearFinal": false,
+            "state": "analysis"
+          }
+        ],
+        "closed": 0,
+        "closedItems": [],
+        "closedPercent": 0,
+        "label": "theme:billing:invoices",
+        "mustHave": 1,
+        "open": 2,
+        "openItems": [
+          5,
+          2
+        ],
+        "optional": 1,
+        "progress": 7,
+        "total": 2,
+        "withoutState": [
+          2
+        ]
+      },
+      "features": [
+        "SUB-24"
+      ],
+      "id": "sub-theme",
+      "input": {
+        "blockedState": "blocked",
+        "items": [
+          {
+            "id": 1,
+            "importance": "mustHave",
+            "priority": 2,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "review"
+          },
+          {
+            "id": 2,
+            "importance": "optional",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ]
+          },
+          {
+            "id": 3,
+            "priority": 1,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "integration"
+          },
+          {
+            "id": 4,
+            "open": false,
+            "themes": [
+              "billing"
+            ]
+          },
+          {
+            "id": 5,
+            "importance": "mustHave",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "id": 6,
+            "open": false,
+            "themes": [
+              "ops"
+            ]
+          },
+          {
+            "id": 7,
+            "labels": [
+              "theme::legacy"
+            ],
+            "workflowState": "ready"
+          },
+          {
+            "id": 8,
+            "open": false
+          },
+          {
+            "blocked": true,
+            "blockedBy": [
+              10
+            ],
+            "id": 9,
+            "importance": "mustHave",
+            "priority": 3,
+            "release": "v1.2.0",
+            "releaseDue": "2026-04-30",
+            "themes": [
+              "billing"
+            ]
+          },
+          {
+            "id": 10,
+            "priority": 4,
+            "release": "v1.2.0",
+            "releaseDue": "2026-04-30",
+            "workflowState": "in-progress"
+          },
+          {
+            "id": 11,
+            "priority": 2,
+            "release": "v1.3.0",
+            "releaseDue": "2026-06-30",
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "ready"
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "theme": "billing:invoices",
+        "themePrefix": "theme:",
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A theme carried by no item is empty.",
+      "expected": {
+        "blockedCount": 0,
+        "byState": [],
+        "closed": 0,
+        "closedItems": [],
+        "closedPercent": 0,
+        "label": "theme:nowhere",
+        "mustHave": 0,
+        "open": 0,
+        "openItems": [],
+        "optional": 0,
+        "progress": 0,
+        "total": 0,
+        "withoutState": []
+      },
+      "features": [
+        "SUB-24"
+      ],
+      "id": "unknown",
+      "input": {
+        "blockedState": "blocked",
+        "items": [
+          {
+            "id": 1,
+            "importance": "mustHave",
+            "priority": 2,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "review"
+          },
+          {
+            "id": 2,
+            "importance": "optional",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ]
+          },
+          {
+            "id": 3,
+            "priority": 1,
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "integration"
+          },
+          {
+            "id": 4,
+            "open": false,
+            "themes": [
+              "billing"
+            ]
+          },
+          {
+            "id": 5,
+            "importance": "mustHave",
+            "priority": 1,
+            "themes": [
+              "billing",
+              "billing:invoices"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "id": 6,
+            "open": false,
+            "themes": [
+              "ops"
+            ]
+          },
+          {
+            "id": 7,
+            "labels": [
+              "theme::legacy"
+            ],
+            "workflowState": "ready"
+          },
+          {
+            "id": 8,
+            "open": false
+          },
+          {
+            "blocked": true,
+            "blockedBy": [
+              10
+            ],
+            "id": 9,
+            "importance": "mustHave",
+            "priority": 3,
+            "release": "v1.2.0",
+            "releaseDue": "2026-04-30",
+            "themes": [
+              "billing"
+            ]
+          },
+          {
+            "id": 10,
+            "priority": 4,
+            "release": "v1.2.0",
+            "releaseDue": "2026-04-30",
+            "workflowState": "in-progress"
+          },
+          {
+            "id": 11,
+            "priority": 2,
+            "release": "v1.3.0",
+            "releaseDue": "2026-06-30",
+            "themes": [
+              "billing"
+            ],
+            "workflowState": "ready"
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "theme": "nowhere",
+        "themePrefix": "theme:",
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "themes",
+  "format": 1,
+  "function": "themeReport",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::subject_detail"
+}

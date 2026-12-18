@@ -6,7 +6,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot, collaborative-priorities and release-notes domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing,
+settings, desktop, backlog and themes domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -34,10 +35,15 @@ must say which features of the inventory they prove, so that the missing ones ar
   the reference behaviours it excludes, each with its features and its reason.
 - **R2.** When the exporter writes a fixture, its keys and values speak the neutral model of decision 0004, in
   camelCase English: no identifier, label value, message or name of the reference or of its instance appears, except
-  the reference function's path in the `reference` field. A label or state a function needs is an invented value
+  the reference function's path in the `reference` field (a function whose path names the instance itself, as a
+  tool name, is not exported). A label or state a function needs is an invented value
   passed in the input. A message of the reference becomes a structured cause (a kind and the item IDs it names). A
-  function that hard-codes an instance value which a case cannot avoid is not exported: its behaviour is listed as
-  excluded, with the reason "hard-coded instance value".
+  value that the reference hard-codes for its instance (a label, a heading, a tool name, a table of states) is
+  translated: while it computes a case, the exporter replaces the reference's module constant or setting by an
+  invented neutral value, never editing a reference file, and the case carries that value in its input. Each
+  translated value is named in § Business rules ("Exported functions"), as a value the rewrite makes configurable.
+  Only a value that cannot be replaced without editing the reference leaves its behaviour excluded, with the reason
+  "hard-coded instance value".
 - **R3.** When a fixture file is checked, it must be in canonical form: UTF-8, keys sorted, two-space indent, one
   trailing newline, exactly as the standard JSON serialiser writes it; every string in Unicode NFC with no carriage
   return; every non-integer number with at most 9 decimals, no NaN nor infinity; every list named in `unordered`
@@ -119,15 +125,27 @@ must say which features of the inventory they prove, so that the missing ones ar
   keep). Features are classified domain by domain, when the domain is exported; an unclassified feature is counted,
   not required.
 - **Exclusions**: a reference defect recorded by the inventory audit is never a fixture; it is listed in the file's
-  `excluded` with its features and reason. So is a behaviour blocked by a hard-coded instance value (R2).
+  `excluded` with its features and reason. So is a behaviour blocked by a hard-coded instance value that cannot be
+  translated (R2).
+- **Defects found while exporting**: the rewrite fixes the reference's defects (owner's decision), so no case demands
+  one. When a defect is found after its case was exported, the case's input is changed so that it no longer reaches
+  the defect, or, when the defect is all the case shows, the case is removed: the only way a case ID leaves a file,
+  as case IDs are otherwise never renamed nor reused. Either way the defect is listed in the file's `excluded`, with
+  the reason "reference defect: not reproduced". A fixture never states the corrected behaviour: the domain's spec
+  does, with its slice.
 - **Exported functions**, per domain. The first slice took two domains, chosen because they need no instance
   configuration and feed the first Kotlin slices (the dependency engine shared with native WALL-E, and the forecast):
   - `dependencies`: `propagationPlan`, `blockerStatus`, `isBlocked`, `blockedLabelChange`, `applyLabelChange`,
-    `mergeBlockers`, `descriptionsEquivalent`, `themeDependencyOrder`, `blockedItems`, `versionInversions`. Not
-    exported: the reading of the "Blocked by" section and of its table rows (hard-coded instance value: the section
-    heading in the reference's language and the request tool's name in the source column, which no case can avoid);
-    carriage-return line endings in `descriptionsEquivalent` (a fixture string never holds one, R3, so they are listed
-    in its `excluded`).
+    `mergeBlockers`, `descriptionsEquivalent`, `themeDependencyOrder`, `blockedItems`, `versionInversions`,
+    `blockedBySection`, `blockedBySectionBounds`, `blockedByRows`. Translated values (R2): the suffix of the versioned
+    release convention, ` - maintenance` (input `releaseSuffix`), which a request blocker's version and the
+    harmonisation of an unprefixed release write; the section heading, `Blocked by`, matched with the reference's
+    tolerance (heading level 1 to 6, any case, optional colon); the source column's names, `Request` and `Tracker`;
+    the word that marks a request lifted, `lifted` (the last three in the input `section`); the markers around a
+    request's context table, `<!-- BLOCKERS:CONTEXT <id> -->` and `<!-- BLOCKERS:CONTEXT:END -->` (input
+    `contextMarkers`, `{id}` standing for the request number). Section bounds are
+    character offsets, and the cases are ASCII. Not exported: carriage-return line endings in
+    `descriptionsEquivalent` (a fixture string never holds one, R3, so they are listed in its `excluded`).
   - `forecast`: `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday`, `holidayCalendar`,
     `teamThroughput`, `weeklyThroughputSamples`, `monteCarloForecast`, `remainingEffort`, `releaseReadiness`,
     `versionOrder`, `versionOverlaps`, `releaseRoadmap`, `burnReconstruction`, `burnupChart`, `goNoGo`,
@@ -142,24 +160,28 @@ must say which features of the inventory they prove, so that the missing ones ar
     the projections computed over the whole backlog whatever the filters (class `scenario`).
   - `work-queues`: `workQueues`, `interleave`, `normalizeInitiatives`, `initiativePlan`, `workPlan`. The priority,
     importance and theme labels that these functions read are hard-coded in the reference: the cases carry a
-    `priority` number, an `importance` (`mustHave`, `optional`) and `themes` instead, so the cases reach the queues
-    "acceptance to launch", "next to start" (an item deferred from the waiting list), "other states" and "to qualify".
-    Not exported: the queue of each workflow state and the acceptance queues named by their label value, with the
-    assignee check of the queues in progress (hard-coded instance value, listed in `workQueues`'s `excluded`), the
-    removal of the theme label prefix typed in an initiative (likewise, in `normalizeInitiatives`), and the cadence in
-    words (display text in another language, in `workPlan`).
-  - `categorisation`: `triageView`, `normalizeCriteria`, `labelScope`, `scopedLabelChange`, `unknownStateLabels`. The
-    precise-theme rule applies to the theme label family, whose prefix the reference hard-codes: the cases write the
-    invented family `theme:` and give it as `themePrefix`. Not exported: the default criteria used while no list is
-    saved, and the removal of a saved criterion on the retired prefix of an old state family (hard-coded instance
-    values, read from the settings).
+    `priority` number, an `importance` (`mustHave`, `optional`) and `themes` instead. Translated values (R2), given in
+    every case's input: the states of each queue (`stateQueues`: `delivered` integrated; `integration`,
+    `to-integrate` and `integration-check` to integrate; `review` and `monitoring` control and monitoring;
+    `in-progress` development; `ready` and the solvable state `solvable` next to start; `analysis` to specify;
+    `requirements` to draft requirements), the acceptance label values of the acceptance queues (`acceptanceValues`:
+    `validated`, `in progress`, `to assign`), and the theme label prefix removed from a theme typed in an initiative
+    (`themePrefix`, `theme:`). Not exported: the cadence in words (display text in another language, in `workPlan`).
+  - `categorisation`: `triageView`, `normalizeCriteria`, `labelScope`, `scopedLabelChange`, `unknownStateLabels`,
+    `effectiveCriteria`, `savedCriteria`. The precise-theme rule applies to the theme label family, whose prefix the
+    reference hard-codes: the cases write the invented family `theme:` and give it as `themePrefix`. Translated values
+    (R2): the default criteria used while no list is saved (`defaultCriteria`: Priority `priority::`, Theme `theme:`,
+    Importance `importance::`, Coverage `coverage:`), and the retired prefix of an old state family whose saved
+    criteria are dropped (`retiredPrefix`, `legacy::`). The saved list comes from the case (`saved`, `null` when
+    never saved), never from a settings file.
   - `ci-robot`: `missingCriteria`, `reminderRecipients`, `reminderPlan`, `reminderShare`, `reminderCoverage`,
     `suggestedThemes`, `dryRunMode`. The reference keeps these rules in the robot script it generates: the exporter
     generates it from invented settings and calls its functions without any tracker access. The "no answer" label is
     the marker plus a hard-coded suffix in the reference's language: the cases carry a `noAnswer` flag instead; the
-    coverage summary lines become counts and flags. Not exported: the themes suggested from the item's blockers (read
-    from the "Blocked by" section, hard-coded instance value), the true and false words of the reference's language
-    for the dry-run variable (both listed in their file's `excluded`), the reminder text (display text in another
+    coverage summary lines become counts and flags. The script reads the item's blockers from its "Blocked by"
+    section with the reference's parser: its heading, sources and lifted word are translated as for `dependencies`
+    (input `section`). Not exported: the true and false words of the reference's language for the dry-run variable
+    (listed in its file's `excluded`), the reminder text (display text in another
     language, class `writes` with the comment it posts), and everything that reads or writes the tracker.
   - `collaborative-priorities`: `finalPriority`, `stakeholders`, `stakeholderForm`, `requestOrder`, `excelImport`.
     The import merge runs on an in-memory store built from the case: its input is the stored requests and the sheet,
@@ -178,6 +200,84 @@ must say which features of the inventory they prove, so that the missing ones ar
     reference's language: the cases carry `## Comments` in its place. Not exported: the author falling back to the
     username, read from the tracker's answers by the client (listed in its file's `excluded`), the PDF rendering and
     the image embedding, which run inside the export of a page (class `scenario`).
+  - `guards`: `descriptionGuard`, `requestDescriptionGuard`, `steeringBlockSame`, `requestBlockSame`,
+    `steeringBlockUpsert`, `requestBlockUpsert`, `requestCellText`, `writeLock`, `finishedRequestStatus`. A refusal
+    becomes a list of problems (`erased`; `lostAttachments` with the file names; `lostLines` with at most three lines
+    cut at 60 characters and the count of the others). Translated values (R2): the markers of the steering block,
+    `<!-- STEERING:START -->` and `<!-- STEERING:END -->`, and of the request tracker's steering section,
+    `<!-- STEERING-REQUEST:START -->` and `<!-- STEERING-REQUEST:END -->` (input `steeringMarkers`); the timestamp
+    lines that change detection ignores, a line starting with `_Last synchronised:` and a table row labelled
+    `Modified in the request tracker` (input `timestampLines`); the blocked-by section as for `dependencies`. The
+    capabilities of `writeLock` are invented names given in the case, the finished statuses of
+    `finishedRequestStatus` a list given in the case. Not exported: carriage-return line endings in change detection
+    (listed in `excluded`, R3), which capabilities each tracker's writes require (set where the reference builds its
+    clients: class `writes`, with the re-read, the local backup and the absence of delete and comment writes), the
+    text of the blocks written (display text in another language), and the isolation of a refused write in a sync or
+    a robot run (class `scenario`).
+  - `providers`: `transitionDates`, `runEstimate`, `errorDescription`, `proxyEnvironment`. Almost every feature of
+    this domain reads or writes a tracker or the local store and waits for end-to-end scenarios. The run estimate is
+    computed on an in-memory store built from the case; an error description becomes its fields (`http` with status,
+    URL and body, `network` with a neutral error kind, URL, detail and whether the certificate hint is added). Not
+    exported: the removal of state samples older than 550 days (a write to the store), the precedence of a CA bundle
+    over the TLS-verification switch (set in the clients' transport), and the links put in history
+    details (display, class `none`: the reference's web module writes a settings file as soon as it is imported).
+  - `links`: `workItemIds`, `linkDrift`, `solvableStatus`, `opinionsDiverge`, `linkFilters`, `linkGroups`,
+    `linkStats` (LNK-11 has no case: the reference function computing it is named after the instance's request
+    tracker). The functions that read links run on an in-memory store built from the
+    case. The group of links without batch or without version is `null` (a label in another language in the
+    reference), and the dashboard counts give the links without version apart from the named versions, whose list
+    is sorted by name. The trigger statuses and the divergence threshold are given in the case. Everything that reads
+    a request or writes a work item (the sync, the steering block, the related marks, the solvable state, the version
+    and arbitration labels, sub-request discovery, the blocker lines written) is left for end-to-end scenarios.
+  - `weekly-report`: `reportWindow`, `reportPeriodStats`, `flaggedItems`. Item lists become item numbers; the
+    distributions give `closed` for closed items and `null` for no state, no release or no assignee (labels in
+    another language in the reference), and the indicators their key without label. The cases avoid equal counts in a
+    distribution: the order of ties is not a requirement. The flag label is given in the case. Not exported: the
+    period read from the page (whole days clamped to 1–3,650, a free range capped at today) and the filter of the
+    ongoing releases table (RPT-14, releases neither done nor empty, whose figures are those of `releaseReadiness`),
+    both in the reference's web module, which writes a settings file as soon as it is imported; RPT-14 stays without
+    a case.
+  - `exports-and-sharing`: `csvCellSafe`, `csvExport`, `filterRecall`, `shareBase`. The CSV export runs on an
+    in-memory store built from the case; its columns become neutral keys (`request`, `parentRequest`, `batch`,
+    `subject`, `status`, `version`, `followed:<field>`, `workItems`, `workItemState`, `finalPriority`,
+    `weightedMean`, `priority:<stakeholder>`, `comment:<stakeholder>`: the reference's titles are in another
+    language), its numeric cells are numbers or `null` when blank (their text form is the reference language's own),
+    and every other cell is the text written. The filters recalled under the e-mail table become a list of
+    `{kind, values}`, `null` standing for "unrated". Not exported: the PDF, e-mail table and clipboard renderings,
+    the share link composed by the page, and the network-sharing diagnostic script (scenarios), a leading carriage
+    return in a CSV cell (listed in `excluded`, R3); EXP-20 is a defect and has no case.
+  - `settings`: `capabilityMigration`, `roleCapabilities`, `rolesFileValidation`, `adminConfigured`,
+    `retiredLabels`, `renamedSettings`, `legacyEnvLines`, `legacyStakeholders`, `legacyValue`. Capability names are
+    those the reference writes in its settings and roles files, legacy names included: a file format, exported as
+    is. The stored roles are the case's. Translated values (R2): the retired blocked and solvable labels,
+    `legacy::blocked` and `legacy::solvable` (input `retiredLabels`), their default replacements
+    `workflow::blocked` and `workflow::solvable` (input `defaultLabels`), and the renamed setting `old_setting` →
+    `new_setting` (input `renamed`). Not exported: the insertion of the solvable state before the ready state, whose
+    name is written in the reference's function body (hard-coded instance value), the word for true in the
+    reference's language, and everything that reads or writes the data directory, the keyring, the session or the
+    pages (scenarios).
+  - `desktop`: `externalProcessEnvironment`, `appBrowser`, `desktopEntry`. The installed commands are the case's,
+    the system is not read; the browser found is given by its command name. Not exported: the port choice and the
+    instance lock (in the reference's launcher, which imports the web module), a forced browser path naming an
+    executable file (listed in `excluded`), and the processes, packaging, service and release workflow (scenarios,
+    or class `none` for the reference's own build and service files).
+  - `backlog`: `backlogCounters`, `inventoryOrder`, `backlogHealth`, `completenessScore`, `workflowStates`,
+    `labelList`, `themeChanges`, `backlogCsv`, `migrationFamilies`, `labelMigrationPlan`, `migratedPrefix`. Item
+    lists become item numbers; an item linked to a request is `tracked`. The CSV columns become neutral keys (`id`,
+    `title`, `state`, `labels`, `release`, `releaseDue`, `assignees`, `author`, `createdAt`, `closedAt`,
+    `updatedAt`, `weight`, `tracked`, `blockedBy`, `requestBlockers`, `url`), the tracked column a boolean and the
+    number and weight numbers; the migration actions are `rename`, `merge` and `group`. The health check runs at
+    the case's `now`. Translated value (R2): the theme prefix `theme:` (input `themePrefix`); the workflow states,
+    their prefix and the blocked state are the case's. Not exported: every write of the edit panel, the bulk bar,
+    milestones and labels (class `writes`), and the page's filters, header and migration page (scenarios); BKL-13
+    is a defect and has no case, and the BKL-17 cases pin only the score, not the legend's wording.
+  - `themes`: `themesOverview`, `orphanItems`, `themeReport`. Items carry an abstract importance (`mustHave`,
+    `optional` or `null`) and priority (a number); the reference's labels for them are set inside the exporter and
+    never appear in a case. Translated value (R2): the theme prefix `theme:`. A blocked item is kept out of the
+    overview cases: the reference counts it as without state there, against BKL-43 and SUB-15 (listed in
+    `excluded`; see § Open questions). Not exported: the copyable answer block and the report's wording
+    (text in the reference's language, class `none`), the theme label writes (class `writes`), the collapsible
+    tree (SUB-10, a defect) and the live read of empty themes (scenario).
 
 ### Errors and edge cases
 
@@ -306,6 +406,13 @@ None: files only.
   waits for the write recorder; mixed with the `computes` gaps, they hid the gaps a function case can close. Class
   `scenario` keeps them required, so the Phase 2 failure on coverage still catches them. Rejected: classing them
   `none` (they would never be proven) and a free-text note per feature (the report could not count it).
+- **Instance values are translated** (2026-12-18, owner's decision): a feature whose behaviour rests on a value the
+  reference hard-codes for its instance is still exported, with an invented neutral value put in place of the
+  constant while the exporter computes, and passed in the case's input. Accepted cost: such a fixture no longer
+  mirrors the reference to the letter (the reference never ran with these values), and a mistake in the exporter's
+  replacement would go unseen by the reference's own tests; in return the behaviour is pinned, and the rewrite gets
+  the list of values it must make configurable. Rejected: leaving these features without a case (about twenty of the
+  rules most specific to the reference) and publishing the instance values (forbidden in a public repository).
 - **Monte Carlo: percentiles within 1 week, the rules pinned exactly** (2026-12-18): the generators differ, so draws
   cannot match. The percentiles are integer weeks, and with 10,000 trials two generators agree except near a step of
   the distribution; the reference's rank `int(n × p)` also differs from nearest rank by one index out of 10,000. The
@@ -328,7 +435,8 @@ None: files only.
 
 ### Open questions
 
-None.
+- The themes overview of the reference counts a blocked item as without state, while BKL-43 and SUB-15 never do: is
+  it a defect the rewrite fixes, as the `themesOverview` fixture assumes by keeping blocked items out of its cases?
 
 ### Impacts on existing specs (applied)
 

@@ -1,0 +1,296 @@
+{
+  "cases": [
+    {
+      "description": "A valid file: capabilities deduplicated and sorted.",
+      "expected": {
+        "Admin": {
+          "capabilities": [
+            "liaisons_read",
+            "settings_admin"
+          ],
+          "enabled": true,
+          "passwordHash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+          "salt": "abcdabcdabcdabcd"
+        },
+        "Reader": {
+          "capabilities": [
+            "view"
+          ],
+          "enabled": false,
+          "passwordHash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+          "salt": "abcdabcdabcdabcd"
+        }
+      },
+      "features": [
+        "CFG-22"
+      ],
+      "id": "valid",
+      "input": {
+        "file": {
+          "Admin": {
+            "caps": [
+              "settings_admin",
+              "liaisons_read"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          },
+          "Reader": {
+            "caps": [
+              "view",
+              "view"
+            ],
+            "enabled": false,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Legacy names are accepted beside current ones.",
+      "expected": {
+        "Boss": {
+          "capabilities": [
+            "settings_admin",
+            "view"
+          ],
+          "enabled": true,
+          "passwordHash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+          "salt": "abcdabcdabcdabcd"
+        }
+      },
+      "features": [
+        "CFG-22"
+      ],
+      "id": "legacy-names",
+      "input": {
+        "file": {
+          "Boss": {
+            "caps": [
+              "settings_admin",
+              "view"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty object is refused.",
+      "expected": null,
+      "features": [
+        "CFG-22"
+      ],
+      "id": "empty-object",
+      "input": {
+        "file": {}
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A list is refused.",
+      "expected": null,
+      "features": [
+        "CFG-22"
+      ],
+      "id": "not-an-object",
+      "input": {
+        "file": [
+          {
+            "caps": [
+              "settings_admin",
+              "liaisons_read"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A role without capability refuses the whole file.",
+      "expected": null,
+      "features": [
+        "CFG-22"
+      ],
+      "id": "no-capability",
+      "input": {
+        "file": {
+          "Admin": {
+            "caps": [
+              "settings_admin",
+              "liaisons_read"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          },
+          "Other": {
+            "caps": [],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An unknown capability refuses the whole file.",
+      "expected": null,
+      "features": [
+        "CFG-22"
+      ],
+      "id": "unknown-capability",
+      "input": {
+        "file": {
+          "Admin": {
+            "caps": [
+              "settings_admin",
+              "everything"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A hash that is not hexadecimal refuses the file.",
+      "expected": null,
+      "features": [
+        "CFG-22"
+      ],
+      "id": "bad-hash",
+      "input": {
+        "file": {
+          "Admin": {
+            "caps": [
+              "settings_admin"
+            ],
+            "enabled": true,
+            "pwd_hash": "xyz",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A non-boolean enabled flag refuses the file.",
+      "expected": null,
+      "features": [
+        "CFG-22"
+      ],
+      "id": "bad-enabled",
+      "input": {
+        "file": {
+          "Admin": {
+            "caps": [
+              "settings_admin"
+            ],
+            "enabled": 1,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blank role name refuses the file.",
+      "expected": null,
+      "features": [
+        "CFG-22"
+      ],
+      "id": "blank-name",
+      "input": {
+        "file": {
+          " ": {
+            "caps": [
+              "settings_admin",
+              "liaisons_read"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without an enabled role holding admin settings, the file is refused.",
+      "expected": null,
+      "features": [
+        "CFG-22"
+      ],
+      "id": "no-enabled-admin",
+      "input": {
+        "file": {
+          "Admin": {
+            "caps": [
+              "settings_admin"
+            ],
+            "enabled": false,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          },
+          "Editor": {
+            "caps": [
+              "liaisons_write"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A missing enabled flag means enabled.",
+      "expected": {
+        "Admin": {
+          "capabilities": [
+            "settings_admin"
+          ],
+          "enabled": true,
+          "passwordHash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+          "salt": "abcdabcdabcdabcd"
+        }
+      },
+      "features": [
+        "CFG-22"
+      ],
+      "id": "enabled-default",
+      "input": {
+        "file": {
+          "Admin": {
+            "caps": [
+              "settings_admin"
+            ],
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "settings",
+  "format": 1,
+  "function": "rolesFileValidation",
+  "kind": "function",
+  "reference": "app/auth.py::_validate_roles_payload"
+}

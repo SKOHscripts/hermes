@@ -1,0 +1,52 @@
+{
+  "cases": [
+    {
+      "description": "Commas or semicolons separate the numbers.",
+      "expected": [
+        12,
+        15,
+        18
+      ],
+      "features": [
+        "LNK-14"
+      ],
+      "id": "commas-and-semicolons",
+      "input": {
+        "text": "12,15; 18"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Blanks, non-numbers, zero and negatives are ignored; duplicates removed keeping the order.",
+      "expected": [
+        15,
+        12
+      ],
+      "features": [
+        "LNK-14"
+      ],
+      "id": "cleaned",
+      "input": {
+        "text": " 15 ,, x, 0, -3, 12, 15 ;12 "
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No text, no work item.",
+      "expected": [],
+      "features": [
+        "LNK-14"
+      ],
+      "id": "empty",
+      "input": {
+        "text": ""
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "links",
+  "format": 1,
+  "function": "workItemIds",
+  "kind": "function",
+  "reference": "app/models.py::iid_list"
+}
