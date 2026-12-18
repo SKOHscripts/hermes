@@ -85,9 +85,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **R9.** The conformance replay runs in `check` on both targets: it lists the fixture files (`*.json`, at any depth)
   of `conformance/fixtures/`, whose format #25 defines; each file names its domain and its function, and a replay is
   registered for a domain and a function. The test holds the list of the domains whose rewrite has started, empty in
-  the skeleton. A file of a listed domain with no replay fails the test, naming the file, so a domain is never
-  rewritten with a fixture left unreplayed; a file of another domain is pending. The test prints "conformance: <r>
-  files replayed, <p> pending (domains not rewritten yet).".
+  the skeleton, then `guards` from its slice (`guards.md`). A file of a listed domain with no replay fails the test,
+  naming the file, so a domain is never rewritten with a fixture left unreplayed; a file of another domain is pending.
+  The test prints "conformance: <r> files replayed, <p> pending (domains not rewritten yet).".
 
 #### Release
 

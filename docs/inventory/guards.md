@@ -1,6 +1,6 @@
 # Data safety guards (GRD)
 
-Prefix: GRD. Issue: #9. Spec to write: `guards.md`.
+Prefix: GRD. Issue: #9. Spec: `guards.md`.
 
 These are the features of this domain in the reference implementation (Python, `hermes/` in the private dotfiles repository; source paths below are relative to that folder). There is one row per observable behaviour. Each ID is stable: spec requirements will cite it.
 
