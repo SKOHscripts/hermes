@@ -234,7 +234,7 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
 
 - **Reference defects are fixed, not reproduced** (owner, 2026-12-18): a fixture never demands a defect
   (`conformance.md` § Business rules). None of the nine guard fixtures lists one; the doubtful behaviours found while
-  writing this slice are open questions below, and keep the reference's behaviour until answered.
+  writing this slice were answered by the owner (§ "The owner's answers", below).
 - **Instance values are configuration; the fixtures use neutral ones** (owner, 2026-12-18: "translate"): markers,
   heading, timestamp texts, finished statuses, capabilities and read-only paths are parameters, given by the case in
   the replay and by the profile or the connector in the application. Rejected: constants in the core.
@@ -251,7 +251,7 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
   `attachments` case of the request fixture requires. The name is the text after the last `:` then the last `/`; for
   an upload path whose file name holds a `:`, the reported name is cut at it (display only, no case shows it).
 - **A team line is looked up in the whole new text** (2026-12-18), as the reference does on purpose: a line moved into
-  a table cell of a managed region is kept. See the open questions for the cost.
+  a table cell of a managed region is kept. Its cost is question 1 of the owner's answers, below.
 - **The timestamp line is matched on its prefix** (2026-12-18): the reference also requires the line to end with the
   `_` that closes its italics, a detail of the line its block builder writes; the rewrite's builder writes the whole
   line, so the prefix suffices. A hand-written line starting with the prefix without that closing is ignored here and
@@ -268,30 +268,32 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
 - **Native pitfalls**: regions match with `[\s\S]*?` rather than a dot-matches-all flag, and the replacement of R7 is
   a lambda so that `$` and `\` in a block stay literal.
 
+- **The owner's answers to the questions of this slice** (owner, 2026-12-18: every recommendation taken). The
+  questions were recorded while writing the slice, each keeping the reference's behaviour until answered:
+  1. *Short team lines are found too easily* (R3): a short line ("-", "Goal") is almost always found somewhere in the
+     new text. Answer: keep the rule, which lets a line move into a table cell, and revisit after the shadow run if a
+     loss slips through.
+  2. *Two steering blocks become two copies of the new block* (R7). Answer: keep; two blocks only come from a hand
+     copy, and replacing both keeps the guard's view consistent.
+  3. *An empty finished status makes every request finished* (R10: every status starts with the empty text), which
+     would silently stop every request write. Answer: the profile schema refuses an empty entry; applied by the
+     settings slice, which brings the key.
+  4. *`==` inside a cell's text ended the inert wrapper early* (R9), so the rest of the text was read as markup.
+     Answer: a reference defect, fixed: `textileCellText` escapes `=` (R12), before the request-tracker connector
+     slice writes cells. No fixture case depends on the defect.
+  5. *The blocked-by heading loses the reference's accent tolerance*: the reference accepts its own heading with or
+     without an accent, while the profile gives one heading compared ignoring case only, so a description using the
+     other spelling would be read as team text. Answer: the profile lists the accepted spellings of the heading;
+     applied by the dependencies slice, which owns the section.
+  6. *Three small divergences from the reference*: the timestamp line matched on its prefix without the closing `_`,
+     an upload path's reported name cut at a `:`, and lines split at CR LF, LF and CR only (the decisions above).
+     Answer: keep them.
+
 ### Open questions
 
-The reference's doubtful behaviours found while writing this slice, recorded rather than chosen. Each keeps the
-reference's behaviour until the owner answers; they are left open on purpose while the status says implemented, an
-exception to the suite's rule that the answers close.
+Left open on purpose while the status says implemented, until the slice that answers it: question 7 of the list the
+owner answered on 2026-12-18 (§ Decisions and pitfalls), whose answer the GitLab connector slice applies.
 
-1. **Short team lines are found too easily.** A line is kept when it appears anywhere in the new text, so a short line
-   ("-", "Goal") is almost always found. Recommendation: keep the rule (it lets a line move into a table cell), and
-   revisit after the shadow run if a loss slips through.
-2. **Two steering blocks become two copies of the new block** (R7). Recommendation: keep; two blocks only come from a
-   hand copy, and replacing both keeps the guard's view consistent.
-3. **An empty finished status makes every request finished** (R10: every status starts with the empty text), which
-   silently stops every request write. Recommendation: the profile schema refuses an empty entry, in the settings
-   slice.
-4. **`==` inside a cell's text ends the inert wrapper early** (R9), so the rest of the text is read as markup.
-   Recommendation: treat it as a reference defect and escape `=` in `textileCellText` (R9, in the core), with a new
-   requirement, before the request-tracker connector slice writes cells.
-5. **The blocked-by heading loses the reference's accent tolerance**: the reference accepts its own heading with or
-   without an accent, while the profile gives one heading compared ignoring case only, so a description using the
-   other spelling would be read as team text in the shadow run. Recommendation: let the profile list the accepted
-   spellings of the heading, with the dependencies slice that owns the section.
-6. **Three small divergences from the reference**, recorded in § Decisions and pitfalls: the timestamp line matched on
-   its prefix without the closing `_`, an upload path's reported name cut at a `:`, and lines split at CR LF, LF and
-   CR only. No fixture case shows any of them. Recommendation: keep them.
 7. **A read-only path is trusted on its path alone** (R11): the lock lets every request to a query endpoint pass, so it
    holds only while no connector sends a mutation there. Recommendation: the GitLab connector slice proves it with a
    test (the connector's query endpoint client builds queries only), or asks the lock per operation.
