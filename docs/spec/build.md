@@ -237,9 +237,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **Root build.** `settings.gradle.kts`: `rootProject.name = "hermes"`, the plugin and dependency repositories
   (Maven Central and the Gradle plugin portal only), the seven `include(...)` lines. `build.gradle.kts`: the plugins
-  declared once with `apply false` (Kotlin Multiplatform, Kotlin serialization), the `testLogging` of Kairos (a failed
-  test prints its message and full stack), the task `checkModuleDependencies` and its tables, and `check` depending on
-  it. `gradle.properties`: `hermes.version`, `org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8`,
+  declared once with `apply false` (Kotlin Multiplatform, Kotlin serialization) and `base`, which gives the root its
+  `check`, the `testLogging` of Kairos (a failed test prints its message and full stack), on every test task, native
+  ones included, the task `checkModuleDependencies` and its tables, and `check` depending on it. `gradle.properties`: `hermes.version`, `org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8`,
   `org.gradle.caching=true`, `kotlin.code.style=official`. Every configuration of every module gets
   `resolutionStrategy { failOnDynamicVersions(); failOnChangingVersions() }` (R4), and `gradle/verification-metadata.xml`
   turns on SHA-256 verification.
@@ -247,6 +247,10 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `*CompileOnly`, `*RuntimeOnly`, main and test), compares each project dependency with the table of § Business
   rules, and, for `core` only, each external dependency's group and name with the allowlist. It fails with one line
   per violation: `checkModuleDependencies: <module> <configuration> -> <dependency>: not allowed (docs/spec/build.md)`.
+  The same table, `moduleRules` in the root build file, gives each module's targets: a module outside the table fails
+  with `checkModuleDependencies: <module>: not in the module table (docs/spec/build.md)`, and a module whose Kotlin
+  targets differ from its row with `checkModuleDependencies: <module>: targets [...], the table says [...]
+  (docs/spec/build.md)` (R2). A configuration is a test one when its name contains `Test`.
 - **Version.** `core/build.gradle.kts` generates `HermesBuild.VERSION` into a generated `commonMain` source directory
   from `hermes.version`, as Kairos generates `KairosBuild`; `app` and `wall-e` print it.
 - **Application image.** `app/build.gradle.kts` registers two `Exec` tasks that call the toolchain JDK's own tools:
@@ -335,6 +339,9 @@ None.
   code map's import graph (it sees imports, not declared dependencies, and runs in Python outside Gradle); a
   third-party architecture-test library (one more dependency for a seven-row table).
 - **`wall-e` packages under `walle`** (2026-12-17): a hyphen is not allowed in a package name.
+- **`kotlin-test` in the tests of `core`** (2026-12-18, at implementation): the allowlist of R3 names the Kotlin
+  standard library; its test library, `kotlin-test`, is allowed in the test configurations of `core` only, since every
+  module's tests use it. Rejected: listing it as a fifth library of `core` (it would be allowed in main code too).
 - **Gradle dependency verification with SHA-256** (2026-12-17): the `tools` job already installs its Python packages
   with `--require-hashes`; the same promise holds for Kotlin. Cost: the metadata is regenerated at each version
   change. The Kotlin/Native toolchain is downloaded by the Kotlin plugin outside Gradle's dependency resolution and is

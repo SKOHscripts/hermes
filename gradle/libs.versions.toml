@@ -1,0 +1,14 @@
+# Every version of the build (docs/spec/build.md § Business rules): a module names a dependency through this catalog
+# only. The keys shared with Kairos (kmp/gradle/libs.versions.toml there) keep Kairos's names and values; Kairos leads.
+# Each library carries its licence; a library is added with its row in build.md and its transitive licences.
+[versions]
+kotlin = "2.4.20"
+serialization = "1.11.0"
+
+[libraries]
+# Apache-2.0
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
