@@ -4,10 +4,17 @@
 [versions]
 kotlin = "2.4.20"
 serialization = "1.11.0"
+ktor = "3.6.3"
+# The version Ktor depends on.
+kotlinx-io = "0.9.3"
 
 [libraries]
 # Apache-2.0
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+# Apache-2.0
+kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
+# Apache-2.0
+ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

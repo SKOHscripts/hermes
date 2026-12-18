@@ -142,7 +142,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | Library | Modules | Licence |
   |---|---|---|
   | Kotlin, kotlinx-coroutines, kotlinx-serialization | all | Apache-2.0 |
-  | Ktor 3.6.3: client core (`providers`), CIO client (`app`), Curl client (`wall-e`), CIO server and HTML builder with kotlinx.html (`app`, `conformance`), client mock and server test host (tests) | see column | Apache-2.0 |
+  | Ktor 3.6.3: client core (`providers`), CIO client (`app`), Curl client (`wall-e`), CIO server (`app`, `conformance`), HTML builder with kotlinx.html (`app`), client mock and server test host (tests) | see column | Apache-2.0 |
   | java-keyring 1.0.4 (`app`), with secret-service, dbus-java and JNA | `app` | BSD-3-Clause; secret-service MIT; JNA LGPL-2.1-or-later or Apache-2.0; dbus-java listed by the implementing pull request |
   | kotlinx-io (tests of `conformance`; already a dependency of Ktor) | `conformance` | Apache-2.0 |
   | SLF4J simple binding (`app`, Ktor needs an SLF4J binding) | `app` | MIT |
@@ -350,6 +350,9 @@ None.
   run would turn HERMES's checks red, or noisy, at every Kairos change, which SKOHscripts/wip decision 0003 refuses for
   the pins. The check belongs where both catalogs are local: with the included build (SKOHscripts/wip decision 0006,
   point 2.5, under review).
+- **No HTML builder in `conformance`** (2026-12-18, at implementation): the synthetic tracker answers JSON only, so
+  the HTML builder is a library of `app` alone. Rejected: declaring it in `conformance` as first listed (an unused
+  dependency).
 - **Ktor 3.6.3** (checked on Maven Central on 2026-12-17): the latest release; it depends on kotlinx-coroutines
   1.11.0, Kairos's version, and is compiled with Kotlin 2.3.21, which Kotlin 2.4.20 reads.
 - **The Curl engine of Ktor 3.6.3 links libcurl 8.20.0, OpenSSL and nghttp2 statically** (read in the manifest of its
