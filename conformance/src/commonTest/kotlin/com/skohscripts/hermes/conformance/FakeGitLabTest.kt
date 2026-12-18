@@ -1,5 +1,9 @@
 package com.skohscripts.hermes.conformance
 
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import kotlinx.serialization.json.Json
@@ -63,7 +67,7 @@ class FakeGitLabTest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** skeleton R18: any method other than GET answers 405 and counts as a write attempt; a GET never does. */
+    /** skeleton R18: a method that a path does not take answers 405; every method other than GET counts as a write attempt. */
     @Test
     fun countsWriteAttempts() {
         get("/api/v4/projects/group%2Fbig/issues")
@@ -71,6 +75,48 @@ class FakeGitLabTest {
         for (method in listOf("POST", "PUT", "DELETE")) {
             assertEquals(405, fake.handle(method, "/api/v4/projects/group%2Fbig/issues", emptyMap(), "test-token").status)
         }
-        assertEquals(3, fake.writeAttempts)
+        assertEquals(405, fake.handle("DELETE", "/api/v4/projects/group%2Fbig/issues/1", emptyMap(), "test-token").status)
+        assertEquals(4, fake.writeAttempts)
+        assertEquals(emptyList(), fake.writes)
+    }
+
+    /** skeleton R18: one item, its links and the milestones are read; a PUT, a link creation and removal are applied and recorded. */
+    @Test
+    fun appliesTheWritesOfTheRun() {
+        val fake = FakeGitLab("test-token")
+        val path = "/api/v4/projects/group%2Fapp"
+        fake.addProject(
+            "group/app",
+            listOf(
+                WorkItem(1, "One", WorkItemState.OPEN, "https://gitlab.example.org/group/app/-/issues/1", "Text", listOf("a", "b"), projectId = 7),
+                WorkItem(2, "Two", WorkItemState.OPEN, "https://gitlab.example.org/group/app/-/issues/2", projectId = 7),
+            ),
+            listOf(Milestone(30, "Backlog", true), Milestone(31, "Old", false)),
+        )
+        fun send(method: String, at: String, body: String? = null) = fake.handle(method, "$path$at", emptyMap(), "test-token", body)
+        val one = Json.parseToJsonElement(send("GET", "/issues/1").body).jsonObject
+        assertEquals("Text", one["description"]!!.jsonPrimitive.content)
+        assertEquals(7, one["project_id"]!!.jsonPrimitive.long)
+        val milestones = Json.parseToJsonElement(send("GET", "/milestones").body).jsonArray
+        assertEquals(listOf("active", "closed"), milestones.map { it.jsonObject["state"]!!.jsonPrimitive.content })
+        assertEquals(404, send("GET", "/issues/9").status)
+
+        assertEquals(200, send("PUT", "/issues/1", """{"description":"New","add_labels":"c","remove_labels":"a","milestone_id":30}""").status)
+        assertEquals(
+            WorkItem(1, "One", WorkItemState.OPEN, "https://gitlab.example.org/group/app/-/issues/1", "New", listOf("b", "c"), "Backlog", projectId = 7),
+            fake.workItem("group/app", 1),
+        )
+        assertEquals(201, send("POST", "/issues/1/links", """{"target_project_id":"group/app","target_issue_iid":2,"link_type":"is_blocked_by"}""").status)
+        assertEquals(listOf(Link(1001, 2, 7, LinkType.IS_BLOCKED_BY)), fake.links("group/app", 1))
+        assertEquals(listOf(Link(1001, 1, 7, LinkType.BLOCKS)), fake.links("group/app", 2))
+        val links = Json.parseToJsonElement(send("GET", "/issues/1/links").body).jsonArray.single().jsonObject
+        assertEquals("is_blocked_by", links["link_type"]!!.jsonPrimitive.content)
+        assertEquals(1001, links["issue_link_id"]!!.jsonPrimitive.long)
+        assertEquals(404, send("DELETE", "/issues/1/links/999").status)
+        assertEquals(200, send("DELETE", "/issues/1/links/1001").status)
+        assertEquals(emptyList(), fake.links("group/app", 1) + fake.links("group/app", 2))
+        assertEquals(listOf("PUT", "POST", "DELETE"), fake.writes.map { it.method })
+        assertEquals(PlannedWrite("DELETE", "$path/issues/1/links/1001", null), fake.writes.last())
+        assertEquals(4, fake.writeAttempts)
     }
 }
