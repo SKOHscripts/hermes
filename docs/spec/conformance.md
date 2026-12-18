@@ -6,7 +6,7 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report and exports-and-sharing domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing and settings domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -242,6 +242,16 @@ must say which features of the inventory they prove, so that the missing ones ar
     `{kind, values}`, `null` standing for "unrated". Not exported: the PDF, e-mail table and clipboard renderings,
     the share link composed by the page, and the network-sharing diagnostic script (scenarios), a leading carriage
     return in a CSV cell (listed in `excluded`, R3); EXP-20 is a defect and has no case.
+  - `settings`: `capabilityMigration`, `roleCapabilities`, `rolesFileValidation`, `adminConfigured`,
+    `retiredLabels`, `renamedSettings`, `legacyEnvLines`, `legacyStakeholders`, `legacyValue`. Capability names are
+    those the reference writes in its settings and roles files, legacy names included: a file format, exported as
+    is. The stored roles are the case's. Translated values (R2): the retired blocked and solvable labels,
+    `legacy::blocked` and `legacy::solvable` (input `retiredLabels`), their default replacements
+    `workflow::blocked` and `workflow::solvable` (input `defaultLabels`), and the renamed setting `old_setting` →
+    `new_setting` (input `renamed`). Not exported: the insertion of the solvable state before the ready state, whose
+    name is written in the reference's function body (hard-coded instance value), the word for true in the
+    reference's language, and everything that reads or writes the data directory, the keyring, the session or the
+    pages (scenarios).
 
 ### Errors and edge cases
 

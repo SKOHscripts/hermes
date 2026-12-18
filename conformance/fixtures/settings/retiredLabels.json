@@ -1,0 +1,144 @@
+{
+  "cases": [
+    {
+      "description": "The retired blocked label becomes the default blocked state.",
+      "expected": {
+        "blocked_label": "workflow::blocked",
+        "other": "kept"
+      },
+      "features": [
+        "CFG-31"
+      ],
+      "id": "blocked-renamed",
+      "input": {
+        "defaultLabels": {
+          "blocked": "workflow::blocked",
+          "solvable": "workflow::solvable"
+        },
+        "retiredLabels": {
+          "blocked": "legacy::blocked",
+          "solvable": "legacy::solvable"
+        },
+        "settings": {
+          "blocked_label": "legacy::blocked",
+          "other": "kept"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The retired solvable label becomes the default, inserted first when no ready state is named.",
+      "expected": {
+        "solvable_label": "workflow::solvable",
+        "workflow_stages": "workflow::solvable, workflow::analysis, workflow::done"
+      },
+      "features": [
+        "CFG-31"
+      ],
+      "id": "solvable-inserted",
+      "input": {
+        "defaultLabels": {
+          "blocked": "workflow::blocked",
+          "solvable": "workflow::solvable"
+        },
+        "retiredLabels": {
+          "blocked": "legacy::blocked",
+          "solvable": "legacy::solvable"
+        },
+        "settings": {
+          "solvable_label": "legacy::solvable",
+          "workflow_stages": "workflow::analysis, workflow::done"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A solvable state already in the list is not added again, whatever its case.",
+      "expected": {
+        "solvable_label": "workflow::solvable",
+        "workflow_stages": "workflow::Solvable,workflow::done"
+      },
+      "features": [
+        "CFG-31"
+      ],
+      "id": "solvable-present",
+      "input": {
+        "defaultLabels": {
+          "blocked": "workflow::blocked",
+          "solvable": "workflow::solvable"
+        },
+        "retiredLabels": {
+          "blocked": "legacy::blocked",
+          "solvable": "legacy::solvable"
+        },
+        "settings": {
+          "solvable_label": "legacy::solvable",
+          "workflow_stages": "workflow::Solvable,workflow::done"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without states, none is added.",
+      "expected": {
+        "solvable_label": "workflow::solvable"
+      },
+      "features": [
+        "CFG-31"
+      ],
+      "id": "no-stages",
+      "input": {
+        "defaultLabels": {
+          "blocked": "workflow::blocked",
+          "solvable": "workflow::solvable"
+        },
+        "retiredLabels": {
+          "blocked": "legacy::blocked",
+          "solvable": "legacy::solvable"
+        },
+        "settings": {
+          "solvable_label": "legacy::solvable"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Current names are left alone.",
+      "expected": {
+        "blocked_label": "custom::blocked"
+      },
+      "features": [
+        "CFG-31"
+      ],
+      "id": "current-names",
+      "input": {
+        "defaultLabels": {
+          "blocked": "workflow::blocked",
+          "solvable": "workflow::solvable"
+        },
+        "retiredLabels": {
+          "blocked": "legacy::blocked",
+          "solvable": "legacy::solvable"
+        },
+        "settings": {
+          "blocked_label": "custom::blocked"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "settings",
+  "excluded": [
+    {
+      "behaviour": "The solvable state is inserted before the ready state.",
+      "features": [
+        "CFG-31"
+      ],
+      "reason": "hard-coded instance value: the ready state's name is written in the function body."
+    }
+  ],
+  "format": 1,
+  "function": "retiredLabels",
+  "kind": "function",
+  "reference": "app/settings_store.py::_migrate_dette_labels"
+}

@@ -1,0 +1,52 @@
+{
+  "cases": [
+    {
+      "description": "A renamed setting keeps its value under the new name.",
+      "expected": {
+        "new_setting": "a",
+        "x": 1
+      },
+      "features": [
+        "CFG-05",
+        "CFG-31"
+      ],
+      "id": "renamed",
+      "input": {
+        "renamed": {
+          "old_setting": "new_setting"
+        },
+        "settings": {
+          "old_setting": "a",
+          "x": 1
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The new name, when present, wins; the old one is dropped.",
+      "expected": {
+        "new_setting": "b"
+      },
+      "features": [
+        "CFG-05",
+        "CFG-31"
+      ],
+      "id": "new-wins",
+      "input": {
+        "renamed": {
+          "old_setting": "new_setting"
+        },
+        "settings": {
+          "new_setting": "b",
+          "old_setting": "a"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "settings",
+  "format": 1,
+  "function": "renamedSettings",
+  "kind": "function",
+  "reference": "app/settings_store.py::_migrate_renamed_fields"
+}

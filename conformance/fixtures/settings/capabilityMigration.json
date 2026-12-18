@@ -1,0 +1,102 @@
+{
+  "cases": [
+    {
+      "description": "A write implies the read of its panel; admin settings imply own settings.",
+      "expected": [
+        "gitlab_read",
+        "gitlab_repo_manage",
+        "liaisons_read",
+        "liaisons_write",
+        "settings_admin",
+        "settings_self"
+      ],
+      "features": [
+        "CFG-14"
+      ],
+      "id": "implied-reads",
+      "input": {
+        "capabilities": [
+          "liaisons_write",
+          "gitlab_repo_manage",
+          "settings_admin"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The legacy single view becomes every read plus own settings.",
+      "expected": [
+        "gitlab_read",
+        "history_read",
+        "liaisons_read",
+        "release_notes_read",
+        "settings_self"
+      ],
+      "features": [
+        "CFG-14"
+      ],
+      "id": "legacy-view",
+      "input": {
+        "capabilities": [
+          "view"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Legacy write names translate, with their implied reads.",
+      "expected": [
+        "gitlab_issue_write",
+        "gitlab_read",
+        "liaisons_read",
+        "liaisons_write"
+      ],
+      "features": [
+        "CFG-14"
+      ],
+      "id": "legacy-edits",
+      "input": {
+        "capabilities": [
+          "liaison_edit",
+          "gitlab_issue_edit"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An unknown capability is ignored, never a permissive fallback.",
+      "expected": [
+        "history_read"
+      ],
+      "features": [
+        "CFG-14"
+      ],
+      "id": "unknown-ignored",
+      "input": {
+        "capabilities": [
+          "history_read",
+          "everything",
+          "admin"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No capability, nothing granted.",
+      "expected": [],
+      "features": [
+        "CFG-14"
+      ],
+      "id": "empty",
+      "input": {
+        "capabilities": []
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "settings",
+  "format": 1,
+  "function": "capabilityMigration",
+  "kind": "function",
+  "reference": "app/auth.py::migrate_caps"
+}

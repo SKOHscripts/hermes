@@ -1,0 +1,102 @@
+{
+  "cases": [
+    {
+      "description": "A stored role gets its capabilities, migrated.",
+      "expected": [
+        "liaisons_read",
+        "liaisons_write"
+      ],
+      "features": [
+        "CFG-14"
+      ],
+      "id": "known",
+      "input": {
+        "role": "Editor",
+        "roles": {
+          "Editor": {
+            "caps": [
+              "liaison_edit"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          },
+          "Reader": {
+            "caps": [
+              "history_read"
+            ],
+            "enabled": false,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An unknown role gets nothing.",
+      "expected": [],
+      "features": [
+        "CFG-14"
+      ],
+      "id": "unknown",
+      "input": {
+        "role": "Ghost",
+        "roles": {
+          "Editor": {
+            "caps": [
+              "liaison_edit"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          },
+          "Reader": {
+            "caps": [
+              "history_read"
+            ],
+            "enabled": false,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No role gets nothing.",
+      "expected": [],
+      "features": [
+        "CFG-14"
+      ],
+      "id": "none",
+      "input": {
+        "role": null,
+        "roles": {
+          "Editor": {
+            "caps": [
+              "liaison_edit"
+            ],
+            "enabled": true,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          },
+          "Reader": {
+            "caps": [
+              "history_read"
+            ],
+            "enabled": false,
+            "pwd_hash": "00ff00ff00ff00ff00ff00ff00ff00ff",
+            "salt": "abcdabcdabcdabcd"
+          }
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "settings",
+  "format": 1,
+  "function": "roleCapabilities",
+  "kind": "function",
+  "reference": "app/auth.py::caps_for"
+}
