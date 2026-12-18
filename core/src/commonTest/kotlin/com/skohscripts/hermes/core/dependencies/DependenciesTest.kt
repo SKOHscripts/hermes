@@ -179,4 +179,120 @@ class DependenciesTest {
             derivedStateChanges(items, nearFinal, "flow::stuck", "flow::free", states),
         )
     }
+
+    private val suffix = " (ops)"
+
+    private fun plan(vararg items: DependencyItem, versions: Map<Long, String> = emptyMap()) = propagationPlan(items.toList(), versions, 3, suffix)
+
+    private fun raised(item: Long, level: Int, vararg blocked: Long) =
+        PlannedChange(item, level, Cause(CauseKind.ONE_LEVEL_ABOVE_BLOCKED, blocked.toList()), null, null)
+
+    /**
+     * dependencies R9: closed and unread blockers propagate nothing; an item on a cycle or downstream of one is reported,
+     * keeps its values, and a blocker outside the cycle is still raised.
+     */
+    @Test
+    fun leavesCyclesAndClosedItemsOut() {
+        assertEquals(
+            PropagationPlan(emptyList(), emptyList(), emptyList()),
+            plan(
+                DependencyItem(1, true, blockedBy = listOf(2, 9), priority = 3),
+                DependencyItem(2, false, priority = 3, release = "v2.0.0"),
+                DependencyItem(3, false, blockedBy = listOf(4), priority = 3),
+                DependencyItem(4, true, priority = 3),
+            ),
+        )
+        assertEquals(
+            PropagationPlan(emptyList(), listOf(1, 2, 3), emptyList()),
+            plan(
+                DependencyItem(1, true, blockedBy = listOf(2), priority = 3),
+                DependencyItem(2, true, blockedBy = listOf(1), priority = 3, release = "v1.1.0"),
+                DependencyItem(3, true, blockedBy = listOf(1), priority = 3),
+            ),
+        )
+        assertEquals(
+            PropagationPlan(listOf(raised(4, 2, 1)), listOf(1, 2), emptyList()),
+            plan(
+                DependencyItem(1, true, blockedBy = listOf(2, 4), priority = 3),
+                DependencyItem(2, true, blockedBy = listOf(1), priority = 3),
+                DependencyItem(4, true, priority = 3),
+            ),
+        )
+        assertEquals(listOf(5L), plan(DependencyItem(5, true, blockedBy = listOf(5))).cycles)
+    }
+
+    /**
+     * dependencies R10: a blocker goes one level above what it blocks, never lower; a chain packs to the top; a tie at
+     * the top is reported; an item in a dependency without priority starts at the lowest level.
+     */
+    @Test
+    fun raisesBlockersOneLevelAbove() {
+        assertEquals(
+            listOf(raised(2, 2, 1), raised(3, 1, 2)),
+            plan(DependencyItem(1, true, blockedBy = listOf(2), priority = 3), DependencyItem(2, true, blockedBy = listOf(3), priority = 3), DependencyItem(3, true, priority = 3)).changes,
+        )
+        assertEquals(emptyList(), plan(DependencyItem(1, true, blockedBy = listOf(2), priority = 3), DependencyItem(2, true, priority = 1)).changes)
+        assertEquals(
+            PropagationPlan(listOf(raised(2, 1, 1)), emptyList(), listOf(Tie(1, 2))),
+            plan(DependencyItem(1, true, blockedBy = listOf(2), priority = 1), DependencyItem(2, true, priority = 2)),
+        )
+        assertEquals(
+            listOf(PlannedChange(1, 3, Cause(CauseKind.DEFAULT_PRIORITY), null, null), raised(2, 2, 1)),
+            plan(DependencyItem(1, true, blockedBy = listOf(2)), DependencyItem(2, true), DependencyItem(3, true)).changes,
+        )
+        // Two items blocked by one: the cause names both, sorted.
+        assertEquals(
+            listOf(raised(3, 1, 1, 2)),
+            plan(DependencyItem(2, true, blockedBy = listOf(3), priority = 2), DependencyItem(1, true, blockedBy = listOf(3), priority = 2), DependencyItem(3, true, priority = 3)).changes,
+        )
+    }
+
+    /**
+     * dependencies R11: a blocked item takes a higher release of its blocker, through chains; a request's version becomes a
+     * release of the convention; an unprefixed release of the convention gets its prefix; nothing is lowered.
+     */
+    @Test
+    fun propagatesReleases() {
+        val changes = plan(
+            DependencyItem(1, true, blockedBy = listOf(2, 3), priority = 2, release = "v1.2.0"),
+            DependencyItem(2, true, priority = 1, release = "v1.2.0"),
+            DependencyItem(3, true, priority = 1, release = "v1.10.0"),
+            DependencyItem(4, true, blockedBy = listOf(1), priority = 3, release = "v9.0.0"),
+        ).changes
+        assertEquals(listOf(PlannedChange(1, null, null, "v1.10.0", Cause(CauseKind.BLOCKER_RELEASE, listOf(3)))), changes)
+        val requested = plan(
+            DependencyItem(1, true, requestBlockers = listOf(101, 102), release = "v1.2.0$suffix"),
+            DependencyItem(2, true, blockedBy = listOf(1), requestBlockers = listOf(103), priority = 3),
+            DependencyItem(3, true, requestBlockers = listOf(104), release = "v4.0.0$suffix"),
+            DependencyItem(4, false, requestBlockers = listOf(101)),
+            DependencyItem(5, true, requestBlockers = listOf(105), release = "1.2.0$suffix"),
+            DependencyItem(6, true, release = "1.2.0"),
+            DependencyItem(7, true, release = "Sprint 2"),
+            versions = mapOf(101L to " 1.3.0 ", 102L to "V1.10.0", 103L to "1.4", 104L to "2.0", 105L to ""),
+        ).changes
+        assertEquals(
+            listOf(
+                PlannedChange(1, 2, Cause(CauseKind.ONE_LEVEL_ABOVE_BLOCKED, listOf(2)), "V1.10.0$suffix", Cause(CauseKind.REQUEST_BLOCKER_VERSION)),
+                PlannedChange(2, null, null, "V1.10.0$suffix", Cause(CauseKind.BLOCKER_RELEASE, listOf(1))),
+                PlannedChange(5, null, null, "v1.2.0$suffix", Cause(CauseKind.VERSION_PREFIX_ADDED)),
+            ),
+            requested,
+        )
+    }
+
+    /** dependencies R12: a planned change becomes one write: priority labels swapped, the milestone by ID or left out. */
+    @Test
+    fun turnsAPlannedChangeIntoOneWrite() {
+        val scale = listOf("rank::1", "rank::2", "rank::3")
+        assertEquals(2, priorityLevel(listOf("kind::bug", "Rank::2", "rank::1"), scale))
+        assertNull(priorityLevel(listOf("rank::4"), scale))
+        val ids = mapOf("v1.2.0" to 7L)
+        assertEquals(
+            WorkItemChange(addLabels = listOf("rank::1"), removeLabels = listOf("rank::2"), milestoneId = 7),
+            PlannedChange(1, 1, null, "v1.2.0", null).toWorkItemChange(2, scale, ids),
+        )
+        assertEquals(WorkItemChange(addLabels = listOf("rank::3")), PlannedChange(1, 3, null, "v9.0.0", null).toWorkItemChange(null, scale, ids))
+        assertNull(PlannedChange(1, null, null, "v9.0.0", null).toWorkItemChange(2, scale, ids))
+        assertEquals(WorkItemChange(milestoneId = 7), PlannedChange(1, null, null, "v1.2.0", null).toWorkItemChange(2, scale, ids))
+    }
 }
