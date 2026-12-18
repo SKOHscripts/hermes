@@ -1,0 +1,81 @@
+{
+  "cases": [
+    {
+      "description": "The first installed command of the fixed order wins.",
+      "expected": "google-chrome",
+      "features": [
+        "DSK-13"
+      ],
+      "id": "first-in-order",
+      "input": {
+        "forced": null,
+        "installed": [
+          "vivaldi",
+          "chromium",
+          "google-chrome"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No known browser installed: none, the default browser is used.",
+      "expected": null,
+      "features": [
+        "DSK-13"
+      ],
+      "id": "none",
+      "input": {
+        "forced": null,
+        "installed": [
+          "firefox"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A forced command name is resolved and wins over detection.",
+      "expected": "my-browser",
+      "features": [
+        "DSK-12"
+      ],
+      "id": "forced-command",
+      "input": {
+        "forced": "my-browser",
+        "installed": [
+          "chromium",
+          "my-browser"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A forced value that cannot be resolved gives none, without detection.",
+      "expected": null,
+      "features": [
+        "DSK-12"
+      ],
+      "id": "forced-unusable",
+      "input": {
+        "forced": "missing-browser",
+        "installed": [
+          "chromium"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "desktop",
+  "excluded": [
+    {
+      "behaviour": "A forced path naming an executable file is used as is.",
+      "features": [
+        "DSK-12"
+      ],
+      "reason": "reads the file system: left for an end-to-end scenario."
+    }
+  ],
+  "format": 1,
+  "function": "appBrowser",
+  "kind": "function",
+  "reference": "app/desktop_browser.py::find_app_capable_browser"
+}

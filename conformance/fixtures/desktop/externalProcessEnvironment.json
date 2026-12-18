@@ -1,0 +1,62 @@
+{
+  "cases": [
+    {
+      "description": "A library path saved by the packager is restored.",
+      "expected": {
+        "LD_LIBRARY_PATH": "/usr/lib/custom",
+        "OTHER_VAR": "kept"
+      },
+      "features": [
+        "DSK-04"
+      ],
+      "id": "restored",
+      "input": {
+        "environment": {
+          "LD_LIBRARY_PATH": "/tmp/bundle",
+          "LD_LIBRARY_PATH_ORIG": "/usr/lib/custom",
+          "OTHER_VAR": "kept"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A library path without saved value is removed.",
+      "expected": {
+        "OTHER_VAR": "kept"
+      },
+      "features": [
+        "DSK-04"
+      ],
+      "id": "dropped",
+      "input": {
+        "environment": {
+          "LD_LIBRARY_PATH": "/tmp/bundle",
+          "OTHER_VAR": "kept"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty saved value is restored as empty.",
+      "expected": {
+        "DYLD_LIBRARY_PATH": ""
+      },
+      "features": [
+        "DSK-04"
+      ],
+      "id": "empty-saved",
+      "input": {
+        "environment": {
+          "DYLD_LIBRARY_PATH": "/tmp/bundle",
+          "DYLD_LIBRARY_PATH_ORIG": ""
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "desktop",
+  "format": 1,
+  "function": "externalProcessEnvironment",
+  "kind": "function",
+  "reference": "app/subprocess_env.py::external_process_env"
+}

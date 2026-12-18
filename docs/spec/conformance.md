@@ -6,7 +6,7 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing and settings domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing, settings and desktop domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -252,6 +252,11 @@ must say which features of the inventory they prove, so that the missing ones ar
     name is written in the reference's function body (hard-coded instance value), the word for true in the
     reference's language, and everything that reads or writes the data directory, the keyring, the session or the
     pages (scenarios).
+  - `desktop`: `externalProcessEnvironment`, `appBrowser`, `desktopEntry`. The installed commands are the case's,
+    the system is not read; the browser found is given by its command name. Not exported: the port choice and the
+    instance lock (in the reference's launcher, which imports the web module), a forced browser path naming an
+    executable file (listed in `excluded`), and the processes, packaging, service and release workflow (scenarios,
+    or class `none` for the reference's own build and service files).
 
 ### Errors and edge cases
 
