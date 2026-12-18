@@ -481,6 +481,8 @@ None.
 
 ### Impacts on existing specs
 
+Applied on 2026-12-18 (#27), with the implementation.
+
 - **`docs/inventory/providers.md`**: PRV-13's genericity note points to this spec's decision on the mock connector.
 - **`docs/plan/README.md`**: Phase 4 gets the status "in progress" when the implementation starts, and "done" when
   #27 closes with the five acceptance steps.

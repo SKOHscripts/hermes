@@ -151,9 +151,12 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 | jsoup 1.24.1 (tests of `reports` only: reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
 
 - **Licences.** A dependency's licence must let HERMES be distributed under AGPL-3.0-or-later: Apache-2.0, MIT,
-  BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, or a licence the owner adds to this list. EPL-1.0, CDDL
-  and proprietary licences are refused. A pull request that adds a library adds its row above and its catalog
-  comment, and lists its new transitive dependencies (`./gradlew :<module>:dependencies`) with their licences.
+  BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, the curl licence (an MIT variant, for the libcurl that the
+  Curl engine links into WALL-E), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
+  are refused. The rule applies to what HERMES distributes: the libraries in the application image and those linked
+  into WALL-E; a test-only dependency is listed with its licence but not refused (§ Decisions). A pull request that
+  adds a library adds its row above and its catalog comment, and lists its new transitive dependencies
+  (`./gradlew :<module>:dependencies`) with their licences.
 - **Version numbers.** `X.Y.Z`, final releases only (the versions script of wip reads only `vX.Y.Z` tags). HERMES stays on `0.y.z`
   until it replaces the reference implementation: the walking skeleton is `0.1.0`, each slice of Phase 5 raises the
   minor, and `1.0.0` is the cutover release (Phase 6). `main` carries the next version to release: after a release,
@@ -256,9 +259,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **Version.** `core/build.gradle.kts` generates `HermesBuild.VERSION` into a generated `commonMain` source directory
   from `hermes.version`, as Kairos generates `KairosBuild`; `app` and `wall-e` print it.
 - **Application image.** `app/build.gradle.kts` registers two `Exec` tasks that call the toolchain JDK's own tools:
-  `jlinkRuntime` (`jlink --add-modules <list> --strip-debug --no-header-files --no-man-pages --compress zip-6`) and `packageAppImage`
-  (`jpackage --type app-image --name hermes --app-version <hermes.version> --input <jar directory> --main-jar
-  <app jar> --main-class com.skohscripts.hermes.app.MainKt --runtime-image <jlinkRuntime output> --dest
+  `jlinkRuntime` (`jlink --add-modules <list> --strip-debug --no-header-files --no-man-pages --compress zip-6`) and
+  `packageAppImage` (`jpackage --type app-image --name hermes --app-version <hermes.version> --input <jar directory>
+  --main-jar <app jar> --main-class com.skohscripts.hermes.app.MainKt --runtime-image <jlinkRuntime output> --dest
   app/build/jpackage`). The jar directory, `app/build/jpackage-input`, written by the `Sync` task `collectJars`, holds
   the `jvmJar` of `app` and its `jvmRuntimeClasspath`. The module list is what `jdeps --multi-release 21
   --ignore-missing-deps --print-module-deps` reports for those jars, plus `jdk.crypto.ec`, written in the build file
@@ -406,6 +409,11 @@ None.
   turn the build red until Phase 5 ends: the test fails only for the domains it lists as started. Rejected: a
   workflow notice (it does not run on linuxX64, where decision 0003 wants the fixtures replayed too, and nothing
   replaces it by itself); failing on any unreplayed file (blocks #25).
+- **The licence rule covers what is distributed** (2026-12-18, at implementation, to be confirmed by the owner):
+  `kotlin-test` on the JVM brings JUnit 4.13.2 (EPL-1.0) and Hamcrest 1.3 into the tests, never into a release file,
+  and the rule as first written refused EPL-1.0 without saying whether tests count. The curl licence is listed for the
+  same reason: the static libcurl of the Curl engine, chosen above, ships in WALL-E. Rejected: `kotlin-test-testng`
+  (Apache-2.0, but it changes the JVM test runner of every module); JUnit 5 (EPL-2.0, not on the list either).
 - **No automatic licence check** (2026-12-17): about fifteen artefacts, each added by a reviewed pull request with its
   licence. Rejected: a licence-report plugin, one more build plugin whose Gradle 9 support must be followed. To reopen
   when the dependencies stop being reviewable by hand.
@@ -424,6 +432,8 @@ None.
 
 ### Impacts on existing specs
 
+Applied on 2026-12-18 (#27), with the implementation.
+
 - **`continuous-integration.md`**:
   - R2 becomes: "On every pull request and every push to `main`, the same workflow runs the application's checks,
     `build.md` R8 and R9." Its success criterion becomes the green `jvm` and `native` jobs. The 2026-12-04 decision
@@ -431,10 +441,10 @@ None.
   - R8 gains: "At a release, the gate of `build.md` R11 runs `python3 wip/tools/versions.py release --tool hermes`."
   - "Out of scope": the release workflow line is replaced by a pointer to `build.md`.
   - "Files covered" and "Design" add `.github/workflows/release.yml` and the two jobs.
-- **`code-map.md`**: `code-map.json` gains `"strip": "com.skohscripts.hermes"`, so that the index and the page name
-  modules `core.…`, `app.…` rather than by their full package; the business rule that says `code-map.json` gives
-  only the repository's URL changes with it. The `build.gradle.kts` files are cited by this spec, so they are not
-  reported as "no spec".
+- **`code-map.md`**: `code-map.json` gains `"strip": "com.skohscripts.hermes."` (with its dot), so that the index and
+  the page name modules `core.…`, `app.…` rather than by their full package; the business rule that says
+  `code-map.json` gives only the repository's URL changes with it. The `build.gradle.kts` files are cited by this
+  spec, so they are not reported as "no spec".
 - **`docs-site.md`**: none; the Gradle modules appear on the code map page as they are added.
 - **`CLAUDE.md`**: "Checks before pushing" keeps `./gradlew check`, and "Versions of the suite" points to `build.md`
   R11 instead of "the future release workflow (#27)".
