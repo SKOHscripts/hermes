@@ -8,7 +8,7 @@ what is HERMES's own: its publication, its configuration, its checks. Files cove
 `docs/about/`. Tests: those of the generator, in wip._
 
 Status: implemented on 2026-12-04; the generator moved to SKOHscripts/wip on 2026-12-17 (#35, SKOHscripts/wip#18),
-where it also serves Kairos and wip. Ticket: #31.
+where it also serves Kairos and wip; suite bar on 2026-12-18 (#36). Ticket: #31.
 
 ## 1. Business need
 
@@ -68,7 +68,9 @@ and are withdrawn in favour of the same numbers in the wip spec, except R14.
 
 - **R18.** HERMES configures the generator in `docs-site.json` at its root (wip docs-site R18), and its repository URL
   is the `repo` of `code-map.json`. The site, the pages workflow, the checks and a local preview run from the
-  repository root with no option other than `--out`, `--check` and `--stamp`.
+  repository root with no option other than `--out`, `--check` and `--stamp`. It sets `site` to `hermes`: every page
+  shows the suite bar, whose search across the sites replaces the pages' own field (requirement 19 of the wip spec,
+  #36).
 
 ### Business rules and data
 
@@ -110,13 +112,14 @@ and are withdrawn in favour of the same numbers in the wip spec, except R14.
   engine moved to `suite/suite.js`, its script tag, and the footer links to the generator); the pages and the search
   index are identical.
 - R18: the workflows run the generator with this configuration (the checks job fails on an invalid `docs-site.json`).
+  With wip 1.2.0, the 45 built pages carry the suite bar with HERMES as the current site, and the search index is
+  unchanged (checked on the built site on 2026-12-18).
 
 ### Out of scope / deferred
 
 - Everything the generator does not do, as listed in the wip spec (syntax highlighting, versioned documentation,
   translations, API documentation).
 - Making coverage gaps fail the build (feature without requirement, requirement without test): #26.
-- The suite bar on the HERMES site: #36.
 
 ## 2. Technical solution
 
@@ -163,6 +166,9 @@ python3 wip/tools/make_site.py --out _site && python3 -m http.server -d _site   
   two remaining requirements.
 - **The HERMES design and decisions about the look of the site** (fonts, text sizes, anchors, the matrix listing every
   requirement) moved with the generator, in the wip spec; this site's look is the generator's until the suite theme.
+- **The suite bar comes with the pin, by one key** (2026-12-18, #36): wip 1.2.0 replaces the pages' search field by
+  the bar's, so the pin moves and `site` is set in the same pull request; a pin moved alone would leave the pages
+  without search.
 - **Pitfall: the "Source of this page" links of the traceability and code map pages** lead to `wip/tools/`, which
   GitHub does not browse from a tool's site (wip spec, § Decisions and pitfalls).
 

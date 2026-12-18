@@ -1,5 +1,6 @@
 {
   "name": "HERMES",
+  "site": "hermes",
   "logo": "assets/logo.svg",
   "sections": ["About", "Plan", "Inventory", "Specifications", "Decisions", "Traceability", "Code map",
                "Contributor guide"],
