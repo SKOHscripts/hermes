@@ -1,10 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "HERMES profile",
-  "description": "The tracker a HERMES profile reads (docs/spec/skeleton.md). Never a token: it lives in the keyring or the environment.",
+  "description": "The tracker a HERMES profile reads and the settings of its dependency run (docs/spec/skeleton.md, docs/spec/dependencies.md). Never a token: it lives in the keyring or the environment.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "deliveryTracker"],
+  "required": [
+    "name",
+    "deliveryTracker"
+  ],
   "properties": {
     "$schema": {
       "type": "string"
@@ -18,11 +21,17 @@
     "deliveryTracker": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["provider", "apiUrl", "project"],
+      "required": [
+        "provider",
+        "apiUrl",
+        "project"
+      ],
       "properties": {
         "provider": {
           "type": "string",
-          "enum": ["gitlab"]
+          "enum": [
+            "gitlab"
+          ]
         },
         "apiUrl": {
           "type": "string",
@@ -32,6 +41,236 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 255
+        }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "headings",
+        "columns",
+        "workItemSource",
+        "requestSource",
+        "liftedWords",
+        "blockingWord",
+        "openWord",
+        "developmentFinishedWord",
+        "closedWord",
+        "help",
+        "tableMarkers",
+        "syncMarker",
+        "contextMarkers",
+        "steeringMarkers",
+        "requestLink",
+        "nearFinalStates",
+        "workflowStates",
+        "priorityScale",
+        "releaseSuffix"
+      ],
+      "properties": {
+        "headings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 5,
+          "maxItems": 5
+        },
+        "workItemSource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestSource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "liftedWords": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "blockingWord": {
+          "type": "string",
+          "minLength": 1
+        },
+        "openWord": {
+          "type": "string",
+          "minLength": 1
+        },
+        "developmentFinishedWord": {
+          "type": "string",
+          "minLength": 1
+        },
+        "closedWord": {
+          "type": "string",
+          "minLength": 1
+        },
+        "help": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tableMarkers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "minLength": 1
+            },
+            "end": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "syncMarker": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[\\s\\S]*\\{ids\\}[\\s\\S]*$"
+        },
+        "contextMarkers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[\\s\\S]*\\{id\\}[\\s\\S]*$"
+            },
+            "end": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "steeringMarkers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "minLength": 1
+            },
+            "end": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "requestLink": {
+          "type": "string",
+          "minLength": 1,
+          "format": "regex"
+        },
+        "workItemAddress": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[\\s\\S]*\\{id\\}[\\s\\S]*$"
+        },
+        "requestAddress": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[\\s\\S]*\\{id\\}[\\s\\S]*$"
+        },
+        "nearFinalStates": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "workflowStates": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "blockedLabel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fallbackState": {
+          "type": "string",
+          "minLength": 1
+        },
+        "priorityScale": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "releaseSuffix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "themes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "prefix",
+            "separator"
+          ],
+          "properties": {
+            "prefix": {
+              "type": "string",
+              "minLength": 1
+            },
+            "separator": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "mustHave": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "milestone"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "milestone": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "nativeLinks": {
+          "type": "boolean"
         }
       }
     }

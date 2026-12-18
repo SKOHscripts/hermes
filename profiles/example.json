@@ -5,5 +5,33 @@
     "provider": "gitlab",
     "apiUrl": "https://gitlab.example.org/api/v4",
     "project": "example-group/example-project"
+  },
+  "dependencies": {
+    "headings": ["Blocked by"],
+    "columns": ["Blocker", "Source", "Version", "Status", "Blocking"],
+    "workItemSource": "Tracker",
+    "requestSource": "Request",
+    "liftedWords": ["lifted"],
+    "blockingWord": "**blocking**",
+    "openWord": "open",
+    "developmentFinishedWord": "development finished",
+    "closedWord": "closed",
+    "help": "_Add a work item number or a request link here._",
+    "tableMarkers": {"start": "<!-- BLOCKERS:START -->", "end": "<!-- BLOCKERS:END -->"},
+    "syncMarker": "<!-- BLOCKERS:SYNC {ids} -->",
+    "contextMarkers": {"start": "<!-- BLOCKERS:CONTEXT {id} -->", "end": "<!-- BLOCKERS:CONTEXT:END -->"},
+    "steeringMarkers": {"start": "<!-- STEERING:START -->", "end": "<!-- STEERING:END -->"},
+    "requestLink": "/issues/(\\d+)",
+    "workItemAddress": "https://gitlab.example.org/example-group/example-project/-/issues/{id}",
+    "requestAddress": "https://requests.example.org/issues/{id}",
+    "nearFinalStates": ["state::review"],
+    "workflowStates": ["state::ready", "state::doing", "state::review", "state::blocked"],
+    "blockedLabel": "state::blocked",
+    "fallbackState": "state::ready",
+    "priorityScale": ["priority::1", "priority::2", "priority::3", "priority::4"],
+    "releaseSuffix": " - maintenance",
+    "themes": {"prefix": "theme:", "separator": ":"},
+    "mustHave": {"label": "scope::must-have", "milestone": "Backlog"},
+    "nativeLinks": true
   }
 }

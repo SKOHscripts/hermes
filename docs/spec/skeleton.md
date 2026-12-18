@@ -144,6 +144,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `deliveryTracker.provider` | string | yes | `gitlab` |
   | `deliveryTracker.apiUrl` | string | yes | an absolute `http` or `https` address with a host, without query or fragment, such as `https://gitlab.example.org/api/v4`; a trailing `/` is removed |
   | `deliveryTracker.project` | string | yes | 1 to 255 characters: a numeric project ID or a path such as `group/project` |
+  | `dependencies` | object | no | the settings of the dependency run, whose keys and rules are in `dependencies.md` § Interfaces (R25) |
 
 - **Example profile**: `name` "example", `apiUrl` "https://gitlab.example.org/api/v4", `project`
   "example-group/example-project".
