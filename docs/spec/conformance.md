@@ -168,9 +168,10 @@ must say which features of the inventory they prove, so that the missing ones ar
     `suggestedThemes`, `dryRunMode`. The reference keeps these rules in the robot script it generates: the exporter
     generates it from invented settings and calls its functions without any tracker access. The "no answer" label is
     the marker plus a hard-coded suffix in the reference's language: the cases carry a `noAnswer` flag instead; the
-    coverage summary lines become counts and flags. Not exported: the themes suggested from the item's blockers (read
-    from the "Blocked by" section, hard-coded instance value), the true and false words of the reference's language
-    for the dry-run variable (both listed in their file's `excluded`), the reminder text (display text in another
+    coverage summary lines become counts and flags. The script reads the item's blockers from its "Blocked by"
+    section with the reference's parser: its heading, sources and lifted word are translated as for `dependencies`
+    (input `section`). Not exported: the true and false words of the reference's language for the dry-run variable
+    (listed in its file's `excluded`), the reminder text (display text in another
     language, class `writes` with the comment it posts), and everything that reads or writes the tracker.
   - `collaborative-priorities`: `finalPriority`, `stakeholders`, `stakeholderForm`, `requestOrder`, `excelImport`.
     The import merge runs on an in-memory store built from the case: its input is the stored requests and the sheet,
