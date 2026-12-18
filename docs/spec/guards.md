@@ -172,8 +172,9 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   - Skipping the steering-section write of a finished request (the rest of GRD-11, which R10 decides): the
     request-tracker connector slice.
   - The refusal message of the write lock, which says that the role is at fault and not the token (the message part
-    of GRD-17), and the per-tracker capabilities a write requires: `providers.md` R14, the client hook that calls
-    R11. Setting and releasing the current role per HTTP request (the scoping part of GRD-18): the
+    of GRD-17), and the per-tracker capabilities a write requires: `providers.md` R14 for the delivery tracker, with
+    the client hook that calls R11; the request tracker's (`repository.manage` alone), the slice "Redmine connector,
+    links and sync". Setting and releasing the current role per HTTP request (the scoping part of GRD-18): the
     settings, roles and sharing slice.
 - **What a refused or failed write does to a run**: GRD-22 (a failed request-section write does not fail the sync) and
   GRD-23 (a refused write is isolated to its item, in the sync and in the dependency engine): the request-tracker
