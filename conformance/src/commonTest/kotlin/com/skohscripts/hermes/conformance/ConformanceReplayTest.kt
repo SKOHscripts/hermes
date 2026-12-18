@@ -4,11 +4,23 @@ import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readString
+import com.skohscripts.hermes.core.guards.DescriptionProblem
+import com.skohscripts.hermes.core.guards.DescriptionRules
+import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.guards.descriptionProblems
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ConformanceReplayTest {
@@ -16,7 +28,12 @@ class ConformanceReplayTest {
     private val startedDomains: Set<String> = emptySet()
 
     /** The replays, by domain and function; each compares the cases of one fixture file (docs/spec/conformance.md). */
-    private val replays: Map<Pair<String, String>, (JsonObject) -> Unit> = emptyMap()
+    private val replays: Map<Pair<String, String>, (JsonObject) -> Unit> = mapOf(
+        ("guards" to "descriptionGuard") to cases { problems(descriptionProblems(it.text("old"), it.text("new"), workItemRules(it))) },
+        ("guards" to "requestDescriptionGuard") to cases {
+            problems(descriptionProblems(it.text("old"), it.text("new"), DescriptionRules(REQUEST_ATTACHMENTS, markers(it))))
+        },
+    )
 
     /** build R9: every fixture of a started domain is replayed, the others are pending, and the counts are printed. */
     @Test
@@ -40,11 +57,55 @@ class ConformanceReplayTest {
         println("conformance: $replayed files replayed, $pending pending (domains not rewritten yet).")
     }
 
+    /** A replay that computes each case's output from its input and compares it with the expected one. */
+    private fun cases(compute: (JsonObject) -> JsonElement): (JsonObject) -> Unit = { fixture ->
+        for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
+            val name = "${fixture["function"]!!.jsonPrimitive.content}/${case["id"]!!.jsonPrimitive.content}"
+            assertEquals(case["expected"], compute(case["input"]!!.jsonObject), name)
+        }
+    }
+
+    private fun JsonObject.text(key: String): String? = this[key]!!.jsonPrimitive.contentOrNull
+
+    private fun markers(input: JsonObject) = input["steeringMarkers"]!!.jsonObject.let { Markers(it.text("start")!!, it.text("end")!!) }
+
+    private fun workItemRules(input: JsonObject) =
+        DescriptionRules(WORK_ITEM_ATTACHMENTS, markers(input), input["section"]!!.jsonObject.text("heading"))
+
+    private fun problems(problems: List<DescriptionProblem>) = JsonArray(
+        problems.map { problem ->
+            buildJsonObject {
+                when (problem) {
+                    DescriptionProblem.Erased -> put("kind", "erased")
+                    is DescriptionProblem.LostAttachments -> {
+                        put("kind", "lostAttachments")
+                        put("names", JsonArray(problem.names.map(::JsonPrimitive)))
+                    }
+                    is DescriptionProblem.LostLines -> {
+                        put("kind", "lostLines")
+                        put("lines", JsonArray(problem.lines.map(::JsonPrimitive)))
+                        put("others", problem.others)
+                    }
+                }
+            }
+        },
+    )
+
     private fun jsonFiles(directory: Path): List<Path> = SystemFileSystem.list(directory).sortedBy { it.name }.flatMap {
         when {
             SystemFileSystem.metadataOrNull(it)?.isDirectory == true -> jsonFiles(it)
             it.name.endsWith(".json") -> listOf(it)
             else -> emptyList()
         }
+    }
+
+    private companion object {
+        // The reference trackers' syntax, which their connectors will declare (docs/spec/guards.md § Business rules): an
+        // upload path compares whole; a request's attachment link whole, its inline image by file name.
+        val WORK_ITEM_ATTACHMENTS = listOf(Regex("/uploads/[0-9a-f]{32}/[^\\s)\"'>\\]]+"))
+        val REQUEST_ATTACHMENTS = listOf(
+            Regex("attachment:[^\\s|)\\]\"'>]+"),
+            Regex("!\\s*(?:\\{[^}]*\\}|[<>=])?\\s*([^\\s!()]+\\.(?:png|jpe?g|gif|bmp|svg|webp|tiff?))", RegexOption.IGNORE_CASE),
+        )
     }
 }
