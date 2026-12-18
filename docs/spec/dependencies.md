@@ -53,12 +53,12 @@ writing the trackers, and the run that applies the plan, follow in the second is
   and that is neither inside a Markdown link `[…](…)` nor inside a work-item link. A request row in the current format
   whose last cell is one of the accepted spellings of the lifted word, in any case and once spaces, `*` and `_` around
   it are removed, marks its requests lifted; a lifted request stays among the requests.
-- **R3.** When HERMES reads the rows already written in the table, it gives one row per blocker: its source, its
-  number, its version, its status, and whether it is lifted (DEP-20). A current-format row gives the three cells after
-  its source, in that order, a missing cell or a "-" being empty, and is lifted when its third cell is one of the
-  lifted spellings, as in R2, a cell's `\|` being a `|` of its text; an older-format row gives only the version noted after each reference as ` _(<version>)_`
-  (a reference being `[#<n>](<address>)` or a bare `#<n>`), with no status, not lifted. A blocker listed twice keeps
-  its first row; without a section there is no row.
+- **R3.** When HERMES reads the rows already written in the table, it gives one row per blocker: its source, its number,
+  its version, its status, and whether it is lifted (DEP-20). A current-format row gives the three cells after its
+  source, in that order, a missing cell or a "-" being empty, and is lifted when its third cell is one of the lifted
+  spellings, as in R2, a cell's `\|` being a `|` of its text; an older-format row gives only the version noted after
+  each reference as ` _(<version>)_` (a reference being `[#<n>](<address>)` or a bare `#<n>`), with no status, not
+  lifted. A blocker listed twice keeps its first row; without a section there is no row.
 - **R4.** When HERMES compares the description it would write with the one in place, it counts them equivalent when
   they are equal once CR LF and CR are made LF, the spaces and tabs at the end of each line are removed, and the blank
   lines at the start and at the end are removed; leading spaces, a blank line inside the text or any other change make
@@ -91,12 +91,13 @@ writing the trackers, and the run that applies the plan, follow in the second is
   the dependencies between two reported items are left out, so that a cycle keeps its values, while a dependency with
   one end outside still propagates (DEP-12).
 - **R10.** When HERMES plans the priorities (DEP-09), level 1 being the highest and the lowest level being the size of
-  the profile's priority scale (at least one level, else the plan is refused), every item on a dependency that R9 keeps and that has no priority starts at the lowest
-  level; then, repeatedly until nothing changes, a blocker whose level is lower than one level above the item it
-  blocks (level 1 at best) is raised to that level. A priority is never lowered, and only work-item blockers raise one.
-  When an item at level 1 is blocked by one at level 1, both stay there and the pair is reported as a tie (sorted by
-  the blocked item, then the blocker). Each new priority gives its cause: one level above the items it blocks whose
-  final level put it there (sorted ascending), else the default priority of an item in a dependency.
+  the profile's priority scale (at least one level, else the plan is refused), every item on a dependency that R9 keeps
+  and that has no priority starts at the lowest level; then, repeatedly until nothing changes, a blocker whose level is
+  lower than one level above the item it blocks (level 1 at best) is raised to that level. A priority is never lowered,
+  and only work-item blockers raise one. When an item at level 1 is blocked by one at level 1, both stay there and the
+  pair is reported as a tie (sorted by the blocked item, then the blocker). Each new priority gives its cause: one level
+  above the items it blocks whose final level put it there (sorted ascending), else the default priority of an item in a
+  dependency.
 - **R11.** When HERMES plans the releases (DEP-07), it first adds the version prefix `v` to every release read that
   follows the profile's release convention (it ends with the convention's suffix, and the part before the suffix
   starts with a digit). A request blocker's version becomes the release of the convention: the version trimmed,
@@ -115,20 +116,19 @@ writing the trackers, and the run that applies the plan, follow in the second is
   milestone the caller does not know is left out, and a change left with nothing to send plans no write. An item's
   priority is the level of its first label equal, in any case, to a label of the scale.
 - **R13.** When HERMES writes the blocked-by section of a description, it builds it from the profile's texts (DEP-02):
-  the first accepted heading as a level-2 heading, a blank line, the table's start marker, the sync marker when there
-  is one, the five column titles and their separator row, one row per request (in the order R2 reads them) then one
-  row per work-item blocker (in the order given, each once, 0 dropped), or a single row of dashes when there is none, the context tables
-  kept, the table's end marker, a blank line and the help sentence. A request row keeps the version, status and lifted
-  state its row already says (empty and blocking when it has none), so that a lifted row stays until a person removes
-  it (DEP-03, DEP-23); a work-item row has no version, and its status is the word of its R6 status, or, for an unread
-  blocker, the status its row already says, the row being lifted when that word is the profile's word for development
-  finished or closed. An older-format table is rewritten in the current format with its versions (DEP-20). A request's
-  context table that the table holds, between the table's markers, stays as written, after the rows, for every request
-  still listed (DEP-04). Each
-  cell is trimmed, its line breaks are spaces, its `|` is escaped `\|`, and an empty cell is "-". A reference is a link
-  `[#<n>](<address>)` when the profile gives the address of that tracker, else `#<n>`. The sync marker records the
-  numbers the caller gives, sorted ascending without duplicates, or else keeps the marker in place, if any. Writing the
-  section of its own result again changes nothing.
+  the first accepted heading as a level-2 heading, a blank line, the table's start marker, the sync marker when there is
+  one, the five column titles and their separator row, one row per request (in the order R2 reads them) then one row per
+  work-item blocker (in the order given, each once, 0 dropped), or a single row of dashes when there is none, the
+  context tables kept, the table's end marker, a blank line and the help sentence. A request row keeps the version,
+  status and lifted state its row already says (empty and blocking when it has none), so that a lifted row stays until a
+  person removes it (DEP-03, DEP-23); a work-item row has no version, and its status is the word of its R6 status, or,
+  for an unread blocker, the status its row already says, the row being lifted when that word is the profile's word for
+  development finished or closed. An older-format table is rewritten in the current format with its versions (DEP-20). A
+  request's context table that the table holds, between the table's markers, stays as written, after the rows, for every
+  request still listed (DEP-04). Each cell is trimmed, its line breaks are spaces, its `|` is escaped `\|`, and an empty
+  cell is "-". A reference is a link `[#<n>](<address>)` when the profile gives the address of that tracker, else
+  `#<n>`. The sync marker records the numbers the caller gives, sorted ascending without duplicates, or else keeps the
+  marker in place, if any. Writing the section of its own result again changes nothing.
 - **R14.** When HERMES puts the section into the description (DEP-21), with a steering block present (its start marker
   found), the section goes just above it: an existing section is removed first, without the steering block when the
   block starts inside it, and the text before, the section and the rest from the block on are joined by a blank line,
