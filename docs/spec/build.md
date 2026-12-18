@@ -9,7 +9,8 @@ suite. Files covered: `settings.gradle.kts`, `build.gradle.kts`, `gradle.propert
 `.github/workflows/release.yml`, `conformance/fixtures/`. Tests: the Gradle task `checkModuleDependencies`, the
 workflow runs, `ConformanceReplayTest.kt`, and the tests of `skeleton.md` that print the version._
 
-Status: specified on 2026-12-17, not implemented. Ticket: #27.
+Status: implemented on 2026-12-18; the release workflow (R10, R11) has not run yet: its first run is the release
+`v0.1.0`. Ticket: #27.
 
 ## 1. Business need
 
@@ -153,7 +154,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, or a licence the owner adds to this list. EPL-1.0, CDDL
   and proprietary licences are refused. A pull request that adds a library adds its row above and its catalog
   comment, and lists its new transitive dependencies (`./gradlew :<module>:dependencies`) with their licences.
-- **Version numbers.** `X.Y.Z`, final releases only (`versions.py` reads only `vX.Y.Z` tags). HERMES stays on `0.y.z`
+- **Version numbers.** `X.Y.Z`, final releases only (the versions script of wip reads only `vX.Y.Z` tags). HERMES stays on `0.y.z`
   until it replaces the reference implementation: the walking skeleton is `0.1.0`, each slice of Phase 5 raises the
   minor, and `1.0.0` is the cutover release (Phase 6). `main` carries the next version to release: after a release,
   a pull request raises `hermes.version`.
@@ -163,8 +164,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 ### Errors and edge cases
 
-- **`wip/` empty** (a clone without submodules): the build works (R1); the release gate fails, since
-  `wip/tools/versions.py` is missing, and the run says to check out the submodule. The workflows check it out.
+- **`wip/` empty** (a clone without submodules): the build works (R1); the release gate fails, since the versions
+  script of `wip/tools/` is missing, and the run says to check out the submodule. The workflows check it out.
 - **A Gradle module added outside the table**: R3 fails until this spec's table lists it, in the same pull request.
 - **A dependency bumped without its verification entry**: R4 fails, naming the artefact; the contributor regenerates
   the file (§ Interfaces) and reviews the diff.
@@ -319,10 +320,10 @@ None.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1, R2 | `settings.gradle.kts`, the modules' `build.gradle.kts` | the `jvm` and `native` jobs |
-| R3 | `build.gradle.kts` (`checkModuleDependencies`) | the `jvm` job |
-| R4 | `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `settings.gradle.kts` | the `jvm` and `native` jobs |
-| R5 | `gradle.properties`, `core/build.gradle.kts` | `LaunchTest.kt::versionPrintsHermesVersion`, `WallETest.kt::versionPrintsWallEVersion` |
+| R1, R2 | `settings.gradle.kts`, `build.gradle.kts` (`moduleRules`), the modules' `build.gradle.kts` | the `jvm` and `native` jobs, `./gradlew projects` |
+| R3 | `build.gradle.kts` (`checkModuleDependencies`) | the `jvm` job; the failing run of the implementing pull request |
+| R4 | `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `build.gradle.kts` (resolution rules) | the `jvm` and `native` jobs; the failing runs of the implementing pull request |
+| R5 | `gradle.properties`, `core/build.gradle.kts`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `LaunchTest.kt::versionPrintsHermesVersion`, `WallETest.kt::versionPrintsWallEVersion` |
 | R6 | `app/build.gradle.kts` | the `jvm` job |
 | R7 | `wall-e/build.gradle.kts` | the `native` job |
 | R8 | `.github/workflows/checks.yml` | the workflow runs |
@@ -387,7 +388,7 @@ None.
 - **Release by a dispatched workflow, not by a pushed tag** (2026-12-17). The issue says "a release workflow on a
   `vX.Y.Z` tag": the release is still tagged `vX.Y.Z`, but the tag is created by the last step, after the gate and the
   builds. A workflow triggered by a pushed tag runs its gate after the tag is public, and a refused release leaves a
-  tag that `versions.py` and the portal of wip then read as a release. wip and Kairos check before tagging for the same
+  tag that the versions script and the portal of wip then read as a release. wip and Kairos check before tagging for the same
   reason (SKOHscripts/wip decision 0005, Pitfalls). Rejected also: two workflows as in Kairos ("tag" then "release"),
   needed there only because a tag pushed with the workflow's token starts no other workflow; one workflow does both
   here.

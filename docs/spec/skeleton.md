@@ -14,10 +14,11 @@ against a real tracker or against a synthetic one that tests and the demo share.
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Token.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/WorkItemsPage.kt`,
 `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt`, `profiles/profile.schema.json`,
-`profiles/example.json`. Tests: `ProfileTest.kt`, `ProfileFilesTest.kt`, `GitLabTrackerTest.kt`, `FakeGitLabTest.kt`,
+`profiles/example.json`, `app/src/jvmMain/resources/simplelogger.properties`. Tests: `ProfileTest.kt`, `ProfileFilesTest.kt`, `GitLabTrackerTest.kt`, `FakeGitLabTest.kt`,
 `LaunchTest.kt`, `TokenTest.kt`, `WorkItemsPageTest.kt`, `DemoTest.kt`, `WallETest.kt`, `PdfEarlyCheckTest.kt`._
 
-Status: specified on 2026-12-17, not implemented. Ticket: #27.
+Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, steps A1 to A4 are the owner's, before
+#27 closes. Ticket: #27.
 
 ## 1. Business need
 
@@ -218,7 +219,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R5: `GitLabTrackerTest.kt::mapsEveryErrorCase`, `GitLabTrackerTest.kt::errorsNeverContainTheToken`, and for the
   outputs that carry its messages, `WorkItemsPageTest.kt::pageNeverShowsTheToken` and
   `WallETest.kt::outputNeverShowsTheToken`.
-- R6: `ProfileTest.kt::listsEveryProblem`, `ProfileTest.kt::refusesUnknownKeysAndToken`.
+- R6: `ProfileTest.kt::decodesAValidProfile`, `ProfileTest.kt::listsEveryProblem`,
+  `ProfileTest.kt::refusesUnknownKeysAndToken`.
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
 - R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::stopsWithoutToken`.
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`.
@@ -377,7 +379,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 |------|------|-------|
 | R1 to R5 | `GitLabTracker.kt`, `WorkItem.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt` |
 | R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
-| R8, R9 | `Token.kt` | `TokenTest.kt` |
+| R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 to R13 | `WorkItemsPage.kt` | `WorkItemsPageTest.kt` |
 | R15 to R17 | `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `WallETest.kt` |
@@ -400,6 +402,13 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   in-memory connector, is kept for Phase 5's second connector.
 - **The fake answers like GitLab, not like the reference's mock**: `per_page` is bounded at 100 with 20 by default,
   as GitLab does; the reference's mock had no bound.
+- **The synthetic tracker's details** (2026-12-18, at implementation): it checks a request in this order: method (405,
+  counted), token (401), fault, path (404 for anything but `…/projects/<project>/issues`, then for an unknown
+  project); `per_page` below 1 or not a number is 20 and above 100 is 100, `page` below 1 or not a number is 1;
+  `state` `opened` or `closed` filters, any other value lists all; errors carry GitLab's `{"message": …}` body. Each
+  item also carries a `labels` field, so the connector is shown to ignore unknown fields. The faults are a status, a
+  body answered with 200, a redirection (302 to a given address) and pages that never end. `writeAttempts` is not
+  atomic: no test writes concurrently.
 - **Strict pagination bound, not silent truncation** (2026-12-17). The reference application stops after 100 pages
   without a word, and its triage script follows pages without bound. A truncated list would be a wrong answer shown
   as right; an unbounded loop hangs on a broken server. 10,000 items is above any project the reference has met.
