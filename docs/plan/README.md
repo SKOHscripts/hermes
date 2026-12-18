@@ -109,7 +109,9 @@ Each slice gets its own issue when it starts, and follows the same loop: spec ap
 then shadow run with zero difference, then done.
 
 - Guards, GitLab connector, storage. The guards are in [`guards.md`](../spec/guards.md) (#62): conformance tests
-  green; their shadow run waits for the connector's writes.
+  green; their shadow run waits for the connector's writes. The local store is in [`storage.md`](../spec/storage.md)
+  (#67): its description backups and work-item cache are tested, with no fixture to replay; nothing opens it until the
+  connector and the pages that read the cache call it.
 - Dependency engine and native WALL-E. This is the first real replacement: the generated Python script disappears.
 - Work queues ("To do", planner, copies).
 - Backlog steering (inventory, edit, bulk, milestones, labels).
