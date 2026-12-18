@@ -98,21 +98,53 @@
             ],
             "weight": null
           }
-        ]
+        ],
+        "themePrefix": "theme:"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A theme typed with the theme label prefix loses it, case ignored, before duplicates and empty themes are dropped.",
+      "expected": [
+        {
+          "name": "Platform",
+          "themes": [
+            "core",
+            "api"
+          ],
+          "weight": 1
+        }
+      ],
+      "features": [
+        "QUE-25"
+      ],
+      "id": "theme-prefix",
+      "input": {
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "theme:core",
+              " Theme: api ",
+              "core",
+              "theme:"
+            ],
+            "weight": 1
+          },
+          {
+            "name": "Only prefix",
+            "themes": [
+              "theme:"
+            ],
+            "weight": 1
+          }
+        ],
+        "themePrefix": "theme:"
       },
       "today": "2026-03-18"
     }
   ],
   "domain": "work-queues",
-  "excluded": [
-    {
-      "behaviour": "A theme typed with the theme label prefix loses it.",
-      "features": [
-        "QUE-25"
-      ],
-      "reason": "hard-coded instance value: the prefix is the reference's own label family."
-    }
-  ],
   "format": 1,
   "function": "normalizeInitiatives",
   "kind": "function",

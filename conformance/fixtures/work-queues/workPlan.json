@@ -87,10 +87,43 @@
       ],
       "id": "capacity",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "nearFinalStates": [
           "integration",
           "delivered"
         ],
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "throughputWeeks": 4,
         "workItems": [
           {
@@ -335,12 +368,18 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
@@ -449,10 +488,43 @@
       ],
       "id": "order-and-groups",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "nearFinalStates": [
           "integration",
           "delivered"
         ],
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "throughputWeeks": 4,
         "workItems": [
           {
@@ -592,12 +664,18 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"

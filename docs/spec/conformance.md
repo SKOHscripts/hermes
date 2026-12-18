@@ -150,12 +150,13 @@ must say which features of the inventory they prove, so that the missing ones ar
     the projections computed over the whole backlog whatever the filters (class `scenario`).
   - `work-queues`: `workQueues`, `interleave`, `normalizeInitiatives`, `initiativePlan`, `workPlan`. The priority,
     importance and theme labels that these functions read are hard-coded in the reference: the cases carry a
-    `priority` number, an `importance` (`mustHave`, `optional`) and `themes` instead, so the cases reach the queues
-    "acceptance to launch", "next to start" (an item deferred from the waiting list), "other states" and "to qualify".
-    Not exported: the queue of each workflow state and the acceptance queues named by their label value, with the
-    assignee check of the queues in progress (hard-coded instance value, listed in `workQueues`'s `excluded`), the
-    removal of the theme label prefix typed in an initiative (likewise, in `normalizeInitiatives`), and the cadence in
-    words (display text in another language, in `workPlan`).
+    `priority` number, an `importance` (`mustHave`, `optional`) and `themes` instead. Translated values (R2), given in
+    every case's input: the states of each queue (`stateQueues`: `delivered` integrated; `integration`,
+    `to-integrate` and `integration-check` to integrate; `review` and `monitoring` control and monitoring;
+    `in-progress` development; `ready` and the solvable state `solvable` next to start; `analysis` to specify;
+    `requirements` to draft requirements), the acceptance label values of the acceptance queues (`acceptanceValues`:
+    `validated`, `in progress`, `to assign`), and the theme label prefix removed from a theme typed in an initiative
+    (`themePrefix`, `theme:`). Not exported: the cadence in words (display text in another language, in `workPlan`).
   - `categorisation`: `triageView`, `normalizeCriteria`, `labelScope`, `scopedLabelChange`, `unknownStateLabels`. The
     precise-theme rule applies to the theme label family, whose prefix the reference hard-codes: the cases write the
     invented family `theme:` and give it as `themePrefix`. Not exported: the default criteria used while no list is

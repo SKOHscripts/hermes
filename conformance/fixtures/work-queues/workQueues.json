@@ -14,6 +14,7 @@
                 "inheritsFrom": null,
                 "item": 3,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -21,6 +22,7 @@
                 "inheritsFrom": null,
                 "item": 8,
                 "overdue": true,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -28,6 +30,7 @@
                 "inheritsFrom": null,
                 "item": 5,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -35,6 +38,7 @@
                 "inheritsFrom": null,
                 "item": 4,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -42,6 +46,7 @@
                 "inheritsFrom": null,
                 "item": 6,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -49,6 +54,7 @@
                 "inheritsFrom": null,
                 "item": 7,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -56,6 +62,7 @@
                 "inheritsFrom": null,
                 "item": 2,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -63,10 +70,11 @@
                 "inheritsFrom": null,
                 "item": 1,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
-            "queue": "otherStates"
+            "queue": "toSpecify"
           }
         ],
         "total": 8,
@@ -80,6 +88,11 @@
       ],
       "id": "urgency-rules",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "blockedLabel": "blocked",
         "dueSoonDays": 30,
         "nearFinalStates": [
@@ -87,6 +100,34 @@
           "delivered"
         ],
         "queueLimit": 0,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "workItems": [
           {
             "acceptance": null,
@@ -234,12 +275,18 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
@@ -247,7 +294,16 @@
     {
       "description": "A due-soon window of 0 leaves due dates as a tie-breaker after priority.",
       "expected": {
-        "anomalies": [],
+        "anomalies": [
+          {
+            "items": [
+              1,
+              2,
+              3
+            ],
+            "kind": "inProgressWithoutAssignee"
+          }
+        ],
         "queues": [
           {
             "count": 3,
@@ -258,6 +314,7 @@
                 "inheritsFrom": null,
                 "item": 3,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -265,6 +322,7 @@
                 "inheritsFrom": null,
                 "item": 1,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -272,10 +330,11 @@
                 "inheritsFrom": null,
                 "item": 2,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
-            "queue": "otherStates"
+            "queue": "controlAndMonitoring"
           }
         ],
         "total": 3,
@@ -288,6 +347,11 @@
       ],
       "id": "due-soon-off",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "blockedLabel": "blocked",
         "dueSoonDays": 0,
         "nearFinalStates": [
@@ -295,6 +359,34 @@
           "delivered"
         ],
         "queueLimit": 0,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "workItems": [
           {
             "acceptance": null,
@@ -352,12 +444,18 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
@@ -368,6 +466,12 @@
         "anomalies": [
           {
             "items": [
+              2
+            ],
+            "kind": "inProgressWithoutAssignee"
+          },
+          {
+            "items": [
               1,
               2
             ],
@@ -376,7 +480,24 @@
         ],
         "queues": [
           {
-            "count": 4,
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": 1,
+                "item": 2,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": [
+                  1
+                ]
+              }
+            ],
+            "queue": "controlAndMonitoring"
+          },
+          {
+            "count": 2,
             "hidden": 0,
             "items": [
               {
@@ -384,35 +505,36 @@
                 "inheritsFrom": 1,
                 "item": 3,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": [
                   2
                 ]
               },
               {
                 "daysInState": null,
-                "inheritsFrom": 1,
-                "item": 2,
+                "inheritsFrom": null,
+                "item": 4,
                 "overdue": false,
-                "unblocks": [
-                  1
-                ]
-              },
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "nextToStart"
+          },
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
               {
                 "daysInState": null,
                 "inheritsFrom": null,
                 "item": 1,
                 "overdue": false,
-                "unblocks": []
-              },
-              {
-                "daysInState": null,
-                "inheritsFrom": null,
-                "item": 4,
-                "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
-            "queue": "otherStates"
+            "queue": "toSpecify"
           }
         ],
         "total": 4,
@@ -427,6 +549,11 @@
       ],
       "id": "inherited-urgency",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "blockedLabel": "blocked",
         "dueSoonDays": 30,
         "nearFinalStates": [
@@ -434,6 +561,34 @@
           "delivered"
         ],
         "queueLimit": 0,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "workItems": [
           {
             "acceptance": null,
@@ -513,12 +668,18 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
@@ -529,6 +690,12 @@
         "anomalies": [
           {
             "items": [
+              7
+            ],
+            "kind": "inProgressWithoutAssignee"
+          },
+          {
+            "items": [
               2,
               7
             ],
@@ -537,7 +704,22 @@
         ],
         "queues": [
           {
-            "count": 7,
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 7,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "controlAndMonitoring"
+          },
+          {
+            "count": 6,
             "hidden": 0,
             "items": [
               {
@@ -545,6 +727,7 @@
                 "inheritsFrom": null,
                 "item": 1,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": [
                   2
                 ]
@@ -554,6 +737,7 @@
                 "inheritsFrom": null,
                 "item": 5,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": [
                   7
                 ]
@@ -563,6 +747,7 @@
                 "inheritsFrom": null,
                 "item": 4,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -570,6 +755,7 @@
                 "inheritsFrom": null,
                 "item": 3,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -577,13 +763,7 @@
                 "inheritsFrom": null,
                 "item": 6,
                 "overdue": false,
-                "unblocks": []
-              },
-              {
-                "daysInState": null,
-                "inheritsFrom": null,
-                "item": 7,
-                "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -591,10 +771,11 @@
                 "inheritsFrom": null,
                 "item": 2,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
-            "queue": "otherStates"
+            "queue": "toSpecify"
           }
         ],
         "total": 7,
@@ -607,6 +788,11 @@
       ],
       "id": "tie-breakers",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "blockedLabel": "blocked",
         "dueSoonDays": 30,
         "nearFinalStates": [
@@ -614,6 +800,34 @@
           "delivered"
         ],
         "queueLimit": 0,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "workItems": [
           {
             "acceptance": null,
@@ -747,12 +961,18 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
@@ -761,6 +981,13 @@
       "description": "A near-final or closed blocker no longer blocks; requests do not count; a cycle is tolerated.",
       "expected": {
         "anomalies": [
+          {
+            "items": [
+              4,
+              5
+            ],
+            "kind": "inProgressWithoutAssignee"
+          },
           {
             "items": [
               1,
@@ -772,7 +999,22 @@
         ],
         "queues": [
           {
-            "count": 4,
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 2,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "integrated"
+          },
+          {
+            "count": 2,
             "hidden": 0,
             "items": [
               {
@@ -780,6 +1022,7 @@
                 "inheritsFrom": null,
                 "item": 5,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": [
                   4
                 ]
@@ -787,28 +1030,30 @@
               {
                 "daysInState": null,
                 "inheritsFrom": null,
-                "item": 1,
-                "overdue": false,
-                "unblocks": []
-              },
-              {
-                "daysInState": null,
-                "inheritsFrom": null,
-                "item": 2,
-                "overdue": false,
-                "unblocks": []
-              },
-              {
-                "daysInState": null,
-                "inheritsFrom": null,
                 "item": 4,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": [
                   5
                 ]
               }
             ],
-            "queue": "otherStates"
+            "queue": "controlAndMonitoring"
+          },
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 1,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "toSpecify"
           }
         ],
         "total": 4,
@@ -821,6 +1066,11 @@
       ],
       "id": "lifted-blockers-and-cycles",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "blockedLabel": "blocked",
         "dueSoonDays": 30,
         "nearFinalStates": [
@@ -828,6 +1078,34 @@
           "delivered"
         ],
         "queueLimit": 0,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "workItems": [
           {
             "acceptance": null,
@@ -930,12 +1208,18 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
@@ -961,6 +1245,7 @@
                 "inheritsFrom": null,
                 "item": 1,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
@@ -975,10 +1260,11 @@
                 "inheritsFrom": null,
                 "item": 4,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
-            "queue": "otherStates"
+            "queue": "toSpecify"
           },
           {
             "count": 1,
@@ -989,6 +1275,7 @@
                 "inheritsFrom": null,
                 "item": 2,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": [
                   3
                 ]
@@ -1024,6 +1311,11 @@
       ],
       "id": "steps",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "blockedLabel": "blocked",
         "dueSoonDays": 30,
         "nearFinalStates": [
@@ -1031,6 +1323,34 @@
           "delivered"
         ],
         "queueLimit": 0,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "workItems": [
           {
             "acceptance": "pending",
@@ -1146,12 +1466,18 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
@@ -1170,12 +1496,13 @@
                 "inheritsFrom": null,
                 "item": 9,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": [
                   1
                 ]
               }
             ],
-            "queue": "otherStates"
+            "queue": "toSpecify"
           }
         ],
         "total": 5,
@@ -1218,6 +1545,11 @@
       ],
       "id": "waiting-groups",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "blockedLabel": "blocked",
         "dueSoonDays": 30,
         "nearFinalStates": [
@@ -1225,6 +1557,34 @@
           "delivered"
         ],
         "queueLimit": 0,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "workItems": [
           {
             "acceptance": null,
@@ -1328,12 +1688,18 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
@@ -1379,6 +1745,7 @@
                 "inheritsFrom": 1,
                 "item": 2,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": [
                   1
                 ]
@@ -1388,6 +1755,7 @@
                 "inheritsFrom": null,
                 "item": 5,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -1395,10 +1763,11 @@
                 "inheritsFrom": null,
                 "item": 1,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
-            "queue": "otherStates"
+            "queue": "toSpecify"
           },
           {
             "count": 1,
@@ -1409,6 +1778,7 @@
                 "inheritsFrom": null,
                 "item": 4,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
@@ -1425,6 +1795,11 @@
       ],
       "id": "anomalies",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "blockedLabel": "blocked",
         "dueSoonDays": 30,
         "nearFinalStates": [
@@ -1432,6 +1807,34 @@
           "delivered"
         ],
         "queueLimit": 0,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "workItems": [
           {
             "acceptance": null,
@@ -1529,12 +1932,614 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
+          "integration",
+          "integration-check",
+          "delivered",
+          "custom-state"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Each state goes to its queue by short name, case ignored; ready and solvable share next to start; the acceptance values go to their queues; queues in progress without assignee are reported.",
+      "expected": {
+        "anomalies": [
+          {
+            "items": [
+              6,
+              8,
+              13
+            ],
+            "kind": "inProgressWithoutAssignee"
+          }
+        ],
+        "queues": [
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 12,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "acceptanceValidated"
+          },
+          {
+            "count": 2,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 13,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              },
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 16,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "acceptanceInProgress"
+          },
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 14,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "acceptanceToAssign"
+          },
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 15,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "acceptanceToLaunch"
+          },
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 10,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "integrated"
+          },
+          {
+            "count": 2,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 8,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              },
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 9,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "toIntegrate"
+          },
+          {
+            "count": 2,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 6,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              },
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 7,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "controlAndMonitoring"
+          },
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 5,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "development"
+          },
+          {
+            "count": 2,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 4,
+                "overdue": false,
+                "solvable": true,
+                "unblocks": []
+              },
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 3,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "nextToStart"
+          },
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 2,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "toSpecify"
+          },
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 1,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "toDraftRequirements"
+          },
+          {
+            "count": 1,
+            "hidden": 0,
+            "items": [
+              {
+                "daysInState": null,
+                "inheritsFrom": null,
+                "item": 11,
+                "overdue": false,
+                "solvable": false,
+                "unblocks": []
+              }
+            ],
+            "queue": "otherStates"
+          }
+        ],
+        "total": 16,
+        "waiting": [],
+        "waitingCount": 0,
+        "waitingHidden": 0
+      },
+      "features": [
+        "QUE-19",
+        "QUE-01",
+        "QUE-12",
+        "QUE-18",
+        "QUE-05"
+      ],
+      "id": "state-queues",
+      "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
+        "blockedLabel": "blocked",
+        "dueSoonDays": 30,
+        "nearFinalStates": [
           "integration",
           "delivered"
+        ],
+        "queueLimit": 0,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
+        "workItems": [
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 1,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "requirements"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 2,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 3,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "Ready"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 4,
+            "importance": null,
+            "open": true,
+            "priority": 1,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "solvable"
+          },
+          {
+            "acceptance": null,
+            "assignees": [
+              "ana"
+            ],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 5,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "in-progress"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 6,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "review"
+          },
+          {
+            "acceptance": null,
+            "assignees": [
+              "ben"
+            ],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 7,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "monitoring"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 8,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "to-integrate"
+          },
+          {
+            "acceptance": null,
+            "assignees": [
+              "ana"
+            ],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 9,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "integration-check"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 10,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "delivered"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 11,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "custom-state"
+          },
+          {
+            "acceptance": "Validated",
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 12,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": "in progress",
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 13,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": "to assign",
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 14,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": "to plan",
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 15,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": "in progress",
+            "assignees": [
+              "ben"
+            ],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 16,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "in-progress"
+          }
+        ],
+        "workflowStates": [
+          "requirements",
+          "analysis",
+          "ready",
+          "solvable",
+          "in-progress",
+          "review",
+          "monitoring",
+          "to-integrate",
+          "integration",
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
@@ -1561,6 +2566,7 @@
                 "inheritsFrom": null,
                 "item": 1,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -1568,10 +2574,11 @@
                 "inheritsFrom": null,
                 "item": 2,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
-            "queue": "otherStates"
+            "queue": "toSpecify"
           },
           {
             "count": 2,
@@ -1582,6 +2589,7 @@
                 "inheritsFrom": null,
                 "item": 4,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               },
               {
@@ -1589,6 +2597,7 @@
                 "inheritsFrom": null,
                 "item": 5,
                 "overdue": false,
+                "solvable": false,
                 "unblocks": []
               }
             ],
@@ -1620,6 +2629,11 @@
       ],
       "id": "limit",
       "input": {
+        "acceptanceValues": {
+          "acceptanceInProgress": "in progress",
+          "acceptanceToAssign": "to assign",
+          "acceptanceValidated": "validated"
+        },
         "blockedLabel": "blocked",
         "dueSoonDays": 30,
         "nearFinalStates": [
@@ -1627,6 +2641,34 @@
           "delivered"
         ],
         "queueLimit": 2,
+        "solvableState": "solvable",
+        "stateQueues": {
+          "controlAndMonitoring": [
+            "review",
+            "monitoring"
+          ],
+          "development": [
+            "in-progress"
+          ],
+          "integrated": [
+            "delivered"
+          ],
+          "nextToStart": [
+            "ready",
+            "solvable"
+          ],
+          "toDraftRequirements": [
+            "requirements"
+          ],
+          "toIntegrate": [
+            "integration",
+            "to-integrate",
+            "integration-check"
+          ],
+          "toSpecify": [
+            "analysis"
+          ]
+        },
         "workItems": [
           {
             "acceptance": null,
@@ -1780,38 +2822,24 @@
           }
         ],
         "workflowStates": [
+          "requirements",
           "analysis",
           "ready",
+          "solvable",
           "in-progress",
           "review",
+          "monitoring",
+          "to-integrate",
           "integration",
-          "delivered"
+          "integration-check",
+          "delivered",
+          "custom-state"
         ]
       },
       "today": "2026-03-18"
     }
   ],
   "domain": "work-queues",
-  "excluded": [
-    {
-      "behaviour": "The queue of each workflow state, by its short name.",
-      "features": [
-        "QUE-01",
-        "QUE-18",
-        "QUE-19",
-        "QUE-12"
-      ],
-      "reason": "hard-coded instance value: the reference maps its own state names."
-    },
-    {
-      "behaviour": "The acceptance queues named by their label value, and the assignee check of the queues in progress that they feed.",
-      "features": [
-        "QUE-18",
-        "QUE-05"
-      ],
-      "reason": "hard-coded instance value: the reference matches its own acceptance values."
-    }
-  ],
   "format": 1,
   "function": "workQueues",
   "kind": "function",
