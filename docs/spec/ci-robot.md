@@ -61,7 +61,7 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   <path> <JSON body>" (the body left out when there is none). Each write that fails prints "wall-e: #<n>: <error>" on
   the standard error, and the others go on; at the end, when some failed, "wall-e: <f> write(s) failed: they are tried
   again at the next run." on the standard error and exit 1, otherwise exit 0 (BOT-10). It sends nothing but the run's
-  writes: labels and milestones changed, "is blocked by" links created, "relates to" and "is blocked by" links removed,
+  writes: labels and milestones changed, "is blocked by" links created, the "relates to" links they replace removed,
   and descriptions rewritten in their blocked-by section, which the guard holds to that section; it never deletes a
   work item or a comment (BOT-30).
 - **R6.** WALL-E exits 2 with lines on the standard error starting with "wall-e: ", and writes nothing, when (BOT-09,
@@ -121,8 +121,9 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   `ci-robot/dryRunMode.json` replays.
 - R3: the notes and the summary (`WallETest.kt::runsTheDependencyRunForReal`).
 - R4: the alert in write mode and in dry run, the slice, `--force` (`WallETest.kt::capsAndOrdersTheWrites`).
-- R5: the dry run prints the requests it would send and sends nothing, then the real run sends those requests; a failed
-  write gives exit 1 (`WallETest.kt::dryRunPlansWhatTheRealRunSends`, `WallETest.kt::reportsFailedWrites`).
+- R5: each write printed and sent in order (`WallETest.kt::runsTheDependencyRunForReal`); the dry run prints the
+  requests it would send and sends nothing, then the real run sends those requests; a failed write gives exit 1
+  (`WallETest.kt::dryRunPlansWhatTheRealRunSends`, `WallETest.kt::reportsFailedWrites`).
 - R6: `WallETest.kt::namesMissingConfiguration`, `WallETest.kt::reportsProfileProblems`,
   `WallETest.kt::reportsReadErrors`, `WallETest.kt::outputNeverShowsTheToken`.
 - R7: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`,
@@ -157,7 +158,8 @@ Phase 5, named here, or leaves parity.
 - **The job definition**, BOT-08: no longer generated; § Interfaces gives the job to copy, with the same shape as the
   reference's (a schedule carrying a variable of its own, the first stage, no cache).
 - **The author reminders**: their part of the caps and the log, BOT-05 and BOT-26 (the reminder cap of 30, the
-  reminder order, the coverage summary), and BOT-04, BOT-16 to BOT-25: the slice "Categorisation and author
+  reminder order, the coverage summary), and BOT-04, BOT-16, BOT-17, BOT-18, BOT-19, BOT-20, BOT-21, BOT-22, BOT-23,
+  BOT-24, BOT-25: the slice "Categorisation and author
   reminders", which adds them to WALL-E's run after the dependency run, as the reference does.
 - **How the binary reaches the pipeline** (the inventory's genericity note): a release file of `build.md` R10, copied
   or downloaded by the job; the choice belongs to the owner's environment (`skeleton.md` A1).

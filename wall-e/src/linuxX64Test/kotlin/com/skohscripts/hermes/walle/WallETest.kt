@@ -80,7 +80,7 @@ class WallETest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** ci-robot R1, R7: the address and project come from the options, else the pipeline's variables (a trailing slash, a numeric ID), else the profile. */
+    /** ci-robot R1: the address and project come from the options, else the pipeline's variables (a trailing slash, a numeric ID), else the profile. */
     @Test
     fun takesItsSettingsFromThePipeline() {
         val fake = FakeGitLab(TOKEN).apply {
@@ -301,7 +301,7 @@ class WallETest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** ci-robot R6, R5: neither output ever shows the token, on success or failure. */
+    /** ci-robot R6: neither output ever shows the token, on success or failure. */
     @Test
     fun outputNeverShowsTheToken() {
         val fake = project()

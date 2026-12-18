@@ -280,7 +280,7 @@ Phase 5, named here.
   setting (R7): the slice "Settings, secrets, roles, sharing, history". PRV-11 and PRV-18 are deferred rather than taken
   here because the connector does not build its HTTP engine: the caller does (CIO in the application, Curl in WALL-E),
   and the proxy and the trust store are that engine's configuration; WALL-E already follows the proxy variables and
-  its CA bundle (`skeleton.md` R17), and the application's JVM honours `javax.net.ssl.trustStore`. The reference sets
+  its CA bundle (`ci-robot.md` R7), and the application's JVM honours `javax.net.ssl.trustStore`. The reference sets
   the process environment after each settings save, which a JVM cannot do: the settings slice rebuilds the engine
   instead, with the settings file and page it brings.
 - **The synthetic tracker beyond the reads of work items**, the rest of PRV-13: the synthetic GitLab of `skeleton.md`
