@@ -92,8 +92,8 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   first section counts. A request has no such section.
 - **Attachment references**: each is declared by the connector as a pattern; the reference is the pattern's first
   group when it has one, else the whole match; its name is the text after its last `:`, then after its last `/`.
-  The reference trackers' patterns, which the replay uses until their connectors declare them: on the delivery
-  tracker, an upload path `/uploads/<32 hexadecimal digits>/<file name>`; on the request tracker, a link
+  The reference trackers' patterns: on the delivery tracker, declared by the GitLab connector (`providers.md` R12) and
+  used by the replay, an upload path `/uploads/<32 hexadecimal digits>/<file name>`; on the request tracker, which the replay holds until its connector declares it, a link
   `attachment:<file name>` and an inline image `!<file name>.<png, jpg, jpeg, gif, bmp, svg, webp, tif or tiff>!`, in
   any case, with an optional style in braces or an alignment `<`, `>` or `=` before the name.
 - **Timestamp lines**: a line that starts with the profile's synchronisation prefix (neutral example:
@@ -202,8 +202,9 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   `moveBlockToEnd` (R8), `textileCellText` (R9, R12), `isFinishedStatus` with its accent table (R10).
 - `WriteLock.kt`: `writeAllowed(method, path, required, roleCapabilities, readOnlyPaths)` (R11).
 - The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) lists `guards` among the started domains and
-  replays the nine fixture files of `conformance/fixtures/guards/` against these functions; it holds the reference
-  trackers' attachment patterns and read-only path until their connectors declare them.
+  replays the nine fixture files of `conformance/fixtures/guards/` against these functions; it takes the
+  delivery tracker's attachment pattern from the GitLab connector, and holds the request tracker's until its connector
+  declares it, and the reference's read-only path for the lock's own fixture.
 
 ### Data model and migrations
 

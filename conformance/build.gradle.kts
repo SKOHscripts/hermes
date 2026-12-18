@@ -18,6 +18,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.io.core)
+            implementation(project(":providers")) // the GitLab connector's attachment syntax for the guards' replay
         }
     }
 }
