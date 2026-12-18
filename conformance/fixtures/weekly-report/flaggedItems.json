@@ -1,0 +1,218 @@
+{
+  "cases": [
+    {
+      "description": "Flagged items, open ones first, then closed ones, each by most recent update.",
+      "expected": [
+        {
+          "id": 3,
+          "open": true,
+          "release": null,
+          "updated": "2026-03-12",
+          "workflowState": null
+        },
+        {
+          "id": 1,
+          "open": true,
+          "release": "v1.2.0",
+          "updated": "2026-03-10",
+          "workflowState": "review"
+        },
+        {
+          "id": 2,
+          "open": false,
+          "release": null,
+          "updated": "2026-03-16",
+          "workflowState": null
+        },
+        {
+          "id": 5,
+          "open": false,
+          "release": null,
+          "updated": "2026-03-01",
+          "workflowState": null
+        }
+      ],
+      "features": [
+        "RPT-02",
+        "RPT-15"
+      ],
+      "id": "open-first",
+      "input": {
+        "flagLabel": "to-raise",
+        "items": [
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 1,
+            "labels": [
+              "to-raise"
+            ],
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "updatedAt": "2026-03-10T09:00:00Z",
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": "2026-03-16T09:00:00Z",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 2,
+            "labels": [
+              "to-raise"
+            ],
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "updatedAt": "2026-03-16T09:00:00Z",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 3,
+            "labels": [
+              "to-raise"
+            ],
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "updatedAt": "2026-03-12T09:00:00Z",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 4,
+            "labels": [
+              "other"
+            ],
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "updatedAt": "2026-03-17T09:00:00Z",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": "2026-03-01T09:00:00Z",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 5,
+            "labels": [
+              "to-raise"
+            ],
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "updatedAt": "2026-03-01T09:00:00Z",
+            "workflowState": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An empty flag label switches the panel off.",
+      "expected": [],
+      "features": [
+        "RPT-02",
+        "RPT-15"
+      ],
+      "id": "no-flag",
+      "input": {
+        "flagLabel": "",
+        "items": [
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 1,
+            "labels": [
+              "to-raise"
+            ],
+            "open": true,
+            "release": "v1.2.0",
+            "releaseSince": null,
+            "updatedAt": "2026-03-10T09:00:00Z",
+            "workflowState": "review"
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": "2026-03-16T09:00:00Z",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 2,
+            "labels": [
+              "to-raise"
+            ],
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "updatedAt": "2026-03-16T09:00:00Z",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 3,
+            "labels": [
+              "to-raise"
+            ],
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "updatedAt": "2026-03-12T09:00:00Z",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": null,
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 4,
+            "labels": [
+              "other"
+            ],
+            "open": true,
+            "release": null,
+            "releaseSince": null,
+            "updatedAt": "2026-03-17T09:00:00Z",
+            "workflowState": null
+          },
+          {
+            "assignees": [],
+            "blockedSince": null,
+            "closedAt": "2026-03-01T09:00:00Z",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 5,
+            "labels": [
+              "to-raise"
+            ],
+            "open": false,
+            "release": null,
+            "releaseSince": null,
+            "updatedAt": "2026-03-01T09:00:00Z",
+            "workflowState": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "weekly-report",
+  "format": 1,
+  "function": "flaggedItems",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::flagged_issues"
+}

@@ -6,7 +6,7 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
-ci-robot, collaborative-priorities, release-notes, guards, providers and links domains; the write recorder of the journal kind is deferred. Ticket: #25.
+ci-robot, collaborative-priorities, release-notes, guards, providers, links and weekly-report domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -225,6 +225,14 @@ must say which features of the inventory they prove, so that the missing ones ar
     is sorted by name. The trigger statuses and the divergence threshold are given in the case. Everything that reads
     a request or writes a work item (the sync, the steering block, the related marks, the solvable state, the version
     and arbitration labels, sub-request discovery, the blocker lines written) is left for end-to-end scenarios.
+  - `weekly-report`: `reportWindow`, `reportPeriodStats`, `flaggedItems`. Item lists become item numbers; the
+    distributions give `closed` for closed items and `null` for no state, no release or no assignee (labels in
+    another language in the reference), and the indicators their key without label. The cases avoid equal counts in a
+    distribution: the order of ties is not a requirement. The flag label is given in the case. Not exported: the
+    period read from the page (whole days clamped to 1–3,650, a free range capped at today) and the filter of the
+    ongoing releases table (RPT-14, releases neither done nor empty, whose figures are those of `releaseReadiness`),
+    both in the reference's web module, which writes a settings file as soon as it is imported; RPT-14 stays without
+    a case.
 
 ### Errors and edge cases
 
