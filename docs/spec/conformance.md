@@ -5,8 +5,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `conformance/features.json`, `conformance/fixtures/` (one JSON file per exported function, and a `README.md`),
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
-Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues and categorisation
-domains; the write recorder of the journal kind is deferred. Ticket: #25.
+Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation and
+ci-robot domains; the write recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -153,6 +153,14 @@ must say which features of the inventory they prove, so that the missing ones ar
     invented family `theme:` and give it as `themePrefix`. Not exported: the default criteria used while no list is
     saved, and the removal of a saved criterion on the retired prefix of an old state family (hard-coded instance
     values, read from the settings).
+  - `ci-robot`: `missingCriteria`, `reminderRecipients`, `reminderPlan`, `reminderShare`, `reminderCoverage`,
+    `suggestedThemes`, `dryRunMode`. The reference keeps these rules in the robot script it generates: the exporter
+    generates it from invented settings and calls its functions without any tracker access. The "no answer" label is
+    the marker plus a hard-coded suffix in the reference's language: the cases carry a `noAnswer` flag instead; the
+    coverage summary lines become counts and flags. Not exported: the themes suggested from the item's blockers (read
+    from the "Blocked by" section, hard-coded instance value), the true and false words of the reference's language
+    for the dry-run variable (both listed in their file's `excluded`), the reminder text (display text in another
+    language, class `writes` with the comment it posts), and everything that reads or writes the tracker.
 
 ### Errors and edge cases
 

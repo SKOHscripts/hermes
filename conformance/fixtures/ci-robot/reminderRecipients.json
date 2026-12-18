@@ -1,0 +1,185 @@
+{
+  "cases": [
+    {
+      "description": "An item created since the start date goes to its author, even when assigned.",
+      "expected": [
+        "ana"
+      ],
+      "features": [
+        "BOT-17"
+      ],
+      "id": "recent-author",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "item": {
+          "assignees": [
+            "ben"
+          ],
+          "author": "ana",
+          "createdAt": "2026-03-02T09:00:00Z",
+          "id": 1,
+          "labels": [],
+          "noAnswer": false,
+          "open": true,
+          "updatedAt": "2026-03-02T09:00:00Z"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An older item goes to its assignees.",
+      "expected": [
+        "ben",
+        "cleo"
+      ],
+      "features": [
+        "BOT-17"
+      ],
+      "id": "older-assignees",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "item": {
+          "assignees": [
+            "ben",
+            "cleo"
+          ],
+          "author": "ana",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "id": 2,
+          "labels": [],
+          "noAnswer": false,
+          "open": true,
+          "updatedAt": "2026-02-27T09:00:00Z"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An older item without assignee goes to its author.",
+      "expected": [
+        "ana"
+      ],
+      "features": [
+        "BOT-17"
+      ],
+      "id": "older-unassigned",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "item": {
+          "assignees": [],
+          "author": "ana",
+          "createdAt": "2025-11-02T09:00:00Z",
+          "id": 3,
+          "labels": [],
+          "noAnswer": false,
+          "open": true,
+          "updatedAt": "2025-11-02T09:00:00Z"
+        }
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without author nor assignee there is no recipient.",
+      "expected": [],
+      "features": [
+        "BOT-17"
+      ],
+      "id": "nobody",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "item": {
+          "assignees": [],
+          "author": null,
+          "createdAt": "2026-03-10T09:00:00Z",
+          "id": 4,
+          "labels": [],
+          "noAnswer": false,
+          "open": true,
+          "updatedAt": "2026-03-10T09:00:00Z"
+        }
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "ci-robot",
+  "format": 1,
+  "function": "reminderRecipients",
+  "kind": "function",
+  "reference": "app/triage_script.py::destinataires"
+}

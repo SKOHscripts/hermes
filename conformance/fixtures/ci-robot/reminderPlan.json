@@ -1,0 +1,970 @@
+{
+  "cases": [
+    {
+      "description": "First reminders after the delay (new ones by arrival, then older ones newest first), follow-ups after whole days without activity (longest waiting first), lifts of completed items.",
+      "expected": {
+        "followUps": [
+          {
+            "item": 14,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "preciseTheme",
+                "prefix": "theme:billing:"
+              }
+            ]
+          },
+          {
+            "item": 13,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 10,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          }
+        ],
+        "lifts": [
+          9
+        ],
+        "reminders": [
+          {
+            "item": 4,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 1,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 2,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 5,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 6,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          }
+        ]
+      },
+      "features": [
+        "BOT-04",
+        "BOT-16",
+        "BOT-21",
+        "BOT-23"
+      ],
+      "id": "plan",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "now": "2026-03-18T07:00:00Z",
+        "workItems": [
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 1,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-15T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-16T07:00:00Z",
+            "id": 2,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-16T07:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-16T07:00:01Z",
+            "id": 3,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-16T07:00:01Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-05T09:00:00Z",
+            "id": 4,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-05T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-10T09:00:00Z",
+            "id": 5,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-10T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2025-12-01T09:00:00Z",
+            "id": 6,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2025-12-01T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 7,
+            "labels": [
+              "priority::low",
+              "theme:search"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 8,
+            "labels": [],
+            "noAnswer": false,
+            "open": false,
+            "updatedAt": "2026-03-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 9,
+            "labels": [
+              "needs-triage",
+              "priority::low",
+              "theme:search"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 10,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-11T23:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 11,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-12T00:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 12,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": true,
+            "open": true,
+            "updatedAt": "2026-03-01T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 13,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-20T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 14,
+            "labels": [
+              "needs-triage",
+              "theme:billing"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 15,
+            "labels": [
+              "priority::low",
+              "theme:billing:invoices"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-02T09:00:00Z"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Follow-ups are off when their delay or their maximum is 0.",
+      "expected": {
+        "followUps": [],
+        "lifts": [
+          9
+        ],
+        "reminders": [
+          {
+            "item": 4,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 1,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 2,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 5,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 6,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          }
+        ]
+      },
+      "features": [
+        "BOT-21"
+      ],
+      "id": "follow-ups-off",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 2,
+          "followUpDays": 7,
+          "marker": "needs-triage",
+          "maxFollowUps": 0,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "now": "2026-03-18T07:00:00Z",
+        "workItems": [
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 1,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-15T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-16T07:00:00Z",
+            "id": 2,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-16T07:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-16T07:00:01Z",
+            "id": 3,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-16T07:00:01Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-05T09:00:00Z",
+            "id": 4,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-05T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-10T09:00:00Z",
+            "id": 5,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-10T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2025-12-01T09:00:00Z",
+            "id": 6,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2025-12-01T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 7,
+            "labels": [
+              "priority::low",
+              "theme:search"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 8,
+            "labels": [],
+            "noAnswer": false,
+            "open": false,
+            "updatedAt": "2026-03-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 9,
+            "labels": [
+              "needs-triage",
+              "priority::low",
+              "theme:search"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 10,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-11T23:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 11,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-12T00:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 12,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": true,
+            "open": true,
+            "updatedAt": "2026-03-01T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 13,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-20T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 14,
+            "labels": [
+              "needs-triage",
+              "theme:billing"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 15,
+            "labels": [
+              "priority::low",
+              "theme:billing:invoices"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-02T09:00:00Z"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A delay of 0 reminds every incomplete item created up to now.",
+      "expected": {
+        "followUps": [],
+        "lifts": [
+          9
+        ],
+        "reminders": [
+          {
+            "item": 4,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 1,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 2,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 3,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 5,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          },
+          {
+            "item": 6,
+            "missing": [
+              {
+                "kind": "criterion",
+                "multiple": false,
+                "name": "Priority",
+                "prefix": "priority::"
+              },
+              {
+                "kind": "criterion",
+                "multiple": true,
+                "name": "Theme",
+                "prefix": "theme:"
+              }
+            ]
+          }
+        ]
+      },
+      "features": [
+        "BOT-16"
+      ],
+      "id": "no-delay",
+      "input": {
+        "config": {
+          "criteria": [
+            {
+              "multiple": false,
+              "name": "Priority",
+              "prefix": "priority::"
+            },
+            {
+              "multiple": true,
+              "name": "Theme",
+              "prefix": "theme:"
+            }
+          ],
+          "delayDays": 0,
+          "followUpDays": 0,
+          "marker": "needs-triage",
+          "maxFollowUps": 3,
+          "preciseTheme": true,
+          "startDate": "2026-03-01"
+        },
+        "now": "2026-03-18T07:00:00Z",
+        "workItems": [
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-15T09:00:00Z",
+            "id": 1,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-15T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-16T07:00:00Z",
+            "id": 2,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-16T07:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-16T07:00:01Z",
+            "id": 3,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-16T07:00:01Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-05T09:00:00Z",
+            "id": 4,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-05T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-10T09:00:00Z",
+            "id": 5,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-10T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2025-12-01T09:00:00Z",
+            "id": 6,
+            "labels": [],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2025-12-01T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 7,
+            "labels": [
+              "priority::low",
+              "theme:search"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-03-02T09:00:00Z",
+            "id": 8,
+            "labels": [],
+            "noAnswer": false,
+            "open": false,
+            "updatedAt": "2026-03-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 9,
+            "labels": [
+              "needs-triage",
+              "priority::low",
+              "theme:search"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 10,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-11T23:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 11,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-03-12T00:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 12,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": true,
+            "open": true,
+            "updatedAt": "2026-03-01T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 13,
+            "labels": [
+              "needs-triage"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-20T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 14,
+            "labels": [
+              "needs-triage",
+              "theme:billing"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-02T09:00:00Z"
+          },
+          {
+            "assignees": [],
+            "author": "ana",
+            "createdAt": "2026-02-02T09:00:00Z",
+            "id": 15,
+            "labels": [
+              "priority::low",
+              "theme:billing:invoices"
+            ],
+            "noAnswer": false,
+            "open": true,
+            "updatedAt": "2026-02-02T09:00:00Z"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "ci-robot",
+  "format": 1,
+  "function": "reminderPlan",
+  "kind": "function",
+  "reference": "app/triage_script.py::planifier"
+}
