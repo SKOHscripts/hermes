@@ -2,15 +2,19 @@
 
 _Role: what a work item is blocked by, read from the blocked-by section of its description and merged with its native
 links; whether a blocker still blocks, and the derived states that follow; the propagation of releases and priorities
-along the dependencies; and the blocked-by section that HERMES writes back, as pure functions of `core` that the run
-of the engine and native WALL-E call. Files covered:
+along the dependencies; the blocked-by section that HERMES writes back, as pure functions of `core`; and the run that
+reads a project through the connector, plans these steps in the reference's order and applies them item by item,
+which the application and native WALL-E share. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Section.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Blockers.kt`,
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Propagation.kt`. Tests: `DependenciesTest.kt`,
-and the replay of `conformance/fixtures/dependencies/` in `ConformanceReplayTest.kt`._
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Propagation.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Run.kt`, and the `dependencies` keys of
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt` and `profiles/profile.schema.json`. Tests:
+`DependenciesTest.kt`, `DependencyRunTest.kt`, `ProfileTest.kt`, and the replay of `conformance/fixtures/dependencies/`
+in `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-18, for the pure engine; the run that applies it, the request tracker's side and the
-pages come with their slices (§ Out of scope). Ticket: #70.
+Status: implemented on 2026-12-18, the pure engine (#70) and the run (#73); the request tracker's side and the pages
+come with their slices (§ Out of scope). Ticket: #70, #73.
 
 ## 1. Business need
 
@@ -22,15 +26,17 @@ declarations, keeps the section tidy, marks the items that wait with a derived s
 priorities of what blocks them, so that the work is done in the right order without anyone recomputing it by hand.
 The generated script of the scheduled automation does the same in the delivery tracker's pipeline. This slice rewrites
 the computations, written once in the core for the application and native WALL-E (plan, Phase 5, "Dependency engine
-and native WALL-E"), with every text and tracker syntax given as configuration (decisions 0005 and 0006). Reading and
-writing the trackers, and the run that applies the plan, follow in the second issue of the same plan slice.
+and native WALL-E"), with every text and tracker syntax given as configuration (decisions 0005 and 0006). The second
+issue of the same plan slice (#73) adds the run: it reads the project through the connector, plans the steps in the
+reference's order and applies them, so that native WALL-E replaces the generated script.
 
 ### Users and roles
 
 - **Team members** declare blockers in a description, by hand or with native links, and read the section HERMES keeps.
 - **Product owners and leads** rely on the derived states, releases and priorities the engine sets.
-- **The run of the engine** (application and native WALL-E, next issue) calls these functions and sends the writes
-  they plan. No role is checked here: the write lock is the connector's (`providers.md` R14).
+- **The run of the engine** (R15 to R24), called by native WALL-E (`ci-robot.md`) and later by the application, calls
+  these functions and sends the writes they plan. No role is checked here: the write lock is the connector's
+  (`providers.md` R14).
 
 ### Requirements
 
@@ -137,21 +143,104 @@ writing the trackers, and the run that applies the plan, follow in the second is
   blank line, with a line break at the end, or is the whole text of a blank description. A description without a
   section, to which neither a blocker nor a native link is given, is returned unchanged: no empty section is created.
 
+#### The run
+
+- **R15.** When the run starts, HERMES reads every work item of the project, open and closed, through the connector
+  (BOT-11), then the project's milestones when the tracker has milestones; a read that fails stops the run with the
+  connector's error, before anything is planned or written. It then plans the steps on its own copy of the items read,
+  each step seeing the labels, milestone and description that the earlier ones planned, in the reference's order
+  (DEP-28): ancestor labels and must-have milestone (R16), native link mirror (R17), propagation (R18), section
+  normalisation (R19), derived states (R20). Nothing is written while planning. The reference's first step, adding the
+  request blockers of tracked links, is the request tracker's (§ Out of scope).
+- **R16.** When the profile gives the theme family (a label prefix and a separator), HERMES plans, for every item read,
+  open or closed, the ancestors of its theme labels that it does not carry (DEP-11): a theme label starts with the
+  prefix and the rest does not start with the separator; for a rest `a<sep>b<sep>c`, the ancestors are `<prefix>a`
+  and `<prefix>a<sep>b`, each planned once, in the order of the labels, when the item does not carry it exactly. When
+  the profile gives the must-have label and milestone, an item that carries that label exactly and has no milestone
+  gets that milestone (DEP-10), when a milestone of that title was read; otherwise the run notes once "milestone
+  "<title>" not found: the must-have milestone is not set" and creates nothing (BOT-14). Both parts go in one write per
+  item, journaled "ancestor labels <label>, <label>" and "milestone "<title>"", joined by "; ".
+- **R17.** When the profile's mirror is on (the default) and the tracker has links, HERMES plans, for every open item,
+  the native "is blocked by" links that make the section and the native links agree (DEP-05, DEP-24, BOT-12). It reads
+  the item's links and keeps those to another item of the item's own project; when they cannot be read, it notes
+  "links of #<n> unreadable (<error>): synchronisation deferred" and plans nothing for that item. The blockers wanted
+  are R5's merge of the section's work items, the "is blocked by" links and the sync marker, the item itself left
+  out. For each blocker wanted without such a link: when the item already "blocks" it, the run notes "#<n> and #<m>
+  block each other: the native link is not created"; otherwise it plans the link, journaled ""blocked by" link to
+  #<m>", preceded, when a "relates to" link joins them, by that link's removal, the journal ending with " (replaces
+  "relates to")". For each "is blocked by" link no longer wanted, it plans the removal, journaled ""blocked by" link to
+  #<m> removed". Then it writes the section (R13) with the blockers wanted, each row keeping the status it says, and a
+  sync marker recording the links expected after these writes; when the result is not equivalent to the description
+  (R4), it plans the rewrite, journaled "blocked-by section: " followed by the blockers added (`+#<m>`) then removed
+  (`-#<m>`), separated by ", ", or "blocked-by section synchronised with the native links" when the list is the same.
+- **R18.** When HERMES plans the propagation, it builds each item from its copy (the section's blockers, the priority
+  of R12, the title of its milestone as its release), plans R9 to R12 with the request versions of R24, and notes the
+  cycles, "cycle: #<a>, #<b> keep their values", and each tie, "#<blocked> and its blocker #<blocker> are both at the
+  top priority" (DEP-12). Each change becomes R12's write, the milestone by the ID of the milestone of that title read
+  by R15; a release without one is not set and the run notes "milestone "<title>" not found: not set on #<n>",
+  creating nothing (DEP-08, BOT-03, BOT-14). The write is journaled "propagation: " then "milestone "<title>"
+  (<cause>)" and "priority <label> (<cause>)", joined by "; ", the causes being "one level above #<a>, #<b> that it
+  blocks", "default priority of an item in a dependency", "release of its blocker #<b>", "release required by a
+  request blocker" and "version prefix added" (DEP-07, DEP-09, DEP-25).
+- **R19.** When HERMES normalises the sections, for every item read, open or closed, it writes the section (R13) with
+  the section's own work-item blockers and their statuses (R6) among the items as planned, the sync marker kept
+  (DEP-02, DEP-20, DEP-26); when the result is not equivalent to the description (R4), it plans the rewrite, journaled
+  "blocked-by section normalised". An item gets at most one description write per run: when R17 planned one, the
+  normalised text replaces that write's text and its journal ends with ", normalised".
+- **R20.** When HERMES puts the derived states in line, for every open item, it plans R8's change of labels from R7 on
+  the items as planned (DEP-06), journaled ""<blocked label>" set" or ""<blocked label>" lifted", the latter followed
+  by ", moved to "<fallback state>"" when the fallback state is added.
+- **R21.** When the tracker lacks a capability (decision 0005), the run plans nothing that needs it: without labels, no
+  ancestor label (R16), no priority (R18) and no derived state (R20); without milestones, no milestone (R16, R18) and
+  no note of a missing milestone; without links, no mirror (R17), the section alone declaring the work-item blockers;
+  without description writes, no section rewrite (R17, R19). A write left with nothing to send is not planned.
+- **R22.** When HERMES applies the planned writes, in the order its caller gives, it sends each one through the
+  connector on its own (GRD-23): a link removal; a link creation, after the removal of the "relates to" link it
+  replaces; a change of labels and milestone, in one write; a description rewrite, guarded (GRD-24): the item is read
+  again just before, and when its description is no longer equivalent (R4) to the one read by R15, the write fails
+  with "the description changed since it was read: rewrite deferred to the next run"; the sync marker of a rewrite
+  planned by R17 is set to the item's "is blocked by" links of its own project, read just then and sorted, so that a
+  link that failed is tried again at the next run; then the connector guards the text against the live one
+  (`providers.md` R12) and may refuse it. A write that fails, for any error the connector gives, keeps that error,
+  and the next writes are sent, those of the same item included; a cancellation stops the run.
+- **R23.** When the run has planned, it gives its caller the journal (DEP-13): the number of items read, the notes in
+  the order found, and each planned write with its item, its step and its text from R16 to R20, which says what
+  changes and why; the caller counts the writes of each step for its summary (DEP-28). Once applied, each write
+  carries its error, or none when it was sent. Nothing is stored: keeping the journal as history is a later slice's.
+- **R24.** When the run is given the versions of request blockers, by request number, the propagation uses them (R11).
+  Native WALL-E has no access to the request tracker and gives none, as the reference's script does: a request blocker
+  then requires no release, and its row keeps the version, status and lifted state it says (R2, R13).
+- **R25.** When a profile holds the `dependencies` object, HERMES validates its keys as it validates the others
+  (`skeleton.md` R6), every problem listed: every text and marker of § Interfaces is non-empty, the sync marker holds
+  `{ids}`, the start marker of a context table and each address hold `{id}`, the request link is a regular expression
+  with a group, there are exactly five column titles, and at least one heading, lifted word and priority level. The run
+  reads its texts, markers, states, scale, suffix, theme family, must-have pair and mirror switch from there
+  (decision 0006).
+
 ### Business rules and data
 
-- **Configuration** (decision 0006), given by the caller until the profile keys arrive with the run (next issue): the
+- **Configuration** (decision 0006), read from the profile's `dependencies` object (R25, § Interfaces): the
   accepted spellings of the heading and of the lifted word (the first one written), the names of the two sources, the
   blocking word, the five column titles, the three status words of a work-item blocker (open, development finished,
   closed), the help sentence, the start and end markers of the table, the sync marker (`{ids}` standing for the
   numbers), the context markers (`{id}` in the start marker standing for the request's number), the near-final
   workflow states, the workflow states, the blocked label and the fallback state, the priority scale (labels from the
-  highest level), and the suffix of the release convention. The fixtures' neutral values: heading `Blocked by`,
+  highest level), the suffix of the release convention, the markers of the steering block (`guards.md` R7), the
+  addresses written in links, the request link, the theme family, the must-have label and milestone, and the mirror
+  switch. The pure functions take them as parameters, so the tests and the replay give their own. The fixtures'
+  neutral values: heading `Blocked by`,
   sources `Request` and `Tracker`, lifted word `lifted`, context markers `<!-- BLOCKERS:CONTEXT {id} -->` and
   `<!-- BLOCKERS:CONTEXT:END -->`, suffix ` - maintenance`.
 - **Tracker syntax** (decision 0005, `guards.md` § Decisions, "Tracker syntax is a parameter"): a work-item link and a
   request link are patterns whose first group is the number (for the reference trackers, `/-/issues/<n>` or
-  `/-/work_items/<n>`, and `/issues/<n>`); the addresses written in links are templates with `{id}`. The run declares
-  them with the connectors (next issue); the tests and the replay hold them until then.
+  `/-/work_items/<n>`, and `/issues/<n>`); the addresses written in links are templates with `{id}`, from the profile.
+  The GitLab connector declares the work-item link (`GitLabTracker.WORK_ITEM_LINK`); the request link is a key of the
+  profile until the request tracker's connector declares it (question 5).
+- **The run** works on a copy of the items read: a planned change updates the copy (labels removed then added, the
+  milestone's title, the description), so each step sees the earlier ones, in planning and in plan mode alike; the
+  answers of the connector are not read back, since a connector in plan mode answers the item unchanged
+  (`providers.md` R15). A **write** of the run is one of: a link removal, a link creation (with the "relates to" link
+  it replaces), or one change of labels, milestone and description, on one item.
 - **A work item as the engine sees it**: its number; open or closed; its labels; its work-item blockers (R5) and its
   request blockers and lifted requests (R2); its priority level (R12); its release, the title of its milestone or none.
 - **Numbers** are positive integers; a reference whose number does not fit in a signed 64-bit integer is not read.
@@ -171,6 +260,16 @@ writing the trackers, and the run that applies the plan, follow in the second is
   blocked item at level 1 with its blocker.
 - Hundreds of items: the fixed points of R10 and R11 run at most as many passes as items plus two, each pass linear in
   the dependencies; a description is read in time linear in its length times its number of lines.
+- The project cannot be read, or its milestones: the run stops before any write (R15). An item's links cannot be read:
+  a note, and that item's mirror waits for the next run (R17).
+- A milestone that does not exist: never created; a note, and the rest of the write is sent (R16, R18).
+- Two items that block each other natively: no link is created, a note (R17).
+- A link to another project: never touched, and not a blocker of the mirror (R17).
+- A description changed by a person between the read and the write: the rewrite fails and waits for the next run, the
+  other writes go on (R22). A rewrite that the guard refuses: the connector's refusal, as a failed write (R22).
+- A link creation that fails: the sync marker records the links really present, so the next run tries it again (R22).
+- A tracker without labels or links (the in-memory connector): what needs them is left out (R21).
+- A profile without the `dependencies` object: the run cannot be built; its caller says so (`ci-robot.md`).
 
 ### Non-functional requirements
 
@@ -211,21 +310,44 @@ writing the trackers, and the run that applies the plan, follow in the second is
   (`DependenciesTest.kt::writesTheSectionFromTheProfileTexts`).
 - R14: above the steering block, in place, appended, alone, unchanged without dependency
   (`DependenciesTest.kt::placesTheSection`).
+- R15: one scenario on the GitLab connector's stub plans the five steps in order, each seeing the earlier ones
+  (`DependencyRunTest.kt::plansTheStepsInOrder`); a project that cannot be read stops the run before any write
+  (`DependencyRunTest.kt::stopsWhenTheProjectCannotBeRead`).
+- R16: ancestors once and in order, closed items included, the must-have milestone set or noted missing
+  (`DependencyRunTest.kt::addsAncestorLabelsAndTheMustHaveMilestone`).
+- R17: a link created, one replacing "relates to", one removed, a mutual block noted, another project's link and the
+  item itself left alone, unreadable links noted, the section rewritten with its marker, the mirror switched off
+  (`DependencyRunTest.kt::mirrorsTheNativeLinks`).
+- R18: priorities and releases with their causes, a cycle and a tie noted, a missing milestone noted
+  (`DependencyRunTest.kt::propagatesPrioritiesAndReleases`).
+- R19: a closed item normalised, a mirror rewrite and its normalisation in one write
+  (`DependencyRunTest.kt::rewritesADescriptionOnce`).
+- R20: the blocked label set, lifted, lifted to the fallback state
+  (`DependencyRunTest.kt::setsAndLiftsTheBlockedLabel`).
+- R21: on the in-memory connector, without labels and links, only milestones and descriptions are planned
+  (`DependencyRunTest.kt::leavesOutWhatTheTrackerLacks`).
+- R22: a failed write keeps its error and the next ones are sent; a changed description is deferred; the marker
+  records the links present; the connector in plan mode records the same writes as the stub receives
+  (`DependencyRunTest.kt::appliesEachWriteOnItsOwn`, `DependencyRunTest.kt::defersAChangedDescription`,
+  `DependencyRunTest.kt::plansTheSameWritesInPlanMode`).
+- R23: the journal's count, notes, steps and texts (`DependencyRunTest.kt::plansTheStepsInOrder`,
+  `DependencyRunTest.kt::appliesEachWriteOnItsOwn`).
+- R24: with a request version given, the release it requires; without, none
+  (`DependencyRunTest.kt::propagatesPrioritiesAndReleases`).
+- R25: a full `dependencies` object decodes, with its defaults; every problem is listed
+  (`ProfileTest.kt::readsTheDependencySettings`, `ProfileTest.kt::listsEveryProblemOfTheDependencySettings`).
 
 ### Out of scope / deferred
 
 Each feature of the inventory that this slice does not cover goes to the slice of the [plan](../plan/README.md),
-Phase 5, named here. "The run" is the second issue of the plan slice "Dependency engine and native WALL-E", which
-applies these plans through the connector (#66) and replaces the generated script by native WALL-E.
+Phase 5, named here.
 
-- **The run**: the fixed order of the steps and their summary, DEP-28; journaling every automatic change with its
-  cause, one history entry per item, DEP-13 (the causes are R12's); creating a missing release milestone, its setting
-  and its due date, or else the warning when the milestone is not imposed, DEP-08; the must-have milestone, DEP-10, and
-  the ancestor labels, DEP-11, which are steps of the same run with no fixture; and the native link mirror, DEP-24, with
-  the link writes of DEP-05 (creating a link for a number added to the section, replacing a "relates to" link by an
-  "is blocked by" one, never creating a mutual block, an item never blocking itself, the links of other projects left
-  alone, a failed link retried at the next run because the sync marker records the links really present after the
-  writes). The run also isolates a refused write to its item (GRD-23).
+- **What the run leaves to other slices**: creating a missing release milestone, with its setting and its due date in
+  working days (the first half of DEP-08; the run notes the milestone instead, R18): the slice "Backlog steering",
+  which brings the milestone writes (`providers.md` § Out of scope); keeping the journal as one history entry per item
+  (the history part of DEP-13): the slice "Settings, secrets, roles, sharing, history"; running the run from the
+  application, after the backlog refresh (the trigger of DEP-28): the slice "Redmine connector, links and sync", which
+  brings "Sync everything" (PRV-07).
 - **The request tracker's side**: deciding that a request blocker is lifted when it is resolved or closed (the request
   part of DEP-03), refreshing the version and status of request blockers from the links or the request tracker,
   best-effort, DEP-23, and building the context table of a request entered by hand, DEP-04: the slice "Redmine
@@ -239,9 +361,8 @@ applies these plans through the connector (#66) and replaces the generated scrip
   scoped label replacing the labels of its scope, when the tracker does not answer them; the connector answers the
   work item after each change (`providers.md` R10), and exclusive scoped labels are a capability of the slice
   "Backlog steering" (`providers.md` § Out of scope), which replays the fixture.
-- **The profile keys** for the texts, markers, states, scale and suffix of § Business rules: they arrive in
-  `profiles/profile.schema.json` with the run, the first slice that reads a profile for them; until then the callers,
-  the tests and the replay give the values.
+- **The request blockers of tracked links**, the first step of DEP-28's order, and the request versions the run is
+  given (R24): the slice "Redmine connector, links and sync".
 
 ## 2. Technical solution
 
@@ -262,6 +383,16 @@ applies these plans through the connector (#66) and replaces the generated scrip
   `conformance/fixtures/dependencies/`; the domain joins the started domains with its last slice ("Backlog steering"),
   so its four other files stay pending until then. The replay holds the link syntax and the texts that the fixtures do
   not give.
+- `Run.kt`: `DependencyRun` (R15 to R24), built with a `DeliveryTracker`, the profile's `DependencySettings`, the
+  connector's work-item link and the request versions (none by default). `plan()` reads the items and milestones
+  (R15), then runs the five private steps over a mutable copy of each item (`Copy`: labels, milestone, description):
+  `themes` (R16), `links` (R17), `propagation` (R18), `sections` (R19), `derivedStates` (R20), each gated by the
+  tracker's capabilities (R21), and answers a `RunPlan` of the count, the notes and the `RunWrite`s. `apply(writes)`
+  sends them one by one (R22) and answers a `RunResult` per write, with its error or `null`. `sectionFormat` builds
+  the `SectionFormat` of the profile and the connector.
+- `Profile.kt`: `DependencySettings`, `MarkerSettings`, `ThemeSettings`, `MustHaveSettings`, and their rules in
+  `PROFILE_RULES` (R25), with the value types that they need: a list of strings and a boolean; `profile.schema.json`
+  says the same, kept equal by `ProfileFilesTest.kt::schemaMatchesValidation` (`skeleton.md` R7).
 
 ### Data model and migrations
 
@@ -285,8 +416,41 @@ None: nothing is stored.
 | `priorityLevel` | labels, priority scale | the level from 1, or `null` |
 | `toWorkItemChange` | the item's current level or `null`, priority scale, milestone IDs by title | `WorkItemChange` or `null` |
 
+| `DependencyRun.plan` | none (the tracker, settings, work-item link and request versions are the run's) | `RunPlan(items, notes, writes)` |
+| `DependencyRun.apply` | the writes to send, in order | one `RunResult(write, error)` per write |
+| `DependencySettings.sectionFormat` | the connector's work-item link | `SectionFormat` |
+
 The fixtures' inputs map to these parameters: `section.heading` and `section.liftedWord` to one-spelling lists,
 `contextMarkers` to `Markers`, `nearFinal` to near-final states, `lowestPriority` to the lowest level.
+
+A `RunWrite` holds its item, its `RunStep` (`THEMES`, `LINKS`, `PROPAGATION`, `SECTIONS`, `DERIVED_STATES`), its
+text (R16 to R20), and what it sends: a link ID to remove (`unlink`), a blocker to link (`link`, with the `replaces`
+link ID), or a `WorkItemChange`, with the description read by R15 (`read`) and whether the sync marker is set when it
+is sent (`syncLinks`).
+
+**Profile keys** (R25), in the optional `dependencies` object of a profile; every key is required unless said, every
+string has at least one character, and every list holds strings of at least one character:
+
+| Key | Type | Rule |
+|---|---|---|
+| `headings` | list, ≥ 1 | the accepted spellings of the heading, the first one written (R1) |
+| `columns` | list, exactly 5 | the column titles (R13) |
+| `workItemSource`, `requestSource` | string | the names of the two sources (R2) |
+| `liftedWords` | list, ≥ 1 | the accepted spellings of the lifted word, the first one written (R2) |
+| `blockingWord`, `openWord`, `developmentFinishedWord`, `closedWord`, `help` | string | the words and the help sentence (R13) |
+| `tableMarkers.start`, `tableMarkers.end` | string | the markers of the table (R13) |
+| `syncMarker` | string holding `{ids}` | the sync marker (R5) |
+| `contextMarkers.start`, `contextMarkers.end` | string, the start holding `{id}` | the markers of a context table (R2) |
+| `steeringMarkers.start`, `steeringMarkers.end` | string | the markers of the steering block (R14, `guards.md` R7) |
+| `requestLink` | regular expression with a group | a request link, the number in its first group (R2) |
+| `workItemAddress`, `requestAddress` | string holding `{id}`, optional | the addresses written in links; absent, `#<n>` (R13) |
+| `nearFinalStates`, `workflowStates` | list | the near-final and all the workflow states (R6, R8) |
+| `blockedLabel`, `fallbackState` | string, optional | the derived states; no blocked label switches them off (R8) |
+| `priorityScale` | list, ≥ 1 | the priority labels, highest level first (R10, R12) |
+| `releaseSuffix` | string | the suffix of the release convention (R11) |
+| `themes.prefix`, `themes.separator` | string; the object optional | the theme family; absent, no ancestor labels (R16) |
+| `mustHave.label`, `mustHave.milestone` | string; the object optional | the must-have pair; absent, no must-have milestone (R16) |
+| `nativeLinks` | boolean, optional, `true` by default | the native link mirror (R17) |
 
 ### Traceability
 
@@ -296,6 +460,8 @@ The fixtures' inputs map to these parameters: `section.heading` and `section.lif
 | R2 to R5, R13, R14 | `Section.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R6 to R8 | `Blockers.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R9 to R12 | `Propagation.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
+| R15 to R24 | `Run.kt` | `DependencyRunTest.kt` |
+| R25 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -322,6 +488,22 @@ The fixtures' inputs map to these parameters: `section.heading` and `section.lif
   each reading what the previous one wrote, so the plans are not merged into one write per item. The milestone is
   given by its ID, from a map the run builds from the tracker's milestones. Rejected: a plan type of its own, which
   would only copy `WorkItemChange`.
+- **The run plans every step, then applies** (2026-12-18, #73), as the reference's script does: each step reads the
+  run's copy of the items, never the connector's answer, so the dry run, whose connector answers the item unchanged
+  (`providers.md` R15), plans what the real run sends, and the caller can sort and cap the writes (`ci-robot.md`).
+  Rejected: writing step by step and reading each answer back, as the reference's application does, which the plan
+  mode cannot follow. A `RunWrite` wraps the engine's `WorkItemChange` with what it cannot hold (the link writes, the
+  text of the journal and the description read); it does not copy it.
+- **One description write per item** (2026-12-18, #73): the reference's script folds the normalisation into the
+  mirror's rewrite (R19), so the shadow run compares one rewrite; two would also run the guard twice on one change.
+- **The theme family** (2026-12-18, #73): a label of the family starts with the prefix and the rest does not start with
+  the separator, so a prefix `theme:` does not take the scoped `theme::x`. The reference tests a prefix ending with two
+  colons apart; the one rule gives the same answer but for a rest starting with three colons, which no label has.
+- **Links of the item's own project** (2026-12-18, #73): a link is compared by its project ID with the work item's,
+  which the connector now reads (`providers.md` R1), as the reference compares them.
+- **Native "blocks" links are not detected at run time** (2026-12-18, #73): a tracker edition without them refuses the
+  link creation, a failed write (R22) at each run, until the team switches the mirror off (`nativeLinks`), as the
+  reference's setting does. `providers.md` § Out of scope gave the detection to this slice: question 7.
 - **The priority scale is a list of labels** (2026-12-18): the level is the position in the profile's list, which
   replaces the reference's hard-coded prefix and numbers (inventory, genericity notes); the label removed is the
   scale's label for the current level, as the reference removes its canonical label. Question 4 below.
@@ -350,3 +532,16 @@ the status says implemented, an exception to the suite's rule that the answers c
 4. **A priority outside the scale is no priority** (R12): the reference reads any number after its priority prefix as
    a level, so a level beyond its scale counts; the rewrite reads only the labels of the profile's scale (the smallest
    option). Recommendation: keep the scale's labels only.
+5. **The request link is a profile key** (R25): the request tracker's syntax belongs to its connector (decision 0005,
+   `guards.md` § Decisions), which comes with the slice "Redmine connector, links and sync"; until then a request link
+   that nobody reads would make R13 drop its row. Recommendation: keep the key until that slice, then let the connector
+   declare the pattern and remove the key.
+6. **A rewrite refused by the guard is a failed write** (R22): the reference's script runs the guard while planning,
+   notes the refusal and plans nothing, so its run ends without error; the run guards when it sends, in the connector,
+   so the refusal is an error and the pipeline fails (`ci-robot.md` R5). Recommendation: keep the error, since a refused
+   rewrite needs a person, and say so in the shadow run's comparison of exit codes.
+7. **Native "blocks" links are not detected** (§ Decisions). Recommendation: keep the profile switch; detect the
+   capability when a second tracker edition without it is steered.
+8. **A project with more than 100 milestones stops the run** (R15): the connector reads one page of 100 milestones
+   (`providers.md` R8), while the reference looks a milestone up by its title. Recommendation: before the shadow run,
+   count the reference project's milestones; past 100, add a lookup by title to the connector.
