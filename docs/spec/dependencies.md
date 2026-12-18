@@ -346,16 +346,13 @@ The fixtures' inputs map to these parameters: `section.heading` and `section.lif
      item included, while every other part of the propagation leaves closed items out (DEP-25). Answer: add it to open
      items only. Applied: R11; no exported case showed a closed item harmonised, and the reference's behaviour is listed
      in the `excluded` of `propagationPlan.json` so that no case pins it.
+  3. *A version is the first number found* (R11): a release outside the convention, such as "Sprint 12", compares as
+     version 12.0.0, so it can win over a versioned release and be propagated to the items it blocks. No fixture case
+     shows it. Answer: keep it for parity, and revisit after the shadow run.
+  4. *A priority outside the scale is no priority* (R12): the reference reads any number after its priority prefix as
+     a level, so a level beyond its scale counts; the rewrite reads only the labels of the profile's scale. Answer: keep
+     the scale's labels only.
 
 ### Open questions
 
-The reference's doubtful behaviours found while writing this slice, recorded rather than chosen. Each keeps the
-reference's behaviour (or the smallest option, said so) until the owner answers; they are left open on purpose while
-the status says implemented, an exception to the suite's rule that the answers close, as `guards.md` did.
-
-3. **A version is the first number found** (R11): a release outside the convention, such as "Sprint 12", compares as
-   version 12.0.0, so it can win over a versioned release and be propagated to the items it blocks. No fixture case
-   shows it. Recommendation: keep it for parity, and revisit after the shadow run.
-4. **A priority outside the scale is no priority** (R12): the reference reads any number after its priority prefix as
-   a level, so a level beyond its scale counts; the rewrite reads only the labels of the profile's scale (the smallest
-   option). Recommendation: keep the scale's labels only.
+None.
