@@ -12,6 +12,10 @@
       ],
       "id": "no-section",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "Goal\n\n#12 and https://requests.example.org/issues/101",
         "section": {
           "heading": "Blocked by",
@@ -43,6 +47,10 @@
       ],
       "id": "free-text",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "Goal\n\n## Blocked by\n\n- #12 and !13, #12 again\n- https://tracker.example.org/group/app/-/issues/14\n- https://tracker.example.org/group/app/-/work_items/15\n- https://requests.example.org/issues/101\n- [#102](https://requests.example.org/issues/102)\n- ##not a ref\n\n## Notes\n\n#99",
         "section": {
           "heading": "Blocked by",
@@ -67,6 +75,10 @@
       ],
       "id": "heading-variants",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "Intro\n\n### blocked by :\n\n#21\n\n# Next\n\n#22",
         "section": {
           "heading": "Blocked by",
@@ -91,6 +103,10 @@
       ],
       "id": "heading-without-space",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "#Blocked by\n#23",
         "section": {
           "heading": "Blocked by",
@@ -113,6 +129,10 @@
       ],
       "id": "not-a-heading",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "This item is blocked by #24.",
         "section": {
           "heading": "Blocked by",
@@ -143,6 +163,10 @@
       ],
       "id": "table",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n| [#101](https://requests.example.org/issues/101) | Request | 1.3.0 | In progress | lifted |\n| #102 | Request | - | - | **blocking** |\n| [#12](https://tracker.example.org/group/app/-/issues/12) | Tracker | v1.2.0 | open | **blocking** |\n\nAlso #30.",
         "section": {
           "heading": "Blocked by",
@@ -171,6 +195,10 @@
       ],
       "id": "old-table",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "## Blocked by\n\n| Source | References |\n|---|---|\n| Request | [#101](https://requests.example.org/issues/101) _(1.3.0)_, #102 _(v2.0.0)_ |\n| Tracker | #12, #13 |\n",
         "section": {
           "heading": "Blocked by",
@@ -182,7 +210,7 @@
       "today": "2026-03-18"
     },
     {
-      "description": "A request's context table inside the managed block is never parsed.",
+      "description": "A request's context table, between its markers, is never parsed.",
       "expected": {
         "liftedRequests": [
           101
@@ -200,7 +228,11 @@
       ],
       "id": "context-ignored",
       "input": {
-        "description": "## Blocked by\n\n<!-- DEPS:START -->\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n| [#101](https://requests.example.org/issues/101) | Request | 1.3.0 | In progress | lifted |\n| #102 | Request | - | - | **blocking** |\n| [#12](https://tracker.example.org/group/app/-/issues/12) | Tracker | v1.2.0 | open | **blocking** |\n<!-- DEPS:CTX 101 -->\n| Field | #555 |\n<!-- DEPS:CTX:END -->\n<!-- DEPS:END -->",
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
+        "description": "## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n| [#101](https://requests.example.org/issues/101) | Request | 1.3.0 | In progress | lifted |\n| #102 | Request | - | - | **blocking** |\n| [#12](https://tracker.example.org/group/app/-/issues/12) | Tracker | v1.2.0 | open | **blocking** |\n<!-- BLOCKERS:CONTEXT 101 -->\n| Field | #555 |\n<!-- BLOCKERS:CONTEXT:END -->",
         "section": {
           "heading": "Blocked by",
           "liftedWord": "lifted",

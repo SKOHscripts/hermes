@@ -30,6 +30,10 @@
       ],
       "id": "current-format",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n| [#101](https://requests.example.org/issues/101) | Request | 1.3.0 | In progress | lifted |\n| #102 | Request | - | - | **blocking** |\n| [#12](https://tracker.example.org/group/app/-/issues/12) | Tracker | v1.2.0 | open | **blocking** |\n",
         "section": {
           "heading": "Blocked by",
@@ -63,6 +67,10 @@
       ],
       "id": "old-format",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "## Blocked by\n\n| Source | References |\n|---|---|\n| Request | [#101](https://requests.example.org/issues/101) _(1.3.0)_, #102 _(v2.0.0)_ |\n| Tracker | #12, #13 |\n",
         "section": {
           "heading": "Blocked by",
@@ -89,6 +97,10 @@
       ],
       "id": "first-row-wins",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "## Blocked by\n\n| #12 | Tracker | v1.0.0 | open | **blocking** |\n| #12 | Tracker | v2.0.0 | closed | lifted |\n",
         "section": {
           "heading": "Blocked by",
@@ -107,6 +119,10 @@
       ],
       "id": "no-section",
       "input": {
+        "contextMarkers": {
+          "end": "<!-- BLOCKERS:CONTEXT:END -->",
+          "start": "<!-- BLOCKERS:CONTEXT {id} -->"
+        },
         "description": "| #12 | Tracker | v1.0.0 | open | x |",
         "section": {
           "heading": "Blocked by",

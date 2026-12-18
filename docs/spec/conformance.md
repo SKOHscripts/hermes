@@ -141,7 +141,9 @@ must say which features of the inventory they prove, so that the missing ones ar
     release convention, ` - maintenance` (input `releaseSuffix`), which a request blocker's version and the
     harmonisation of an unprefixed release write; the section heading, `Blocked by`, matched with the reference's
     tolerance (heading level 1 to 6, any case, optional colon); the source column's names, `Request` and `Tracker`;
-    the word that marks a request lifted, `lifted` (the last three in the input `section`). Section bounds are
+    the word that marks a request lifted, `lifted` (the last three in the input `section`); the markers around a
+    request's context table, `<!-- BLOCKERS:CONTEXT <id> -->` and `<!-- BLOCKERS:CONTEXT:END -->` (input
+    `contextMarkers`, `{id}` standing for the request number). Section bounds are
     character offsets, and the cases are ASCII. Not exported: carriage-return line endings in
     `descriptionsEquivalent` (a fixture string never holds one, R3, so they are listed in its `excluded`).
   - `forecast`: `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday`, `holidayCalendar`,
