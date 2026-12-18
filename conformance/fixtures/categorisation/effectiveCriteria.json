@@ -1,0 +1,347 @@
+{
+  "cases": [
+    {
+      "description": "Never saved: the defaults, then a workflow criterion on the state prefix.",
+      "expected": [
+        {
+          "multiple": false,
+          "name": "Priority",
+          "prefix": "priority::"
+        },
+        {
+          "multiple": true,
+          "name": "Theme",
+          "prefix": "theme:"
+        },
+        {
+          "multiple": false,
+          "name": "Importance",
+          "prefix": "importance::"
+        },
+        {
+          "multiple": true,
+          "name": "Coverage",
+          "prefix": "coverage:"
+        },
+        {
+          "multiple": false,
+          "name": "Workflow",
+          "prefix": "state::"
+        }
+      ],
+      "features": [
+        "TRI-03"
+      ],
+      "id": "defaults-and-workflow",
+      "input": {
+        "defaultCriteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": false,
+            "name": "Importance",
+            "prefix": "importance::"
+          },
+          {
+            "multiple": true,
+            "name": "Coverage",
+            "prefix": "coverage:"
+          }
+        ],
+        "saved": null,
+        "statePrefix": "state::",
+        "states": [
+          "state::analysis",
+          "state::ready"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No state configured: no workflow criterion.",
+      "expected": [
+        {
+          "multiple": false,
+          "name": "Priority",
+          "prefix": "priority::"
+        },
+        {
+          "multiple": true,
+          "name": "Theme",
+          "prefix": "theme:"
+        },
+        {
+          "multiple": false,
+          "name": "Importance",
+          "prefix": "importance::"
+        },
+        {
+          "multiple": true,
+          "name": "Coverage",
+          "prefix": "coverage:"
+        }
+      ],
+      "features": [
+        "TRI-03"
+      ],
+      "id": "defaults-without-states",
+      "input": {
+        "defaultCriteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": false,
+            "name": "Importance",
+            "prefix": "importance::"
+          },
+          {
+            "multiple": true,
+            "name": "Coverage",
+            "prefix": "coverage:"
+          }
+        ],
+        "saved": null,
+        "statePrefix": "state::",
+        "states": []
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No state prefix: no workflow criterion.",
+      "expected": [
+        {
+          "multiple": false,
+          "name": "Priority",
+          "prefix": "priority::"
+        },
+        {
+          "multiple": true,
+          "name": "Theme",
+          "prefix": "theme:"
+        },
+        {
+          "multiple": false,
+          "name": "Importance",
+          "prefix": "importance::"
+        },
+        {
+          "multiple": true,
+          "name": "Coverage",
+          "prefix": "coverage:"
+        }
+      ],
+      "features": [
+        "TRI-03"
+      ],
+      "id": "defaults-without-prefix",
+      "input": {
+        "defaultCriteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": false,
+            "name": "Importance",
+            "prefix": "importance::"
+          },
+          {
+            "multiple": true,
+            "name": "Coverage",
+            "prefix": "coverage:"
+          }
+        ],
+        "saved": null,
+        "statePrefix": "",
+        "states": [
+          "state::analysis"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A default already on the state prefix: no second criterion.",
+      "expected": [
+        {
+          "multiple": false,
+          "name": "Priority",
+          "prefix": "priority::"
+        },
+        {
+          "multiple": true,
+          "name": "Theme",
+          "prefix": "theme:"
+        },
+        {
+          "multiple": false,
+          "name": "Importance",
+          "prefix": "importance::"
+        },
+        {
+          "multiple": true,
+          "name": "Coverage",
+          "prefix": "coverage:"
+        }
+      ],
+      "features": [
+        "TRI-03"
+      ],
+      "id": "prefix-already-used",
+      "input": {
+        "defaultCriteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": false,
+            "name": "Importance",
+            "prefix": "importance::"
+          },
+          {
+            "multiple": true,
+            "name": "Coverage",
+            "prefix": "coverage:"
+          }
+        ],
+        "saved": null,
+        "statePrefix": "priority::",
+        "states": [
+          "priority::high"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A saved list is used as is, without workflow criterion; several values follow the prefix.",
+      "expected": [
+        {
+          "multiple": false,
+          "name": "Team",
+          "prefix": "team::"
+        },
+        {
+          "multiple": true,
+          "name": "Theme",
+          "prefix": "theme:"
+        }
+      ],
+      "features": [
+        "TRI-03"
+      ],
+      "id": "saved-as-is",
+      "input": {
+        "defaultCriteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": false,
+            "name": "Importance",
+            "prefix": "importance::"
+          },
+          {
+            "multiple": true,
+            "name": "Coverage",
+            "prefix": "coverage:"
+          }
+        ],
+        "saved": [
+          {
+            "multiple": true,
+            "name": "Team",
+            "prefix": "team::"
+          },
+          {
+            "multiple": false,
+            "name": "Theme",
+            "prefix": "theme:"
+          }
+        ],
+        "statePrefix": "state::",
+        "states": [
+          "state::analysis"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A saved empty list stays empty.",
+      "expected": [],
+      "features": [
+        "TRI-03"
+      ],
+      "id": "saved-empty",
+      "input": {
+        "defaultCriteria": [
+          {
+            "multiple": false,
+            "name": "Priority",
+            "prefix": "priority::"
+          },
+          {
+            "multiple": true,
+            "name": "Theme",
+            "prefix": "theme:"
+          },
+          {
+            "multiple": false,
+            "name": "Importance",
+            "prefix": "importance::"
+          },
+          {
+            "multiple": true,
+            "name": "Coverage",
+            "prefix": "coverage:"
+          }
+        ],
+        "saved": [],
+        "statePrefix": "state::",
+        "states": [
+          "state::analysis"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "categorisation",
+  "format": 1,
+  "function": "effectiveCriteria",
+  "kind": "function",
+  "reference": "app/config.py::triage_criteria"
+}

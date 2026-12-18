@@ -157,11 +157,13 @@ must say which features of the inventory they prove, so that the missing ones ar
     `requirements` to draft requirements), the acceptance label values of the acceptance queues (`acceptanceValues`:
     `validated`, `in progress`, `to assign`), and the theme label prefix removed from a theme typed in an initiative
     (`themePrefix`, `theme:`). Not exported: the cadence in words (display text in another language, in `workPlan`).
-  - `categorisation`: `triageView`, `normalizeCriteria`, `labelScope`, `scopedLabelChange`, `unknownStateLabels`. The
-    precise-theme rule applies to the theme label family, whose prefix the reference hard-codes: the cases write the
-    invented family `theme:` and give it as `themePrefix`. Not exported: the default criteria used while no list is
-    saved, and the removal of a saved criterion on the retired prefix of an old state family (hard-coded instance
-    values, read from the settings).
+  - `categorisation`: `triageView`, `normalizeCriteria`, `labelScope`, `scopedLabelChange`, `unknownStateLabels`,
+    `effectiveCriteria`, `savedCriteria`. The precise-theme rule applies to the theme label family, whose prefix the
+    reference hard-codes: the cases write the invented family `theme:` and give it as `themePrefix`. Translated values
+    (R2): the default criteria used while no list is saved (`defaultCriteria`: Priority `priority::`, Theme `theme:`,
+    Importance `importance::`, Coverage `coverage:`), and the retired prefix of an old state family whose saved
+    criteria are dropped (`retiredPrefix`, `legacy::`). The saved list comes from the case (`saved`, `null` when
+    never saved), never from a settings file.
   - `ci-robot`: `missingCriteria`, `reminderRecipients`, `reminderPlan`, `reminderShare`, `reminderCoverage`,
     `suggestedThemes`, `dryRunMode`. The reference keeps these rules in the robot script it generates: the exporter
     generates it from invented settings and calls its functions without any tracker access. The "no answer" label is
