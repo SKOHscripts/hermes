@@ -1,0 +1,120 @@
+{
+  "cases": [
+    {
+      "description": "Name and themes trimmed, duplicates and empty rows dropped, weight a whole number at least 0 (invalid or missing: 1).",
+      "expected": [
+        {
+          "name": "Platform",
+          "themes": [
+            "core",
+            "api"
+          ],
+          "weight": 3
+        },
+        {
+          "name": "Reporting",
+          "themes": [
+            "reports"
+          ],
+          "weight": 0
+        },
+        {
+          "name": "Billing",
+          "themes": [
+            "billing"
+          ],
+          "weight": 1
+        },
+        {
+          "name": "Search",
+          "themes": [
+            "search"
+          ],
+          "weight": 1
+        },
+        {
+          "name": "Mobile",
+          "themes": [
+            "mobile"
+          ],
+          "weight": 1
+        }
+      ],
+      "features": [
+        "QUE-25"
+      ],
+      "id": "cleaned",
+      "input": {
+        "initiatives": [
+          {
+            "name": " Platform ",
+            "themes": [
+              "core",
+              " core ",
+              "",
+              "api"
+            ],
+            "weight": "3"
+          },
+          {
+            "name": "",
+            "themes": [
+              "ops"
+            ],
+            "weight": 1
+          },
+          {
+            "name": "No themes",
+            "themes": [
+              "",
+              "  "
+            ],
+            "weight": 1
+          },
+          {
+            "name": "Reporting",
+            "themes": [
+              "reports"
+            ],
+            "weight": "-2"
+          },
+          {
+            "name": "Billing",
+            "themes": [
+              "billing"
+            ],
+            "weight": "many"
+          },
+          {
+            "name": "Search",
+            "themes": [
+              "search"
+            ]
+          },
+          {
+            "name": "Mobile",
+            "themes": [
+              "mobile"
+            ],
+            "weight": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "work-queues",
+  "excluded": [
+    {
+      "behaviour": "A theme typed with the theme label prefix loses it.",
+      "features": [
+        "QUE-25"
+      ],
+      "reason": "hard-coded instance value: the prefix is the reference's own label family."
+    }
+  ],
+  "format": 1,
+  "function": "normalizeInitiatives",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::normalize_macros"
+}

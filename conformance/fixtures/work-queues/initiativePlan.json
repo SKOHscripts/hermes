@@ -1,0 +1,1329 @@
+{
+  "cases": [
+    {
+      "description": "Each queue is shared between initiatives by weight; sub-themes and case match; other themes last.",
+      "expected": {
+        "deferredCount": 0,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 2
+          },
+          {
+            "name": "Reporting",
+            "themes": [
+              "reports"
+            ],
+            "weight": 1
+          }
+        ],
+        "optionalCount": 0,
+        "otherWeight": 1,
+        "queues": [
+          {
+            "byInitiative": [
+              {
+                "count": 4,
+                "initiative": "Platform"
+              },
+              {
+                "count": 2,
+                "initiative": "Reporting"
+              },
+              {
+                "count": 1,
+                "initiative": null
+              }
+            ],
+            "count": 7,
+            "hidden": 0,
+            "items": [
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 1,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Reporting",
+                "item": 4,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": null,
+                "item": 6,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 2,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 3,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 7,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Reporting",
+                "item": 5,
+                "optional": false,
+                "via": null
+              }
+            ],
+            "optionalCount": 0,
+            "queue": "otherStates"
+          }
+        ],
+        "shares": [
+          {
+            "initiative": "Platform",
+            "percent": 50,
+            "weight": 2
+          },
+          {
+            "initiative": "Reporting",
+            "percent": 25,
+            "weight": 1
+          },
+          {
+            "initiative": null,
+            "percent": 25,
+            "weight": 1
+          }
+        ],
+        "total": 7,
+        "waiting": [],
+        "waitingCount": 0,
+        "waitingHidden": 0
+      },
+      "features": [
+        "QUE-10",
+        "QUE-23",
+        "QUE-24",
+        "QUE-17"
+      ],
+      "id": "shared-by-weight",
+      "input": {
+        "blockedLabel": "blocked",
+        "dueSoonDays": 30,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 2
+          },
+          {
+            "name": "Reporting",
+            "themes": [
+              "reports"
+            ],
+            "weight": 1
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "otherWeight": 1,
+        "queueLimit": 0,
+        "workItems": [
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 1,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 2,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "Core:api"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 3,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 4,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 5,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 6,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "misc"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 7,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": "analysis"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocker joins the best initiative of what it unblocks, transitively, and never comes after it.",
+      "expected": {
+        "deferredCount": 0,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 2
+          },
+          {
+            "name": "Reporting",
+            "themes": [
+              "reports"
+            ],
+            "weight": 1
+          }
+        ],
+        "optionalCount": 0,
+        "otherWeight": 1,
+        "queues": [
+          {
+            "byInitiative": [
+              {
+                "count": 3,
+                "initiative": "Platform"
+              },
+              {
+                "count": 1,
+                "initiative": "Reporting"
+              },
+              {
+                "count": 1,
+                "initiative": null
+              }
+            ],
+            "count": 5,
+            "hidden": 0,
+            "items": [
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 4,
+                "optional": false,
+                "via": 5
+              },
+              {
+                "deferred": false,
+                "initiative": "Reporting",
+                "item": 1,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 3,
+                "optional": false,
+                "via": 5
+              },
+              {
+                "deferred": false,
+                "initiative": null,
+                "item": 2,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 5,
+                "optional": false,
+                "via": null
+              }
+            ],
+            "optionalCount": 0,
+            "queue": "otherStates"
+          }
+        ],
+        "shares": [
+          {
+            "initiative": "Platform",
+            "percent": 50,
+            "weight": 2
+          },
+          {
+            "initiative": "Reporting",
+            "percent": 25,
+            "weight": 1
+          },
+          {
+            "initiative": null,
+            "percent": 25,
+            "weight": 1
+          }
+        ],
+        "total": 5,
+        "waiting": [],
+        "waitingCount": 0,
+        "waitingHidden": 0
+      },
+      "features": [
+        "QUE-10",
+        "QUE-23"
+      ],
+      "id": "attached-via-unblocked",
+      "input": {
+        "blockedLabel": "blocked",
+        "dueSoonDays": 30,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 2
+          },
+          {
+            "name": "Reporting",
+            "themes": [
+              "reports"
+            ],
+            "weight": 1
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "otherWeight": 1,
+        "queueLimit": 0,
+        "workItems": [
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 1,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [
+              3
+            ],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 2,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "misc"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [
+              4
+            ],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 3,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "misc"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 4,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [
+              3
+            ],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 5,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": "analysis"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Optional items come after all the others in each queue, except one that unblocks a more important item.",
+      "expected": {
+        "deferredCount": 0,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 2
+          },
+          {
+            "name": "Reporting",
+            "themes": [
+              "reports"
+            ],
+            "weight": 1
+          }
+        ],
+        "optionalCount": 2,
+        "otherWeight": 1,
+        "queues": [
+          {
+            "byInitiative": [
+              {
+                "count": 2,
+                "initiative": "Platform"
+              },
+              {
+                "count": 3,
+                "initiative": "Reporting"
+              }
+            ],
+            "count": 5,
+            "hidden": 0,
+            "items": [
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 4,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Reporting",
+                "item": 2,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Reporting",
+                "item": 5,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 1,
+                "optional": true,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Reporting",
+                "item": 3,
+                "optional": true,
+                "via": null
+              }
+            ],
+            "optionalCount": 2,
+            "queue": "otherStates"
+          }
+        ],
+        "shares": [
+          {
+            "initiative": "Platform",
+            "percent": 50,
+            "weight": 2
+          },
+          {
+            "initiative": "Reporting",
+            "percent": 25,
+            "weight": 1
+          },
+          {
+            "initiative": null,
+            "percent": 25,
+            "weight": 1
+          }
+        ],
+        "total": 5,
+        "waiting": [],
+        "waitingCount": 0,
+        "waitingHidden": 0
+      },
+      "features": [
+        "QUE-11"
+      ],
+      "id": "optional-last",
+      "input": {
+        "blockedLabel": "blocked",
+        "dueSoonDays": 30,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 2
+          },
+          {
+            "name": "Reporting",
+            "themes": [
+              "reports"
+            ],
+            "weight": 1
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "otherWeight": 1,
+        "queueLimit": 0,
+        "workItems": [
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 1,
+            "importance": "optional",
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 2,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 3,
+            "importance": "optional",
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 4,
+            "importance": "optional",
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [
+              4
+            ],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 5,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": "analysis"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An item blocked only by work items leaves the waiting list for next to start, never before its blockers; one waiting for a request stays in the waiting list.",
+      "expected": {
+        "deferredCount": 2,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 2
+          },
+          {
+            "name": "Reporting",
+            "themes": [
+              "reports"
+            ],
+            "weight": 1
+          }
+        ],
+        "optionalCount": 0,
+        "otherWeight": 1,
+        "queues": [
+          {
+            "byInitiative": [
+              {
+                "count": 2,
+                "initiative": "Platform"
+              }
+            ],
+            "count": 2,
+            "hidden": 0,
+            "items": [
+              {
+                "deferred": true,
+                "initiative": "Platform",
+                "item": 5,
+                "optional": false,
+                "via": 2
+              },
+              {
+                "deferred": true,
+                "initiative": "Platform",
+                "item": 2,
+                "optional": false,
+                "via": null
+              }
+            ],
+            "optionalCount": 0,
+            "queue": "nextToStart"
+          },
+          {
+            "byInitiative": [
+              {
+                "count": 1,
+                "initiative": "Platform"
+              },
+              {
+                "count": 1,
+                "initiative": null
+              }
+            ],
+            "count": 2,
+            "hidden": 0,
+            "items": [
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 1,
+                "optional": false,
+                "via": 2
+              },
+              {
+                "deferred": false,
+                "initiative": null,
+                "item": 4,
+                "optional": false,
+                "via": null
+              }
+            ],
+            "optionalCount": 0,
+            "queue": "otherStates"
+          }
+        ],
+        "shares": [
+          {
+            "initiative": "Platform",
+            "percent": 50,
+            "weight": 2
+          },
+          {
+            "initiative": "Reporting",
+            "percent": 25,
+            "weight": 1
+          },
+          {
+            "initiative": null,
+            "percent": 25,
+            "weight": 1
+          }
+        ],
+        "total": 5,
+        "waiting": [
+          {
+            "blocker": 1,
+            "initiative": null,
+            "items": [
+              3
+            ],
+            "kind": "workItem"
+          },
+          {
+            "blocker": 101,
+            "initiative": null,
+            "items": [
+              3
+            ],
+            "kind": "request"
+          }
+        ],
+        "waitingCount": 1,
+        "waitingHidden": 0
+      },
+      "features": [
+        "QUE-13",
+        "QUE-04"
+      ],
+      "id": "deferred-after-blockers",
+      "input": {
+        "blockedLabel": "blocked",
+        "dueSoonDays": 30,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 2
+          },
+          {
+            "name": "Reporting",
+            "themes": [
+              "reports"
+            ],
+            "weight": 1
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "otherWeight": 1,
+        "queueLimit": 0,
+        "workItems": [
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 1,
+            "importance": null,
+            "open": true,
+            "priority": 3,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": true,
+            "blockedBy": [
+              5
+            ],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 2,
+            "importance": null,
+            "open": true,
+            "priority": 1,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": null
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": true,
+            "blockedBy": [
+              1
+            ],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 5,
+            "importance": null,
+            "open": true,
+            "priority": 3,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "reports"
+            ],
+            "workflowState": null
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": true,
+            "blockedBy": [
+              1
+            ],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 3,
+            "importance": null,
+            "open": true,
+            "priority": 1,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [
+              101
+            ],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 4,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": "analysis"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A weight of 0 means after the others and takes no share; the limit cuts the not-started queues.",
+      "expected": {
+        "deferredCount": 0,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 1
+          }
+        ],
+        "optionalCount": 0,
+        "otherWeight": 0,
+        "queues": [
+          {
+            "byInitiative": [
+              {
+                "count": 3,
+                "initiative": "Platform"
+              },
+              {
+                "count": 2,
+                "initiative": null
+              }
+            ],
+            "count": 5,
+            "hidden": 3,
+            "items": [
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 1,
+                "optional": false,
+                "via": null
+              },
+              {
+                "deferred": false,
+                "initiative": "Platform",
+                "item": 3,
+                "optional": false,
+                "via": null
+              }
+            ],
+            "optionalCount": 0,
+            "queue": "otherStates"
+          }
+        ],
+        "shares": [
+          {
+            "initiative": "Platform",
+            "percent": 100,
+            "weight": 1
+          }
+        ],
+        "total": 7,
+        "waiting": [
+          {
+            "blocker": 101,
+            "initiative": null,
+            "items": [
+              6
+            ],
+            "kind": "request"
+          },
+          {
+            "blocker": 102,
+            "initiative": null,
+            "items": [
+              7
+            ],
+            "kind": "request"
+          }
+        ],
+        "waitingCount": 2,
+        "waitingHidden": 0
+      },
+      "features": [
+        "QUE-24",
+        "QUE-22",
+        "QUE-09"
+      ],
+      "id": "zero-weight-and-limit",
+      "input": {
+        "blockedLabel": "blocked",
+        "dueSoonDays": 30,
+        "initiatives": [
+          {
+            "name": "Platform",
+            "themes": [
+              "core"
+            ],
+            "weight": 1
+          }
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "otherWeight": 0,
+        "queueLimit": 2,
+        "workItems": [
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 1,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 2,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "misc"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 3,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 4,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "misc"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": false,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 5,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [],
+            "stateSince": null,
+            "themes": [
+              "core"
+            ],
+            "workflowState": "analysis"
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": true,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 6,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [
+              101
+            ],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "acceptance": null,
+            "assignees": [],
+            "blocked": true,
+            "blockedBy": [],
+            "createdAt": "2026-01-05T09:00:00Z",
+            "dueDate": null,
+            "id": 7,
+            "importance": null,
+            "open": true,
+            "priority": 2,
+            "release": null,
+            "releaseDue": null,
+            "requestBlockers": [
+              102
+            ],
+            "stateSince": null,
+            "themes": [],
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "work-queues",
+  "format": 1,
+  "function": "initiativePlan",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::plan_by_macros"
+}

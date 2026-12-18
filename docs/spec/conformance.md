@@ -5,8 +5,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 `conformance/features.json`, `conformance/fixtures/` (one JSON file per exported function, and a `README.md`),
 `.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
 
-Status: implemented on 2026-12-18, with the fixtures of the dependencies and forecast domains; the write recorder of
-the journal kind is deferred. Ticket: #25.
+Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast and work-queues domains; the write
+recorder of the journal kind is deferred. Ticket: #25.
 
 ## 1. Business need
 
@@ -140,6 +140,14 @@ must say which features of the inventory they prove, so that the missing ones ar
     `excluded`), two working-day helpers that no inventory row cites and the reference does not use, the burn-up
     snapshots that replace the reconstruction (read from the store, listed in `burnReconstruction`'s `excluded`), and
     the projections computed over the whole backlog whatever the filters (class `scenario`).
+  - `work-queues`: `workQueues`, `interleave`, `normalizeInitiatives`, `initiativePlan`, `workPlan`. The priority,
+    importance and theme labels that these functions read are hard-coded in the reference: the cases carry a
+    `priority` number, an `importance` (`mustHave`, `optional`) and `themes` instead, so the cases reach the queues
+    "acceptance to launch", "next to start" (an item deferred from the waiting list), "other states" and "to qualify".
+    Not exported: the queue of each workflow state and the acceptance queues named by their label value, with the
+    assignee check of the queues in progress (hard-coded instance value, listed in `workQueues`'s `excluded`), the
+    removal of the theme label prefix typed in an initiative (likewise, in `normalizeInitiatives`), and the cadence in
+    words (display text in another language, in `workPlan`).
 
 ### Errors and edge cases
 
@@ -196,7 +204,7 @@ must say which features of the inventory they prove, so that the missing ones ar
   recorder in the reference's mock server and the first journal cases come with the domain that first writes (links
   and sync, or the dependency engine's writes). Until then no feature of class `writes` or `scenario` has a journal
   case, and `coverage` lists them as left for end-to-end scenarios.
-- **The other fourteen domains**: exported and classified one by one, in the order of the specs (plan, Phase 3).
+- **The other domains**: exported and classified one by one, in the order of the specs (plan, Phase 3).
 - **The Kotlin replay**: written by the walking skeleton (#27) and by each slice of Phase 5.
 - **Failing CI on coverage**: the report becomes a failure once every domain is classified and exported (Phase 2 exit
   criterion), by a change of this spec.
