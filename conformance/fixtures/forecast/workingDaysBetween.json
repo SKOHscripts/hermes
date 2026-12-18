@@ -1,0 +1,95 @@
+{
+  "cases": [
+    {
+      "description": "An end before the start gives 0.",
+      "expected": 0,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "end-before-start",
+      "input": {
+        "end": "2026-03-10",
+        "holidays": null,
+        "start": "2026-03-18"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The same day gives 0.",
+      "expected": 0,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "same-day",
+      "input": {
+        "end": "2026-03-18",
+        "holidays": null,
+        "start": "2026-03-18"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The start is excluded and the end included.",
+      "expected": 4,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "start-excluded-end-included",
+      "input": {
+        "end": "2026-03-20",
+        "holidays": null,
+        "start": "2026-03-16"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A weekend inside the interval is not counted.",
+      "expected": 1,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "over-weekend",
+      "input": {
+        "end": "2026-03-23",
+        "holidays": null,
+        "start": "2026-03-20"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An end on a Sunday counts up to the Friday.",
+      "expected": 4,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "end-on-sunday",
+      "input": {
+        "end": "2026-03-22",
+        "holidays": null,
+        "start": "2026-03-16"
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A holiday inside the interval is not counted.",
+      "expected": 6,
+      "features": [
+        "FCS-33"
+      ],
+      "id": "over-holiday",
+      "input": {
+        "end": "2026-04-10",
+        "holidays": [
+          "2026-04-06"
+        ],
+        "start": "2026-04-01"
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "workingDaysBetween",
+  "kind": "function",
+  "reference": "app/workdays.py::business_days_between"
+}

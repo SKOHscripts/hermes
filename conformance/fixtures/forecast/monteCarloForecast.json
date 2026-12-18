@@ -1,0 +1,302 @@
+{
+  "cases": [
+    {
+      "description": "Nothing remaining gives zero weeks and no trial.",
+      "expected": {
+        "p50": 0.0,
+        "p85": 0.0,
+        "p95": 0.0,
+        "trials": 0
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "nothing-remaining",
+      "input": {
+        "remaining": 0,
+        "samples": [
+          1,
+          2
+        ],
+        "trials": 10000
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A negative remainder is treated as nothing remaining.",
+      "expected": {
+        "p50": 0.0,
+        "p85": 0.0,
+        "p95": 0.0,
+        "trials": 0
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "negative-remaining",
+      "input": {
+        "remaining": -2.5,
+        "samples": [
+          1,
+          2
+        ],
+        "trials": 10000
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No sample gives no forecast.",
+      "expected": {
+        "p50": null,
+        "p85": null,
+        "p95": null,
+        "trials": 0
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "no-sample",
+      "input": {
+        "remaining": 5,
+        "samples": [],
+        "trials": 10000
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Only zero weeks give no forecast.",
+      "expected": {
+        "p50": null,
+        "p85": null,
+        "p95": null,
+        "trials": 0
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "only-zeros",
+      "input": {
+        "remaining": 5,
+        "samples": [
+          0,
+          0,
+          0
+        ],
+        "trials": 10000
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Constant samples: every trial needs the same number of weeks.",
+      "expected": {
+        "p50": 3,
+        "p85": 3,
+        "p95": 3,
+        "trials": 10000
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "constant-samples",
+      "input": {
+        "remaining": 5,
+        "samples": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "trials": 10000
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A remainder covered exactly takes no extra week.",
+      "expected": {
+        "p50": 2,
+        "p85": 2,
+        "p95": 2,
+        "trials": 10000
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "constant-exact-cover",
+      "input": {
+        "remaining": 6,
+        "samples": [
+          3
+        ],
+        "trials": 10000
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An effort-weighted remainder is covered by whole weeks.",
+      "expected": {
+        "p50": 2,
+        "p85": 2,
+        "p95": 2,
+        "trials": 10000
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "fractional-remaining",
+      "input": {
+        "remaining": 4.5,
+        "samples": [
+          4,
+          4
+        ],
+        "trials": 10000
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Percentiles of the weeks needed, from varied weekly samples.",
+      "expected": {
+        "p50": 10,
+        "p85": 13,
+        "p95": 15,
+        "trials": 10000
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "varied-samples",
+      "input": {
+        "remaining": 20,
+        "samples": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          2,
+          1,
+          0,
+          4,
+          2
+        ],
+        "trials": 10000
+      },
+      "today": "2026-03-18",
+      "tolerance": {
+        "p50": 1,
+        "p85": 1,
+        "p95": 1
+      }
+    },
+    {
+      "description": "Twenty-six weeks of samples and an effort-weighted remainder.",
+      "expected": {
+        "p50": 20,
+        "p85": 24,
+        "p95": 26,
+        "trials": 10000
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "half-year-samples",
+      "input": {
+        "remaining": 40.3,
+        "samples": [
+          3,
+          1,
+          0,
+          2,
+          4,
+          2,
+          2,
+          5,
+          1,
+          0,
+          3,
+          2,
+          1,
+          2,
+          6,
+          0,
+          1,
+          3,
+          2,
+          2,
+          4,
+          1,
+          0,
+          2,
+          3,
+          1
+        ],
+        "trials": 10000
+      },
+      "today": "2026-03-18",
+      "tolerance": {
+        "p50": 1,
+        "p85": 1,
+        "p95": 1
+      }
+    },
+    {
+      "description": "Mostly empty weeks.",
+      "expected": {
+        "p50": 15,
+        "p85": 22,
+        "p95": 28,
+        "trials": 10000
+      },
+      "features": [
+        "FCS-14",
+        "FCS-06"
+      ],
+      "id": "sparse-samples",
+      "input": {
+        "remaining": 6,
+        "samples": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          2,
+          0,
+          0,
+          1,
+          0
+        ],
+        "trials": 10000
+      },
+      "today": "2026-03-18",
+      "tolerance": {
+        "p50": 1,
+        "p85": 1,
+        "p95": 1
+      }
+    }
+  ],
+  "domain": "forecast",
+  "excluded": [
+    {
+      "behaviour": "Zero trials with work remaining raises an error.",
+      "features": [
+        "FCS-06"
+      ],
+      "reason": "reference defect recorded by the inventory audit: not reproduced."
+    }
+  ],
+  "format": 1,
+  "function": "monteCarloForecast",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::monte_carlo_forecast"
+}

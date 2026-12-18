@@ -1,0 +1,174 @@
+{
+  "cases": [
+    {
+      "description": "A blocker that was not read counts as blocking.",
+      "expected": "unread",
+      "features": [
+        "DEP-26",
+        "DEP-03"
+      ],
+      "id": "unread",
+      "input": {
+        "blocker": null,
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An open blocker without near-final state is open.",
+      "expected": "open",
+      "features": [
+        "DEP-26",
+        "DEP-03"
+      ],
+      "id": "open",
+      "input": {
+        "blocker": {
+          "labels": [
+            "state::ready"
+          ],
+          "open": true
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An open blocker without label is open.",
+      "expected": "open",
+      "features": [
+        "DEP-26",
+        "DEP-03"
+      ],
+      "id": "open-no-label",
+      "input": {
+        "blocker": {
+          "labels": [],
+          "open": true
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An open blocker in a near-final state has finished development.",
+      "expected": "developmentFinished",
+      "features": [
+        "DEP-26",
+        "DEP-03"
+      ],
+      "id": "near-final",
+      "input": {
+        "blocker": {
+          "labels": [
+            "kind::bug",
+            "state::integration"
+          ],
+          "open": true
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The near-final state matches whatever the case.",
+      "expected": "developmentFinished",
+      "features": [
+        "DEP-26",
+        "DEP-03"
+      ],
+      "id": "near-final-ignores-case",
+      "input": {
+        "blocker": {
+          "labels": [
+            "State::Delivered"
+          ],
+          "open": true
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A closed blocker is closed.",
+      "expected": "closed",
+      "features": [
+        "DEP-26",
+        "DEP-03"
+      ],
+      "id": "closed",
+      "input": {
+        "blocker": {
+          "labels": [],
+          "open": false
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Closed wins over a near-final state.",
+      "expected": "closed",
+      "features": [
+        "DEP-26",
+        "DEP-03"
+      ],
+      "id": "closed-wins",
+      "input": {
+        "blocker": {
+          "labels": [
+            "state::integration"
+          ],
+          "open": false
+        },
+        "nearFinal": [
+          "state::integration",
+          "state::delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without near-final states an open blocker stays open.",
+      "expected": "open",
+      "features": [
+        "DEP-26",
+        "DEP-03"
+      ],
+      "id": "no-near-final-states",
+      "input": {
+        "blocker": {
+          "labels": [
+            "state::integration"
+          ],
+          "open": true
+        },
+        "nearFinal": []
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "format": 1,
+  "function": "blockerStatus",
+  "kind": "function",
+  "reference": "app/dependency_rules.py::blocker_status"
+}

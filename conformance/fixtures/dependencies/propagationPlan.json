@@ -1,0 +1,969 @@
+{
+  "cases": [
+    {
+      "description": "Items without dependency are left as they are, even without priority.",
+      "expected": {
+        "changes": [],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-09"
+      ],
+      "id": "no-dependency",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [],
+            "id": 1,
+            "open": true,
+            "priority": 2,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": null,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocker is raised one level above the item it blocks.",
+      "expected": {
+        "changes": [
+          {
+            "item": 2,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-09"
+      ],
+      "id": "blocker-one-level-above",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": 3,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocker already above the blocked item is not lowered.",
+      "expected": {
+        "changes": [],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-09"
+      ],
+      "id": "blocker-already-higher",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": 1,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Only the blocker moves: the blocked item keeps its level.",
+      "expected": {
+        "changes": [
+          {
+            "item": 2,
+            "priority": 1,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-09"
+      ],
+      "id": "blocked-never-lowered",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 2,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": 3,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A chain packs towards the top level, one level per link.",
+      "expected": {
+        "changes": [
+          {
+            "item": 2,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          },
+          {
+            "item": 3,
+            "priority": 1,
+            "priorityCause": {
+              "items": [
+                2
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-09"
+      ],
+      "id": "chain-of-three",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [
+              3
+            ],
+            "id": 2,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "open": true,
+            "priority": 3,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "At the top level both stay there and the tie is reported.",
+      "expected": {
+        "changes": [
+          {
+            "item": 2,
+            "priority": 1,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": [
+          {
+            "blocked": 1,
+            "blocker": 2
+          }
+        ]
+      },
+      "features": [
+        "DEP-09"
+      ],
+      "id": "top-level-tie",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 1,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": 2,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An item in a dependency without priority first gets the lowest level, then the rule applies.",
+      "expected": {
+        "changes": [
+          {
+            "item": 1,
+            "priority": 3,
+            "priorityCause": {
+              "items": [],
+              "kind": "defaultPriority"
+            },
+            "release": null,
+            "releaseCause": null
+          },
+          {
+            "item": 2,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-09"
+      ],
+      "id": "default-priority",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": null,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": null,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Edges with a closed end propagate nothing.",
+      "expected": {
+        "changes": [],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-25"
+      ],
+      "id": "closed-items-ignored",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": false,
+            "priority": 3,
+            "release": "v2.0.0"
+          },
+          {
+            "blockedBy": [
+              4
+            ],
+            "id": 3,
+            "open": false,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 4,
+            "open": true,
+            "priority": 3,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocker that is not among the items read propagates nothing.",
+      "expected": {
+        "changes": [],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-25"
+      ],
+      "id": "unknown-blocker-ignored",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              9
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 3,
+            "release": "v1.0.0"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocked item gets at least its blocker's release.",
+      "expected": {
+        "changes": [
+          {
+            "item": 1,
+            "priority": 3,
+            "priorityCause": {
+              "items": [],
+              "kind": "defaultPriority"
+            },
+            "release": "v1.2.0",
+            "releaseCause": {
+              "items": [
+                2
+              ],
+              "kind": "blockerRelease"
+            }
+          },
+          {
+            "item": 2,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-07"
+      ],
+      "id": "release-from-blocker",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": null,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": null,
+            "release": "v1.2.0"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A later release on the blocked item is kept.",
+      "expected": {
+        "changes": [
+          {
+            "item": 1,
+            "priority": 3,
+            "priorityCause": {
+              "items": [],
+              "kind": "defaultPriority"
+            },
+            "release": null,
+            "releaseCause": null
+          },
+          {
+            "item": 2,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-07"
+      ],
+      "id": "release-never-lowered",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": null,
+            "release": "v2.0.0"
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": null,
+            "release": "v1.5.0"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The blocked item takes the highest release among its blockers, compared by version numbers.",
+      "expected": {
+        "changes": [
+          {
+            "item": 1,
+            "priority": 3,
+            "priorityCause": {
+              "items": [],
+              "kind": "defaultPriority"
+            },
+            "release": "v1.10.0",
+            "releaseCause": {
+              "items": [
+                3
+              ],
+              "kind": "blockerRelease"
+            }
+          },
+          {
+            "item": 2,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          },
+          {
+            "item": 3,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-07",
+        "DEP-25"
+      ],
+      "id": "highest-release-of-blockers",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2,
+              3
+            ],
+            "id": 1,
+            "open": true,
+            "priority": null,
+            "release": "v1.2.0"
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": null,
+            "release": "v1.2.0"
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "open": true,
+            "priority": null,
+            "release": "v1.10.0"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A release travels down a chain of blocked items.",
+      "expected": {
+        "changes": [
+          {
+            "item": 1,
+            "priority": 3,
+            "priorityCause": {
+              "items": [],
+              "kind": "defaultPriority"
+            },
+            "release": "v3.0.0",
+            "releaseCause": {
+              "items": [
+                2
+              ],
+              "kind": "blockerRelease"
+            }
+          },
+          {
+            "item": 2,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": "v3.0.0",
+            "releaseCause": {
+              "items": [
+                3
+              ],
+              "kind": "blockerRelease"
+            }
+          },
+          {
+            "item": 3,
+            "priority": 1,
+            "priorityCause": {
+              "items": [
+                2
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-07"
+      ],
+      "id": "release-through-chain",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": null,
+            "release": null
+          },
+          {
+            "blockedBy": [
+              3
+            ],
+            "id": 2,
+            "open": true,
+            "priority": null,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 3,
+            "open": true,
+            "priority": null,
+            "release": "v3.0.0"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "One item can change priority and release together.",
+      "expected": {
+        "changes": [
+          {
+            "item": 1,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                3
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": "v1.4.0",
+            "releaseCause": {
+              "items": [
+                2
+              ],
+              "kind": "blockerRelease"
+            }
+          },
+          {
+            "item": 2,
+            "priority": 1,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          },
+          {
+            "item": 3,
+            "priority": null,
+            "priorityCause": null,
+            "release": "v1.4.0",
+            "releaseCause": {
+              "items": [
+                1
+              ],
+              "kind": "blockerRelease"
+            }
+          }
+        ],
+        "cycles": [],
+        "ties": []
+      },
+      "features": [
+        "DEP-07",
+        "DEP-09"
+      ],
+      "id": "priority-and-release",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 3,
+            "release": "v1.0.0"
+          },
+          {
+            "blockedBy": [],
+            "id": 2,
+            "open": true,
+            "priority": 3,
+            "release": "v1.4.0"
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 3,
+            "open": true,
+            "priority": 3,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Items of a cycle are reported and keep their values.",
+      "expected": {
+        "changes": [],
+        "cycles": [
+          1,
+          2
+        ],
+        "ties": []
+      },
+      "features": [
+        "DEP-12",
+        "DEP-25"
+      ],
+      "id": "cycle-left-alone",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 2,
+            "open": true,
+            "priority": 3,
+            "release": "v1.1.0"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An item blocked by a cycle member is reported with the cycle and receives nothing from it.",
+      "expected": {
+        "changes": [],
+        "cycles": [
+          1,
+          2,
+          3
+        ],
+        "ties": []
+      },
+      "features": [
+        "DEP-12"
+      ],
+      "id": "cycle-downstream",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 2,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 3,
+            "open": true,
+            "priority": 3,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A blocker outside a cycle is still raised above the cycle member it blocks.",
+      "expected": {
+        "changes": [
+          {
+            "item": 4,
+            "priority": 2,
+            "priorityCause": {
+              "items": [
+                1
+              ],
+              "kind": "oneLevelAboveBlocked"
+            },
+            "release": null,
+            "releaseCause": null
+          }
+        ],
+        "cycles": [
+          1,
+          2
+        ],
+        "ties": []
+      },
+      "features": [
+        "DEP-12",
+        "DEP-09"
+      ],
+      "id": "cycle-upstream-blocker",
+      "input": {
+        "lowestPriority": 3,
+        "workItems": [
+          {
+            "blockedBy": [
+              2,
+              4
+            ],
+            "id": 1,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [
+              1
+            ],
+            "id": 2,
+            "open": true,
+            "priority": 3,
+            "release": null
+          },
+          {
+            "blockedBy": [],
+            "id": 4,
+            "open": true,
+            "priority": 3,
+            "release": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "dependencies",
+  "excluded": [
+    {
+      "behaviour": "A request blocker's version imposes the versioned release convention.",
+      "features": [
+        "DEP-07"
+      ],
+      "reason": "hard-coded instance value: the reference writes its own release suffix."
+    },
+    {
+      "behaviour": "Releases of the convention without the version prefix are harmonised.",
+      "features": [
+        "DEP-07"
+      ],
+      "reason": "hard-coded instance value: only releases with the reference's suffix are touched."
+    }
+  ],
+  "format": 1,
+  "function": "propagationPlan",
+  "kind": "function",
+  "reference": "app/dependency_rules.py::compute_plan",
+  "unordered": [
+    "cycles",
+    "changes/*/priorityCause/items"
+  ]
+}

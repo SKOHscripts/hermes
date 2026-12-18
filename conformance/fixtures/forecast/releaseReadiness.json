@@ -1,0 +1,2106 @@
+{
+  "cases": [
+    {
+      "description": "Remaining items over the throughput, in working days from today; on time is ok.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 72,
+          "description": "Fourth minor release",
+          "done": 2,
+          "dueDate": "2026-05-29",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-03-30",
+          "projectedEndWithScopeMargin": "2026-03-30",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": -60,
+          "slipDaysWithScopeMargin": -60,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": "https://tracker.example.org/group/project/-/milestones/14"
+        }
+      ],
+      "features": [
+        "FCS-03",
+        "FCS-13",
+        "FCS-15",
+        "FCS-12"
+      ],
+      "id": "on-time",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": "Fourth minor release",
+            "dueDate": "2026-05-29",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": "https://tracker.example.org/group/project/-/milestones/14"
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 2.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A projected end after the due date is a positive slip, at risk.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 9,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-03-27",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-04-08",
+          "projectedEndWithScopeMargin": "2026-04-08",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "atRisk",
+          "scopeGrowthPercent": 0,
+          "slipDays": 12,
+          "slipDaysWithScopeMargin": 12,
+          "startDate": null,
+          "throughput": 1.0,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-13",
+        "FCS-15"
+      ],
+      "id": "slipping",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-03-27",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 1.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A due date already passed with items left is overdue.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": -8,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-03-10",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-03-30",
+          "projectedEndWithScopeMargin": "2026-03-30",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "overdue",
+          "scopeGrowthPercent": 0,
+          "slipDays": 20,
+          "slipDaysWithScopeMargin": 20,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-15"
+      ],
+      "id": "overdue",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-03-10",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 2.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Due in under 7 days with items remaining is at risk.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 6,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-03-24",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-03-18",
+          "projectedEndWithScopeMargin": "2026-03-18",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "atRisk",
+          "scopeGrowthPercent": 0,
+          "slipDays": -6,
+          "slipDaysWithScopeMargin": -6,
+          "startDate": null,
+          "throughput": 50.0,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-15"
+      ],
+      "id": "due-within-a-week",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-03-24",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 50.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Every item closed is done; a known release without item is listed as empty.",
+      "expected": [
+        {
+          "breakdown": [],
+          "closed": 1,
+          "closedPercent": 100,
+          "daysRemaining": -19,
+          "description": null,
+          "done": 1,
+          "dueDate": "2026-02-27",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 0,
+          "progressPercent": 100,
+          "projectedEnd": null,
+          "projectedEndWithScopeMargin": null,
+          "projectedFrom": "2026-03-18",
+          "release": "v1.3.0",
+          "releaseId": 13,
+          "releaseState": "active",
+          "remaining": 0,
+          "remainingEffort": 0.0,
+          "risk": "done",
+          "scopeGrowthPercent": 0,
+          "slipDays": null,
+          "slipDaysWithScopeMargin": null,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 1,
+          "url": null
+        },
+        {
+          "breakdown": [],
+          "closed": 0,
+          "closedPercent": 0,
+          "daysRemaining": 135,
+          "description": null,
+          "done": 0,
+          "dueDate": "2026-07-31",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 0,
+          "progressPercent": 0,
+          "projectedEnd": null,
+          "projectedEndWithScopeMargin": null,
+          "projectedFrom": "2026-03-18",
+          "release": "v1.5.0",
+          "releaseId": 15,
+          "releaseState": "active",
+          "remaining": 0,
+          "remainingEffort": 0.0,
+          "risk": "empty",
+          "scopeGrowthPercent": 0,
+          "slipDays": null,
+          "slipDaysWithScopeMargin": null,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 0,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-15",
+        "FCS-16"
+      ],
+      "id": "done-and-empty",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.3.0": {
+            "description": null,
+            "dueDate": "2026-02-27",
+            "id": 13,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          },
+          "v1.5.0": {
+            "description": null,
+            "dueDate": "2026-07-31",
+            "id": 15,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 2.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-02-10T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.3.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Open items all near-final: nothing remains, so no projection, and the release is ok.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "delivered"
+            }
+          ],
+          "closed": 0,
+          "closedPercent": 0,
+          "daysRemaining": 43,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-04-30",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 2,
+          "progressPercent": 79,
+          "projectedEnd": null,
+          "projectedEndWithScopeMargin": null,
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 0,
+          "remainingEffort": 0.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": null,
+          "slipDaysWithScopeMargin": null,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 2,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-12",
+        "FCS-13",
+        "FCS-15"
+      ],
+      "id": "near-final-only",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-04-30",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 2.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": null,
+            "id": 1,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-01",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "delivered"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "No throughput: no projected end; at risk with a due date, ok without.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 104,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-06-30",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": null,
+          "projectedEndWithScopeMargin": null,
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "atRisk",
+          "scopeGrowthPercent": 0,
+          "slipDays": null,
+          "slipDaysWithScopeMargin": null,
+          "startDate": null,
+          "throughput": 0.0,
+          "throughputBasis": "none",
+          "total": 5,
+          "url": null
+        },
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "ready"
+            }
+          ],
+          "closed": 0,
+          "closedPercent": 0,
+          "daysRemaining": null,
+          "description": null,
+          "done": 0,
+          "dueDate": null,
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 1,
+          "progressPercent": 29,
+          "projectedEnd": null,
+          "projectedEndWithScopeMargin": null,
+          "projectedFrom": "2026-03-18",
+          "release": "v2.0.0",
+          "releaseId": null,
+          "releaseState": null,
+          "remaining": 1,
+          "remainingEffort": 1.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": null,
+          "slipDaysWithScopeMargin": null,
+          "startDate": null,
+          "throughput": 0.0,
+          "throughputBasis": "none",
+          "total": 1,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-13",
+        "FCS-15"
+      ],
+      "id": "no-throughput",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-06-30",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 0.0,
+        "throughputBasis": "none",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 6,
+            "open": true,
+            "release": "v2.0.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "ready"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A release starting later is projected from its start date.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 58,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-05-15",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-04-23",
+          "projectedEndWithScopeMargin": "2026-04-23",
+          "projectedFrom": "2026-04-13",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": -22,
+          "slipDaysWithScopeMargin": -22,
+          "startDate": "2026-04-13",
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-03",
+        "FCS-13"
+      ],
+      "id": "future-start",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-05-15",
+            "id": 14,
+            "startDate": "2026-04-13",
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 2.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Holidays are skipped by the projection.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 23,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-04-10",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-04-01",
+          "projectedEndWithScopeMargin": "2026-04-01",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": -9,
+          "slipDaysWithScopeMargin": -9,
+          "startDate": null,
+          "throughput": 1.5,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-13",
+        "FCS-04"
+      ],
+      "id": "holidays-skipped",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": [
+          "2026-04-06",
+          "2026-05-01"
+        ],
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-04-10",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 1.5,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "With state costs, the remainder is weighted by the position of each item in the workflow.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 43,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-04-30",
+          "effortSource": "recorded",
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-03-27",
+          "projectedEndWithScopeMargin": "2026-03-27",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 2.7,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": -34,
+          "slipDaysWithScopeMargin": -34,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-02",
+        "FCS-03"
+      ],
+      "id": "effort-weighted",
+      "input": {
+        "effortSource": "recorded",
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": {
+          "analysis": 4.0,
+          "delivered": 1.0,
+          "in-progress": 6.0,
+          "integration": 2.0,
+          "ready": 1.0,
+          "review": 2.0
+        },
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-04-30",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 2.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Forecast dates from constant samples: weeks times 5 working days from the same start; P85 slip.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 13,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-03-31",
+          "effortSource": null,
+          "forecastP50": "2026-04-08",
+          "forecastP85": "2026-04-08",
+          "forecastP85Slip": 8,
+          "forecastP95": "2026-04-08",
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-03-30",
+          "projectedEndWithScopeMargin": "2026-03-30",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": -1,
+          "slipDaysWithScopeMargin": -1,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-14",
+        "FCS-03"
+      ],
+      "id": "constant-forecast",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-03-31",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 2.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "The scope growth factor inflates the remainder of a second projection.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 43,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-04-30",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-03-30",
+          "projectedEndWithScopeMargin": "2026-04-02",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 50,
+          "slipDays": -31,
+          "slipDaysWithScopeMargin": -28,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-10"
+      ],
+      "id": "scope-margin",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-04-30",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.5,
+        "throughput": 2.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Sorted by due date then title, undated last; a release named only by items takes their due date.",
+      "expected": [
+        {
+          "breakdown": [],
+          "closed": 0,
+          "closedPercent": 0,
+          "daysRemaining": 104,
+          "description": null,
+          "done": 0,
+          "dueDate": "2026-06-30",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 0,
+          "progressPercent": 0,
+          "projectedEnd": null,
+          "projectedEndWithScopeMargin": null,
+          "projectedFrom": "2026-03-18",
+          "release": "v1.8.0",
+          "releaseId": 18,
+          "releaseState": "active",
+          "remaining": 0,
+          "remainingEffort": 0.0,
+          "risk": "empty",
+          "scopeGrowthPercent": 0,
+          "slipDays": null,
+          "slipDaysWithScopeMargin": null,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 0,
+          "url": null
+        },
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "review"
+            }
+          ],
+          "closed": 0,
+          "closedPercent": 0,
+          "daysRemaining": 196,
+          "description": null,
+          "done": 0,
+          "dueDate": "2026-09-30",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 1,
+          "progressPercent": 57,
+          "projectedEnd": "2026-03-20",
+          "projectedEndWithScopeMargin": "2026-03-20",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.9.0",
+          "releaseId": 19,
+          "releaseState": "active",
+          "remaining": 1,
+          "remainingEffort": 1.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": -194,
+          "slipDaysWithScopeMargin": -194,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 1,
+          "url": null
+        },
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "ready"
+            }
+          ],
+          "closed": 0,
+          "closedPercent": 0,
+          "daysRemaining": 196,
+          "description": null,
+          "done": 0,
+          "dueDate": "2026-09-30",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 1,
+          "progressPercent": 29,
+          "projectedEnd": "2026-03-20",
+          "projectedEndWithScopeMargin": "2026-03-20",
+          "projectedFrom": "2026-03-18",
+          "release": "v2.1.0",
+          "releaseId": null,
+          "releaseState": null,
+          "remaining": 1,
+          "remainingEffort": 1.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": -194,
+          "slipDaysWithScopeMargin": -194,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 1,
+          "url": null
+        },
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            }
+          ],
+          "closed": 0,
+          "closedPercent": 0,
+          "daysRemaining": null,
+          "description": null,
+          "done": 0,
+          "dueDate": null,
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 1,
+          "progressPercent": 14,
+          "projectedEnd": "2026-03-20",
+          "projectedEndWithScopeMargin": "2026-03-20",
+          "projectedFrom": "2026-03-18",
+          "release": "Backlog",
+          "releaseId": null,
+          "releaseState": null,
+          "remaining": 1,
+          "remainingEffort": 1.0,
+          "risk": "ok",
+          "scopeGrowthPercent": 0,
+          "slipDays": null,
+          "slipDaysWithScopeMargin": null,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 1,
+          "url": null
+        },
+        {
+          "breakdown": [],
+          "closed": 0,
+          "closedPercent": 0,
+          "daysRemaining": null,
+          "description": null,
+          "done": 0,
+          "dueDate": null,
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 0,
+          "progressPercent": 0,
+          "projectedEnd": null,
+          "projectedEndWithScopeMargin": null,
+          "projectedFrom": "2026-03-18",
+          "release": "v3.0.0",
+          "releaseId": 30,
+          "releaseState": "active",
+          "remaining": 0,
+          "remainingEffort": 0.0,
+          "risk": "empty",
+          "scopeGrowthPercent": 0,
+          "slipDays": null,
+          "slipDaysWithScopeMargin": null,
+          "startDate": null,
+          "throughput": 2.0,
+          "throughputBasis": "recent",
+          "total": 0,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-16"
+      ],
+      "id": "sorted-and-from-items",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.8.0": {
+            "description": null,
+            "dueDate": "2026-06-30",
+            "id": 18,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          },
+          "v1.9.0": {
+            "description": null,
+            "dueDate": "2026-09-30",
+            "id": 19,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          },
+          "v3.0.0": {
+            "description": null,
+            "dueDate": null,
+            "id": 30,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": 2.0,
+        "throughputBasis": "recent",
+        "workItems": [
+          {
+            "closedAt": null,
+            "id": 1,
+            "open": true,
+            "release": "v2.1.0",
+            "releaseDue": "2026-09-30",
+            "stateSince": null,
+            "workflowState": "ready"
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "Backlog",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.9.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "review"
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without a given throughput, the team throughput of the items is used.",
+      "expected": [
+        {
+          "breakdown": [
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "analysis"
+            },
+            {
+              "count": 1,
+              "nearFinal": false,
+              "state": "in-progress"
+            },
+            {
+              "count": 1,
+              "nearFinal": true,
+              "state": "integration"
+            }
+          ],
+          "closed": 1,
+          "closedPercent": 20,
+          "daysRemaining": 72,
+          "description": null,
+          "done": 2,
+          "dueDate": "2026-05-29",
+          "effortSource": null,
+          "forecastP50": null,
+          "forecastP85": null,
+          "forecastP85Slip": null,
+          "forecastP95": null,
+          "open": 4,
+          "progressPercent": 46,
+          "projectedEnd": "2026-07-22",
+          "projectedEndWithScopeMargin": "2026-07-22",
+          "projectedFrom": "2026-03-18",
+          "release": "v1.4.0",
+          "releaseId": 14,
+          "releaseState": "active",
+          "remaining": 3,
+          "remainingEffort": 3.0,
+          "risk": "atRisk",
+          "scopeGrowthPercent": 0,
+          "slipDays": 54,
+          "slipDaysWithScopeMargin": 54,
+          "startDate": null,
+          "throughput": 0.2,
+          "throughputBasis": "recent",
+          "total": 5,
+          "url": null
+        }
+      ],
+      "features": [
+        "FCS-01",
+        "FCS-03"
+      ],
+      "id": "throughput-computed",
+      "input": {
+        "effortSource": null,
+        "forecastSamples": null,
+        "forecastTrials": 10000,
+        "holidays": null,
+        "nearFinalStates": [
+          "integration",
+          "delivered"
+        ],
+        "phaseCosts": null,
+        "releases": {
+          "v1.4.0": {
+            "description": null,
+            "dueDate": "2026-05-29",
+            "id": 14,
+            "startDate": null,
+            "state": "active",
+            "url": null
+          }
+        },
+        "scopeGrowth": 0.0,
+        "throughput": null,
+        "throughputBasis": null,
+        "workItems": [
+          {
+            "closedAt": "2026-03-02T10:00:00Z",
+            "id": 1,
+            "open": false,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          },
+          {
+            "closedAt": null,
+            "id": 2,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": "2026-03-09",
+            "workflowState": "integration"
+          },
+          {
+            "closedAt": null,
+            "id": 3,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "in-progress"
+          },
+          {
+            "closedAt": null,
+            "id": 4,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": "analysis"
+          },
+          {
+            "closedAt": null,
+            "id": 5,
+            "open": true,
+            "release": "v1.4.0",
+            "releaseDue": null,
+            "stateSince": null,
+            "workflowState": null
+          }
+        ],
+        "workflowStates": [
+          "analysis",
+          "ready",
+          "in-progress",
+          "review",
+          "integration",
+          "delivered"
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "releaseReadiness",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::milestone_readiness"
+}

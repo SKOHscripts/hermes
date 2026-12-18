@@ -1,0 +1,276 @@
+# Conformance fixtures
+
+_Role: the parity oracle: golden fixtures exported from the reference implementation, their format, their checks and
+their coverage of the inventory. Files covered: `tools/conformance.py`, `conformance/fixture.schema.json`,
+`conformance/features.json`, `conformance/fixtures/` (one JSON file per exported function, and a `README.md`),
+`.github/workflows/checks.yml` (two steps of the `tools` job). Tests: `tools/test_conformance.py`._
+
+Status: implemented on 2026-12-18, with the fixtures of the dependencies and forecast domains; the write recorder of
+the journal kind is deferred. Ticket: #25.
+
+## 1. Business need
+
+### Problem and goal
+
+HERMES is rewritten from a reference implementation that stays the source of truth until cutover (plan, principle 4).
+"Same behaviour" has to be checked by a machine, not claimed: the reference produces input → output pairs as JSON,
+with a frozen "today", and the Kotlin tests replay them and must find the same output. The pairs must be readable
+without knowing the reference's code or language, must contain nothing of the instance the reference runs for, and
+must say which features of the inventory they prove, so that the missing ones are visible.
+
+### Users and roles
+
+- **Owner**: runs the exporter in the reference repository, copies its output here, reviews the fixtures.
+- **Contributor or coding agent writing a Kotlin domain**: reads the fixtures of the domain and writes the replay.
+- **CI**: validates the fixtures on every pull request and prints the coverage.
+
+### Requirements
+
+- **R1.** When a fixture file is added under `conformance/fixtures/`, it is the file of one exported function, at
+  `conformance/fixtures/<domain>/<function>.json`, and follows `conformance/fixture.schema.json`: a format number, the
+  domain, the neutral function name, the reference function it comes from, the kind (`function` or `journal`), and one
+  or more cases. Each case has an ID, the feature IDs it covers, a frozen "today", a one-line description, an input
+  and an expected output; a case may add tolerances. A file may add the list of its unordered outputs and the list of
+  the reference behaviours it excludes, each with its features and its reason.
+- **R2.** When the exporter writes a fixture, its keys and values speak the neutral model of decision 0004, in
+  camelCase English: no identifier, label value, message or name of the reference or of its instance appears, except
+  the reference function's path in the `reference` field. A label or state a function needs is an invented value
+  passed in the input. A message of the reference becomes a structured cause (a kind and the item IDs it names). A
+  function that hard-codes an instance value which a case cannot avoid is not exported: its behaviour is listed as
+  excluded, with the reason "hard-coded instance value".
+- **R3.** When a fixture file is checked, it must be in canonical form: UTF-8, keys sorted, two-space indent, one
+  trailing newline, exactly as the standard JSON serialiser writes it; every string in Unicode NFC with no carriage
+  return; every non-integer number with at most 9 decimals, no NaN nor infinity; every list named in `unordered`
+  made of numbers or strings only, sorted ascending. A file that differs is reported with the first rule it breaks.
+- **R4.** When `python3 tools/conformance.py check` runs, it validates every `*.json` file under
+  `conformance/fixtures/` (any depth; `README.md` files are skipped) against the schema and the rules of R3, and also
+  checks that the file's path is `<domain>/<function>.json` with the file's own domain and function, that the domain
+  is the name of an inventory file of `docs/inventory/`, that every feature ID exists in the inventories, and that case
+  IDs are unique within the file. It prints "conformance: <n> fixture files, <m> cases, valid." and exits 0, or prints
+  one line per error, `<path>: <message>`, and exits 1. With no fixture file, it prints "conformance: 0 fixture files,
+  0 cases, valid." and exits 0.
+- **R5.** When the validator reads `conformance/fixture.schema.json`, it enforces the schema itself, through the subset
+  of JSON Schema listed in § Interfaces; a keyword outside that subset fails the check with "unsupported schema
+  keyword <keyword>", so the committed schema is never only partly enforced.
+- **R6.** When a case compares a Monte Carlo result, which the Kotlin random generator cannot reproduce draw for draw,
+  its `tolerance` gives, for each statistic, the absolute gap allowed; the check fails when a tolerance names a field
+  that the expected object does not have or that is not a number. Results that do not depend on the draws (nothing
+  remaining, no usable sample, constant samples) are exact cases, without tolerance.
+- **R7.** When a case is of kind `journal` (an end-to-end scenario against the synthetic tracker), its input is the
+  initial tracker state and the operation, and its expected output is the list of writes the operation sends (method,
+  path, normalised body) and the final tracker state; the check validates this shape like the function kind.
+- **R8.** When `python3 tools/conformance.py coverage` runs, it prints, for each domain classified in
+  `conformance/features.json`, how many of its features that compute or write are cited by at least one case, and the
+  IDs that are not, then the number of domains and features not classified yet; it always exits 0. `check` fails when
+  `conformance/features.json` names a feature that does not exist or gives it a class other than `computes`, `writes`
+  or `none`.
+- **R9.** When the owner runs the exporter in the reference repository, it writes the whole fixture tree into the
+  output folder given on its command line, in the canonical form of R3, from synthetic models written in the
+  exporter; two runs write identical bytes. The owner copies the tree into `conformance/fixtures/` and runs `check`.
+  The exporter is removed with the reference at cutover (#28).
+- **R10.** When a string of a fixture contains a URL whose host is not `example.org`, `example.com`, `example.net` or
+  one of their subdomains (the names reserved for documentation), the check fails with "host <host> is not a
+  reserved example domain".
+- **R11.** On every pull request and push, the `tools` job of "HERMES checks" runs `check`, which can fail the job, and
+  `coverage`, which only reports.
+
+### Business rules and data
+
+- **Domains** are the inventory files: `dependencies`, `forecast`, … Feature IDs are those of their tables.
+- **Function names** are neutral camelCase names chosen when a function is first exported and never renamed:
+  `propagationPlan`, not the reference's name. A Kotlin replay is keyed by the domain and this name.
+- **Frozen today**: every case carries `today` as `YYYY-MM-DD`; the exporter uses 2026-03-18 (a Wednesday) unless a
+  case needs another day, and never the clock.
+- **Dates and times**: a date is `YYYY-MM-DD`; a date-time is `YYYY-MM-DDTHH:MM:SSZ`, in UTC. The exporter converts
+  any other zone or format before writing.
+- **Empty-string sentinels become `null`; absent is not `null`.** The reference's empty-string sentinels ("no due date", "no milestone") are written `null`;
+  an absent key means the neutral model has no such field, which differs from `null`.
+- **Item IDs** in function cases are small invented integers (work items from 1, requests from 101). In journal cases,
+  an ID the tracker creates during the operation is written `"{{created:<n>}}"`, numbered in order of first
+  appearance, because the rewrite's tracker may number differently.
+- **Lists** keep the reference's order when order is part of the behaviour. A set (holidays, cycle members) is written
+  sorted ascending (numbers by value, strings by code point) and its path listed in `unordered`, with `*` for every
+  element of a list (`changes/*/blocked`) and the empty path for the expected value itself. An unordered list holds
+  numbers or strings only: per-item results that the reference keeps in a map (the changes of a propagation plan)
+  are written as a list of objects sorted by item ID and compared in that order.
+- **Numbers**: integers are exact. Non-integers are written rounded to 9 decimals and match within 1e-9.
+- **Text**: NFC, `\n` line endings. A message of the reference is never compared as text (R2): the Kotlin wording is
+  the domain spec's, and parity is on the cause.
+- **Comparison by a replay** (the contract of the Kotlin replay, #27): the actual output, written in the same neutral
+  shape, equals the expected one after sorting the `unordered` paths, with numbers compared as above and each
+  `tolerance` field within its gap; every key of the expected output must be present, and no other key.
+- **Monte Carlo**: the expected statistics are the reference's percentiles p50, p85 and p95 in weeks, at 10,000
+  trials and its default seed, with a tolerance of 1 week each; the number of trials is exact. The exporter fails
+  rather than write a random case for which the reference with one of 20 other seeds (1 to 20) leaves that
+  tolerance, so the gap absorbs the generators' noise; the rules themselves are pinned by exact cases with constant
+  samples.
+- **Journal kind**: `input` is `{"tracker": <state>, "operation": {"name": <string>, "parameters": <object>}}`;
+  `expected` is `{"writes": [{"method", "path", "body"}], "finalState": <state>}`. Method is `POST`, `PUT`, `PATCH` or
+  `DELETE`; path starts with `/`, without host, its query parameters sorted; body is a JSON object (a form body is
+  converted to one) or `null`. Writes compare in order within one path, and as a multiset across paths, because the
+  rewrite may send independent writes in another order. The tracker state is the synthetic tracker's own JSON form.
+- **Coverage classes** (`conformance/features.json`): `computes` (calculates a value or decides a change), `writes`
+  (sends a write to a tracker or to the local store), `none` (displays, navigates or configures only). A feature that
+  computes or writes needs at least one case. Features are classified domain by domain, when the domain is exported;
+  an unclassified feature is counted, not required.
+- **Exclusions**: a reference defect recorded by the inventory audit is never a fixture; it is listed in the file's
+  `excluded` with its features and reason. So is a behaviour blocked by a hard-coded instance value (R2).
+- **First slice**: the pure functions of two domains, chosen because they need no instance configuration and feed the
+  first Kotlin slices (the dependency engine shared with native WALL-E, and the forecast):
+  - `dependencies`: `propagationPlan`, `blockerStatus`, `isBlocked`, `blockedLabelChange`, `applyLabelChange`.
+  - `forecast`: `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday`, `holidayCalendar`,
+    `teamThroughput`, `weeklyThroughputSamples`, `monteCarloForecast`, `remainingEffort`, `releaseReadiness`,
+    `versionOrder`, `versionOverlaps`.
+  - Not exported in this slice: the reference's state costs (read from its store; the cases give costs directly),
+    the measurement period in words (display text in another language), the mapping of a request's version to a
+    release and the harmonisation of unprefixed releases (hard-coded instance value, listed in `propagationPlan`'s
+    `excluded`), and two working-day helpers that no inventory row cites and the reference does not use.
+
+### Errors and edge cases
+
+- Malformed JSON: "<path>: not valid JSON: <parser message>".
+- A fixture file in the wrong folder or with a name that differs from its `function`: "<path>: expected at
+  <domain>/<function>.json".
+- An empty `cases` list fails the schema (one case at least).
+- A `tolerance` on a non-object expected output fails R6.
+- `conformance/fixtures/` missing: `check` passes with 0 files; `coverage` reports every classified feature as
+  without fixture.
+- A domain folder without an inventory file: "<path>: unknown domain <domain>".
+
+### Non-functional requirements
+
+- Standard library only (Python 3.11), like the rest of `tools/`.
+- Privacy: fixtures come only from synthetic models written in the exporter, never from the reference's database,
+  settings, demo seed or any real export (`CLAUDE.md`, public repository); R10 catches a stray host.
+- `check` on 1,000 cases runs in under 2 s.
+
+### Success criteria
+
+- R1: a valid tree passes, and a case without `expected` fails naming the field
+  (`tools/test_conformance.py::ConformanceTest.test_valid_tree_passes`,
+  `tools/test_conformance.py::ConformanceTest.test_schema_violation_reported`).
+- R2: the committed fixtures pass the check, and a reviewer's grep for reference names is listed in the pull request
+  (`tools/test_conformance.py::ConformanceTest.test_committed_tree_is_valid`).
+- R3: a non-canonical file, a string not in NFC or with a carriage return, a float with 10 decimals and an unsorted
+  unordered list each fail (`tools/test_conformance.py::ConformanceTest.test_non_canonical_file_fails`,
+  `tools/test_conformance.py::ConformanceTest.test_text_normalisation`,
+  `tools/test_conformance.py::ConformanceTest.test_float_precision`,
+  `tools/test_conformance.py::ConformanceTest.test_unordered_list_must_be_sorted`).
+- R4: unknown feature, unknown domain, wrong path and duplicate case ID each fail with their message; an empty tree
+  passes (`tools/test_conformance.py::ConformanceTest.test_unknown_feature_and_domain`,
+  `tools/test_conformance.py::ConformanceTest.test_path_matches_domain_and_function`,
+  `tools/test_conformance.py::ConformanceTest.test_duplicate_case_id`,
+  `tools/test_conformance.py::ConformanceTest.test_empty_tree_passes`).
+- R5: a schema with an unsupported keyword fails
+  (`tools/test_conformance.py::ConformanceTest.test_unsupported_schema_keyword_fails`).
+- R6: a tolerance on a missing or non-numeric field fails
+  (`tools/test_conformance.py::ConformanceTest.test_tolerance_names_numeric_expected_fields`).
+- R7: a synthetic journal case passes, and one with a host in its path fails
+  (`tools/test_conformance.py::ConformanceTest.test_journal_case`).
+- R8: the report counts covered and uncovered features per classified domain and the unclassified ones; a bad class
+  fails the check (`tools/test_conformance.py::ConformanceTest.test_coverage_report`,
+  `tools/test_conformance.py::ConformanceTest.test_features_file_checked`).
+- R9: two runs of the exporter write identical trees (the exporter's own test, in the reference repository).
+- R10: a fixture with a URL on another host fails
+  (`tools/test_conformance.py::ConformanceTest.test_foreign_host_rejected`).
+- R11: the runs of "HERMES checks" on the implementing pull request.
+
+### Out of scope / deferred
+
+- **The write recorder of the synthetic tracker** (journal kind): the format is settled above and checked; the
+  recorder in the reference's mock server and the first journal cases come with the domain that first writes (links
+  and sync, or the dependency engine's writes). Until then no feature of class `writes` has a fixture.
+- **The other fourteen domains**: exported and classified one by one, in the order of the specs (plan, Phase 3).
+- **The Kotlin replay**: written by the walking skeleton (#27) and by each slice of Phase 5.
+- **Failing CI on coverage**: the report becomes a failure once every domain is classified and exported (Phase 2 exit
+  criterion), by a change of this spec.
+
+## 2. Technical solution
+
+### Design
+
+- `tools/conformance.py`, standard library only, two commands: `check` (R3 to R7, R10, and the check of
+  `conformance/features.json` of R8) and `coverage` (R8). It reads the inventories' tables for feature IDs and the
+  inventory file names for domains.
+- `conformance/fixture.schema.json`: the schema of a fixture file, in the subset of § Interfaces.
+- `conformance/features.json`: `{"<feature ID>": "computes" | "writes" | "none"}`, classified domain by domain.
+- `conformance/fixtures/<domain>/<function>.json`: copied from the exporter's output, never edited by hand.
+- The exporter (reference repository, `hermes/oracle/`): one module per domain, a shared module for the frozen today,
+  the canonical writing and the neutral mapping; run as `python -m oracle <output folder>` with the reference's
+  interpreter.
+
+### Data model and migrations
+
+None: files only.
+
+### Interfaces
+
+- `python3 tools/conformance.py check` and `python3 tools/conformance.py coverage`, from the repository root.
+- Schema subset enforced by the validator: `$schema`, `$id`, `$defs`, `$ref` (local `#/$defs/<name>` only), `title`,
+  `description`, `type` (`object`, `array`, `string`, `integer`, `number`, `boolean`, `null`, or a list of them),
+  `properties`, `required`, `additionalProperties` (boolean or schema), `items`, `minItems`, `enum`, `const`,
+  `pattern`, `minimum`, `oneOf`.
+
+### Traceability
+
+| Req. | Code | Tests |
+|------|------|-------|
+| R1, R5 | `tools/conformance.py`, `conformance/fixture.schema.json` | `tools/test_conformance.py::ConformanceTest.test_valid_tree_passes`, `tools/test_conformance.py::ConformanceTest.test_schema_violation_reported`, `tools/test_conformance.py::ConformanceTest.test_unsupported_schema_keyword_fails` |
+| R2 | `conformance/fixtures/` | `tools/test_conformance.py::ConformanceTest.test_committed_tree_is_valid` |
+| R3, R4 | `tools/conformance.py` | `tools/test_conformance.py::ConformanceTest.test_non_canonical_file_fails`, `tools/test_conformance.py::ConformanceTest.test_text_normalisation`, `tools/test_conformance.py::ConformanceTest.test_float_precision`, `tools/test_conformance.py::ConformanceTest.test_unordered_list_must_be_sorted`, `tools/test_conformance.py::ConformanceTest.test_unknown_feature_and_domain`, `tools/test_conformance.py::ConformanceTest.test_path_matches_domain_and_function`, `tools/test_conformance.py::ConformanceTest.test_duplicate_case_id`, `tools/test_conformance.py::ConformanceTest.test_empty_tree_passes` |
+| R6, R7 | `tools/conformance.py`, `conformance/fixture.schema.json` | `tools/test_conformance.py::ConformanceTest.test_tolerance_names_numeric_expected_fields`, `tools/test_conformance.py::ConformanceTest.test_journal_case` |
+| R8 | `tools/conformance.py`, `conformance/features.json` | `tools/test_conformance.py::ConformanceTest.test_coverage_report`, `tools/test_conformance.py::ConformanceTest.test_features_file_checked` |
+| R9 | the exporter, in the reference repository | its own test there |
+| R10 | `tools/conformance.py` | `tools/test_conformance.py::ConformanceTest.test_foreign_host_rejected` |
+| R11 | `.github/workflows/checks.yml` | the workflow runs |
+
+### Decisions and pitfalls
+
+- **One file per function, cases inside** (2026-12-18): one replay per file, keyed by domain and function, and a
+  review reads a function's rules in one place. Rejected: one file per case (hundreds of files, the function's
+  exclusions have no home) and one file per domain (a merge conflict on every export, no unit for "a replay exists").
+- **Neutral vocabulary in the fixtures, the mapping in the exporter** (2026-12-18): the Kotlin tests read the
+  fixtures without knowing any Python name, and the public repository holds no instance vocabulary. Rejected: the
+  reference's names and labels with a mapping table committed here (it would publish the instance's vocabulary and
+  tie the Kotlin model to Python names).
+- **Structured causes, not messages** (2026-12-18): the reference's messages are in another language and some name the
+  instance's tools; the rewrite writes its own wording. Rejected: comparing messages verbatim, or dropping causes (the
+  history's "why" is a feature, DEP-13).
+- **The schema is enforced by a small interpreter** (2026-12-18): `tools/` uses the standard library only, and a
+  schema that is only documentation drifts. Rejected: a JSON Schema library (a dependency for one check) and a
+  hand-written validator beside an unchecked schema.
+- **Canonical bytes** (2026-12-18): one comparison (file bytes against their re-serialisation) checks key order,
+  indentation and trailing newline at once, and keeps exporter diffs minimal. Rejected: normalising on read, which
+  lets two spellings of one fixture coexist.
+- **Classification in one file, not a column of the 16 inventories** (2026-12-18): it leaves the inventories' 449
+  rows untouched, and each domain is classified when it is exported, by the person who read its code. Rejected: a
+  "computes or writes" column added to every inventory (449 rows to edit before any fixture exists) and requiring a
+  fixture for every feature (most display features have nothing to compare).
+- **Monte Carlo: percentiles within 1 week, the rules pinned exactly** (2026-12-18): the generators differ, so draws
+  cannot match. The percentiles are integer weeks, and with 10,000 trials two generators agree except near a step of
+  the distribution; the reference's rank `int(n × p)` also differs from nearest rank by one index out of 10,000. The
+  20-seed check proves the tolerance absorbs that noise; the constant-sample cases make a rule error (an extra week,
+  a wrong rank) fail exactly. Rejected: the mean and standard deviation (the reference does not return them), and a
+  tolerance of 0 (a correct rewrite could fail on a seed).
+- **Frozen today per case** (2026-12-18): a case states the day it was computed for, so a replay never reads the
+  clock. Rejected: one date per file (some cases need a weekend or a year boundary).
+- **Pitfall: inventory feature IDs are not cited in this spec's requirements**: the traceability matrix reads them
+  there, and this spec proves no feature by itself; the fixtures cite them.
+- **Pitfall: the reference's paths are never written with their extension in a spec code span**: the code map check
+  would look for them in this repository.
+
+- **Fixtures arrive before their replays** (2026-12-18). The 17 fixtures of this slice belong to domains rewritten in
+  Phase 5, after the walking skeleton (#27). The replay test of #27 (`build.md R9`, in its pull request) therefore
+  fails only for a fixture of a domain whose rewrite has started, and counts the others as pending; it lists the
+  `*.json` files at any depth under `conformance/fixtures/` (the schema lives outside it), keys its replays by domain
+  and function, and compares as § Business rules says. Rejected: failing on any file without a replay, which would
+  keep the build red from this export to the end of Phase 5.
+
+### Open questions
+
+None.
+
+### Impacts on existing specs (applied)
+
+- `continuous-integration.md`: R1 and § Design add the two steps of R11.
+- `README.md` of `docs/spec/`: a row for this spec.

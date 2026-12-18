@@ -1,0 +1,264 @@
+{
+  "cases": [
+    {
+      "description": "Projected ends before the next start raise nothing.",
+      "expected": [
+        {
+          "nextRelease": null,
+          "overlapDays": null,
+          "overlapsNext": false,
+          "overlapsPrevious": false,
+          "previousOverlapDays": null,
+          "previousRelease": null,
+          "release": "v1.1.0"
+        },
+        {
+          "nextRelease": null,
+          "overlapDays": null,
+          "overlapsNext": false,
+          "overlapsPrevious": false,
+          "previousOverlapDays": null,
+          "previousRelease": null,
+          "release": "v1.2.0"
+        }
+      ],
+      "features": [
+        "FCS-05",
+        "FCS-19"
+      ],
+      "id": "none",
+      "input": {
+        "rows": [
+          {
+            "dueDate": null,
+            "projectedEnd": "2026-03-27",
+            "release": "v1.1.0",
+            "startDate": "2026-01-05"
+          },
+          {
+            "dueDate": null,
+            "projectedEnd": "2026-05-29",
+            "release": "v1.2.0",
+            "startDate": "2026-03-30"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "A projected end after the next version's start flags both with the days.",
+      "expected": [
+        {
+          "nextRelease": "v1.2.0",
+          "overlapDays": 11,
+          "overlapsNext": true,
+          "overlapsPrevious": false,
+          "previousOverlapDays": null,
+          "previousRelease": null,
+          "release": "v1.1.0"
+        },
+        {
+          "nextRelease": null,
+          "overlapDays": null,
+          "overlapsNext": false,
+          "overlapsPrevious": true,
+          "previousOverlapDays": 11,
+          "previousRelease": "v1.1.0",
+          "release": "v1.2.0"
+        }
+      ],
+      "features": [
+        "FCS-05",
+        "FCS-19"
+      ],
+      "id": "one-overlap",
+      "input": {
+        "rows": [
+          {
+            "dueDate": null,
+            "projectedEnd": "2026-04-10",
+            "release": "v1.1.0",
+            "startDate": "2026-01-05"
+          },
+          {
+            "dueDate": null,
+            "projectedEnd": "2026-05-29",
+            "release": "v1.2.0",
+            "startDate": "2026-03-30"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Versions are paired in version order; rows keep their order.",
+      "expected": [
+        {
+          "nextRelease": null,
+          "overlapDays": null,
+          "overlapsNext": false,
+          "overlapsPrevious": true,
+          "previousOverlapDays": 4,
+          "previousRelease": "v1.9.0",
+          "release": "v1.10.0"
+        },
+        {
+          "nextRelease": "v1.9.0",
+          "overlapDays": 39,
+          "overlapsNext": true,
+          "overlapsPrevious": false,
+          "previousOverlapDays": null,
+          "previousRelease": null,
+          "release": "v1.2.0"
+        },
+        {
+          "nextRelease": "v1.10.0",
+          "overlapDays": 4,
+          "overlapsNext": true,
+          "overlapsPrevious": true,
+          "previousOverlapDays": 39,
+          "previousRelease": "v1.2.0",
+          "release": "v1.9.0"
+        }
+      ],
+      "features": [
+        "FCS-05",
+        "FCS-19"
+      ],
+      "id": "version-order-not-row-order",
+      "input": {
+        "rows": [
+          {
+            "dueDate": null,
+            "projectedEnd": "2026-07-31",
+            "release": "v1.10.0",
+            "startDate": "2026-06-01"
+          },
+          {
+            "dueDate": null,
+            "projectedEnd": "2026-06-12",
+            "release": "v1.2.0",
+            "startDate": "2026-03-30"
+          },
+          {
+            "dueDate": null,
+            "projectedEnd": "2026-06-05",
+            "release": "v1.9.0",
+            "startDate": "2026-05-04"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "Without projected end or next start nothing is flagged.",
+      "expected": [
+        {
+          "nextRelease": null,
+          "overlapDays": null,
+          "overlapsNext": false,
+          "overlapsPrevious": false,
+          "previousOverlapDays": null,
+          "previousRelease": null,
+          "release": "v1.1.0"
+        },
+        {
+          "nextRelease": null,
+          "overlapDays": null,
+          "overlapsNext": false,
+          "overlapsPrevious": false,
+          "previousOverlapDays": null,
+          "previousRelease": null,
+          "release": "v1.2.0"
+        },
+        {
+          "nextRelease": null,
+          "overlapDays": null,
+          "overlapsNext": false,
+          "overlapsPrevious": false,
+          "previousOverlapDays": null,
+          "previousRelease": null,
+          "release": "v1.3.0"
+        }
+      ],
+      "features": [
+        "FCS-05",
+        "FCS-19"
+      ],
+      "id": "missing-dates",
+      "input": {
+        "rows": [
+          {
+            "dueDate": null,
+            "projectedEnd": null,
+            "release": "v1.1.0",
+            "startDate": "2026-01-05"
+          },
+          {
+            "dueDate": null,
+            "projectedEnd": "2026-05-29",
+            "release": "v1.2.0",
+            "startDate": null
+          },
+          {
+            "dueDate": null,
+            "projectedEnd": null,
+            "release": "v1.3.0",
+            "startDate": null
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    },
+    {
+      "description": "An end on the next start day is not an overlap.",
+      "expected": [
+        {
+          "nextRelease": null,
+          "overlapDays": null,
+          "overlapsNext": false,
+          "overlapsPrevious": false,
+          "previousOverlapDays": null,
+          "previousRelease": null,
+          "release": "v1.1.0"
+        },
+        {
+          "nextRelease": null,
+          "overlapDays": null,
+          "overlapsNext": false,
+          "overlapsPrevious": false,
+          "previousOverlapDays": null,
+          "previousRelease": null,
+          "release": "v1.2.0"
+        }
+      ],
+      "features": [
+        "FCS-05",
+        "FCS-19"
+      ],
+      "id": "end-equals-start",
+      "input": {
+        "rows": [
+          {
+            "dueDate": null,
+            "projectedEnd": "2026-03-30",
+            "release": "v1.1.0",
+            "startDate": null
+          },
+          {
+            "dueDate": null,
+            "projectedEnd": null,
+            "release": "v1.2.0",
+            "startDate": "2026-03-30"
+          }
+        ]
+      },
+      "today": "2026-03-18"
+    }
+  ],
+  "domain": "forecast",
+  "format": 1,
+  "function": "versionOverlaps",
+  "kind": "function",
+  "reference": "app/gitlab_queries.py::flag_version_overlaps"
+}
