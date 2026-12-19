@@ -11,7 +11,8 @@ import kotlinx.serialization.json.booleanOrNull
 
 /**
  * A profile: which tracker the application reads, never its token (skeleton R6, decision 0006), the settings of the
- * dependency run when it has them (dependencies R25), and those of the work queues (work-queues R21).
+ * dependency run when it has them (dependencies R25), those of the work queues (work-queues R21), and its request
+ * tracker (providers R24).
  */
 @Serializable
 data class Profile(
@@ -19,10 +20,15 @@ data class Profile(
     val deliveryTracker: DeliveryTrackerSettings,
     val dependencies: DependencySettings? = null,
     val workQueues: WorkQueueSettings? = null,
+    val requestTracker: RequestTrackerSettings? = null,
 )
 
 @Serializable
 data class DeliveryTrackerSettings(val provider: String, val apiUrl: String, val project: String)
+
+/** The request tracker of a profile, never its key (providers R24). */
+@Serializable
+data class RequestTrackerSettings(val provider: String, val apiUrl: String)
 
 /** The texts, markers, states, scale, suffix and switches of the dependency run (dependencies § Interfaces). */
 @Serializable
@@ -98,7 +104,7 @@ data class ImportanceSettings(val mustHave: String? = null, val optional: String
 enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STRINGS("array"), BOOLEAN("boolean") }
 
 /**
- * One key of the profile table of skeleton.md, dependencies.md and work-queues.md; [key] is a dotted path. For a list of strings,
+ * One key of the profile table of skeleton.md, dependencies.md, work-queues.md and providers.md; [key] is a dotted path. For a list of strings,
  * [minLength] and [maxLength] bound each item and [minItems] and [maxItems] the list; [format] "regex" asks for a
  * regular expression with at least one group.
  */
@@ -130,14 +136,16 @@ private fun markers(key: String, startPattern: String? = null) = listOf(
 /** A text holding `{<name>}` anywhere, as the schema's pattern says it. */
 private fun holding(name: String) = "^[\\s\\S]*\\{$name\\}[\\s\\S]*$"
 
+/** An absolute http(s) address with a host, without query or fragment. */
+private const val ADDRESS = "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
+
 /** The profile table as data; profiles/profile.schema.json says the same (ProfileFilesTest). */
 val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("\$schema", ValueType.STRING, required = false),
     ProfileRule("name", ValueType.STRING, required = true, pattern = "^[a-z0-9][a-z0-9-]*$", minLength = 1, maxLength = 64),
     ProfileRule("deliveryTracker", ValueType.OBJECT, required = true),
     ProfileRule("deliveryTracker.provider", ValueType.STRING, required = true, allowed = listOf("gitlab")),
-    // Absolute http(s) address with a host, without query or fragment.
-    ProfileRule("deliveryTracker.apiUrl", ValueType.STRING, required = true, pattern = "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"),
+    ProfileRule("deliveryTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
     ProfileRule("deliveryTracker.project", ValueType.STRING, required = true, minLength = 1, maxLength = 255),
     ProfileRule("dependencies", ValueType.OBJECT, required = false),
     texts("dependencies.headings", minItems = 1),
@@ -183,6 +191,9 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("workQueues.importance", ValueType.OBJECT, required = false),
     text("workQueues.importance.mustHave", required = false),
     text("workQueues.importance.optional", required = false),
+    ProfileRule("requestTracker", ValueType.OBJECT, required = false),
+    ProfileRule("requestTracker.provider", ValueType.STRING, required = true, allowed = listOf("redmine")),
+    ProfileRule("requestTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */
@@ -202,7 +213,10 @@ fun parseProfile(text: String): Profile {
     if (problems.isNotEmpty()) throw ProfileException(problems)
     val profile = decoder.decodeFromJsonElement(Profile.serializer(), root)
     val tracker = profile.deliveryTracker
-    return profile.copy(deliveryTracker = tracker.copy(apiUrl = tracker.apiUrl.removeSuffix("/")))
+    return profile.copy(
+        deliveryTracker = tracker.copy(apiUrl = tracker.apiUrl.removeSuffix("/")),
+        requestTracker = profile.requestTracker?.let { it.copy(apiUrl = it.apiUrl.removeSuffix("/")) },
+    )
 }
 
 private fun checkObject(element: JsonElement, path: String, problems: MutableList<String>) {

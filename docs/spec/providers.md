@@ -424,9 +424,10 @@ Phase 5, named here.
 - **`core`**, `WorkItem.kt`: `WorkItem` with R1's fields, the new ones with defaults so that the skeleton's callers
   build it as before; `Label`, `Milestone`, `Member`, `Link`, `LinkType`, `HistoryEvent`.
 - **`providers`**, `GitLabTracker.kt`: `GitLabTracker(apiUrl, project, token, client, descriptionWrites = null,
-  retries = 3, plan = null)`. It derives its own client from the caller's (`HttpClient.config`): no redirection
-  followed, 20 s per attempt, and Ktor's `HttpRequestRetry` restricted to GET requests that fail before an answer other
-  than by a time-out (R7): Ktor's `HttpRequestTimeoutException`, `ConnectTimeoutException` or
+  retries = 3, plan = null)`. It derives its own client from the caller's (`HttpClient.config`, in `Http.kt`, which the
+  Redmine connector shares): no redirection followed, 20 s per attempt, and Ktor's `HttpRequestRetry` restricted to
+  GET requests that fail before an answer other than by a time-out (R7): Ktor's `HttpRequestTimeoutException`,
+  `ConnectTimeoutException` or
   `SocketTimeoutException`. Every request goes through `send`, which asks the lock (R14), records a write in the plan
   or sends it with the token, and maps the answer to R5 and R6; the paginated reads share `pages`, which enforces the
   bounds of R2. A body that does not decode gives the first line of the decoder's message as the detail of R5, and an

@@ -18,10 +18,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 
-/** An answer of [FakeGitLab]: status, headers other than the content type (always JSON), and body. */
+/** An answer of [FakeGitLab] or [FakeRedmine]: status, headers other than the content type (always JSON), and body. */
 class FakeResponse(val status: Int, val headers: Map<String, String> = emptyMap(), val body: String = "")
 
-/** A way to make [FakeGitLab] answer wrong, for the error cases of the connector (skeleton R18). */
+/** A way to make [FakeGitLab] or [FakeRedmine] answer wrong, for the error cases of the connectors (skeleton R18, providers R23). */
 sealed interface Fault {
     /** Every request answers this status. */
     data class Status(val code: Int) : Fault

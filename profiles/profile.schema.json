@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "HERMES profile",
-  "description": "The tracker a HERMES profile reads, the settings of its dependency run and those of its work queues (docs/spec/skeleton.md, docs/spec/dependencies.md, docs/spec/work-queues.md). Never a token: it lives in the keyring or the environment.",
+  "description": "The tracker a HERMES profile reads, the settings of its dependency run and those of its work queues and its request tracker (docs/spec/skeleton.md, docs/spec/dependencies.md, docs/spec/work-queues.md, docs/spec/providers.md). Never a token: it lives in the keyring or the environment.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -385,6 +385,26 @@
               "minLength": 1
             }
           }
+        }
+      }
+    },
+    "requestTracker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "apiUrl"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "redmine"
+          ]
+        },
+        "apiUrl": {
+          "type": "string",
+          "pattern": "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
         }
       }
     }

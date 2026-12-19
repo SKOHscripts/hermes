@@ -6,6 +6,10 @@
     "apiUrl": "https://gitlab.example.org/api/v4",
     "project": "example-group/example-project"
   },
+  "requestTracker": {
+    "provider": "redmine",
+    "apiUrl": "https://requests.example.org"
+  },
   "dependencies": {
     "headings": ["Blocked by"],
     "columns": ["Blocker", "Source", "Version", "Status", "Blocking"],
