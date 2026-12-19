@@ -220,7 +220,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   the list and copy it." when that fails too (QUE-26).
 - **R34.** When a form of the page (R25, R30, R31) reaches HERMES with an `Origin` header that names another origin than
   the one it was sent to, HERMES answers 403 and does nothing, so that another site open in the user's browser cannot
-  change the settings or start a refresh.
+  change the settings or start a refresh. A site that passes for the application's own origin by its name is
+  refused before, on every route (`skeleton.md` R21).
 - **R35.** When the page shows a text of its own (headings, column names, sentences, queue and inconsistency names),
   it takes it from one catalogue, `messages.properties`, so that another language is another file; the words of the
   instance (the request word, the names of states and themes) come from the profile and from the tracker.

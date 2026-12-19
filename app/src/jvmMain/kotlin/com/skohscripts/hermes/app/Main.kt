@@ -11,9 +11,14 @@ import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.plugins.origin
+import io.ktor.server.response.respond
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
@@ -31,6 +36,16 @@ const val USAGE = """usage: hermes [--profile PATH] [--port N]
 
 private const val HOST = "127.0.0.1"
 private val DEFAULT_PORTS = 8000..8019
+
+/**
+ * Refuses a request whose `Host` is not a loopback name (skeleton R21): the browser of the user reaches 127.0.0.1
+ * for any site whose name resolves to it.
+ */
+internal val LoopbackOnly = createApplicationPlugin("LoopbackOnly") {
+    onCall { call ->
+        if (call.request.origin.serverHost.lowercase() !in setOf(HOST, "localhost")) call.respond(HttpStatusCode.Forbidden)
+    }
+}
 
 /** What a launch gives: an exit code, or a server that serves until the process stops. */
 sealed interface Launch {
@@ -191,6 +206,7 @@ private suspend fun serve(
         }
     }
     val server = embeddedServer(CIO, port = port, host = HOST) {
+        install(LoopbackOnly)
         workItemsPage(profile, tracker, err)
         toDoPage(profile, tracker, store, err)
     }.start(wait = false)
