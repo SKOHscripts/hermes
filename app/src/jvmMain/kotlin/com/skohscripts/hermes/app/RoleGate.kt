@@ -109,7 +109,7 @@ internal class RoleStore(private val store: LocalStore, private val rounds: Int 
  * Who a page is shown to (roles-permissions R4, R8, R11): the [role] signed in, what it may do, whether the
  * application is [open], and whether this is a view [shared] by a link (exports-and-sharing R11).
  */
-internal class Viewer(val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false)
+internal class Viewer(val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false, val window: Boolean = false)
 
 private val VIEWER = AttributeKey<Viewer>("viewer")
 
@@ -133,6 +133,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         under("/work-items", "/categorisation", "/to-do", "/report") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
         path == "/settings" || path == "/settings/secrets" -> Permission.OWN_SETTINGS
         path == "/history" && read -> Permission.HISTORY_READ
+        path == "/quit" && !read -> Permission.OWN_SETTINGS
         // A page added without a line here is closed to all but the administrator.
         else -> Permission.ADMIN_SETTINGS
     }
@@ -143,6 +144,9 @@ internal class RoleGateSettings {
 
     /** The share link, whose views the gate lets read (exports-and-sharing R11). */
     var share: ShareLink? = null
+
+    /** Whether the application was started with a window, which shows "Quit" (desktop R4). */
+    var window = false
 
     /** Whether a call comes from another machine, which the network mode asks (exports-and-sharing R14). */
     var fromAnotherMachine: (ApplicationCall) -> Boolean = { false }
@@ -156,6 +160,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
     val store = pluginConfig.roles
     val share = pluginConfig.share
     val fromAnotherMachine = pluginConfig.fromAnotherMachine
+    val window = pluginConfig.window
 
     suspend fun refuse(call: ApplicationCall, viewer: Viewer, why: String) = call.respondHtml(HttpStatusCode.Forbidden) {
         lang = message("language")
@@ -179,14 +184,14 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
         val viewer = withContext(Dispatchers.IO) {
             val roles = store.roles()
             if (!adminConfigured(roles)) {
-                Viewer(null, Permission.entries.toSet(), open = true)
+                Viewer(null, Permission.entries.toSet(), open = true, window = window)
             } else {
                 // A cookie that cannot be decoded is no cookie.
                 val name = store.signedIn(runCatching { call.request.cookies[SESSION_COOKIE] }.getOrNull(), roles)
                 if (name == null && share?.accepts(runCatching { call.request.cookies[SHARED_COOKIE] }.getOrNull()) == true) {
                     Viewer(null, SHARED_RIGHTS, open = false, shared = true)
                 } else {
-                    Viewer(name, permissionsOf(name, roles), open = false)
+                    Viewer(name, permissionsOf(name, roles), open = false, window = window)
                 }
             }
         }

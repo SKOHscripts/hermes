@@ -16,6 +16,7 @@ kotlin {
     sourceSets {
         jvmMain {
             resources.srcDir(exampleProfile)
+            resources.srcDir(rootProject.layout.projectDirectory.dir("assets")) // the icon of the desktop entry (docs/spec/desktop.md R5)
             dependencies {
                 implementation(project(":providers"))
                 implementation(project(":storage"))
@@ -79,6 +80,8 @@ tasks.register<Exec>("packageAppImage") {
     dependsOn(collectJars, jlinkRuntime)
     inputs.dir(jpackageInput)
     inputs.dir(runtimeImage)
+    val desktopLauncher = layout.projectDirectory.file("packaging/hermes-desktop.properties")
+    inputs.file(desktopLauncher)
     inputs.property("version", version)
     outputs.dir(appImage)
     doFirst { appImage.get().asFile.deleteRecursively() } // jpackage refuses an existing image
@@ -88,5 +91,7 @@ tasks.register<Exec>("packageAppImage") {
         "--input", jpackageInput.get().asFile.absolutePath, "--main-jar", "app-jvm.jar",
         "--main-class", "com.skohscripts.hermes.app.MainKt",
         "--runtime-image", runtimeImage.get().asFile.absolutePath, "--dest", appImage.get().asFile.absolutePath,
+        // The launcher that opens a window (docs/spec/desktop.md R1).
+        "--add-launcher", "hermes-desktop=${desktopLauncher.asFile.absolutePath}",
     )
 }

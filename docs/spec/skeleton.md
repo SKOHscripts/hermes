@@ -82,7 +82,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   port N, or else on the first free port from 8000 to 8019, and prints
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
   reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
-  opens its local store (`storage.md` R14).
+  opens its local store (`storage.md` R14). A second launch on the same data folder starts nothing (`desktop.md`
+  R3).
 - **R11.** When `GET /` is requested, HERMES answers the home page "HERMES": one tile per page of the navigation, in
   its order, with the name of the page, which links to it, one sentence that says what the page is for, and the list
   of what can be done there; then a link "Documentation" to the documentation site. The tile of a page that the role
@@ -285,8 +286,8 @@ withdrawn in the index.
   serve the rest of PRV-13.
 - R6 to R9: the settings page, the secrets and the keyring diagnostic are in `settings.md` (CFG-02, CFG-03,
   CFG-04), and the roles and the login in `roles-permissions.md` (CFG-06).
-- R10 to R14: to the desktop spec and the specs of the pages: opening a window (DSK-03), reopening a running instance
-  (DSK-02), quitting (DSK-05), the home page (CFG-12), the suite's theme.
+- R10 to R14: opening a window (DSK-03), reopening a running instance (DSK-02) and quitting (DSK-05) are in
+  `desktop.md`; the suite's theme is with the specs of the pages.
 - R15 to R17: moved to `ci-robot.md` on 2026-12-18, with `TRIAGE_DRY_RUN` and write mode (BOT-06), the dependency
   run (BOT-02) and the caps (BOT-05); the reminders (BOT-04) are the slice "Categorisation and author reminders".
 - **Capabilities**: the skeleton's connector does one thing, reading work items, which every connector must do
@@ -294,8 +295,7 @@ withdrawn in the index.
   capability names (decision 0005, Deferred).
 - **An in-memory connector with capabilities different from GitLab's**: Phase 5 ([plan](../plan/README.md)); the
   synthetic tracker of R18 is a fake tracker behind the real connector, not a second connector.
-- **A guard against DNS rebinding** (checking the `Host` header of requests to the loopback server): with the
-  desktop spec, which also defines the network sharing mode (DSK-07) it must allow.
+- **The network sharing mode** (DSK-07), which the host rule of R21 allows: `exports-and-sharing.md` R13.
 
 ## 2. Technical solution
 
@@ -339,8 +339,9 @@ None: nothing is stored.
 
 | Command | Effect |
 |---|---|
-| `hermes [--profile PATH] [--port N]` | Serves the page (R10). |
-| `hermes --demo [--port N]` | Demo on the synthetic tracker (R14). |
+| `hermes [--profile PATH] [--port N] [--network] [--window]` | Serves the pages (R10), for other machines too (`exports-and-sharing.md` R13), in a window (`desktop.md` R1). |
+| `hermes --demo [--port N] [--network] [--window]` | Demo on the synthetic tracker (R14). |
+| `hermes --check-keyring [--profile PATH]` | The keyring diagnostic (`settings.md` R6). |
 | `hermes token set [--request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
 | `hermes --version` | `HERMES <version>` (`build.md` R5). |
 | `wall-e ...` | In `ci-robot.md` § Interfaces. |
@@ -448,7 +449,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **The writable-repository list of decision 0010 is not a key yet**: the skeleton writes nothing; the key arrives
   in Phase 7 (`providers.md` § Out of scope), with its guard in the connector's request layer.
 - **Texts the spec left open** (2026-12-18, at implementation), all on the standard error with exit 2 unless said:
-  `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the four lines
+  `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the five lines
   of § Interfaces, after "usage: "), "--port must be a number from 1 to 65535", "--demo reads the example profile:
   leave out --profile", "profile <path>: cannot be read: <cause>", and "cannot store the token in the keyring:
   <cause>"; `hermes token set` prompts "Token: " on a terminal. The table's caption is "Work items of <project>". The
@@ -469,8 +470,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **Only a web address becomes a link** (2026-12-18, at implementation): a work item's address that does not start with
   `http://` or `https://` is shown as "#<number>" without a link, so a tracker cannot put a `javascript:` link on the
   page.
-- **No browser window** (2026-12-17): the skeleton prints its address; opening a window in app mode is DSK-03, with
-  the desktop slice.
+- **No browser window without `--window`** (2026-12-17): the plain command prints its address; the window is
+  `desktop.md` R1 (DSK-03).
 - **Page read live, no cache** (2026-12-17): storage is the next slice; a cache now would be specified twice.
 - **CIO for the application's HTTP client** (decision 0003). Pitfall for the settings slice (PRV-11, `providers.md`): CIO ignores the JVM's
   proxy system properties, so the proxy setting of PRV-11 must configure it explicitly; the JVM's trust store

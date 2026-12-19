@@ -24,6 +24,8 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.origin
 import io.ktor.server.response.respond
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -35,8 +37,9 @@ import java.nio.file.Path
 import kotlin.system.exitProcess
 import io.ktor.client.engine.cio.CIO as ClientCIO
 
-const val USAGE = """usage: hermes [--profile PATH] [--port N]
-       hermes --demo [--port N]
+const val USAGE = """usage: hermes [--profile PATH] [--port N] [--network] [--window]
+       hermes --demo [--port N] [--network] [--window]
+       hermes --check-keyring [--profile PATH]
        hermes token set [--request-tracker] [--profile PATH]
        hermes --version"""
 
@@ -73,9 +76,15 @@ sealed interface Launch {
         private val demoServer: FakeGitLabServer?,
         private val demoRequests: FakeRedmineServer?,
         private val demoStoreFile: Path?,
+        /** Frees the lock of the instance (desktop R3). */
+        private val release: () -> Unit = {},
     ) : Launch {
+        /** Completed by "Quit" (desktop R4). */
+        val quit = CompletableDeferred<Unit>()
+
         fun stop() {
             server.stop(0, 0)
+            release()
             demoServer?.stop()
             demoRequests?.stop()
             store.close()
@@ -85,15 +94,38 @@ sealed interface Launch {
 }
 
 fun main(args: Array<String>) {
-    val launch = runBlocking {
-        launch(args.toList(), System.getenv(), SystemKeyring(), ::println, System.err::println) {
-            // No echo on a terminal (skeleton R9); a pipe is read as it comes.
-            System.console()?.readPassword("Token: ")?.let(::String) ?: readlnOrNull()
+    val env = System.getenv()
+    // The launcher hermes-desktop of the image asks for the window by a property (desktop R1).
+    val arguments = args.toList() + if (System.getProperty("hermes.window") != null && "--window" !in args && args.firstOrNull() != "token") listOf("--window") else emptyList()
+    val window = "--window" in arguments
+    val errors = mutableListOf<String>()
+    val launch = try {
+        runBlocking {
+            launch(arguments, env, SystemKeyring(), ::println, { errors += it.also(System.err::println) }) {
+                // No echo on a terminal (skeleton R9); a pipe is read as it comes.
+                System.console()?.readPassword("Token: ")?.let(::String) ?: readlnOrNull()
+            }
         }
+    } catch (e: Exception) {
+        // A failure that was not foreseen leaves its trace (desktop R6).
+        startFailure(env, e.stackTraceToString().lines(), window, Machine(), System.err::println)
+        exitProcess(1)
     }
     when (launch) {
-        is Launch.Exit -> exitProcess(launch.code)
-        is Launch.Running -> Thread.currentThread().join() // Ktor stops the server on Ctrl+C
+        is Launch.Exit -> {
+            // With a window nobody reads the error output (desktop R6).
+            if (launch.code != 0 && window) startFailure(env, errors, window, Machine(), System.err::println)
+            exitProcess(launch.code)
+        }
+        is Launch.Running -> {
+            // Ktor stops the server on Ctrl+C; "Quit" stops it once its page is sent (desktop R4).
+            runBlocking {
+                launch.quit.await()
+                delay(300)
+            }
+            launch.stop()
+            exitProcess(0)
+        }
     }
 }
 
@@ -104,6 +136,7 @@ suspend fun launch(
     keyring: Keyring,
     out: (String) -> Unit,
     err: (String) -> Unit,
+    machine: Machine = Machine(),
     readToken: () -> String?,
 ): Launch {
     val tokenSet = args.take(2) == listOf("token", "set")
@@ -114,7 +147,8 @@ suspend fun launch(
     val rest = ArrayDeque(if (tokenSet) args.drop(2) else args)
     var checkKeyring = false
     var network = false
-    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring", "--network")
+    var window = false
+    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring", "--network", "--window")
     while (rest.isNotEmpty()) {
         val option = rest.removeFirst()
         if (option !in known) return usageError(err, "unknown option $option")
@@ -131,12 +165,14 @@ suspend fun launch(
             "--demo" -> demo = true
             "--check-keyring" -> checkKeyring = true
             "--network" -> network = true
+            "--window" -> window = true
             "--request-tracker" -> requestKey = true
         }
     }
     if (demo && profilePath != null) return usageError(err, "--demo reads the example profile: leave out --profile")
 
-    if (demo) return startDemo(port, out, err, network)
+    val desktop = Desktop(window, env, machine)
+    if (demo) return startDemo(port, out, err, network, desktop)
     val path = profilePath ?: defaultProfilePath(env)
     val profile = loadProfile(path, err) ?: return Launch.Exit(2)
     if (tokenSet) return Launch.Exit(storeToken(readToken(), keyring, profile.name, out, err, requestKey))
@@ -147,9 +183,22 @@ suspend fun launch(
         e.message!!.lines().forEach(err)
         return Launch.Exit(2)
     }
-    val chosen = choosePort(port, err) ?: return Launch.Exit(2)
-    val store = openStore(env, err) ?: return Launch.Exit(2)
-    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, dataDirectory(env).resolve("roles.json"), Path.of(path).toAbsolutePath(), dataDirectory(env), env, keyring, network)
+    val folder = dataDirectory(env)
+    // One instance per data folder (desktop R3); a folder that cannot be written is said by the store.
+    val lock = try {
+        InstanceLock.take(folder) ?: return Launch.Exit(0).also {
+            val port = withContext(Dispatchers.IO) { InstanceLock.port(folder) }
+            out(if (port == null) "HERMES already runs (data folder $folder)." else "HERMES already runs at http://$HOST:$port/ (data folder $folder).")
+            if (window && port != null) openWindow("http://$HOST:$port/", env, folder, machine)
+        }
+    } catch (e: IOException) {
+        null
+    }
+    val chosen = choosePort(port, err) ?: return Launch.Exit(2).also { lock?.release() }
+    val store = openStore(env, err) ?: return Launch.Exit(2).also { lock?.release() }
+    // The roles of the data folder, or else those handed with the image (desktop R7).
+    val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
+    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock)
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -195,7 +244,7 @@ private fun isFree(port: Int): Boolean = try {
     false
 }
 
-private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -> Unit, network: Boolean): Launch {
+private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -> Unit, network: Boolean, desktop: Desktop): Launch {
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
     val fake = DemoData.fake()
     val demoServer = FakeGitLabServer.start(fake)
@@ -208,7 +257,7 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
     out("Demo request tracker at ${demoRequests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.")
     val (store, file) = openDemoStore()
-    return serve(profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, store, fake, demoServer, demoRequests, file, out, err, network = network)
+    return serve(profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, store, fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop)
 }
 
 /**
@@ -243,6 +292,8 @@ private suspend fun serve(
     keyring: Keyring? = null,
     /** Listens on every interface of the machine (exports-and-sharing R13). */
     network: Boolean = false,
+    desktop: Desktop = Desktop(false, emptyMap(), Machine()),
+    lock: InstanceLock? = null,
 ): Launch {
     val settings = profile.deliveryTracker
     val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO), descriptionWrites(profile, store))
@@ -269,6 +320,7 @@ private suspend fun serve(
             this.roles = roles
             this.share = share
             if (network) fromAnotherMachine = ::fromAnotherMachine
+            window = desktop.window
         }
         homePage()
         rolesPages(roles, notice, share, network)
@@ -295,5 +347,15 @@ private suspend fun serve(
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
     if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
-    return Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile)
+    val running = Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile) { lock?.release() }
+    lock?.port(port)
+    if (desktop.window) {
+        server.application.quitRoute(running.quit)
+        installDesktopEntry(desktop.machine.appPath, desktop.env)
+        openWindow("http://$HOST:$port/", desktop.env, dataDirectory(desktop.env), desktop.machine)
+    }
+    return running
 }
+
+/** How a launch meets the desktop (desktop R1, R4, R5): whether it opens a [window], and the [machine] it asks. */
+internal class Desktop(val window: Boolean, val env: Map<String, String>, val machine: Machine)

@@ -153,6 +153,15 @@ the link before it, and "Stop sharing" ends them all. HERMES answers on your mac
 an administrator password is set, another machine gets nothing. The rules are in the
 [exports and sharing specification](../spec/exports-and-sharing.md).
 
+The application image has two commands. `bin/hermes` serves the pages and prints their address, as a service
+does. `bin/hermes-desktop` opens HERMES in a window of its own, through Chrome, Chromium, Brave, Edge or Vivaldi
+when one is installed, or else in your default browser; it adds HERMES to the applications of your desktop, and
+its "Quit" button stops it. Started a second time, HERMES starts nothing and shows the window of the one that
+runs. When a start fails, the window is replaced by a text file that says why. To start HERMES with your
+session and leave it running, write a user unit of systemd whose `ExecStart` is the path of `bin/hermes`
+(with `--network` to share a link), and enable it with `systemctl --user enable --now hermes`. The rules are in
+the [desktop specification](../spec/desktop.md).
+
 The "History" page keeps what each synchronisation did: the requests whose data changed, the work items written
 with their labels and their description, the refresh, and every write of the dependency run with its cause.
 The entries are grouped by run, the last one open; a failure stays there after its notice is gone. The rules are

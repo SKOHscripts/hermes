@@ -66,7 +66,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **R6.** When a contributor runs `./gradlew :app:packageAppImage`, HERMES writes a Linux application image to
   `app/build/jpackage/hermes/`: `bin/hermes` starts the application with the Java 21 runtime bundled in the image,
   never a Java of the host, so the host needs no JDK (DSK-01, as a directory instead of a single file: see
-  § Decisions).
+  § Decisions). The image has a second launcher, `bin/hermes-desktop`, which starts `hermes --window`
+  (`desktop.md` R1).
 - **R7.** When a contributor runs `./gradlew :wall-e:linkReleaseExecutableLinuxX64`, HERMES writes the native WALL-E
   to `wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe`. It needs no JVM, no libcurl and no OpenSSL on the host:
   `ldd` lists none of `libcurl`, `libssl` or `libcrypto`.
@@ -228,8 +229,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 ### Out of scope / deferred
 
-- **Installers** (`.deb`, `.rpm`), a desktop entry and an icon: with the desktop slice (DSK-03). The portable image is
-  enough to run HERMES and closest to the single executable of the reference (DSK-01).
+- **Installers** (`.deb`, `.rpm`): the portable image is enough to run HERMES and closest to the single executable
+  of the reference (DSK-01); its desktop entry and its icon are written by the application (`desktop.md` R5).
 - **Windows and macOS**: not built until a user needs them (decision 0003).
 - **The check that the shared catalog keys are equal.** `core` compiles the shared holidays module of wip from the
   submodule's sources ("Business rules and data", decision 0011); comparing the keys both catalogs share,
@@ -270,7 +271,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `jlinkRuntime` (`jlink --add-modules <list> --strip-debug --no-header-files --no-man-pages --compress zip-6`) and
   `packageAppImage` (`jpackage --type app-image --name hermes --app-version <hermes.version> --input <jar directory>
   --main-jar <app jar> --main-class com.skohscripts.hermes.app.MainKt --runtime-image <jlinkRuntime output> --dest
-  app/build/jpackage`). The jar directory, `app/build/jpackage-input`, written by the `Sync` task `collectJars`, holds
+  app/build/jpackage --add-launcher hermes-desktop=app/packaging/hermes-desktop.properties`, a file whose one
+  setting is `java-options=-Dhermes.window=true`). The jar directory, `app/build/jpackage-input`, written by the `Sync` task `collectJars`, holds
   the `jvmJar` of `app` and its `jvmRuntimeClasspath`. The module list is what `jdeps --multi-release 21
   --ignore-missing-deps --print-module-deps --module-path <the jar directory>` reports for those jars, the module
   path letting it find the libraries that name their modules, plus `jdk.crypto.ec`, written in the build file

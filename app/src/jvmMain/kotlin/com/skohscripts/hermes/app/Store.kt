@@ -25,18 +25,22 @@ internal fun dataDirectory(env: Map<String, String>): Path {
     return Path.of(data, "hermes")
 }
 
+/** Creates the data directory when it is missing, for the user only (storage R14). */
+internal fun createDataDirectory(directory: Path) {
+    if (Files.isDirectory(directory)) return
+    if ("posix" in FileSystems.getDefault().supportedFileAttributeViews()) {
+        Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+    } else {
+        Files.createDirectories(directory)
+    }
+}
+
 /** Opens the store of the data directory, created for the user only; `null` after printing why it did not open (storage R14). */
 internal fun openStore(env: Map<String, String>, err: (String) -> Unit): LocalStore? {
     val directory = dataDirectory(env)
     val file = directory.resolve("hermes.db")
     return try {
-        if (!Files.isDirectory(directory)) {
-            if ("posix" in FileSystems.getDefault().supportedFileAttributeViews()) {
-                Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
-            } else {
-                Files.createDirectories(directory)
-            }
-        }
+        createDataDirectory(directory)
         LocalStore.open(file)
     } catch (e: Exception) {
         err("local database $file: ${e.message}")

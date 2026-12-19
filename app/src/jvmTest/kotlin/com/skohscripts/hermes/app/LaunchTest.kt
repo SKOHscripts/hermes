@@ -1,22 +1,28 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.roles.Permission
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.plugin
 import io.ktor.server.routing.RoutingRoot
 import io.ktor.server.routing.getAllRoutes
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.net.Socket
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 class LaunchTest {
     private val out = mutableListOf<String>()
@@ -104,8 +110,8 @@ class LaunchTest {
             HttpClient().use { client ->
                 assertEquals(HttpStatusCode.NotFound, client.get("http://127.0.0.1:${running.port}/other").status)
             }
-            // The port it holds is busy for a second launch with --port.
-            assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), "--port", "${running.port}"))
+            // The port it holds is busy for a launch on other data with --port (the same data: desktop R3).
+            assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), "--port", "${running.port}", env = env + ("XDG_DATA_HOME" to createTempDirectory("hermes-data").toString())))
             assertEquals("port ${running.port} is in use", err.single())
         } finally {
             running.stop()
@@ -140,6 +146,101 @@ class LaunchTest {
         } finally {
             running.stop()
         }
+    }
+
+    /** desktop R3: a second launch on the same data folder starts nothing, says where the first runs, and opens its window when asked; the lock is freed when the first stops; a demo is not counted. */
+    @Test
+    fun runsOncePerDataFolder() = runTest {
+        val path = exampleProfile()
+        val started = mutableListOf<List<String>>()
+        val machine = Machine(appPath = null) { started += it }
+        suspend fun start(vararg args: String) = launch(listOf("--profile", path) + args, env, MemoryKeyring(), out::add, err::add, machine) { null }
+        val first = assertIs<Launch.Running>(start())
+        val folder = "${env["XDG_DATA_HOME"]}/hermes"
+        try {
+            assertEquals("${first.port}", Files.readString(Path.of(folder, "instance.lock")))
+            out.clear()
+            assertEquals(Launch.Exit(0), start())
+            assertEquals(listOf("HERMES already runs at http://127.0.0.1:${first.port}/ (data folder $folder)."), out)
+            assertTrue(started.isEmpty(), "$started")
+            // With a window, the second launch opens the instance that runs.
+            assertEquals(Launch.Exit(0), start("--window"))
+            assertEquals(listOf(listOf("xdg-open", "http://127.0.0.1:${first.port}/")), started)
+            // A demo has data of its own.
+            assertIs<Launch.Running>(run("--demo")).stop()
+        } finally {
+            first.stop()
+        }
+        val next = assertIs<Launch.Running>(start())
+        next.stop()
+        assertEquals(emptyList(), err)
+    }
+
+    /** desktop R4: started with a window, every page shows "Quit", which answers that HERMES is stopping and asks the launch to stop; from another site it is refused; without a window neither the button nor the address exists. */
+    @Test
+    fun quitsFromTheWindow() = runTest {
+        assertEquals(Permission.OWN_SETTINGS, permissionFor(HttpMethod.Post, "/quit"))
+        val started = mutableListOf<List<String>>()
+        val machine = Machine(appPath = null) { started += it }
+        val window = assertIs<Launch.Running>(launch(listOf("--demo", "--window"), env, MemoryKeyring(), out::add, err::add, machine) { null })
+        try {
+            // The window opened on the home page.
+            assertEquals(listOf(listOf("xdg-open", "http://127.0.0.1:${window.port}/")), started)
+            HttpClient().use { client ->
+                val address = "http://127.0.0.1:${window.port}"
+                val page = client.get("$address/work-items").bodyAsText()
+                assertTrue("<form action=\"/quit\" method=\"post\">" in page && ">Quit</button>" in page, page)
+                assertEquals(HttpStatusCode.Forbidden, client.post("$address/quit") { header(HttpHeaders.Origin, "https://elsewhere.example.org") }.status)
+                assertFalse(window.quit.isCompleted)
+                val stopping = client.post("$address/quit") { header(HttpHeaders.Origin, address) }
+                assertEquals(HttpStatusCode.OK, stopping.status)
+                assertTrue("<h1>HERMES is stopping</h1>" in stopping.bodyAsText() && window.quit.isCompleted)
+            }
+        } finally {
+            window.stop()
+        }
+        val plain = assertIs<Launch.Running>(run("--demo"))
+        try {
+            HttpClient().use { client ->
+                assertFalse("/quit" in client.get("http://127.0.0.1:${plain.port}/work-items").bodyAsText())
+                assertEquals(HttpStatusCode.NotFound, client.post("http://127.0.0.1:${plain.port}/quit").status)
+            }
+        } finally {
+            plain.stop()
+        }
+    }
+
+    /** desktop R7: the roles file next to the image is taken when the data folder has none, and the one of the data folder first. */
+    @Test
+    fun takesTheRolesOfTheImage() = runTest {
+        val path = exampleProfile()
+        val image = createTempDirectory("hermes-image")
+        Files.createDirectories(image.resolve("bin"))
+        val machine = Machine(appPath = image.resolve("bin/hermes-desktop")) { }
+        fun roles(name: String) = """{"$name": {"permissions": ["settings.admin"], "passwordHash": "00ff", "salt": "abcd"}}"""
+        suspend fun names(): Set<String> {
+            val running = assertIs<Launch.Running>(launch(listOf("--profile", path), env, MemoryKeyring(), out::add, err::add, machine) { null })
+            return try {
+                RoleStore(running.store).roles().keys
+            } finally {
+                running.stop()
+            }
+        }
+        assertEquals(emptySet(), names())
+        Files.writeString(image.resolve("roles.json"), roles("FromTheImage"))
+        assertEquals(setOf("FromTheImage"), names())
+
+        // Another data folder, with a file of its own: it comes first.
+        val data = createTempDirectory("hermes-data")
+        Files.createDirectories(data.resolve("hermes"))
+        Files.writeString(data.resolve("hermes/roles.json"), roles("FromTheData"))
+        val running = assertIs<Launch.Running>(launch(listOf("--profile", path), env + ("XDG_DATA_HOME" to "$data"), MemoryKeyring(), out::add, err::add, machine) { null })
+        try {
+            assertEquals(setOf("FromTheData"), RoleStore(running.store).roles().keys)
+        } finally {
+            running.stop()
+        }
+        assertEquals(emptyList(), err)
     }
 
     /** exports-and-sharing R13: `--network` says where the other machines reach HERMES, and answers a Host that names the machine, by a loopback name, an address of an interface or its name; any other is refused. */

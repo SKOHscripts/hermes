@@ -278,9 +278,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **The page of the sync history** (PRV-28, PRV-29, PRV-30): `history.md`; its table is R22.
 - **The upgrade of the reference's database in place** (PRV-31): the rewrite never opens the reference's database; its
   own files are upgraded by R2, and the reference's data is imported at cutover (Phase 6, #28).
-- **The rest of the data directory**: the instance lock, the crash file and the browser profile that the reference
-  keeps there (DSK-09, DSK-11, DSK-14), and the directory that each operating system expects for an installed
-  application: the "Desktop packaging" slice. Until then the directory of R14 is the same on every system.
+- **The rest of the data directory**: the instance lock, the file of a failed start and the browser profile
+  (DSK-09, DSK-11, DSK-14) are in `desktop.md`. The directory that each operating system expects for an installed
+  application comes with the other systems (`build.md` § Out of scope): the directory of R14 is the same on every
+  system.
 - **Cleaning the cache of a project that is no longer configured**: its rows stay until a refresh of that project;
   nothing reads them.
 

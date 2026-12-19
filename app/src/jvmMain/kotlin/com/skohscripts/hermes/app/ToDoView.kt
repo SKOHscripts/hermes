@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.queues.InitiativeLine
 import com.skohscripts.hermes.core.queues.InitiativePlan
 import com.skohscripts.hermes.core.queues.InitiativeQueue
 import com.skohscripts.hermes.core.queues.Queue
+import com.skohscripts.hermes.core.roles.Permission
 import io.ktor.http.HttpMethod
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -107,6 +108,9 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                 }
             }
         }
+    }
+    if (viewer?.window == true && Permission.OWN_SETTINGS in viewer.permissions) {
+        form(action = "/quit", method = FormMethod.post) { p { button(type = ButtonType.submit) { +message("quit.button") } } }
     }
     if (viewer?.shared == true) {
         // shortcut: the pages still carry their forms and the gate refuses them, rework with the application theme (#37).
