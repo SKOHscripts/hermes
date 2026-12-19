@@ -70,7 +70,12 @@ data class DependencySettings(
     val themes: ThemeSettings? = null,
     val mustHave: MustHaveSettings? = null,
     val nativeLinks: Boolean = true,
+    val requestContext: RequestContextSettings? = null,
 )
+
+/** The texts of a request's context table (dependencies R27). */
+@Serializable
+data class RequestContextSettings(val title: String, val columns: List<String>, val fields: List<String>)
 
 @Serializable
 data class MarkerSettings(val start: String, val end: String)
@@ -188,6 +193,10 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     text("dependencies.mustHave.label"),
     text("dependencies.mustHave.milestone"),
     ProfileRule("dependencies.nativeLinks", ValueType.BOOLEAN, required = false),
+    ProfileRule("dependencies.requestContext", ValueType.OBJECT, required = false),
+    text("dependencies.requestContext.title", pattern = holding("link")),
+    texts("dependencies.requestContext.columns", minItems = 2, maxItems = 2),
+    texts("dependencies.requestContext.fields", minItems = 4, maxItems = 4),
     ProfileRule("workQueues", ValueType.OBJECT, required = false),
     ProfileRule("workQueues.stateQueues", ValueType.OBJECT, required = false),
 ) + listOf("integrated", "toIntegrate", "controlAndMonitoring", "development", "nextToStart", "toSpecify", "toDraftRequirements").map {

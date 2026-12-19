@@ -12,6 +12,8 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.RequestContextSettings
+import com.skohscripts.hermes.core.dependencies.RequestInfo
 import com.skohscripts.hermes.core.dependencies.DependencyRun
 import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.dependencies.RunWrite
@@ -356,5 +358,87 @@ class DependencyRunTest {
         run(gitlab(real), settings.copy(nativeLinks = false)).let { it.apply(it.plan().writes) }
         assertEquals(recorded, real.writes.map { PlannedWrite(it.method.value, it.url.encodedPath, GitLabStub.bodyOf(it)) })
         assertEquals(6, recorded.size)
+    }
+
+    private val known = mapOf(
+        900L to RequestInfo("2.0", "Resolved", done = true, subject = "Export", batch = "Batch A"),
+        901L to RequestInfo("3.0", "New", subject = "Import", batch = "Batch B"),
+    )
+    private val contextTexts = RequestContextSettings("**Request {link}** (context)", listOf("Field", "Value"), listOf("Subject", "Status", "Target version", "Batch"))
+
+    private fun written(vararg rows: String, marker: String? = null, context: List<String> = emptyList(), goal: String = "Goal of the item") = (
+        listOf(goal, "", "## Blocked by", "", "<!-- BLOCKERS:START -->") + listOfNotNull(marker) +
+            listOf("| Blocker | Source | Version | Status | Blocking |", "| --- | --- | --- | --- | --- |") + rows + context +
+            listOf("<!-- BLOCKERS:END -->", "", "_Add a work item number or a request link here._")
+        ).joinToString("\n")
+
+    /** dependencies R26, R27: the rows of known requests follow them, a resolved one lifted, with the release a version requires, the context table of a request entered by hand and the blocked label that follows. */
+    @Test
+    fun followsTheRequests() = runTest {
+        val rows = "| #900 | Request | 0.9 | New | **blocking** |\n| #901 | Request | - | New | **blocking** |\n| #902 | Request | 2.0 | Old | lifted |"
+        val stub = stub(item(50, section(rows), listOf("state::doing")), item(51, section("| #900 | Request | 0.9 | New | **blocking** |"), listOf("state::blocked")))
+        val with = settings.copy(themes = null, mustHave = null, requestContext = contextTexts)
+        fun run() = DependencyRun(gitlab(stub), with, LINK, requests = known, linked = mapOf(50L to listOf(901L)))
+        val plan = run().plan()
+        // Request 900 is resolved: its row is lifted, which lifts #51, and its version is still the release required.
+        assertEquals(emptyList(), plan.notes)
+        assertEquals(
+            listOf(
+                "#50 LINKS: blocked-by section synchronised with the native links, normalised",
+                "#51 LINKS: blocked-by section synchronised with the native links, normalised",
+                "#50 PROPAGATION: propagation: milestone \"v3.0 - maintenance\" (release required by a request blocker)",
+                "#51 PROPAGATION: propagation: milestone \"v2.0 - maintenance\" (release required by a request blocker)",
+                "#50 DERIVED_STATES: \"state::blocked\" set",
+                "#51 DERIVED_STATES: \"state::blocked\" lifted, moved to \"state::ready\"",
+            ),
+            plan.writes.journal(),
+        )
+        val context = listOf(
+            "", "<!-- BLOCKERS:CONTEXT 900 -->", "**Request #900** (context)", "", "| Field | Value |", "| --- | --- |",
+            "| Subject | Export |", "| Status | Resolved |", "| Target version | 2.0 |", "| Batch | Batch A |", "<!-- BLOCKERS:CONTEXT:END -->",
+        )
+        assertEquals(
+            // 901 is linked to #50: no context table; 902 is not known: its row stays.
+            written(
+                "| #900 | Request | 2.0 | Resolved | lifted |", "| #901 | Request | 3.0 | New | **blocking** |", "| #902 | Request | 2.0 | Old | lifted |",
+                marker = "<!-- BLOCKERS:SYNC  -->", context = context,
+            ),
+            plan.writes.first { it.item == 50L }.change!!.description,
+        )
+        assertEquals(emptyList(), run().apply(plan.writes).mapNotNull { it.error })
+        assertEquals(emptyList(), run().plan().writes.journal())
+        // The request is reopened: its row blocks again, and so does the item.
+        val reopened = DependencyRun(gitlab(stub), with, LINK, requests = known + (900L to RequestInfo("2.0", "Reopened")), linked = mapOf(50L to listOf(901L))).plan()
+        assertEquals("#51 DERIVED_STATES: \"state::blocked\" set", reopened.writes.journal(RunStep.DERIVED_STATES).single())
+        assertTrue("| #900 | Request | 2.0 | Reopened | **blocking** |" in reopened.writes.first { it.item == 51L }.change!!.description!!)
+    }
+
+    /** dependencies R28: a linked request that is known, not resolved and not declared is added to the section first, in the item's own write; the later rewrite is planned on its result. */
+    @Test
+    fun addsTheRequestBlockersOfTheLinks() = runTest {
+        val stub = stub(item(60, "Goal"), item(61, section("| #901 | Request | - | New | **blocking** |")), item(63, "Closed goal", open = false))
+        // 900 is resolved, 903 is not known, 901 is declared by #61; #99 is not in the project.
+        val linked = mapOf(60L to listOf(901L, 900L, 903L, 901L), 61L to listOf(901L), 63L to listOf(901L), 99L to listOf(901L))
+        fun run() = DependencyRun(gitlab(stub), quiet, LINK, requests = known, linked = linked)
+        val plan = run().plan()
+        assertEquals(
+            listOf("#60 REQUESTS: request blockers from the links: +#901", "#63 REQUESTS: request blockers from the links: +#901"),
+            plan.writes.journal(RunStep.REQUESTS),
+        )
+        assertEquals(listOf(RunStep.REQUESTS, RunStep.REQUESTS), plan.writes.take(2).map { it.step })
+        val first = plan.writes.first()
+        val added = written("| #901 | Request | - | - | **blocking** |", goal = "Goal") + "\n"
+        assertEquals("Goal" to added, first.read to first.change!!.description)
+        // The later rewrite of #60 expects the description that the first write leaves.
+        val later = plan.writes.last { it.item == 60L && it.change?.description != null }
+        assertEquals(added, later.read)
+        assertEquals(written("| #901 | Request | 3.0 | New | **blocking** |", marker = "<!-- BLOCKERS:SYNC  -->", goal = "Goal"), later.change!!.description)
+        assertEquals(emptyList(), run().apply(plan.writes).mapNotNull { it.error })
+        assertEquals(emptyList(), run().plan().writes.journal())
+        // A first write that fails defers the later one (R22): nothing of the addition is lost.
+        val other = stub(item(60, "Goal"))
+        val again = DependencyRun(gitlab(other), quiet, LINK, requests = known, linked = linked)
+        val results = again.apply(again.plan().writes.filter { it.step != RunStep.REQUESTS })
+        assertEquals(listOf("the description changed since it was read: rewrite deferred to the next run"), results.filter { it.write.change?.description != null }.map { it.error })
     }
 }

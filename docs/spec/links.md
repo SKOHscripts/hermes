@@ -210,8 +210,10 @@ the machine does everything.
 Each feature of the inventory that this part does not cover goes to the part named here; each part has its issue
 when it starts.
 
-- **What the sync writes in the descriptions**: the steering block (LNK-05) and the request registered as a
-  blocker (LNK-11).
+- **The steering block** (LNK-05): with the priorities of the stakeholders, which are most of its content, in the
+  slice of the collaborative priorities; a block without them would replace the reference's and lose them.
+- **The request registered as a blocker** (LNK-11): the dependency run adds it (`dependencies.md` R28); giving the
+  run the links comes with its trigger in the application, the next part.
 - **The "to arbitrate" label** (LNK-20, and its half of LNK-08): with the priorities of the stakeholders, in the
   slice of the collaborative priorities.
 - **The dashboard**: its KPIs, views, filters, order and drift (LNK-10, LNK-23, LNK-24, LNK-25), the sync report

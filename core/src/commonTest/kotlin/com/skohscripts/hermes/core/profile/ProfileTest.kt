@@ -87,9 +87,17 @@ class ProfileTest {
         val full = parseProfile(
             withDependencies(
                 dependencies + """, "workItemAddress": "https://tracker.example.org/group/app/-/issues/{id}", "blockedLabel": "blocked",
-                "themes": {"prefix": "theme:", "separator": ":"}, "mustHave": {"label": "must", "milestone": "Next"}, "nativeLinks": false""",
+                "themes": {"prefix": "theme:", "separator": ":"}, "mustHave": {"label": "must", "milestone": "Next"}, "nativeLinks": false,
+                "requestContext": {"title": "Request {link}", "columns": ["Field", "Value"], "fields": ["Subject", "Status", "Version", "Batch"]}""",
             ),
         ).dependencies!!
+        assertEquals(RequestContextSettings("Request {link}", listOf("Field", "Value"), listOf("Subject", "Status", "Version", "Batch")), full.requestContext)
+        assertEquals(null, settings.requestContext)
+        // The title of a context table holds the request's link, and its lists have their sizes.
+        val problems = runCatching {
+            parseProfile(withDependencies(dependencies + """, "requestContext": {"title": "Request", "columns": ["Field"], "fields": ["Subject", "Status", "Version", "Batch"]}"""))
+        }.exceptionOrNull().let { (it as ProfileException).problems }
+        assertEquals(listOf("dependencies.requestContext.title", "dependencies.requestContext.columns"), problems.map { it.substringBefore(":") })
         assertEquals(ThemeSettings("theme:", ":"), full.themes)
         assertEquals(MustHaveSettings("must", "Next"), full.mustHave)
         assertEquals(false, full.nativeLinks)

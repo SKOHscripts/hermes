@@ -108,7 +108,8 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
             return@use fail(err, "${e.message}")
         }
         plan.notes.forEach { out("Note: $it") }
-        val counts = RunStep.entries.map { step -> plan.writes.count { it.step == step } }
+        // The robot is given no link, so the step of the request blockers plans nothing (dependencies R28).
+        val counts = (RunStep.entries - RunStep.REQUESTS).map { step -> plan.writes.count { it.step == step } }
         out(
             "${plan.items} work item(s) read from $project: ${plan.writes.size} write(s) planned (${counts[0]} ancestor labels and " +
                 "must-have milestone, ${counts[1]} native links, ${counts[2]} propagation, ${counts[3]} blocked-by sections, ${counts[4]} derived states).",
