@@ -11,8 +11,9 @@ stakeholders. Files covered:
 `ConformanceReplayTest.kt`._
 
 Status: the stakeholders, the ratings and the final priority implemented on 2026-12-19 (#145), the workbook on
-2026-12-19 (#147); the steering block and the "to arbitrate" label are not specified yet (§ Out of scope).
-Tickets: #21, #145, #147.
+2026-12-19 (#147), the sync after an import on 2026-12-19 (#149). The steering block and the "to arbitrate"
+label, which write the priorities to the delivery tracker, are in `links.md` R21 to R23.
+Tickets: #21, #145, #147, #149.
 
 ## 1. Business need
 
@@ -131,11 +132,24 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
   the workbooks again." from `priorities.reimportAfterDays` days, 5 when the profile does not say; or "No workbook
   was imported yet." (PRI-07).
 
+- **R15.** When an import read at least one request that had a link and created none, and the key of the request
+  tracker is known, HERMES then synchronises the links (`links.md` R8 to R14), so that the steering blocks say
+  the new priorities, and the report says the sentence of that sync. Else the report says why no sync ran: "No
+  sync ran: the import changed no request that had a link.", "No sync ran: synchronise the links the import
+  created, once their work items are given.", or "No sync ran: the key of the request tracker is not known."
+  (PRI-06).
+
 ### Business rules and data
 
 - **Profile.** `priorities` is an optional object: `stakeholders`, an optional list of texts (R1), `owner`, an
-  optional ID, and `reimportAfterDays`, an optional whole number of 1 or more (R14). They are in the profile
-  table of `skeleton.md`.
+  optional ID, `reimportAfterDays`, an optional whole number of 1 or more (R14), `arbitrateLabel`, an optional
+  label, `divergenceThreshold`, an optional whole number of 1 or more (`links.md` R23), and `steeringBlock`, an
+  optional object whose presence switches the block on and whose sixteen optional texts are its words
+  (`links.md` R21): `title`, `severalRequests`, `requestHeading`, `field`, `value`, `request`, `subject`,
+  `status`, `version`, `batch`, `finalPriority`, `modified`, `stakeholder`, `priority`, `comment` and `syncLine`.
+  A profile with `steeringBlock` and without `dependencies`, which holds the markers, is refused as
+  "priorities.steeringBlock: needs dependencies.steeringMarkers". They are in the profile table of
+  `skeleton.md`.
 - **Several files, one after the other.** Each stakeholder sends back a file where only their columns are filled:
   as an empty cell erases nothing, importing them in any order gives the same ratings (R11). Clearing a value is
   done on the links page (R7).
@@ -196,9 +210,13 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
   (`WorkbookTest.kt::importsASheet`).
 - R13: the import of an exported and edited workbook, its report shown once, the refused sheet, the file that is
   no workbook, and the refusals (`WorkbookPagesTest.kt::importsAWorkbook`).
+- R15: the sync after an import and its sentence, and the three reasons for none
+  (`WorkbookPagesTest.kt::synchronisesAfterAnImport`).
 - R14: the section, its link with the filters, and the three states of the last import
   (`WorkbookPagesTest.kt::saysWhenTheLastImportWas`); the key of the profile
   (`ProfileTest.kt::readsTheStakeholders`).
+- The keys of the steering block and of the label to arbitrate, and the profile refused without markers, are
+  tested with `links.md` R21 and R23.
 
 ### Out of scope
 
@@ -210,16 +228,12 @@ when it starts.
   replayed with it.
 - **Stakeholders declared through environment variables** (PRI-13): not rewritten. The profile is the one place
   that declares them (§ Decisions and pitfalls).
-- **The sync after an import** (the rest of PRI-06): the reference runs it to write the new priorities in the
-  steering blocks; it comes with them. Until then the report tells to synchronise the links it created.
 - **The progress of an import, step by step** (the streamed steps of PRI-27): the pages have no script, and an
   import reads no tracker; its report is the page that follows.
 - **The rights** (PRI-28): the entry needs the right to write links once the roles exist, in the slice "Settings,
   secrets, roles, sharing, history".
 - **Saving a row in place** (PRI-31): the pages have no script; the form comes back to the same filtered view
   (`links.md` R18).
-- **The steering block and the "to arbitrate" label** (`links.md` § Out of scope): they write the priorities to the
-  delivery tracker, in the next part.
 
 ## 2. Technical solution
 
@@ -258,6 +272,9 @@ when it starts.
 | `POST /links` fields `priority`, `comment` | form fields, optional | the owner's first rating (R8) |
 | `GET /links?mine=<n>` or `mine=none` | query, repeatable | the filter on the owner's rating (`links.md` R18) |
 | profile `priorities.reimportAfterDays` | whole number, optional, 1 or more, default 5 | the age that asks for a new import (R14) |
+| profile `priorities.steeringBlock` | object, optional; sixteen optional texts of at least 1 character, `requestHeading` holding `{id}` | the steering block and its words (`links.md` R21, R22) |
+| profile `priorities.arbitrateLabel` | text, optional, at least 1 character | the label of the work items to arbitrate (`links.md` R23) |
+| profile `priorities.divergenceThreshold` | whole number, optional, 1 or more, default 2 | the spread from which opinions diverge (`links.md` R23) |
 | `GET /links/export.xlsx` | query: the filters of `/links` | the workbook (R9) |
 | `POST /links/import` | multipart form, file field `workbook` | 303 to the report (R13) |
 | `GET /links/import` | none | the report once, then 303 to `/links` (R13) |
@@ -274,7 +291,7 @@ when it starts.
 | R9 | `Workbook.kt`, `WorkbookPages.kt` | `WorkbookTest.kt`, `WorkbookPagesTest.kt` |
 | R10 | `WorkbookFile.kt`, `Workbook.kt` | `WorkbookFileTest.kt`, `WorkbookTest.kt` |
 | R11, R12 | `Workbook.kt` | `WorkbookTest.kt`, `ConformanceReplayTest.kt` |
-| R13, R14 | `WorkbookPages.kt`, `WorkbookFile.kt` | `WorkbookPagesTest.kt`, `ProfileTest.kt` |
+| R13, R14, R15 | `WorkbookPages.kt`, `WorkbookFile.kt` | `WorkbookPagesTest.kt`, `ProfileTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -305,6 +322,14 @@ when it starts.
 - **fastexcel for the file** (2026-12-19, #147), writer and reader, Apache-2.0: a workbook comes back from
   spreadsheet programs with shared texts, styles and typed cells, which a reader of our own would get wrong.
   Rejected: Apache POI, ten times the size for the same two functions.
+- **The words of the steering block are in the profile** (2026-12-19, #149): the reference writes the block in
+  its own language, and a block in other words would differ from every block the tracker holds: the first sync
+  after the cutover would rewrite the description of every linked work item and notify everyone. With the
+  reference's words in the profile, that sync writes nothing. The defaults are English.
+- **A cell of the block is made safe** (2026-12-19, #149): the reference writes a comment as it is, and a line
+  break or a "|" breaks the table. The work items whose block holds one are rewritten once.
+- **The requests of a block are in the order of their numbers**: the reference lists them in the order of its
+  database, which nothing else shows.
 - **Pitfall: a cell that links is a text**: the library writes a link with its text, so the request of a row is
   the text "101" when the profile gives the requests an address, and the import reads both.
 - **Pitfall: the first sheet is imported, whatever its name**, as the reference imports the active one: a

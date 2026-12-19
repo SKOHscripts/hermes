@@ -94,6 +94,14 @@ and the rows it skipped, and the page reminds you when the last import is gettin
 workbook, in grey: HERMES finds the columns by it. The rules are in the
 [collaborative priorities specification](../spec/collaborative-priorities.md).
 
+The people who do the work read the result in the tracker. With `"steeringBlock": {}` in the `priorities` of your
+profile, the sync writes a steering block in the description of each linked work item: each request, its status,
+its target version, its final priority and the rating of each person. It rewrites the block only when something in
+it changed, so nobody is notified for nothing, and it never touches the rest of the description. With
+`"arbitrateLabel"`, it also puts that label on a work item while the ratings of a request are 2 apart or more and
+nobody arbitrated, and takes it off once they agree. An import of a workbook is followed by a sync, so the blocks
+say the new ratings at once.
+
 "Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run
 on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it
 once it is resolved. "Preview the dependency run" shows first, without writing anything, each change the run would

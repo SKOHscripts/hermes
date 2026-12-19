@@ -163,7 +163,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `requestTracker` | object | no | the request tracker, whose keys and rules are in `providers.md` § Interfaces (R24) |
   | `forecast` | object | no | the holidays the projections skip, whose keys and rules are in `forecast.md` § Business rules and data (R15) |
   | `weeklyReport` | object | no | the label of the work items to raise, whose key and rule are in `weekly-report.md` § Business rules and data (R9) |
-  | `priorities` | object | no | the stakeholders who rate the requests and their owner, whose keys and rules are in `collaborative-priorities.md` § Business rules and data (R1) |
+  | `priorities` | object | no | the stakeholders who rate the requests, their owner, the steering block and the label to arbitrate, whose keys and rules are in `collaborative-priorities.md` § Business rules and data (R1) |
 
 - **Example profile**: `name` "example", `apiUrl` "https://gitlab.example.org/api/v4", `project`
   "example-group/example-project".
