@@ -105,13 +105,7 @@ internal fun HTML.toDoView(model: ToDoModel) {
                 +notice
             }
         }
-        form(action = "/refresh", method = FormMethod.post) {
-            p {
-                +(model.refreshedAt?.let { message("refresh.last", it) } ?: message("refresh.never"))
-                +" "
-                button(type = ButtonType.submit) { +message("refresh.button") }
-            }
-        }
+        refreshLine(model.refreshedAt, "/to-do")
         limitForm(model)
         initiativesForm(model)
         if (plan.total == 0) {
@@ -498,10 +492,10 @@ private fun FlowContent.request(model: ToDoModel, number: Long) {
 }
 
 // Only a web address becomes a link: a tracker cannot slip a javascript: link into the page.
-private fun FlowContent.linked(label: String, address: String?, linkStyle: String) {
+internal fun FlowContent.linked(label: String, address: String?, linkStyle: String? = null) {
     if (address != null && (address.startsWith("https://") || address.startsWith("http://"))) {
         a(href = address) {
-            style = linkStyle
+            if (linkStyle != null) style = linkStyle
             +label
         }
     } else {

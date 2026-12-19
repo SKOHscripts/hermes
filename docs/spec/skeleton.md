@@ -12,10 +12,9 @@ project, the application lists them on a page, and native WALL-E reads the same 
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/DemoData.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Token.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/WorkItemsPage.kt`,
 `profiles/profile.schema.json`,
 `profiles/example.json`, `app/src/jvmMain/resources/simplelogger.properties`. Tests: `ProfileTest.kt`, `ProfileFilesTest.kt`, `GitLabTrackerTest.kt`, `FakeGitLabTest.kt`,
-`LaunchTest.kt`, `TokenTest.kt`, `WorkItemsPageTest.kt`, `DemoTest.kt`, `WallETest.kt`, `PdfEarlyCheckTest.kt`._
+`LaunchTest.kt`, `TokenTest.kt`, `DemoTest.kt`, `WallETest.kt`, `PdfEarlyCheckTest.kt`._
 
 Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, steps A1 to A4 are the owner's, before
 #27 closes. Ticket: #27.
@@ -82,17 +81,12 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
   reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
   opens its local store (`storage.md` R14).
-- **R11.** When `GET /work-items` is requested, HERMES reads the work items live (R1) and answers 200 with a page
-  titled "Work items · HERMES" that shows the heading "Work items", the line "<project> on <host>", the count
-  ("1 work item", "<n> work items"), and a table with the columns "#", "Title" and "State": one row per work item in
-  the order of R1, "#<number>" linking to its web address, the title as text (markup in a title is shown, never
-  interpreted), and the state "open" or "closed". `GET /` redirects (303) to `/work-items`; any other path or method
-  answers 404, the routes of the "To do" page excepted (`work-queues.md` R22), to which the page links.
-- **R12.** When the project has no work item, the page answers 200 with the heading, the project line and "No work
-  items in <project>.", without a count line or a table.
-- **R13.** When the read fails (R5), the page answers 502 with the heading, the project line and "The delivery tracker
-  could not be read: <message of R5>." HERMES keeps running, and writes the same line on its standard error, prefixed
-  with "work items: ".
+- **R11.** When `GET /` is requested, HERMES redirects (303) to `/work-items`, the page of work items
+  (`backlog.md` R1, where the page moved on 2026-12-19); any path or method that no page answers gets 404. The pages
+  of the application link to each other.
+- **R12.** (moved to `backlog.md` R1 on 2026-12-19, where the page reads the cache)
+- **R13.** (withdrawn on 2026-12-19: the page reads the cache, and a tracker that cannot be read is the notice of a
+  failed refresh, `work-queues.md` R25)
 - **R14.** When the owner runs `hermes --demo [--port N]`, HERMES starts the synthetic tracker (R18) on a free
   loopback port, loads the example profile with its API address replaced by the synthetic tracker's and the token
   "demo-token", then starts as in R10, and also prints "Demo tracker at <api address>, project
@@ -110,7 +104,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R18.** HERMES has a synthetic GitLab tracker that answers the requests of `providers.md` R1 the way GitLab does
   (`GET <api>/projects/<project>/issues` with `state`, `per_page` from 1 to 100, 20 by default, `page`, and the
   headers `X-Page`, `X-Per-Page`, `X-Next-Page`, and `X-Total` and `X-Total-Pages` up to 10,000 items, left out
-  above as GitLab does, each work item with its description, labels, milestone, assignees, creation date and due
+  above as GitLab does, each work item with its description, labels, milestone, assignees, creation date, last update and due
   date), and those of the dependency run (`dependencies.md` R15 to R22): one work item (`GET` and
   `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`, `remove_labels` and `milestone_id`), its
   links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
@@ -123,7 +117,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R19.** The synthetic tracker holds only invented data: the demo project `example-group/example-project` with 12
   work items numbered 1 to 12, 8 open and 4 closed, whose titles describe building HERMES itself, and whose open
   items carry the labels of the example profile, assignees, dates and blockers, so that the "To do" page of the demo
-  shows several queues, a deferred item, a waiting group and inconsistencies (`work-queues.md` R22); tests add their
+  shows several queues, a deferred item, a waiting group and inconsistencies (`work-queues.md` R22); ten of the items
+  have one of two milestones and every item its last update day, so that the page of work items has filters to try
+  and a hygiene panel to read (`backlog.md` R2, R6); tests add their
   own generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
   application and WALL-E are shown to read the same items.
 - **R20.** In every test of this spec, the synthetic tracker records zero write attempts, WALL-E's dry run on the demo
@@ -161,13 +157,13 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   there and edit it, or run hermes --demo".
 - **All ports 8000 to 8019 busy**: exit 2, "no free port from 8000 to 8019: use --port". **`--port N` busy**: exit 2,
   "port N is in use". `--port` outside 1 to 65535: exit 2.
-- **Profile valid but project unknown, token refused**: the application starts; the page shows the error of R13.
+- **Profile valid but project unknown, token refused**: the application starts; a refresh says why it failed
+  (`work-queues.md` R25).
 - **Keyring service absent** (no Secret Service, as in CI): R8 falls back on nothing; the environment variable is the
   way to run without a keyring.
 - **A huge project**: 10,000 work items, 100 pages, are read and listed; one more is the error of R2. The page is not
   paginated.
-- **Concurrent requests** to `/work-items`: each reads on its own; nothing is shared or cached.
-- **Titles with control characters or markup**: shown as text on the page (R11); WALL-E prints no title any more
+- **Titles with control characters or markup**: shown as text on the page (`backlog.md` R4); WALL-E prints no title any more
   (`ci-robot.md`).
 - **A tracker that does not answer**: the page answers within 20 s per page read, with the error of R5.
 - **`TRIAGE_DRY_RUN`**: read again by WALL-E since the CI robot slice (`ci-robot.md` R2, BOT-06).
@@ -195,17 +191,14 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`.
 - R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
   `LaunchTest.kt::refusesUnknownOptions`.
-- R11: `WorkItemsPageTest.kt::listsWorkItems`, `WorkItemsPageTest.kt::escapesTitles`,
-  `WorkItemsPageTest.kt::rootRedirectsAndOthersAreNotFound`.
-- R12: `WorkItemsPageTest.kt::showsEmptyState`.
-- R13: `WorkItemsPageTest.kt::showsErrorState`, `WorkItemsPageTest.kt::pageNeverShowsTheToken`.
+- R11: `BacklogPageTest.kt::rootRedirectsAndOthersAreNotFound`.
 - R14: `DemoTest.kt::demoServesTheDemoProjectOverHttp`.
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
   proven by acceptance step A1.
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`,
   `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
-- R20: `WorkItemsPageTest.kt::listsWorkItems`,
+- R20: `DemoTest.kt::demoServesTheDemoProjectOverHttp`,
   `WallETest.kt::dryRunReadsTheDemoItems`, each ending with zero write attempts.
 - R21: on the running application, a request whose `Host` is another name answers 403 on a page, on a form and on
   an unknown path, and `127.0.0.1` and `localhost` are served (`LaunchTest.kt::refusesAHostThatIsNotLoopback`).
@@ -295,7 +288,7 @@ withdrawn in the index.
   starts the Ktor CIO server; `main` reads the token line with `System.console().readPassword` on a terminal and as a
   plain line otherwise. `Token.kt` resolves and stores the token through a `Keyring` interface (get, set), implemented
   with java-keyring (`SystemKeyring`) in the application and in memory in `TokenTest.kt`, since CI has no Secret
-  Service (R8, R9); `WorkItemsPage.kt` holds the routes and renders the page with kotlinx.html (R11 to R13). `--demo`
+  Service (R8, R9); `BacklogPage.kt` holds the redirect of `GET /` and the answer to unknown paths (R11), with the page of `backlog.md`. `--demo`
   reads the example profile from the image's resources, copied from `profiles/example.json` at build time. SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
   `LoopbackOnly`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
@@ -319,7 +312,7 @@ None: nothing is stored.
 
 | Route | Answer |
 |---|---|
-| `GET /work-items` | 200 list or empty state, 502 error state (R11 to R13). |
+| `GET /work-items` | The page of work items (`backlog.md` R1). |
 | `GET /` | 303 to `/work-items`. |
 | Anything else | 404. |
 | Any route, `Host` not loopback | 403 (R21). |
@@ -342,7 +335,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
 | R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
-| R11 to R13 | `WorkItemsPage.kt` | `WorkItemsPageTest.kt` |
+| R11 | `BacklogPage.kt` | `BacklogPageTest.kt` |
 | R21 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`LoopbackOnly`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |

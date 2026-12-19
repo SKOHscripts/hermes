@@ -1,0 +1,35 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HeadersBuilder
+import io.ktor.http.HttpStatusCode
+
+const val TEST_TOKEN = "glpat-RECOGNISABLE-test-token"
+
+/** The synthetic tracker in memory behind Ktor's MockEngine, as a client for [GitLabTracker]. */
+fun mockClient(fake: FakeGitLab) = HttpClient(
+    MockEngine { request ->
+        val query = request.url.parameters.names().associateWith { request.url.parameters[it]!! }
+        val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["PRIVATE-TOKEN"])
+        val headers = HeadersBuilder().apply {
+            answer.headers.forEach { (name, value) -> append(name, value) }
+            append("Content-Type", "application/json")
+        }.build()
+        respond(answer.body, HttpStatusCode.fromValue(answer.status), headers)
+    },
+)
+
+private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
+
+/** What a reader sees of a page: without its script and its tags, its spaces collapsed. */
+fun visible(html: String): String =
+    html.replace(Regex("<script>.*?</script>", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("<[^>]+>"), " ").unescaped().replace(Regex("\\s+"), " ").trim()
+
+/** The rows of every table of a page, each as the visible text of its cells. */
+fun rows(html: String): List<List<String>> = Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { row ->
+    Regex("<t[dh][^>]*>(.*?)</t[dh]>", RegexOption.DOT_MATCHES_ALL).findAll(row.groupValues[1]).map { visible(it.groupValues[1]) }.toList()
+}.toList()

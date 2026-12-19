@@ -25,7 +25,12 @@ profile file, keeps the blocked-by sections, native links, priorities, releases 
 and can try it first in dry run. Its options, variables and the job to copy are in the
 [CI robot specification](../spec/ci-robot.md).
 
-The application has a "To do" page: the open work of a project sorted into queues, one per step, from what is nearly
+The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone
+or label, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody has
+touched for a month, and an export of the list as CSV. The rules are in the
+[backlog specification](../spec/backlog.md).
+
+The application also has a "To do" page: the open work of a project sorted into queues, one per step, from what is nearly
 done to what must still be specified, then what waits for a request and the inconsistencies to fix. You choose how
 many lines each queue shows and which initiatives come first, and two buttons copy the list for a message to the team.
 Try it on invented data with `hermes --demo`; the rules are in the

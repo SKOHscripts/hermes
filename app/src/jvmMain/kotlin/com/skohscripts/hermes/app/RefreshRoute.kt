@@ -1,0 +1,94 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.encodeURLParameter
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.header
+import io.ktor.server.request.host
+import io.ktor.server.request.port
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.FormMethod
+import kotlinx.html.button
+import kotlinx.html.form
+import kotlinx.html.p
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicReference
+
+private val REFRESH_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+/** The pages a refresh returns to (work-queues R25): never an address a form could name. */
+private val REFRESH_PAGES = setOf("/to-do", "/work-items")
+
+/** What the last refresh said, kept in memory until a page shows it, once (work-queues R25). */
+internal class Notice {
+    private val text = AtomicReference<String?>()
+
+    fun set(value: String) = text.set(value)
+
+    fun take(): String? = text.getAndSet(null)
+}
+
+/** `POST /refresh` (work-queues R25): refreshes the cache of [profile]'s project from [tracker], one refresh at a time. */
+internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+    val refreshing = Mutex()
+    routing {
+        post("/refresh") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            refreshing.withLock {
+                try {
+                    val counts = refreshCache(tracker, store, profile.deliveryTracker)
+                    notice.set(message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned))
+                } catch (e: TrackerException) {
+                    val failed = message("refresh.failed", e.message.orEmpty())
+                    err("refresh: $failed")
+                    notice.set(failed)
+                }
+            }
+            call.seeOther(call.request.queryParameters["back"].takeIf { it in REFRESH_PAGES } ?: "/to-do")
+        }
+    }
+}
+
+/** The time of the last refresh of [delivery]'s project in the machine's time zone, `null` when there was none. */
+internal fun LocalStore.refreshTime(delivery: DeliveryTrackerSettings): String? =
+    refreshedAt(delivery.apiUrl, delivery.project)?.atZone(ZoneId.systemDefault())?.format(REFRESH_TIME)
+
+/** The refresh line of a page (work-queues R25), whose button returns to [back]. */
+internal fun FlowContent.refreshLine(refreshedAt: String?, back: String) = form(action = "/refresh?back=${back.encodeURLParameter()}", method = FormMethod.post) {
+    p {
+        +(refreshedAt?.let { message("refresh.last", it) } ?: message("refresh.never"))
+        +" "
+        button(type = ButtonType.submit) { +message("refresh.button") }
+    }
+}
+
+internal suspend fun ApplicationCall.seeOther(address: String) {
+    response.header(HttpHeaders.Location, address)
+    respond(HttpStatusCode.SeeOther)
+}
+
+/**
+ * Whether a form comes from a page of another site (work-queues R34): its `Origin` is not the address the request was
+ * sent to, as a browser writes it, without the port for 80.
+ */
+internal fun ApplicationCall.fromAnotherSite(): Boolean {
+    val origin = request.header(HttpHeaders.Origin) ?: return false
+    val host = request.host()
+    val port = request.port()
+    return !origin.equals(if (port == 80) "http://$host" else "http://$host:$port", ignoreCase = true)
+}
