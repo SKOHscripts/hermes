@@ -53,7 +53,7 @@ then the one user of the machine sees everything.
   order (the correction of BKL-13), each with "all" first and the active value selected. When a filter is active,
   the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear all" linking to the
   page without filters. When the milestone filter names a release, its dashboard comes above the counts
-  (`forecast.md` R17). When no item passes, the page shows "No work item passes these filters." in place of the
+  (`forecast.md` R17), and the panel "Team flow" stands above them on every display (`forecast.md` R24). When no item passes, the page shows "No work item passes these filters." in place of the
   table.
 - **R3.** When the inventory is shown, three counters count the filtered list (BKL-14): "<n> work items" ("1 work
   item"), linking to the page without filters; "<o> open" and "<c> closed", each linking to the page with that state
