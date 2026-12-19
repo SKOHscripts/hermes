@@ -8,7 +8,7 @@ import com.skohscripts.hermes.core.guards.blockedBySection
  * link syntax of the trackers. [headings] and [liftedWords] are accepted spellings, the first one written; [columns]
  * are the five column titles; [syncMarker] holds `{ids}` and [contextMarkers]' start `{id}`; [workItemLink] and
  * [requestLink] capture the number in their first group; [workItemUrl] and [requestUrl] hold `{id}`, `null` writing a
- * short reference.
+ * short reference; [contextTable] gives the texts of a request's context table, `null` writing none.
  */
 data class SectionFormat(
     val headings: List<String>,
@@ -28,6 +28,7 @@ data class SectionFormat(
     val requestLink: Regex,
     val workItemUrl: String?,
     val requestUrl: String?,
+    val contextTable: ContextTable? = null,
 ) {
     // A placeholder is split out before escaping: an escaped text may be quoted whole, placeholder included.
     internal val sync = Regex(placeholder(syncMarker, "{ids}", "([\\d,]*)"))
@@ -40,6 +41,21 @@ data class SectionFormat(
 
     internal fun isLifted(cell: String) = cell.trim(' ', '*', '_').let { word -> liftedWords.any { it.equals(word, ignoreCase = true) } }
 }
+
+/** What the caller knows of a request (dependencies R26); [done] when it is resolved. */
+data class RequestInfo(val version: String = "", val status: String = "", val done: Boolean = false, val subject: String = "", val batch: String = "")
+
+/**
+ * The profile's texts of a request's context table (dependencies R27): [title] holds `{link}`, [columns] are the two
+ * column titles and [fields] name the subject, the status, the target version and the batch.
+ */
+data class ContextTable(val title: String, val columns: List<String>, val fields: List<String>)
+
+/**
+ * What a section is written with beyond its own text (dependencies R26 to R28): the requests [known] by number, those
+ * [added] to the ones it declares, and those that a link ties to its work item, [linked].
+ */
+class SectionRequests(val known: Map<Long, RequestInfo> = emptyMap(), val added: List<Long> = emptyList(), val linked: Collection<Long> = emptyList())
 
 /** What a section declares (dependencies R2): numbers in order, without duplicates; the lifted requests among them. */
 data class DeclaredBlockers(val workItems: List<Long>, val requests: List<Long>, val liftedRequests: List<Long>)
@@ -108,7 +124,8 @@ fun mergeBlockers(section: List<Long>, native: List<Long>, synced: List<Long>?):
  * [description] with its blocked-by section written from the profile's texts (dependencies R13) and placed above the
  * steering block, in place, or at the end (R14): the requests it declares, then the work-item blockers [workItems]
  * with their [statuses]; the native links [synced] recorded, `null` keeping the marker in place. A description without
- * a section, given no blocker and no native link, is returned unchanged.
+ * a section, given no blocker, no native link and no request to add, is returned unchanged. [requests] refreshes the
+ * rows and the context tables of the requests that are known, and adds requests (R26 to R28).
  */
 fun withBlockedBySection(
     description: String?,
@@ -117,10 +134,11 @@ fun withBlockedBySection(
     synced: List<Long>?,
     format: SectionFormat,
     steering: Markers,
+    requests: SectionRequests = SectionRequests(),
 ): String {
     val text = description.orEmpty()
     val blockers = distinctPositive(workItems)
-    if (blockedBySection(text, format.headings) == null && blockers.isEmpty() && synced.isNullOrEmpty()) return text
+    if (blockedBySection(text, format.headings) == null && blockers.isEmpty() && synced.isNullOrEmpty() && requests.added.isEmpty()) return text
     val rows = blockerRows(text, format).associateBy { it.source to it.id }
     val contexts = format.table.region.find(text)?.value
         ?.let { table -> format.context.findAll(table).associate { it.groupValues[1].toLongOrNull() to it.groupValues[2].trim() } }.orEmpty()
@@ -128,10 +146,12 @@ fun withBlockedBySection(
     (synced?.distinct()?.sorted() ?: syncedBlockers(text, format))?.let { lines += format.syncMarker.replace("{ids}", it.joinToString(",")) }
     lines += "| " + format.columns.joinToString(" | ") + " |"
     lines += "| " + format.columns.joinToString(" | ") { "---" } + " |"
-    val requests = declaredBlockers(text, format).requests
-    for (id in requests) {
+    val declared = distinctPositive(declaredBlockers(text, format).requests + requests.added)
+    for (id in declared) {
+        // A request that is not known keeps what its row says (R13).
         val row = rows[BlockerSource.REQUEST to id]
-        lines += row(link(format.requestUrl, id), format.requestSource, row?.version, row?.status, row?.lifted == true, format)
+        val known = requests.known[id]
+        lines += row(link(format.requestUrl, id), format.requestSource, known?.version ?: row?.version, known?.status ?: row?.status, known?.done ?: (row?.lifted == true), format)
     }
     for (id in blockers) {
         // An unread blocker keeps the status its row says (R13).
@@ -139,14 +159,26 @@ fun withBlockedBySection(
         val lifted = status == format.developmentFinishedWord || status == format.closedWord
         lines += row(link(format.workItemUrl, id), format.workItemSource, null, status, lifted, format)
     }
-    if (requests.isEmpty() && blockers.isEmpty()) lines += "| " + format.columns.joinToString(" | ") { "-" } + " |"
-    for (id in requests) {
-        val context = contexts[id]?.takeIf { it.isNotEmpty() } ?: continue
+    if (declared.isEmpty() && blockers.isEmpty()) lines += "| " + format.columns.joinToString(" | ") { "-" } + " |"
+    for (id in declared) {
+        val known = requests.known[id]
+        val table = format.contextTable
+        val context = when {
+            known == null || table == null -> contexts[id]
+            // The context of a linked request is the steering block's (R27).
+            id in requests.linked -> null
+            else -> contextTable(table, link(format.requestUrl, id), known)
+        }?.takeIf { it.isNotEmpty() } ?: continue
         lines += listOf("", format.contextMarkers.start.replace("{id}", id.toString()), context, format.contextMarkers.end)
     }
     lines += listOf(format.table.end, "", format.help)
     return place(text, lines.joinToString("\n"), format.headings, steering)
 }
+
+private fun contextTable(table: ContextTable, link: String, known: RequestInfo): String = (
+    listOf(table.title.replace("{link}", link), "", "| " + table.columns.joinToString(" | ") + " |", "| " + table.columns.joinToString(" | ") { "---" } + " |") +
+        table.fields.zip(listOf(known.subject, known.status, known.version, known.batch)) { name, value -> "| $name | ${cell(value)} |" }
+    ).joinToString("\n")
 
 private fun SectionFormat.word(status: BlockerStatus): String? = when (status) {
     BlockerStatus.UNREAD -> null

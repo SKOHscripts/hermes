@@ -271,6 +271,40 @@
         },
         "nativeLinks": {
           "type": "boolean"
+        },
+        "requestContext": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "columns",
+            "fields"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[\\s\\S]*\\{link\\}[\\s\\S]*$"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 4,
+              "maxItems": 4
+            }
+          }
         }
       }
     },

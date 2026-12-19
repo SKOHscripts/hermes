@@ -11,8 +11,8 @@ import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
 
-/** The steps of the run, in the reference's order (dependencies R15). */
-enum class RunStep { THEMES, LINKS, PROPAGATION, SECTIONS, DERIVED_STATES }
+/** The steps of the run, in the reference's order (dependencies R15, R28). */
+enum class RunStep { REQUESTS, THEMES, LINKS, PROPAGATION, SECTIONS, DERIVED_STATES }
 
 /**
  * One write the run plans (dependencies R16 to R20), journaled by its [text]: a link creation ([link], the blocker,
@@ -55,18 +55,22 @@ fun DependencySettings.sectionFormat(workItemLink: Regex): SectionFormat = Secti
     requestLink = Regex(requestLink),
     workItemUrl = workItemAddress,
     requestUrl = requestAddress,
+    contextTable = requestContext?.let { ContextTable(it.title, it.columns, it.fields) },
 )
 
 /**
  * The dependency run on [tracker] (dependencies R15 to R24): [plan] reads the project and plans the five steps on a
  * copy of the items; [apply] sends writes one by one. [requestVersions] are the versions of request blockers known by
- * the caller, by request number (R24).
+ * the caller, by request number (R24); [requests] is what it knows of requests (R26), and [linked] the requests that
+ * the links tie to each work item, by work item number (R28).
  */
 class DependencyRun(
     private val tracker: DeliveryTracker,
     private val settings: DependencySettings,
     workItemLink: Regex,
     private val requestVersions: Map<Long, String> = emptyMap(),
+    private val requests: Map<Long, RequestInfo> = emptyMap(),
+    private val linked: Map<Long, List<Long>> = emptyMap(),
 ) {
     private val format = settings.sectionFormat(workItemLink)
     private val steering = Markers(settings.steeringMarkers.start, settings.steeringMarkers.end)
@@ -83,6 +87,9 @@ class DependencyRun(
         var labels = item.labels
         var milestone = item.milestone
         var description = item.description
+
+        /** The description a rewrite expects to find when it is sent: the one read, then the one R28 wrote. */
+        var read = item.description
     }
 
     private class Planning(val items: List<Copy>, val milestoneIds: Map<String, Long>) {
@@ -99,6 +106,7 @@ class DependencyRun(
         // The first milestone of each title, as a lookup by title finds it.
         val ids = if (milestones) tracker.milestones().distinctBy { it.title }.associate { it.title to it.id } else emptyMap()
         val planning = Planning(items, ids)
+        planning.requestBlockers()
         planning.themes()
         planning.mirror()
         planning.propagation()
@@ -118,6 +126,21 @@ class DependencyRun(
             e.message
         }
         RunResult(write, error)
+    }
+
+    /** The requests of the links that still block, added to the sections; each item's own write (R28). */
+    private fun Planning.requestBlockers() {
+        if (!descriptions) return
+        for (copy in items) {
+            val declared = declaredBlockers(copy.description, format)
+            val added = linked[copy.number].orEmpty().distinct().filter { requests[it]?.done == false && it !in declared.requests }
+            if (added.isEmpty()) continue
+            val new = withBlockedBySection(copy.description, declared.workItems, emptyMap(), null, format, steering, SectionRequests(added = added))
+            val text = "request blockers from the links: " + added.joinToString(", ") { "+#$it" }
+            writes += RunWrite(copy.number, RunStep.REQUESTS, text, WorkItemChange(description = new), read = copy.read)
+            copy.description = new
+            copy.read = new
+        }
     }
 
     /** Ancestor labels and the must-have milestone, one write per item (R16). */
@@ -174,14 +197,15 @@ class DependencyRun(
             val changed = wanted.filter { it !in section }.map { "+#$it" } + section.filter { it !in wanted }.map { "-#$it" }
             val text = if (changed.isEmpty()) "blocked-by section synchronised with the native links" else "blocked-by section: " + changed.joinToString(", ")
             rewrites[copy.number] = writes.size
-            writes += RunWrite(copy.number, RunStep.LINKS, text, WorkItemChange(description = new), read = copy.item.description, syncLinks = true)
+            writes += RunWrite(copy.number, RunStep.LINKS, text, WorkItemChange(description = new), read = copy.read, syncLinks = true)
             copy.description = new
         }
     }
 
     /** Priorities and releases along the dependencies, with their notes (R18, R24). */
     private fun Planning.propagation() {
-        val plan = propagationPlan(items.map { it.dependencyItem() }, requestVersions, scale.size, settings.releaseSuffix)
+        val versions = requestVersions + requests.filterValues { it.version.isNotEmpty() }.mapValues { it.value.version }
+        val plan = propagationPlan(items.map { it.dependencyItem() }, versions, scale.size, settings.releaseSuffix)
         if (plan.cycles.isNotEmpty()) notes += "cycle: " + plan.cycles.joinToString(", ") { "#$it" } + " keep their values"
         for (tie in plan.ties) notes += "#${tie.blocked} and its blocker #${tie.blocker} are both at the top priority"
         val byNumber = items.associateBy { it.number }
@@ -209,11 +233,11 @@ class DependencyRun(
         for (copy in items) {
             val blockers = declaredBlockers(copy.description, format).workItems
             val statuses = blockers.associateWith { blockerStatus(read[it], settings.nearFinalStates) }
-            val new = withBlockedBySection(copy.description, blockers, statuses, null, format, steering)
+            val new = withBlockedBySection(copy.description, blockers, statuses, null, format, steering, SectionRequests(requests, linked = linked[copy.number].orEmpty()))
             if (descriptionsEquivalent(new, copy.description)) continue
             val index = rewrites[copy.number]
             if (index == null) {
-                writes += RunWrite(copy.number, RunStep.SECTIONS, "blocked-by section normalised", WorkItemChange(description = new), read = copy.item.description)
+                writes += RunWrite(copy.number, RunStep.SECTIONS, "blocked-by section normalised", WorkItemChange(description = new), read = copy.read)
             } else {
                 val rewrite = writes[index]
                 writes[index] = rewrite.copy(text = rewrite.text + ", normalised", change = WorkItemChange(description = new))

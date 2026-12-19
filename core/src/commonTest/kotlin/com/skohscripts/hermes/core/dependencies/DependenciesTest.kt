@@ -376,6 +376,66 @@ class DependenciesTest {
         assertEquals(section("| - | - | - | - | - |"), withBlockedBySection("## Waits on\n", emptyList(), emptyMap(), null, plain, steering))
     }
 
+    /** dependencies R26: a known request's row takes its version and status, lifted when resolved and blocking again when reopened; an unknown one keeps what its row says. */
+    @Test
+    fun refreshesRequestRows() {
+        val old = section(
+            "| #101 | Desk | 1.0 | Taken | **blocking** |",
+            "| #102 | Desk | 2.0 | Fixed | cleared |",
+            "| #103 | Desk | 3.0 | Taken | cleared |",
+        )
+        val known = mapOf(101L to RequestInfo("1.1", "Fixed", done = true), 102L to RequestInfo("", "Reopened"))
+        val written = withBlockedBySection(old, emptyList(), emptyMap(), null, format, steering, SectionRequests(known, added = listOf(104, 101)))
+        assertEquals(
+            section(
+                "| [#101](https://requests.example.org/desk/101) | Desk | 1.1 | Fixed | cleared |",
+                "| [#102](https://requests.example.org/desk/102) | Desk | - | Reopened | **blocking** |",
+                "| [#103](https://requests.example.org/desk/103) | Desk | 3.0 | Taken | cleared |",
+                // A request added is a blocking row after the declared ones; one already declared is not added twice.
+                "| [#104](https://requests.example.org/desk/104) | Desk | - | - | **blocking** |",
+            ),
+            written,
+        )
+        assertEquals(listOf(101L, 103L), declared(written).liftedRequests)
+        // A request added to a description without a section creates the section.
+        assertEquals("Goal\n\n" + section("| [#104](https://requests.example.org/desk/104) | Desk | - | - | **blocking** |") + "\n", withBlockedBySection("Goal", emptyList(), emptyMap(), null, format, steering, SectionRequests(added = listOf(104))))
+        assertEquals("Goal", withBlockedBySection("Goal", emptyList(), emptyMap(), null, format, steering, SectionRequests(known)))
+    }
+
+    /** dependencies R27: a known request gets its context table from the profile's texts, in place of the one written; a linked request gets none; without the texts or for an unknown request the table stays. */
+    @Test
+    fun writesTheContextTable() {
+        val texts = format.copy(contextTable = ContextTable("**Desk {link}** (read only)", listOf("Field", "Value"), listOf("Subject", "State", "Version", "Lot")))
+        val old = section(
+            "| #101 | Desk | - | - | **blocking** |",
+            "| #102 | Desk | - | - | **blocking** |",
+            "| #103 | Desk | - | - | **blocking** |",
+            contexts = listOf(
+                "", "<!-- WAIT:CONTEXT 101 -->", "Old 101", "<!-- WAIT:CONTEXT:END -->", "", "<!-- WAIT:CONTEXT 102 -->", "Old 102", "<!-- WAIT:CONTEXT:END -->",
+                "", "<!-- WAIT:CONTEXT 103 -->", "Old 103", "<!-- WAIT:CONTEXT:END -->",
+            ),
+        )
+        val known = mapOf(101L to RequestInfo("1.1", "Taken", subject = "Export | all\nrows", batch = ""), 102L to RequestInfo("2.0", "Taken", subject = "Import"))
+        val rows = arrayOf(
+            "| [#101](https://requests.example.org/desk/101) | Desk | 1.1 | Taken | **blocking** |",
+            "| [#102](https://requests.example.org/desk/102) | Desk | 2.0 | Taken | **blocking** |",
+            "| [#103](https://requests.example.org/desk/103) | Desk | - | - | **blocking** |",
+        )
+        val table = listOf(
+            "", "<!-- WAIT:CONTEXT 101 -->", "**Desk [#101](https://requests.example.org/desk/101)** (read only)", "", "| Field | Value |", "| --- | --- |",
+            "| Subject | Export \\| all rows |", "| State | Taken |", "| Version | 1.1 |", "| Lot | - |", "<!-- WAIT:CONTEXT:END -->",
+        )
+        val kept103 = listOf("", "<!-- WAIT:CONTEXT 103 -->", "Old 103", "<!-- WAIT:CONTEXT:END -->")
+        val written = withBlockedBySection(old, emptyList(), emptyMap(), null, texts, steering, SectionRequests(known, linked = listOf(102)))
+        assertEquals(section(*rows, contexts = table + kept103), written)
+        // Written again, nothing changes, and the context is not read as rows or references.
+        assertEquals(written, withBlockedBySection(written, emptyList(), emptyMap(), null, texts, steering, SectionRequests(known, linked = listOf(102))))
+        assertEquals(listOf(101L, 102L, 103L), declaredBlockers(written, texts).requests)
+        // Without the texts every context stays as written.
+        val kept = withBlockedBySection(old, emptyList(), emptyMap(), null, format, steering, SectionRequests(known, linked = listOf(102)))
+        assertEquals(listOf("Old 101", "Old 102", "Old 103"), Regex("Old 10\\d").findAll(kept).map { it.value }.toList())
+    }
+
     /** dependencies R14: above the steering block, in place, appended, alone; no empty section is created. */
     @Test
     fun placesTheSection() {

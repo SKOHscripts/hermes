@@ -136,7 +136,10 @@ then shadow run with zero difference, then done.
   items are in [`links.md`](../spec/links.md) (#102): kept in the local store, with the page that records, changes
   and deletes them, the sync that reads the linked requests and discovers their sub-requests (#105), and what it
   writes on the work items apart from their descriptions: the solvable state, the version labels and the related
-  marks (#108). The steering block, the request blockers and the dashboard are the next parts of the slice.
+  marks (#108). The dependency run takes what is known of the requests (#110): it adds a linked request that is
+  not resolved to the blockers of its work items, keeps the request rows up to date and writes the context table
+  of a request entered by hand. Its trigger in the application and the dashboard are the next parts of the slice;
+  the steering block comes with the collaborative priorities.
 - Categorisation and author reminders.
 - Forecasting, roadmap, weekly report. The core of the forecast is in [`forecast.md`](../spec/forecast.md) (#103):
   the team throughput, the weekly samples, the Monte Carlo forecast in weeks, the order of versions and the remaining

@@ -38,7 +38,12 @@
     "releaseSuffix": " - maintenance",
     "themes": {"prefix": "theme:", "separator": ":"},
     "mustHave": {"label": "scope::must-have", "milestone": "Backlog"},
-    "nativeLinks": true
+    "nativeLinks": true,
+    "requestContext": {
+      "title": "**Request {link}** (context, read only)",
+      "columns": ["Field", "Value"],
+      "fields": ["Subject", "Status", "Target version", "Batch"]
+    }
   },
   "workQueues": {
     "stateQueues": {

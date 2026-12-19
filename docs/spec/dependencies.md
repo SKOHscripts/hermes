@@ -197,7 +197,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - **R21.** When the tracker lacks a capability (decision 0005), the run plans nothing that needs it: without labels, no
   ancestor label (R16), no priority (R18) and no derived state (R20); without milestones, no milestone (R16, R18) and
   no note of a missing milestone; without links, no mirror (R17), the section alone declaring the work-item blockers;
-  without description writes, no section rewrite (R17, R19). A write left with nothing to send is not planned.
+  without description writes, no section rewrite (R17, R19, R28). A write left with nothing to send is not planned.
 - **R22.** When HERMES applies the planned writes, in the order its caller gives, it sends each one through the
   connector on its own (GRD-23): a link creation, after the removal of the "relates to" link it replaces; a change of labels and milestone, in one write; a description rewrite, guarded (GRD-24): the item is read
   again just before, and when its description is no longer equivalent (R4) to the one read by R15, the write fails
@@ -217,7 +217,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   request is resolved, the subject and the batch), the normalisation (R19) writes each request row whose request is
   known with that version and that status, lifted when the request is resolved and blocking when it is not, so that a
   request that is reopened blocks again (the request part of DEP-03, DEP-23); a request that is not known keeps what
-  its row says (R13). The propagation uses the versions known this way with those of R24.
+  its row says (R13). The propagation uses the versions known this way with those of R24, for a resolved request as
+  for the others (R11).
 - **R27.** When the profile gives the texts of a context table (`requestContext`) and a request of a section is known
   (R26), the normalisation writes its context table between the context markers: the title, in which `{link}` is the
   request's reference as R13 writes it, a blank line, then a table of two columns with one row for the subject, the
@@ -233,7 +234,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - **R25.** When a profile holds the `dependencies` object, HERMES validates its keys as it validates the others
   (`skeleton.md` R6), every problem listed: every text and marker of § Interfaces is non-empty, the sync marker holds
   `{ids}`, the start marker of a context table and each address hold `{id}`, the request link is a regular expression
-  with a group, there are exactly five column titles, and at least one heading, lifted word and priority level. The run
+  with a group, there are exactly five column titles, and at least one heading, lifted word and priority level; the
+  texts of a context table, when given, are a title holding `{link}`, two column titles and four field names. The run
   reads its texts, markers, states, scale, suffix, theme family, must-have pair and mirror switch from there
   (decision 0006).
 
@@ -395,7 +397,9 @@ Phase 5, named here.
 
 - `Section.kt`: `SectionFormat` (the texts, markers and link syntax of § Business rules), `DeclaredBlockers`,
   `BlockerSource`, `BlockerRow`; `declaredBlockers` (R2), `blockerRows` (R3), `descriptionsEquivalent` (R4),
-  `syncedBlockers` and `mergeBlockers` (R5), `withBlockedBySection` (R13, R14). The section's bounds are the guards'
+  `syncedBlockers` and `mergeBlockers` (R5), `withBlockedBySection` (R13, R14), which also takes a
+  `SectionRequests`: the `RequestInfo` known by request number, the requests to add and those linked to the item
+  (R26 to R28); `ContextTable` holds the texts of R27. The section's bounds are the guards'
   `blockedBySection` (R1), reused, and public so that the replay reaches it.
 - `Blockers.kt`: `DependencyItem` (a work item as the engine sees it), `BlockerStatus`; `blockerStatus` (R6),
   `isBlocked` (R7), `derivedStateChange` and `derivedStateChanges` (R8), which answer a `WorkItemChange` of labels.
@@ -409,9 +413,11 @@ Phase 5, named here.
   so its four other files stay pending until then. The replay holds the link syntax and the texts that the fixtures do
   not give.
 - `Run.kt`: `DependencyRun` (R15 to R24), built with a `DeliveryTracker`, the profile's `DependencySettings`, the
-  connector's work-item link and the request versions (none by default). `plan()` reads the items and milestones
-  (R15), then runs the five private steps over a mutable copy of each item (`Copy`: labels, milestone, description):
-  `themes` (R16), `links` (R17), `propagation` (R18), `sections` (R19), `derivedStates` (R20), each gated by the
+  connector's work-item link, the request versions, what is known of the requests and the requests linked to each
+  work item (none by default). `plan()` reads the items and milestones (R15), then runs the private steps over a
+  mutable copy of each item (`Copy`: labels, milestone, description, and the description a rewrite expects):
+  `requestBlockers` (R28), `themes` (R16), `links` (R17), `propagation` (R18), `sections` (R19, R26, R27),
+  `derivedStates` (R20), each gated by the
   tracker's capabilities (R21), and answers a `RunPlan` of the count, the notes and the `RunWrite`s. `apply(writes)`
   sends them one by one (R22) and answers a `RunResult` per write, with its error or `null`. `sectionFormat` builds
   the `SectionFormat` of the profile and the connector.
