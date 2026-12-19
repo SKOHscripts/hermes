@@ -124,7 +124,10 @@ then shadow run with zero difference, then done.
   conformance tests green. The "To do" page shows that plan from the local cache, with the refresh, the queue limit,
   the initiatives and the two copies for the team (#86).
 - Backlog steering (inventory, edit, bulk, milestones, labels).
-- Redmine connector, links and sync.
+- Redmine connector, links and sync. The request-tracker connector's reads are in
+  [`providers.md`](../spec/providers.md) (#91): a request and the leaves of its tree of sub-requests, read from
+  Redmine behind an abstraction, with a synthetic Redmine for the tests. The links, their sync and the writes are the
+  next parts of the slice.
 - Categorisation and author reminders.
 - Forecasting, roadmap, weekly report.
 - Release notes and exports.
