@@ -107,6 +107,8 @@ no value of its own and nothing fetched from elsewhere.
 - **Chips in the lists that are copied** (the to-do lists, the list of a theme with the states and the importance
   of its items, a part of SUB-20): a copy keeps no stylesheet, so these lists keep their own inline styles and
   their words (§ Decisions).
+- **The colours of what leaves the application** (the copied lists, the table for an e-mail, the PDF of the
+  links): literal values of their own, to be taken from the light values of the tokens, #172.
 - **A font embedded in the PDF files**: #171, a choice for the owner; until then a character outside Latin-1
   prints as "#" (`release-notes.md`).
 - **Pages that render only what the role may do**, instead of hiding in a shared view: when a role without the
