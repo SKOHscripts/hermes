@@ -45,7 +45,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   counts the items whose done day is on or after the day that precedes it by 7 days for each week of the window,
   whatever their release, and divides the count by the weeks: the basis is "recent". When the window holds none, it
   divides the number of items that have a done day by the weeks from the earliest done day to that day, a day being
-  a seventh of a week and the span at least one week: the basis is "extended". When no item has a done day, the
+  a seventh of a week: the basis is "extended". When no item has a done day, the
   throughput is 0 and the basis "none": the throughput is undetermined (FCS-01).
 - **R3.** When HERMES samples the throughput on a day, over a number of weeks (26 by default, at least 1), it gives
   one count per week, the most recent first: the first week is the 7 days that end on that day, the second the 7
@@ -108,7 +108,7 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 ### Errors and edge cases
 
-- A window of 0 week or less (R2, R3), or a negative sample (R4): a programming error, refused with an
+- A window of 0 week or less or a day that is not one (R2, R3), or a negative sample (R4): a programming error, refused with an
   `IllegalArgumentException`; no user can type one before the settings slice, which will bound them.
 - Samples that are all 0 with work remaining: no forecast (R4), never an endless loop.
 - Sparse samples and a large remainder, further than 520 weeks: beyond the horizon (R6), in bounded time.
@@ -127,8 +127,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 - R1: closed, near-final without case, open, the done day of each, and the two done items without a day
   (`ForecastTest.kt::tellsWhatIsDone`).
-- R2: the recent window with its first day included, the extended basis, its one-week floor, the undetermined
-  throughput, a window refused (`ForecastTest.kt::measuresTheTeamThroughput`).
+- R2: the recent window with its first day included, the extended basis, the undetermined throughput, a window
+  refused (`ForecastTest.kt::measuresTheTeamThroughput`).
 - R3: one count per week, most recent first, the weeks at 0, what is ignored
   (`ForecastTest.kt::countsTheWeeklySamples`).
 - R4: constant samples of 5 a week and 20 items give 4 weeks at every percentile, an exact cover, a fractional
@@ -248,6 +248,9 @@ None.
   and the fixtures pin it. A done day after the day of the measure counts in the window of R2 and not in the
   samples of R3: the reference's behaviour, pinned for the samples (`future-and-undated-ignored`), kept for the
   window.
+- **No floor on the extended span** (2026-12-19, #103): the reference divides by at least one week. The extended
+  basis is reached only when the window, of one week or more, holds nothing, so the earliest done day is always
+  further than a week: the floor could not act and is not written.
 - **Costs outside the workflow are not counted** (2026-12-19, #103): the reference adds them to the total, and to
   what remains only for an item in the first state, an accident of its default rank. The fixtures give costs for
   the profile's states only.

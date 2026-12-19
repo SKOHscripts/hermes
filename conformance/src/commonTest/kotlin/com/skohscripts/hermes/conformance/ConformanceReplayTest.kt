@@ -25,6 +25,12 @@ import com.skohscripts.hermes.core.dependencies.descriptionsEquivalent
 import com.skohscripts.hermes.core.dependencies.isBlocked
 import com.skohscripts.hermes.core.dependencies.mergeBlockers
 import com.skohscripts.hermes.core.dependencies.propagationPlan
+import com.skohscripts.hermes.core.forecast.FlowItem
+import com.skohscripts.hermes.core.forecast.monteCarloForecast
+import com.skohscripts.hermes.core.forecast.remainingEffort
+import com.skohscripts.hermes.core.forecast.teamThroughput
+import com.skohscripts.hermes.core.forecast.versionOrder
+import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.guards.DescriptionProblem
 import com.skohscripts.hermes.core.guards.DescriptionRules
 import com.skohscripts.hermes.core.guards.Markers
@@ -57,6 +63,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.long
@@ -65,6 +73,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -295,6 +304,33 @@ class ConformanceReplayTest {
                 assertEquals(wanted, rows.drop(1), "backlogCsv/${case["id"]!!.jsonPrimitive.content}")
             }
         },
+        ("forecast" to "weeklyThroughputSamples") to { fixture ->
+            dated(fixture) { input, today ->
+                JsonArray(weeklyThroughputSamples(flowItems(input), input.strings("nearFinalStates")!!, today, input["weeks"]!!.jsonPrimitive.int).map(::JsonPrimitive))
+            }
+        },
+        ("forecast" to "teamThroughput") to measured { input, today ->
+            val throughput = teamThroughput(flowItems(input), input.strings("nearFinalStates")!!, today, input["weeks"]!!.jsonPrimitive.int)
+            buildJsonObject {
+                put("basis", camel(throughput.basis))
+                put("throughput", throughput.perWeek)
+            }
+        },
+        ("forecast" to "monteCarloForecast") to measured { input, _ ->
+            val samples = input["samples"]!!.jsonArray.map { it.jsonPrimitive.int }
+            val forecast = monteCarloForecast(samples, input["remaining"]!!.jsonPrimitive.double, input["trials"]!!.jsonPrimitive.int)
+            buildJsonObject {
+                put("p50", forecast.p50)
+                put("p85", forecast.p85)
+                put("p95", forecast.p95)
+                put("trials", forecast.trials)
+            }
+        },
+        ("forecast" to "versionOrder") to cases { input -> JsonArray(versionOrder(input.strings("titles")!!).map(::JsonPrimitive)) },
+        ("forecast" to "remainingEffort") to measured { input, _ ->
+            val costs = input["costs"]!!.jsonObject.mapValues { it.value.jsonPrimitive.double }
+            JsonPrimitive(remainingEffort(input["workItem"]!!.jsonObject.text("workflowState"), costs, input.strings("workflowStates")!!))
+        },
         ("work-queues" to "interleave") to cases { input ->
             val lists = input["lists"]!!.jsonArray.map { list -> list.jsonArray.map { it.jsonPrimitive.content } }
             JsonArray(interleave(lists, input["weights"]!!.jsonArray.map { it.jsonPrimitive.int }).map(::JsonPrimitive))
@@ -351,6 +387,38 @@ class ConformanceReplayTest {
             val name = "${fixture["function"]!!.jsonPrimitive.content}/${case["id"]!!.jsonPrimitive.content}"
             assertEquals(case["expected"], compute(case["input"]!!.jsonObject, case["today"]!!.jsonPrimitive.content), name)
         }
+    }
+
+    /**
+     * A replay whose outputs are measures (conformance R6): a number matches within 1e-9, or within the gap the case's
+     * `tolerance` gives its key; anything else is equal.
+     */
+    private fun measured(compute: (JsonObject, String) -> JsonElement): (JsonObject) -> Unit = { fixture ->
+        for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
+            val name = "${fixture["function"]!!.jsonPrimitive.content}/${case["id"]!!.jsonPrimitive.content}"
+            val expected = case["expected"]!!
+            val actual = compute(case["input"]!!.jsonObject, case["today"]!!.jsonPrimitive.content)
+            if (expected is JsonObject) {
+                assertEquals(expected.keys, actual.jsonObject.keys, name)
+                for ((key, value) in expected) {
+                    assertClose(value, actual.jsonObject[key]!!, (case["tolerance"] as? JsonObject)?.get(key)?.jsonPrimitive?.double ?: 0.0, "$name/$key")
+                }
+            } else {
+                assertClose(expected, actual, 0.0, name)
+            }
+        }
+    }
+
+    private fun assertClose(expected: JsonElement, actual: JsonElement, gap: Double, name: String) {
+        val number = (expected as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
+        if (number == null) return assertEquals(expected, actual, name)
+        val got = (actual as? JsonPrimitive)?.doubleOrNull
+        assertTrue(got != null && abs(number - got) <= gap + 1e-9, "$name: expected $expected within $gap, got $actual")
+    }
+
+    /** The work items of a forecast fixture, as the forecast reads them. */
+    private fun flowItems(input: JsonObject): List<FlowItem> = input["workItems"]!!.jsonArray.map { it.jsonObject }.map { item ->
+        FlowItem(item["id"]!!.jsonPrimitive.long, item["open"]!!.jsonPrimitive.boolean, item.text("closedAt"), item.text("workflowState"), item.text("stateSince"))
     }
 
     /** The work items of a work-queues fixture, as the planner sees them. */
