@@ -53,7 +53,7 @@ go/no-go list of six checks before the release. The panel "Team flow" of the pag
 the team, its delivery time (the days within which 85 % of the closed work items were delivered) and the open work
 items that have been waiting longer than that. The page "Themes" lists every theme of the project with its progress and the open work items that have none; the
 report of a theme gives the list of its open work items in the order to handle them, with a button that copies it
-into a mail. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates: what was created and
+into a mail. The same page creates a theme, renames one with its sub-themes, and deletes one: the work items stay. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates: what was created and
 closed, what got blocked, what joined a release, each figure against the previous period, then the releases still
 ahead. A label named in the profile lists the work items to raise at another meeting. HERMES notes, at each refresh, the day a work item entered its
 release, its workflow state and its blocked state: the first refresh starts from the dates of the tracker, and the

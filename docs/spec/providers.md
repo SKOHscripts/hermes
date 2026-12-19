@@ -73,9 +73,9 @@ configured address.
 - **R3.** Every request carries the token in the `PRIVATE-TOKEN` header and goes only to the configured API address.
   When the tracker answers with a redirection (3xx), the request fails with an error naming the target address, and
   the token is not sent to it.
-- **R4.** When a later slice needs to change a tracker, the connector offers only the writes of R10, R11, R25 and
-  R26: no operation deletes a work item, changes or deletes a comment, or writes the weight, and removing a link
-  leaves both work items as they are; the one comment it can add is the reminder of WALL-E (R26), which the
+- **R4.** When a later slice needs to change a tracker, the connector offers only the writes of R10, R11, R25, R26
+  and R27: no operation deletes a work item, changes or deletes a comment, or writes the weight, removing a link
+  leaves both work items as they are, and deleting a label leaves every work item, without it; the one comment it can add is the reminder of WALL-E (R26), which the
   application never sends (GRD-01, GRD-08, GRD-12).
 - **R5.** When a request fails, the error is one of these, and its message never contains the token:
 
@@ -169,6 +169,14 @@ configured address.
   work items that carry a changed milestone follow its title and its due date. With a plan (R15), both writes are
   recorded instead of sent: a creation answers the milestone it would send, with the ID 0, and a change the
   milestone as read (BKL-06, BKL-31, BKL-32).
+- **R27.** When HERMES creates a label, the connector sends its name and its colour, `#rrggbb`, and answers the
+  label as the tracker returns it; when HERMES renames a label, named by its name, the connector sends the new
+  name, and when it deletes one, the connector asks the tracker to delete it: the tracker itself gives the new
+  name to the work items that bore the label, or takes the label from them, and no work item is deleted. A label
+  the tracker does not have fails with "label <name> was not found (HTTP 404)"; a name the tracker refuses, as one
+  already taken, fails with its status (R5). The three are writes for the role lock (R14); with a plan (R15) they
+  are recorded instead of sent, a creation answering the label it would send, with the ID 0. The in-memory
+  connector, which has no labels (R16), refuses the three with "the tracker does not support labels" (BKL-07).
 - **R26.** When WALL-E's reminders read the comments of a work item (`ci-robot.md` R14), the connector answers each
   comment with its text, empty when the tracker gives none, and whether the tracker wrote it itself, as it does to
   record a change of label or of state; it reads every page (R2), in the order the tracker gives. When they add a
@@ -340,6 +348,8 @@ configured address.
 - R11: `GitLabTrackerTest.kt::addsAndRemovesLinks`.
 - R25: `GitLabTrackerTest.kt::writesMilestones` (the requests and their bodies, the missing milestone),
   `TrackerContractTest.kt::createsAndChangesAMilestone` (both connectors).
+- R27: the three requests and their bodies, a name with a reserved character, the work items following, a name
+  taken, a missing label, and a plan that sends nothing (`GitLabTrackerTest.kt::writesLabels`).
 - R12: the live text is re-read and guarded, an attachment kept, nothing sent on refusal, no regions no write
   (`GitLabTrackerTest.kt::guardsADescriptionAgainstTheLiveText`,
   `TrackerContractTest.kt::refusesADescriptionThatLosesContent`).
@@ -424,8 +434,7 @@ Phase 5, named here.
   (§ Decisions).
 - **The reference database's upgrade in place**, PRV-31: the rewrite imports the reference's data at cutover (#28)
   instead of upgrading its database; the migrations of the rewrite's own store are the storage slice's.
-- **Writes this slice does not offer**: creating, renaming and deleting labels, and creating and editing milestones,
-  are the slice "Backlog steering" (BKL-06, BKL-07); downloading authenticated attachments, the slice "Release notes
+- **Writes this slice does not offer**: downloading authenticated attachments, the slice "Release notes
   and exports"; incremental reads of the items updated after a date, the slice "Backlog steering". The project's ID is
   read with each work item (R1), for the dependency run.
 - **Capabilities detected at run time** (decision 0005): exclusive scoped labels, with "Backlog steering". Native
@@ -444,7 +453,7 @@ Phase 5, named here.
 
 - **`core`**, `DeliveryTracker.kt`: the interface `DeliveryTracker` (`capabilities`, `workItems`, `workItem`, `labels`,
   `milestones`, `members`, `links`, `labelEvents`, `milestoneEvents`, `update`, `addLink`, `removeLink`,
-  `createMilestone`, `updateMilestone`); the enum
+  `createMilestone`, `updateMilestone`, `createLabel`, `renameLabel`, `deleteLabel`); the enum
   `Capability`; `WorkItemChange`; `DescriptionWrites` (the managed regions and the backup); `CurrentRole`, a coroutine
   context element; `PlannedWrite`; `ErrorDescription` (R6) with its two cases and their normalisation;
   `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`; `DELIVERY_TRACKER_WRITE`, the
@@ -508,6 +517,7 @@ None: nothing is stored.
 | `members()` | members (R8) | assignees |
 | `links(number)`, `addLink(number, target, type)`, `removeLink(number, linkId)` | links; nothing (R11) | links |
 | `createMilestone(change)`, `updateMilestone(id, change)`, with `MilestoneChange(title, startDate, dueDate, description, open)`, `null` leaving a part out | the milestone (R25) | milestones |
+| `createLabel(name, color)`, `renameLabel(name, newName)`, `deleteLabel(name)` | the label created; nothing (R27) | labels |
 | `update(number, change)` | the work item after the change (R10) | per part of the change (R9) |
 | `comments(number)`, `addComment(number, body)`, with `Comment(body, system)` | the comments; nothing (R26) | comments |
 
@@ -553,6 +563,7 @@ GitLab requests, under the API address, `<project>` URL-encoded:
 | `members` | `GET /projects/<project>/members/all?per_page=100&page=1` |
 | `links`, `addLink`, `removeLink` | `GET` and `POST /projects/<project>/issues/<number>/links`, `DELETE …/links/<link ID>` |
 | `createMilestone`, `updateMilestone` | `POST /projects/<project>/milestones`, `PUT …/milestones/<ID>` with `state_event`, "close" or "activate" |
+| `createLabel`, `renameLabel`, `deleteLabel` | `POST /projects/<project>/labels` with `{"name", "color"}`, `PUT …/labels/<encoded name>` with `{"new_name"}`, `DELETE …/labels/<encoded name>` |
 | `labelEvents`, `milestoneEvents` | `GET /projects/<project>/issues/<number>/resource_label_events` and `…/resource_milestone_events`, `?per_page=100&page=<n>` |
 | `comments`, `addComment` | `GET /projects/<project>/issues/<number>/notes?per_page=100&page=<n>` and `POST …/notes` with `{"body": "<text>"}` |
 
@@ -571,6 +582,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 | R22 | `InMemoryRequestTracker.kt` | `RequestTrackerContractTest.kt` |
 | R25 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R26 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
+| R27 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 

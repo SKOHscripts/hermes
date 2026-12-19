@@ -145,6 +145,37 @@ class FakeGitLabTest {
         assertEquals(listOf("POST", "PUT", "PUT"), fake.writes.map { it.method })
     }
 
+    /** skeleton R18: the labels of a project are those its work items bear and those created; a label is renamed and deleted by its name, the work items following; a name taken or unknown is refused. */
+    @Test
+    fun writesLabels() {
+        val fake = FakeGitLab("test-token")
+        val item = WorkItem(1, "Item 1", WorkItemState.OPEN, "https://gitlab.example.org/group/-/issues/1", labels = listOf("theme:a", "bug"))
+        fake.addProject("group/app", listOf(item, item.copy(number = 2, labels = listOf("bug"))))
+        val path = "/api/v4/projects/group%2Fapp/labels"
+        fun send(method: String, at: String, body: String? = null) = fake.handle(method, "$path$at", emptyMap(), "test-token", body)
+        fun names() = Json.parseToJsonElement(send("GET", "").body).jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content }
+
+        assertEquals("""[{"id":1,"name":"theme:a","color":"#6699cc","is_project_label":true},{"id":2,"name":"bug","color":"#6699cc","is_project_label":true}]""", send("GET", "").body)
+        val created = send("POST", "", """{"name":"theme:b","color":"#123456"}""")
+        assertEquals(201 to """{"id":3,"name":"theme:b","color":"#123456","is_project_label":true}""", created.status to created.body)
+        assertEquals(409, send("POST", "", """{"name":"Theme:B","color":"#123456"}""").status)
+
+        assertEquals(200, send("PUT", "/theme%3Aa", """{"new_name":"theme:c"}""").status)
+        assertEquals(listOf("theme:c", "bug"), fake.workItem("group/app", 1).labels)
+        assertEquals(400, send("PUT", "/theme%3Ac", """{"new_name":"bug"}""").status)
+        assertEquals(404, send("PUT", "/theme%3Aa", """{"new_name":"x"}""").status)
+
+        assertEquals(204, send("DELETE", "/bug").status)
+        assertEquals(listOf(listOf("theme:c"), emptyList()), listOf(1L, 2L).map { fake.workItem("group/app", it).labels })
+        assertEquals(404, send("DELETE", "/bug").status)
+        assertEquals(listOf("theme:c", "theme:b"), names())
+        assertEquals(405, send("DELETE", "").status)
+        // A label given to a work item exists from then on.
+        fake.handle("PUT", "/api/v4/projects/group%2Fapp/issues/2", emptyMap(), "test-token", """{"add_labels":"fresh"}""")
+        assertEquals(listOf("theme:c", "theme:b", "fresh"), fake.labels("group/app"))
+        assertEquals(listOf("POST", "PUT", "DELETE", "PUT"), fake.writes.map { it.method })
+    }
+
     /** skeleton R18: the comments of a work item are paged with their system flag, a POST adds one and is recorded, and the author of an item is answered. */
     @Test
     fun keepsTheCommentsOfAWorkItem() {

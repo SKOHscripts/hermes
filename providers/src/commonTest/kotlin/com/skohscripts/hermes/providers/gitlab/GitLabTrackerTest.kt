@@ -29,6 +29,7 @@ import io.ktor.http.Headers
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -53,7 +54,7 @@ class GitLabTrackerTest {
         MockEngine { request ->
             requests += request
             val query = request.url.parameters.names().associateWith { request.url.parameters[it]!! }
-            val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["PRIVATE-TOKEN"])
+            val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["PRIVATE-TOKEN"], (request.body as? TextContent)?.text)
             val headers = HeadersBuilder().apply {
                 answer.headers.forEach { (name, value) -> append(name, value) }
                 append("Content-Type", "application/json")
@@ -411,6 +412,43 @@ class GitLabTrackerTest {
         assertEquals("milestone 99 was not found (HTTP 404)", assertFailsWith<TrackerException> { planning.updateMilestone(99, MilestoneChange("x")) }.message)
         assertEquals(listOf("POST", "PUT", "PUT"), plan.map { it.method })
         assertEquals(sent, stub.writes.size)
+    }
+
+    /** providers R27: a label is created with its colour, renamed and deleted by its encoded name, the work items following; a missing label is named; a plan sends nothing. */
+    @Test
+    fun writesLabels() = runTest {
+        fake.addProject(PROJECT, listOf(WorkItem(1, "Item 1", WorkItemState.OPEN, "", labels = listOf("theme:a", "theme:a:b", "other"))))
+        val tracker = tracker()
+        val labels = "/api/v4/projects/example-group%2Fexample-project/labels"
+        fun last() = fake.writes.last().let { "${it.method} ${it.path} ${it.body}" }
+
+        assertEquals(Label(4, "theme:new", "#6699cc", true), tracker.createLabel("theme:new", "#6699cc"))
+        assertEquals("""POST $labels {"name":"theme:new","color":"#6699cc"}""", last())
+        assertEquals(listOf("theme:a", "theme:a:b", "other", "theme:new"), fake.labels(PROJECT))
+        assertEquals("the tracker answered HTTP 409", assertFailsWith<TrackerException> { tracker.createLabel("Theme:New", "#000000") }.message)
+
+        tracker.renameLabel("theme:a:b", "theme:a/c d")
+        assertEquals("""PUT $labels/theme%3Aa%3Ab {"new_name":"theme:a/c d"}""", last())
+        assertEquals(listOf("theme:a", "theme:a/c d", "other"), fake.workItem(PROJECT, 1).labels)
+        tracker.renameLabel("theme:a/c d", "theme:a:c")
+        assertEquals("""PUT $labels/theme%3Aa%2Fc%20d {"new_name":"theme:a:c"}""", last())
+
+        tracker.deleteLabel("theme:a:c")
+        assertEquals("DELETE $labels/theme%3Aa%3Ac null", last())
+        assertEquals(listOf("theme:a", "other"), fake.workItem(PROJECT, 1).labels)
+        assertEquals(listOf("theme:a", "other", "theme:new"), fake.labels(PROJECT))
+        assertEquals("label gone was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker.renameLabel("gone", "x") }.message)
+        assertEquals("label gone was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker.deleteLabel("gone") }.message)
+
+        val sent = fake.writes.size
+        val plan = mutableListOf<PlannedWrite>()
+        val planning = GitLabTracker(API, PROJECT, TOKEN, client, plan = plan)
+        assertEquals(Label(0, "theme:later", "#112233", true), planning.createLabel("theme:later", "#112233"))
+        planning.renameLabel("theme:a", "theme:z")
+        planning.deleteLabel("other")
+        assertEquals(listOf("POST $labels", "PUT $labels/theme%3Aa", "DELETE $labels/other"), plan.map { "${it.method} ${it.path}" })
+        assertEquals(sent, fake.writes.size)
+        assertEquals(listOf("theme:a", "other", "theme:new"), fake.labels(PROJECT))
     }
 
     /** providers R12: the live text, re-read just before, is guarded with GitLab's upload paths; a refusal sends nothing. */

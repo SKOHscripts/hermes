@@ -73,6 +73,12 @@ class InMemoryTracker(
         return updated
     }
 
+    override suspend fun createLabel(name: String, color: String): Label = unsupported(Capability.LABELS)
+
+    override suspend fun renameLabel(name: String, newName: String): Unit = unsupported(Capability.LABELS)
+
+    override suspend fun deleteLabel(name: String): Unit = unsupported(Capability.LABELS)
+
     override suspend fun createMilestone(milestone: MilestoneChange): Milestone {
         checkWriteLock("POST", "/milestones", DELIVERY_TRACKER_WRITE, emptyList())
         fun given(text: String?) = text?.takeIf { it.isNotEmpty() }

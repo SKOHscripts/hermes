@@ -1,13 +1,26 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -39,6 +52,10 @@ class ThemesPageTest {
         item(8, open = false),
     )
 
+    private val fake = FakeGitLab(TEST_TOKEN).apply { addProject(PROJECT, items) }
+    private val tracker = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0)
+    private val errors = mutableListOf<String>()
+
     init {
         store.replaceProjectCache(API, PROJECT, items, emptyList())
     }
@@ -46,10 +63,21 @@ class ThemesPageTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun page(address: String, profile: Profile = this.profile, check: (String) -> Unit) = testApplication {
-        application { themesPages(profile, store) }
-        check(createClient { followRedirects = false }.get(address).bodyAsText())
+    private fun pages(profile: Profile = this.profile, check: suspend (HttpClient) -> Unit) = testApplication {
+        application { themesPages(profile, tracker, store, Notice(), errors::add) }
+        check(createClient { followRedirects = false })
     }
+
+    private fun page(address: String, profile: Profile = this.profile, check: (String) -> Unit) = pages(profile) { check(it.get(address).bodyAsText()) }
+
+    private suspend fun HttpClient.form(path: String, vararg fields: Pair<String, String>, origin: String? = null): HttpResponse = post(path) {
+        if (origin != null) header(HttpHeaders.Origin, origin)
+        setBody(FormDataContent(Parameters.build { fields.forEach { (name, value) -> append(name, value) } }))
+    }
+
+    private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/themes").bodyAsText())?.groupValues?.get(1)?.let(::visible)
+
+    private fun cachedLabels() = store.workItems(API, PROJECT).associate { it.number to it.labels }
 
     private fun assertParts(html: String, vararg parts: String) {
         for (part in parts) assertTrue(part in html, "$part\n$html")
@@ -71,15 +99,14 @@ class ThemesPageTest {
             )
             assertEquals(
                 listOf(
-                    listOf("Theme", "Work items", "Closed", "Open", "Must-have", "Optional", "Progress", "Open, by state", "Without state"),
+                    listOf("Theme", "Work items", "Closed", "Open", "Must-have", "Optional", "Progress", "Open, by state", "Without state", "Edit"),
                     listOf("billing (theme:billing)", "4", "1", "3", "1", "0", "50 % (25 % closed)", "state::doing: 1 · state::review: 1 (development done)", "1"),
                     listOf("invoices (theme:billing:invoices)", "1", "0", "1", "0", "0", "0 % (0 % closed)", "", "1"),
                     // In the blocked state: not on its way, and not without state.
                     listOf("ops (theme:ops)", "1", "0", "1", "0", "0", "0 % (0 % closed)", "state::blocked: 1", "0"),
                 ),
-                rows(html),
+                rows(html).mapIndexed { index, row -> if (index == 0) row else row.dropLast(1) },
             )
-            assertFalse("method=\"post\"" in html)
         }
         store.replaceProjectCache(API, PROJECT, listOf(item(1, "state::ready")), emptyList())
         page("/themes") { html ->
@@ -93,6 +120,121 @@ class ThemesPageTest {
             assertParts(html, "<p>The profile example names no theme labels: `dependencies.themes` gives their prefix and their separator.</p>")
             assertFalse("<table" in html || "<h2" in html)
         }
+    }
+
+    /** themes R10: the overview lists the themes of the tracker that no cached work item bears, each with its forms, and says so when the labels cannot be read. */
+    @Test
+    fun listsTheThemesWithoutWorkItem() {
+        page("/themes") { html -> assertEquals("Every theme of the tracker has a work item.", section(html, "Themes without work item (0)")) }
+        runBlocking {
+            tracker.createLabel("theme:spare", "#6699cc")
+            tracker.createLabel("theme:ops:alerts", "#6699cc")
+            tracker.createLabel("other:label", "#6699cc")
+        }
+        page("/themes") { html ->
+            val listed = html.substringAfter(">Themes without work item (2)</h2>").substringBefore("<h2")
+            assertEquals(listOf("theme:ops:alerts", "theme:spare"), Regex("<li>([^<]*)<").findAll(listed).map { it.groupValues[1].trim() }.toList())
+            assertParts(listed, "<summary>Edit theme:spare</summary>", "<input type=\"hidden\" name=\"theme\" value=\"spare\">")
+            // The table has the same three themes; "ops" now has a sub-theme.
+            assertEquals(4, rows(html).size)
+        }
+        fake.fault = Fault.Status(500)
+        page("/themes") { html ->
+            assertEquals("The labels of the tracker could not be read: the themes without work item are not listed.", section(html, "Themes without work item (0)"))
+            assertEquals(4, rows(html).size)
+        }
+        assertEquals(listOf("themes: the labels of the tracker were not read: the tracker answered HTTP 500"), errors)
+    }
+
+    /** themes R11: each theme of the overview has its folded forms to rename and to delete it, and the page its form to create one. */
+    @Test
+    fun showsTheFormsOfTheThemes() = page("/themes") { html ->
+        assertParts(
+            html, "<summary>Edit theme:billing:invoices</summary>", "<form action=\"/themes/rename\" method=\"post\">", "<input type=\"hidden\" name=\"theme\" value=\"billing:invoices\">",
+            "<input type=\"text\" name=\"name\" value=\"billing:invoices\" required=\"required\">", "<button type=\"submit\">Rename</button>",
+            "<form action=\"/themes/delete\" method=\"post\">", "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\">",
+            "Delete theme:billing:invoices and its sub-themes; the work items stay, without them.", "<button type=\"submit\">Delete</button>",
+            "<h2>New theme</h2>", "<form action=\"/themes\" method=\"post\">", "Name, after theme: <input type=\"text\" name=\"name\" required=\"required\">",
+            "<input type=\"color\" name=\"color\" value=\"#6699cc\">", "<button type=\"submit\">Create the theme</button>",
+        )
+        assertEquals(3, Regex("<details>").findAll(html).count())
+    }
+
+    /** themes R12: a theme is created under the prefix with its colour, its levels trimmed; a name with an empty level and a refusal of the tracker are said; a form of another site is refused. */
+    @Test
+    fun createsATheme() = pages { client ->
+        assertEquals(HttpStatusCode.SeeOther to "/themes", client.form("/themes", "name" to " billing : refunds ", "color" to "#123ABC").let { it.status to it.headers[HttpHeaders.Location] })
+        assertEquals("""POST {"name":"theme:billing:refunds","color":"#123ABC"}""", fake.writes.last().let { "${it.method} ${it.body}" })
+        assertEquals("Created: theme:billing:refunds.", client.notice())
+        assertEquals(null, client.notice())
+        // The prefix typed is not doubled, and a colour that is none gives the default one.
+        client.form("/themes", "name" to "Theme:late", "color" to "blue")
+        assertEquals("""{"name":"theme:late","color":"#6699cc"}""", fake.writes.last().body.toString())
+        client.form("/themes", "name" to "plain")
+        assertEquals("""{"name":"theme:plain","color":"#6699cc"}""", fake.writes.last().body.toString())
+        val sent = fake.writes.size
+        for (bad in listOf("", "  ", "a::b", ":a", "a:", "theme:")) {
+            client.form("/themes", "name" to bad)
+            assertEquals("A theme needs a name, and each of its levels, separated by \":\", needs one too.", client.notice(), bad)
+        }
+        assertEquals(sent, fake.writes.size)
+        client.form("/themes", "name" to "LATE")
+        assertEquals("The tracker refused: the tracker answered HTTP 409.", client.notice())
+        assertEquals(listOf("themes: The tracker refused: the tracker answered HTTP 409."), errors)
+        assertEquals(HttpStatusCode.Forbidden, client.form("/themes", "name" to "x", origin = "https://elsewhere.example").status)
+        assertEquals(sent, fake.writes.size)
+    }
+
+    /** themes R13: a theme is renamed with its sub-themes, which keep their suffix, and the cache follows; an unchanged name, an unknown theme and a refusal are said. */
+    @Test
+    fun renamesAThemeAndItsSubThemes() = pages { client ->
+        client.form("/themes/rename", "theme" to "billing", "name" to "theme:invoicing")
+        assertEquals("Renamed: 2 labels of theme:billing.", client.notice())
+        assertEquals(listOf("PUT theme%3Abilling {\"new_name\":\"theme:invoicing\"}", "PUT theme%3Abilling%3Ainvoices {\"new_name\":\"theme:invoicing:invoices\"}"), fake.writes.map { "${it.method} ${it.path.substringAfterLast('/')} ${it.body}" })
+        assertEquals(listOf("theme:invoicing", "theme:invoicing:invoices", "priority::1"), cachedLabels()[2])
+        assertEquals(listOf("theme:invoicing"), cachedLabels()[4])
+        assertTrue("theme:billing" !in fake.labels(PROJECT))
+        val sent = fake.writes.size
+
+        client.form("/themes/rename", "theme" to "ops", "name" to " ops ")
+        assertEquals("theme:ops keeps its name.", client.notice())
+        client.form("/themes/rename", "theme" to "ops", "name" to "a::b")
+        assertEquals("A theme needs a name, and each of its levels, separated by \":\", needs one too.", client.notice())
+        client.form("/themes/rename", "theme" to "nowhere", "name" to "there")
+        assertEquals("The tracker has no label theme:nowhere.", client.notice())
+        assertEquals(sent, fake.writes.size)
+        // A name another label has: the tracker refuses, and the page says which label.
+        client.form("/themes/rename", "theme" to "ops", "name" to "invoicing")
+        assertEquals("Renamed: no label of theme:ops. The tracker refused: theme:ops: the tracker answered HTTP 400.", client.notice())
+        assertEquals(listOf("themes: theme:ops: the tracker answered HTTP 400"), errors)
+        assertEquals(listOf("theme:ops", "state::blocked"), cachedLabels()[5])
+        assertEquals(HttpStatusCode.Forbidden, client.form("/themes/rename", "theme" to "ops", "name" to "x", origin = "https://elsewhere.example").status)
+        assertEquals(HttpStatusCode.NotFound, client.form("/themes/rename", "name" to "x").status)
+        assertEquals(sent, fake.writes.size)
+    }
+
+    /** themes R14: a theme is deleted with its sub-themes once the box is ticked, no work item is deleted, and the cache follows. */
+    @Test
+    fun deletesAThemeAndItsSubThemes() = pages { client ->
+        client.form("/themes/delete", "theme" to "billing")
+        assertEquals("Tick the box to delete theme:billing.", client.notice())
+        assertEquals(0, fake.writes.size)
+        client.form("/themes/delete", "theme" to "billing", "confirm" to "yes")
+        assertEquals("Deleted: 2 labels of theme:billing.", client.notice())
+        assertEquals(listOf("DELETE theme%3Abilling", "DELETE theme%3Abilling%3Ainvoices"), fake.writes.map { "${it.method} ${it.path.substringAfterLast('/')}" })
+        assertEquals(8, cachedLabels().size)
+        assertEquals(listOf("priority::1"), cachedLabels()[2])
+        assertEquals(listOf("theme:ops", "state::blocked"), cachedLabels()[5])
+        assertEquals(listOf("ops"), Regex("<a href=\"/themes/([^\"]+)\">").findAll(client.get("/themes").bodyAsText()).map { it.groupValues[1] }.toList())
+        client.form("/themes/delete", "theme" to "billing", "confirm" to "yes")
+        assertEquals("The tracker has no label theme:billing.", client.notice())
+        assertEquals(HttpStatusCode.Forbidden, client.form("/themes/delete", "theme" to "ops", "confirm" to "yes", origin = "https://elsewhere.example").status)
+        assertEquals(2, fake.writes.size)
+        // A profile that names no theme labels has nothing to write.
+        pages(profile.copy(dependencies = profile.dependencies!!.copy(themes = null))) { other ->
+            for (path in listOf("/themes", "/themes/rename", "/themes/delete")) assertEquals(HttpStatusCode.NotFound, other.form(path, "theme" to "ops", "name" to "x", "confirm" to "yes").status)
+        }
+        assertEquals(2, fake.writes.size)
     }
 
     /** themes R5: the overview lists the open work items without theme, each with the link to its edit form, a label of another family counting for none. */

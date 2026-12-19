@@ -110,7 +110,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   R22): one work item (`GET` and `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`,
   `remove_labels`, `milestone_id`, 0 removing the milestone, and `assignee_ids`, the IDs of members), its
   links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
-  `.../links/<link ID>`), the milestones (`GET .../milestones`, paged as the items), and the comments of a work
+  `.../links/<link ID>`), the milestones (`GET .../milestones`, paged as the items), the labels of a project,
+  those its work items bear and those created (`GET .../labels`, paged as the items; `POST` of a `name` and a
+  `color`, 409 for a name taken; `PUT .../labels/<name>` of a `new_name` and `DELETE .../labels/<name>`, the work
+  items following, 400 for a new name taken; `providers.md` R27), and the comments of a work
   item that the reminders read and add (`providers.md` R26: `GET .../issues/<n>/notes`, paged as the items, each
   with its `body` and whether it is a `system` one, and `POST` of a `body`, answered 201). It answers only to the token
   it was given (401 otherwise), with 404 for an unknown project, work item or link, and 405 for a method a path does
@@ -209,6 +212,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
   proven by acceptance step A1.
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`, `FakeGitLabTest.kt::writesMilestones`,
+  `FakeGitLabTest.kt::writesLabels`,
   `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`,
   `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
