@@ -6,7 +6,9 @@ import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.CurrentRole
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
@@ -17,6 +19,7 @@ import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.Markers
 import io.ktor.client.HttpClient
@@ -34,7 +37,9 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -472,18 +477,71 @@ class GitLabTrackerTest {
         assertEquals(0, stub.requests.size)
     }
 
-    /** providers R14: every write is locked by role, a POST to the query endpoint included, as no path is declared read-only. */
+    /**
+     * providers R28: the family is asked in one query, its comments those of people, with the author's name, else the username; a missing work item, more
+     * children than a page and an answer of errors are said; the query is a read for the lock and for a plan, and nothing but a query is sent.
+     */
+    @Test
+    fun readsAFamilyThroughTheQueryEndpoint() = runTest {
+        var answer = """
+            {"data":{"project":{"workItems":{"nodes":[{"iid":"12","title":"Spring","state":"OPEN","widgets":[{},{"description":"d"},
+              {"discussions":{"nodes":[
+                {"notes":{"nodes":[{"system":true,"body":"changed the milestone"},{"system":false,"body":"Hi","createdAt":"2026-03-02T10:15:00Z","author":{"name":"Ana Example","username":"ana"}}]}},
+                {"notes":{"nodes":[{"system":false,"body":"Ok","author":{"name":null,"username":"ben"}},{"body":"Unsigned","author":null}]}}]}},
+              {"children":{"pageInfo":{"hasNextPage":false},"nodes":[{"iid":"13","title":"Export","state":"CLOSED","widgets":[{"description":null}]}]}}]}]}}}}
+        """.trimIndent()
+        val sent = mutableListOf<HttpRequestData>()
+        val queries = HttpClient(MockEngine { request -> sent += request; respond(answer, HttpStatusCode.OK, HeadersBuilder().apply { append("Content-Type", "application/json") }.build()) })
+        val plan = mutableListOf<PlannedWrite>()
+        val tracker = GitLabTracker(API, PROJECT, TOKEN, queries, retries = 0, plan = plan)
+        val family = WorkItemFamily(
+            FamilyItem(12, "Spring", "d", WorkItemState.OPEN, listOf(HumanComment("Ana Example", "Hi", "2026-03-02T10:15:00Z"), HumanComment("ben", "Ok"), HumanComment("", "Unsigned"))),
+            listOf(FamilyItem(13, "Export", "", WorkItemState.CLOSED)),
+        )
+        // A role without capability reads it, and a plan does not record it.
+        assertEquals(family, withContext(CurrentRole(emptySet())) { tracker.family(12) })
+        assertEquals(emptyList(), plan)
+        val request = sent.single()
+        assertEquals("POST https://gitlab.example.org/api/graphql $TOKEN", "${request.method.value} ${request.url} ${request.headers["PRIVATE-TOKEN"]}")
+        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+        assertEquals(GitLabTracker.FAMILY_QUERY, body["query"]!!.jsonPrimitive.content)
+        assertTrue(GitLabTracker.FAMILY_QUERY.startsWith("query Family(") && "mutation" !in GitLabTracker.FAMILY_QUERY)
+        assertEquals("""{"fullPath":"example-group/example-project","iid":"12"}""", body["variables"].toString())
+        assertEquals(listOf("/api/graphql"), GitLabTracker.READ_ONLY_PATHS)
+
+        answer = """{"data":{"project":{"workItems":{"nodes":[]}}}}"""
+        assertEquals("work item #99 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker.family(99) }.message)
+        answer = """{"data":{"project":null}}"""
+        assertEquals("work item #99 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker.family(99) }.message)
+        answer = """{"data":{"project":{"workItems":{"nodes":[{"iid":"12","title":"Spring","widgets":[{"children":{"pageInfo":{"hasNextPage":true},"nodes":[]}}]}]}}}}"""
+        assertEquals("more than 100 children of work item #12: not supported by this version", assertFailsWith<TrackerException> { tracker.family(12) }.message)
+        answer = """{"errors":[{"message":"Field 'workItems' doesn't exist"}],"data":null}"""
+        assertEquals("unexpected answer from the tracker: the query endpoint answered: Field 'workItems' doesn't exist", assertFailsWith<TrackerException> { tracker.family(12) }.message)
+
+        val before = sent.size
+        assertFailsWith<IllegalArgumentException> { tracker.query("mutation { destroy }", buildJsonObject {}) }
+        assertEquals(before, sent.size)
+
+        // The synthetic tracker answers the same query, and counts no write attempt.
+        fake.addProject(PROJECT, items(1L..2L))
+        fake.setFamily(PROJECT, family.copy(parent = family.parent.copy(number = 1)))
+        assertEquals(family.copy(parent = family.parent.copy(number = 1)), tracker().family(1))
+        assertEquals(WorkItemFamily(FamilyItem(2, "Item 2", "", WorkItemState.CLOSED)), tracker().family(2))
+        assertEquals("work item #9 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker().family(9) }.message)
+        assertEquals(0, fake.writeAttempts)
+    }
+
+    /** providers R14: every write is locked by role, one of another method than GET to a path that is not the query endpoint included. */
     @Test
     fun locksEveryWriteItSends() = runTest {
         val stub = GitLabStub(listOf(stubItem(1, "Line"), stubItem(2)), links = mapOf(1L to listOf(Link(21, 2, 1, LinkType.RELATES_TO))))
         val tracker = stubbed(stub)
-        assertEquals(emptyList(), GitLabTracker.READ_ONLY_PATHS)
         withContext(CurrentRole(emptySet())) {
             val writes = listOf<suspend () -> Unit>(
                 { tracker.update(1, WorkItemChange("Line\nmore")) },
                 { tracker.addLink(1, 2, LinkType.RELATES_TO) },
                 { tracker.removeLink(1, 21) },
-                { tracker.send(HttpMethod.Post, "https://gitlab.example.org/api/graphql") },
+                { tracker.send(HttpMethod.Post, "https://gitlab.example.org/api/v4/projects/1/graphql") },
             )
             for (write in writes) assertTrue(assertFailsWith<TrackerException> { write() }.message!!.startsWith("the current role may not write"))
         }

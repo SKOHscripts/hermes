@@ -3,7 +3,10 @@ package com.skohscripts.hermes.conformance
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.Request
+import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 
 /** The invented demo project shared by the demo, the page's tests and WALL-E's tests (skeleton R19). */
@@ -85,5 +88,17 @@ object DemoData {
 
     fun fakeRequests(key: String = REQUEST_KEY): FakeRedmine = FakeRedmine(key).apply { for ((request, parent) in requests) addRequest(request, parent) }
 
-    fun fake(token: String = TOKEN): FakeGitLab = FakeGitLab(token).apply { addProject(PROJECT, workItems, milestones, members) }
+    /** Work item 1 as a release note reads it: a comment, and two tasks that are not in the backlog. */
+    val family = WorkItemFamily(
+        FamilyItem(1, workItems[0].title, "What the first version delivers.", WorkItemState.CLOSED, listOf(HumanComment("Ana Example", "Checked on the demo.", "2026-02-05T10:00:00Z"))),
+        listOf(
+            FamilyItem(101, "Describe the installation", "The steps to install the application.", WorkItemState.CLOSED),
+            FamilyItem(102, "List the known limits", "", WorkItemState.OPEN, listOf(HumanComment("Ben Example", "Two limits so far.", "2026-02-06T15:30:00Z"))),
+        ),
+    )
+
+    fun fake(token: String = TOKEN): FakeGitLab = FakeGitLab(token).apply {
+        addProject(PROJECT, workItems, milestones, members)
+        setFamily(PROJECT, family)
+    }
 }

@@ -7,6 +7,8 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.EntryTracking
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.backlog.TrackedItem
+import com.skohscripts.hermes.core.releasenotes.NoteSection
+import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.storage.db.HermesDatabase
 import java.nio.file.Files
 import java.nio.file.Path
@@ -20,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class StorageTest {
@@ -47,7 +50,7 @@ class StorageTest {
             store.saveDescriptionBackup(tracker, "group/app", "12", "Before")
             assertEquals(0, store.replaceProjectCache(tracker, "group/app", listOf(item(1)), listOf(Milestone(7, "Q1", true))))
         }
-        assertEquals(5, userVersion(missing))
+        assertEquals(6, userVersion(missing))
         LocalStore.open(missing).use { store ->
             assertEquals(listOf("Before"), store.descriptionBackups(tracker, "group/app", "12").map { it.text })
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
@@ -55,7 +58,7 @@ class StorageTest {
         }
         val empty = Files.createFile(file("empty.db"))
         LocalStore.open(empty).use { store -> assertEquals(emptyList(), store.workItems(tracker, "group/app")) }
-        assertEquals(5, userVersion(empty))
+        assertEquals(6, userVersion(empty))
     }
 
     /** storage R2: a file at version 1 with backups is upgraded to the current version, its backups kept. */
@@ -78,7 +81,7 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
         }
-        assertEquals(5, userVersion(old))
+        assertEquals(6, userVersion(old))
     }
 
     /** storage R2, R13: a file at version 2 keeps its cached rows, which read with their other fields empty and their milestones open. */
@@ -97,18 +100,18 @@ class StorageTest {
             assertEquals(listOf(Milestone(7, "Q1", open = true, dueDate = "2027-03-31")), store.milestones(tracker, "group/app"))
             assertEquals(null, store.refreshedAt(tracker, "group/app"))
         }
-        assertEquals(5, userVersion(old))
+        assertEquals(6, userVersion(old))
     }
 
     /** storage R3: a file written by a newer HERMES is refused, untouched. */
     @Test
     fun refusesAFileOfANewerHermes() {
         val newer = file()
-        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 6")
+        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 7")
         val before = newer.readBytes()
         val error = assertFailsWith<StoreOpenException> { LocalStore.open(newer) }
         assertEquals(
-            "The local database $newer has schema version 6, newer than version 5 that this HERMES knows: " +
+            "The local database $newer has schema version 7, newer than version 6 that this HERMES knows: " +
                 "open it with a newer HERMES.",
             error.message,
         )
@@ -306,7 +309,53 @@ class StorageTest {
             assertEquals(listOf(WorkItem(4, "Kept", WorkItemState.OPEN, "", milestone = "1.0")), store.workItems(tracker, "group/app"))
             assertEquals(emptyList(), store.stateDurations(tracker, "group/app"))
         }
-        assertEquals(5, userVersion(old))
+        assertEquals(6, userVersion(old))
+    }
+
+    /** storage R2, R21: a file at version 5 keeps its cache and opens without draft. */
+    @Test
+    fun upgradesAVersionFiveFileKeepingItsCache() {
+        val old = file()
+        JdbcSqliteDriver("jdbc:sqlite:$old").use { driver -> HermesDatabase.Schema.migrate(driver, 0, 5) }
+        sql(old, "INSERT INTO work_item (tracker, project, number, title, state, web_url) VALUES ('$tracker', 'group/app', 4, 'Kept', 'OPEN', '')", "PRAGMA user_version = 5")
+        LocalStore.open(old).use { store ->
+            assertEquals(listOf(4L), store.workItems(tracker, "group/app").map { it.number })
+            assertEquals(emptyList(), store.releaseNotes(tracker, "group/app"))
+        }
+        assertEquals(6, userVersion(old))
+    }
+
+    /** storage R21: a draft is kept per project under a number never given twice in the file, read newest save first, replaced and deleted. */
+    @Test
+    fun keepsReleaseNoteDrafts() {
+        val clock = MovingClock(Instant.parse("2026-03-18T09:00:00Z"))
+        LocalStore.open(file(), clock).use { store ->
+            val note = ReleaseNote(listOf(12L, 30L), "Spring", listOf(NoteSection(12, "#12 Spring", "Text", 0), NoteSection(13, "#13 Export", "", 1, included = false)))
+            assertEquals(1, store.createReleaseNote(tracker, "group/app", note))
+            clock.now = clock.now.plusSeconds(1)
+            assertEquals(2, store.createReleaseNote(tracker, "group/app", note.copy(title = "Summer")))
+            assertEquals(3, store.createReleaseNote(tracker, "group/other", note))
+            val first = store.releaseNote(tracker, "group/app", 1)!!
+            assertEquals(note.copy(id = 1, createdAt = first.createdAt, updatedAt = first.createdAt), first)
+            assertEquals(listOf("Summer", "Spring"), store.releaseNotes(tracker, "group/app").map { it.title })
+
+            clock.now = clock.now.plusSeconds(1)
+            val edited = first.copy(title = "Spring 2", intro = "Summary", extra = "Thanks", components = listOf(mapOf("software" to "Billing", "version" to "2.1.0")))
+            assertTrue(store.saveReleaseNote(tracker, "group/app", edited))
+            val saved = store.releaseNote(tracker, "group/app", 1)!!
+            assertEquals(edited.copy(updatedAt = first.createdAt + 2_000), saved)
+            assertEquals(listOf("Spring 2", "Summer"), store.releaseNotes(tracker, "group/app").map { it.title })
+            assertEquals("Spring", store.releaseNote(tracker, "group/other", 3)!!.title)
+            assertEquals(null, store.releaseNote(tracker, "group/other", 1))
+            assertFalse(store.saveReleaseNote(tracker, "group/app", edited.copy(id = 9)))
+            assertEquals(null, store.releaseNote("https://other.example.org/api/v4", "group/app", 1))
+
+            assertTrue(store.deleteReleaseNote(tracker, "group/app", 2))
+            assertFalse(store.deleteReleaseNote(tracker, "group/app", 2))
+            assertEquals(listOf(1L), store.releaseNotes(tracker, "group/app").map { it.id })
+            // A number is not given again after a deletion.
+            assertEquals(4, store.createReleaseNote(tracker, "group/app", note))
+        }
     }
 
     /** A clock of the tests, whose instant moves. */

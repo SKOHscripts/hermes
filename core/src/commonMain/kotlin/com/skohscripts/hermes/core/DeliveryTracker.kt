@@ -68,6 +68,9 @@ interface DeliveryTracker {
 
     /** Adds a comment to work item [number] (R26): the reminders of WALL-E only, never the application (GRD-12). */
     suspend fun addComment(number: Long, body: String)
+
+    /** Work item [number] and its child work items, each with the comments people wrote (R28). */
+    suspend fun family(number: Long): WorkItemFamily
 }
 
 /**
@@ -91,6 +94,7 @@ enum class Capability(val label: String) {
     LINKS("links"),
     HISTORY("history"),
     COMMENTS("comments"),
+    HIERARCHY("hierarchy"),
 }
 
 /**

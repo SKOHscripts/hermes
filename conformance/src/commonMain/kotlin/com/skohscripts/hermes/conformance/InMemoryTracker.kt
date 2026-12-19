@@ -16,6 +16,7 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
@@ -78,6 +79,8 @@ class InMemoryTracker(
     override suspend fun renameLabel(name: String, newName: String): Unit = unsupported(Capability.LABELS)
 
     override suspend fun deleteLabel(name: String): Unit = unsupported(Capability.LABELS)
+
+    override suspend fun family(number: Long): WorkItemFamily = unsupported(Capability.HIERARCHY)
 
     override suspend fun createMilestone(milestone: MilestoneChange): Milestone {
         checkWriteLock("POST", "/milestones", DELIVERY_TRACKER_WRITE, emptyList())

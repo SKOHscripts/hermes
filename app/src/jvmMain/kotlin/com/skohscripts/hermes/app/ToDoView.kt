@@ -73,7 +73,7 @@ internal val COPY_SCRIPT: String = ToDoModel::class.java.getResource("/to-do.js"
 
 /** The links between the pages of the application; [current] is the address of the page shown. */
 internal fun FlowContent.pagesNav(current: String) = nav {
-    for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise", "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync", "/report" to "nav.report", "/themes" to "nav.themes")) {
+    for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise", "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync", "/report" to "nav.report", "/themes" to "nav.themes", "/release-notes" to "nav.releaseNotes")) {
         if (address != "/work-items") +" · "
         a(href = address) {
             if (address == current) attributes["aria-current"] = "page"

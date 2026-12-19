@@ -1,0 +1,23 @@
+insert:
+INSERT INTO release_note (tracker, project, document, created_at, updated_at) VALUES (?, ?, ?, ?, ?);
+
+lastId:
+SELECT last_insert_rowid();
+
+-- The drafts of a project, most recently saved first (storage R21).
+ofProject:
+SELECT id, document, created_at, updated_at FROM release_note
+WHERE tracker = ? AND project = ?
+ORDER BY updated_at DESC, id DESC;
+
+byId:
+SELECT id, document, created_at, updated_at FROM release_note WHERE tracker = ? AND project = ? AND id = ?;
+
+save:
+UPDATE release_note SET document = ?, updated_at = ? WHERE tracker = ? AND project = ? AND id = ?;
+
+delete:
+DELETE FROM release_note WHERE tracker = ? AND project = ? AND id = ?;
+
+changed:
+SELECT changes();

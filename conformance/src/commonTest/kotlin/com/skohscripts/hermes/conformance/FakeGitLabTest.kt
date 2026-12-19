@@ -1,11 +1,14 @@
 package com.skohscripts.hermes.conformance
 
 import com.skohscripts.hermes.core.Comment
+import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -174,6 +177,33 @@ class FakeGitLabTest {
         fake.handle("PUT", "/api/v4/projects/group%2Fapp/issues/2", emptyMap(), "test-token", """{"add_labels":"fresh"}""")
         assertEquals(listOf("theme:c", "theme:b", "fresh"), fake.labels("group/app"))
         assertEquals(listOf("POST", "PUT", "DELETE", "PUT"), fake.writes.map { it.method })
+    }
+
+    /** skeleton R18: the query endpoint answers the family a work item was given, else the work item alone, else no node; a query is no write attempt, another document is one and is refused. */
+    @Test
+    fun answersTheQueryEndpoint() {
+        val fake = FakeGitLab("test-token")
+        fake.addProject("group/app", listOf(WorkItem(1, "Item 1", WorkItemState.OPEN, "", "About 1"), WorkItem(2, "Item 2", WorkItemState.CLOSED, "")))
+        fake.setFamily("group/app", WorkItemFamily(FamilyItem(1, "Item 1", "About 1", comments = listOf(HumanComment("ana", "Fine.", "2026-03-02T10:15:00Z"))), listOf(FamilyItem(101, "Task", "Do it", WorkItemState.CLOSED))))
+        fun ask(project: String, number: Long, document: String = "query Family { x }", method: String = "POST") =
+            fake.handle(method, "/api/graphql", emptyMap(), "test-token", """{"query":"$document","variables":{"fullPath":"$project","iid":"$number"}}""")
+        fun nodes(body: String) = Json.parseToJsonElement(body).jsonObject["data"]!!.jsonObject["project"]!!.jsonObject["workItems"]!!.jsonObject["nodes"]!!.jsonArray
+
+        assertEquals(
+            """{"iid":"1","title":"Item 1","state":"OPEN","widgets":[{"description":"About 1"},""" +
+                """{"discussions":{"nodes":[{"notes":{"nodes":[{"system":false,"body":"Fine.","createdAt":"2026-03-02T10:15:00Z","author":{"name":"ana","username":"ana"}}]}}]}},""" +
+                """{"children":{"pageInfo":{"hasNextPage":false},"nodes":[{"iid":"101","title":"Task","state":"CLOSED","widgets":[{"description":"Do it"},{"discussions":{"nodes":[]}}]}]}}]}""",
+            nodes(ask("group/app", 1).body).single().toString(),
+        )
+        assertEquals("""{"children":{"pageInfo":{"hasNextPage":false},"nodes":[]}}""", nodes(ask("group/app", 2).body).single().jsonObject["widgets"]!!.jsonArray.last().toString())
+        assertEquals(0, nodes(ask("group/app", 9).body).size)
+        assertEquals("""{"data":{"project":null}}""", ask("group/other", 1).body)
+        assertEquals(0, fake.writeAttempts)
+        assertEquals(401, fake.handle("POST", "/api/graphql", emptyMap(), "wrong", "{}").status)
+        assertEquals(405, ask("group/app", 1, method = "GET").status)
+        assertEquals("""{"errors":[{"message":"only queries are answered"}]}""", ask("group/app", 1, "mutation { x }").body)
+        assertEquals(2, fake.writeAttempts)
+        assertEquals(emptyList(), fake.writes)
     }
 
     /** skeleton R18: the comments of a work item are paged with their system flag, a POST adds one and is recorded, and the author of an item is answered. */

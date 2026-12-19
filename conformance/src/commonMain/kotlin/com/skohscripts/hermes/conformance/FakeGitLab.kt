@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.conformance
 
 import com.skohscripts.hermes.core.Comment
+import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
@@ -8,6 +9,7 @@ import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import io.ktor.http.decodeURLPart
 import kotlinx.serialization.json.Json
@@ -15,11 +17,15 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 /** An answer of [FakeGitLab] or [FakeRedmine]: status, headers other than the content type (always JSON), and body. */
 class FakeResponse(val status: Int, val headers: Map<String, String> = emptyMap(), val body: String = "")
@@ -50,6 +56,7 @@ class FakeGitLab(private val token: String) {
     private val members = mutableMapOf<String, List<Member>>()
     private val links = mutableMapOf<Pair<String, Long>, MutableList<Link>>()
     private val comments = mutableMapOf<Pair<String, Long>, MutableList<Comment>>()
+    private val families = mutableMapOf<Pair<String, Long>, WorkItemFamily>()
 
     /** The labels of each project, in the order they came: those its work items bore when it was added, then those created. */
     private val labels = mutableMapOf<String, MutableList<Label>>()
@@ -87,6 +94,59 @@ class FakeGitLab(private val token: String) {
         links.getOrPut(project to number) { mutableListOf() } += link
     }
 
+    /** Gives work item [family]'s parent of [project] its children and its comments, for the query endpoint. */
+    fun setFamily(project: String, family: WorkItemFamily) {
+        families[project to family.parent.number] = family
+    }
+
+    /**
+     * What the query endpoint answers for work item [number] of [project] (`providers.md` R28): the family it was
+     * given, else the work item alone, else no node; no project when it is unknown.
+     */
+    private fun family(project: String, number: Long): JsonObject {
+        val items = projects[project] ?: return buildJsonObject { put("data", buildJsonObject { put("project", JsonNull) }) }
+        val family = families[project to number] ?: items[number]?.let { WorkItemFamily(FamilyItem(it.number, it.title, it.description, it.state)) }
+        fun node(item: FamilyItem, children: List<FamilyItem>?): JsonObject = buildJsonObject {
+            put("iid", "${item.number}")
+            put("title", item.title)
+            put("state", if (item.state == WorkItemState.CLOSED) "CLOSED" else "OPEN")
+            putJsonArray("widgets") {
+                addJsonObject { put("description", item.description) }
+                addJsonObject {
+                    putJsonObject("discussions") {
+                        putJsonArray("nodes") {
+                            for (comment in item.comments) {
+                                addJsonObject {
+                                    putJsonObject("notes") {
+                                        putJsonArray("nodes") {
+                                            addJsonObject {
+                                                put("system", false)
+                                                put("body", comment.body)
+                                                put("createdAt", comment.createdAt)
+                                                putJsonObject("author") { put("name", comment.author); put("username", comment.author) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (children != null) {
+                    addJsonObject {
+                        putJsonObject("children") {
+                            putJsonObject("pageInfo") { put("hasNextPage", false) }
+                            putJsonArray("nodes") { for (child in children) add(node(child, null)) }
+                        }
+                    }
+                }
+            }
+        }
+        return buildJsonObject {
+            putJsonObject("data") { putJsonObject("project") { putJsonObject("workItems") { putJsonArray("nodes") { if (family != null) add(node(family.parent, family.children)) } } } }
+        }
+    }
+
     /** Adds [comment] to work item [number] of [project], after the others. */
     fun addComment(project: String, number: Long, comment: Comment) {
         comments.getOrPut(project to number) { mutableListOf() } += comment
@@ -109,13 +169,22 @@ class FakeGitLab(private val token: String) {
      * `PRIVATE-TOKEN` header, [body] the JSON body of a write.
      */
     fun handle(method: String, path: String, query: Map<String, String>, privateToken: String?, body: String? = null): FakeResponse {
-        if (method != "GET") writeAttempts++
+        // The query endpoint reads when its document is a query: only another one is a write attempt.
+        val asked = if (path.endsWith("/api/graphql") && method == "POST") runCatching { Json.parseToJsonElement(body.orEmpty()).jsonObject } .getOrNull() else null
+        val document = (asked?.get("query") as? JsonPrimitive)?.content.orEmpty().trimStart()
+        if (method != "GET" && !document.startsWith("query")) writeAttempts++
         if (privateToken != token) return error(401, "401 Unauthorized")
         when (val fault = fault) {
             is Fault.Status -> return error(fault.code, "${fault.code}")
             is Fault.Body -> return FakeResponse(200, body = fault.text)
             is Fault.Redirect -> return FakeResponse(302, mapOf("Location" to fault.location))
             Fault.EndlessPages, null -> {}
+        }
+        if (path.endsWith("/api/graphql")) {
+            if (method != "POST") return error(405, "405 Method Not Allowed")
+            if (!document.startsWith("query")) return FakeResponse(200, body = """{"errors":[{"message":"only queries are answered"}]}""")
+            val variables = asked?.get("variables") as? JsonObject
+            return FakeResponse(200, body = family((variables?.get("fullPath") as? JsonPrimitive)?.content.orEmpty(), (variables?.get("iid") as? JsonPrimitive)?.content?.toLongOrNull() ?: 0).toString())
         }
         val route = routes.firstNotNullOfOrNull { (name, regex) -> regex.find(path)?.let { name to it.groupValues } }
         val allowed = when (route?.first) {

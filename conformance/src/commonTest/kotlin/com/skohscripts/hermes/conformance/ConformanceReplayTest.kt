@@ -5,7 +5,17 @@ import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readString
 import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemFamily
+import com.skohscripts.hermes.core.releasenotes.NoteSection
+import com.skohscripts.hermes.core.releasenotes.componentTable
+import com.skohscripts.hermes.core.releasenotes.defaultTitle
+import com.skohscripts.hermes.core.releasenotes.draftSections
+import com.skohscripts.hermes.core.releasenotes.parentNumbers
+import com.skohscripts.hermes.core.releasenotes.releaseParent
+import com.skohscripts.hermes.core.releasenotes.resyncMerge
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.backlogCsvRows
 import com.skohscripts.hermes.core.backlog.backlogHygiene
@@ -700,6 +710,36 @@ class ConformanceReplayTest {
                 }
             }
         },
+        ("release-notes" to "parentNumbers") to cases { input ->
+            val values = input["value"] as? JsonArray ?: JsonArray(listOf(input["value"]!!))
+            JsonArray(parentNumbers(values.map { (it as? JsonPrimitive)?.takeIf { value -> value !is JsonNull }?.content.orEmpty() }).map(::JsonPrimitive))
+        },
+        ("release-notes" to "defaultTitle") to cases { input -> JsonPrimitive(defaultTitle(input["parents"]!!.jsonArray.map { familyItem(it.jsonObject) }, "Release Note")) },
+        ("release-notes" to "draftSections") to cases { input -> JsonArray(draftSections(input["parents"]!!.jsonArray.map { family(it.jsonObject) }, "Comments").map(::section)) },
+        ("release-notes" to "componentTable") to cases { input ->
+            val fields = input["fields"]!!.jsonObject.mapValues { (_, values) -> values.jsonArray.map { it.jsonPrimitive.content } }
+            JsonArray(componentTable(fields).map { component -> JsonObject(component.mapValues { JsonPrimitive(it.value) }) })
+        },
+        ("release-notes" to "fallbackSource") to cases { input ->
+            val read = readParent(input["tracker"]!!.jsonObject, input["parent"]!!.jsonPrimitive.long)
+            fun item(item: FamilyItem, state: Boolean) = buildJsonObject {
+                put("id", item.number)
+                put("title", item.title)
+                put("description", item.description)
+                if (state) put("state", if (item.state == WorkItemState.CLOSED) "closed" else "opened")
+                put("comments", JsonArray(item.comments.map { buildJsonObject { put("author", it.author); put("body", it.body); put("createdAt", it.createdAt) } }))
+            }
+            JsonObject(item(read.parent, false) + ("children" to JsonArray(read.children.map { item(it, true) })))
+        },
+        ("release-notes" to "resyncMerge") to cases { input ->
+            val draft = input["draft"]!!.jsonObject
+            val tracker = input["tracker"]!!.jsonObject
+            val fresh = draftSections(draft["parents"]!!.jsonArray.map { readParent(tracker, it.jsonPrimitive.long) }, "Comments")
+            val kept = draft["sections"]!!.jsonArray.map { it.jsonObject }.map {
+                NoteSection(it["item"]!!.jsonPrimitive.long, it.text("heading")!!, it.text("body")!!, it["order"]!!.jsonPrimitive.int, it["included"]!!.jsonPrimitive.boolean)
+            }
+            JsonObject(draft.filterKeys { it != "parents" } + ("sections" to JsonArray(resyncMerge(kept, fresh).map(::section))))
+        },
         ("weekly-report" to "flaggedItems") to cases { input ->
             val items = reportItems(input)
             val states = items.flatMap { it.labels }.distinct()
@@ -1038,6 +1078,36 @@ class ConformanceReplayTest {
         println("conformance: $replayed files replayed, $pending pending (domains not rewritten yet).")
     }
 
+    private fun familyItem(item: JsonObject) = FamilyItem(
+        item["id"]!!.jsonPrimitive.long,
+        item.opt("title"),
+        item.opt("description"),
+        if (item.opt("state") == "closed") WorkItemState.CLOSED else WorkItemState.OPEN,
+        (item["comments"] as? JsonArray).orEmpty().map { it.jsonObject }.map { HumanComment(it.opt("author"), it.opt("body"), it.opt("createdAt")) },
+    )
+
+    private fun family(parent: JsonObject) = WorkItemFamily(familyItem(parent), (parent["children"] as? JsonArray).orEmpty().map { familyItem(it.jsonObject) })
+
+    /** A parent read from the stub tracker of a release-notes case: `"error"` stands for a request that failed. */
+    private fun readParent(tracker: JsonObject, number: Long): WorkItemFamily = releaseParent(
+        number,
+        family = { (tracker["hierarchy"]?.jsonObject?.get("$it") as? JsonObject)?.let(::family) },
+        item = { read ->
+            (tracker["items"]?.jsonObject?.get("$read") as? JsonObject)?.let {
+                WorkItem(read, it.opt("title"), if (it.opt("state") == "closed") WorkItemState.CLOSED else WorkItemState.OPEN, "", it.opt("description"))
+            }
+        },
+        related = { (tracker["links"]?.jsonObject?.get("$it") as? JsonArray)?.map { link -> link.jsonPrimitive.long } },
+    )
+
+    private fun section(section: NoteSection) = buildJsonObject {
+        put("item", section.item)
+        put("heading", section.heading)
+        put("body", section.body)
+        put("order", section.order)
+        put("included", section.included)
+    }
+
     /** A replay that computes each case's output from its input and compares it with the expected one. */
     private fun cases(compute: (JsonObject) -> JsonElement): (JsonObject) -> Unit = { fixture ->
         for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
@@ -1271,6 +1341,9 @@ class ConformanceReplayTest {
     )
 
     private fun JsonObject.text(key: String): String? = this[key]!!.jsonPrimitive.contentOrNull
+
+    /** The text under [key], empty when the case leaves it out. */
+    private fun JsonObject.opt(key: String): String = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
 
     private fun JsonObject.strings(key: String): List<String>? = (this[key] as? JsonArray)?.map { it.jsonPrimitive.content }
 

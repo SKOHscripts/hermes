@@ -6,7 +6,9 @@ import com.skohscripts.hermes.core.DELIVERY_TRACKER_WRITE
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
@@ -18,6 +20,7 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
@@ -41,6 +44,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -66,6 +71,7 @@ class GitLabTracker(
     private val client = client.forTracker(retries)
     private val host = Url(apiUrl).host
     private val projectUrl = "$apiUrl/projects/${project.encodeURLParameter()}"
+    private val queryUrl = apiUrl.trimEnd('/').removeSuffix("/v4") + "/graphql"
 
     override val capabilities: Set<Capability> = Capability.entries.toSet()
 
@@ -192,6 +198,46 @@ class GitLabTracker(
         send(HttpMethod.Post, "${itemUrl(number)}/notes", buildJsonObject { put("body", body) }, itemNotFound(number))
     }
 
+    override suspend fun family(number: Long): WorkItemFamily {
+        val data = query(FAMILY_QUERY, buildJsonObject { put("fullPath", project); put("iid", "$number") })
+        val node = data["project"]["workItems"]["nodes"].list().firstOrNull() ?: throw TrackerException(itemNotFound(number))
+        val children = node["widgets"].list().firstNotNullOfOrNull { it["children"] }
+        if (children["pageInfo"]["hasNextPage"].text() == "true") throw TrackerException(TrackerError.TooMany("100 children of work item #$number"))
+        return WorkItemFamily(familyItem(node, number), children["nodes"].list().map { familyItem(it, 0) })
+    }
+
+    private fun familyItem(node: JsonElement, number: Long): FamilyItem {
+        val widgets = node["widgets"].list()
+        // shortcut: the comments of the first 100 discussions only, read the next pages when a release note misses one.
+        val notes = widgets.flatMap { it["discussions"]["nodes"].list() }.flatMap { it["notes"]["nodes"].list() }
+        return FamilyItem(
+            node["iid"].text().toLongOrNull() ?: number,
+            node["title"].text(),
+            widgets.firstNotNullOfOrNull { it["description"] }.text(),
+            if (node["state"].text().equals("closed", ignoreCase = true)) WorkItemState.CLOSED else WorkItemState.OPEN,
+            notes.filter { it["system"].text() != "true" }
+                .map { HumanComment(it["author"]["name"].text().ifEmpty { it["author"]["username"].text() }, it["body"].text(), it["createdAt"].text()) },
+        )
+    }
+
+    /**
+     * Asks the query endpoint (R28). It is the connector's one read-only path for the role lock (R14), which trusts
+     * the path alone: only a query goes there, and a [document] that is none is refused before it is sent.
+     */
+    internal suspend fun query(document: String, variables: JsonObject): JsonElement? {
+        require(document.trimStart().startsWith("query")) { "only a query goes to the query endpoint" }
+        val body = buildJsonObject { put("query", document); put("variables", variables) }
+        val answer = decode(JsonObject.serializer(), send(HttpMethod.Post, queryUrl, body, TrackerError.HttpStatus(404), read = true)!!.bodyAsText())
+        answer["errors"].list().firstOrNull()?.let { throw unexpected("the query endpoint answered: ${it["message"].text()}") }
+        return answer["data"]
+    }
+
+    private operator fun JsonElement?.get(key: String): JsonElement? = (this as? JsonObject)?.get(key)
+
+    private fun JsonElement?.list(): List<JsonElement> = (this as? JsonArray).orEmpty()
+
+    private fun JsonElement?.text(): String = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
+
     private fun itemUrl(number: Long) = "$projectUrl/issues/$number"
 
     /** GitLab names a label in a path by its ID or by its encoded name. */
@@ -225,12 +271,13 @@ class GitLabTracker(
 
     /**
      * Every request goes through here (R3, R5, R6, R14, R15): the role write lock first, then a write is recorded in
-     * the [plan] (answer `null`) or sent with the token; any answer outside 2xx is an error.
+     * the [plan] (answer `null`) or sent with the token; any answer outside 2xx is an error. A [read] sent with
+     * another method than GET, the query of R28, is never planned.
      */
-    internal suspend fun send(method: HttpMethod, url: String, body: JsonObject? = null, notFound: TrackerError? = null): HttpResponse? {
+    internal suspend fun send(method: HttpMethod, url: String, body: JsonObject? = null, notFound: TrackerError? = null, read: Boolean = false): HttpResponse? {
         val path = Url(url).encodedPath
         checkWriteLock(method.value, path, DELIVERY_TRACKER_WRITE, READ_ONLY_PATHS)
-        if (method != HttpMethod.Get && plan != null) {
+        if (method != HttpMethod.Get && !read && plan != null) {
             plan += PlannedWrite(method.value, path, body)
             return null
         }
@@ -359,8 +406,37 @@ class GitLabTracker(
          */
         val WORK_ITEM_LINK: Regex = Regex("/-/(?:issues|work_items)/(\\d+)")
 
-        /** None: the connector sends nothing to the query endpoint, so a request there is a write for the lock (R14). */
-        val READ_ONLY_PATHS: List<String> = emptyList()
+        /** The query endpoint, where [query] sends queries only: a request there is a read for the lock (R14, R28). */
+        val READ_ONLY_PATHS: List<String> = listOf("/api/graphql")
+
+        /** A work item, its comments, and its children with theirs (R28); the tracker gives 100 children at most. */
+        internal val FAMILY_QUERY = """
+            query Family(${'$'}fullPath: ID!, ${'$'}iid: String!) {
+              project(fullPath: ${'$'}fullPath) {
+                workItems(iid: ${'$'}iid) {
+                  nodes {
+                    iid title state
+                    widgets {
+                      ... on WorkItemWidgetDescription { description }
+                      ... on WorkItemWidgetNotes { discussions { nodes { notes { nodes { system body createdAt author { name username } } } } } }
+                      ... on WorkItemWidgetHierarchy {
+                        children(first: 100) {
+                          pageInfo { hasNextPage }
+                          nodes {
+                            iid title state
+                            widgets {
+                              ... on WorkItemWidgetDescription { description }
+                              ... on WorkItemWidgetNotes { discussions { nodes { notes { nodes { system body createdAt author { name username } } } } } }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
 
         private val LINK_TYPES = mapOf("relates_to" to LinkType.RELATES_TO, "blocks" to LinkType.BLOCKS, "is_blocked_by" to LinkType.IS_BLOCKED_BY)
         private val json = Json {

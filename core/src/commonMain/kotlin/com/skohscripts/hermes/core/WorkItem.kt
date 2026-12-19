@@ -65,5 +65,20 @@ enum class LinkType { RELATES_TO, BLOCKS, IS_BLOCKED_BY }
 /** A comment of a work item (providers R26); [system] when the tracker wrote it itself, to record a change. */
 data class Comment(val body: String, val system: Boolean = false)
 
+/** A comment a person wrote (providers R28): [author] is a name, else a username, else empty; [createdAt] may be empty. */
+data class HumanComment(val author: String, val body: String, val createdAt: String = "")
+
+/** A work item as a release note reads it (providers R28), with the comments people wrote, oldest first. */
+data class FamilyItem(
+    val number: Long,
+    val title: String,
+    val description: String = "",
+    val state: WorkItemState = WorkItemState.OPEN,
+    val comments: List<HumanComment> = emptyList(),
+)
+
+/** A work item and its child work items (providers R28). */
+data class WorkItemFamily(val parent: FamilyItem, val children: List<FamilyItem> = emptyList())
+
 /** One event of a work item's label or milestone history (providers R8); [name] is empty when the tracker lost it. */
 data class HistoryEvent(val id: Long, val added: Boolean, val createdAt: String, val name: String)
