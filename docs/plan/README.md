@@ -157,7 +157,7 @@ then shadow run with zero difference, then done.
   go/no-go, on the inventory filtered on it (#126), with the team flow: delivery time, bottlenecks and stuck work
   items (#129); the roadmap follows the releases on the page "Milestones" (#131); the weekly report is the page "Report", specified in [`weekly-report.md`](../spec/weekly-report.md) (#135), which ends the slice. The cache records the day a work item entered its release, its state and its blocked state, and the durations of the states left (#133); what the figures still wait for from the history is #127.
 - Themes. The overview of the themes and the report of one theme are the pages "Themes", specified in
-  [`themes.md`](../spec/themes.md) (#137); the writes of the theme labels follow (#138).
+  [`themes.md`](../spec/themes.md) (#137), which also creates, renames and deletes the theme labels (#138). The slice is done.
 - Release notes and exports.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.

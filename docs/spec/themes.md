@@ -2,13 +2,14 @@
 
 _Role: the themes of a project: the tree of the theme labels the work items bear, the figures and the weighted
 progress of each theme, the open work items without theme, and the report of one theme, with the list of its open
-work items in the order to handle them, to copy into an answer. Files covered:
+work items in the order to handle them, to copy into an answer; and the theme labels created, renamed and deleted
+in the tracker. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/themes/Themes.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ThemesPage.kt`. Tests: `ThemesTest.kt`, `ThemesPageTest.kt`,
 `ConformanceReplayTest.kt`._
 
-Status: the overview and the report of a theme implemented on 2026-12-19 (#137); the writes of the theme labels are
-specified with #138. Tickets: #17, #137.
+Status: the overview and the report of a theme implemented on 2026-12-19 (#137), the writes of the theme labels and
+the themes without work item on 2026-12-19 (#138). Tickets: #17, #137, #138.
 
 ## 1. Business need
 
@@ -22,8 +23,9 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 
 ### Users and roles
 
-- **The product owner**, who follows the themes, finds the work items that have none, and copies the report of a
-  theme into a mail or a message. The pages of this part read only.
+- **The product owner**, who follows the themes, finds the work items that have none, copies the report of a
+  theme into a mail or a message, and creates, renames and deletes the theme labels. These writes are locked by
+  role as every write to the delivery tracker (`providers.md` R14); until the roles exist, one user holds them all.
 
 ### Requirements
 
@@ -47,8 +49,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 
 #### The overview
 
-- **R4.** When `GET /themes` is requested, HERMES answers the page "Themes · HERMES", read from the cache, which
-  writes nothing: the navigation, where "Themes" follows "Report", the project line, "Last refresh: <time>." or
+- **R4.** When `GET /themes` is requested, HERMES answers the page "Themes · HERMES", read from the cache: the
+  navigation, where "Themes" follows "Report", the project line, "Last refresh: <time>." or
   "Never refreshed.", and "<n> themes." (SUB-07); then a table with one row per theme, in the order of R1, a row a
   step further to the right for each level of depth (SUB-10): its short name, linked to its report (SUB-26),
   followed by its full label in brackets; its work items, closed, open, must-have and optional counts; its progress
@@ -102,6 +104,40 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   waits for something, "blocked by" with the work items it still waits for, linked, and the requests not lifted,
   linked when the profile gives their address (SUB-18, SUB-20, SUB-21). The closed items are not in the block.
 
+#### The theme labels
+
+- **R10.** When the page of R4 is shown, HERMES reads the labels of the tracker and lists under "Themes without
+  work item (<n>)" the theme labels (R1) that no cached work item bears, by name, each with the forms of R11; they
+  count among the known themes that give a parent its children (R1). "Every theme of the tracker has a work item."
+  when there is none. When the labels cannot be read, the page says "The labels of the tracker could not be read:
+  the themes without work item are not listed.", shows the rest, and the failure is logged (SUB-11).
+- **R11.** When the page of R4 lists a theme, in its table or under R10, it gives it a folded part "Edit <label>"
+  with two forms: one with the name of the theme, to change, and the button "Rename"; one with a box to tick,
+  "Delete <label> and its sub-themes; the work items stay, without them.", and the button "Delete". Under "New
+  theme" the page has a form with the name of the theme, to type after the prefix, its colour, `#6699cc` at first,
+  and the button "Create the theme" (BKL-07).
+- **R12.** When the form "New theme" is sent (`POST /themes`), HERMES reads the name: the prefix of the theme
+  labels is taken off when it was typed, in any case, and each level is trimmed. When a level is empty, it says "A
+  theme needs a name, and each of its levels, separated by "<separator>", needs one too." and sends nothing. Else
+  it creates the label, the prefix and the name, in the colour sent, or `#6699cc` when that is not `#rrggbb`
+  (`providers.md` R27), and says "Created: <label>."; when the tracker refuses, "The tracker refused: <reason>.",
+  which is logged. It comes back to the page (303), which shows the sentence once (SUB-12, BKL-34).
+- **R13.** When a form "Rename" is sent (`POST /themes/rename`), HERMES reads the new name as in R12 and refuses
+  an empty level the same way; when the name is the theme's own, it says "<label> keeps its name." and sends
+  nothing. Else it reads the labels of the tracker and renames the label of the theme and those of its
+  sub-themes, each keeping what follows the name of the theme, one request each (`providers.md` R27); a label the
+  tracker refuses is skipped and logged. When one at least was renamed, it refreshes the cache (`storage.md` R16),
+  so that the work items show the new names at once. It says "Renamed: <n> labels of <label>.", followed by "The
+  tracker refused: <label>: <reason>." or "<k> writes failed, the first: <label>: <reason>." when some failed, or
+  "The tracker has no label <label>." when it has neither the theme nor a sub-theme, and comes back to the page
+  (SUB-13, BKL-35).
+- **R14.** When a form "Delete" is sent (`POST /themes/delete`), HERMES deletes nothing unless its box is ticked,
+  and says "Tick the box to delete <label>."; ticked, it deletes the label of the theme and those of its
+  sub-themes as R13 renames them, refreshes the cache, and says "Deleted: <n> labels of <label>." with the same
+  sentences for what failed. No work item is deleted: each stays, without the labels (SUB-14, BKL-36). The three
+  forms answer 403 to a form of another site (`work-queues.md` R34), and 404 when the profile names no theme
+  labels or a form names no theme.
+
 ### Business rules and data
 
 - **Theme label.** `<prefix><level><separator><level>…`, the prefix and the separator being those of
@@ -130,7 +166,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 
 ### Non-functional requirements
 
-- **Read-only.** Both pages are `GET`, have no form, and change neither the store nor a tracker.
+- **Writes.** The report of a theme reads only. The overview reads the labels of the tracker at each display, one
+  request per 100 labels, and its three forms are the only writes of the domain: labels, never work items.
 - **Accessibility.** The progress is a `progress` element labelled "Progress", followed by its figures in text; a
   near-final state is told in words.
 - **Security.** Titles and labels are escaped; only a web address becomes a link (`work-queues.md` R27).
@@ -148,7 +185,7 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 - R3: the states in workflow order, only those that have items, the near-final one marked
   (`ThemesTest.kt::countsTheOpenItemsByState`).
 - R4: the title, the navigation, the header, the count, each column of each row, the step of a sub-theme, the link
-  of a report, no form that writes, a cache without theme, one theme, a profile without theme labels on both pages
+  of a report, a cache without theme, one theme, a profile without theme labels on both pages
   (`ThemesPageTest.kt::showsTheOverviewOfTheThemes`).
 - R5: the open items without theme and none (`ThemesTest.kt::findsTheItemsWithoutTheme`); the list with its two
   links, a label of another family, and the sentence without any (`ThemesPageTest.kt::listsTheItemsWithoutTheme`).
@@ -161,14 +198,21 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   (`ThemesPageTest.kt::showsTheReportOfATheme`).
 - R9: the button, the block, its title, its bullets, each part of a line, a request and a work item waited for
   (`ThemesPageTest.kt::showsTheListToCopy`).
+- R10: no theme without work item, two of them sorted with their forms, a label of another family left out, a
+  parent that gains a child, and a tracker that fails (`ThemesPageTest.kt::listsTheThemesWithoutWorkItem`).
+- R11: the three forms and their fields, one folded part per theme (`ThemesPageTest.kt::showsTheFormsOfTheThemes`).
+- R12: the label and the colour sent, the prefix typed, a colour that is none, each kind of empty level, a refusal
+  of the tracker, a form of another site (`ThemesPageTest.kt::createsATheme`).
+- R13: the two requests, the cache after them, an unchanged name, an empty level, an unknown theme, a name taken,
+  a form of another site, a form without theme (`ThemesPageTest.kt::renamesAThemeAndItsSubThemes`).
+- R14: the box not ticked, the two requests, the work items kept and the cache after them, a theme already
+  deleted, a form of another site, a profile without theme labels
+  (`ThemesPageTest.kt::deletesAThemeAndItsSubThemes`).
 - R1 to R3, R5 to R7: the fixtures `themesOverview`, `orphanItems` and `themeReport`, replayed (the replay of
   `conformance.md`).
 
 ### Out of scope / deferred
 
-- **The writes of the theme labels**: creating a theme (SUB-12), renaming it (SUB-13) and deleting it (SUB-14),
-  which are BKL-07, BKL-34, BKL-35 and BKL-36 of the backlog, and **the themes no work item bears**, read from the
-  tracker (SUB-11): the next part of the slice, #138, which first gives the connector its label writes.
 - **Hiding and showing the descendants of a theme** (the rest of SUB-10): the tree is shown whole; a project has a
   few dozen themes.
 - **The banner of the labels to migrate** (SUB-06): deferred with the label migration
@@ -192,6 +236,9 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 - `PlanItem` gains `release` and `releaseDue`, filled by `planItems` from the milestone of the work item.
 - `ThemesPage.kt` (app): `themesPages` serves the two routes from the cache; the copy button reuses `to-do.js`
   through the same identifiers. `ToDoView.kt`: `pagesNav` gains "Themes". `Main.kt` installs the pages.
+- The three `POST` routes of `themesPages` call the label writes of the connector (`providers.md` R27):
+  `themeName` reads a name from a form; `writeFamily` lists the labels of the tracker, applies one write to the
+  theme and to each sub-theme, refreshes the cache with `refreshCache` of `Store.kt`, and sets the notice.
 
 ### Data model and migrations
 
@@ -203,6 +250,9 @@ None.
 |-----------|-------|--------|
 | `GET /themes` | none | the overview (R4, R5) |
 | `GET /themes/<name>` | the name of a theme without its prefix, encoded | the report (R8, R9) |
+| `POST /themes` | `name`, `color` | 303 to `/themes` (R12) |
+| `POST /themes/rename` | `theme`, the name without prefix; `name`, the new one | 303 to `/themes` (R13) |
+| `POST /themes/delete` | `theme`; `confirm`, "yes" | 303 to `/themes` (R14) |
 | `themesOverview` | `items: List<PlanItem>`, `rules: ThemeRules`, `known: Collection<String> = emptyList()` | `List<ThemeRow>`: `name`, `shortName`, `depth`, `parent`, `hasChildren`, `figures`, `withoutState`, `openItems`, `closedItems` |
 | `itemsWithoutTheme` | `items` | the open `PlanItem`s without theme |
 | `themeReport` | `items`, `theme`, `rules` | `ThemeReport`: `name`, `figures`, `withoutState`, `blockedCount`, `openItems`, `closedItems`, `openBlockers` |
@@ -217,6 +267,7 @@ None.
 | R4, R5 | `ThemesPage.kt`, `Themes.kt` (`itemsWithoutTheme`) | `ThemesPageTest.kt`, `ThemesTest.kt`, `ConformanceReplayTest.kt` |
 | R6, R7 | `Themes.kt` (`themeReport`), `WorkQueues.kt` (`Ordering`) | `ThemesTest.kt`, `ConformanceReplayTest.kt` |
 | R8, R9 | `ThemesPage.kt` | `ThemesPageTest.kt` |
+| R10 to R14 | `ThemesPage.kt` (`themeName`, `writeFamily`), `DeliveryTracker.kt` | `ThemesPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -234,6 +285,20 @@ None.
 - **The order of a theme is not the order of the queues** (2026-12-19, #137): the queues rank by due date and by
   step (`work-queues.md` R5, R7); the report of a theme ranks by release, which is what its readers plan by. The
   two share the graph of the blockers, not the urgency. The fixture `themeReport` pins it.
+- **A refresh after a write, not a rewrite of the cache** (2026-12-19, #138): the reference rewrites the labels of
+  its cached items by hand after a rename or a deletion. The tracker has already done it on its side; reading it
+  again is the one way the cache cannot drift, and it is what the milestone writes do (`backlog.md` R16).
+- **What failed is said** (2026-12-19, #138): the reference logs a label it could not rename or delete and
+  returns to the page without a word. The notice counts what was written and gives the first refusal.
+- **The name is typed without the prefix** (2026-12-19, #138): the reference's form refuses a name that does not
+  start with it. The page says the prefix before the field and takes it off when it is typed anyway.
+- **The box to tick replaces the confirmation prompt** (2026-12-19, #138): the pages have no script but the copy;
+  a required box, with the sentence that says what is deleted and what stays, asks the same question.
+- **The themes without work item are read at each display** (2026-12-19, #138), as the reference does: they exist
+  in the tracker only, and a page that could not list a theme just created would hide it. A tracker out of reach
+  costs the page that list, not the rest.
+- **Pitfall: a group label cannot be renamed or deleted from a project**: the tracker refuses, and R13 and R14 say
+  so; nothing is retried at the group.
 - **No refresh button on these pages** (2026-12-19, #137): they say when the cache was refreshed; the pages that
   steer the work refresh it.
 - **Pitfall: `PlanItem.themes` has no prefix**, and `planItems` has already left out the labels of another family
