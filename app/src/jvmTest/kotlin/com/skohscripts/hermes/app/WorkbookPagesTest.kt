@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Request
+import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.links.RequestLink
@@ -48,11 +50,12 @@ class WorkbookPagesTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun pages(profile: Profile = example, check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(profile: Profile = example, requests: RequestTracker? = null, check: suspend (HttpClient) -> Unit) = testApplication {
         application {
             val notice = Notice()
-            linksPage(profile, store, notice, LinkSync(profile, store), now = { now })
-            workbookPages(profile, store, notice, links, now = { now })
+            val sync = LinkSync(profile, store, requests)
+            linksPage(profile, store, notice, sync, now = { now })
+            workbookPages(profile, store, notice, sync, now = { now })
         }
         check(createClient { followRedirects = false })
     }
@@ -168,6 +171,30 @@ class WorkbookPagesTest {
         assertEquals(HttpStatusCode.SeeOther to "/links", unreadable.status to unreadable.headers[HttpHeaders.Location])
         assertTrue("<p role=\"status\">The file is not a workbook HERMES can read.</p>" in client.get("/links").bodyAsText())
         pages(example.copy(requestTracker = null)) { without -> assertEquals(HttpStatusCode.NotFound, without.upload(file).status) }
+    }
+
+    /** collaborative-priorities R15: an import that changed requests and created none is followed by a sync, whose sentence the report says; else the report says why none ran. */
+    @Test
+    fun synchronisesAfterAnImport() {
+        fun sheet(vararg requests: Double) = writeWorkbook(
+            "prioritisation",
+            listOf(listOf(SheetCell("requestId"), SheetCell("priority:bo"))) + requests.map { listOf(SheetCell(number = it), SheetCell(number = 1.0)) },
+        )
+        val tracker = StubRequests(mutableMapOf(101L to Request(101, "Export", "New", "Batch A")), emptyMap())
+        pages(requests = tracker) { client ->
+            links.change { listOf(RequestLink(101)) }
+            client.upload(sheet(101.0))
+            assertParts(client.get("/links/import").bodyAsText(), "<p>1 request that had a link was read; no link created, 1 value replaced, no row skipped.</p>", "<p>Synchronised: 1 request read, 0 failed, 0 sub-requests discovered.</p>")
+            assertEquals("Export", links.all().single().subject)
+            client.upload(sheet(101.0, 102.0))
+            assertParts(client.get("/links/import").bodyAsText(), "<p>No sync ran: synchronise the links the import created, once their work items are given.</p>")
+            client.upload(sheet(103.0))
+            assertParts(client.get("/links/import").bodyAsText(), "<p>No sync ran: the import changed no request that had a link.</p>")
+        }
+        pages { client ->
+            client.upload(sheet(101.0))
+            assertParts(client.get("/links/import").bodyAsText(), "<p>No sync ran: the key of the request tracker is not known.</p>")
+        }
     }
 
     /** collaborative-priorities R14: the links page offers the export of its view and the import, and says when the last import was and when to import again. */

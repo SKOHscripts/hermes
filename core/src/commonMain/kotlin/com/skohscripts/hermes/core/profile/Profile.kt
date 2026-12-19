@@ -45,6 +45,32 @@ data class PrioritySettings(
     val owner: String? = null,
     /** The age, in days, from which the links page asks for a new import of the workbooks; 5 without it (collaborative-priorities R14). */
     val reimportAfterDays: Int? = null,
+    /** The label of the work items whose stakeholders disagree, and the spread from which they do; 2 without it (links R23). */
+    val arbitrateLabel: String? = null,
+    val divergenceThreshold: Int? = null,
+    /** The steering block of the work items: written when present, in these words (links R21, R22). */
+    val steeringBlock: SteeringBlockSettings? = null,
+)
+
+/** The words of the steering block (links R21): a profile gives those its tracker already holds. */
+@Serializable
+data class SteeringBlockSettings(
+    val title: String = "Steering (synchronised - do not edit by hand)",
+    val severalRequests: String = "This work item covers **{count} requests**: {ids}.",
+    val requestHeading: String = "Request #{id}",
+    val field: String = "Field",
+    val value: String = "Value",
+    val request: String = "Request",
+    val subject: String = "Subject",
+    val status: String = "Status",
+    val version: String = "Target version",
+    val batch: String = "Batch",
+    val finalPriority: String = "Final priority",
+    val modified: String = "Modified in the request tracker",
+    val stakeholder: String = "Stakeholder",
+    val priority: String = "Priority",
+    val comment: String = "Comment",
+    val syncLine: String = "Last synchronised:",
 )
 
 /** What the weekly report reads of a profile: the label of the work items to raise at another meeting (weekly-report R9). */
@@ -301,6 +327,25 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ),
     ProfileRule("priorities.owner", ValueType.STRING, required = false, pattern = "^[A-Za-z0-9_]+$", minLength = 1),
     ProfileRule("priorities.reimportAfterDays", ValueType.INTEGER, required = false, minimum = 1),
+    text("priorities.arbitrateLabel", required = false),
+    ProfileRule("priorities.divergenceThreshold", ValueType.INTEGER, required = false, minimum = 1),
+    ProfileRule("priorities.steeringBlock", ValueType.OBJECT, required = false),
+    text("priorities.steeringBlock.title", required = false),
+    text("priorities.steeringBlock.severalRequests", required = false),
+    text("priorities.steeringBlock.requestHeading", required = false, pattern = holding("id")),
+    text("priorities.steeringBlock.field", required = false),
+    text("priorities.steeringBlock.value", required = false),
+    text("priorities.steeringBlock.request", required = false),
+    text("priorities.steeringBlock.subject", required = false),
+    text("priorities.steeringBlock.status", required = false),
+    text("priorities.steeringBlock.version", required = false),
+    text("priorities.steeringBlock.batch", required = false),
+    text("priorities.steeringBlock.finalPriority", required = false),
+    text("priorities.steeringBlock.modified", required = false),
+    text("priorities.steeringBlock.stakeholder", required = false),
+    text("priorities.steeringBlock.priority", required = false),
+    text("priorities.steeringBlock.comment", required = false),
+    text("priorities.steeringBlock.syncLine", required = false),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */
@@ -322,6 +367,7 @@ fun parseProfile(text: String): Profile {
     val shared = profile.categorisation?.criteria().orEmpty().groupBy { it.prefix }.filterValues { it.size > 1 }.keys
     if (shared.isNotEmpty()) throw ProfileException(shared.map { "categorisation.criteria: two criteria share the prefix $it" })
     profile.priorities?.let { problems += stakeholderProblems(it) }
+    if (profile.priorities?.steeringBlock != null && profile.dependencies == null) problems += "priorities.steeringBlock: needs dependencies.steeringMarkers"
     if (problems.isNotEmpty()) throw ProfileException(problems)
     val country = profile.forecast?.holidayCountry
     if (country != null && !PublicHolidays.isSupported(country)) throw ProfileException(listOf("forecast.holidayCountry: no holiday calendar for $country"))

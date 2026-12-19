@@ -1,5 +1,10 @@
 package com.skohscripts.hermes.providers
 
+import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.links.steeringBlock
+import com.skohscripts.hermes.core.priorities.Review
+import com.skohscripts.hermes.core.priorities.Stakeholder
+import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import com.skohscripts.hermes.conformance.FakeRedmine
 import com.skohscripts.hermes.conformance.InMemoryRequestTracker
 import com.skohscripts.hermes.conformance.InMemoryTracker
@@ -88,6 +93,50 @@ class LinkSyncTest {
         assertEquals(0, fake.writeAttempts)
     }
 
+    /** links R22, R23: the steering block is appended, replaced in place, and left when only its times differ; the label to arbitrate follows the opinions; a link never read writes nothing. */
+    @Test
+    fun writesTheSteeringBlock() = runTest {
+        val markers = Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->")
+        val amy = Stakeholder("amy", "Amy Lind", 2.0, owner = true)
+        val bo = Stakeholder("bo", "Bo Chen")
+        val rules = LinkWrites(relatedLinks = false, stakeholders = listOf(amy, bo), steeringBlock = SteeringBlockSettings(), steeringMarkers = markers, arbitrateLabel = "to arbitrate")
+        val old = "${markers.start}\nold block\n${markers.end}"
+        val delivery = LabelTracker(
+            listOf(
+                WorkItem(5, "Item 5", WorkItemState.OPEN, "", "Goal"),
+                WorkItem(6, "Item 6", WorkItemState.OPEN, "", "Goal\n\n$old\n\nTeam notes", labels = listOf("to arbitrate")),
+                WorkItem(7, "Item 7", WorkItemState.OPEN, "", "Never read"),
+            ),
+        )
+        var links = listOf(
+            RequestLink(101, listOf(5), subject = "Export", syncedAt = "T1", reviews = mapOf("amy" to Review(0), "bo" to Review(2))),
+            RequestLink(102, listOf(6), subject = "Import", syncedAt = "T1", reviews = mapOf("amy" to Review(1), "bo" to Review(2))),
+            RequestLink(103, listOf(7)),
+        )
+        fun block(link: RequestLink, at: String) = steeringBlock(listOf(link), rules.stakeholders, SteeringBlockSettings(), markers, null, at)
+
+        val first = writeWorkItems(links, delivery, rules, failures::add, now = "2026-03-18T09:00:00Z")
+        assertEquals(
+            listOf(
+                WorkItem(5, "Item 5", WorkItemState.OPEN, "", "Goal\n\n${block(links[0], "2026-03-18T09:00:00Z")}\n", labels = listOf("to arbitrate")),
+                WorkItem(6, "Item 6", WorkItemState.OPEN, "", "Goal\n\n${block(links[1], "2026-03-18T09:00:00Z")}\n\nTeam notes"),
+            ),
+            first.written,
+        )
+        // Later, nothing changed but the times: read, not written.
+        links = links.map { it.copy(updatedAt = "2026-03-19T08:00:00Z") }
+        assertEquals(emptyList(), writeWorkItems(links, delivery, rules, failures::add, now = "2026-03-19T09:00:00Z").written)
+        // An arbitration settles the request: the block says it and the label goes.
+        links = links.map { if (it.request == 101L) it.copy(arbitration = 1) else it }
+        val settled = writeWorkItems(links, delivery, rules, failures::add, now = "2026-03-20T09:00:00Z").written.single()
+        assertEquals(5L to emptyList(), settled.number to settled.labels)
+        assertTrue("| **Final priority** | **1** |" in settled.description && "_Last synchronised: 2026-03-20 09:00_" in settled.description, settled.description)
+        assertEquals(listOf(5L, 6L), delivery.updated.distinct())
+        assertEquals(emptyList(), failures)
+        // Without the block in the profile, the labels alone.
+        assertEquals(emptyList(), writeWorkItems(links, delivery, rules.copy(steeringBlock = null), failures::add).written)
+    }
+
     /** links R12, R13, R14: each work item is read and changed once, only when its labels change; a failure is kept per work item; the work items of a link are marked related once, a refusal with 422 counting as there. */
     @Test
     fun writesTheWorkItems() = runTest {
@@ -160,7 +209,7 @@ private class LabelTracker(items: List<WorkItem>, private val inner: InMemoryTra
     override suspend fun update(number: Long, change: WorkItemChange): WorkItem {
         updated += number
         val item = items.getValue(number)
-        return item.copy(labels = item.labels - change.removeLabels.toSet() + change.addLabels).also { items[number] = it }
+        return item.copy(labels = item.labels - change.removeLabels.toSet() + change.addLabels, description = change.description ?: item.description).also { items[number] = it }
     }
 
     override suspend fun links(number: Long): List<Link> = links[number].orEmpty().map { Link(1, it, null, LinkType.BLOCKS) }

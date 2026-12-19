@@ -576,6 +576,85 @@
         "reimportAfterDays": {
           "type": "integer",
           "minimum": 1
+        },
+        "arbitrateLabel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "divergenceThreshold": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "steeringBlock": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "severalRequests": {
+              "type": "string",
+              "minLength": 1
+            },
+            "requestHeading": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[\\s\\S]*\\{id\\}[\\s\\S]*$"
+            },
+            "field": {
+              "type": "string",
+              "minLength": 1
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1
+            },
+            "request": {
+              "type": "string",
+              "minLength": 1
+            },
+            "subject": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "batch": {
+              "type": "string",
+              "minLength": 1
+            },
+            "finalPriority": {
+              "type": "string",
+              "minLength": 1
+            },
+            "modified": {
+              "type": "string",
+              "minLength": 1
+            },
+            "stakeholder": {
+              "type": "string",
+              "minLength": 1
+            },
+            "priority": {
+              "type": "string",
+              "minLength": 1
+            },
+            "comment": {
+              "type": "string",
+              "minLength": 1
+            },
+            "syncLine": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         }
       }
     }

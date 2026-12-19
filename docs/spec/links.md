@@ -2,11 +2,12 @@
 
 _Role: the links between a request of a stakeholder and the work items that answer it: the link itself, kept in the
 local store, the page that records, changes and deletes links, and the sync that reads the linked requests from the
-request tracker and writes the solvable state, the version labels and the related marks on the work items, and the
-dashboard that counts, filters and groups the links. The steering block is a later part. Files covered:
+request tracker and writes the solvable state, the version labels, the related marks, the steering block and the
+"to arbitrate" label on the work items, and the dashboard that counts, filters and groups the links. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Sync.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Writes.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/SteeringBlock.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Dashboard.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`. Tests: `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt`._
 
@@ -177,6 +178,34 @@ the machine does everything.
   tracker is there, and comes back to the list (LNK-17). Each row has the button "Synchronise" for it when the key
   is known. An unknown request, or no key, gets 404; a form sent from another origin 403.
 
+#### The steering block and the "to arbitrate" label
+
+- **R21.** The steering block of a work item says, for each request that targets it, in the order of their
+  numbers, what the people who do the work need of it. Between the steering markers of the profile
+  (`dependencies.steeringMarkers`), it holds "### <title>"; for several requests, the quoted sentence of
+  `severalRequests`, where `{count}` is their number and `{ids}` their numbers as "#<n>" separated by commas, and
+  before each request "#### " and `requestHeading`, where `{id}` is its number; then, for each request, a table of
+  two columns, `field` and `value`: the request, "#<n>", linked to its address when the profile gives one
+  (`dependencies.requestAddress`), its subject, its status, its target version, its batch, its final priority in
+  bold (`collaborative-priorities.md` R4), and when the request was modified in its tracker; and a table of three
+  columns, `stakeholder`, `priority` and `comment`, with a row per stakeholder of the profile. The block ends
+  with the line "_<syncLine> <time>_", the local time of the sync. A value that is missing is "-"; a priority is a whole
+  number, or has one decimal; a time is its sixteen first characters, the "T" as a space; in a cell, a line break
+  is a space and "|" is written "\|". Every text between quotes above is a key of `priorities.steeringBlock`,
+  so that a profile writes the block in the words its tracker already holds (LNK-05).
+- **R22.** When the profile has `priorities.steeringBlock` and the sync writes the work items (R14), it writes the
+  block of each work item whose links were all read: in place of the block the description holds, else after the
+  description, a blank line between them (`guards.md` R7). It writes nothing when the block of the description
+  says the same thing, the line of the sync and the row of the modification aside (`guards.md` R6): a sync that
+  changes no priority and no request data notifies nobody. The description goes with the labels in the one change
+  of R14, through the description guard, which keeps a copy of the description before (`providers.md` R12, R13)
+  (LNK-05).
+- **R23.** When the profile names a label to arbitrate (`priorities.arbitrateLabel`), the sync adds it to a work
+  item while the opinions on one of its requests diverge, and removes it as soon as none does. The opinions on a
+  request diverge when it has no arbitration, at least two stakeholders of the profile rated it, and the highest
+  rating minus the lowest reaches `priorities.divergenceThreshold`, 2 when the profile does not say (LNK-08,
+  LNK-20).
+
 ### Business rules and data
 
 - **Link.** A request number and an ordered list of work item numbers without duplicates. One link per request and
@@ -264,6 +293,15 @@ the machine does everything.
   and the replay); the tables of the page in both views (`LinksPageTest.kt::showsTheDashboard`).
 - R20: one request read and the others left, its work items written with every link that targets them, an unknown
   request, no key, 403 (`LinksPageTest.kt::synchronisesOneRow`).
+- R21: the block of one request and of two, with its texts from the profile, a missing value, the two shapes of a
+  priority, a cell with a line break and a "|" (`LinksTest.kt::buildsTheSteeringBlock`); the keys of the profile
+  (`ProfileTest.kt::readsTheSteeringSettings`).
+- R22: a block appended, replaced in place, left when only its times differ, with the labels in one change, and not
+  written while a link was never read (`LinkSyncTest.kt::writesTheSteeringBlock`); through the page and the
+  connector's guard, the blocks of two work items, one with two requests, and a second sync that writes nothing
+  (`LinksPageTest.kt::writesAtSync`).
+- R23: the fixture `links/opinionsDiverge.json`, replayed; the label added, left and removed
+  (`LinkSyncTest.kt::writesTheSteeringBlock`); its keys (`ProfileTest.kt::readsTheSteeringSettings`).
 - R15: a linked request registered, lifted once resolved, a resolved one not added
   (`SyncPageTest.kt::registersLinkedRequestsAsBlockers`).
 
@@ -272,9 +310,6 @@ the machine does everything.
 Each feature of the inventory that this part does not cover goes to the part named here; each part has its issue
 when it starts.
 
-- **The steering block** (LNK-05): the priorities of the stakeholders are most of its content
-  (`collaborative-priorities.md`); it is the part after their workbook.
-- **The "to arbitrate" label** (LNK-20, and its half of LNK-08): with the steering block.
 - **The sync report** (LNK-09): the notice says the counts and each failure stays on its row (R10, R14); the view
   by work item and the reminder are a decision to take, #117.
 - **Deleting or synchronising a row in place, without reloading the page** (the scripts of LNK-16 and LNK-17): the
@@ -361,6 +396,8 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
 | R16, R17 | `Dashboard.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinksPageTest.kt`, `ConformanceReplayTest.kt` |
 | R18, R19 | `Dashboard.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinksPageTest.kt`, `ConformanceReplayTest.kt` |
 | R20 | `Sync.kt`, `Writes.kt`, `LinksPage.kt` | `LinksPageTest.kt` |
+| R21 | `SteeringBlock.kt` | `LinksTest.kt` |
+| R22, R23 | `Writes.kt`, `SteeringBlock.kt`, `LinksPage.kt` | `LinkSyncTest.kt`, `LinksPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -377,7 +414,7 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
 - **The followed fields do not move the date of the last sync** (2026-12-19, #105), as in the reference: they are
   not part of the steering block that the next part writes, so they must not make it change.
 - **A sync merges, it does not replace** (2026-12-19, #105): it runs outside the mutex of the list, as it waits for
-  the tracker; what a form changed meanwhile wins for the work items and the deletions.
+  the tracker; what a form changed meanwhile wins for the work items, the ratings, the arbitration and the deletions.
 - **The solvable state is the one of the work queues** (2026-12-19, #108): the profile names it once,
   `workQueues.solvableState`; the reference also had one setting for the queue and for the sync.
 - **No label without every request known** (2026-12-19, #108): the reference removes the version labels of a work

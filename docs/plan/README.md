@@ -164,7 +164,8 @@ then shadow run with zero difference, then done.
 - Collaborative priorities. The stakeholders of the profile, their ratings of a request, the arbitration and the
   final priority that orders the links dashboard are specified in
   [`collaborative-priorities.md`](../spec/collaborative-priorities.md) (#145), with the workbook that carries the
-  ratings of the others (#147); the steering block and the "to arbitrate" label follow.
+  ratings of the others (#147), and the steering block and the "to arbitrate" label that the sync writes on the
+  work items (#149). The slice is done but for the stakeholder form, which comes with the settings.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:

@@ -305,10 +305,12 @@ class LinksPageTest {
             tracker.requests[205] = Request(205, "Back", "New", "Batch C")
             tracker.onRead = {
                 tracker.onRead = {}
-                links.change { all -> all.filterNot { it.request == 205L }.map { if (it.request == 101L) it.copy(workItems = listOf(13)) else it } }
+                links.change { all -> all.filterNot { it.request == 205L }.map { if (it.request == 101L) it.copy(workItems = listOf(13), reviews = mapOf("amy" to Review(4)), arbitration = 1) else it } }
             }
             client.form("/links/sync")
             val after = rows(client.get("/links").bodyAsText())
+            // The rating and the arbitration that the form gave during the sync are kept too.
+            assertEquals(mapOf("amy" to Review(4)) to 1, links.all().first { it.request == 101L }.let { it.reviews to it.arbitration })
             // Its work is now #13, closed, while the request is not resolved (links R16).
             assertEquals(
                 listOf("#101 Export", "In progress · Reopened: the work is closed, the request is not resolved.", "Batch A", "2.1", "Customer: Team B (was Team A)"),
@@ -319,11 +321,11 @@ class LinksPageTest {
         }
     }
 
-    /** links R14: the sync gives the solvable state and the version labels, marks the work items of a request related, keeps what the tracker answers in the cache, and keeps the error of a work item on its links. */
+    /** links R14, R22: the sync gives the solvable state, the version labels and the steering block, marks the work items of a request related, keeps what the tracker answers in the cache, and keeps the error of a work item on its links. */
     @Test
     fun writesAtSync() {
         val fake = FakeGitLab(TEST_TOKEN).apply { addProject(PROJECT, store.workItems(API, PROJECT)) }
-        val delivery = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0)
+        val delivery = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0, descriptionWrites = descriptionWrites(example, store))
         val profile = example.copy(workQueues = example.workQueues!!.copy(solvableState = "state::solvable"))
         val tracker = StubRequests(
             mutableMapOf(101L to Request(101, "Export", "Resolved", "Batch A", "2.1"), 102L to Request(102, "Import", "New", "Batch A", "2.2")),
@@ -341,6 +343,10 @@ class LinksPageTest {
             )
             assertEquals(listOf("state::solvable", "version:2.1"), fake.workItem(PROJECT, 12).labels)
             assertEquals(listOf("version:2.1", "version:2.2"), fake.workItem(PROJECT, 13).labels)
+            // The steering block goes with the labels, in the one change of each work item (links R22).
+            val blocks = listOf(12L, 13L).map { fake.workItem(PROJECT, it).description }
+            assertTrue("### Steering (synchronised - do not edit by hand)" in blocks[0] && "| Request | [#101](https://requests.example.org/issues/101) |" in blocks[0], blocks[0])
+            assertTrue("> This work item covers **2 requests**: #101, #102." in blocks[1] && "#### Request #102" in blocks[1], blocks[1])
             assertEquals(listOf(12L, 13L).map { fake.workItem(PROJECT, it).labels }, store.workItems(API, PROJECT).sortedBy { it.number }.map { it.labels })
             assertEquals(listOf(13L to LinkType.RELATES_TO), fake.links(PROJECT, 12).map { it.number to it.type })
             val missing = "work item #99: work item #99 was not found (HTTP 404)"
@@ -485,7 +491,7 @@ class LinksPageTest {
     @Test
     fun synchronisesOneRow() {
         val fake = FakeGitLab(TEST_TOKEN).apply { addProject(PROJECT, store.workItems(API, PROJECT)) }
-        val delivery = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0)
+        val delivery = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0, descriptionWrites = descriptionWrites(example, store))
         val profile = example.copy(workQueues = example.workQueues!!.copy(solvableState = "state::solvable"))
         val tracker = StubRequests(
             mutableMapOf(

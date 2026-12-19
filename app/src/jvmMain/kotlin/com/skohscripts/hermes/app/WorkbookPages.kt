@@ -65,14 +65,15 @@ private const val IMPORTED_AT = "linksImportedAt"
 private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 /**
- * The workbook of the priorities (collaborative-priorities R9, R13): the export of the links, the import of a
- * file, and the report of the last import, which waits in memory for its one display.
+ * The workbook of the priorities (collaborative-priorities R9, R13, R15): the export of the links, the import of a
+ * file, followed by a sync of [sync], and the report of the last import, which waits in memory for its one display.
  */
-internal fun Application.workbookPages(profile: Profile, store: LocalStore, notice: Notice, links: LinkStore, now: () -> Instant = Instant::now) {
+internal fun Application.workbookPages(profile: Profile, store: LocalStore, notice: Notice, sync: LinkSync, now: () -> Instant = Instant::now) {
+    val links = sync.links
     val delivery = profile.deliveryTracker
     val requests = profile.requestTracker ?: return
     val stakeholders = profile.stakeholders
-    val report = AtomicReference<ImportReport?>()
+    val report = AtomicReference<Pair<ImportReport, String?>?>()
     val texts = WorkbookTexts(
         label = { message("workbook.label.$it") },
         priority = { message("workbook.label.priority", it) },
@@ -114,11 +115,18 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
                 merged.takeUnless { result.refused }
             }
             if (!done.refused) withContext(Dispatchers.IO) { store.saveSetting(delivery.apiUrl, delivery.project, IMPORTED_AT, now().toString()) }
-            report.set(done)
+            // The steering blocks say the priorities: a sync rewrites those the import changed (collaborative-priorities R15).
+            val synced = when {
+                done.refused -> null
+                done.updated == 0 -> message("workbook.report.noSync.nothing")
+                done.created.isNotEmpty() -> message("workbook.report.noSync.created")
+                else -> sync.requests?.let { sync.run(it) } ?: message("workbook.report.noSync.noKey")
+            }
+            report.set(done to synced)
             call.seeOther("/links/import")
         }
         get("/links/import") {
-            val done = report.getAndSet(null) ?: return@get call.seeOther("/links")
+            val (done, synced) = report.getAndSet(null) ?: return@get call.seeOther("/links")
             call.respondHtml {
                 lang = message("language")
                 head {
@@ -130,6 +138,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
                     pagesNav("/links")
                     h1 { +message("workbook.report.heading") }
                     p { +message("workbook.report.counts", done.updated, done.created.size, done.divergences.size, done.errors.size) }
+                    synced?.let { p { +it } }
                     if (done.created.isNotEmpty()) {
                         h2 { +message("workbook.report.created") }
                         p { +message("workbook.report.created.hint", done.created.joinToString(", ") { "#$it" }) }
