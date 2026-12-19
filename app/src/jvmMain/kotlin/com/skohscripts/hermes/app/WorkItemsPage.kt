@@ -58,6 +58,7 @@ fun Application.workItemsPage(profile: Profile, tracker: DeliveryTracker, err: (
                     title("Work items · HERMES")
                 }
                 body {
+                    pagesNav("/work-items")
                     h1 { +"Work items" }
                     p { +projectLine }
                     when {

@@ -453,6 +453,8 @@ class WorkQueuesTest {
         assertEquals(listOf(Queue.NEXT_TO_START, Queue.TO_SPECIFY), plan.queues.map { it.queue })
         assertEquals(listOf<Long>(5, 2), plan.order(Queue.NEXT_TO_START))
         assertEquals(listOf(true, true), plan.queues.first().lines.map { it.deferred })
+        assertEquals(listOf(listOf<Long>(1), listOf<Long>(5)), plan.queues.first().lines.map { it.blockedBy })
+        assertEquals(emptyList(), plan.line(1).blockedBy)
         assertEquals(listOf<Long>(1, 4), plan.order(Queue.TO_SPECIFY))
         assertEquals(false, plan.line(1).deferred)
         assertEquals(2, plan.deferredCount)

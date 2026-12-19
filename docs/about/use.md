@@ -24,3 +24,9 @@ The first slice that writes is the dependency engine: WALL-E, run by a scheduled
 profile file, keeps the blocked-by sections, native links, priorities, releases and blocked label of a project in order,
 and can try it first in dry run. Its options, variables and the job to copy are in the
 [CI robot specification](../spec/ci-robot.md).
+
+The application has a "To do" page: the open work of a project sorted into queues, one per step, from what is nearly
+done to what must still be specified, then what waits for a request and the inconsistencies to fix. You choose how
+many lines each queue shows and which initiatives come first, and two buttons copy the list for a message to the team.
+Try it on invented data with `hermes --demo`; the rules are in the
+[work queues specification](../spec/work-queues.md).
