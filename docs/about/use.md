@@ -102,6 +102,12 @@ it changed, so nobody is notified for nothing, and it never touches the rest of 
 nobody arbitrated, and takes it off once they agree. An import of a workbook is followed by a sync, so the blocks
 say the new ratings at once.
 
+For the people who do not open HERMES, "Exports", on the links page, gives the view you are looking at, with its
+filters, in three forms: a CSV file for a spreadsheet, a PDF report with a cover and one section per batch, and
+a table to copy into an e-mail. The table opens as a page that holds nothing else: select it all, copy, and paste
+it in your message, where it keeps its layout. Each export says which filters it shows. The rules are in the
+[exports specification](../spec/exports-and-sharing.md).
+
 "Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run
 on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it
 once it is resolved. "Preview the dependency run" shows first, without writing anything, each change the run would

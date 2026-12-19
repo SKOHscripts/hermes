@@ -160,7 +160,9 @@ then shadow run with zero difference, then done.
   [`themes.md`](../spec/themes.md) (#137), which also creates, renames and deletes the theme labels (#138). The slice is done.
 - Release notes and exports. The drafts of release notes are the pages "Release notes", specified in
   [`release-notes.md`](../spec/release-notes.md) (#141), with their export as a PDF (#142). The exports of the
-  links come with the collaborative priorities, whose columns they print.
+  links, a CSV file, a table to copy into an e-mail and a PDF report, are specified in
+  [`exports-and-sharing.md`](../spec/exports-and-sharing.md) (#151); the read-only share link comes with the
+  roles.
 - Collaborative priorities. The stakeholders of the profile, their ratings of a request, the arbitration and the
   final priority that orders the links dashboard are specified in
   [`collaborative-priorities.md`](../spec/collaborative-priorities.md) (#145), with the workbook that carries the
