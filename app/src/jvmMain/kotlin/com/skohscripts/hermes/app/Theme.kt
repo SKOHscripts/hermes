@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import kotlinx.html.span
+import kotlinx.html.FlowOrPhrasingContent
 import io.ktor.server.application.Application
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.routing.routing
@@ -33,3 +35,6 @@ internal fun HTML.pageHead(title: String) {
         script(src = "$ASSETS/app.js") { defer = true }
     }
 }
+
+/** [text] in a chip of the suite theme (application-theme R8): [tone] is "done", "error" or "watch", and nothing for a plain chip. */
+internal fun FlowOrPhrasingContent.chip(text: String, tone: String? = null) = span(if (tone == null) "chip" else "chip chip-$tone") { +text }

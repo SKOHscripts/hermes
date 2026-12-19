@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.forecast.Risk
+import kotlinx.html.FlowOrPhrasingContent
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.BacklogFilter
@@ -109,11 +111,19 @@ internal fun projectedText(row: Readiness, today: LocalDate): String = when {
 
 internal fun cautiousText(row: Readiness): String = row.forecastP85?.let { "$it${slipText(row.slip(it))}" }.orEmpty()
 
-internal fun riskText(row: Readiness, overlap: Overlap?): String = listOfNotNull(
-    message("readiness.risk.${row.risk.name.lowercase()}"),
-    overlap?.next?.let { message("readiness.overlapsNext", it, overlap.nextDays!!) },
-    overlap?.previous?.let { message("readiness.overlapsPrevious", it, overlap.previousDays!!) },
-).joinToString(" · ")
+/** The tone of a risk (application-theme R8): green for done, red for overdue, an outline for at risk. */
+private fun tone(risk: Risk): String? = when (risk) {
+    Risk.DONE -> "done"
+    Risk.OVERDUE -> "error"
+    Risk.AT_RISK -> "watch"
+    Risk.EMPTY, Risk.OK -> null
+}
+
+internal fun FlowOrPhrasingContent.risk(row: Readiness, overlap: Overlap?) {
+    chip(message("readiness.risk.${row.risk.name.lowercase()}"), tone(row.risk))
+    overlap?.next?.let { +" · ${message("readiness.overlapsNext", it, overlap.nextDays!!)}" }
+    overlap?.previous?.let { +" · ${message("readiness.overlapsPrevious", it, overlap.previousDays!!)}" }
+}
 
 internal fun FlowContent.progressBar(row: Readiness) {
     progress {
@@ -165,7 +175,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
             figure("milestones.dueDate") { +dueText(row) }
             figure("readiness.projectedEnd") { +projectedText(row, dashboard.releases.today) }
             figure("readiness.cautiousDate") { +cautiousText(row) }
-            figure("readiness.risk") { +riskText(row, dashboard.releases.overlaps[row.release]) }
+            figure("readiness.risk") { risk(row, dashboard.releases.overlaps[row.release]) }
         }
     }
 
@@ -234,7 +244,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
 
     dashboard.gate?.let { gate ->
         h3 { +message("dashboard.gate") }
-        p { strong { +message(if (gate.go) "dashboard.go" else "dashboard.noGo") } }
+        p { if (gate.go) chip(message("dashboard.go"), "done") else chip(message("dashboard.noGo"), "error") }
         ul {
             for (check in gate.checks) {
                 li {
@@ -267,13 +277,15 @@ internal fun FlowContent.roadmap(releases: Releases, project: String) {
         tbody {
             for (row in roadmap.rows) {
                 val progress = readiness.getValue(row.release).progressPercent
+                // A late end is red whatever the risk says (FCS-29).
+                val tone = if (row.late || row.excess > 0) "error" else tone(readiness.getValue(row.release).risk).takeIf { it != "watch" }
                 tr {
                     td { inventory(row.release) }
                     td { +if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}" }
                     td { +if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}" }
                     td {
                         // Told by its strokes as the burn-up: a box for the plan, filled as far as the progress, dashes to a late projected end.
-                        svg {
+                        svg(tone?.let { "bar-$it" }) {
                             role = "img"
                             attributes["aria-label"] = listOfNotNull(
                                 message("roadmap.bar", row.release, "${row.start}", "${row.end}", "$progress"),
@@ -298,13 +310,16 @@ internal fun FlowContent.roadmap(releases: Releases, project: String) {
                     }
                     td { +message("readiness.percent", "$progress") }
                     td {
+                        when {
+                            // An overload under half a work item is not one to act on.
+                            row.excess > 0 -> message("roadmap.overloaded", "${row.excess}")
+                            row.late -> message("roadmap.spills", "${row.projectedEnd}")
+                            else -> null
+                        }?.let {
+                            chip(it, "error")
+                            +" "
+                        }
                         +listOfNotNull(
-                            when {
-                                // An overload under half a work item is not one to act on.
-                                row.excess > 0 -> message("roadmap.overloaded", "${row.excess}")
-                                row.late -> message("roadmap.spills", "${row.projectedEnd}")
-                                else -> null
-                            },
                             message("roadmap.remaining", "${row.remaining}"),
                             row.windowCapacity?.let { message("roadmap.capacity", "$it") },
                         ).joinToString(", ")

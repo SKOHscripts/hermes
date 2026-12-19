@@ -226,7 +226,7 @@ internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE ht
     }
 }
 
-// shortcut: the PDF's built-in fonts, so a character outside Latin-1 prints as "#"; embed a font with the application theme (#37).
+// shortcut: the PDF's built-in fonts, so a character outside Latin-1 prints as "#"; embed a font once it is chosen (#171).
 private val REPORT_STYLE = """
     @page { size: A4; margin: 16mm 12mm 18mm 12mm; @bottom-center { content: "page " counter(page) " / " counter(pages); font-family: sans-serif; font-size: 8pt; color: #555; } }
     body { font-family: sans-serif; font-size: 9pt; line-height: 1.35; }

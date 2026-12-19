@@ -108,3 +108,7 @@ legend + * { clear: both; }
 /* ---- What a copy takes is shown as a mail shows it: on a light sheet in both themes, with its inline styles. The
    one place that names a system colour: the tokens have no colour that stays light. ------------------------------ */
 #plan-copy { color-scheme: light; background: Canvas; color: CanvasText; padding: var(--space-4) var(--space-5); border-radius: var(--radius-card); }
+
+/* The bar of a release on the roadmap takes the colour of its chip (application-theme R8). */
+.bar-error { color: var(--red); }
+.bar-done { color: var(--green); }

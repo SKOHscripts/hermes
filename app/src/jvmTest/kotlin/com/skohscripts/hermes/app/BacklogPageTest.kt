@@ -88,7 +88,7 @@ class BacklogPageTest {
             "<h3>Burn-up</h3>", "role=\"img\" aria-label=\"Burn-up of 0.2: scope 5, delivered 2 on 2026-03-18\"", "<polyline points=\"",
             "Thin line: the scope, 5 on 2026-03-18. Thick line: what is delivered, 2. Dashed line: the projection, to $end. Dotted lines: ",
             "P85 $cautious. Vertical dashed line: the due date, 2026-04-15.</p>",
-            "<h3>Go / no-go</h3>", "<p><strong>NO GO</strong></p>",
+            "<h3>Go / no-go</h3>", "<p><span class=\"chip chip-error\">NO GO</span></p>",
             "<li>no: every work item of the version is closed (3 still open)</li>", "<li>no: every must-have work item is closed (#4)</li>",
             "<li>no: no open work item is blocked (#4)</li>", "<li>no: the open work items are in a near-final state (2 upstream)</li>",
             "<li>ok: the version has a due date (2026-04-15)</li>", "<li>no: no projected slip (projected end ${due.daysUntil(end)} days after the due date)</li>",

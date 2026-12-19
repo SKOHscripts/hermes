@@ -41,7 +41,7 @@ private fun inlineMarkdown(text: String): String = markdown(text).trim().removeP
 
 private fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-// shortcut: the PDF's built-in fonts, so a character outside Latin-1 prints as "#"; embed a font with the application theme (#37).
+// shortcut: the PDF's built-in fonts, so a character outside Latin-1 prints as "#"; embed a font once it is chosen (#171).
 private val STYLE = """
     body { font-family: sans-serif; font-size: 10.5pt; line-height: 1.4; }
     h1 { font-size: 20pt; margin: 0; }

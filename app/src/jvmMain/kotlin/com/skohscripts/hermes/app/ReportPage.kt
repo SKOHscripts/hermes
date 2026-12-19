@@ -242,7 +242,8 @@ private fun BODY.report(report: Report) {
                     th(ThScope.row) { +message("report.indicator.${indicator.key}") }
                     td { +figure(indicator, indicator.value) }
                     td { +figure(indicator, indicator.previous) }
-                    td { +change(indicator) }
+                    // A change for the worse is the one to look at (application-theme R8).
+                    td { change(indicator).let { if (it.endsWith(message("report.change.worse"))) chip(it, "watch") else +it } }
                 }
             }
         }
@@ -306,7 +307,7 @@ private fun BODY.report(report: Report) {
                     td { +projectedText(row, report.today) }
                     td { +cautiousText(row) }
                     td { +"${row.remaining}" }
-                    td { +riskText(row, null) }
+                    td { risk(row, null) }
                 }
             }
         }

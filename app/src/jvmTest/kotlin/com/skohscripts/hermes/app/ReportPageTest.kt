@@ -118,6 +118,12 @@ class ReportPageTest {
         }
     }
 
+    /** application-theme R8: a change for the worse is an outlined chip with its word, a change for the better stays a text. */
+    @Test
+    fun chipsAChangeForTheWorse() = page("/report") { html ->
+        assertParts(html, "<td><span class=\"chip chip-watch\">↑ +7.2, worse</span></td>", "<td>↑ +1, better</td>")
+    }
+
     /** weekly-report R3, R4, R5, R6: the indicators against the previous period with their change, the lead-time line, the slices and the three distributions. */
     @Test
     fun showsTheStatisticsOfThePeriod() = page("/report") { html ->
