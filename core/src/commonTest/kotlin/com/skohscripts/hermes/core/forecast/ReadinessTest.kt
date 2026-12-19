@@ -1,0 +1,156 @@
+package com.skohscripts.hermes.core.forecast
+
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class ReadinessTest {
+    private val states = listOf("analysis", "ready", "in-progress", "review", "integration", "delivered")
+    private val nearFinal = listOf("integration", "delivered")
+    private val today = LocalDate(2026, 3, 18) // a Wednesday
+
+    /** One closed item and four open ones of v1.4.0: one near-final, so 2 done and 3 remaining. */
+    private val items = listOf(
+        FlowItem(1, open = false, closedAt = "2026-03-02T10:00:00Z", release = "v1.4.0"),
+        FlowItem(2, workflowState = "Integration", release = "v1.4.0"),
+        FlowItem(3, workflowState = "in-progress", release = "v1.4.0"),
+        FlowItem(4, workflowState = "analysis", release = "v1.4.0"),
+        FlowItem(5, release = "v1.4.0"),
+    )
+
+    private fun release(due: String? = "2026-05-29", start: String? = null) = listOf(Milestone(14, "v1.4.0", true, start, due))
+
+    private fun readiness(
+        milestones: List<Milestone> = release(),
+        items: List<FlowItem> = this.items,
+        throughput: Double = 2.0,
+        holidays: Set<LocalDate> = emptySet(),
+        samples: List<Int>? = null,
+        trials: Int = FORECAST_TRIALS,
+        costs: Map<String, Double>? = null,
+        scopeGrowth: Double = 0.0,
+    ) = releaseReadiness(items, milestones, states, nearFinal, today, throughput, holidays, samples, trials, costs, scopeGrowth)
+
+    /** forecast R10: every milestone and every release only items name, by due date then title, with its counts, its progress and its open items by state. */
+    @Test
+    fun listsTheReleases() {
+        val named = FlowItem(6, workflowState = "ready", release = "v2.1.0", releaseDue = "2026-09-30")
+        val rows = readiness(release() + Milestone(30, "v3.0.0", true) + Milestone(9, "Backlog", true), items + named + FlowItem(7) + FlowItem(8, release = ""))
+        assertEquals(listOf("v1.4.0", "v2.1.0", "Backlog", "v3.0.0"), rows.map { it.release })
+        assertEquals(listOf(14L, null, 9L, 30L), rows.map { it.milestone?.id })
+
+        val first = rows[0]
+        assertEquals(listOf(4, 1, 5, 2, 3), listOf(first.open, first.closed, first.total, first.done, first.remaining))
+        assertEquals(20 to 46, first.closedPercent to first.progressPercent)
+        assertEquals(
+            listOf(StateCount("analysis", 1, false), StateCount("in-progress", 1, false), StateCount("integration", 1, true)),
+            first.breakdown,
+        )
+        assertEquals(LocalDate(2026, 5, 29) to 72, first.dueDate to first.daysRemaining)
+        // The due date a release has from its items only; none, and nothing to count, for an empty one.
+        assertEquals(LocalDate(2026, 9, 30) to 196, rows[1].dueDate to rows[1].daysRemaining)
+        assertEquals(listOf(0, 0, 0, 0), listOf(rows[3].total, rows[3].closedPercent, rows[3].progressPercent, rows[3].remaining))
+        assertNull(rows[3].dueDate ?: rows[3].daysRemaining)
+        // A due date that passed counts its days below zero; one that is not a day is none.
+        assertEquals(-8, readiness(release("2026-03-10")).single().daysRemaining)
+        assertNull(readiness(release("soon")).single().dueDate)
+    }
+
+    /** forecast R10: a cached work item is read with its most advanced workflow state, its milestone and the due date it carries. */
+    @Test
+    fun readsTheCacheAsFlowItems() {
+        val cached = listOf(
+            WorkItem(1, "One", WorkItemState.CLOSED, "", labels = listOf("bug"), milestone = "v1.4.0", milestoneDueDate = "2026-05-29", closedAt = "2026-03-02T10:00:00Z"),
+            WorkItem(2, "Two", WorkItemState.OPEN, "", labels = listOf("READY", "review")),
+        )
+        assertEquals(
+            listOf(
+                FlowItem(1, open = false, closedAt = "2026-03-02T10:00:00Z", release = "v1.4.0", releaseDue = "2026-05-29"),
+                FlowItem(2, workflowState = "review"),
+            ),
+            flowItems(cached, states),
+        )
+    }
+
+    /** forecast R11: the remainder over the throughput, in working days from the later of the day and the start, its slip, the state costs and the scope margin. */
+    @Test
+    fun projectsTheEnd() {
+        fun end(row: Readiness) = row.projectedEnd to row.slip(row.projectedEnd)
+        // 3 items at 2 a week: 7.5 days, 8 by the even half, from the day.
+        val row = readiness().single()
+        assertEquals(LocalDate(2026, 3, 30) to -60, end(row))
+        assertEquals(today to 3.0, row.projectedFrom to row.remainingEffort)
+        assertEquals(LocalDate(2026, 4, 8) to 12, end(readiness(release("2026-03-27"), throughput = 1.0).single()))
+        assertEquals(LocalDate(2026, 3, 30) to null, end(readiness(release(null)).single()))
+        // A release that starts later is projected from its start; one that started, from the day.
+        val later = readiness(release("2026-05-15", "2026-04-13")).single()
+        assertEquals(LocalDate(2026, 4, 13) to LocalDate(2026, 4, 23), later.projectedFrom to later.projectedEnd)
+        assertEquals(today, readiness(release(start = "2026-01-05")).single().projectedFrom)
+        // 15 working days end a day later when one of them is a holiday.
+        assertEquals(LocalDate(2026, 4, 9), readiness(throughput = 1.0, holidays = setOf(LocalDate(2026, 4, 6))).single().projectedEnd)
+        // With costs, what remains of an item in progress is the share of the workflow from its state on.
+        val costs = mapOf("analysis" to 4.0, "ready" to 1.0, "in-progress" to 6.0, "review" to 2.0, "integration" to 2.0, "delivered" to 1.0)
+        val weighed = readiness(costs = costs).single()
+        assertEquals(2.6875 to LocalDate(2026, 3, 27), weighed.remainingEffort to weighed.projectedEnd)
+        // The scope margin inflates the remainder of a second projection only.
+        val margin = readiness(release("2026-04-30"), scopeGrowth = 0.5).single()
+        assertEquals(LocalDate(2026, 3, 30) to LocalDate(2026, 4, 2), margin.projectedEnd to margin.projectedEndWithScopeMargin)
+        assertEquals(-28, margin.slip(margin.projectedEndWithScopeMargin))
+        // No throughput, or nothing remaining: no projected end.
+        assertEquals(listOf(null, null), readiness(throughput = 0.0).single().let { listOf(it.projectedEnd, it.projectedEndWithScopeMargin) })
+        assertNull(readiness(items = items.take(2)).single().projectedEnd)
+    }
+
+    /** forecast R12: the weeks of each percentile become dates in working days from the same start; no samples, no usable one or no trial give none. */
+    @Test
+    fun datesTheForecast() {
+        // 3 items at 1 a week, whatever the draw: 15 working days.
+        val row = readiness(release("2026-03-31"), samples = listOf(1, 1, 1, 1)).single()
+        assertEquals(List(3) { LocalDate(2026, 4, 8) }, listOf(row.forecastP50, row.forecastP85, row.forecastP95))
+        assertEquals(8, row.slip(row.forecastP85))
+        assertEquals(LocalDate(2026, 5, 4), readiness(release(start = "2026-04-13"), samples = listOf(1)).single().forecastP85)
+        for (none in listOf(readiness(), readiness(samples = listOf(0, 0)), readiness(samples = listOf(1), trials = 0), readiness(items = items.take(2), samples = listOf(1)))) {
+            assertEquals(listOf(null, null, null), none.single().let { listOf(it.forecastP50, it.forecastP85, it.forecastP95) })
+        }
+    }
+
+    /** forecast R13: the first rule that matches: empty, done, overdue, due within a week, the slip, no throughput with a due date, ok. */
+    @Test
+    fun ratesTheRisk() {
+        fun risk(due: String?, throughput: Double = 2.0, items: List<FlowItem> = this.items) = readiness(release(due), items, throughput).single().risk
+        assertEquals(Risk.EMPTY, risk("2026-03-10", items = emptyList()))
+        assertEquals(Risk.DONE, risk("2026-03-10", items = items.take(1)))
+        assertEquals(Risk.OVERDUE, risk("2026-03-17"))
+        // Due in 6 days with items remaining, however fast the team; in 7 days the slip decides.
+        assertEquals(Risk.AT_RISK, risk("2026-03-24", throughput = 50.0))
+        assertEquals(Risk.OK, risk("2026-03-25", throughput = 50.0))
+        assertEquals(Risk.AT_RISK, risk("2026-03-27", throughput = 1.0))
+        assertEquals(Risk.OK, risk("2026-03-30"))
+        assertEquals(Risk.AT_RISK, risk("2026-06-30", throughput = 0.0))
+        assertEquals(Risk.OK, risk(null, throughput = 0.0))
+        // Open items that are all near-final: nothing remains, even on the eve of the due date.
+        assertEquals(Risk.OK, risk("2026-03-19", items = items.take(2)))
+    }
+
+    /** forecast R14: a projected end after the declared start of the next version flags both, in the order of the versions, and moves no date. */
+    @Test
+    fun flagsOverlaps() {
+        fun span(release: String, start: String?, end: String?, due: String? = null) =
+            ReleaseSpan(release, start?.let(LocalDate::parse), end?.let(LocalDate::parse), due?.let(LocalDate::parse))
+        assertEquals(
+            mapOf("v1.1.0" to Overlap(next = "v1.2.0", nextDays = 11), "v1.2.0" to Overlap(previous = "v1.1.0", previousDays = 11)),
+            versionOverlaps(listOf(span("v1.2.0", "2026-03-30", "2026-05-29"), span("v1.1.0", "2026-01-05", "2026-04-10"))),
+        )
+        // v1.10 follows v1.9: a release in the middle overlaps and is overlapped.
+        val chain = versionOverlaps(listOf(span("v1.10.0", "2026-06-01", "2026-07-31"), span("v1.2.0", "2026-03-30", "2026-06-12"), span("v1.9.0", "2026-05-04", "2026-06-05")))
+        assertEquals(Overlap("v1.10.0", 4, "v1.2.0", 39), chain["v1.9.0"])
+        // The same version twice: the earlier due date first.
+        assertEquals(setOf("1.2 beta", "1.2"), versionOverlaps(listOf(span("1.2", "2026-03-01", null, "2026-06-30"), span("1.2 beta", null, "2026-03-10", "2026-03-31"))).keys)
+        // An end on the start day, no projected end, no declared start: nothing.
+        assertEquals(emptyMap(), versionOverlaps(listOf(span("v1", null, "2026-03-30"), span("v2", "2026-03-30", null), span("v3", null, "2026-09-01"), span("v4", null, null))))
+    }
+}

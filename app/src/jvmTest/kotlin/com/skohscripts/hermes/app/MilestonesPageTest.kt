@@ -5,9 +5,11 @@ import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.wip.holidays.Workdays
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
@@ -20,6 +22,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.testing.testApplication
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -58,7 +62,7 @@ class MilestonesPageTest {
         application {
             val notice = Notice()
             refreshRoute(profile, tracker, store, notice, errors::add)
-            milestonesPage(profile, tracker, store, notice, errors::add)
+            milestonesPage(profile, tracker, store, notice, errors::add) { "2026-03-18" }
             backlogPage(profile, store, notice)
         }
         check(createClient { followRedirects = false })
@@ -93,11 +97,11 @@ class MilestonesPageTest {
         )) assertTrue(part in html, "$part\n$html")
         assertEquals(
             listOf(
-                listOf("Title", "State", "Start date", "Due date", "Description", "Edit"),
-                listOf("0.1.1", "open", "", "2026-04-15", ""), listOf("0.2", "open", "2026-04-01", "2026-06-30", "Second <b>release</b>"),
-                listOf("0.3", "open", "", "", ""), listOf("0.1", "closed", "2026-01-01", "2026-03-31", "First"),
+                listOf("Title", "State", "Start date", "Due date", "Progress", "Done", "Remaining", "Projected end", "Cautious date (P85)", "Risk", "Description", "Edit"),
+                listOf("0.1.1", "open", "", "2026-04-15 (in 28 days)", ""), listOf("0.2", "open", "2026-04-01", "2026-06-30 (in 104 days)", "Second <b>release</b>"),
+                listOf("0.3", "open", "", "", ""), listOf("0.1", "closed", "2026-01-01", "2026-03-31 (in 13 days)", "First"),
             ),
-            rows(html).mapIndexed { index, row -> if (index == 0) row else row.take(5) },
+            rows(html).mapIndexed { index, row -> if (index == 0) row else row.take(4) + row[10] },
         )
         fun states(id: Int) = Regex("<option value=\"([^\"]*)\">([^<]*)</option>").findAll(html.substringAfter("<form action=\"/milestones/$id\"").substringBefore("</form>")).map { it.groupValues[1] to it.groupValues[2] }.toList()
         assertEquals(listOf("" to "unchanged", "close" to "close"), states(2))
@@ -106,12 +110,62 @@ class MilestonesPageTest {
         assertTrue("<a href=\"/milestones\">Milestones</a>" in client.get("/work-items").bodyAsText())
         assertEquals(0, fake.writeAttempts)
 
-        store.replaceProjectCache(API, PROJECT, items, emptyList())
+        store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
         val empty = client.get("/milestones").bodyAsText()
         assertTrue("<p>No milestone in the cache.</p>" in empty && "<table" !in empty && "<h2>New milestone</h2>" in empty, empty)
         // The refresh of this page returns to it and fills the cache.
         assertEquals("/milestones", client.form("/refresh?back=%2Fmilestones").headers[HttpHeaders.Location])
         assertEquals(4, cached().size)
+    }
+
+    /**
+     * forecast R16: each release shows its progress, what is done and remains, its projected end in the working days of the
+     * profile with its slip, its cautious date, its risk and its overlaps, under the throughput and what the cautious dates rest on.
+     */
+    @Test
+    fun showsTheReadiness() = pages { client ->
+        fun item(number: Long, milestone: String?, vararg labels: String, closed: String? = null) = WorkItem(
+            number, "Title $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", labels = labels.toList(), milestone = milestone, closedAt = closed,
+        )
+        // 6 items closed in the last 12 weeks: 0.5 a week. 0.1.1 has one near-final item and two that remain.
+        val cache = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") } + items +
+            listOf(item(8, "0.1.1", "state::doing"), item(9, "0.1.1", "state::review"), item(10, "0.1.1", "state::ready"), item(11, "Later"))
+        store.replaceProjectCache(API, PROJECT, cache, milestones)
+        val html = client.get("/milestones").bodyAsText()
+        assertTrue("<p>Team throughput: 0.50 work items a week, over the last 12 weeks.</p>" in html, html)
+        assertTrue("<p>Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, 1 of them with work done. Under 4 such weeks, they are not to be trusted.</p>" in html, html)
+        assertTrue("<progress max=\"100\" value=\"40\" aria-label=\"Progress\"></progress> 40 %" in html, html)
+
+        // The cautious dates are the forecast's own, from the one week that delivered.
+        val samples = List(26) { if (it == 2) 6 else 0 }
+        val holidays = Workdays.holidaysFor(LocalDate(2026, 3, 18), "FR", "2026-05-15")
+        fun cautious(remaining: Double, from: LocalDate, due: LocalDate?): String {
+            val date = Workdays.addBusinessDays(from, monteCarloForecast(samples, remaining).p85!! * 5, holidays)
+            return "$date" + (due?.let { " (+${it.daysUntil(date)} d)" } ?: "")
+        }
+        assertEquals(
+            listOf(
+                // 2 items at 0.5 a week: 20 working days, Easter Monday skipped, a day after the due date and 15 after the start of 0.2.
+                listOf("0.1.1", "40 %", "1 of 3", "2", "2026-04-16 (+1 d)", cautious(2.0, LocalDate(2026, 3, 18), LocalDate(2026, 4, 15)), "at risk · overlaps 0.2 by 15 days"),
+                // Projected from its start, in the future.
+                listOf("0.2", "0 %", "0 of 1", "1", "2026-04-16 (on time), from 2026-04-01", cautious(1.0, LocalDate(2026, 4, 1), LocalDate(2026, 6, 30)), "ok · overlapped by 0.1.1 by 15 days"),
+                listOf("0.3", "0 %", "0 of 0", "0", "", "", "empty"),
+                // A release that only a work item names: no state, no form.
+                listOf("Later", "0 %", "0 of 1", "1", "2026-04-01", cautious(1.0, LocalDate(2026, 3, 18), null), "ok"),
+                listOf("0.1", "100 %", "6 of 6", "0", "", "", "done"),
+            ),
+            rows(html).drop(1).map { listOf(it[0]) + it.subList(4, 10) },
+        )
+        assertEquals(listOf("", "", ""), rows(html).single { it[0] == "Later" }.let { listOf(it[1], it[10], it[11]) })
+
+        // Nothing done yet: the throughput is undetermined and no end is projected.
+        store.replaceProjectCache(API, PROJECT, items, milestones)
+        val none = client.get("/milestones").bodyAsText()
+        assertTrue("<p>Team throughput: undetermined, no work item has a done day yet. No end is projected.</p>" in none && "Cautious dates:" !in none, none)
+        assertEquals(listOf("0.2", "0 %", "0 of 1", "1", "undetermined", "", "at risk"), rows(none).single { it[0] == "0.2" }.let { listOf(it[0]) + it.subList(4, 10) })
+        // Done long ago only: the throughput is measured since the first work item done.
+        store.replaceProjectCache(API, PROJECT, items + item(2, "0.1", closed = "2025-03-19T10:00:00Z"), milestones)
+        assertTrue("<p>Team throughput: 0.02 work items a week, since the first work item done: none was done in the last 12 weeks.</p>" in client.get("/milestones").bodyAsText())
     }
 
     /** backlog R16: a creation sends the trimmed title and dates, refreshes the cache and says so; a blank title, a bad date and another origin send nothing; a failure is said. */

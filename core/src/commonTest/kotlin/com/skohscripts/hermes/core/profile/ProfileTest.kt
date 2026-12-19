@@ -251,4 +251,21 @@ class ProfileTest {
             assertFailsWith<ProfileException> { parseProfile(with(""""rules": [], "preciseThemes": "yes"""")) }.problems,
         )
     }
+
+    /** forecast R15: the holidays of the projections, a country of the shared module and the team's own days; a profile without them skips weekends only. */
+    @Test
+    fun readsTheForecastSettings() {
+        fun with(keys: String) = valid.dropLast(1) + ", \"forecast\": {$keys}}"
+        assertNull(parseProfile(valid).forecast)
+        assertEquals(ForecastSettings("FR", listOf("2026-05-15", "2027-01-04")), parseProfile(with(""""holidayCountry": "FR", "extraHolidays": ["2026-05-15", "2027-01-04"]""")).forecast)
+        assertEquals(ForecastSettings(), parseProfile(with("")).forecast)
+        assertEquals(
+            listOf("forecast.holidayCountry: no holiday calendar for ZZ"),
+            assertFailsWith<ProfileException> { parseProfile(with(""""holidayCountry": "ZZ"""")) }.problems,
+        )
+        assertEquals(
+            listOf("forecast.country: unknown key", "forecast.holidayCountry: must match ^[A-Z]{2}$", "forecast.extraHolidays[1]: must match ^\\d{4}-\\d{2}-\\d{2}$"),
+            assertFailsWith<ProfileException> { parseProfile(with(""""country": "FR", "holidayCountry": "fr", "extraHolidays": ["2026-05-15", "15 May"]""")) }.problems,
+        )
+    }
 }

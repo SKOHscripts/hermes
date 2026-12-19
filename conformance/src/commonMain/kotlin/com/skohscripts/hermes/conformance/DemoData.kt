@@ -66,6 +66,7 @@ object DemoData {
                 else -> null
             },
             createdAt = "2026-01-${(number + 4).toString().padStart(2, '0')}T09:00:00Z",
+            closedAt = if (number <= 4) "2026-02-${(number + 4).toString().padStart(2, '0')}T17:00:00Z" else null,
             updatedAt = "2026-02-${(number + 4).toString().padStart(2, '0')}T09:00:00Z",
             dueDate = steered?.dueDate,
         )

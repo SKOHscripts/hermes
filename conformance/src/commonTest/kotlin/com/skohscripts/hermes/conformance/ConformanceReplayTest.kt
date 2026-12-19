@@ -19,7 +19,15 @@ import com.skohscripts.hermes.core.categorisation.scopedLabelChange
 import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
 import com.skohscripts.hermes.core.links.LinkFilters
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.forecast.Overlap
+import com.skohscripts.hermes.core.forecast.ReleaseSpan
+import com.skohscripts.hermes.core.forecast.Throughput
+import com.skohscripts.hermes.core.forecast.ThroughputBasis
+import com.skohscripts.hermes.core.forecast.releaseReadiness
+import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.wip.holidays.Workdays
+import kotlin.math.round
 import kotlinx.datetime.LocalDate
 import com.skohscripts.hermes.core.links.LinkRow
 import com.skohscripts.hermes.core.links.RequestLink
@@ -446,6 +454,83 @@ class ConformanceReplayTest {
             val country = "FR".takeIf { input["france"]!!.jsonPrimitive.boolean }
             JsonArray(Workdays.buildHolidays(years.min()..years.max(), country, input.strings("extra")!!.joinToString(",")).sorted().map { JsonPrimitive(it.toString()) })
         },
+        // The metadata of a release are read back from the input: the readiness carries its milestone as it is.
+        ("forecast" to "releaseReadiness") to { fixture ->
+            dated(fixture) { input, today ->
+                val items = flowItems(input)
+                val states = input.strings("workflowStates")!!
+                val nearFinal = input.strings("nearFinalStates")!!
+                val releases = input["releases"]!!.jsonObject.mapValues { it.value.jsonObject }
+                val milestones = releases.map { (title, meta) ->
+                    Milestone(meta["id"]!!.jsonPrimitive.long, title, meta.text("state") == "active", meta.text("startDate"), meta.text("dueDate"))
+                }
+                val costs = (input["phaseCosts"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.double }
+                val throughput = input["throughput"]!!.jsonPrimitive.doubleOrNull?.let { given -> Throughput(given, ThroughputBasis.entries.single { camel(it) == input.text("throughputBasis") }) }
+                    ?: teamThroughput(items, nearFinal, today)
+                val growth = input["scopeGrowth"]!!.jsonPrimitive.double
+                val rows = releaseReadiness(
+                    items, milestones, states, nearFinal, LocalDate.parse(today), throughput.perWeek, holidays(input),
+                    (input["forecastSamples"] as? JsonArray)?.map { it.jsonPrimitive.int }, input["forecastTrials"]!!.jsonPrimitive.int, costs, growth,
+                )
+                fun tenth(value: Double) = round(value * 10) / 10
+                JsonArray(
+                    rows.map { row ->
+                        val meta = releases[row.release]
+                        buildJsonObject {
+                            put("breakdown", JsonArray(row.breakdown.map { buildJsonObject { put("count", it.count); put("nearFinal", it.nearFinal); put("state", it.state) } }))
+                            put("closed", row.closed)
+                            put("closedPercent", row.closedPercent)
+                            put("daysRemaining", row.daysRemaining)
+                            put("description", meta?.get("description") ?: JsonNull)
+                            put("done", row.done)
+                            put("dueDate", row.dueDate?.toString())
+                            put("effortSource", if (costs == null) JsonNull else input["effortSource"]!!)
+                            put("forecastP50", row.forecastP50?.toString())
+                            put("forecastP85", row.forecastP85?.toString())
+                            put("forecastP85Slip", row.slip(row.forecastP85))
+                            put("forecastP95", row.forecastP95?.toString())
+                            put("open", row.open)
+                            put("progressPercent", row.progressPercent)
+                            put("projectedEnd", row.projectedEnd?.toString())
+                            put("projectedEndWithScopeMargin", row.projectedEndWithScopeMargin?.toString())
+                            put("projectedFrom", row.projectedFrom.toString())
+                            put("release", row.release)
+                            put("releaseId", row.milestone?.id)
+                            put("releaseState", meta?.get("state") ?: JsonNull)
+                            put("remaining", row.remaining)
+                            put("remainingEffort", tenth(row.remainingEffort))
+                            put("risk", camel(row.risk))
+                            put("scopeGrowthPercent", round(growth * 100).toInt())
+                            put("slipDays", row.slip(row.projectedEnd))
+                            put("slipDaysWithScopeMargin", row.slip(row.projectedEndWithScopeMargin))
+                            put("startDate", row.startDate?.toString())
+                            put("throughput", tenth(throughput.perWeek))
+                            put("throughputBasis", camel(throughput.basis))
+                            put("total", row.total)
+                            put("url", meta?.get("url") ?: JsonNull)
+                        }
+                    },
+                )
+            }
+        },
+        ("forecast" to "versionOverlaps") to cases { input ->
+            val rows = input["rows"]!!.jsonArray.map { it.jsonObject }
+            val overlaps = versionOverlaps(rows.map { ReleaseSpan(it.text("release")!!, it.text("startDate")?.let(LocalDate::parse), it.text("projectedEnd")?.let(LocalDate::parse), it.text("dueDate")?.let(LocalDate::parse)) })
+            JsonArray(
+                rows.map { row ->
+                    val overlap = overlaps[row.text("release")] ?: Overlap()
+                    buildJsonObject {
+                        put("nextRelease", overlap.next)
+                        put("overlapDays", overlap.nextDays)
+                        put("overlapsNext", overlap.next != null)
+                        put("overlapsPrevious", overlap.previous != null)
+                        put("previousOverlapDays", overlap.previousDays)
+                        put("previousRelease", overlap.previous)
+                        put("release", row["release"]!!)
+                    }
+                },
+            )
+        },
         ("forecast" to "weeklyThroughputSamples") to { fixture ->
             dated(fixture) { input, today ->
                 JsonArray(weeklyThroughputSamples(flowItems(input), input.strings("nearFinalStates")!!, today, input["weeks"]!!.jsonPrimitive.int).map(::JsonPrimitive))
@@ -560,7 +645,10 @@ class ConformanceReplayTest {
 
     /** The work items of a forecast fixture, as the forecast reads them. */
     private fun flowItems(input: JsonObject): List<FlowItem> = input["workItems"]!!.jsonArray.map { it.jsonObject }.map { item ->
-        FlowItem(item["id"]!!.jsonPrimitive.long, item["open"]!!.jsonPrimitive.boolean, item.text("closedAt"), item.text("workflowState"), item.text("stateSince"))
+        FlowItem(
+            item["id"]!!.jsonPrimitive.long, item["open"]!!.jsonPrimitive.boolean, item.text("closedAt"), item.text("workflowState"), item.text("stateSince"),
+            (item["release"] as? JsonPrimitive)?.contentOrNull, (item["releaseDue"] as? JsonPrimitive)?.contentOrNull,
+        )
     }
 
     /** The work items of a work-queues fixture, as the planner sees them. */

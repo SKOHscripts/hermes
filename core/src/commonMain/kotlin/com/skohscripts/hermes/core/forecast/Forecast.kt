@@ -23,7 +23,8 @@ const val MIN_ACTIVE_WEEKS = 4
 
 /**
  * What the forecast reads of a work item (forecast R1): [workflowState] is its state as the profile names it,
- * [closedAt] and [stateSince] are the tracker's ISO 8601 texts, read by their first ten characters.
+ * [closedAt] and [stateSince] are the tracker's ISO 8601 texts, read by their first ten characters; [release] is
+ * the title of its release and [releaseDue] the due date the item carries for it (forecast R10).
  */
 data class FlowItem(
     val id: Long,
@@ -31,6 +32,8 @@ data class FlowItem(
     val closedAt: String? = null,
     val workflowState: String? = null,
     val stateSince: String? = null,
+    val release: String? = null,
+    val releaseDue: String? = null,
 )
 
 /** How a throughput was measured (forecast R2). */
@@ -143,18 +146,21 @@ private fun mix(x: Long): Long {
 
 private val NUMBER = Regex("[0-9]+")
 
-/** [titles] in the order of their versions: their numbers compared as numbers, a title without one last (forecast R7). */
-fun versionOrder(titles: List<String>): List<String> = titles.sortedWith(compareBy(VERSION_KEYS) { title ->
-    // shortcut: a number past a signed 64-bit integer compares as the largest one; no release is numbered that far.
-    NUMBER.findAll(title).map { it.value.toLongOrNull() ?: Long.MAX_VALUE }.toList()
-})
-
 private val VERSION_KEYS = Comparator<List<Long>> { a, b ->
     when {
         a.isEmpty() || b.isEmpty() -> a.isEmpty().compareTo(b.isEmpty())
         else -> a.zip(b).firstOrNull { (x, y) -> x != y }?.let { (x, y) -> x.compareTo(y) } ?: a.size.compareTo(b.size)
     }
 }
+
+/** The order of release titles by version: their numbers compared as numbers, a title without one last (forecast R7). */
+val VERSION_ORDER: Comparator<String> = compareBy(VERSION_KEYS) { title ->
+    // shortcut: a number past a signed 64-bit integer compares as the largest one; no release is numbered that far.
+    NUMBER.findAll(title).map { it.value.toLongOrNull() ?: Long.MAX_VALUE }.toList()
+}
+
+/** [titles] in the order of their versions (forecast R7). */
+fun versionOrder(titles: List<String>): List<String> = titles.sortedWith(VERSION_ORDER)
 
 /**
  * The share, from 0 to 1, of the workflow that remains for an item in [workflowState], each of [workflowStates]
