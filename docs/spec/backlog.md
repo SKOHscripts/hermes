@@ -163,7 +163,7 @@ then the one user of the machine sees everything.
 
 #### The milestones
 
-- **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES": the navigation, where
+- **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES", whose table is followed by the roadmap of the releases (`forecast.md` R28): the navigation, where
   "Milestones" follows "Work items", "To do" and "Categorise", the project line, the refresh line, whose button returns to this
   page, the notice, and the cached milestones in a table, the open ones first, then by due date, those without one
   last, then by title: the title, linked to the inventory filtered on that milestone, the state, "open" or "closed",

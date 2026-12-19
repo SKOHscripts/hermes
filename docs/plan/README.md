@@ -155,7 +155,7 @@ then shadow run with zero difference, then done.
   ([decision 0011](../decisions/0011-shared-kotlin-sources.md), #38); the readiness of each release, with its projected end, its slip, its risk
   and its overlaps, is on the page "Milestones" (#123), and the dashboard of a version, with its burn-up and its
   go/no-go, on the inventory filtered on it (#126), with the team flow: delivery time, bottlenecks and stuck work
-  items (#129); the roadmap and the weekly report are the next parts of the slice. What these figures wait for from the history of the work items is #127.
+  items (#129); the roadmap follows the releases on the page "Milestones" (#131); the weekly report is the next part of the slice. What these figures wait for from the history of the work items is #127.
 - Release notes and exports.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.

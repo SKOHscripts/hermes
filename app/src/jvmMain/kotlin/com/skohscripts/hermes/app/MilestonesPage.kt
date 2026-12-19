@@ -122,6 +122,7 @@ internal fun Application.milestonesPage(
                         // What the cautious dates rest on (forecast R4, R6) is said as soon as one is shown.
                         throughputLines(releases, releases.rows.any { it.forecastP85 != null })
                         releaseTable(releases, delivery.project)
+                        roadmap(releases, delivery.project)
                     }
                     h2 { +message("milestones.new") }
                     milestoneForm("/milestones", null)

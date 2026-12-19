@@ -47,7 +47,7 @@ class Readiness(
     val closedPercent: Int get() = percent(closed.toDouble(), total)
     val startDate: LocalDate? get() = day(milestone?.startDate)
 
-    val span: ReleaseSpan get() = ReleaseSpan(release, startDate, projectedEnd, dueDate)
+    val span: ReleaseSpan get() = ReleaseSpan(release, startDate, projectedEnd, dueDate, remaining, risk == Risk.EMPTY)
 
     /** The days from the due date to [end], negative when early; `null` without one of them. */
     fun slip(end: LocalDate?): Int? = if (end == null) null else dueDate?.daysUntil(end)
@@ -132,7 +132,7 @@ fun releaseReadiness(
 }
 
 /** What [versionOverlaps] reads of a release. */
-data class ReleaseSpan(val release: String, val startDate: LocalDate?, val projectedEnd: LocalDate?, val dueDate: LocalDate?)
+data class ReleaseSpan(val release: String, val startDate: LocalDate?, val projectedEnd: LocalDate?, val dueDate: LocalDate?, val remaining: Int = 0, val empty: Boolean = false)
 
 /** The releases a release overlaps, each with the days of the overlap (forecast R14). */
 data class Overlap(val next: String? = null, val nextDays: Int? = null, val previous: String? = null, val previousDays: Int? = null)

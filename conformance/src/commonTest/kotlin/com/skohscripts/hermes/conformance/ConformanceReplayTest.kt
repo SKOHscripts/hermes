@@ -27,6 +27,7 @@ import com.skohscripts.hermes.core.forecast.GateItem
 import com.skohscripts.hermes.core.forecast.Overlap
 import com.skohscripts.hermes.core.forecast.burnupChart
 import com.skohscripts.hermes.core.forecast.deliveryTime
+import com.skohscripts.hermes.core.forecast.releaseRoadmap
 import com.skohscripts.hermes.core.forecast.stateBottlenecks
 import com.skohscripts.hermes.core.forecast.stuckItems
 import com.skohscripts.hermes.core.forecast.goNoGo
@@ -604,6 +605,71 @@ class ConformanceReplayTest {
                     }
                 },
             )
+        },
+        ("forecast" to "releaseRoadmap") to { fixture ->
+            dated(fixture) { input, today ->
+                fun JsonObject.date(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.let(LocalDate::parse)
+                val releases = input["releases"]!!.jsonArray.map { it.jsonObject }.map {
+                    ReleaseSpan(it.text("release")!!, it.date("startDate"), it.date("projectedEnd"), it.date("dueDate"), it["remaining"]!!.jsonPrimitive.int, it.text("risk") == "empty")
+                }
+                val throughput = input["throughput"]!!.jsonPrimitive.double
+                val roadmap = releaseRoadmap(releases, LocalDate.parse(today), throughput, input.strings("holidays").orEmpty().map(LocalDate::parse).toSet())
+                if (roadmap == null) {
+                    JsonNull
+                } else {
+                    buildJsonObject {
+                        put("axisEnd", "${roadmap.axisEnd}")
+                        put("axisStart", "${roadmap.axisStart}")
+                        put(
+                            "gaps",
+                            JsonArray(
+                                roadmap.gaps.map {
+                                    buildJsonObject {
+                                        put("days", it.days)
+                                        put("from", "${it.from}")
+                                        put("nextRelease", it.nextRelease)
+                                        put("release", it.release)
+                                        put("to", "${it.to}")
+                                    }
+                                },
+                            ),
+                        )
+                        put("months", JsonArray(roadmap.months.map { JsonPrimitive("$it") }))
+                        put(
+                            "overlaps",
+                            JsonArray(
+                                roadmap.overlaps.map {
+                                    buildJsonObject {
+                                        put("days", it.days)
+                                        put("nextRelease", it.nextRelease)
+                                        put("release", it.release)
+                                    }
+                                },
+                            ),
+                        )
+                        put(
+                            "rows",
+                            JsonArray(
+                                roadmap.rows.map {
+                                    buildJsonObject {
+                                        put("declaredStart", it.declaredStart?.toString())
+                                        put("end", "${it.end}")
+                                        put("excess", it.excess)
+                                        put("late", it.late)
+                                        put("nextRelease", it.nextRelease)
+                                        put("overloaded", it.overloaded)
+                                        put("release", it.release)
+                                        put("remaining", it.remaining)
+                                        put("start", "${it.start}")
+                                        put("windowCapacity", it.windowCapacity)
+                                    }
+                                },
+                            ),
+                        )
+                        put("throughput", throughput)
+                    }
+                }
+            }
         },
         ("forecast" to "serviceLevelExpectation") to cases { input ->
                 val time = deliveryTime(flowItems(input), input["target"]!!.jsonPrimitive.double, (input["horizonDays"] as? JsonPrimitive)?.intOrNull)
