@@ -73,13 +73,15 @@ page and fixes a row.
 
 - **R10.** When `GET /categorisation` is requested, HERMES answers the page "Categorise · HERMES": the navigation,
   where "Categorise" follows "To do", the project line, the notice of the last change, shown once, then the view
-  of the cache (R4 to R7): "<c> of <t> open work items complete (<p> %)."; one count per criterion, "<name>: <m>
-  to complete", which links to the page filtered to that criterion (TRI-04); the windows "7 days", "14 days", "30
-  days" and "all", "Show the complete ones" or "Hide the complete ones", and "Least filled first" or "Most recent
-  first", each a link that keeps the other choices, the current window and criterion not being links; and the
-  table of the rows: the work item, "#<number>" linked to its address and followed by its title; its author,
-  "unknown" without one; the day it was created; one column per criterion, with the values the item has,
-  "missing" without any, and "to specify" after a theme that is (R3); and its score, "<s>/<n>" (TRI-12). The
+  of the cache (R4 to R7): "<c> of <t> open work items complete (<p> %)."; "All: <i> to complete", then one count
+  per criterion, "<name>: <m> to complete", which links to the page filtered to that criterion (TRI-04); after
+  "Created in the last:", the windows "7 days", "14 days", "30 days" and "all"; "Show the complete ones" or "Hide
+  the complete ones"; and "Least filled first" or "Most recent first"; each a link that keeps the other choices,
+  the current window and the current criterion, or "All", not being links; and the table of the rows: the work
+  item, "#<number>" linked to its address and followed by its title; its author, "unknown" without one; the day
+  it was created; one column per criterion, with the values the item has, "missing" without any, "(to specify)"
+  after a theme that is (R3), and the list of R11; its score, "<s>/<n>" (TRI-12); and "Save", the button of R11,
+  on a row that has a list. The
   address reads `days` (0 by default, kept between 0 and 365), `missing`, `complete` (any non-empty value) and
   `sort` ("least", anything else being the most recent first). Without a row the page says "Nothing to
   categorise."; under the table it names the criteria that no label of the project fills yet, "No label yet
@@ -87,8 +89,9 @@ page and fixes a row.
   not name: <label> (<n>), …" (TRI-06). When the profile has no `categorisation` object, the page says "The profile
   has no categorisation criteria." and nothing else (TRI-18).
 - **R11.** When `POST /categorisation/<number>` is requested for an open work item of the cache, HERMES takes the
-  labels the form gives, one list per criterion on the row, which offers the values of R7 that the item lacks,
-  keeps those that are values of a criterion (R2), plans the change of R8 with the prefixes of the exclusive
+  labels the form gives, one list per criterion on the row, which offers the values of R7 that the item lacks
+  after "no change" for an exclusive criterion and "add none" for another, a criterion with nothing to offer
+  having no list; it keeps those that are values of a criterion (R2), plans the change of R8 with the prefixes of the exclusive
   criteria, so that an exclusive criterion replaces its value and another one gains one (TRI-05), sends it to the
   delivery tracker, keeps the answer in the cache, and says "Work item #<number> categorised.", or "Nothing to
   change on work item #<number>." when the plan is empty, without writing. A write that fails says "Work item
