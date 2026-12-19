@@ -8,14 +8,15 @@ which the application and native WALL-E share. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Section.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Blockers.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Propagation.kt`,
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Run.kt`, and the `dependencies` keys of
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Run.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SyncPage.kt`, and the `dependencies` keys of
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt` and `profiles/profile.schema.json`. Tests:
-`DependenciesTest.kt`, `DependencyRunTest.kt`, `ProfileTest.kt`, and the replay of `conformance/fixtures/dependencies/`
+`DependenciesTest.kt`, `DependencyRunTest.kt`, `SyncPageTest.kt`, `ProfileTest.kt`, and the replay of `conformance/fixtures/dependencies/`
 in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, the pure engine (#70) and the run (#73), and on 2026-12-19 the requests in the
-run (#110); the reading of the requests, the trigger in the application and the pages come with their slices
-(§ Out of scope). Ticket: #70, #73, #110.
+run (#110) and the run in the application, with its preview (#112); the panels of the backlog come with #114
+(§ Out of scope). Ticket: #70, #73, #110, #112.
 
 ## 1. Business need
 
@@ -231,6 +232,32 @@ reference's order and applies them, so that native WALL-E replaces the generated
   is journaled "request blockers from the links: " followed by the requests added (`+#<r>`), separated by ", ". The
   run never removes a request row. The later rewrite of the same item (R17, R19) is planned on the result of this
   write and, when the write fails, is deferred by R22.
+- **R29.** When the application plans the run, it gives it what it knows of the requests (R26): for each request of
+  a link that was read at least once, the version, the status, the subject and the batch kept on the link, resolved
+  when it has a closing date or a status that triggers the solvable state (`links.md` R11); then, when the key of the
+  request tracker is known, for each other request that a cached description declares, what the request tracker
+  answers, a request that cannot be read staying unknown (the reading of DEP-23). It also gives it the requests of
+  the links of each work item (`links.md` R15).
+- **R30.** When `POST /sync` is requested, HERMES does in order, one such operation at a time: the sync of the
+  requests (`links.md` R8 to R14), when the key of the request tracker is known; the refresh of the cache
+  (`storage.md` R16); then, when the refresh succeeded and the profile holds the `dependencies` object, the run,
+  planned (R15, R29) and applied in the planned order (R22), and the refresh again when a write was sent, so that the
+  pages show what was written (PRV-07). A refresh or a plan that fails is said in the notice, as "Dependency run
+  impossible: <error>" for the plan, and written on the standard error after "sync: "; the notes of the run are
+  written there as "sync: note: <note>", and each write that failed as "sync: #<n>: <text>: <error>". HERMES then
+  redirects (303) to `/sync`, whose notice holds the sentence of the request sync, the sentence of the refresh, then
+  "Dependency run: <w> writes sent, <f> failed (<a> request blockers, <b> ancestor labels and must-have milestone, <c>
+  native links, <d> propagation, <e> blocked-by sections, <g> derived states)." or "Dependency run: nothing to write."
+  (the summary of DEP-28). A form sent from another origin gets 403. `GET /sync` is the page of the operation: what
+  it does, the button "Synchronise everything", the link "Preview the dependency run", and the sentence "The profile
+  has no dependency settings: the dependency run is left out." when it has none; the navigation of every page gains
+  "Synchronise".
+- **R31.** When `GET /sync/preview` is requested, HERMES plans the run (R15, R29) and writes nothing: the page says
+  "<n> work items read, <w> writes planned.", lists the notes, and shows the planned writes in order, one row each:
+  the work item, "#<n>" linking to its web address and followed by its title when the cache knows it, the step, and
+  what would change with its cause, the journal text of R16 to R20 and R28 (DEP-14, DEP-29). Nothing planned shows
+  "Nothing to write."; a read that fails shows "Dependency run impossible: <error>"; a profile without the
+  `dependencies` object shows the sentence of R30 alone.
 - **R25.** When a profile holds the `dependencies` object, HERMES validates its keys as it validates the others
   (`skeleton.md` R6), every problem listed: every text and marker of § Interfaces is non-empty, the sync marker holds
   `{ids}`, the start marker of a context table and each address hold `{id}`, the request link is a regular expression
@@ -364,6 +391,12 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (`DependenciesTest.kt::writesTheContextTable`); in the run (`DependencyRunTest.kt::followsTheRequests`).
 - R28: the requests added once, a resolved one, an unknown one and a declared one left, the journal, the later
   rewrite planned on the result (`DependencyRunTest.kt::addsTheRequestBlockersOfTheLinks`).
+- R29: a request known from its link, resolved by its date or its status, a link never read, a request read from
+  the request tracker, one that cannot be read (`SyncPageTest.kt::gathersWhatIsKnownOfTheRequests`).
+- R30: the three phases in order and their notice, the cache after the writes, a failed refresh, a failed write, the
+  page and its button, a profile without dependency settings, 403 (`SyncPageTest.kt::synchronisesEverything`).
+- R31: the rows of the preview, the notes, nothing written, nothing to write, a failed read
+  (`SyncPageTest.kt::previewsTheRun`).
 - R25: a full `dependencies` object decodes, with its defaults; every problem is listed
   (`ProfileTest.kt::readsTheDependencySettings`, `ProfileTest.kt::listsEveryProblemOfTheDependencySettings`).
 
@@ -378,14 +411,14 @@ Phase 5, named here.
   (the history part of DEP-13): the slice "Settings, secrets, roles, sharing, history"; running the run from the
   application, after the backlog refresh (the trigger of DEP-28): the slice "Redmine connector, links and sync", which
   brings "Sync everything" (PRV-07).
-- **Reading the requests**: gathering what is known of the requests that the sections declare, from the links, else
-  from the request tracker, read-only and best-effort (the reading half of DEP-23), and giving the run the links
-  (`links.md`): the next part of the slice "Redmine connector, links and sync", with the trigger in the application.
-- **The pages**: the preview of the plan without writing, DEP-14 and its content DEP-29 (the plan itself is R12's); the
-  dependencies panel of the backlog and theme pages, DEP-15 (fixture `dependencies/themeDependencyOrder.json`); the
-  blockages panel, DEP-16 (fixture `dependencies/blockedItems.json`); the version inversion alert, DEP-17 (fixture
-  `dependencies/versionInversions.json`); editing the blockers from the item edit form, DEP-22: the slice "Backlog
-  steering", which owns those pages. The three fixtures stay pending until then.
+- **The progress of "Synchronise everything"**: its progress page and its remaining-time estimate
+  (`providers.md` § Out of scope) are deferred to #113; the operation answers when it is done.
+- **The panels**: the dependencies panel of the backlog and theme pages, DEP-15 (fixture
+  `dependencies/themeDependencyOrder.json`); the blockages panel, DEP-16 (fixture `dependencies/blockedItems.json`);
+  the version inversion alert, DEP-17 (fixture `dependencies/versionInversions.json`): #114, the slice "Backlog
+  steering" having been closed without them. The three fixtures stay pending until then. Editing the blockers from
+  the item edit form, DEP-22, is `backlog.md` R13 and R14. The preview shows each write with its cause, not the
+  current and target values side by side as the reference's page does (DEP-29): the journal text names the target.
 - **The labels after a label write** (fixture `dependencies/applyLabelChange.json`): the reference predicts them, a
   scoped label replacing the labels of its scope, when the tracker does not answer them; the connector answers the
   work item after each change (`providers.md` R10), and exclusive scoped labels are a capability of the slice
@@ -497,9 +530,19 @@ string has at least one character, and every list holds strings of at least one 
 | R15 to R24 | `Run.kt` | `DependencyRunTest.kt` |
 | R26, R27 | `Section.kt`, `Run.kt` | `DependenciesTest.kt`, `DependencyRunTest.kt` |
 | R28 | `Run.kt` | `DependencyRunTest.kt` |
+| R29 to R31 | `SyncPage.kt` | `SyncPageTest.kt` |
 | R25 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 
 ### Decisions and pitfalls
+
+- **"Synchronise everything" has its page** (2026-12-19, #112): the reference puts the button on every tab; here
+  every page links to the page of the operation, which says what it writes and offers the preview first. An
+  operation that rewrites descriptions deserves one more click.
+- **The run reads the project again** (2026-12-19, #112): the refresh fills the cache and the run reads the tracker
+  itself (R15), so a full sync reads the work items twice, three times when it wrote. The run stays the one WALL-E
+  runs; feeding it from the cache is an optimisation to make when a project is slow to read.
+- **A link never read gives nothing to the run** (2026-12-19, #112): the reference takes its empty status as "not
+  resolved" and registers the request as a blocker before knowing anything of it.
 
 - **The request blockers of the links have their own write** (2026-12-19, #110): folding them into the item's later
   rewrite would put a write planned first after the link creations of the mirror, or record the sync marker before
