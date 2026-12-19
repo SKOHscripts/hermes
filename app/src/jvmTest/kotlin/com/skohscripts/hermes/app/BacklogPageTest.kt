@@ -45,7 +45,7 @@ class BacklogPageTest {
         check(createClient { followRedirects = false })
     }
 
-    private fun numbers(html: String) = rows(html).mapNotNull { it.firstOrNull()?.takeIf { cell -> cell.startsWith("#") } }
+    private fun numbers(html: String) = rows(html).mapNotNull { it.getOrNull(1)?.takeIf { cell -> cell.startsWith("#") } }
 
     /** backlog R1: the page shows the cached work items with its header and the refresh line; an empty cache asks for a refresh. */
     @Test
@@ -138,10 +138,10 @@ class BacklogPageTest {
             val html = client.get("/work-items").bodyAsText()
             assertEquals(
                 listOf(
-                    listOf("Item", "Title", "State", "Milestone", "Assignees", "Labels", "Completeness", "Updated", "Edit"),
-                    listOf("#1", "Title 1", "closed", "", "", "", "0/4: no workflow state, no theme, no milestone, no assignee", "", ""),
-                    listOf("#2", "<b>Bold</b> & co", "open", "1.0", "ana, ben", "state::doing, theme:core, bug", "4/4", "2026-03-10", "Edit #2"),
-                    listOf("#3", "Title 3", "open", "1.0", "", "state::Ready, state::doing", "2/4: no theme, no assignee", "2026-03-10", "Edit #3"),
+                    listOf("", "Item", "Title", "State", "Milestone", "Assignees", "Labels", "Completeness", "Updated", "Edit"),
+                    listOf("", "#1", "Title 1", "closed", "", "", "", "0/4: no workflow state, no theme, no milestone, no assignee", "", ""),
+                    listOf("", "#2", "<b>Bold</b> & co", "open", "1.0", "ana, ben", "state::doing, theme:core, bug", "4/4", "2026-03-10", "Edit #2"),
+                    listOf("", "#3", "Title 3", "open", "1.0", "", "state::Ready, state::doing", "2/4: no theme, no assignee", "2026-03-10", "Edit #3"),
                 ),
                 rows(html),
             )
@@ -155,7 +155,7 @@ class BacklogPageTest {
         // A profile that cannot tell a state or a theme does not count them.
         pages(example.copy(dependencies = null)) { client ->
             val html = client.get("/work-items").bodyAsText()
-            assertEquals(listOf("0/2: no milestone, no assignee", "2/2", "1/2: no assignee"), rows(html).drop(1).map { it[6] })
+            assertEquals(listOf("0/2: no milestone, no assignee", "2/2", "1/2: no assignee"), rows(html).drop(1).map { it[7] })
             assertTrue("<p>Completeness counts one point for each of: milestone, assignee.</p>" in html, html)
         }
     }

@@ -12,6 +12,8 @@ data class ItemEdit(
     val priority: String? = null,
     /** A title. */
     val milestone: String? = null,
+    /** Only the change of several items removes a milestone (backlog R12). */
+    val removeMilestone: Boolean = false,
     /** The ID of a member. */
     val assigneeId: Long? = null,
     val addLabels: List<String> = emptyList(),
@@ -71,7 +73,8 @@ fun planEdit(item: WorkItem, edit: ItemEdit, dependencies: DependencySettings?, 
     return WorkItemChange(
         addLabels = added,
         removeLabels = remove.distinct().filter { it.lowercase() !in kept && it in item.labels },
-        milestoneId = milestones.firstOrNull { it.title == edit.milestone }?.id?.takeIf { edit.milestone != item.milestone },
+        // 0 removes the milestone (providers R10).
+        milestoneId = if (edit.removeMilestone) 0L.takeIf { !item.milestone.isNullOrEmpty() } else milestones.firstOrNull { it.title == edit.milestone }?.id?.takeIf { edit.milestone != item.milestone },
         assigneeIds = edit.assigneeId?.let(::listOf),
     )
 }

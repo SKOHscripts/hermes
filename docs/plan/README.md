@@ -126,8 +126,9 @@ then shadow run with zero difference, then done.
 - Backlog steering (inventory, edit, bulk, milestones, labels). The inventory is in
   [`backlog.md`](../spec/backlog.md) (#90): the page of work items reads the cache, with filters, counters, the
   completeness of each item, the hygiene panel and the CSV export; an open item is edited from its row (#94), the
-  first write the application sends, and four parity fixtures of the domain are replayed. The other edits (several
-  items at once, blockers, milestones, theme labels) are the next parts of the slice.
+  first write the application sends, and four parity fixtures of the domain are replayed; the same change is applied
+  to several items at once (#96). The other edits (blockers, milestones, theme labels) are the next parts of the
+  slice.
 - Redmine connector, links and sync. The request-tracker connector's reads are in
   [`providers.md`](../spec/providers.md) (#91): a request and the leaves of its tree of sub-requests, read from
   Redmine behind an abstraction, with a synthetic Redmine for the tests. The links, their sync and the writes are the

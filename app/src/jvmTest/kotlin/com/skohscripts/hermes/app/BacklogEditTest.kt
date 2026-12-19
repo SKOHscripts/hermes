@@ -192,4 +192,82 @@ class BacklogEditTest {
         assertFalse(TEST_TOKEN in errors.single())
         assertEquals(items[0], cached(1))
     }
+
+    /** backlog R11: the table is a form with a box on each row, and under it the change to apply: milestone, labels and a theme. */
+    @Test
+    fun showsTheBulkForm() {
+        pages { client ->
+            val html = client.get("/work-items?label=bug").bodyAsText()
+            assertTrue("<form action=\"/work-items/bulk?label=bug\" method=\"post\">" in html, html)
+            assertTrue("<input type=\"checkbox\" name=\"item\" value=\"1\" aria-label=\"Select #1\">" in html, html)
+            assertTrue("<input type=\"checkbox\" id=\"select-all\" hidden=\"hidden\" aria-label=\"Select every work item\">" in html, html)
+            assertTrue("<legend>Change the selected work items</legend>" in html, html)
+            assertTrue("<p id=\"selected-count\" data-text=\"{0} selected\"></p>" in html, html)
+            assertEquals(listOf("" to "unchanged", "-" to "remove the milestone", "0.1" to "0.1", "0.2" to "0.2"), options(html.substringAfter("<fieldset>"), "milestone"))
+            val themes = listOf("" to "none", "core" to "core", "reports" to "reports", "reports:kpi" to "reports:kpi")
+            assertEquals(themes, options(html, "addTheme"))
+            assertEquals(themes, options(html, "removeTheme"))
+            val fields = html.substringAfter("<fieldset>").substringBefore("</fieldset>")
+            for (part in listOf("<input type=\"text\" name=\"addLabels\">", "<input type=\"text\" name=\"removeLabels\">", "<button type=\"submit\">Apply to the selected work items</button>")) {
+                assertTrue(part in fields, part)
+            }
+            for (name in listOf("Milestone", "Theme to add", "Theme to remove", "Labels to add, separated by commas")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(fields), name)
+            assertTrue("getElementById('select-all')" in html.substringAfter("<script>"))
+            // A closed item can be selected too.
+            assertTrue("name=\"item\" value=\"2\"" in client.get("/work-items").bodyAsText())
+        }
+        pages(example.copy(dependencies = dependencies.copy(themes = null))) { client ->
+            val html = client.get("/work-items").bodyAsText()
+            assertEquals(emptyList(), options(html, "addTheme") + options(html, "removeTheme"))
+            assertTrue("name=\"addLabels\"" in html)
+        }
+    }
+
+    /** backlog R12: each selected item gets the change in one write when it changes anything, a failure does not stop the others, and the notice counts them. */
+    @Test
+    fun changesTheSelectedItems() = pages { client ->
+        // Cached, and gone from the tracker since.
+        store.saveWorkItem(API, PROJECT, item(4, "bug"))
+        val answer = client.form(
+            "/work-items/bulk?state=open",
+            "item" to "3", "item" to "1", "item" to "4", "item" to "2", "item" to "3", "item" to "77", "item" to "x",
+            "milestone" to "0.1", "addLabels" to "docs", "removeLabels" to "bug", "addTheme" to "reports:kpi", "removeTheme" to "core",
+        )
+        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=open", answer.status to answer.headers[HttpHeaders.Location])
+        // In the order of the numbers; the closed item too.
+        assertEquals(listOf(1L, 2L, 3L), fake.writes.map { it.path.substringAfterLast('/').toLong() })
+        assertEquals(4, fake.writeAttempts)
+        assertEquals(listOf(state, "docs", "theme:reports:kpi", "theme:reports"), cached(1).labels)
+        assertEquals("0.1", cached(1).milestone)
+        assertEquals(listOf("ana"), cached(1).assignees)
+        assertEquals(listOf("docs", "theme:reports:kpi", "theme:reports") to "0.1", cached(2).labels to cached(2).milestone)
+        assertEquals(listOf("theme:reports", "theme:reports:kpi", "docs") to "0.1", cached(3).labels to cached(3).milestone)
+        assertEquals(listOf("bug"), cached(4).labels)
+        val notice = Regex("<p role=\"status\">([^<]*)</p>").find(client.get("/work-items").bodyAsText())!!.groupValues[1]
+        assertTrue(Regex("Changed: 3\\. Already as asked: 0\\. Failed: #4 \\(.*404.*\\)\\.").matches(notice), notice)
+        assertTrue(errors.single().startsWith("edit: #4: "), errors.single())
+
+        // The same again: the three are as asked, the fourth still fails.
+        client.form("/work-items/bulk", "item" to "1", "item" to "2", "item" to "3", "milestone" to "0.1", "addLabels" to "docs", "removeTheme" to "core")
+        assertTrue("<p role=\"status\">Changed: 0. Already as asked: 3.</p>" in client.get("/work-items").bodyAsText())
+        assertEquals(4, fake.writeAttempts)
+
+        // The milestone removed, of the items that have one; the theme removed alone, its sub-theme kept.
+        client.form("/work-items/bulk", "item" to "1", "item" to "3", "milestone" to "-", "removeTheme" to "reports")
+        assertEquals(listOf(null, null), listOf(cached(1).milestone, cached(3).milestone))
+        assertEquals(listOf(state, "docs", "theme:reports:kpi"), cached(1).labels)
+        assertEquals("0.1", cached(2).milestone)
+        assertTrue("Changed: 2. Already as asked: 0." in client.get("/work-items").bodyAsText())
+
+        // Nothing selected, nothing asked, an unknown milestone alone: nothing is sent.
+        val writes = fake.writeAttempts
+        for (fields in listOf(listOf("addLabels" to "ux"), listOf("item" to "1", "milestone" to "", "addLabels" to " "), listOf("item" to "99", "addLabels" to "ux"))) {
+            assertEquals(HttpStatusCode.SeeOther, client.form("/work-items/bulk", *fields.toTypedArray()).status)
+            assertTrue("<p role=\"status\">Nothing to change: select work items and say what to change.</p>" in client.get("/work-items").bodyAsText(), "$fields")
+        }
+        client.form("/work-items/bulk", "item" to "1", "milestone" to "2.0")
+        assertTrue("Changed: 0. Already as asked: 1." in client.get("/work-items").bodyAsText())
+        assertEquals(HttpStatusCode.Forbidden, client.form("/work-items/bulk", "item" to "1", "addLabels" to "ux", origin = "https://elsewhere.example.org").status)
+        assertEquals(writes, fake.writeAttempts)
+    }
 }

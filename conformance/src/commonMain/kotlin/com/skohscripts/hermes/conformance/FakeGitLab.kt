@@ -140,11 +140,16 @@ class FakeGitLab(private val token: String) {
     /** [item] with the description, labels, milestone and assignees of a PUT [body] applied, as GitLab does. */
     private fun update(project: String, item: WorkItem, body: JsonObject): WorkItem {
         fun names(key: String) = body[key]?.jsonPrimitive?.content?.split(",").orEmpty()
-        val milestone = body["milestone_id"]?.jsonPrimitive?.long?.let { id -> milestones.getValue(project).first { it.id == id }.title }
+        val milestoneId = body["milestone_id"]?.jsonPrimitive?.long
         return item.copy(
             description = body["description"]?.jsonPrimitive?.content ?: item.description,
             labels = (item.labels - names("remove_labels").toSet() + names("add_labels")).distinct(),
-            milestone = milestone ?: item.milestone,
+            // 0 removes the milestone, as GitLab does.
+            milestone = when (milestoneId) {
+                null -> item.milestone
+                0L -> null
+                else -> milestones.getValue(project).first { it.id == milestoneId }.title
+            },
             assignees = (body["assignee_ids"] as? JsonArray)?.mapNotNull { id -> members.getValue(project).firstOrNull { it.id == id.jsonPrimitive.long }?.username } ?: item.assignees,
         )
     }

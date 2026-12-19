@@ -155,7 +155,7 @@ class BacklogTest {
         assertEquals(LabelChanges(listOf("topic/a", "topic/a/b"), emptyList()), themeChanges(emptyList(), emptyList(), "a/b", ThemeSettings("topic/", "/")))
     }
 
-    /** backlog R9: an edit becomes one change: a state and a priority replace the others, a known milestone is set, an assignee replaces, labels are added and removed. */
+    /** backlog R9, R12: an edit becomes one change: a state and a priority replace the others, a known milestone is set, an assignee replaces, labels are added and removed. */
     @Test
     fun plansAnEdit() {
         val milestones = listOf(Milestone(11, "1.0", true), Milestone(12, "1.1", true))
@@ -172,6 +172,9 @@ class BacklogTest {
         assertEquals(WorkItemChange(), plan(ItemEdit(state = "blocked", priority = "urgent", milestone = "2.0")))
         assertEquals(WorkItemChange(milestoneId = 12), plan(ItemEdit(milestone = "1.1")))
         assertEquals(WorkItemChange(), plan(ItemEdit(milestone = "1.0")))
+        // The change of several items can remove the milestone, of an item that has one.
+        assertEquals(WorkItemChange(milestoneId = 0), plan(ItemEdit(removeMilestone = true, milestone = "1.1")))
+        assertEquals(WorkItemChange(), plan(ItemEdit(removeMilestone = true), current.copy(milestone = null)))
         assertEquals(WorkItemChange(assigneeIds = listOf(7)), plan(ItemEdit(assigneeId = 7)))
         assertEquals(false, plan(ItemEdit(assigneeId = 7)).isEmpty())
         // Labels: blanks dropped, what the item has is not added, what it lacks is not removed, and an added label is never removed.
@@ -188,7 +191,7 @@ class BacklogTest {
         // Everything at once, in one change.
         assertEquals(
             WorkItemChange(addLabels = listOf("docs", "theme:ops", "state::review", "priority::2"), removeLabels = listOf("state::ready", "State::Doing", "priority::3"), milestoneId = 12, assigneeIds = listOf(8)),
-            plan(ItemEdit("state::review", "priority::2", "1.1", 8, listOf("docs"), emptyList(), listOf("core"), "ops")),
+            plan(ItemEdit("state::review", "priority::2", "1.1", false, 8, listOf("docs"), emptyList(), listOf("core"), "ops")),
         )
         // Without the dependencies object: no state, no priority, no theme; labels, milestone and assignee still.
         assertEquals(WorkItemChange(addLabels = listOf("docs"), milestoneId = 12), planEdit(current, ItemEdit(state = "state::review", priority = "priority::1", milestone = "1.1", addLabels = listOf("docs"), themes = emptyList()), null, milestones))
