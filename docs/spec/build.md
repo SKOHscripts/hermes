@@ -85,12 +85,10 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   A failure in either job turns the pull request red.
 - **R9.** The conformance replay runs in `check` on both targets: it lists the fixture files (`*.json`, at any depth)
   of `conformance/fixtures/`, whose format #25 defines; each file names its domain and its function, and a replay is
-  registered for a domain and a function. The test holds the list of the domains whose rewrite has started, empty in
-  the skeleton, then `guards` from its slice (`guards.md`) and `ci-robot` from its last one, the reminders
-  (`ci-robot.md`); a domain rewritten over several slices (`providers`)
-  joins the list with its last one, and the replays of its earlier slices are registered, so they run before. A file of a listed domain with no replay fails the test,
-  naming the file, so a domain is never rewritten with a fixture left unreplayed; a file of another domain is pending.
-  The test prints "conformance: <r> files replayed, <p> pending (domains not rewritten yet).".
+  registered for a domain and a function. A file without a replay is listed in the test with the reason it is left
+  out: the spec that drops its feature, or the issue it waits for (`conformance.md`, § Business rules). A file with
+  neither fails the test, naming the file; so does an entry of the list that has a replay or names no file. The test
+  prints "conformance: <r> files replayed, <l> left out (dropped or deferred, each with its reason).".
 
 #### Release
 
@@ -295,8 +293,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   lists `conformance/fixtures/` with kotlinx-io, relative to the module directory, which both test tasks use as their
   working directory. The directory is declared as an input of both test tasks, so a changed fixture runs the
   replay again (#75). #25 defines the fixture format and the comparison rules; the test counts `*.json` files only, so
-  the `README.md` of the directory is not a fixture. The fixtures of #25 arrive before their domains are rewritten
-  (Phase 5): they are pending until a slice lists its domain.
+  the `README.md` of the directory is not a fixture. The fixtures of #25 arrived before their domains were rewritten
+  (Phase 5) and were pending until then; since every domain is rewritten, none is (#156).
 - **`release.yml`** ("HERMES release"), `workflow_dispatch` with the input `version`, concurrency group
   `hermes-release` without cancellation, `contents: read` by default:
   - `gate`: checkout of `main` with `fetch-depth: 0` and `submodules: true`; the checks of R11 in order (ref, format,

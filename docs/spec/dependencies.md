@@ -424,8 +424,8 @@ Phase 5, named here.
   current and target values side by side as the reference's page does (DEP-29): the journal text names the target.
 - **The labels after a label write** (fixture `dependencies/applyLabelChange.json`): the reference predicts them, a
   scoped label replacing the labels of its scope, when the tracker does not answer them; the connector answers the
-  work item after each change (`providers.md` R10), and exclusive scoped labels are a capability of the slice
-  "Backlog steering" (`providers.md` § Out of scope), which replays the fixture.
+  work item after each change (`providers.md` R10), and exclusive scoped labels are a capability to declare
+  (`providers.md` § Out of scope, #180), which replays the fixture.
 
 ## 2. Technical solution
 

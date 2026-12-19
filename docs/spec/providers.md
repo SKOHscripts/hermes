@@ -443,7 +443,8 @@ Phase 5, named here.
   `history.md` R5.
 - **Settings**: the log level, the first half of PRV-12; the proxy, the TLS settings and their diagnostics, PRV-11; the
   proxy settings applied without restart, PRV-18 (fixture `providers/proxyEnvironment.json`); the retry count as a
-  setting (R7): the slice "Settings, secrets, roles, sharing, history". PRV-11 and PRV-18 are deferred rather than taken
+  setting (R7): the slice "Settings, secrets, roles, sharing, history", which was closed without PRV-11 and PRV-18:
+  #179. PRV-11 and PRV-18 are deferred rather than taken
   here because the connector does not build its HTTP engine: the caller does (CIO in the application, Curl in WALL-E),
   and the proxy and the trust store are that engine's configuration; WALL-E already follows the proxy variables and
   its CA bundle (`ci-robot.md` R7), and the application's JVM honours `javax.net.ssl.trustStore`. The reference sets
@@ -458,7 +459,7 @@ Phase 5, named here.
   instead of upgrading its database; the migrations of the rewrite's own store are the storage slice's.
 - **Reads this slice does not offer**: incremental reads of the items updated after a date, the slice "Backlog steering". The project's ID is
   read with each work item (R1), for the dependency run.
-- **Capabilities detected at run time** (decision 0005): exclusive scoped labels, with "Backlog steering". Native
+- **Capabilities detected at run time** (decision 0005): exclusive scoped labels, #180. Native
   "blocks" links are not detected: the dependency run's mirror has a profile switch instead (`dependencies.md`
   § Decisions, question 7).
 - **Setting and releasing the current role per HTTP request**, the scoping part of GRD-18: the slice "Settings,

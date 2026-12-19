@@ -67,10 +67,10 @@ must say which features of the inventory they prove, so that the missing ones ar
   path, normalised body) and the final tracker state; the check validates this shape like the function kind.
 - **R8.** When `python3 tools/conformance.py coverage` runs, it prints, for each domain classified in
   `conformance/features.json`, how many of its features that compute or write are cited by at least one case, the IDs
-  of class `computes` that are not ("without a case"), and the IDs of class `writes` or `scenario` that are not ("left
-  for end-to-end scenarios"), then the number of domains and features not classified yet; it always exits 0. `check`
+  of class `computes` that are not ("without a case"), the IDs of class `writes` or `scenario` that are not ("left
+  for end-to-end scenarios"), and the IDs of class `dropped` ("dropped"), which it does not count, then the number of domains and features not classified yet; it always exits 0. `check`
   fails when `conformance/features.json` names a feature that does not exist or gives it a class other than
-  `computes`, `writes`, `scenario` or `none`.
+  `computes`, `writes`, `scenario`, `none` or `dropped`.
 - **R9.** When the owner runs the exporter in the reference repository, it writes the whole fixture tree into the
   output folder given on its command line, in the canonical form of R3, from synthetic models written in the
   exporter; two runs write identical bytes. The owner copies the tree into `conformance/fixtures/` and runs `check`.
@@ -119,11 +119,21 @@ must say which features of the inventory they prove, so that the missing ones ar
 - **Coverage classes** (`conformance/features.json`): `computes` (calculates a value or decides a change), `writes`
   (sends a write to a tracker or to the local store), `scenario` (computes, but only inside a whole operation of the
   application, such as a page built from the store or a run, with no pure function to export), `none` (displays,
-  navigates or configures only). A feature that computes or writes needs at least one case: a function case for
+  navigates or configures only), `dropped` (the reference has it and the rewrite does not, by a decision that the
+  spec of its domain records: it needs no case, and the report counts it apart). A feature that computes or writes
+  needs at least one case: a function case for
   `computes`, a journal case for `writes` and `scenario`, which the report lists apart as left for end-to-end
   scenarios. A function case may also cite a `writes` feature for the pure decision inside it (which native links to
   keep). Features are classified domain by domain, when the domain is exported; an unclassified feature is counted,
   not required.
+- **Fixtures left out**: every fixture file is replayed, or listed in the replay test with its reason, one line
+  each (`build.md` R9): "dropped" with the spec that says so, or "deferred" with its issue. A file left out stays in
+  the tree: the exporter writes the whole tree (R9), and a deferred feature is replayed with its issue. On
+  2026-12-20, 23 files are left out: the label migration (three files, #177), the type of an item (#175), the
+  hierarchy (#176), the panels of the dependencies (three files, #114), the capacity panel (#178), the time left
+  of a run (#113), the proxy (#179), the scoped labels (#180), and what the specs drop: the legacy settings (five
+  files), the environment of the reference's packager, the criteria of the reference when none is saved (three
+  files), the list of states typed in a field, and the stakeholder form.
 - **Exclusions**: a reference defect recorded by the inventory audit is never a fixture; it is listed in the file's
   `excluded` with its features and reason. So is a behaviour blocked by a hard-coded instance value that cannot be
   translated (R2).
@@ -434,6 +444,12 @@ None: files only.
   `*.json` files at any depth under `conformance/fixtures/` (the schema lives outside it), keys its replays by domain
   and function, and compares as § Business rules says. Rejected: failing on any file without a replay, which would
   keep the build red from this export to the end of Phase 5.
+- **No fixture is pending without a reason** (2026-12-20, #156). The list of started domains let a file of any
+  other domain wait for ever, and "domains not rewritten yet" was no longer true of any. The test now names each
+  file it does not replay. Rejected: removing the files of dropped features, which the next export would write
+  again; a `status` key in each file, which the exporter of the reference would have to know.
+- **`dropped` is a class** (2026-12-20, #156): a feature that the rewrite leaves out by decision is neither
+  "without a case" nor display-only; the coverage report counts it apart.
 
 ### Open questions
 

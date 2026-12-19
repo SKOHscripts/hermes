@@ -294,17 +294,18 @@ Each feature of the inventory that this part does not cover goes to the part or 
   its page of themes and returns there; they are `themes.md` R11 to R14.
 - **The type of an item**, "tracked request" or "development": its badge and the split rate (the rest of BKL-01),
   its filter (the rest of BKL-12), its counters (the rest of BKL-14) and its column of the export (the rest of
-  BKL-45) need the links between requests and work items: the slice "Redmine connector, links and sync".
-- **The hierarchy and the last comment** (the rest of BKL-15, BKL-19) need the hierarchy read of PRV-21: a later
-  part of this slice.
+  BKL-45): #175, the links between requests and work items being there since `links.md`.
+- **The hierarchy and the last comment** (the rest of BKL-15, BKL-19) need the hierarchy read of PRV-21: #176.
 - **The questions of the steering page** (BKL-02) and the freshness of the history in the header (the rest of
   BKL-18): the slice "Forecasting, roadmap, weekly report".
-- **The workflow states as settings** (BKL-10, BKL-44) and the display of the blocked label as a state (BKL-43):
-  with the edit panel, which shows and changes the state. The states themselves are already in the profile.
+- **The workflow states typed in a field** (BKL-44, fixture `labelList`) and cleaned when saved (a part of
+  BKL-10): dropped. The states are a list of the profile, which refuses a blank or a duplicate instead of removing
+  it (`skeleton.md` R6); the settings page edits the profile (`settings.md`). The blocked label shown as a state
+  (BKL-43) is the "blocked" mark of the lines (`work-queues.md`).
 - **Rights** (BKL-20), and the hygiene window and list size as settings (the rest of BKL-09): the slice "Settings,
   secrets, roles, sharing, history".
 - **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): deferred to after the cutover
-  (`docs/inventory/backlog.md`, "Decisions").
+  (`docs/inventory/backlog.md`, "Decisions"), #177.
 
 ## 2. Technical solution
 
@@ -429,7 +430,9 @@ catalogue.
   reference computes without showing them, nor "without state", which the "To do" page lists as an inconsistency
   (`work-queues.md` R18), with today the day of the case's `now`; `backlogCsv`, every cell but `tracked`
   (§ Out of scope), a state "opened" read as "open" and the blockers without the reference marks that the rewrite
-  drops (above); `backlogCounters` and `inventoryOrder` wait for the links and for the hierarchy.
+  drops (above); `backlogCounters` and `inventoryOrder` wait for #175 and #176; `workflowStates`, the state that the labels name
+  among the states of the case as the reference cleaned them, not the cleaning (§ Out of scope) nor the name
+  shown, which is the page's.
 - **A milestone write refreshes the whole cache** (2026-12-19, #100): the reference refreshes the milestones after
   a creation and everything after a change. The rewrite has one refresh, the one of the "Refresh" button, and uses
   it for both: no second way to write the cache, at the price of reading the items again after a creation.
