@@ -243,6 +243,38 @@ class LaunchTest {
         assertEquals(emptyList(), err)
     }
 
+    /** work-queues R35: a profile that names French gives pages in French, which say so; the default and the demo stay in English. */
+    @Test
+    fun speaksTheLanguageOfTheProfile() = runTest {
+        val french = createTempDirectory("hermes-profile").resolve("profile.json")
+        Files.writeString(french, File(exampleProfile()).readText().replaceFirst("{", "{\n  \"language\": \"fr\","))
+        suspend fun page(vararg args: String): String {
+            val running = assertIs<Launch.Running>(run(*args))
+            return try {
+                HttpClient().use { it.get("http://127.0.0.1:${running.port}/work-items").bodyAsText() }
+            } finally {
+                running.stop()
+            }
+        }
+        try {
+            val html = page("--profile", "$french")
+            for (part in listOf("<html lang=\"fr\">", "<title>Fiches · HERMES</title>", "<h1>Fiches</h1>", "<li><a href=\"/to-do\">À faire</a></li>", "Le cache ne contient aucune fiche : rafraîchissez le backlog.")) {
+                assertTrue(part in html, "$part\n$html")
+            }
+            for (args in listOf(listOf("--profile", exampleProfile()), listOf("--demo"))) {
+                val english = page(*args.toTypedArray())
+                assertTrue("<html lang=\"en\">" in english && "<h1>Work items</h1>" in english, english)
+            }
+        } finally {
+            useLanguage("en")
+        }
+        // Another language is a problem of the profile.
+        Files.writeString(french, File(exampleProfile()).readText().replaceFirst("{", "{\n  \"language\": \"de\","))
+        err.clear()
+        assertEquals(Launch.Exit(2), run("--profile", "$french"))
+        assertTrue(err.any { "language" in it }, "$err")
+    }
+
     /** exports-and-sharing R13: `--network` says where the other machines reach HERMES, and answers a Host that names the machine, by a loopback name, an address of an interface or its name; any other is refused. */
     @Test
     fun listensOnTheNetwork() = runTest {

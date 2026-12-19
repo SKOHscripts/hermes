@@ -295,6 +295,7 @@ private suspend fun serve(
     desktop: Desktop = Desktop(false, emptyMap(), Machine()),
     lock: InstanceLock? = null,
 ): Launch {
+    useLanguage(profile.language)
     val settings = profile.deliveryTracker
     val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO), descriptionWrites(profile, store))
     if (demo != null) {
