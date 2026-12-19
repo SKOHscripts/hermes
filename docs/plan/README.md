@@ -148,7 +148,9 @@ then shadow run with zero difference, then done.
   reminders of WALL-E are the second part (#120).
 - Forecasting, roadmap, weekly report. The core of the forecast is in [`forecast.md`](../spec/forecast.md) (#103):
   the team throughput, the weekly samples, the Monte Carlo forecast in weeks, the order of versions and the remaining
-  effort of an item; the working days (#38), the dates and the pages are the next parts of the slice.
+  effort of an item. The working days come from the shared holidays module of the suite, which `core` compiles
+  ([decision 0011](../decisions/0011-shared-kotlin-sources.md), #38); the dates and the pages are the next parts of
+  the slice.
 - Release notes and exports.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.

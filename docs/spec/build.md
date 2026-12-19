@@ -130,11 +130,16 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   kotlinx-serialization and kotlinx-datetime (the allowlist of R3). Its code is in `commonMain` and is compiled for
   linuxX64, so a `java.*` import or a JVM-only library fails that compilation: the native build checks the rest of the
   rule. It never talks to the network, a database, a file or the clock directly.
+- **The shared Kotlin modules of the suite.** `core` compiles the `commonMain` sources of the holidays module from
+  the `wip` submodule, `wip/kotlin/holidays`, with its own targets, and gives kotlinx-datetime to the modules that
+  depend on it, as the shared module's signatures hold its dates (decision 0011, #38). The shared module's build
+  file, which applies the Android plugin for Kairos, is not used. Without the submodule the build stops at
+  configuration and says "The wip submodule is empty: run `git submodule update --init`.".
 - **Versions.** `gradle/libs.versions.toml` holds every version: a module's build file names a dependency through
   the catalog only (a review rule; R4 catches what a build can). The keys HERMES shares with Kairos's
   `kmp/gradle/libs.versions.toml` have Kairos's names and values (SKOHscripts/Kairos at `aa9ffd6`, 2026-12-17):
   `kotlin` 2.4.20, `coroutines` 1.11.0, `serialization` 1.11.0, `sqldelight` 2.4.0 (with the library key
-  `sqldelight-sqlite-driver` and the plugin key `sqldelight`), and later `datetime` 0.8.0 when a module first uses it;
+  `sqldelight-sqlite-driver` and the plugin key `sqldelight`), and `datetime` 0.8.0, the value of wip's catalog;
   the wrapper is Gradle 9.8.0 and every module compiles with `jvmToolchain(21)`. A key
   is added only with the first module that uses it. Kairos leads: HERMES moves a shared version only to Kairos's
   value, in a pull request of its own.
@@ -144,6 +149,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | Library | Modules | Licence |
   |---|---|---|
   | Kotlin, kotlinx-coroutines, kotlinx-serialization | all | Apache-2.0 |
+  | kotlinx-datetime 0.8.0 (the dates of the shared holidays module) | `core`, and through it all | Apache-2.0 |
   | Ktor 3.6.3: client core (`providers`), CIO client (`app`), Curl client (`wall-e`), CIO server (`app`, `conformance`), HTML builder with kotlinx.html (`app`), client mock and server test host (tests) | see column | Apache-2.0 |
   | java-keyring 1.0.4 (`app`), with secret-service, dbus-java and JNA | `app` | BSD-3-Clause; secret-service MIT; JNA LGPL-2.1-or-later or Apache-2.0; dbus-java listed by the implementing pull request |
   | kotlinx-io (tests of `conformance`; already a dependency of Ktor) | `conformance` | Apache-2.0 |
@@ -222,12 +228,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **Installers** (`.deb`, `.rpm`), a desktop entry and an icon: with the desktop slice (DSK-03). The portable image is
   enough to run HERMES and closest to the single executable of the reference (DSK-01).
 - **Windows and macOS**: not built until a user needs them (decision 0003).
-- **The included build of wip.** The shared Kotlin modules of wip will be included from the `wip` submodule
-  (SKOHscripts/wip#23; the proposal under review is `includeBuild("wip/kotlin")` from the root settings). The
-  skeleton uses no shared module, so it does not include it; the first use (holidays, the tools' side of
-  SKOHscripts/wip#24) adds the `includeBuild` line, `submodules: true` in the Gradle jobs, and the check that the
-  shared keys of both catalogs are equal. If the shared build keeps an Android target, that change also installs the
-  Android platform it compiles against in the Gradle jobs.
+- **The check that the shared catalog keys are equal.** `core` compiles the shared holidays module of wip from the
+  submodule's sources ("Business rules and data", decision 0011); comparing the keys both catalogs share,
+  `datetime` first, is not automated yet.
 - **An automatic check of the Kairos versions.** Until the included build exists, equality with Kairos rests on the
   rule above, on review, and on the acceptance step of `skeleton.md` (A5). Reading Kairos's catalog over the network
   in CI was rejected (§ Decisions).
