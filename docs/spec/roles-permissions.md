@@ -124,6 +124,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/login`, `/login/setup`, `/logout` | none | none |
   | `/roles` and under | `settings.admin` | `settings.admin` |
   | `/shared/<token>` | none | |
+  | `/history` | `history.read` | |
   | `/settings` | `settings.own` | |
   | `/settings/secrets` | | `settings.own` |
   | `/links` and under | `links.read` | `links.write` |
@@ -149,7 +150,6 @@ set of rights, and a page that a role may not use says so instead of acting.
   application starts open again. Nothing else resets a password.
 - **A form sent from another site** is refused as every form is (`work-queues.md` R34), the sign-in forms
   included.
-- **`history.read`** guards no page yet: the history page comes later.
 
 ### Non-functional requirements
 

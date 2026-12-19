@@ -44,7 +44,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 #### Opening and schema versions
 
 - **R1.** When the application opens the store on a file that does not exist or is empty, HERMES creates the file and
-  writes the current schema in it, at version 6; when the file already holds version 6, HERMES opens it as it is, with
+  writes the current schema in it, at version 7; when the file already holds version 7, HERMES opens it as it is, with
   its data.
 - **R2.** When the file holds an older version of the schema, HERMES upgrades it to the current version in one
   transaction, keeping every row; if a step fails, the file keeps its old version and its data, and the opening fails
@@ -136,6 +136,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   file, even after a deletion, and the times of its creation and of its last save. It gives the drafts of a
   project, the last saved first, and one draft by its number; it replaces a draft that exists and dates the save;
   it deletes one; a save and a deletion answer whether the project had the draft (REL-02, REL-06).
+- **R22.** When a synchronisation ends (`history.md` R1), HERMES stores its entries under the tracker address and
+  the project path, in the order they are given: the start of the run, the time, the source, the outcome, the
+  work item or the request, and the text. It gives the newest entries of a project, the last stored first, up to
+  a number asked, and the number of entries the project has (PRV-10).
 
 ### Business rules and data
 
@@ -143,7 +147,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   exist: the store creates the file, the application its directory (R14).
 - **Schema version.** An integer written in the file, from 1. Version 1 holds the description backups; version 2 adds
   the work-item and milestone cache; version 3 adds the other fields of a work item and of a milestone, and the time
-  of the last refresh; version 4 adds the settings of a project; version 6 adds the release note drafts; version 5 adds the entry days of a work item and
+  of the last refresh; version 4 adds the settings of a project; version 6 adds the release note drafts; version 7 adds the history of the synchronisations; version 5 adds the entry days of a work item and
   the durations of the states left. A file without a version (version 0) and without tables is a new file.
 - **Item key.** A tracker, a project and an item reference, three texts, compared exactly:
   - the tracker is the address of its API as the profile gives it (`deliveryTracker.apiUrl`, for example
@@ -190,16 +194,18 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 
 ### Success criteria
 
-- R1: a missing file and an empty file get version 6 and the tables of the backups and of the cache; a reopened file
+- R1: a missing file and an empty file get version 7 and the tables of the backups and of the cache; a reopened file
   keeps its data (`StorageTest.kt::createsTheSchemaInANewFile`).
-- R2: a file at version 1 with backups opens at version 6 with its backups and an empty cache
+- R2: a file at version 1 with backups opens at version 7 with its backups and an empty cache
   (`StorageTest.kt::upgradesAVersionOneFileKeepingItsBackups`); a file at version 2 with a cached item and a cached
-  milestone opens at version 6 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`); a file at
-  version 5 with a cached item opens at version 6 with it and without draft
+  milestone opens at version 7 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`); a file at
+  version 5 with a cached item opens at version 7 with it and without draft
   (`StorageTest.kt::upgradesAVersionFiveFileKeepingItsCache`); a file at
-  version 4 with a cached item opens at version 6 with it, without entry days and without durations
+  version 4 with a cached item opens at version 7 with it, without entry days and without durations
   (`StorageTest.kt::upgradesAVersionFourFileKeepingItsCache`).
-- R3: a file at version 7 is refused with the message, and its bytes are unchanged
+- R22: the entries of two runs stored and read newest first, limited, counted, kept apart by project; a file at
+  version 6 with a setting opens at version 7 with it and without entry (`StorageTest.kt::keepsTheHistory`).
+- R3: a file at version 8 is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAFileOfANewerHermes`).
 - R4: a SQLite file with another application's table is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAnotherApplicationsDatabase`).
@@ -261,7 +267,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   request (GRD-14): the request-tracker connector slice ("Redmine connector, links and sync").
 - **A page that shows or restores the backups**: none in the reference either; the backups are read with R7.
 - **Running the refresh from a page**: the button, the notice with the counts and the notice of a failure (the
-  rest of PRV-20's notices) are the "To do" page's (`work-queues.md` R25). The history entry of a refresh (PRV-20, PRV-10): the "Settings, secrets, roles, sharing, history" slice. The isolation
+  rest of PRV-20's notices) are the "To do" page's (`work-queues.md` R25). The history entry of a refresh (PRV-20, PRV-10): `history.md` R3. The isolation
   of a failed refresh from the request sync of the same run, "Sync everything", which runs the refresh with the
   request sync and the dependency engine (PRV-07), is `dependencies.md` R30; its progress page (PRV-08) is deferred
   to #113.
@@ -269,8 +275,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   as costs, and the backfill of the entry days from the history of the tracker (PRV-06, PRV-26): #127.
 - **The run durations** of the remaining-time countdown (PRV-09): the "Redmine connector, links and sync" slice, with
   the progress page.
-- **The sync history** and its page (PRV-10, PRV-28, PRV-29, PRV-30): the "Settings, secrets, roles, sharing, history"
-  slice.
+- **The page of the sync history** (PRV-28, PRV-29, PRV-30): `history.md`; its table is R22.
 - **The upgrade of the reference's database in place** (PRV-31): the rewrite never opens the reference's database; its
   own files are upgraded by R2, and the reference's data is imported at cutover (Phase 6, #28).
 - **The rest of the data directory**: the instance lock, the crash file and the browser profile that the reference
@@ -333,6 +338,7 @@ version is the number of migration files.
 | 4 | `3.sqm` | `setting` (`tracker`, `project`, `key`, `value` texts; key `tracker`, `project`, `key`) |
 | 5 | `4.sqm` | `work_item` gains `release_since`, `state_since`, `blocked_since` (ISO dates or null); `state_duration` (`tracker`, `project`, `state` texts; `days` integer; `recorded_on` ISO date) |
 | 6 | `5.sqm` | `release_note` (`id` integer, the key, never given twice; `tracker`, `project` texts; `document`, the draft as JSON; `created_at`, `updated_at` in milliseconds) |
+| 7 | `6.sqm` | `history_entry` (`id` integer, the key, in the order stored; `tracker`, `project` texts; `run`, `at`, ISO instants; `source`, `outcome`, `text` texts; `item`, `request` integers or null) |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -371,6 +377,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R18 | `LocalStore.kt` (`saveWorkItem`), `Cache.sq` | `StorageTest.kt` |
 | R19, R20 | `EntryDays.kt`, `LocalStore.kt`, `Cache.sq`, `4.sqm`, `Store.kt` | `EntryDaysTest.kt`, `StorageTest.kt`, `StoreTest.kt`, `ConformanceReplayTest.kt` |
 | R21 | `LocalStore.kt`, `ReleaseNote.sq`, `5.sqm` | `StorageTest.kt` |
+| R22 | `LocalStore.kt`, `History.sq`, `6.sqm` | `StorageTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls

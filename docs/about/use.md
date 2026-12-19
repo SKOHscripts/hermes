@@ -152,3 +152,8 @@ the link before it, and "Stop sharing" ends them all. HERMES answers on your mac
 `hermes --network` for another machine to open the link, on a network you trust, since nothing is encrypted. Until
 an administrator password is set, another machine gets nothing. The rules are in the
 [exports and sharing specification](../spec/exports-and-sharing.md).
+
+The "History" page keeps what each synchronisation did: the requests whose data changed, the work items written
+with their labels and their description, the refresh, and every write of the dependency run with its cause.
+The entries are grouped by run, the last one open; a failure stays there after its notice is gone. The rules are
+in the [history specification](../spec/history.md).

@@ -1,0 +1,11 @@
+insert:
+INSERT INTO history_entry (tracker, project, run, at, source, outcome, item, request, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- The newest entries of a project, the last stored first (storage R22).
+newest:
+SELECT run, at, source, outcome, item, request, text FROM history_entry
+WHERE tracker = ? AND project = ?
+ORDER BY id DESC LIMIT ?;
+
+countOfProject:
+SELECT count(*) FROM history_entry WHERE tracker = ? AND project = ?;

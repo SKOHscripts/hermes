@@ -212,7 +212,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
   changes and why; the caller counts the writes of each step for its summary (DEP-28). The journal also holds the
   work items read, each with the labels, the milestone and the description the plan leaves it, which the
   reminders of WALL-E read (`ci-robot.md` R8). Once applied, each write carries its error, or none when it was
-  sent. Nothing is stored: keeping the journal as history is a later slice's.
+  sent. The synchronisation page keeps the journal as history (`history.md` R4).
 - **R24.** When the run is given the versions of request blockers, by request number, the propagation uses them (R11).
   Native WALL-E has no access to the request tracker and gives none, as the reference's script does: a request blocker
   then requires no release, and its row keeps the version, status and lifted state it says (R2, R13).
@@ -411,7 +411,7 @@ Phase 5, named here.
 - **What the run leaves to other slices**: creating a missing release milestone, with its setting and its due date in
   working days (the first half of DEP-08; the run notes the milestone instead, R18): the slice "Backlog steering",
   which brings the milestone writes (`providers.md` § Out of scope); keeping the journal as one history entry per item
-  (the history part of DEP-13): the slice "Settings, secrets, roles, sharing, history"; running the run from the
+  (the history part of DEP-13): `history.md` R4; running the run from the
   application, after the backlog refresh (the trigger of DEP-28): the slice "Redmine connector, links and sync", which
   brings "Sync everything" (PRV-07).
 - **The progress of "Synchronise everything"**: its progress page and its remaining-time estimate

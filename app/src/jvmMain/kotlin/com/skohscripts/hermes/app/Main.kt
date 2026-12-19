@@ -280,11 +280,13 @@ private suspend fun serve(
         milestonesPage(profile, tracker, store, notice, err)
         // Without its key the request tracker is not read (links R7).
         val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, HttpClient(ClientCIO)) } }
-        val linkSync = LinkSync(profile, store, requests, err, tracker)
+        val journal = Journal(store, profile)
+        val linkSync = LinkSync(profile, store, requests, err, tracker, journal)
         linksPage(profile, store, notice, linkSync, share = share)
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
-        syncPage(profile, store, notice, linkSync, tracker, err)
+        syncPage(profile, store, notice, linkSync, tracker, err, journal)
+        historyPage(profile, store)
         toDoPage(profile, store, notice)
         reportPage(profile, store)
         themesPages(profile, tracker, store, notice, err)

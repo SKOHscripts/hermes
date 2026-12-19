@@ -9,6 +9,8 @@ import com.skohscripts.hermes.core.backlog.NO_TRACKING
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.history.HistoryEntry
+import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
@@ -163,6 +165,22 @@ class LocalStore private constructor(
         database.releaseNoteQueries.delete(tracker, project, id)
         database.releaseNoteQueries.changed().executeAsOne() > 0
     }
+
+    /** Stores the entries of a run of the project, in their order (storage R22). */
+    fun addHistory(tracker: String, project: String, entries: List<HistoryEntry>) = database.transaction {
+        for (entry in entries) {
+            database.historyQueries.insert(tracker, project, entry.run, entry.at, entry.source, entry.outcome.name, entry.item, entry.request, entry.text)
+        }
+    }
+
+    /** The newest entries of the project, the last stored first, [limit] at most (storage R22). */
+    fun history(tracker: String, project: String, limit: Long): List<HistoryEntry> =
+        database.historyQueries.newest(tracker, project, limit) { run, at, source, outcome, item, request, text ->
+            HistoryEntry(run, at, source, Outcome.valueOf(outcome), text, item, request)
+        }.executeAsList()
+
+    /** How many entries the project has (storage R22). */
+    fun historySize(tracker: String, project: String): Long = database.historyQueries.countOfProject(tracker, project).executeAsOne()
 
     private fun releaseNote(id: Long, document: String, createdAt: Long, updatedAt: Long): ReleaseNote =
         Json.decodeFromString(ReleaseNote.serializer(), document).copy(id = id, createdAt = createdAt, updatedAt = updatedAt)
