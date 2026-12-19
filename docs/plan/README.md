@@ -112,7 +112,8 @@ then shadow run with zero difference, then done.
   connector in [`providers.md`](../spec/providers.md) (#66): conformance tests green; the shadow run of the guards and
   of the connector's writes is its acceptance step A1, the owner's, on the reference tracker. The local store is in
   [`storage.md`](../spec/storage.md) (#67): its description backups and work-item cache are tested, with no fixture to
-  replay; nothing opens it until the application gives its backups to the connector and the pages read the cache.
+  replay; the application opens it at start-up and a refresh run fills the cache (#83), which the "To do" page is
+  the first to read.
 - Dependency engine and native WALL-E. This is the first real replacement: the generated Python script disappears.
   The engine's pure computations and the run that applies its plan through the connector are in
   [`dependencies.md`](../spec/dependencies.md) (#70, #73), with their conformance tests green; native WALL-E, which reads a profile and runs it in a scheduled pipeline, is in

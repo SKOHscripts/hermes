@@ -12,6 +12,7 @@ kotlin {
         jvmMain.dependencies {
             api(project(":core"))
             implementation(libs.sqldelight.sqlite.driver)
+            implementation(libs.kotlinx.serialization.json)
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))

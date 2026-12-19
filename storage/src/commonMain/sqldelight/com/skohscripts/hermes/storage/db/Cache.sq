@@ -1,5 +1,10 @@
+workItemNumbers:
+SELECT number FROM work_item WHERE tracker = ? AND project = ?;
+
 workItems:
-SELECT number, title, state, web_url FROM work_item
+SELECT number, title, state, web_url, description, labels, milestone, milestone_due_date, assignees, author,
+    created_at, updated_at, closed_at, due_date, weight, comment_count, project_id
+FROM work_item
 WHERE tracker = ? AND project = ?
 ORDER BY number;
 
@@ -7,10 +12,12 @@ deleteWorkItems:
 DELETE FROM work_item WHERE tracker = ? AND project = ?;
 
 insertWorkItem:
-INSERT INTO work_item (tracker, project, number, title, state, web_url) VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO work_item (tracker, project, number, title, state, web_url, description, labels, milestone,
+    milestone_due_date, assignees, author, created_at, updated_at, closed_at, due_date, weight, comment_count, project_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 milestones:
-SELECT id, title, due_date FROM milestone
+SELECT id, title, open, start_date, due_date, description, web_url FROM milestone
 WHERE tracker = ? AND project = ?
 ORDER BY id;
 
@@ -18,4 +25,11 @@ deleteMilestones:
 DELETE FROM milestone WHERE tracker = ? AND project = ?;
 
 insertMilestone:
-INSERT INTO milestone (tracker, project, id, title, due_date) VALUES (?, ?, ?, ?, ?);
+INSERT INTO milestone (tracker, project, id, title, open, start_date, due_date, description, web_url)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+refreshedAt:
+SELECT refreshed_at FROM cache_refresh WHERE tracker = ? AND project = ?;
+
+setRefreshedAt:
+INSERT OR REPLACE INTO cache_refresh (tracker, project, refreshed_at) VALUES (?, ?, ?);

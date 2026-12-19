@@ -276,8 +276,8 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   QUE-30; the queue limit set on the page or by a one-off parameter, QUE-06; the initiatives kept in the application,
   QUE-08, and their form, the rest of QUE-25 (the rank numbers, the separators of themes, the weight of the other
   themes, the blank rows, the read-only message); the two copies for the team, QUE-15 and QUE-16, and their
-  mechanics, QUE-26; the empty states and the capability the page needs, QUE-29. The page also brings the refresh of
-  the cache it reads (`storage.md` § Out of scope).
+  mechanics, QUE-26; the empty states and the capability the page needs, QUE-29. The page also runs the refresh of
+  the cache it reads (`storage.md` R16 and § Out of scope).
 - **The capacity panel and the view by milestone**: QUE-27, and QUE-07 with its detail QUE-28, need the team's
   throughput: the slice "Forecasting, roadmap, weekly report". The fixture `work-queues/workPlan.json` stays pending
   until then.
