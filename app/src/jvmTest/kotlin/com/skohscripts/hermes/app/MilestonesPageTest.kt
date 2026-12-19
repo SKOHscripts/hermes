@@ -85,7 +85,7 @@ class MilestonesPageTest {
             "<html lang=\"en\">", "<title>Milestones · HERMES</title>", "<h1>Milestones</h1>",
             "<a href=\"/work-items\">Work items</a> · <a href=\"/to-do\">To do</a> · <a href=\"/categorisation\">Categorise</a> · <a href=\"/milestones\" aria-current=\"page\">Milestones</a>",
             "<p>$PROJECT on gitlab.example.org</p>", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\">",
-            "<caption>Milestones of $PROJECT</caption>", "<a href=\"https://gitlab.example.org/$PROJECT/-/milestones/2\">0.2</a>", "<td>0.3</td>",
+            "<caption>Milestones of $PROJECT</caption>", "<td><a href=\"/work-items?milestone=0.2\">0.2</a></td>", "<td><a href=\"/work-items?milestone=0.3\">0.3</a></td>",
             "<td>Second &lt;b&gt;release&lt;/b&gt;</td>", "<summary>Edit 0.2</summary>", "<h2>New milestone</h2>",
             // The form of an open milestone, with what it holds.
             "<form action=\"/milestones/2\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"0.2\">",

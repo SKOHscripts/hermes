@@ -64,12 +64,12 @@ class ReadinessTest {
     @Test
     fun readsTheCacheAsFlowItems() {
         val cached = listOf(
-            WorkItem(1, "One", WorkItemState.CLOSED, "", labels = listOf("bug"), milestone = "v1.4.0", milestoneDueDate = "2026-05-29", closedAt = "2026-03-02T10:00:00Z"),
+            WorkItem(1, "One", WorkItemState.CLOSED, "", labels = listOf("bug"), milestone = "v1.4.0", milestoneDueDate = "2026-05-29", createdAt = "2026-01-05T09:00:00Z", closedAt = "2026-03-02T10:00:00Z"),
             WorkItem(2, "Two", WorkItemState.OPEN, "", labels = listOf("READY", "review")),
         )
         assertEquals(
             listOf(
-                FlowItem(1, open = false, closedAt = "2026-03-02T10:00:00Z", release = "v1.4.0", releaseDue = "2026-05-29"),
+                FlowItem(1, open = false, closedAt = "2026-03-02T10:00:00Z", release = "v1.4.0", releaseDue = "2026-05-29", createdAt = "2026-01-05T09:00:00Z"),
                 FlowItem(2, workflowState = "review"),
             ),
             flowItems(cached, states),

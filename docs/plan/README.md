@@ -153,8 +153,9 @@ then shadow run with zero difference, then done.
   the team throughput, the weekly samples, the Monte Carlo forecast in weeks, the order of versions and the remaining
   effort of an item. The working days come from the shared holidays module of the suite, which `core` compiles
   ([decision 0011](../decisions/0011-shared-kotlin-sources.md), #38); the readiness of each release, with its projected end, its slip, its risk
-  and its overlaps, is on the page "Milestones" (#123); the version dashboard, the team flow, the roadmap and the
-  weekly report are the next parts of the slice.
+  and its overlaps, is on the page "Milestones" (#123), and the dashboard of a version, with its burn-up and its
+  go/no-go, on the inventory filtered on it (#126); the team flow, the roadmap and the weekly report are the next
+  parts of the slice. What these figures wait for from the history of the work items is #127.
 - Release notes and exports.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.

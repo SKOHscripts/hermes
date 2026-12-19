@@ -85,6 +85,8 @@ private class BacklogModel(
     val hygiene: Hygiene,
     /** The titles of the open cached milestones. */
     val milestones: List<String>,
+    /** The dashboard of the release the filter names, when it names one that exists (forecast R17). */
+    val dashboard: VersionDashboard? = null,
 )
 
 private val BULK_SCRIPT: String = BacklogModel::class.java.getResource("/bulk.js")!!.readText()
@@ -118,14 +120,18 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
         get("/") { call.seeOther("/work-items") }
         get("/work-items") {
             val filter = call.request.queryParameters.backlogFilter()
-            val model = withContext(Dispatchers.IO) {
-                val cached = store.workItems(delivery.apiUrl, delivery.project)
-                val items = filterBacklog(cached, filter)
-                BacklogModel(
-                    profile, notice.take(), store.refreshTime(delivery), cached, filter, items, backlogHygiene(items, today().toString(), STALE_DAYS),
-                    store.milestones(delivery.apiUrl, delivery.project).filter { it.open }.map { it.title },
-                )
+            val day = today().toString()
+            val (cached, milestones, refreshedAt) = withContext(Dispatchers.IO) {
+                Triple(store.workItems(delivery.apiUrl, delivery.project), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
             }
+            val items = filterBacklog(cached, filter)
+            // The forecast of the dashboard is computed off the request thread (forecast § Non-functional requirements).
+            val dashboard = filter.milestone?.let { release ->
+                withContext(Dispatchers.Default) { versionDashboard(profile, release, cached, milestones, kotlinx.datetime.LocalDate.parse(day)) }
+            }
+            val model = BacklogModel(
+                profile, notice.take(), refreshedAt, cached, filter, items, backlogHygiene(items, day, STALE_DAYS), milestones.filter { it.open }.map { it.title }, dashboard,
+            )
             call.respondHtml {
                 lang = message("language")
                 head {
@@ -185,6 +191,7 @@ private fun BODY.backlog(model: BacklogModel) {
             a(href = "/work-items") { +message("filter.clear") }
         }
     }
+    model.dashboard?.let { versionDashboard(it) }
     p {
         a(href = "/work-items") { +message("backlog.total", model.items.size) }
         +" · "
