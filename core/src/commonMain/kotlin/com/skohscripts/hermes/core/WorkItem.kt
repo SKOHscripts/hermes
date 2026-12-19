@@ -55,5 +55,8 @@ data class Link(val linkId: Long, val number: Long, val projectId: Long?, val ty
 
 enum class LinkType { RELATES_TO, BLOCKS, IS_BLOCKED_BY }
 
+/** A comment of a work item (providers R26); [system] when the tracker wrote it itself, to record a change. */
+data class Comment(val body: String, val system: Boolean = false)
+
 /** One event of a work item's label or milestone history (providers R8); [name] is empty when the tracker lost it. */
 data class HistoryEvent(val id: Long, val added: Boolean, val createdAt: String, val name: String)

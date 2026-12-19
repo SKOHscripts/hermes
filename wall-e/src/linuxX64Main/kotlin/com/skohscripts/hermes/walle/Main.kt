@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.robot.DryRunMode
 import com.skohscripts.hermes.core.robot.ModeOrigin
+import com.skohscripts.hermes.core.robot.ReminderRun
 import com.skohscripts.hermes.core.robot.dryRunMode
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import io.ktor.client.HttpClient
@@ -35,8 +36,10 @@ import platform.posix.getenv
 import platform.posix.stat
 import platform.posix.stderr
 import kotlin.system.exitProcess
+import kotlin.time.Clock
+import kotlin.time.Instant
 
-const val USAGE = """usage: wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--api-url URL] [--project ID_OR_PATH]
+const val USAGE = """usage: wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--max-reminders N] [--api-url URL] [--project ID_OR_PATH]
        wall-e --help | --version
 The token is read from GITLAB_TRIAGE_TOKEN only, the mode from TRIAGE_DRY_RUN; the API address and the project
 default to CI_API_V4_URL and CI_PROJECT_ID, then to the profile's."""
@@ -50,17 +53,23 @@ const val ALERT_THRESHOLD = 500
 /** Writes sent per run without --max-writes (ci-robot R4). */
 const val DEFAULT_MAX_WRITES = 50
 
+/** First reminders and follow-ups sent per run without --max-reminders (ci-robot R15). */
+const val DEFAULT_MAX_REMINDERS = 30
+
 private val VARIABLES = listOf("CI_API_V4_URL", "CI_PROJECT_ID", "GITLAB_TRIAGE_TOKEN", "SSL_CERT_FILE", "TRIAGE_DRY_RUN")
 
 @OptIn(ExperimentalForeignApi::class)
 fun main(args: Array<String>) {
     val env = VARIABLES.mapNotNull { name -> getenv(name)?.toKString()?.let { name to it } }.toMap()
-    val code = runBlocking { run(args.toList(), env, ::println) { fputs("$it\n", stderr) } }
+    val code = runBlocking { run(args.toList(), env, ::println, { fputs("$it\n", stderr) }) }
     exitProcess(code)
 }
 
-/** WALL-E's command line (ci-robot R1 to R7, build R5); returns the exit code. libcurl reads the proxy variables itself. */
-suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> Unit, err: (String) -> Unit): Int {
+/**
+ * WALL-E's command line (ci-robot R1 to R8, R15 to R17, build R5); returns the exit code. [now] is the instant the reminders
+ * are planned at. libcurl reads the proxy variables itself.
+ */
+suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> Unit, err: (String) -> Unit, now: Instant = Clock.System.now()): Int {
     var dryRun = false
     var force = false
     val values = mutableMapOf<String, String>()
@@ -71,13 +80,14 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
             "--version" -> return 0.also { out("wall-e ${HermesBuild.VERSION}") }
             "--dry-run" -> dryRun = true
             "--force" -> force = true
-            "--profile", "--max-writes", "--api-url", "--project" ->
+            "--profile", "--max-writes", "--max-reminders", "--api-url", "--project" ->
                 values[option] = rest.removeFirstOrNull() ?: return usageError(err, "option $option needs a value")
             else -> return usageError(err, "unknown option $option")
         }
     }
-    val maxWrites = values["--max-writes"]?.let { it.toIntOrNull()?.takeIf { n -> n >= 0 } ?: return fail(err, "--max-writes must be a whole number of 0 or more") }
-        ?: DEFAULT_MAX_WRITES
+    val (maxWrites, maxReminders) = listOf("--max-writes" to DEFAULT_MAX_WRITES, "--max-reminders" to DEFAULT_MAX_REMINDERS).map { (option, default) ->
+        values[option]?.let { it.toIntOrNull()?.takeIf { n -> n >= 0 } ?: return fail(err, "$option must be a whole number of 0 or more") } ?: default
+    }
     val variable = env["TRIAGE_DRY_RUN"]
     val mode = dryRunMode(dryRun, variable) ?: return fail(
         err,
@@ -101,7 +111,8 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
     val writes = DescriptionWrites(Markers(settings.steeringMarkers.start, settings.steeringMarkers.end), settings.headings) { _, _ -> }
     val requests = if (mode.simulate) mutableListOf<PlannedWrite>() else null
     return HttpClient(Curl) { engine { caInfo = caBundle(env) } }.use { client ->
-        val run = DependencyRun(GitLabTracker(apiUrl, project, token, client, writes, plan = requests), settings, GitLabTracker.WORK_ITEM_LINK)
+        val tracker = GitLabTracker(apiUrl, project, token, client, writes, plan = requests)
+        val run = DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK)
         val plan = try {
             run.plan()
         } catch (e: TrackerException) {
@@ -128,15 +139,26 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
         val kept = if (force) ordered else ordered.take(maxWrites)
         if (kept.size < ordered.size) out("Slice of this run: ${kept.size} write(s), ${ordered.size - kept.size} postponed to the next run.")
         var failed = 0
-        for (write in kept) {
-            out(if (mode.simulate) "dry run: #${write.item}: ${write.text}" else "#${write.item}: ${write.text}")
+        // One write of the run or one action of the reminders: printed, sent, then the requests a dry run recorded for it.
+        suspend fun send(item: Long, text: String, apply: suspend () -> String?) {
+            out(if (mode.simulate) "dry run: #$item: $text" else "#$item: $text")
             val recorded = requests?.size ?: 0
-            val error = run.apply(listOf(write)).single().error
+            val error = apply()
             requests?.drop(recorded)?.forEach { out("  ${it.method} ${it.path}" + (it.body?.let { body -> " $body" } ?: "")) }
             if (error != null) {
                 failed++
-                err("wall-e: #${write.item}: $error")
+                err("wall-e: #$item: $error")
             }
+        }
+        for (write in kept) send(write.item, write.text) { run.apply(listOf(write)).single().error }
+        val categorisation = profile.categorisation
+        if (categorisation?.reminders != null) {
+            val reminders = ReminderRun(tracker, categorisation, settings, GitLabTracker.WORK_ITEM_LINK)
+            val journal = reminders.plan(plan.planned, now, maxReminders, force, ordered.size - kept.size)
+            journal.problems.forEach { err("wall-e: $it") }
+            journal.lines.forEach(out)
+            for (action in journal.actions) send(action.item, action.text) { reminders.apply(action) }
+            journal.coverage.forEach(out)
         }
         if (failed == 0) return@use 0
         err("wall-e: $failed write(s) failed: they are tried again at the next run.")

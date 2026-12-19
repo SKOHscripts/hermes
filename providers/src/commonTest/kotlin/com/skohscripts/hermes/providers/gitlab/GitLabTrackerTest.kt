@@ -2,6 +2,7 @@ package com.skohscripts.hermes.providers.gitlab
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.CurrentRole
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.ErrorDescription
@@ -479,5 +480,34 @@ class GitLabTrackerTest {
         assertEquals(emptyList(), backups)
         assertFalse(TOKEN in plan.toString())
     }
-}
 
+    /** providers R26: the comments are read over every page with their system flag, a comment is added in one request, planned and locked like any write, and a missing work item is named. */
+    @Test
+    fun readsAndAddsComments() = runTest {
+        val stub = GitLabStub(listOf(stubItem(1), stubItem(2)))
+        stub.comments[1] = (MutableList(100) { Comment("comment $it") } + Comment("changed the labels", system = true)).toMutableList()
+        val tracker = stubbed(stub)
+        val read = tracker.comments(1)
+        assertEquals(101, read.size)
+        assertEquals(listOf(Comment("comment 0"), Comment("changed the labels", system = true)), listOf(read.first(), read.last()))
+        assertEquals(emptyList(), tracker.comments(2))
+        val notes = "/api/v4/projects/example-group%2Fexample-project/issues/2/notes"
+        assertEquals("$notes?per_page=100&page=1", stub.requests.last().url.let { "${it.encodedPath}?${it.encodedQuery}" })
+
+        tracker.addComment(2, "A reminder\n<!-- hidden -->")
+        assertEquals(listOf("POST $notes"), stub.writes.map { "${it.method.value} ${it.url.encodedPath}" })
+        assertEquals(Json.parseToJsonElement("""{"body":"A reminder\n<!-- hidden -->"}""").jsonObject, GitLabStub.bodyOf(stub.writes.single()))
+        assertEquals(listOf(Comment("A reminder\n<!-- hidden -->")), tracker.comments(2))
+        assertEquals("work item #9 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker.comments(9) }.message)
+        assertEquals("work item #9 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker.addComment(9, "x") }.message)
+
+        val plan = mutableListOf<PlannedWrite>()
+        stubbed(stub, plan).addComment(1, "planned")
+        assertEquals(listOf(PlannedWrite("POST", notes.replace("/2/", "/1/"), Json.parseToJsonElement("""{"body":"planned"}""").jsonObject)), plan)
+        withContext(CurrentRole(emptySet())) {
+            assertTrue(assertFailsWith<TrackerException> { tracker.addComment(1, "locked") }.message!!.startsWith("the current role may not write"))
+        }
+        assertEquals(101, tracker.comments(1).size)
+        assertEquals(2, stub.writes.size)
+    }
+}

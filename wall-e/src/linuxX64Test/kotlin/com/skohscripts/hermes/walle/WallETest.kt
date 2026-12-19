@@ -4,6 +4,7 @@ import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.WorkItem
@@ -21,10 +22,16 @@ import platform.posix.fputs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 private const val TOKEN = "glpat-RECOGNISABLE-test-token"
-private const val PROFILE = "../profiles/example.json"
+private const val EXAMPLE = "../profiles/example.json"
 private const val PROJECT = "group/app"
+
+/** The example profile without its reminders, for the tests of the dependency run alone (ci-robot R8). */
+private val PROFILE: String by lazy {
+    "build/wall-e-no-reminders.json".also { writeFile(it, readFile(EXAMPLE).replace(Regex(",\\s*\"reminders\": \\{[^}]*\\}"), "")) }
+}
 
 class WallETest {
     private val out = mutableListOf<String>()
@@ -104,7 +111,7 @@ class WallETest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** ci-robot R1, R3, R5: the real run prints its notes, its summary and each write, sends them in order, and exits 0. */
+    /** ci-robot R1, R3, R5, R8: the real run prints its notes, its summary and each write, sends them in order, and exits 0; without reminders in the profile it prints nothing more. */
     @Test
     fun runsTheDependencyRunForReal() {
         val fake = project()
@@ -236,7 +243,7 @@ class WallETest {
         assertEquals(listOf("PUT"), fake.writes.map { it.method }.distinct())
     }
 
-    /** ci-robot R6: a missing profile or token, an unknown option, an option without value and a bad cap are named (exit 2). */
+    /** ci-robot R6, R15: a missing profile or token, an unknown option, an option without value and a bad cap are named (exit 2). */
     @Test
     fun namesMissingConfiguration() = runBlocking {
         assertEquals(2, wallE(env = emptyMap()))
@@ -251,9 +258,11 @@ class WallETest {
         assertEquals(2, wallE("--profile"))
         assertEquals("wall-e: option --profile needs a value", err.first())
         for (cap in listOf("-1", "x", "1.5")) {
-            clear()
-            assertEquals(2, wallE("--max-writes", cap, "--profile", PROFILE))
-            assertEquals(listOf("wall-e: --max-writes must be a whole number of 0 or more"), err)
+            for (option in listOf("--max-writes", "--max-reminders")) {
+                clear()
+                assertEquals(2, wallE(option, cap, "--profile", PROFILE))
+                assertEquals(listOf("wall-e: $option must be a whole number of 0 or more"), err)
+            }
         }
         assertEquals(emptyList(), out)
     }
@@ -332,6 +341,67 @@ class WallETest {
         assertEquals("/etc/ssl/certs/ca-certificates.crt", caBundle(mapOf("SSL_CERT_FILE" to "")))
         assertEquals("/etc/ssl/certs/ca-certificates.crt", caBundle(mapOf("SSL_CERT_FILE" to "no-such-file.pem")))
         assertEquals("/etc/ssl/certs/ca-certificates.crt", caBundle(mapOf("SSL_CERT_FILE" to "..")))
+    }
+
+    /** ci-robot R8, R15, R16: with reminders in the profile, the dry run prints the reminder, the follow-up and the lift after the dependency run, with the requests the real run then sends; --max-reminders caps them. */
+    @Test
+    fun remindsAfterTheDependencyRun() {
+        val now = Instant.parse("2026-03-18T07:00:00Z")
+        fun dated(number: Long, created: String, vararg labels: String) =
+            item(number, labels = labels.toList()).copy(author = "ana", createdAt = created, updatedAt = created)
+        fun seed() = project(
+            dated(1, "2026-03-10T09:00:00Z"),
+            dated(2, "2026-03-11T09:00:00Z", "needs-categorisation", "priority::2", "theme:a", "state::ready"),
+            dated(3, "2026-03-05T09:00:00Z", "needs-categorisation"),
+        ).apply { addComment(PROJECT, 3, Comment("@ana a reminder\n\n<!-- categorisation-reminder -->")) }
+        suspend fun remind(apiUrl: String, vararg options: String) =
+            run(listOf(*options, "--profile", EXAMPLE, "--api-url", apiUrl, "--project", PROJECT), mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN), out::add, err::add, now)
+        val issues = "/api/v4/projects/group%2Fapp/issues"
+        val dry = seed()
+        withTracker(dry) { apiUrl -> assertEquals(0, remind(apiUrl, "--dry-run")) }
+        assertEquals(0, dry.writeAttempts)
+        assertEquals(emptyList(), err)
+        assertEquals(
+            listOf(
+                "3 work item(s) read from group/app: 0 write(s) planned (0 ancestor labels and must-have milestone, 0 native links, " +
+                    "0 propagation, 0 blocked-by sections, 0 derived states).",
+                "Reminders: 1 work item(s) to remind, 1 possible follow-up(s), 1 marker(s) to lift (criteria: Priority, Theme, State; " +
+                    "reminder after 2 day(s), to the author since 2026-01-01, to the assignees before).",
+                "dry run: #1: reminder to @ana: missing Priority, Theme, State",
+                "  PUT $issues/1 {\"add_labels\":\"needs-categorisation\"}",
+            ),
+            out.drop(2).take(4),
+        )
+        assertTrue(out[6].startsWith("  POST $issues/1/notes {\"body\":\"@ana Please complete the categorisation of this work item. It misses:\\n\\n- **Priority**: only one `priority::…`\\n"), out[6])
+        assertEquals("dry run: #3: follow-up 1/3 to @ana: missing Priority, Theme, State", out[7])
+        assertTrue(out[8].startsWith("  POST $issues/3/notes {\"body\":\"@ana Reminder 1/3: "), out[8])
+        assertEquals(
+            listOf(
+                "dry run: #2: marker lifted: the work item is complete",
+                "  PUT $issues/2 {\"remove_labels\":\"needs-categorisation,needs-categorisation-no-answer\"}",
+                "Coverage: 0 incomplete work item(s) left to remind (0 created since 2026-01-01, 0 earlier), 0 follow-up(s) postponed, " +
+                    "0 write(s) of the dependency run postponed.",
+                "Every open work item was reviewed.",
+            ),
+            out.drop(9),
+        )
+        val planned = out.filter { it.startsWith("  ") }
+        clear()
+        val real = seed()
+        withTracker(real) { apiUrl -> assertEquals(0, remind(apiUrl)) }
+        assertEquals(real.writes.map { "  ${it.method} ${it.path} ${it.body}" }, planned)
+        assertEquals(listOf("needs-categorisation"), real.workItem(PROJECT, 1).labels)
+        assertEquals(listOf("priority::2", "theme:a", "state::ready"), real.workItem(PROJECT, 2).labels)
+        assertEquals(2, real.comments(PROJECT, 3).size)
+        assertTrue(real.comments(PROJECT, 1).single().body.endsWith("\n\n<!-- categorisation-reminder -->"))
+        assertEquals(3, out.count { it.startsWith("#") })
+        clear()
+        val capped = seed()
+        withTracker(capped) { apiUrl -> assertEquals(0, remind(apiUrl, "--max-reminders", "0")) }
+        assertEquals("Slice of this run: 0 reminder(s), 1 postponed to the next run; 0 follow-up(s), 1 postponed.", out[4])
+        assertEquals(listOf("#2: marker lifted: the work item is complete"), out.filter { it.startsWith("#") })
+        assertEquals(listOf("PUT"), capped.writes.map { it.method })
+        assertEquals(emptyList(), err)
     }
 
     /** ci-robot R7: `wall-e --help` prints the usage and exits 0. */

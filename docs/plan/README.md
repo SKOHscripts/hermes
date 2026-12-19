@@ -145,7 +145,10 @@ then shadow run with zero difference, then done.
   page of the operation is deferred (#113), and the sync report is a decision to take (#117).
 - Categorisation and author reminders. The criteria of the profile, the view and the page "Categorise", which
   fixes one work item at a time, are in [`categorisation.md`](../spec/categorisation.md) (#119). The author
-  reminders of WALL-E are the second part (#120).
+  reminders are in [`ci-robot.md`](../spec/ci-robot.md) (#120): after the dependency run, WALL-E reminds the author
+  of each open work item that misses a criterion of the profile, suggests the themes of the related items, follows
+  up a few times, then leaves a label, and lifts its marker once the item is complete; a run is capped and says
+  what is left. The slice is done.
 - Forecasting, roadmap, weekly report. The core of the forecast is in [`forecast.md`](../spec/forecast.md) (#103):
   the team throughput, the weekly samples, the Monte Carlo forecast in weeks, the order of versions and the remaining
   effort of an item. The working days come from the shared holidays module of the suite, which `core` compiles

@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.conformance
 
 import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.DELIVERY_TRACKER_WRITE
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
@@ -21,7 +22,7 @@ import com.skohscripts.hermes.core.guards.DescriptionRules
 
 /**
  * The in-memory delivery-tracker connector (providers R16): capabilities other than GitLab's, a tracker without labels,
- * links or history, so that the abstraction tests do not quietly become GitLab's. It applies the same guarded path as
+ * links, history or comments, so that the abstraction tests do not quietly become GitLab's. It applies the same guarded path as
  * the GitLab connector: the lock, the guard against the live text, and the backup. It holds no attachments, so it
  * declares no attachment syntax.
  */
@@ -102,6 +103,10 @@ class InMemoryTracker(
     override suspend fun addLink(number: Long, target: Long, type: LinkType): Unit = unsupported(Capability.LINKS)
 
     override suspend fun removeLink(number: Long, linkId: Long): Unit = unsupported(Capability.LINKS)
+
+    override suspend fun comments(number: Long): List<Comment> = unsupported(Capability.COMMENTS)
+
+    override suspend fun addComment(number: Long, body: String): Unit = unsupported(Capability.COMMENTS)
 
     private fun unsupported(capability: Capability): Nothing = throw TrackerException(TrackerError.NotSupported(capability))
 }

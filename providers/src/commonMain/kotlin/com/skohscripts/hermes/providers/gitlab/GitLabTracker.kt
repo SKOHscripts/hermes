@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.providers.gitlab
 
 import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.DELIVERY_TRACKER_WRITE
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
@@ -46,8 +47,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * The GitLab connector (providers R1 to R15): reads [project] at the API address [apiUrl] and sends the writes of R10
- * and R11, every description write guarded and every request locked by role. [client] brings the engine: CIO in the
+ * The GitLab connector (providers R1 to R15, R25, R26): reads [project] at the API address [apiUrl] and sends the writes of R10,
+ * R11, R25 and R26, every description write guarded and every request locked by role. [client] brings the engine: CIO in the
  * application, Curl in WALL-E; the connector derives its own client from it, which never follows a redirection, gives
  * up on an attempt after 20 s, connection included, and retries a read up to [retries] more times (R7).
  * [descriptionWrites] gives the managed regions and the backup (R12, R13); with a [plan], writes are recorded there and
@@ -163,6 +164,15 @@ class GitLabTracker(
         send(HttpMethod.Delete, "${itemUrl(number)}/links/$linkId", notFound = itemNotFound(number))
     }
 
+    override suspend fun comments(number: Long): List<Comment> =
+        pages("${itemUrl(number)}/notes", 20, "2,000 comments of work item #$number", itemNotFound(number))
+            .flatMap { decode(ListSerializer(GitLabNote.serializer()), it) }
+            .map { Comment(it.body.orEmpty(), it.system) }
+
+    override suspend fun addComment(number: Long, body: String) {
+        send(HttpMethod.Post, "${itemUrl(number)}/notes", buildJsonObject { put("body", body) }, itemNotFound(number))
+    }
+
     private fun itemUrl(number: Long) = "$projectUrl/issues/$number"
 
     private fun itemNotFound(number: Long) = TrackerError.WorkItemNotFound(number)
@@ -265,6 +275,9 @@ class GitLabTracker(
 
     @Serializable
     private class GitLabUser(val username: String? = null)
+
+    @Serializable
+    private class GitLabNote(val body: String? = null, val system: Boolean = false)
 
     @Serializable
     private class GitLabMilestoneRef(val title: String? = null, @SerialName("due_date") val dueDate: String? = null)

@@ -8,8 +8,8 @@ and fixes one work item at a time. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt`. Tests: `CategorisationTest.kt`,
 `CategorisationPageTest.kt`, `ProfileTest.kt`, and the replay of `conformance.md`._
 
-Status: implemented on 2026-12-19 (#119); the author reminders of WALL-E, which read the same criteria, come with
-#120. Tickets: #14, #119.
+Status: implemented on 2026-12-19 (#119); the author reminders of WALL-E, which read the same criteria, are in
+`ci-robot.md` (#120). Tickets: #14, #119.
 
 ## 1. Business need
 
@@ -156,7 +156,7 @@ page and fixes a row.
 - **Leaves parity, owner's decision of 2026-12-18** (`ci-robot.md` § Out of scope): the generated script, so the
   panel that shows and downloads it (TRI-07, TRI-19, TRI-20). What WALL-E does and how to schedule it is on the
   documentation site.
-- **The author reminders** of WALL-E, which read these criteria: #120, in `ci-robot.md`.
+- **The author reminders** of WALL-E, which read these criteria: `ci-robot.md` R8 to R17 (#120).
 - **The bulk bar on this page** and the capabilities (TRI-15): the inventory has the bulk change (`backlog.md`
   R12); who may read or fix comes with the slice "Settings, secrets, roles, sharing, history".
 
@@ -182,6 +182,7 @@ No table. The profile gains:
 | `categorisation` | object | no | the categorisation; without it the page says so |
 | `categorisation.criteria` | list of strings "<name>=<prefix>" | yes | the criteria, in order (R1) |
 | `categorisation.preciseThemes` | boolean | no | the rule of R3; `true` by default |
+| `categorisation.reminders` | object | no | the author reminders of WALL-E, whose keys and rules are in `ci-robot.md` § Interfaces (R8 there) |
 
 ### Interfaces
 
@@ -233,4 +234,4 @@ None.
 
 - `skeleton.md`: the profile table gains the `categorisation` keys (R6, R7).
 - `backlog.md`: `LabelChanges` is also what `scopedLabelChange` returns.
-- `ci-robot.md`: the reminders (#120) read the criteria of R1 to R3.
+- `ci-robot.md`: the reminders (#120) read the criteria of R1 to R3, and add the `categorisation.reminders` keys.

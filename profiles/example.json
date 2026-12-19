@@ -47,7 +47,14 @@
   },
   "categorisation": {
     "criteria": ["Priority=priority::", "Theme=theme:", "State=state::"],
-    "preciseThemes": true
+    "preciseThemes": true,
+    "reminders": {
+      "marker": "needs-categorisation",
+      "startDate": "2026-01-01",
+      "delayDays": 2,
+      "followUpDays": 7,
+      "maxFollowUps": 3
+    }
   },
   "workQueues": {
     "stateQueues": {

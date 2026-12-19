@@ -91,7 +91,7 @@ class TrackerContractTest {
         }
     }
 
-    /** providers R9, R16: GitLab declares all six; an operation needing a missing capability fails before any change. */
+    /** providers R9, R16, R26: GitLab declares all seven; an operation needing a missing capability fails before any change. */
     @Test
     fun refusesWhatItsCapabilitiesLack() = runTest {
         val declared = mapOf(
@@ -113,6 +113,10 @@ class TrackerContractTest {
                 }
             }
             if (Capability.HISTORY in missing) assertEquals("the tracker does not support history", failure { tracker.milestoneEvents(1) }, name)
+            if (Capability.COMMENTS in missing) {
+                assertEquals("the tracker does not support comments", failure { tracker.comments(1) }, name)
+                assertEquals("the tracker does not support comments", failure { tracker.addComment(1, "x") }, name)
+            }
             assertEquals(seed[1], tracker.workItem(1), name)
             assertTrue(backups.isEmpty(), name)
         }
