@@ -105,7 +105,8 @@ suspend fun launch(
     var demo = false
     var requestKey = false
     val rest = ArrayDeque(if (tokenSet) args.drop(2) else args)
-    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo")
+    var checkKeyring = false
+    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring")
     while (rest.isNotEmpty()) {
         val option = rest.removeFirst()
         if (option !in known) return usageError(err, "unknown option $option")
@@ -120,6 +121,7 @@ suspend fun launch(
                 }
             }
             "--demo" -> demo = true
+            "--check-keyring" -> checkKeyring = true
             "--request-tracker" -> requestKey = true
         }
     }
@@ -129,6 +131,7 @@ suspend fun launch(
     val path = profilePath ?: defaultProfilePath(env)
     val profile = loadProfile(path, err) ?: return Launch.Exit(2)
     if (tokenSet) return Launch.Exit(storeToken(readToken(), keyring, profile.name, out, err, requestKey))
+    if (checkKeyring) return Launch.Exit(0).also { checkKeyring(path, profile, env, keyring, out) }
     val token = try {
         resolveToken(env, keyring, profile.name)
     } catch (e: TokenException) {
@@ -137,7 +140,7 @@ suspend fun launch(
     }
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
     val store = openStore(env, err) ?: return Launch.Exit(2)
-    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, dataDirectory(env).resolve("roles.json"))
+    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, dataDirectory(env).resolve("roles.json"), Path.of(path).toAbsolutePath(), dataDirectory(env), env, keyring)
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -224,6 +227,11 @@ private suspend fun serve(
     err: (String) -> Unit,
     /** The roles file of the data folder (roles-permissions R16); a demo has none. */
     rolesFile: Path? = null,
+    /** What the settings page changes (settings R1): the profile file and the keyring, which a demo does not have. */
+    profileFile: Path? = null,
+    dataFolder: Path? = null,
+    env: Map<String, String> = emptyMap(),
+    keyring: Keyring? = null,
 ): Launch {
     val settings = profile.deliveryTracker
     val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO), descriptionWrites(profile, store))
@@ -242,6 +250,7 @@ private suspend fun serve(
         rolesFile?.let { importRolesFile(roles, it, err) }
         install(RoleGate) { this.roles = roles }
         rolesPages(roles, notice)
+        settingsPage(profile, profileFile, dataFolder, env, keyring, notice)
         refreshRoute(profile, tracker, store, notice, err)
         backlogPage(profile, store, notice)
         backlogEdit(profile, tracker, store, notice, err)

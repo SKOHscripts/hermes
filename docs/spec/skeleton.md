@@ -276,8 +276,8 @@ withdrawn in the index.
   (PRV-11) are slices of their own there. R18 to R20 stay here: the synthetic tracker serves the reads of
   `providers.md` R1 and the requests of the dependency run; they move to `providers.md` with the slice that makes it
   serve the rest of PRV-13.
-- R6 to R9: to the settings spec: the settings file (CFG-02), the keyring with its fallback and diagnostic (CFG-03,
-  CFG-04), roles and login (CFG-06).
+- R6 to R9: the settings page, the secrets and the keyring diagnostic are in `settings.md` (CFG-02, CFG-03,
+  CFG-04), and the roles and the login in `roles-permissions.md` (CFG-06).
 - R10 to R14: to the desktop spec and the specs of the pages: opening a window (DSK-03), reopening a running instance
   (DSK-02), quitting (DSK-05), the home page (CFG-12), the suite's theme.
 - R15 to R17: moved to `ci-robot.md` on 2026-12-18, with `TRIAGE_DRY_RUN` and write mode (BOT-06), the dependency

@@ -1,0 +1,167 @@
+# Settings
+
+_Role: the settings page: where the settings of an installation live, the form that changes the profile, the
+secrets kept in the keyring, and the command that says what the keyring holds. Files covered:
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SettingsPage.kt`. Tests: `SettingsPageTest.kt`,
+`LaunchTest.kt`._
+
+Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155). The home page is not
+specified yet. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it names; the
+roles are in `roles-permissions.md`.
+Tickets: #23, #155.
+
+## 1. Business need
+
+### Problem and goal
+
+A profile describes an instance: its trackers, its labels, its milestones, its stakeholders. It is a file that
+its owner edits by hand, and a wrong key is found at the next start, with the application stopped. The tokens
+are stored from a terminal. The administrator wants to change a setting from the application, be told at once
+what is wrong, and never lose the profile that worked. Each person wants to store their token without a
+terminal, and to know what the keyring holds when a start fails.
+
+### Users and roles
+
+- **The administrator** ("settings and roles") changes the profile.
+- **Every person who has "own settings"** stores and clears the secrets of the installation they use.
+- **The owner, from a terminal**, asks what the keyring holds.
+
+### Requirements
+
+#### The settings page
+
+- **R1.** `GET /settings`, for "own settings", says where the settings live: the profile file and the data
+  folder. It then shows the secrets (R5) and, for "settings and roles", the form of the profile (R2) and a link
+  to the roles. In a demo, which has no profile file and no keyring, it says "The demo has no settings to
+  change." and shows no form (CFG-01, CFG-02, CFG-29).
+- **R2.** The form of the profile has one section per part of the profile, in the order of the profile's keys:
+  "General" for the keys of the first level, then one per object of the first level. Each key has one field,
+  labelled by its key and filled with the value of the profile file: a text; a list of texts, one per line; a
+  whole number; a choice among "default", "yes" and "no" for a key that is true or false; a choice among its
+  values for a key that allows only some. An object that the profile may leave out has a box "Present": its
+  keys are written only when the box is ticked, and an object with the box ticked and no key filled is written
+  empty. A field left blank, or on "default", writes no key (CFG-01).
+- **R3.** `POST /settings/profile`, for "settings and roles", builds a profile from the form and checks it as a
+  profile is checked at start. With a problem, it saves nothing and answers 400 with the form as it was sent,
+  each problem under the field of its key, the others at the top, and the sections that have one opened.
+  Without problem, it keeps the file as it was under its name followed by ".bak", writes the new file in one
+  move, and says "Settings saved: restart HERMES to apply them." A number that is not one is a problem of its
+  field, as any other (CFG-25, CFG-28).
+- **R4.** A setting saved applies at the next start of the application: the page says so under its heading
+  (CFG-26).
+
+#### The secrets
+
+- **R5.** The page lists the secrets of the profile: the token of the delivery tracker, and the key of the
+  request tracker when the profile names one. For each it says "defined in the keyring", "given by the
+  variable <name>" when the environment gives it, or "not defined", with what the keyring answered when it gave
+  no secret; then a field that never shows the secret, and a box "Clear". `POST /settings/secrets`, for "own
+  settings", stores in the keyring each secret typed, deletes from it each secret whose box is ticked, and
+  leaves the others; it says what it did and "restart HERMES to apply", or what the keyring refused. A secret
+  is never written to a file by HERMES (CFG-03, CFG-10, CFG-27).
+
+#### The diagnostic
+
+- **R6.** `hermes --check-keyring [--profile PATH]` starts nothing. It prints the profile file, whether the
+  variable of the session bus is set, then for each secret of R5 one line: "given by the variable <name>",
+  "present in the keyring (<n> characters)", or "not in the keyring" with what the keyring answered. It never
+  prints a secret, and exits 0, or 2 when the profile cannot be read (CFG-04).
+
+### Business rules and data
+
+- **The keys, their kinds and their checks** are the rule table of the profile (`skeleton.md` § Business rules
+  and data): the form is drawn from it, so a key added to the profile has its field.
+- **The file written** is JSON, indented, its keys in the order of the rule table.
+- **The accounts of the keyring** are those of `skeleton.md` R8 and `links.md` R7.
+
+### Errors and edge cases
+
+- **The profile file changed by hand while the page is open**: the form sent replaces it; the copy ".bak" holds
+  what it replaced.
+- **The profile file cannot be written**: nothing changes and the page says why.
+- **No keyring** (no Secret Service): the page says what the keyring answered next to each secret, and storing
+  fails with the same answer; the environment variables stay the way to run without a keyring.
+- **A form sent from another site** is refused (`work-queues.md` R34).
+
+### Non-functional requirements
+
+- **Security.** No page, no message and no line of the diagnostic shows a secret or its beginning; a secret
+  typed travels in the body of a form only. The profile file keeps the rights it had.
+- The form asks nothing of a tracker.
+
+### Success criteria
+
+- R1: the page of a profile file, its two paths, and the page of a demo
+  (`SettingsPageTest.kt::showsTheSettings`).
+- R2: the fields of each kind with the values of the example profile, the sections and the boxes; the example
+  profile sent back as the form shows it gives the same profile
+  (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`).
+- R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals with their fields,
+  the file untouched; a file that cannot be written (`SettingsPageTest.kt::savesTheProfile`).
+- R5: the three states, a secret stored, cleared and left, the keyring that refuses, and no secret in any page
+  (`SettingsPageTest.kt::keepsTheSecrets`).
+- R6: the lines of the diagnostic for each state, without any secret (`LaunchTest.kt::checksTheKeyring`).
+
+### Out of scope
+
+- **Applying a setting without restart** (CFG-26): see the decisions.
+- **A file that keeps a secret when no keyring exists** (CFG-03): see the decisions.
+- **Older setting names, the `.env` file and a database in the launch folder** (CFG-05, CFG-30, CFG-31,
+  CFG-32): dropped (`docs/inventory/settings.md` § Decisions); what a reference settings file needs is done once
+  at the cutover.
+- **The home page and its documentation** (CFG-12, CFG-33, CFG-34), and the navigation that folds and remembers
+  the scroll (CFG-35): a later part of the slice; the second waits for the application theme.
+- **The proxy and the certificates of a company network** (`providers.md`, PRV-11): they are not keys of the
+  profile yet.
+
+## 2. Technical solution
+
+### Design
+
+`app`, `SettingsPage.kt`: `fieldValue`, what a field shows for a key of a profile; `profileOf`, the profile that
+a form describes, as JSON; `settingsPage`, the page and its two forms; `checkKeyring`, the lines of R6. The form
+and its reading both walk `PROFILE_RULES`, so they cannot differ on a key. `Keyring` (`Token.kt`) gains `delete`.
+
+### Data model and migrations
+
+None: the profile file, its copy ".bak" next to it, and the keyring.
+
+### Interfaces
+
+| Interface | Detail |
+|---|---|
+| `GET /settings` | The page (R1, R2, R5). |
+| `POST /settings/profile` | Fields `v:<key>`, the value of a key, and `has:<key>`, the box of an optional object (R3). |
+| `POST /settings/secrets` | Fields `token`, `requestKey`, and the boxes `clear:token`, `clear:requestKey` (R5). |
+| `hermes --check-keyring [--profile PATH]` | The diagnostic (R6). |
+
+### Traceability
+
+| Requirement | Code | Tests |
+|---|---|---|
+| R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt` |
+| R6 | `SettingsPage.kt`, `Main.kt` | `LaunchTest.kt` |
+
+### Decisions and pitfalls
+
+- **A form drawn from the rule table**, not a page written key by key: the profile has some ninety keys, and
+  each domain adds its own. The price is fields labelled by their keys, without a sentence of help; the
+  documentation of each key is in the spec of its domain.
+- **A setting applies at the next start**, where the reference applied it at once: the pages are built from the
+  profile read at start, and rebuilding them while requests run is not worth a setting changed once a month.
+  To revisit with the desktop application, which can restart itself.
+- **No file ever holds a secret.** The reference fell back on its settings file when the keyring refused; here
+  the environment variables are the way without a keyring (`skeleton.md` R8), and a secret in clear on the disk
+  is not written for convenience.
+- **The keyring library answers the same for no secret and for no keyring**: the page and the diagnostic print
+  its answer instead of guessing.
+- **True, false or default**, three choices for a key that is true or false: a box could not tell "false" from
+  "not written", and some keys are true when absent.
+- **A number typed wrong is sent as a text to the check**, which reports it with the words of any other
+  problem.
+- **The copy ".bak" is the one before the last save**: one level, enough to undo a mistake seen at the next
+  start.
+
+### Open questions
+
+None.

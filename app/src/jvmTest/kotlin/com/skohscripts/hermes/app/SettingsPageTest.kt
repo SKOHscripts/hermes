@@ -1,0 +1,180 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.profile.PROFILE_RULES
+import com.skohscripts.hermes.core.profile.ValueType
+import com.skohscripts.hermes.core.profile.parseProfile
+import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.FormDataContent
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.server.testing.testApplication
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class SettingsPageTest {
+    private val text = File("../profiles/example.json").readText()
+    private val example = parseProfile(text)
+    private val folder = createTempDirectory("settings-test")
+    private val file: Path = folder.resolve("profile.json").also { Files.writeString(it, text) }
+    private val keyring = MemoryKeyring()
+
+    private fun pages(file: Path? = this.file, env: Map<String, String> = emptyMap(), check: suspend (HttpClient) -> Unit) = testApplication {
+        application { settingsPage(example, file, folder, env, keyring.takeIf { file != null }, Notice()) }
+        check(createClient { followRedirects = false })
+    }
+
+    private suspend fun HttpClient.form(path: String, fields: List<Pair<String, String>>, origin: String? = null): HttpResponse = post(path) {
+        if (origin != null) header(HttpHeaders.Origin, origin)
+        setBody(FormDataContent(Parameters.build { fields.forEach { (name, value) -> append(name, value) } }))
+    }
+
+    private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/settings").bodyAsText())?.groupValues?.get(1)
+
+    private fun assertParts(html: String, vararg parts: String) = parts.forEach { assertTrue(it in html, "missing: $it\n$html") }
+
+    private fun stored() = Json.parseToJsonElement(Files.readString(file)).jsonObject
+
+    /** The form as the page shows it for [json]: the value of each key, and the box of each optional object it has. */
+    private fun shown(json: JsonObject): List<Pair<String, String>> = PROFILE_RULES.mapNotNull { rule ->
+        if (rule.type != ValueType.OBJECT) {
+            "v:${rule.key}" to fieldValue(json, rule)
+        } else {
+            ("has:${rule.key}" to "on").takeIf { rule.key.split('.').fold<String, Any?>(json) { node, part -> (node as? JsonObject)?.get(part) } != null }
+        }
+    }
+
+    /** The form of [json] with some fields changed; `null` leaves a field out, as a box that is not ticked. */
+    private fun edited(json: JsonObject, vararg changes: Pair<String, String?>): List<Pair<String, String>> =
+        shown(json).filterNot { field -> changes.any { it.first == field.first } } + changes.mapNotNull { (name, value) -> value?.let { name to it } }
+
+    /** settings R1, R2: the page says where the settings live, and shows the profile as one field per key, by sections, a list as one text per line, a box for an object the profile may leave out; a demo has no form. */
+    @Test
+    fun showsTheSettings() {
+        pages { client ->
+            val html = client.get("/settings").bodyAsText()
+            assertParts(
+                html, "<h1>Settings</h1>", "<p>A setting saved here applies at the next start of HERMES.</p>", "<p>The profile is the file $file; the data folder is $folder.</p>",
+                "<form action=\"/settings/profile\" method=\"post\">", "<details open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
+                "<code>name</code> (required) <input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\">",
+                "<select name=\"v:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option></select>",
+                "<textarea rows=\"4\" cols=\"70\" name=\"v:priorities.stakeholders\">amy=Amy Lind*2\nbo=Bo Chen\ncy=Cy Moreau</textarea>",
+                "<input type=\"checkbox\" name=\"has:priorities.steeringBlock\" checked=\"checked\"> <code>priorities.steeringBlock</code> present",
+                "<input type=\"checkbox\" name=\"has:forecast\"", "<a href=\"/roles\">Roles</a>",
+            )
+            assertEquals(1, Regex("<details open").findAll(html).count())
+            assertEquals(PROFILE_RULES.count { it.type != ValueType.OBJECT }, Regex("name=\"v:").findAll(html).count())
+            // A key that is true or false has three choices.
+            assertTrue(Regex("<select name=\"v:requestTracker.relatedLinks\"><option value=\"\"( selected=\"selected\")?>default</option><option value=\"true\"( selected=\"selected\")?>yes</option><option value=\"false\"( selected=\"selected\")?>no</option></select>").containsMatchIn(html), html)
+        }
+        pages(file = null) { client ->
+            val html = client.get("/settings").bodyAsText()
+            assertParts(html, "<p>The demo has no settings to change.</p>")
+            assertFalse("<form" in html)
+            assertEquals(HttpStatusCode.NotFound, client.form("/settings/profile", emptyList()).status)
+            assertEquals(HttpStatusCode.NotFound, client.form("/settings/secrets", emptyList()).status)
+        }
+    }
+
+    /** settings R2, R3, R4: the form sent back as shown gives the same profile; a change is checked as a profile at start, written in one move with the file before kept as ".bak", and said to apply at the next start; with a problem nothing is saved and each problem is under its field, its section opened. */
+    @Test
+    fun savesTheProfile() = pages { client ->
+        val before = stored()
+        assertEquals(before, profileOf(Parameters.build { shown(before).forEach { (name, value) -> append(name, value) } }))
+
+        val changed = edited(
+            before, "has:priorities.steeringBlock" to null, "v:deliveryTracker.project" to "example-group/other", "v:weeklyReport.flagLabel" to "", "v:priorities.owner" to " ",
+            "v:priorities.divergenceThreshold" to " 3 ", "v:requestTracker.relatedLinks" to "false",
+        )
+        val saved = client.form("/settings/profile", changed)
+        assertEquals(HttpStatusCode.SeeOther to "/settings", saved.status to saved.headers[HttpHeaders.Location])
+        assertEquals("Settings saved: restart HERMES to apply them.", client.notice())
+        val after = parseProfile(Files.readString(file))
+        assertEquals("example-group/other", after.deliveryTracker.project)
+        assertEquals(listOf(null, null, 3, false), listOf(after.priorities!!.steeringBlock, after.priorities!!.owner, after.priorities!!.divergenceThreshold, after.requestTracker!!.relatedLinks))
+        // An object whose box stays ticked with no key filled is written empty.
+        assertTrue(after.weeklyReport != null && "\"weeklyReport\": {}" in Files.readString(file).replace(Regex("\\{\\s+}"), "{}"), Files.readString(file))
+        assertEquals(text, Files.readString(folder.resolve("profile.json.bak")))
+        assertEquals(listOf("profile.json", "profile.json.bak"), Files.list(folder).use { all -> all.map { it.fileName.toString() }.sorted().toList() })
+
+        // Problems: nothing is saved, and the form comes back as it was sent.
+        val kept = Files.readString(file)
+        val wrong = edited(stored(), "v:name" to "Not A Name", "v:deliveryTracker.apiUrl" to "ftp://nowhere", "v:priorities.divergenceThreshold" to "many", "v:priorities.owner" to "zed")
+        val refused = client.form("/settings/profile", wrong)
+        assertEquals(HttpStatusCode.BadRequest, refused.status)
+        val html = refused.bodyAsText()
+        assertParts(
+            html, "value=\"Not A Name\"", "value=\"ftp://nowhere\"", "name=\"v:priorities.divergenceThreshold\" value=\"many\"",
+            "<p role=\"alert\">name: must match ^[a-z0-9][a-z0-9-]*\$</p>", "<p role=\"alert\">deliveryTracker.apiUrl: must match ", "<p role=\"alert\">priorities.divergenceThreshold: expected a whole number",
+        )
+        assertEquals(3, Regex("<details open").findAll(html).count())
+        assertEquals(kept, Files.readString(file))
+        // A problem that the rule table cannot say comes alone, once the others are gone.
+        val alone = client.form("/settings/profile", edited(stored(), "v:priorities.owner" to "zed"))
+        assertParts(alone.bodyAsText(), "<p role=\"alert\">priorities.owner: no stakeholder has the ID zed</p>")
+        assertEquals(kept, Files.readString(file))
+        assertEquals(HttpStatusCode.Forbidden, client.form("/settings/profile", shown(stored()), origin = "https://evil.example").status)
+
+        // A folder that cannot be written.
+        folder.toFile().setWritable(false)
+        try {
+            val blocked = client.form("/settings/profile", shown(stored()))
+            assertEquals(HttpStatusCode.BadRequest, blocked.status)
+            assertParts(blocked.bodyAsText(), "The profile file $file cannot be written: ")
+        } finally {
+            folder.toFile().setWritable(true)
+        }
+        assertEquals(kept, Files.readString(file))
+    }
+
+    /** settings R5: each secret says where it comes from and is never shown; the form stores what is typed, deletes what is ticked and leaves the rest; what the keyring refuses is said. */
+    @Test
+    fun keepsTheSecrets() {
+        pages(env = mapOf(REQUEST_KEY_VARIABLE to "from-the-environment")) { client ->
+            val html = client.get("/settings").bodyAsText()
+            assertParts(
+                html, "<form action=\"/settings/secrets\" method=\"post\">", "Token of the delivery tracker (not defined) <input type=\"password\" name=\"token\" autocomplete=\"off\">",
+                "Key of the request tracker (given by the variable HERMES_REQUEST_TRACKER_KEY) <input type=\"password\" name=\"requestKey\" autocomplete=\"off\">",
+                "<input type=\"checkbox\" name=\"clear:token\"> Clear",
+            )
+            assertFalse("from-the-environment" in html)
+        }
+        pages { client ->
+            assertEquals(HttpStatusCode.SeeOther, client.form("/settings/secrets", listOf("token" to "glpat-secret-1", "requestKey" to "")).status)
+            assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1"), keyring.secrets)
+            val html = client.get("/settings").bodyAsText()
+            assertParts(html, "<p role=\"status\">Secrets: 1 stored, 0 cleared: restart HERMES to apply.</p>", "Token of the delivery tracker (defined in the keyring) ", "Key of the request tracker (not defined) ")
+            assertFalse("glpat" in html)
+
+            client.form("/settings/secrets", listOf("token" to "", "requestKey" to "key-2"))
+            assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1", "example/request-tracker" to "key-2"), keyring.secrets)
+            client.form("/settings/secrets", listOf("token" to "ignored", "clear:token" to "on"))
+            assertEquals(mapOf("example/request-tracker" to "key-2"), keyring.secrets)
+            assertEquals("Secrets: 0 stored, 1 cleared: restart HERMES to apply.", client.notice())
+            client.form("/settings/secrets", listOf("token" to "", "requestKey" to ""))
+            assertEquals("No secret was typed or cleared: nothing was changed.", client.notice())
+            assertEquals(HttpStatusCode.Forbidden, client.form("/settings/secrets", listOf("token" to "x"), origin = "https://evil.example").status)
+
+            keyring.failure = "no Secret Service"
+            client.form("/settings/secrets", listOf("token" to "glpat-secret-3"))
+            val refused = client.get("/settings").bodyAsText()
+            assertParts(refused, "<p role=\"status\">The keyring refused: no Secret Service</p>", "Token of the delivery tracker (not defined - the keyring answered: no Secret Service) ")
+            assertFalse("glpat" in refused)
+        }
+    }
+}
