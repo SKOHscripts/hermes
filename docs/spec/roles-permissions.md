@@ -103,7 +103,8 @@ set of rights, and a page that a role may not use says so instead of acting.
 
 #### The roles file
 
-- **R16.** At start, when no role exists and the data folder holds a file `roles.json`, HERMES takes its roles.
+- **R16.** At start, when no role exists and the data folder holds a file `roles.json` (or else the folder of
+  the application image, `desktop.md` R7), HERMES takes its roles.
   The file is taken whole or not at all: it must be an object that is not empty; each name not blank; each role
   with a list of rights that is not empty and names only known rights, a hash and a salt in hexadecimal that are
   not empty, rounds of 1 or more when given, and a state that is true or false, enabled when absent; and at
@@ -191,8 +192,7 @@ set of rights, and a page that a role may not use says so instead of acting.
 - **Listening beyond the local machine and the share link**: with the sharing; until then a role protects the
   application from the people who share the machine's session only.
 - **The older names of the rights**, which the reference still reads (CFG-11, CFG-14): see the decisions.
-- **A roles file next to the program or built into it** (CFG-21): with the desktop packaging; the data folder is
-  the one place read here.
+- **A roles file next to the program** (CFG-21) is `desktop.md` R7; none is built into the program.
 - **Enabling and disabling a role from the page**: the reference has no such button either; the state comes
   from a roles file.
 
