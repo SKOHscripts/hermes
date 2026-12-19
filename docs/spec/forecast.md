@@ -4,10 +4,11 @@ _Role: the pure core of the forecast: what "done" means for a projection, the te
 the Monte Carlo forecast in weeks, the order of versions and the remaining effort of a work item. No page, no date
 and no calendar yet: they are the next parts of the slice. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Forecast.kt`. Tests: `ForecastTest.kt`,
-`ForecastBudgetTest.kt`, `ConformanceReplayTest.kt`._
+`ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ConformanceReplayTest.kt`._
 
-Status: the core of the forecast implemented on 2026-12-19 (#103); the working days, the dates, the release
-readiness, the roadmap and the pages are not specified yet. Tickets: #18, #103.
+Status: the core of the forecast implemented on 2026-12-19 (#103), the working days taken from the shared module
+on 2026-12-19 (#38); the dates, the release readiness, the roadmap and the pages are not specified yet. Tickets:
+#18, #38, #103.
 
 ## 1. Business need
 
@@ -85,6 +86,12 @@ random computation owes its reader: the number of trials, the seed, the history 
   state to the last state, both included, between 0 and 1. It is 1, everything remains, for an item without a
   workflow state or in a state the profile does not list, and when the costs total 0 or less. A state without a
   given cost costs 0, and a cost given for a state the profile does not list is not counted (FCS-02).
+- **R9.** When HERMES counts in working days, it asks the shared holidays module of the suite, compiled into
+  `core` (`build.md`, decision 0011): a Saturday, a Sunday and a holiday are not working days; adding working days
+  to a day gives the day itself for none or fewer; the working days between two days count those after the first
+  up to the second, included (FCS-33). The holidays are the national ones of a country for the years asked, 8 fixed
+  days and 3 that follow Easter for France, with the extra dates given, an unreadable one being skipped; without
+  country and without extra date there is none (FCS-34).
 
 ### Business rules and data
 
@@ -141,6 +148,10 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R6: every trial beyond the horizon, some of them, what the forecast carries, the reliability floor
   (`ForecastTest.kt::stopsAtTheHorizon`).
 - R7: numbers as numbers, a prefix first, no number last, ties in their order (`ForecastTest.kt::ordersVersions`).
+- R9: a working day, a weekend day and a holiday, days added over a weekend, days counted between two days, the
+  holidays of France for a year with an extra date (`WorkingDaysTest.kt::takesTheWorkingDaysFromTheSharedModule`);
+  the five calendar fixtures, `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday` and
+  `holidayCalendar`, replayed on the shared module (the replay of `conformance.md`).
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
 
@@ -148,8 +159,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
-- **The working days and the holidays** (FCS-04, FCS-33, FCS-34): they come from the shared module of the suite
-  (SKOHscripts/wip#24), which #38 brings into the build; nothing is rewritten here ("Decisions and pitfalls").
+- **The choice of the holidays** (FCS-04): the country, on by default in the reference, and the extra days of the
+  team are settings; they come with the first figure that counts working days, the "release readiness" part.
 - **The dates**: the projected end and its slip (FCS-13), the weeks of R4 turned into dates and the P85 slip (the
   rest of FCS-14), which need the working days; with them the readiness of each release (FCS-03), its risk
   (FCS-15), the releases listed (FCS-16), the overlap of a version on the next (FCS-05), the scope growth, with the
@@ -210,6 +221,7 @@ None.
 | R4 | `Forecast.kt` | `ForecastTest.kt`, `ForecastBudgetTest.kt`, `ConformanceReplayTest.kt` |
 | R5, R6 | `Forecast.kt` | `ForecastTest.kt` |
 | R7, R8 | `Forecast.kt` | `ForecastTest.kt`, `ConformanceReplayTest.kt` |
+| R9 | `core/build.gradle.kts` | `WorkingDaysTest.kt`, `ConformanceReplayTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -254,11 +266,10 @@ None.
 - **Costs outside the workflow are not counted** (2026-12-19, #103): the reference adds them to the total, and to
   what remains only for an item in the first state, an accident of its default rank. The fixtures give costs for
   the profile's states only.
-- **The working days are not written here** (2026-12-19, #103): #38 takes them from the shared module instead of
-  rewriting them, and wip already replays HERMES's five calendar fixtures on it. Including the shared build was
-  tried: the build stops at the dependency verification (`build.md` R4) on the Android Gradle plugin, which the
-  shared module applies for Kairos. Recording that plugin and what it brings in `gradle/verification-metadata.xml`,
-  or giving the shared module a build without it, is a decision of the build, taken with #38.
+- **The working days are not written here** (2026-12-19, #103, #38): they are the shared module's
+  (SKOHscripts/wip#24), whose sources `core` compiles (decision 0011). Including the shared build was tried first:
+  it stops at the dependency verification (`build.md` R4) on the Android Gradle plugin, which the shared module
+  applies for Kairos. HERMES calls `Workdays` and `PublicHolidays` as they are, without a layer of its own.
 - **Its own item type** (2026-12-19, #103): `PlanItem` of the planner holds the same fields but is built with the
   work-queue settings, which a profile may lack; `FlowItem` holds what the forecast reads and nothing else.
 - **The tolerance of the convergence test is 0** (2026-12-19, #103): the law is discrete (weeks needed to draw one
