@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core.backlog
 
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
@@ -81,3 +83,31 @@ fun planEdit(item: WorkItem, edit: ItemEdit, dependencies: DependencySettings?, 
 
 /** Whether a change asks nothing of the tracker. */
 fun WorkItemChange.isEmpty(): Boolean = description == null && addLabels.isEmpty() && removeLabels.isEmpty() && milestoneId == null && assigneeIds == null
+
+/** The link writes that make the "is blocked by" links of an item the wanted ones (backlog R14). */
+data class BlockerLinks(
+    /** The wanted blockers that have their link already. */
+    val present: List<Long>,
+    /** The blockers to link, each with the ID of the "relates to" link to remove first, or `null`. */
+    val add: List<Pair<Long, Long?>>,
+    /** The links to remove: the blocker and the ID of its link. */
+    val remove: List<Pair<Long, Long>>,
+    /** The wanted blockers that the item itself blocks: no link is created to them. */
+    val mutual: List<Long>,
+)
+
+/** What the [links] of [item] to items of its project must become for its blockers to be [wanted] (backlog R14). */
+fun blockerLinks(item: WorkItem, links: List<Link>, wanted: List<Long>): BlockerLinks {
+    // A link to another project is never touched.
+    val own = links.filter { it.projectId == item.projectId && it.number != item.number }
+    val native = own.filter { it.type == LinkType.IS_BLOCKED_BY }
+    val relates = own.filter { it.type == LinkType.RELATES_TO }.associate { it.number to it.linkId }
+    val blocks = own.filter { it.type == LinkType.BLOCKS }.map { it.number }.toSet()
+    val missing = wanted.distinct().filter { blocker -> native.none { it.number == blocker } }
+    return BlockerLinks(
+        present = native.map { it.number }.filter { it in wanted },
+        add = missing.filter { it !in blocks }.map { it to relates[it] },
+        remove = native.filter { it.number !in wanted }.map { it.number to it.linkId },
+        mutual = missing.filter { it in blocks },
+    )
+}

@@ -1,15 +1,25 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.ItemEdit
+import com.skohscripts.hermes.core.backlog.blockerLinks
 import com.skohscripts.hermes.core.backlog.isEmpty
 import com.skohscripts.hermes.core.backlog.planEdit
+import com.skohscripts.hermes.core.dependencies.declaredBlockers
+import com.skohscripts.hermes.core.dependencies.descriptionsEquivalent
+import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.dependencies.withBlockedBySection
+import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -72,6 +82,52 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
     fun openItem(number: String?): WorkItem? =
         number?.toLongOrNull()?.let { wanted -> store.workItems(delivery.apiUrl, delivery.project).firstOrNull { it.number == wanted && it.state == WorkItemState.OPEN } }
 
+    // The blockers are edited when the profile says how the section is written and the tracker writes descriptions (backlog R13).
+    val dependencies = profile.dependencies?.takeIf { Capability.DESCRIPTION_WRITES in tracker.capabilities }
+    val format = dependencies?.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
+
+    /**
+     * [change] with the description that the blockers chosen in [form] ask, after the link writes, and the count of
+     * these (backlog R14). Throws [TrackerException] when a read fails.
+     */
+    suspend fun withBlockers(item: WorkItem, change: WorkItemChange, form: Parameters): Pair<WorkItemChange, Int> {
+        if (dependencies == null || format == null || form["manageBlockers"] == null) return change to 0
+        val wanted = form.getAll("blockedBy").orEmpty().mapNotNull(String::toLongOrNull).filter { it > 0 && it != item.number }.distinct()
+        if (wanted.toSet() == declaredBlockers(item.description, format).workItems.toSet()) return change to 0
+        val live = tracker.workItem(item.number)
+        var written = 0
+        var synced: List<Long>? = null
+        if (dependencies.nativeLinks && Capability.LINKS in tracker.capabilities) {
+            // The links first: a blocker removed from the section alone would come back at the next run (dependencies R5).
+            val links = blockerLinks(live, tracker.links(item.number), wanted)
+            val present = links.present.toMutableList()
+            for (blocker in links.mutual) err("edit: " + message("edit.mutual", "${item.number}", "$blocker"))
+            for ((blocker, relatesTo) in links.add) {
+                try {
+                    relatesTo?.let { tracker.removeLink(item.number, it) }
+                    tracker.addLink(item.number, blocker, LinkType.IS_BLOCKED_BY)
+                    present += blocker
+                    written++
+                } catch (e: TrackerException) {
+                    err("edit: " + message("edit.linkFailed", "${item.number}", "$blocker", e.message.orEmpty()))
+                }
+            }
+            for ((blocker, linkId) in links.remove) {
+                try {
+                    tracker.removeLink(item.number, linkId)
+                    written++
+                } catch (e: TrackerException) {
+                    present += blocker
+                    err("edit: " + message("edit.linkFailed", "${item.number}", "$blocker", e.message.orEmpty()))
+                }
+            }
+            synced = present
+        }
+        val steering = Markers(dependencies.steeringMarkers.start, dependencies.steeringMarkers.end)
+        val description = withBlockedBySection(live.description, wanted, emptyMap(), synced, format, steering)
+        return (if (descriptionsEquivalent(description, live.description)) change else change.copy(description = description)) to written
+    }
+
     routing {
         get("/work-items/{number}/edit") {
             val back = address(call.request.queryParameters.backlogFilter())
@@ -88,6 +144,14 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
             }
             val themes = profile.dependencies?.themes
             val known = if (themes == null) emptyList() else cached.flatMap { themeNames(it, themes.prefix, themes.separator) }.distinct().sorted()
+            val blockers = format?.let {
+                val declared = declaredBlockers(item.description, it).workItems.toSet()
+                val others = cached.filter { other -> other.number != item.number }.associate { other ->
+                    other.number to message(if (other.state == WorkItemState.OPEN) "edit.blocker" else "edit.closedBlocker", "${other.number}", other.title)
+                }
+                // A declared blocker that the cache does not hold stays chosen, so that saving does not drop it.
+                (others.keys + declared).sorted().map { number -> Blocker(number, others[number] ?: "#$number", number in declared) }
+            }
             call.respondHtml {
                 lang = message("language")
                 head {
@@ -98,7 +162,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                 body {
                     pagesNav("")
                     h1 { +"#${item.number} ${item.title}" }
-                    editForm(profile, item, milestones, members, membersError, known, back)
+                    editForm(profile, item, milestones, members, membersError, known, blockers, back)
                     p { a(href = back) { +message("edit.back") } }
                 }
             }
@@ -146,19 +210,18 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
             val planned = withContext(Dispatchers.IO) {
                 openItem(call.parameters["number"])?.let { it to planEdit(it, form.itemEdit(), profile.dependencies, store.milestones(delivery.apiUrl, delivery.project)) }
             } ?: return@post call.respond(HttpStatusCode.NotFound)
-            val (item, change) = planned
-            if (change.isEmpty()) {
-                notice.set(message("edit.nothing", "${item.number}"))
-            } else {
-                try {
+            val item = planned.first
+            try {
+                val (change, linkWrites) = withBlockers(item, planned.second, form)
+                if (!change.isEmpty()) {
                     val changed = tracker.update(item.number, change)
                     withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed) }
-                    notice.set(message("edit.done", "${item.number}"))
-                } catch (e: TrackerException) {
-                    val failed = message("edit.failed", "${item.number}", e.message.orEmpty())
-                    err("edit: $failed")
-                    notice.set(failed)
                 }
+                notice.set(message(if (change.isEmpty() && linkWrites == 0) "edit.nothing" else "edit.done", "${item.number}"))
+            } catch (e: TrackerException) {
+                val failed = message("edit.failed", "${item.number}", e.message.orEmpty())
+                err("edit: $failed")
+                notice.set(failed)
             }
             call.seeOther(back)
         }
@@ -169,7 +232,19 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
 internal fun themeNames(item: WorkItem, prefix: String, separator: String) =
     item.labels.filter { it.startsWith(prefix) }.map { it.substring(prefix.length) }.filterNot { it.startsWith(separator) }
 
-private fun FlowContent.editForm(profile: Profile, item: WorkItem, milestones: List<Milestone>, members: List<Member>, membersError: String?, knownThemes: List<String>, back: String) =
+/** One choice of the "Blocked by" list (backlog R13). */
+private class Blocker(val number: Long, val text: String, val chosen: Boolean)
+
+private fun FlowContent.editForm(
+    profile: Profile,
+    item: WorkItem,
+    milestones: List<Milestone>,
+    members: List<Member>,
+    membersError: String?,
+    knownThemes: List<String>,
+    blockers: List<Blocker>?,
+    back: String,
+) =
     form(action = "/work-items/${item.number}${back.removePrefix("/work-items")}", method = FormMethod.post) {
         fun choice(name: String, values: List<Pair<String, String>>) = p {
             label {
@@ -210,6 +285,26 @@ private fun FlowContent.editForm(profile: Profile, item: WorkItem, milestones: L
         }
         text("addLabels")
         text("removeLabels")
+        if (blockers != null) {
+            p {
+                label {
+                    +message("edit.blockedBy")
+                    +" "
+                    select {
+                        name = "blockedBy"
+                        multiple = true
+                        for (blocker in blockers) {
+                            option {
+                                value = "${blocker.number}"
+                                selected = blocker.chosen
+                                +blocker.text
+                            }
+                        }
+                    }
+                }
+                input(type = InputType.hidden, name = "manageBlockers") { value = "1" }
+            }
+        }
         val themes = dependencies?.themes
         if (themes != null) {
             val carried = themeNames(item, themes.prefix, themes.separator).toSet()

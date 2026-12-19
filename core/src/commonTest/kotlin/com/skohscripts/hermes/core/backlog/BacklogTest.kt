@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core.backlog
 
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
@@ -195,5 +197,21 @@ class BacklogTest {
         )
         // Without the dependencies object: no state, no priority, no theme; labels, milestone and assignee still.
         assertEquals(WorkItemChange(addLabels = listOf("docs"), milestoneId = 12), planEdit(current, ItemEdit(state = "state::review", priority = "priority::1", milestone = "1.1", addLabels = listOf("docs"), themes = emptyList()), null, milestones))
+    }
+
+    /** backlog R14: the links of the item's project become the wanted blockers: one created, one in place of a "relates to", one removed, none to an item it blocks. */
+    @Test
+    fun plansTheBlockerLinks() {
+        val item = item(1).copy(projectId = 7)
+        val links = listOf(
+            Link(10, 2, 7, LinkType.IS_BLOCKED_BY), Link(11, 3, 7, LinkType.IS_BLOCKED_BY), Link(12, 4, 7, LinkType.RELATES_TO),
+            Link(13, 5, 7, LinkType.BLOCKS), Link(14, 6, 8, LinkType.IS_BLOCKED_BY), Link(15, 1, 7, LinkType.IS_BLOCKED_BY),
+        )
+        assertEquals(
+            BlockerLinks(present = listOf(2), add = listOf(4L to 12L, 9L to null), remove = listOf(3L to 11L), mutual = listOf(5)),
+            blockerLinks(item, links, listOf(2, 4, 5, 9, 4)),
+        )
+        assertEquals(BlockerLinks(emptyList(), emptyList(), listOf(2L to 10L, 3L to 11L), emptyList()), blockerLinks(item, links, emptyList()))
+        assertEquals(BlockerLinks(emptyList(), listOf(6L to null), emptyList(), emptyList()), blockerLinks(item, emptyList(), listOf(6)))
     }
 }

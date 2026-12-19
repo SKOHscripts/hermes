@@ -3,8 +3,10 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
+import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -19,7 +21,9 @@ import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.origin
 import io.ktor.server.response.respond
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -184,6 +188,17 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     return serve(profile, DemoData.TOKEN, chosen, store, fake, demoServer, file, out, err)
 }
 
+/**
+ * What the connector needs to write a description (providers R12, R13): the managed regions of [profile], and the
+ * backups of [store]; `null` for a profile that names none.
+ */
+internal fun descriptionWrites(profile: Profile, store: LocalStore): DescriptionWrites? = profile.dependencies?.let { dependencies ->
+    val delivery = profile.deliveryTracker
+    DescriptionWrites(Markers(dependencies.steeringMarkers.start, dependencies.steeringMarkers.end), dependencies.headings) { item, previous ->
+        withContext(Dispatchers.IO) { store.saveDescriptionBackup(delivery.apiUrl, delivery.project, item, previous) }
+    }
+}
+
 private suspend fun serve(
     profile: Profile,
     token: String,
@@ -196,7 +211,7 @@ private suspend fun serve(
     err: (String) -> Unit,
 ): Launch {
     val settings = profile.deliveryTracker
-    val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO))
+    val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO), descriptionWrites(profile, store))
     if (demo != null) {
         // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.
         try {

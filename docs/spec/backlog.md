@@ -392,7 +392,7 @@ catalogue.
   (§ Out of scope), a state "opened" read as "open" and the blockers without the reference marks that the rewrite
   drops (above); `backlogCounters` and `inventoryOrder` wait for the links and for the hierarchy.
 - **The edit of blockers writes no status** (2026-12-19, #98): a new row of the section has an empty status, as in
-  the reference; the dependency run fills it (`dependencies.md` R20). The current blockers are read from the cached
+  the reference; the dependency run fills it (`dependencies.md` R19). The current blockers are read from the cached
   description, so a section changed on the tracker since the last refresh is compared late: the write itself starts
   from the live text.
 - **A link write that fails does not stop the edit** (2026-12-19, #98): as in the reference, the section is
