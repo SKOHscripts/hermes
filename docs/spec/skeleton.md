@@ -80,7 +80,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `$XDG_CONFIG_HOME/hermes/profile.json`, `~/.config/hermes/profile.json` when the variable is unset), resolves the
   token (R8), listens on 127.0.0.1 only, on port N, or else on the first free port from 8000 to 8019, and prints
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
-  reads nothing from the tracker until a page asks (DSK-02, loopback and port range only).
+  reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
+  opens its local store (`storage.md` R14).
 - **R11.** When `GET /work-items` is requested, HERMES reads the work items live (R1) and answers 200 with a page
   titled "Work items · HERMES" that shows the heading "Work items", the line "<project> on <host>", the count
   ("1 work item", "<n> work items"), and a table with the columns "#", "Title" and "State": one row per work item in
@@ -95,7 +96,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R14.** When the owner runs `hermes --demo [--port N]`, HERMES starts the synthetic tracker (R18) on a free
   loopback port, loads the example profile with its API address replaced by the synthetic tracker's and the token
   "demo-token", then starts as in R10, and also prints "Demo tracker at <api address>, project
-  example-group/example-project, token demo-token."
+  example-group/example-project, token demo-token." Its local store is a temporary file, refreshed once
+  (`storage.md` R15).
 
 #### WALL-E
 

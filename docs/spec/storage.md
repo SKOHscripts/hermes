@@ -2,12 +2,14 @@
 
 _Role: the local store of HERMES, one SQLite file opened through SQLDelight, with its schema versions and migrations,
 and its first two uses: the backups of descriptions taken before a rewrite, and the cache of the work items and
-milestones of a project that a refresh replaces. Files covered:
+milestones of a project that a refresh replaces; with where the application keeps the file, how it opens it when it
+starts, and the refresh run that fills the cache. Files covered:
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LocalStore.kt`, `storage/build.gradle.kts`, the
-migrations and queries of `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`. Tests:
-`StorageTest.kt`._
+migrations and queries of `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Store.kt`. Tests: `StorageTest.kt`, `StoreTest.kt`._
 
-Status: implemented on 2026-12-18; no part of the application opens the store yet (§ Out of scope). Ticket: #67.
+Status: implemented on 2026-12-18 (#67); the application opens the store and refreshes the cache since 2026-12-19
+(#83). Tickets: #67, #83.
 
 ## 1. Business need
 
@@ -21,9 +23,10 @@ versioned migrations, the `storage` module on the JVM), whose schema version is 
 upgrade of HERMES upgrades the file without losing a row, and an older HERMES never damages a file written by a newer
 one.
 
-This slice makes the store real with its first two uses. The connector slice (#66) calls the backup before each
-description write; the refresh that fills the cache, and the pages that read it, come with later slices (§ Out of
-scope).
+The first slice (#67) made the store real with its first two uses. The second (#83) gives it to the application:
+the file has a place, the application opens it when it starts, the cache keeps every field that the connector reads,
+and a refresh run fills it. The pages that read the cache, and the button that runs the refresh, come with their own
+slices (§ Out of scope).
 
 ### Users and roles
 
@@ -37,7 +40,7 @@ scope).
 #### Opening and schema versions
 
 - **R1.** When the application opens the store on a file that does not exist or is empty, HERMES creates the file and
-  writes the current schema in it, at version 2; when the file already holds version 2, HERMES opens it as it is, with
+  writes the current schema in it, at version 3; when the file already holds version 3, HERMES opens it as it is, with
   its data.
 - **R2.** When the file holds an older version of the schema, HERMES upgrades it to the current version in one
   transaction, keeping every row; if a step fails, the file keeps its old version and its data, and the opening fails
@@ -73,13 +76,40 @@ scope).
   project, items and milestones, and raises the error to the refresh (the storage side of PRV-20). A list that holds
   the same work-item number or milestone identifier twice is such a failure.
 
+- **R12.** When a refresh replaces the cache of a project, HERMES records the time of the replacement in the same
+  transaction; the application reads it as the time of the last refresh of that project, and reads none for a
+  project that was never refreshed.
+- **R13.** When the application reads the cache of a project, HERMES gives each work item and each milestone with
+  every field that the refresh handed, as the core defines them (`providers.md` R1, R8). A work item cached by
+  version 2 of the schema, which kept its number, title, state and web address only, reads with the other fields
+  empty, and such a milestone reads as open.
+
+#### The store in the application
+
+- **R14.** When the owner runs `hermes` to serve (`skeleton.md` R10), HERMES opens the store before it listens, on
+  the file `hermes.db` of its data directory: `$XDG_DATA_HOME/hermes`, or `~/.local/share/hermes` when the variable
+  is unset or empty. It creates the directory, with its parents, when it does not exist, readable and writable by the
+  user only where the file system has POSIX permissions. When the directory cannot be created or the store does not
+  open (R2 to R4, or SQLite's error), HERMES prints "local database <file>: <message>" on the standard error and
+  exits with code 2 without listening. `hermes --version` and `hermes token set` do not open the store.
+- **R15.** When the owner runs `hermes --demo` (`skeleton.md` R14), HERMES opens the store on a temporary file, which
+  it deletes when it stops, so a demo never reads or writes the user's data; it refreshes the cache of the demo
+  project once (R16) before it listens, and a refresh that fails there is printed on the standard error, prefixed
+  with "refresh: ", without stopping the demo.
+- **R16.** When the application refreshes the cache of the profile's project, HERMES reads the work items and the
+  milestones of the project from the delivery tracker, by reads only, so that nothing is written and nobody is
+  notified (PRV-03); replaces the cache with them (R9 to R12), under the tracker address and the project path of the
+  profile; and gives the counts: the items read, the open ones, the closed ones and the pruned ones (the counts of
+  PRV-20). When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the
+  cache side of PRV-20).
+
 ### Business rules and data
 
 - **The file.** One SQLite file, whose path the application gives when it opens the store. The parent directory must
-  exist; HERMES creates the file, not the directory. Where the application keeps the file is the desktop slice's
-  choice (§ Out of scope).
+  exist: the store creates the file, the application its directory (R14).
 - **Schema version.** An integer written in the file, from 1. Version 1 holds the description backups; version 2 adds
-  the work-item and milestone cache. A file without a version (version 0) and without tables is a new file.
+  the work-item and milestone cache; version 3 adds the other fields of a work item and of a milestone, and the time
+  of the last refresh. A file without a version (version 0) and without tables is a new file.
 - **Item key.** A tracker, a project and an item reference, three texts, compared exactly:
   - the tracker is the address of its API as the profile gives it (`deliveryTracker.apiUrl`, for example
     `https://tracker.example.org/api/v4`), so that two instances never share a key;
@@ -93,9 +123,13 @@ scope).
   (§ Decisions).
 - **Backups.** 20 per item, the newest kept, by order of saving; the time of a save is the store's clock in UTC, to
   the millisecond. There is no bound on the number of items.
-- **Work item.** As the core defines it: number (from 1, unique in its project), title (any text, possibly empty),
-  state (open or closed), web address.
-- **Milestone.** Identifier on its tracker, title, and due date (a calendar day, or none).
+- **Work item.** As the core defines it (`providers.md` R1): number (from 1, unique in its project), title (any
+  text, possibly empty), state (open or closed), web address, description, labels, milestone title and due date,
+  assignees, author, creation, update and closing dates, due date, weight, comment count and the tracker's identifier
+  of its project. Labels and assignees keep their order. Dates are the tracker's texts, kept as they come.
+- **Milestone.** As the core defines it (`providers.md` R8): identifier on its tracker, title, open or closed, start
+  date, due date, description and web address.
+- **Counts of a refresh** (R16): the items read, of which open and closed, and the pruned ones (R10).
 - **Cache key.** A project of the cache is a tracker and a project path, as for the backups.
 
 ### Errors and edge cases
@@ -112,19 +146,21 @@ scope).
 
 ### Non-functional requirements
 
-- **Privacy**: the file holds descriptions written by teams and the titles of their work items; it stays on the
-  user's machine and HERMES never sends it anywhere. The permissions of the directory that holds it are the desktop
-  slice's.
+- **Privacy**: the file holds descriptions written by teams and their work items; it stays on the user's machine and
+  HERMES never sends it anywhere. The directory that HERMES creates for it is the user's only (R14); a directory that
+  already exists keeps its permissions.
+- **No write to the tracker**: a refresh sends `GET` requests only (R16).
 - **Compatibility**: a file is upgraded in place by every later HERMES (R2), and refused by every earlier one whose
   schema version is lower (R3).
 
 ### Success criteria
 
-- R1: a missing file and an empty file get version 2 and the tables of the backups and of the cache; a reopened file
+- R1: a missing file and an empty file get version 3 and the tables of the backups and of the cache; a reopened file
   keeps its data (`StorageTest.kt::createsTheSchemaInANewFile`).
-- R2: a file at version 1 with backups opens at version 2 with its backups and an empty cache
-  (`StorageTest.kt::upgradesAVersionOneFileKeepingItsBackups`).
-- R3: a file at version 3 is refused with the message, and its bytes are unchanged
+- R2: a file at version 1 with backups opens at version 3 with its backups and an empty cache
+  (`StorageTest.kt::upgradesAVersionOneFileKeepingItsBackups`); a file at version 2 with a cached item and a cached
+  milestone opens at version 3 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`).
+- R3: a file at version 4 is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAFileOfANewerHermes`).
 - R4: a SQLite file with another application's table is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAnotherApplicationsDatabase`).
@@ -142,6 +178,20 @@ scope).
   (`StorageTest.kt::prunesWhatVanishedAndCountsIt`).
 - R11: a refresh with a duplicate number, and one with a duplicate milestone, raise and keep the previous items and
   milestones (`StorageTest.kt::keepsThePreviousCacheWhenARefreshFails`).
+- R12: no time before a refresh, the store's clock after it, per project, and the old time kept when a refresh fails
+  (`StorageTest.kt::recordsTheTimeOfARefresh`).
+- R13: a work item and a milestone with every field set read back equal, labels and assignees in their order
+  (`StorageTest.kt::keepsEveryFieldOfTheCache`); the rows of a version-2 file read with their other fields empty
+  (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`).
+- R14: the directory from `XDG_DATA_HOME` and from the home directory, created for the user only, the file created,
+  an existing directory kept as it is (`StoreTest.kt::opensTheStoreInTheDataDirectory`); a directory that cannot be
+  created and a file of a newer HERMES stop the start with the message and code 2, and `--version` opens nothing
+  (`StoreTest.kt::stopsWhenTheStoreDoesNotOpen`).
+- R15: the demo's cache holds the demo project before the first request, in a file outside the data directory, gone
+  after the stop (`StoreTest.kt::demoKeepsItsStoreInATemporaryFile`).
+- R16: the cache replaced with the items and the milestones read, the four counts, no write attempted
+  (`StoreTest.kt::refreshReplacesTheCacheByReadsOnly`); a read that fails raises and keeps the cache and its time
+  (`StoreTest.kt::keepsTheCacheWhenARefreshFails`).
 
 ### Out of scope / deferred
 
@@ -151,11 +201,12 @@ scope).
   `suspend (itemId: String, previous: String) -> Unit` that the application adapts to R5; the re-read and backup of a
   request (GRD-14): the request-tracker connector slice ("Redmine connector, links and sync").
 - **A page that shows or restores the backups**: none in the reference either; the backups are read with R7.
-- **The refresh run**: reading the tracker (GET only, no notification), then handing the lists to the store (the rest
-  of PRV-03), the history entry and the notices with the counts (the rest of PRV-20), and the isolation of a failed
-  refresh from the request sync of the same run: the first slice whose page reads the cache, the work queues slice in
-  the plan's order; "Sync everything", which runs it with the request sync and the dependency engine (PRV-07), and its
-  progress page (PRV-08): the "Redmine connector, links and sync" slice.
+- **Running the refresh from a page**: the button, the notice with the counts and the notice of a failure (the
+  rest of PRV-20's notices): the "To do" page, the first page that reads the cache, in the work queues slice. The
+  history entry of a refresh (PRV-20, PRV-10): the "Settings, secrets, roles, sharing, history" slice. The isolation
+  of a failed refresh from the request sync of the same run, "Sync everything", which runs the refresh with the
+  request sync and the dependency engine (PRV-07), and its progress page (PRV-08): the "Redmine connector, links and
+  sync" slice.
 - **Transition tracking**: the entry dates in a milestone and in a phase, the blocked-since date and the phase
   durations maintained at each refresh (PRV-04, PRV-23, PRV-24, PRV-25), and **the daily snapshots** that feed burn-up
   and scope growth (PRV-05): the "Forecasting, roadmap, weekly report" slice, their first reader. They add columns
@@ -167,14 +218,11 @@ scope).
   slice.
 - **The upgrade of the reference's database in place** (PRV-31): the rewrite never opens the reference's database; its
   own files are upgraded by R2, and the reference's data is imported at cutover (Phase 6, #28).
-- **Where the application keeps the file**, the permissions of that directory, and opening the store at start-up: the
-  "Desktop packaging" slice, which owns the data directory (DSK-09, DSK-11, DSK-14 name it); until then no part of the
-  application opens the store. That slice also adds the JDK's `java.sql` module to the application image, which the
-  SQLite driver needs.
-- **More fields of a work item or a milestone**: the connector slice added fields to the core's `WorkItem` and a core
-  `Milestone`; the slice that first refreshes the cache (the work queues slice, with the refresh run above) chooses
-  which of them the cache keeps, and replaces `CachedMilestone` by the core's `Milestone`, in one migration
-  (§ Decisions).
+- **The rest of the data directory**: the instance lock, the crash file and the browser profile that the reference
+  keeps there (DSK-09, DSK-11, DSK-14), and the directory that each operating system expects for an installed
+  application: the "Desktop packaging" slice. Until then the directory of R14 is the same on every system.
+- **Giving the backups to the connector**: no page of the application writes a description yet; the first slice whose
+  page writes one adapts `saveDescriptionBackup` to the connector's function (§ Design).
 - **Cleaning the cache of a project that is no longer configured**: its rows stay until a refresh of that project;
   nothing reads them.
 
@@ -191,18 +239,31 @@ scope).
     and deletes the item's backups beyond the 20 newest (`BACKUPS_KEPT`).
   - `descriptionBackups(tracker, project, item)` (R7): the item's backups, newest first, as `DescriptionBackup(text,
     savedAt)`.
-  - `replaceProjectCache(tracker, project, items, milestones)` (R9 to R11): in one transaction, reads the cached
-    numbers, deletes the project's items and milestones, inserts the new lists, and returns the count of cached
-    numbers absent from the new list.
-  - `workItems(tracker, project)` and `milestones(tracker, project)` (R9): the cache of a project, as the core's
-    `WorkItem` and as `CachedMilestone(id, title, dueDate)`.
+  - `replaceProjectCache(tracker, project, items, milestones)` (R9 to R12): in one transaction, reads the cached
+    numbers, deletes the project's items and milestones, inserts the new lists, writes the store's clock as the time
+    of the refresh, and returns the count of cached numbers absent from the new list.
+  - `workItems(tracker, project)` and `milestones(tracker, project)` (R9, R13): the cache of a project, as the core's
+    `WorkItem` and `Milestone`. Labels and assignees are each one column, a JSON array of texts.
+  - `refreshedAt(tracker, project)` (R12): the time of the project's last refresh, or `null`.
   - `close()`: closes the driver. `StoreOpenException` carries the messages of R3 and R4.
-- The SQL is in `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`: the migrations `0.sqm` and
-  `1.sqm`, and the queries `DescriptionBackup.sq` and `Cache.sq`; SQLDelight generates the database class
+- The SQL is in `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`: the migrations `0.sqm`,
+  `1.sqm` and `2.sqm`, and the queries `DescriptionBackup.sq` and `Cache.sq`; SQLDelight generates the database class
   `HermesDatabase` and its queries into `storage/build/`, and derives the schema from the migrations.
-- The functions are blocking (JDBC): a caller in a coroutine runs them on `Dispatchers.IO`. No code calls the store
-  yet; the slice that wires the connector to it (§ Out of scope) adapts `saveDescriptionBackup` to the connector's
+- The functions are blocking (JDBC): a caller in a coroutine runs them on `Dispatchers.IO`. The slice that wires
+  the connector to the backups (§ Out of scope) adapts `saveDescriptionBackup` to the connector's
   `suspend (itemId: String, previous: String) -> Unit`, with the tracker and project of that connector.
+- `Store.kt`, package `com.skohscripts.hermes.app`:
+  - `dataDirectory(env)` and `openStore(env, err)` (R14): the directory, created with `rwx------` where the default
+    file system has the POSIX attribute view, then `LocalStore.open` on `hermes.db`; any failure is printed and gives
+    `null`, on which `launch` exits with code 2.
+  - `openDemoStore()` (R15): `LocalStore.open` on a temporary file, deleted by `Launch.Running.stop()` and, failing
+    that, when the JVM exits.
+  - `refreshCache(tracker, store, settings)` (R16): `workItems()`, then `milestones()` when the tracker has the
+    milestones capability, then `replaceProjectCache` on `Dispatchers.IO` under `settings.apiUrl` and
+    `settings.project`; returns `RefreshCounts(items, open, closed, pruned)`.
+  - `launch` (`Main.kt`) opens the store after it has chosen the port, and `Launch.Running` holds it and closes it
+    when it stops.
+- The application image gains the JDK module `java.sql`, which the SQLite driver needs (`build.md` § Design).
 
 ### Data model and migrations
 
@@ -214,9 +275,9 @@ version is the number of migration files.
 |---|---|---|
 | 1 | `0.sqm` | `description_backup` (`id` integer key, autoincrement; `tracker`, `project`, `item`, `description` texts; `saved_at` milliseconds since 1970 UTC), indexed on `tracker`, `project`, `item` |
 | 2 | `1.sqm` | `work_item` (`tracker`, `project`, `number`, `title`, `state` (`OPEN` or `CLOSED`), `web_url`; key `tracker`, `project`, `number`), `milestone` (`tracker`, `project`, `id`, `title`, `due_date` (ISO date or null); key `tracker`, `project`, `id`) |
+| 3 | `2.sqm` | `work_item` gains `description` (default empty), `labels` and `assignees` (JSON arrays of texts, default `[]`), `milestone`, `milestone_due_date`, `author`, `created_at`, `updated_at`, `closed_at`, `due_date` (texts or null), `weight`, `project_id` (integers or null) and `comment_count` (default 0); `milestone` gains `open` (0 or 1, default 1), `start_date` (text or null), `description` and `web_url` (default empty); new table `cache_refresh` (`tracker`, `project`, `refreshed_at` milliseconds since 1970 UTC; key `tracker`, `project`) |
 
-The version is SQLite's `PRAGMA user_version`. A later slice adds `2.sqm` for version 3, and a test that opens a
-version-2 file with data.
+The version is SQLite's `PRAGMA user_version`.
 
 ### Interfaces
 
@@ -225,21 +286,25 @@ version-2 file with data.
 | `LocalStore.open` | `file: Path`, `clock: Clock = Clock.systemUTC()` | the open store; throws `StoreOpenException` (R3, R4) or SQLite's error |
 | `saveDescriptionBackup` | `tracker`, `project`, `item`, `previous`: texts | nothing; throws on failure (R8) |
 | `descriptionBackups` | `tracker`, `project`, `item` | `List<DescriptionBackup>`, newest first |
-| `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<CachedMilestone>` | the pruned count; throws on failure (R11) |
+| `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>` | the pruned count; throws on failure (R11) |
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
+| `refreshedAt` | `tracker`, `project` | `Instant?` |
+| `refreshCache` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` | `RefreshCounts`; throws `TrackerException` when a read fails, or the store's error (R11) |
 
 | Constant | Value |
 |---|---|
 | `LocalStore.BACKUPS_KEPT` | 20 |
-| schema version | 2 (`HermesDatabase.Schema.version`, generated) |
+| schema version | 3 (`HermesDatabase.Schema.version`, generated) |
+| data directory | `$XDG_DATA_HOME/hermes`, else `~/.local/share/hermes`; file `hermes.db` |
 
 ### Traceability
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm` | `StorageTest.kt` |
+| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm` | `StorageTest.kt` |
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |
-| R9 to R11 | `LocalStore.kt`, `Cache.sq` | `StorageTest.kt` |
+| R9 to R13 | `LocalStore.kt`, `Cache.sq`, `2.sqm` | `StorageTest.kt` |
+| R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -275,9 +340,26 @@ version-2 file with data.
 - **The milestone type is the store's until the cache is refreshed** (2026-12-18): the core had no milestone when this
   slice was written, and the connector slice, which reads them, worked on the core at the same time. `CachedMilestone`
   holds the three fields a reader of the cache needs first (the due date of PRV-22). The store takes the core's
-  `Milestone` instead (question 2 of the owner's answers, below), in the slice that first refreshes the cache.
+  `Milestone` instead (question 2 of the owner's answers, below), in the slice that first refreshes the cache: done
+  on 2026-12-19 (#83), with version 3 of the schema.
 - **Blocking functions** (2026-12-18): JDBC is blocking, and the module is on the JVM only. The caller chooses its
   dispatcher. Rejected: SQLDelight's asynchronous generation, which only the browser driver needs.
+- **The cache keeps every field, one column each** (2026-12-19, #83). The cache holds the core's `WorkItem` and
+  `Milestone` whole, so a page never has to ask which fields were kept; the columns are added to the tables of
+  version 2, so a file of that version keeps its rows (R2). Labels and assignees are JSON arrays in one column each:
+  they are always read with their item, never searched. Rejected: one JSON column for the whole item, which the
+  transition tracking could not update field by field (§ Out of scope); tables of labels and assignees, which nothing
+  queries.
+- **The application opens the store now, not with the desktop slice** (2026-12-19, #83). This spec first left the
+  place of the file and its opening to the "Desktop packaging" slice; the "To do" page, which comes long before it,
+  reads the cache and keeps its settings in the store. The smallest part moves up: one directory, the same on every
+  system, by the rule the profile path already follows (`skeleton.md` R10). The reference keeps its own database
+  under another name, so the two never open the same file.
+- **The demo keeps nothing** (2026-12-19, #83): its store is a temporary file, so trying HERMES leaves the user's
+  data directory untouched, and the demo project never mixes with a real one.
+- **The refresh reads the whole project** (2026-12-19, #83), open and closed items, as the reference does: the
+  forecasts need the closed ones. Rejected for now: reading only what changed since the last refresh, which needs the
+  update of rows that the transition tracking brings.
 - **The SQL files are in `commonMain`** (2026-12-18), SQLDelight's default folder, though the module has only the JVM
   target; the Kotlin code is in `jvmMain`.
 
@@ -287,11 +369,9 @@ version-2 file with data.
      domain, a case the licence list of `build.md` did not name. Answer: the public domain joins that list, with SQLite
      as its case (`build.md` § Business rules, "Licences"); it puts no condition on distribution.
   2. *The milestone type*: `CachedMilestone` belonged to the store while the core had no milestone; the connector slice
-     has since added the core's `Milestone`. Answer: the store takes the core's `Milestone` in place of its own. Not
-     applied yet: nothing reads the cache, the core's type holds fields the cache does not keep (whether the milestone
-     is open, its start date, description and web address), and the slice that first refreshes the cache (the work
-     queues slice, § Out of scope) decides which of the new `WorkItem` and `Milestone` fields the cache keeps, in one
-     migration. Switching today would read back an open state the cache never stored, or need that migration now.
+     has since added the core's `Milestone`. Answer: the store takes the core's `Milestone` in place of its own.
+     Applied on 2026-12-19 (#83), with the migration that makes the cache keep every field of both types: switching
+     before it would have read back an open state that the cache never stored.
   3. *The tracker part of the key is the API address as written* (§ Business rules, "Item key"): two spellings of one
      address split the backups and the cache. Answer: keep it; the profile schema normalises the address (no trailing
      `/`) when it is loaded, in the settings slice.
