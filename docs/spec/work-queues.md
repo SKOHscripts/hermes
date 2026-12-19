@@ -3,16 +3,21 @@
 _Role: what to work on next, and in which order: the queue of each open work item, from the step closest to delivery
 to the one furthest from it; the order inside a queue, by readable rules that follow the dependencies; the waiting
 list, grouped by blocker; the inconsistencies of the data; and the sharing of each queue between weighted initiatives,
-as pure functions of `core`, with the profile keys that say which workflow state feeds which queue. Files covered:
+as pure functions of `core`, with the profile keys that say which workflow state feeds which queue; and the "To do"
+page of the application, which shows that plan, keeps its settings and gives the two copies for the team. Files
+covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/WorkQueues.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/Initiatives.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/PlanItems.kt`, and the `workQueues` keys of
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt` and `profiles/profile.schema.json`. Tests:
-`WorkQueuesTest.kt`, `WorkQueuesBudgetTest.kt`, `ProfileTest.kt`, `ProfileFilesTest.kt`, and the replay of
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt` and `profiles/profile.schema.json`; for
+the page, `ToDoPage.kt`, `ToDoView.kt` and `Texts.kt` of `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with
+`app/src/jvmMain/resources/messages.properties` and `app/src/jvmMain/resources/to-do.js`. Tests:
+`WorkQueuesTest.kt`, `WorkQueuesBudgetTest.kt`, `ProfileTest.kt`, `ProfileFilesTest.kt`, `ToDoPageTest.kt`,
+`TextsTest.kt`, and the replay of
 `conformance/fixtures/work-queues/` in `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-19, for the planner; the "To do" page, its settings and its copies come with their
-slice (§ Out of scope). Ticket: #80.
+Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its settings and its copies (#86).
+Tickets: #80, #86.
 
 ## 1. Business need
 
@@ -25,14 +30,14 @@ anything else is opened; inside a queue, an order made of rules a reader can che
 another one comes before it and takes its urgency; the items that wait for somebody else apart, grouped by what they
 wait for; and each queue shared between initiatives in proportion to a weight, so that a favoured initiative comes up
 more often and the others are not forgotten. This slice rewrites those computations in the core (plan, Phase 5, "Work
-queues"), with the steps of the workflow given as configuration (decisions 0004 and 0006). The page that shows the
-plan follows in its own issue.
+queues"), with the steps of the workflow given as configuration (decisions 0004 and 0006), then the page that shows
+the plan, where the product owner sets the initiatives and copies the list for the team.
 
 ### Users and roles
 
 - **Product owners and leads** read the plan and send it to the team; they set the initiatives and their weights.
 - **Team members** take the first lines of the queue of their step.
-- **The "To do" page** of the application (its own slice) calls these functions with the cached work items and shows
+- **The "To do" page** of the application calls these functions with the cached work items and shows
   what they answer. No role is checked here.
 
 ### Requirements
@@ -148,6 +153,79 @@ plan follows in its own issue.
   R6), by the rules of § Interfaces: the workflow states of each queue fed by a state, the solvable state, the
   acceptance prefix and its three values, the two importance labels. A profile without it is valid, and gives no plan.
 
+#### The "To do" page
+
+- **R22.** When `GET /to-do` is requested, HERMES answers 200 with a page titled "To do · HERMES" that shows the
+  heading "To do", the line "<project> on <host>", the refresh line of R25, the two forms of R30 and R31, and the plan
+  of the cached work items of the profile's project (`storage.md` R13), read through the profile (R20) and shared
+  between the kept initiatives (R14 to R19), for today, the day of the machine in its own time zone. The page reads
+  nothing from the tracker. It and the page of work items each link to the other (`skeleton.md` R11).
+- **R23.** When the profile lacks the `dependencies` or the `workQueues` object, the page shows, in place of the forms
+  and of the plan, "The profile <name> has no `<object>` object: the plan needs it." for each one missing.
+- **R24.** When the cache holds no open work item of the project, the page shows, in place of the list, "The cache
+  holds no open work item: refresh the backlog." (QUE-29); the refresh line and the two forms stay.
+- **R25.** When the page is shown, its refresh line says "Last refresh: <yyyy-MM-dd HH:mm>.", the time of the
+  project's last refresh (`storage.md` R12) in the machine's time zone, or "Never refreshed.", next to a "Refresh"
+  button. When `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, and redirects
+  (303) to `/to-do`, whose next display shows once "Refreshed: <n> work items read, <o> open, <c> closed, <p> no
+  longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed: <message>. The cache is
+  as it was.", which HERMES also writes on its standard error after "refresh: ".
+- **R26.** When the plan has open items, the list starts with the title "Work to do, by step and by priority: as of
+  <today>" and the summary line (the display of QUE-17): "<n> open work items", then ", <k> of them optional" when
+  some are, then ": " and, for each queue given, its count and its name in lower case, separated by " · ", then
+  "<w> waiting".
+- **R27.** When the page shows a queue, it gives its name, its count, ", <k> of them optional" when some are, and,
+  when initiatives are kept and the queue holds items of several, the count of each (R19); then a table with one
+  column per datum (QUE-14): "Initiative", only when initiatives are kept, the name of the line's initiative or
+  "Other themes", followed by "via #<n>" when it comes from an unblocked item that the line does not name already
+  (R14); "Item", "#<number>" linking to its web address; "Title", as text; "Solvable", only in a queue that shows the
+  solvable column (R19), saying "Solvable" for the lines in that state (QUE-12); "Due date", the day, in bold and
+  followed by "(overdue)" when passed; "Dependencies", what explains the place of the line (the display of QUE-03),
+  separated by " · ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock
+  directly; "blocked by #y, <request word> #z" for a deferred line, its blockers of R9; and "in its state for <n>
+  days" when that number is known (QUE-31). Under the table, "+ <h> more, in the same order." when lines are left out
+  by the limit.
+- **R28.** When the plan has waiting groups, the page shows "Waiting (<count>): by blocker, " followed by "the first
+  initiative first" when initiatives are kept and "the most penalising first" otherwise, then a table (QUE-30):
+  "Initiative", only when initiatives are kept; "Blocker", a work item as in R27, linked when it is cached or when
+  the profile gives the address of a work item, or a request as "<request word> #<number>", linked when the profile
+  gives the address of a request; "Items held", each as "#<number> <title>" on its line. Under it, "+ <h> more
+  blockers." when groups are left out.
+- **R29.** When the plan has inconsistencies, the page lists them under "Inconsistencies to fix", each as "<kind>
+  (<count>): #a, #b", the items linked (the display of QUE-05).
+- **R30.** When the page is shown, a form gives the queue limit of the project, 10 until it is set; when `POST
+  /to-do/limit` is requested with a field `limit` that is a whole number from 0, HERMES keeps it for the project, and
+  with anything else it changes nothing; both redirect (303) to `/to-do` (QUE-06). When `GET /to-do` carries
+  `?limit=<n>`, a whole number from 0, the page uses it for this display without keeping it. Under the form the page
+  says "Queues not started and the waiting list are limited to <n> lines." or "Everything is shown.".
+- **R31.** When the page is shown, a form gives the initiatives of the project (QUE-08, the form of QUE-25): one row
+  per initiative with its rank, its name, its themes separated by ", " and its weight, three blank rows of weight 1,
+  and the weight of the other themes, 1 until it is set; the form is folded once an initiative is kept, its summary
+  giving "<rank>. <name> (weight <w>)" for each and "other themes (weight <w>)", or "no initiative: every theme
+  shares the queues equally". The themes of the cached items are offered as suggestions. When `POST
+  /to-do/initiatives` is requested, HERMES orders the rows by their rank, a rank that is not a whole number counting
+  as the position of its row, the rows of equal rank in their order; splits the themes on commas and semicolons;
+  cleans the rows (R12); reads the weight of the other themes, empty for 0, unreadable for 1, negative for 0; keeps
+  the result for the project; and redirects (303) to `/to-do`. Nothing is written to the tracker.
+- **R32.** When the plan has open items, the page explains how the list is built, between the summary and the queues:
+  the initiatives in order, each with its themes and "about <p> % of the places of each queue", or "after the
+  others" for a weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of
+  the queues, the sharing, the order inside a theme with the due-soon window, the urgency a blocker takes, the
+  deferred items, the solvable column, the optional items, the waiting list).
+- **R33.** When the user presses "Copy for the team", the browser copies the list of R26 to R29 and R32 as rich text
+  and as plain text (QUE-15); when they press "Copy next developments and analyses", it copies the same with the
+  title "Next developments and analyses, by priority: as of <today>", without the summary line, with the rules that
+  apply to them only, and with the queues "next to start" and "to specify" only (QUE-16). The copied list carries its
+  styles on each element, so that a mail client keeps them. The button says "Copied" for two seconds; when the
+  clipboard refuses, the browser falls back to copying the selected list, and the button says "Copy failed: select
+  the list and copy it." when that fails too (QUE-26).
+- **R34.** When a request other than `GET` reaches HERMES with an `Origin` header that names another origin than the
+  one it was sent to, HERMES answers 403 and does nothing, so that another site open in the user's browser cannot
+  change the settings or start a refresh.
+- **R35.** When the page shows a text of its own (headings, column names, sentences, queue and inconsistency names),
+  it takes it from one catalogue, `messages.properties`, so that another language is another file; the words of the
+  instance (the request word, the names of states and themes) come from the profile and from the tracker.
+
 ### Business rules and data
 
 - **Configuration** (decision 0006). The steps of the workflow are the instance's: the profile's optional `workQueues`
@@ -188,6 +266,18 @@ plan follows in its own issue.
 - **An initiative** has a name, the themes it covers and a weight, a whole number ≥ 0; its rank is its place in the
   list, from the first. The other themes have a weight of their own.
 - **Numbers** of items and requests are positive integers.
+- **Settings of the page**, kept per project in the local store (`storage.md` R17): the queue limit (`toDo.queueLimit`,
+  a whole number from 0, 10 by default), the initiatives (`toDo.initiatives`, the cleaned list of R12) and the weight
+  of the other themes (`toDo.otherWeight`, a whole number from 0, 1 by default). A kept value that cannot be read
+  counts as not set.
+- **Names of the queues**, in the catalogue: "Acceptance validated", "Acceptance in progress", "Acceptance to
+  assign", "Acceptance to launch", "Integrated", "To integrate", "Control and monitoring", "Development", "Next to
+  start", "To specify", "To draft requirements", "Other states", "To qualify". **Names of the inconsistencies**: "In
+  progress without assignee", "Cites an open blocker without the blocked state", "Blocked state without blocker", "No
+  state", "No priority".
+- **The request word** is the profile's `dependencies.requestSource`; the addresses of a work item and of a request
+  are its `dependencies.workItemAddress` and `dependencies.requestAddress`, where `{id}` stands for the number.
+- **A link** is written only for an address that starts with `http://` or `https://`, as on the page of work items.
 
 ### Errors and edge cases
 
@@ -211,6 +301,10 @@ plan follows in its own issue.
   state (R20).
 - A queue limit, a due-soon window or a weight of the other themes below 0, or a today that is not a real day: the
   caller's error, refused with a message that names the bound.
+- A refresh requested while another one runs: it waits, then runs (R25).
+- A title, a theme or a name with markup: shown as text, never interpreted (R27, R31).
+- A browser without script: the page and its forms work; only the two copy buttons do nothing (R33).
+- A `limit` parameter that is not a whole number from 0: ignored, the kept limit applies (R30).
 
 ### Non-functional requirements
 
@@ -219,6 +313,9 @@ plan follows in its own issue.
 - **Portability**: common code only, compiled for the JVM and linuxX64 (`build.md` § Business rules); no clock is
   read, today being a parameter.
 - **Determinism**: the same items and settings always give the same plan (R7).
+- **Accessibility**: tables have column headers and a caption; nothing is said by colour alone (an overdue date says
+  so); the forms' fields have labels; the page works without script, the copies excepted.
+- **Privacy**: the page is served on the loopback interface only (`skeleton.md` R10), and sends nothing anywhere.
 
 ### Success criteria
 
@@ -263,6 +360,35 @@ plan follows in its own issue.
 - R14 to R19: the fixture `work-queues/initiativePlan.json` replays.
 - R20: each datum read through the profile, the most advanced of two states, labels in any case, lifted requests left
   out (`WorkQueuesTest.kt::readsAWorkItemThroughTheProfile`).
+- R22: the title, the heading, the project line, the plan of the cache, the links between the two pages, no request
+  to the tracker (`ToDoPageTest.kt::showsThePlanOfTheCache`).
+- R23: a profile without `workQueues`, and one without `dependencies` (`ToDoPageTest.kt::saysWhatTheProfileLacks`).
+- R24: an empty cache, and closed items only (`ToDoPageTest.kt::asksForARefreshWhenNothingIsOpen`).
+- R25: "Never refreshed.", the time after a refresh, the notice once with its counts, a failed refresh with its
+  message on the page and on the standard error, the cache kept (`ToDoPageTest.kt::refreshesTheCacheFromThePage`).
+- R26: the title with today, the summary with and without optional items
+  (`ToDoPageTest.kt::summarisesThePlan`).
+- R27: each column, the initiative column only with initiatives, "via", the solvable column, an overdue date, each
+  part of the dependencies cell, the lines left out, markup in a title shown as text
+  (`ToDoPageTest.kt::showsEachQueueAsATable`).
+- R28: both headings, a cached blocker, an unknown one with and without the address, a request with and without the
+  address, the groups left out (`ToDoPageTest.kt::showsTheWaitingList`).
+- R29: the kinds with their counts and links (`ToDoPageTest.kt::listsTheInconsistenciesOnThePage`).
+- R30: the default, a limit kept, an input that changes nothing, the one-off parameter, both sentences
+  (`ToDoPageTest.kt::keepsTheQueueLimit`).
+- R31: the rows and the blank rows, the summary folded or open, the suggestions, ranks that reorder, an unreadable
+  rank, themes split and cleaned, the three readings of the other weight, kept per project
+  (`ToDoPageTest.kt::keepsTheInitiatives`).
+- R32: the initiatives with their shares, a weight of 0, the rules, with and without initiatives
+  (`ToDoPageTest.kt::explainsHowTheListIsBuilt`).
+- R33: the two buttons, the parts marked for the full copy and for the short one, inline styles on the copied
+  elements, the script (`ToDoPageTest.kt::marksWhatEachCopyTakes`); the copy itself is the acceptance step A1.
+- R34: a POST from another origin answers 403 and changes nothing; one from the page's origin, and one without the
+  header, pass (`ToDoPageTest.kt::refusesAPostFromAnotherOrigin`).
+- R35: every key the page uses is in the catalogue, and a text with arguments formats
+  (`TextsTest.kt::everyTextOfThePageIsInTheCatalogue`).
+- **A1.** The owner copies both lists from the demo into the mail client and the chat tool the team uses, and checks
+  that tables, links and bold survive.
 - R21: a full object, an empty one, an unknown queue, a missing acceptance value, an empty label
   (`ProfileTest.kt::validatesTheWorkQueueSettings`); the example profile holds one, and the schema says the same
   rules, which the two tests of `skeleton.md` R7 prove.
@@ -271,13 +397,12 @@ plan follows in its own issue.
 
 Each feature of the inventory that this slice does not cover goes to the slice named here.
 
-- **The "To do" page** (its own issue, next in the plan's slice "Work queues"): the tables with one column per datum,
-  QUE-14, and what each line shows of R8; the summary line (the display of QUE-17); the waiting rows with their links,
-  QUE-30; the queue limit set on the page or by a one-off parameter, QUE-06; the initiatives kept in the application,
-  QUE-08, and their form, the rest of QUE-25 (the rank numbers, the separators of themes, the weight of the other
-  themes, the blank rows, the read-only message); the two copies for the team, QUE-15 and QUE-16, and their
-  mechanics, QUE-26; the empty states and the capability the page needs, QUE-29. The page also runs the refresh of
-  the cache it reads (`storage.md` R16 and § Out of scope).
+- **Roles**: who may set the limit and the initiatives, the read-only message for the others (the rest of QUE-06 and
+  QUE-25), and the capability the page needs (the rest of QUE-29): the slice "Settings, secrets, roles, sharing,
+  history". Until then the one user of the machine does everything.
+- **The suite's theme** on the pages of the application: #37.
+- **French texts**: a second catalogue, before the cutover (the owner's answer to the register's question on the
+  language of the interface decides).
 - **The capacity panel and the view by milestone**: QUE-27, and QUE-07 with its detail QUE-28, need the team's
   throughput: the slice "Forecasting, roadmap, weekly report". The fixture `work-queues/workPlan.json` stays pending
   until then.
@@ -285,7 +410,8 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   `storage.md` gives to the slice "Forecasting, roadmap, weekly report". Until then R20 gives none: the day of
   creation orders the items, and no number of days is shown.
 - **The due-soon window as a setting**: the planner takes it as a parameter; the page uses the default of 30 days
-  until the slice "Settings, secrets, roles, sharing, history" brings the setting.
+  until the slice "Settings, secrets, roles, sharing, history" brings the setting, with the same queue limit shown
+  among the settings (the rest of QUE-06).
 
 ## 2. Technical solution
 
@@ -311,9 +437,23 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   `conformance/fixtures/work-queues/`; the domain joins the started domains with the slice that replays
   `workPlan.json` (§ Out of scope). The replay gives the theme separator ":", which the fixtures do not carry.
 
+- `ToDoPage.kt` (application): `toDoPage` adds the routes `GET /to-do`, `POST /refresh`, `POST /to-do/limit` and
+  `POST /to-do/initiatives` (R22, R25, R30, R31) and the check of R34 on every request that is not a `GET`;
+  `ToDoSettings` reads and keeps the three settings of the page through the store; `orderedRows` reads the rows of
+  the initiatives form. A refresh runs under a mutex, and its notice waits in memory for the next display.
+- `ToDoView.kt`: `toDoView` writes the page with kotlinx.html, which escapes every text; the list is one element,
+  `#plan-copy`, whose parts carry `data-full-only` or `data-brief-only` when one copy only takes them, and inline
+  styles. `to-do.js`, read from the resources and written in the page, does the two copies (R33).
+- `Texts.kt`: `text(key, arguments…)` reads `messages.properties` with the JDK's `ResourceBundle` and formats with
+  `MessageFormat` in the root locale (R35); a missing key throws, which the test of R35 catches for every key.
+- `WorkItemsPage.kt` gains the link to the "To do" page (R22), and `Main.kt` installs both pages.
+- The demo data (`skeleton.md` R19) gains labels, assignees, dates and blockers, so that `hermes --demo` shows a
+  plan with several queues, a deferred item, a waiting group and inconsistencies.
+
 ### Data model and migrations
 
-None: the planner keeps nothing.
+The planner keeps nothing. The page keeps its three settings in the `setting` table of the local store, added by
+its migration `3.sqm` (`storage.md` R17).
 
 ### Interfaces
 
@@ -326,6 +466,13 @@ None: the planner keeps nothing.
 | `initiativePlan` | the items, `QueueRules`, the initiatives, today, the theme separator, the weight of the other themes (1), queue limit (10), due-soon window (30) | `InitiativePlan(total, initiatives, otherWeight, shares, queues, optionalCount, waiting, waitingCount, deferredCount, waitingHidden, anomalies)` |
 | `queueRules` | `DependencySettings`, `WorkQueueSettings` | `QueueRules` |
 | `planItems` | the work items, `DependencySettings`, `WorkQueueSettings`, the connector's work-item link | the `PlanItem` list |
+
+| Route | Parameters | Answer |
+|---|---|---|
+| `GET /to-do` | `limit` (optional, a whole number from 0) | 200, the page |
+| `POST /refresh` | none | 303 to `/to-do` |
+| `POST /to-do/limit` | form field `limit` | 303 to `/to-do` |
+| `POST /to-do/initiatives` | form fields `rank`, `name`, `themes`, `weight`, one of each per row, and `otherWeight` | 303 to `/to-do` |
 
 A `QueueLine` holds the item's number, `inheritsFrom`, `unblocks`, `overdue`, `daysInState` and `solvable` (R8); an
 `InitiativeLine` adds its `initiative`, `via` (R14), `optional` (R15) and `deferred` (R17). The fixtures name the
@@ -351,6 +498,8 @@ least one character, and every list holds strings of at least one character:
 | R20 | `PlanItems.kt` | `WorkQueuesTest.kt` |
 | R21 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | Performance | `WorkQueues.kt`, `Initiatives.kt` | `WorkQueuesBudgetTest.kt` |
+| R22 to R34 | `ToDoPage.kt`, `ToDoView.kt`, `to-do.js` | `ToDoPageTest.kt` |
+| R35 | `Texts.kt`, `messages.properties` | `TextsTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -379,6 +528,26 @@ least one character, and every list holds strings of at least one character:
   blockers. Their result depends on that order, which the fixtures pin.
 - **The depth of a cycle depends on the order of the items read**: the first item of a cycle met takes the greater
   depth. The connector gives the items by number (`providers.md` R1), so the plan is stable.
+
+- **The page's texts are in a catalogue, in English** (2026-12-19, #86). Everything in the repository is in English,
+  and the reference's interface is in French, which its users read; one catalogue file per language settles both
+  without a second pass on the pages. The French file waits for the owner's answer. Rejected: texts in the code, to
+  be extracted later.
+- **The initiative column shows only with initiatives** (2026-12-19, #86). The reference always shows it, filled with
+  "other themes" on every line when no initiative is set.
+- **Dates are written as the tracker gives them**, year first (2026-12-19, #86): the reference writes them the French
+  way; the format of a language comes with its catalogue.
+- **The days in a state go in the dependencies cell** (2026-12-19, #86), shown only when known: the entry day is
+  unknown until the cache records transitions (§ Out of scope), and a column that stays empty would say nothing.
+- **The settings of the page are kept per project** (2026-12-19, #86), where the reference keeps one set for the
+  application: its themes belong to one project, and a second profile must not inherit them.
+- **The notice of a refresh waits in memory** (2026-12-19, #86): the application has one user and one process; a
+  notice lost with a restart is lost with its reason to exist. The history of the refreshes is another slice's.
+- **A POST from another origin is refused** (2026-12-19, #86): the application listens on the loopback interface
+  only, but a page of any site open in the same browser can still send it a form. The reference relies on its login
+  for this; the rewrite has none yet.
+- **No test runs the copy script** (2026-12-19, #86): the build has no browser. The page's tests prove the marks the
+  script reads, and the owner's acceptance step A1 proves the copy where it matters, in the tools that receive it.
 
 ### Open questions
 
