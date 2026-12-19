@@ -87,6 +87,8 @@ private class BacklogModel(
     val milestones: List<String>,
     /** The dashboard of the release the filter names, when it names one that exists (forecast R17). */
     val dashboard: VersionDashboard? = null,
+    /** The team flow (forecast R24). */
+    val flow: TeamFlow? = null,
 )
 
 private val BULK_SCRIPT: String = BacklogModel::class.java.getResource("/bulk.js")!!.readText()
@@ -131,6 +133,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             }
             val model = BacklogModel(
                 profile, notice.take(), refreshedAt, cached, filter, items, backlogHygiene(items, day, STALE_DAYS), milestones.filter { it.open }.map { it.title }, dashboard,
+                withContext(Dispatchers.Default) { teamFlow(profile, cached, items, kotlinx.datetime.LocalDate.parse(day)) },
             )
             call.respondHtml {
                 lang = message("language")
@@ -192,6 +195,7 @@ private fun BODY.backlog(model: BacklogModel) {
         }
     }
     model.dashboard?.let { versionDashboard(it) }
+    model.flow?.let { teamFlow(it) }
     p {
         a(href = "/work-items") { +message("backlog.total", model.items.size) }
         +" · "

@@ -1,0 +1,114 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.forecast.Bottleneck
+import com.skohscripts.hermes.core.forecast.DeliveryTime
+import com.skohscripts.hermes.core.forecast.StuckItems
+import com.skohscripts.hermes.core.forecast.Throughput
+import com.skohscripts.hermes.core.forecast.deliveryTime
+import com.skohscripts.hermes.core.forecast.flowItems
+import com.skohscripts.hermes.core.forecast.stateBottlenecks
+import com.skohscripts.hermes.core.forecast.stuckItems
+import com.skohscripts.hermes.core.forecast.teamThroughput
+import com.skohscripts.hermes.core.profile.Profile
+import kotlinx.datetime.LocalDate
+import kotlinx.html.FlowContent
+import kotlinx.html.ThScope
+import kotlinx.html.caption
+import kotlinx.html.details
+import kotlinx.html.p
+import kotlinx.html.strong
+import kotlinx.html.summary
+import kotlinx.html.table
+import kotlinx.html.tbody
+import kotlinx.html.td
+import kotlinx.html.th
+import kotlinx.html.thead
+import kotlinx.html.tr
+import java.util.Locale
+
+/** The team flow on a day (forecast R24): [bottlenecks] and [stuck] are `null` without the `dependencies` of the profile. */
+internal class TeamFlow(val throughput: Throughput, val delivery: DeliveryTime, val bottlenecks: List<Bottleneck>?, val stuck: StuckItems?, val items: Map<Long, WorkItem>)
+
+/** The team flow on [today]: the bottlenecks over the [listed] work items, the rest over the whole cache (forecast R24). */
+internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<WorkItem>, today: LocalDate): TeamFlow {
+    val states = profile.dependencies?.workflowStates.orEmpty()
+    val nearFinal = profile.dependencies?.nearFinalStates.orEmpty()
+    val flow = flowItems(cached, states)
+    val delivery = deliveryTime(flow)
+    return TeamFlow(
+        teamThroughput(flow, nearFinal, today.toString()), delivery,
+        profile.dependencies?.let { stateBottlenecks(flowItems(listed, states), states, nearFinal, today) },
+        // The correction of the reference: the 85th percentile is the delivery time itself (forecast R23).
+        profile.dependencies?.let { stuckItems(flow, nearFinal, today, delivery.medianDays, delivery.days) },
+        cached.associateBy { it.number },
+    )
+}
+
+private fun days(value: Number) = message("flow.days", if (value is Double) "%.1f".format(Locale.ROOT, value) else "$value")
+
+/** The panel "Team flow" of the page of work items (forecast R24). */
+internal fun FlowContent.teamFlow(flow: TeamFlow) = details {
+    summary { +message("flow.heading") }
+    throughputLine(flow.throughput)
+    val delivery = flow.delivery
+    if (delivery.sampleSize > 0) p { +message("flow.delivery", "${delivery.targetPercent}", "${delivery.days}", "${delivery.medianDays}", delivery.sampleSize) }
+    fun FlowContent.item(number: Long) {
+        linked("#$number", flow.items[number]?.webUrl?.ifEmpty { null })
+        +" ${flow.items[number]?.title.orEmpty()}"
+    }
+    flow.bottlenecks?.let { bottlenecks ->
+        if (bottlenecks.isEmpty()) {
+            p { +message("flow.bottlenecks.none") }
+        } else {
+            table {
+                caption { +message("flow.bottlenecks") }
+                thead { tr { for (column in listOf("state", "count", "median", "max", "oldest")) th(ThScope.col) { +message("flow.column.$column") } } }
+                tbody {
+                    for (row in bottlenecks) {
+                        tr {
+                            td {
+                                +if (row.nearFinal) message("dashboard.nearFinal", row.state) else row.state
+                                if (row.bottleneck) {
+                                    +" · "
+                                    strong { +message("flow.bottleneck") }
+                                }
+                            }
+                            td { +"${row.count}" }
+                            td { +days(row.medianDays) }
+                            td { +days(row.maxDays) }
+                            td { item(row.oldest) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    flow.stuck?.let { stuck ->
+        if (stuck.total == 0) {
+            p { +message("flow.stuck.none") }
+            return@let
+        }
+        fun threshold(value: Double?) = value?.let { " (${days(it)})" }.orEmpty()
+        val counts = stuck.counts.values.map { "$it" }
+        p {
+            +message("flow.stuck.counts", counts[0], threshold(delivery.days), counts[1], threshold(delivery.medianDays), counts[2])
+            if (stuck.total > stuck.rows.size) +" ${message("flow.stuck.listed", "${stuck.rows.size}", "${stuck.total}")}"
+        }
+        table {
+            caption { +message("flow.stuck") }
+            thead { tr { for (column in listOf("item", "state", "milestone", "age", "level")) th(ThScope.col) { +message("flow.column.$column") } } }
+            tbody {
+                for (row in stuck.rows) {
+                    tr {
+                        td { item(row.item) }
+                        td { +row.state }
+                        td { +row.release.orEmpty() }
+                        td { +days(row.ageDays) }
+                        td { +message("flow.level.${row.level.name.lowercase()}") }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -16,6 +16,7 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.daysUntil
 import java.io.File
 import java.time.LocalDate
@@ -116,6 +117,53 @@ class BacklogPageTest {
         for (address in listOf("/work-items", "/work-items?state=open", "/work-items?milestone=9.9")) assertFalse("<section>" in client.get(address).bodyAsText(), address)
     }
 
+    /** forecast R24: the panel "Team flow" gives the cadence, the delivery time, the bottlenecks and the stuck work items, rated against the delivery time. */
+    @Test
+    fun showsTheTeamFlow() = pages { client ->
+        fun dated(item: WorkItem, created: String, closed: String? = null) = item.copy(createdAt = created, closedAt = closed)
+        cache(
+            dated(item(1, open = false), "2026-01-05T09:00:00Z", "2026-01-07T21:00:00Z"), dated(item(2, open = false), "2026-01-05T09:00:00Z", "2026-01-19T09:00:00Z"),
+            dated(item(3, "state::doing", milestone = "0.2"), "2026-02-25T10:00:00Z"), dated(item(4, "state::ready"), "2026-03-17T10:00:00Z"),
+            dated(item(5, "state::review"), "2026-01-10T10:00:00Z"), dated(item(6), "2026-01-10T10:00:00Z"),
+        )
+        fun panel(address: String) = runBlocking { client.get(address).bodyAsText() }.substringAfter("<details>").substringBefore("</details>")
+        val flow = panel("/work-items")
+        for (part in listOf(
+            "<summary>Team flow</summary>", "<p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
+            "<p>Delivery time: 85 % of the closed work items were delivered within 12.3 days (median 8.2 days, over 2 work items).</p>",
+            "<p>Bottlenecks: no open work item listed below has the day it entered its state, tracking has not started yet.</p>",
+            "<p>Stuck work items: 1 beyond the 85th percentile of the delivery time (12.3 d), 0 beyond its median (8.2 d), 1 within bounds.</p>",
+            "<caption>Stuck work items: the open work items upstream, by days since they entered their state, or since their creation when that day is not known</caption>",
+            "<td><a href=\"https://gitlab.example.org/$PROJECT/-/issues/3\">#3</a> Title 3</td>",
+        )) assertTrue(part in flow, "$part\n$flow")
+        assertEquals(
+            listOf(
+                listOf("Work item", "State", "Milestone", "Age", "Level"),
+                listOf("#3 Title 3", "state::doing", "0.2", "21 d", "beyond the 85th percentile"), listOf("#4 Title 4", "state::ready", "", "1 d", "within bounds"),
+            ),
+            rows(flow),
+        )
+        // The delivery time and the stuck items are those of the whole cache, whatever is filtered.
+        assertEquals(flow, panel("/work-items?state=closed"))
+
+        // No closed dated item: no delivery time, and no threshold to rate against.
+        cache(dated(item(3, "state::doing"), "2026-02-25T10:00:00Z"), dated(item(5, "state::review"), "2026-01-10T10:00:00Z"))
+        val undated = panel("/work-items")
+        assertTrue("<p>Stuck work items: 0 beyond the 85th percentile of the delivery time, 0 beyond its median, 1 within bounds.</p>" in undated, undated)
+        assertFalse("Delivery time:" in undated, undated)
+        cache(dated(item(5, "state::review"), "2026-01-10T10:00:00Z"))
+        assertTrue("<p>Stuck work items: no open work item is in an upstream state.</p>" in panel("/work-items"))
+    }
+
+    /** forecast R24: without the `dependencies` of the profile the panel has the cadence and the delivery time only. */
+    @Test
+    fun showsTheTeamFlowWithoutWorkflow() = pages(example.copy(dependencies = null, workQueues = null)) { client ->
+        cache(item(1, open = false).copy(createdAt = "2026-01-05T09:00:00Z", closedAt = "2026-01-07T21:00:00Z"), item(3, "state::doing").copy(createdAt = "2026-02-25T10:00:00Z"))
+        val flow = client.get("/work-items").bodyAsText().substringAfter("<details>").substringBefore("</details>")
+        for (part in listOf("<summary>Team flow</summary>", "<p>Team throughput: 0.08 work items a week", "within 2.5 days (median 2.5 days, over 1 work item).</p>")) assertTrue(part in flow, "$part\n$flow")
+        assertFalse("Bottlenecks" in flow || "Stuck" in flow || "<table" in flow, flow)
+    }
+
     /** forecast R17: without the `dependencies` of the profile no state is read and no go/no-go is shown. */
     @Test
     fun showsTheDashboardWithoutWorkflow() = pages(example.copy(dependencies = null, workQueues = null)) { client ->
@@ -189,7 +237,7 @@ class BacklogPageTest {
         assertTrue("<p>No work item passes these filters.</p>" in none, none)
         assertTrue("<a href=\"/work-items\">Milestone: 2.0</a>" in none, none)
         assertFalse("<table" in none)
-        assertFalse("<details" in none)
+        assertFalse("Backlog hygiene" in none)
     }
 
     /** backlog R3: the counters count the filtered list, and each links to its own filter only. */
@@ -248,7 +296,7 @@ class BacklogPageTest {
             item(4, open = false, updated = "2025-01-01T10:00:00Z"),
         )
         val html = client.get("/work-items").bodyAsText()
-        val panel = html.substringAfter("<details>").substringBefore("</details>")
+        val panel = "<summary>Backlog hygiene" + html.substringAfter("<details><summary>Backlog hygiene").substringBefore("</details>")
         assertFalse("<details open" in html)
         assertTrue("<summary>Backlog hygiene</summary>" in panel, html)
         assertTrue("Among the 3 open work items: 1 without milestone · 2 without assignee · 1 without label · 2 not updated for 30 days or more." in visible(panel), visible(panel))
@@ -259,7 +307,7 @@ class BacklogPageTest {
         val filtered = visible(client.get("/work-items?milestone=1.0").bodyAsText())
         assertTrue("Among the 2 open work items: 0 without milestone · 1 without assignee · 1 without label · 1 not updated for 30 days or more." in filtered, filtered)
         assertTrue("Among the 2 open work items: 1 without milestone · 1 without assignee · 0 without label · 1 not updated for 30 days or more." in visible(client.get("/work-items?label=bug").bodyAsText()))
-        assertFalse("<details" in client.get("/work-items?state=closed").bodyAsText())
+        assertFalse("Backlog hygiene" in client.get("/work-items?state=closed").bodyAsText())
 
         cache(*(1L..23L).map { item(it, updated = "2025-12-01T00:00:00Z") }.toTypedArray())
         val many = visible(client.get("/work-items").bodyAsText())
