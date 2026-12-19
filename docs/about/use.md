@@ -33,7 +33,8 @@ that block it: HERMES then updates the "blocked by" links of the tracker and the
 previous text it keeps. To change
 several items at once, tick their rows and fill the form under the table: a milestone to set or to remove, labels
 to add or to remove, a theme to add or to remove. The page then says how many items changed and which ones failed.
-The rules are in the [backlog specification](../spec/backlog.md).
+The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
+description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).
 
 The application also has a "To do" page: the open work of a project sorted into queues, one per step, from what is nearly
 done to what must still be specified, then what waits for a request and the inconsistencies to fix. You choose how

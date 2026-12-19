@@ -47,7 +47,25 @@ interface DeliveryTracker {
 
     /** Removes the link only: both work items stay (R11, GRD-01). */
     suspend fun removeLink(number: Long, linkId: Long)
+
+    /** Creates a milestone from the title of [milestone] and those of its other parts that are not empty (R25). */
+    suspend fun createMilestone(milestone: MilestoneChange): Milestone
+
+    /** Sends [change] to milestone [id] in one write (R25); answers the milestone after it. */
+    suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone
 }
+
+/**
+ * A milestone to create, or the change of one (providers R25): `null` leaves that part out, and in a change an empty
+ * text clears it; [open] reopens or closes.
+ */
+data class MilestoneChange(
+    val title: String? = null,
+    val startDate: String? = null,
+    val dueDate: String? = null,
+    val description: String? = null,
+    val open: Boolean? = null,
+)
 
 /** What a tracker supports beyond reading work items (decision 0005, providers R9). */
 enum class Capability(val label: String) {
@@ -124,6 +142,7 @@ sealed class TrackerError(val message: String) {
     class AccessDenied(project: String) : TrackerError("access to $project is denied (HTTP 403)")
     class ProjectNotFound(project: String) : TrackerError("project $project was not found (HTTP 404)")
     class WorkItemNotFound(number: Long) : TrackerError("work item #$number was not found (HTTP 404)")
+    class MilestoneNotFound(id: Long) : TrackerError("milestone $id was not found (HTTP 404)")
     class RequestNotFound(id: Long) : TrackerError("request #$id was not found (HTTP 404)")
     class Redirection(location: String) : TrackerError("unexpected redirection to $location")
     class HttpStatus(status: Int) : TrackerError("the tracker answered HTTP $status")

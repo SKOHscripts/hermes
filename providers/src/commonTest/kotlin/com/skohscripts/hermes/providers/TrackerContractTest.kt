@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
@@ -130,6 +131,23 @@ class TrackerContractTest {
                 assertEquals(listOf("type::feature", "shared"), tracker.update(3, WorkItemChange(addLabels = listOf("type::feature", "shared"))).labels, name)
                 assertEquals(listOf("type::feature"), tracker.update(3, WorkItemChange(removeLabels = listOf("shared"))).labels, name)
             }
+        }
+    }
+
+    /** providers R25: a milestone is created with the next ID, changed, read back and followed by the items that carry it; a missing one is named. */
+    @Test
+    fun createsAndChangesAMilestone() = runTest {
+        for ((name, tracker) in connectors()) {
+            assertEquals(Milestone(5, "Release 2", true, null, "2026-09-30", "Second"), tracker.createMilestone(MilestoneChange("Release 2", "", "2026-09-30", "Second")), name)
+            assertEquals(listOf("Release 1", "Release 2"), tracker.milestones().map { it.title }, name)
+            tracker.update(2, WorkItemChange(milestoneId = 4))
+            val changed = tracker.updateMilestone(4, MilestoneChange("Release 1.1", "", "2026-07-15", "", open = false))
+            assertEquals(milestones[0].copy(title = "Release 1.1", open = false, startDate = null, dueDate = "2026-07-15", description = ""), changed, name)
+            assertEquals(changed, tracker.milestones().first(), name)
+            assertEquals("Release 1.1" to "2026-07-15", tracker.workItem(2).let { it.milestone to it.milestoneDueDate }, name)
+            // What a change does not give stays.
+            assertEquals(changed.copy(open = true), tracker.updateMilestone(4, MilestoneChange(open = true)), name)
+            assertEquals("milestone 99 was not found (HTTP 404)", failure { tracker.updateMilestone(99, MilestoneChange("x")) }, name)
         }
     }
 

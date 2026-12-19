@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -26,11 +27,12 @@ import com.skohscripts.hermes.core.guards.DescriptionRules
  */
 class InMemoryTracker(
     items: List<WorkItem>,
-    private val milestones: List<Milestone> = emptyList(),
+    milestones: List<Milestone> = emptyList(),
     private val members: List<Member> = emptyList(),
     private val descriptionWrites: DescriptionWrites? = null,
 ) : DeliveryTracker {
     private val items = items.associateBy { it.number }.toMutableMap() // a duplicate number keeps the last one
+    private val milestones = milestones.toMutableList()
 
     override val capabilities: Set<Capability> = setOf(Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.ASSIGNEES)
 
@@ -68,6 +70,33 @@ class InMemoryTracker(
         change.assigneeIds?.let { ids -> updated = updated.copy(assignees = members.filter { it.id in ids }.map { it.username }) }
         items[number] = updated
         return updated
+    }
+
+    override suspend fun createMilestone(milestone: MilestoneChange): Milestone {
+        checkWriteLock("POST", "/milestones", DELIVERY_TRACKER_WRITE, emptyList())
+        fun given(text: String?) = text?.takeIf { it.isNotEmpty() }
+        val created = Milestone((milestones.maxOfOrNull { it.id } ?: 0) + 1, milestone.title.orEmpty(), true, given(milestone.startDate), given(milestone.dueDate), milestone.description.orEmpty())
+        milestones += created
+        return created
+    }
+
+    override suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone {
+        val index = milestones.indexOfFirst { it.id == id }
+        if (index < 0) throw TrackerException(TrackerError.MilestoneNotFound(id))
+        checkWriteLock("PUT", "/milestones/$id", DELIVERY_TRACKER_WRITE, emptyList())
+        val old = milestones[index]
+        val changed = old.copy(
+            title = change.title ?: old.title,
+            // An empty date clears it.
+            startDate = if (change.startDate == null) old.startDate else change.startDate!!.ifEmpty { null },
+            dueDate = if (change.dueDate == null) old.dueDate else change.dueDate!!.ifEmpty { null },
+            description = change.description ?: old.description,
+            open = change.open ?: old.open,
+        )
+        milestones[index] = changed
+        // The work items name their milestone by its title and carry its due date.
+        for (item in items.values.toList()) if (item.milestone == old.title) items[item.number] = item.copy(milestone = changed.title, milestoneDueDate = changed.dueDate)
+        return changed
     }
 
     override suspend fun addLink(number: Long, target: Long, type: LinkType): Unit = unsupported(Capability.LINKS)

@@ -119,4 +119,28 @@ class FakeGitLabTest {
         assertEquals(PlannedWrite("DELETE", "$path/issues/1/links/1001", null), fake.writes.last())
         assertEquals(4, fake.writeAttempts)
     }
+
+    /** skeleton R18: a milestone is created with the next ID and changed, an empty date clearing it, the work items following its title; an unknown one is 404. */
+    @Test
+    fun writesMilestones() {
+        val fake = FakeGitLab("test-token")
+        val item = WorkItem(1, "Item 1", WorkItemState.OPEN, "https://gitlab.example.org/group/-/issues/1", milestone = "0.1")
+        fake.addProject("group/app", listOf(item), listOf(Milestone(3, "0.1", true, "2026-01-01", "2026-03-31", "First")))
+        val path = "/api/v4/projects/group%2Fapp/milestones"
+        fun send(method: String, at: String, body: String) = fake.handle(method, "$path$at", emptyMap(), "test-token", body)
+        fun titles() = Json.parseToJsonElement(fake.handle("GET", path, emptyMap(), "test-token").body).jsonArray.map { it.jsonObject["title"]!!.jsonPrimitive.content }
+
+        val created = send("POST", "", """{"title":"0.2","due_date":"2026-06-30"}""")
+        assertEquals(201, created.status)
+        assertEquals("""{"id":4,"title":"0.2","state":"active","start_date":null,"due_date":"2026-06-30","description":"","web_url":""}""", created.body)
+        assertEquals(listOf("0.1", "0.2"), titles())
+
+        val changed = send("PUT", "/3", """{"title":"0.1.1","start_date":"","due_date":"2026-04-15","state_event":"close"}""")
+        assertEquals("""{"id":3,"title":"0.1.1","state":"closed","start_date":null,"due_date":"2026-04-15","description":"First","web_url":""}""", changed.body)
+        assertEquals("0.1.1" to "2026-04-15", fake.workItem("group/app", 1).let { it.milestone to it.milestoneDueDate })
+        assertEquals("active", Json.parseToJsonElement(send("PUT", "/3", """{"state_event":"activate"}""").body).jsonObject["state"]!!.jsonPrimitive.content)
+        assertEquals(404, send("PUT", "/99", """{"title":"x"}""").status)
+        assertEquals(405, fake.handle("DELETE", "$path/3", emptyMap(), "test-token").status)
+        assertEquals(listOf("POST", "PUT", "PUT"), fake.writes.map { it.method })
+    }
 }

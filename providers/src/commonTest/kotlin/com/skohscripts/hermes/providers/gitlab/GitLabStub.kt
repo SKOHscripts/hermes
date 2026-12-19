@@ -36,13 +36,14 @@ import kotlinx.serialization.json.put
 class GitLabStub(
     items: List<WorkItem>,
     val labels: List<Label> = emptyList(),
-    val milestones: List<Milestone> = emptyList(),
+    milestones: List<Milestone> = emptyList(),
     val members: List<Member> = emptyList(),
     links: Map<Long, List<Link>> = emptyMap(),
     val labelEvents: Map<Long, List<HistoryEvent>> = emptyMap(),
     val milestoneEvents: Map<Long, List<HistoryEvent>> = emptyMap(),
 ) {
     val items = items.associateBy { it.number }.toMutableMap()
+    val milestones = milestones.toMutableList()
     val links = links.mapValues { it.value.toMutableList() }.toMutableMap()
     val requests = mutableListOf<HttpRequestData>()
 
@@ -64,6 +65,36 @@ class GitLabStub(
         val item = number?.let { items[it] }
         return when {
             path.endsWith("/labels") -> paged(labels.map { label(it) }, page)
+            path.endsWith("/milestones") && method == "POST" -> {
+                val created = Milestone(
+                    (milestones.maxOfOrNull { it.id } ?: 0) + 1, body!!["title"]!!.jsonPrimitive.content, true,
+                    body["start_date"]?.jsonPrimitive?.content, body["due_date"]?.jsonPrimitive?.content, body["description"]?.jsonPrimitive?.content.orEmpty(),
+                )
+                milestones += created
+                Triple(201, milestone(created).toString(), "")
+            }
+            "/milestones/" in path -> {
+                val index = milestones.indexOfFirst { it.id == path.substringAfterLast("/").toLong() }
+                if (index < 0) return Triple(404, """{"message":"404 Not found"}""", "")
+                val old = milestones[index]
+                fun text(key: String) = body!![key]?.jsonPrimitive?.content
+                milestones[index] = old.copy(
+                    title = text("title") ?: old.title,
+                    // GitLab clears a date sent empty.
+                    startDate = if ("start_date" in body!!) text("start_date")!!.ifEmpty { null } else old.startDate,
+                    dueDate = if ("due_date" in body) text("due_date")!!.ifEmpty { null } else old.dueDate,
+                    description = text("description") ?: old.description,
+                    open = when (text("state_event")) {
+                        "close" -> false
+                        "activate" -> true
+                        else -> old.open
+                    },
+                )
+                for (item in items.values.toList()) {
+                    if (item.milestone == old.title) items[item.number] = item.copy(milestone = milestones[index].title, milestoneDueDate = milestones[index].dueDate)
+                }
+                ok(milestone(milestones[index]))
+            }
             path.endsWith("/milestones") -> paged(milestones.map { milestone(it) }, page)
             path.endsWith("/members/all") -> paged(members.map { member(it) }, page)
             path.endsWith("/issues") -> paged(items.values.map { issue(it) }, page)

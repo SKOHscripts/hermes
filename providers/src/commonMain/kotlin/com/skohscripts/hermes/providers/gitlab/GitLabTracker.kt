@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -84,7 +85,7 @@ class GitLabTracker(
 
     override suspend fun milestones(): List<Milestone> = pages("$projectUrl/milestones", 1, "100 milestones")
         .flatMap { decode(ListSerializer(GitLabMilestone.serializer()), it) }
-        .map { Milestone(it.id, it.title, it.state != "closed", it.startDate, it.dueDate, it.description.orEmpty(), it.webUrl) }
+        .map { it.toMilestone() }
 
     override suspend fun members(): List<Member> = pages("$projectUrl/members/all", 1, "100 members")
         .flatMap { decode(ListSerializer(GitLabMember.serializer()), it) }
@@ -119,6 +120,34 @@ class GitLabTracker(
         }
         val response = send(HttpMethod.Put, itemUrl(number), body, itemNotFound(number)) ?: return live ?: workItem(number)
         return decode(GitLabIssue.serializer(), response.bodyAsText()).toWorkItem()
+    }
+
+    override suspend fun createMilestone(milestone: MilestoneChange): Milestone {
+        fun given(text: String?) = text?.takeIf { it.isNotEmpty() }
+        val body = buildJsonObject {
+            put("title", milestone.title.orEmpty())
+            given(milestone.startDate)?.let { put("start_date", it) }
+            given(milestone.dueDate)?.let { put("due_date", it) }
+            given(milestone.description)?.let { put("description", it) }
+        }
+        // With a plan nothing is created: the milestone that would be sent, without an ID.
+        val response = send(HttpMethod.Post, "$projectUrl/milestones", body)
+            ?: return Milestone(0, milestone.title.orEmpty(), true, given(milestone.startDate), given(milestone.dueDate), milestone.description.orEmpty())
+        return decode(GitLabMilestone.serializer(), response.bodyAsText()).toMilestone()
+    }
+
+    override suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone {
+        val body = buildJsonObject {
+            change.title?.let { put("title", it) }
+            change.startDate?.let { put("start_date", it) }
+            change.dueDate?.let { put("due_date", it) }
+            change.description?.let { put("description", it) }
+            change.open?.let { put("state_event", if (it) "activate" else "close") }
+        }
+        val notFound = TrackerError.MilestoneNotFound(id)
+        val response = send(HttpMethod.Put, "$projectUrl/milestones/$id", body, notFound)
+            ?: return milestones().firstOrNull { it.id == id } ?: throw TrackerException(notFound)
+        return decode(GitLabMilestone.serializer(), response.bodyAsText()).toMilestone()
     }
 
     override suspend fun addLink(number: Long, target: Long, type: LinkType) {
@@ -195,6 +224,8 @@ class GitLabTracker(
     } catch (e: IllegalArgumentException) { // SerializationException included
         throw unexpected(e.message.orEmpty().lineSequence().first())
     }
+
+    private fun GitLabMilestone.toMilestone() = Milestone(id, title, state != "closed", startDate, dueDate, description.orEmpty(), webUrl)
 
     private fun GitLabIssue.toWorkItem(): WorkItem {
         val state = when (state) {

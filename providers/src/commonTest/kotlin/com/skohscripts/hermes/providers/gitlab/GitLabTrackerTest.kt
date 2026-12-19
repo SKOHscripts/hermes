@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -380,6 +381,35 @@ class GitLabTrackerTest {
         assertEquals(emptyList(), tracker.links(1))
         assertEquals(listOf(1L, 2L), tracker.workItems().map { it.number })
         assertEquals("work item #99 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker.addLink(99, 2, LinkType.RELATES_TO) }.message)
+    }
+
+    /** providers R25: a creation sends the title and what is not empty, a change only what it gives, an empty text clearing; a missing milestone is named; a plan sends neither. */
+    @Test
+    fun writesMilestones() = runTest {
+        val stub = GitLabStub(emptyList(), milestones = listOf(Milestone(4, "Release 1", true, "2026-03-01", "2026-06-30", "First release")))
+        val tracker = stubbed(stub)
+        assertEquals(Milestone(5, "Release 2", true, null, "2026-09-30"), tracker.createMilestone(MilestoneChange("Release 2", "", "2026-09-30", "")))
+        assertEquals("""{"title":"Release 2","due_date":"2026-09-30"}""", GitLabStub.bodyOf(stub.writes.last()).toString())
+        assertEquals("POST /api/v4/projects/example-group%2Fexample-project/milestones", stub.writes.last().let { "${it.method.value} ${it.url.encodedPath}" })
+
+        assertEquals(Milestone(4, "Release 1.1", false, null, "2026-07-15", ""), tracker.updateMilestone(4, MilestoneChange("Release 1.1", "", "2026-07-15", "", open = false)))
+        assertEquals(
+            """{"title":"Release 1.1","start_date":"","due_date":"2026-07-15","description":"","state_event":"close"}""",
+            GitLabStub.bodyOf(stub.writes.last()).toString(),
+        )
+        assertEquals("PUT /api/v4/projects/example-group%2Fexample-project/milestones/4", stub.writes.last().let { "${it.method.value} ${it.url.encodedPath}" })
+        assertEquals(Milestone(4, "Release 1.1", true, null, "2026-07-15", ""), tracker.updateMilestone(4, MilestoneChange(open = true)))
+        assertEquals("""{"state_event":"activate"}""", GitLabStub.bodyOf(stub.writes.last()).toString())
+        assertEquals("milestone 99 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker.updateMilestone(99, MilestoneChange("x")) }.message)
+
+        val sent = stub.writes.size
+        val plan = mutableListOf<PlannedWrite>()
+        val planning = stubbed(stub, plan)
+        assertEquals(Milestone(0, "Release 3", true, "2026-10-01", null, "Notes"), planning.createMilestone(MilestoneChange("Release 3", "2026-10-01", "", "Notes")))
+        assertEquals(Milestone(4, "Release 1.1", true, null, "2026-07-15", ""), planning.updateMilestone(4, MilestoneChange(title = "Other")))
+        assertEquals("milestone 99 was not found (HTTP 404)", assertFailsWith<TrackerException> { planning.updateMilestone(99, MilestoneChange("x")) }.message)
+        assertEquals(listOf("POST", "PUT", "PUT"), plan.map { it.method })
+        assertEquals(sent, stub.writes.size)
     }
 
     /** providers R12: the live text, re-read just before, is guarded with GitLab's upload paths; a refusal sends nothing. */

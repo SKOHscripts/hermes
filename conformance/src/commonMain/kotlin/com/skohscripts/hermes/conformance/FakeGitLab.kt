@@ -96,6 +96,8 @@ class FakeGitLab(private val token: String) {
             "item" -> setOf("GET", "PUT")
             "links" -> setOf("GET", "POST")
             "link" -> setOf("DELETE")
+            "milestones" -> setOf("GET", "POST")
+            "milestone" -> setOf("PUT")
             else -> setOf("GET")
         }
         if (method !in allowed) return error(405, "405 Method Not Allowed")
@@ -103,7 +105,32 @@ class FakeGitLab(private val token: String) {
         val project = route.second[1].decodeURLPart()
         val items = projects[project] ?: return error(404, "404 Project Not Found")
         if (route.first == "issues") return page(items.values.filter { query["state"] == null || query["state"] == "all" || state(it) == query["state"] }, query) { issue(it) }
-        if (route.first == "milestones") return page(milestones.getValue(project), query) { milestone(it) }
+        if (route.first == "milestones" && method == "GET") return page(milestones.getValue(project), query) { milestone(it) }
+        if (route.first == "milestones" || route.first == "milestone") {
+            val sent = Json.parseToJsonElement(body!!).jsonObject
+            fun text(key: String) = sent[key]?.jsonPrimitive?.content
+            val all = milestones.getValue(project)
+            val old = if (route.first == "milestones") null else all.firstOrNull { it.id == route.second[2].toLong() } ?: return error(404, "404 Not found")
+            val changed = Milestone(
+                id = old?.id ?: ((all.maxOfOrNull { it.id } ?: 0) + 1),
+                title = text("title") ?: old!!.title,
+                open = when (text("state_event")) {
+                    "close" -> false
+                    "activate" -> true
+                    else -> old?.open ?: true
+                },
+                // An empty date clears it, as GitLab does.
+                startDate = if ("start_date" in sent) text("start_date")!!.ifEmpty { null } else old?.startDate,
+                dueDate = if ("due_date" in sent) text("due_date")!!.ifEmpty { null } else old?.dueDate,
+                description = text("description") ?: old?.description.orEmpty(),
+                webUrl = old?.webUrl.orEmpty(),
+            )
+            milestones[project] = all.filter { it.id != changed.id } + changed
+            // The work items name their milestone by its title.
+            if (old != null) for (item in items.values.toList()) if (item.milestone == old.title) items[item.number] = item.copy(milestone = changed.title, milestoneDueDate = changed.dueDate)
+            writes += PlannedWrite(method, path, sent)
+            return FakeResponse(if (old == null) 201 else 200, body = milestone(changed).toString())
+        }
         if (route.first == "members") return page(members.getValue(project), query) { member(it) }
         val number = route.second[2].toLong()
         val item = items[number] ?: return error(404, "404 Not found")
@@ -141,15 +168,13 @@ class FakeGitLab(private val token: String) {
     private fun update(project: String, item: WorkItem, body: JsonObject): WorkItem {
         fun names(key: String) = body[key]?.jsonPrimitive?.content?.split(",").orEmpty()
         val milestoneId = body["milestone_id"]?.jsonPrimitive?.long
+        val milestone = milestones.getValue(project).firstOrNull { it.id == milestoneId }
         return item.copy(
             description = body["description"]?.jsonPrimitive?.content ?: item.description,
             labels = (item.labels - names("remove_labels").toSet() + names("add_labels")).distinct(),
             // 0 removes the milestone, as GitLab does.
-            milestone = when (milestoneId) {
-                null -> item.milestone
-                0L -> null
-                else -> milestones.getValue(project).first { it.id == milestoneId }.title
-            },
+            milestone = if (milestoneId == null) item.milestone else milestone?.title,
+            milestoneDueDate = if (milestoneId == null) item.milestoneDueDate else milestone?.dueDate,
             assignees = (body["assignee_ids"] as? JsonArray)?.mapNotNull { id -> members.getValue(project).firstOrNull { it.id == id.jsonPrimitive.long }?.username } ?: item.assignees,
         )
     }
@@ -181,7 +206,7 @@ class FakeGitLab(private val token: String) {
         put("web_url", item.webUrl)
         put("description", item.description)
         put("labels", JsonArray(item.labels.map(::JsonPrimitive)))
-        put("milestone", item.milestone?.let { buildJsonObject { put("title", it) } } ?: JsonNull)
+        put("milestone", item.milestone?.let { title -> buildJsonObject { put("title", title); put("due_date", item.milestoneDueDate) } } ?: JsonNull)
         put("assignees", JsonArray(item.assignees.map { buildJsonObject { put("username", it) } }))
         put("created_at", item.createdAt)
         put("updated_at", item.updatedAt)
@@ -194,6 +219,10 @@ class FakeGitLab(private val token: String) {
         put("id", milestone.id)
         put("title", milestone.title)
         put("state", if (milestone.open) "active" else "closed")
+        put("start_date", milestone.startDate)
+        put("due_date", milestone.dueDate)
+        put("description", milestone.description)
+        put("web_url", milestone.webUrl)
     }
 
     private fun member(member: Member) = buildJsonObject {
@@ -218,6 +247,7 @@ class FakeGitLab(private val token: String) {
             "links" to Regex("/projects/([^/]+)/issues/(\\d+)/links$"),
             "link" to Regex("/projects/([^/]+)/issues/(\\d+)/links/(\\d+)$"),
             "milestones" to Regex("/projects/([^/]+)/milestones$"),
+            "milestone" to Regex("/projects/([^/]+)/milestones/(\\d+)$"),
             "members" to Regex("/projects/([^/]+)/members/all$"),
         )
         val LINK_TYPES = mapOf("relates_to" to LinkType.RELATES_TO, "blocks" to LinkType.BLOCKS, "is_blocked_by" to LinkType.IS_BLOCKED_BY)

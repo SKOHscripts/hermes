@@ -73,7 +73,7 @@ configured address.
 - **R3.** Every request carries the token in the `PRIVATE-TOKEN` header and goes only to the configured API address.
   When the tracker answers with a redirection (3xx), the request fails with an error naming the target address, and
   the token is not sent to it.
-- **R4.** When a later slice needs to change a tracker, the connector offers only the writes of R10 and R11: no
+- **R4.** When a later slice needs to change a tracker, the connector offers only the writes of R10, R11 and R25: no
   operation deletes a work item, writes a comment, or writes the weight, and removing a link leaves both work items
   as they are (GRD-01, GRD-08, GRD-12).
 - **R5.** When a request fails, the error is one of these, and its message never contains the token:
@@ -157,6 +157,16 @@ configured address.
   lock as it otherwise would, but records each write in the plan instead of sending it, as its method, its path
   without host, and its JSON body; it takes no backup, as nothing is rewritten, and a change answers with the work
   item as read live. Nothing but reads reaches the tracker.
+
+- **R25.** When HERMES creates a milestone, the connector sends its title and, when they are not empty, its start
+  date, its due date and its description; when HERMES changes a milestone, named by its ID, the connector sends one
+  request holding only the parts the change gives: the title, the start date, the due date and the description, an
+  empty one clearing it, and its closing or its reopening. Both answer with the milestone as the tracker returns
+  it, and a change of a milestone the tracker does not have fails with "milestone <id> was not found (HTTP 404)".
+  The in-memory connector does the same on its own milestones, a new one taking the ID after the highest, and the
+  work items that carry a changed milestone follow its title and its due date. With a plan (R15), both writes are
+  recorded instead of sent: a creation answers the milestone it would send, with the ID 0, and a change the
+  milestone as read (BKL-06, BKL-31, BKL-32).
 
 #### The in-memory connector
 
@@ -313,6 +323,8 @@ configured address.
 - R9: `TrackerContractTest.kt::refusesWhatItsCapabilitiesLack`.
 - R10: `GitLabTrackerTest.kt::sendsAChangeInOneRequest`, `TrackerContractTest.kt::appliesAChange`.
 - R11: `GitLabTrackerTest.kt::addsAndRemovesLinks`.
+- R25: `GitLabTrackerTest.kt::writesMilestones` (the requests and their bodies, the missing milestone),
+  `TrackerContractTest.kt::createsAndChangesAMilestone` (both connectors).
 - R12: the live text is re-read and guarded, an attachment kept, nothing sent on refusal, no regions no write
   (`GitLabTrackerTest.kt::guardsADescriptionAgainstTheLiveText`,
   `TrackerContractTest.kt::refusesADescriptionThatLosesContent`).
@@ -415,7 +427,8 @@ Phase 5, named here.
 ### Design
 
 - **`core`**, `DeliveryTracker.kt`: the interface `DeliveryTracker` (`capabilities`, `workItems`, `workItem`, `labels`,
-  `milestones`, `members`, `links`, `labelEvents`, `milestoneEvents`, `update`, `addLink`, `removeLink`); the enum
+  `milestones`, `members`, `links`, `labelEvents`, `milestoneEvents`, `update`, `addLink`, `removeLink`,
+  `createMilestone`, `updateMilestone`); the enum
   `Capability`; `WorkItemChange`; `DescriptionWrites` (the managed regions and the backup); `CurrentRole`, a coroutine
   context element; `PlannedWrite`; `ErrorDescription` (R6) with its two cases and their normalisation;
   `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`; `DELIVERY_TRACKER_WRITE`, the
@@ -478,6 +491,7 @@ None: nothing is stored.
 | `milestones()`, `milestoneEvents(number)` | milestones; milestone events (R8) | milestones; milestones and history |
 | `members()` | members (R8) | assignees |
 | `links(number)`, `addLink(number, target, type)`, `removeLink(number, linkId)` | links; nothing (R11) | links |
+| `createMilestone(change)`, `updateMilestone(id, change)`, with `MilestoneChange(title, startDate, dueDate, description, open)`, `null` leaving a part out | the milestone (R25) | milestones |
 | `update(number, change)` | the work item after the change (R10) | per part of the change (R9) |
 
 `WorkItemChange(description: String? = null, addLabels: List<String> = [], removeLabels: List<String> = [],
@@ -517,6 +531,7 @@ GitLab requests, under the API address, `<project>` URL-encoded:
 | `milestones` | `GET /projects/<project>/milestones?per_page=100&page=1` |
 | `members` | `GET /projects/<project>/members/all?per_page=100&page=1` |
 | `links`, `addLink`, `removeLink` | `GET` and `POST /projects/<project>/issues/<number>/links`, `DELETE …/links/<link ID>` |
+| `createMilestone`, `updateMilestone` | `POST /projects/<project>/milestones`, `PUT …/milestones/<ID>` with `state_event`, "close" or "activate" |
 | `labelEvents`, `milestoneEvents` | `GET /projects/<project>/issues/<number>/resource_label_events` and `…/resource_milestone_events`, `?per_page=100&page=<n>` |
 
 The body of `update` holds `description`, `add_labels` and `remove_labels` (names joined by ","), `milestone_id` and
@@ -532,6 +547,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 | R16 | `InMemoryTracker.kt` | `TrackerContractTest.kt` |
 | R17 to R21 | `RequestTracker.kt`, `RedmineTracker.kt`, `Http.kt` | `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt` |
 | R22 | `InMemoryRequestTracker.kt` | `RequestTrackerContractTest.kt` |
+| R25 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 

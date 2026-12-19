@@ -105,7 +105,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   (`GET <api>/projects/<project>/issues` with `state`, `per_page` from 1 to 100, 20 by default, `page`, and the
   headers `X-Page`, `X-Per-Page`, `X-Next-Page`, and `X-Total` and `X-Total-Pages` up to 10,000 items, left out
   above as GitLab does, each work item with its description, labels, milestone, assignees, creation date, last update and due
-  date), the members of a project (`GET .../members/all`), and those of the dependency run (`dependencies.md` R15 to
+  date), the members of a project (`GET .../members/all`), the writes of a milestone (`POST .../milestones` and
+  `PUT .../milestones/<id>`, `providers.md` R25), and those of the dependency run (`dependencies.md` R15 to
   R22): one work item (`GET` and `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`,
   `remove_labels`, `milestone_id`, 0 removing the milestone, and `assignee_ids`, the IDs of members), its
   links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
@@ -197,7 +198,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R14: `DemoTest.kt::demoServesTheDemoProjectOverHttp`.
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
   proven by acceptance step A1.
-- R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`,
+- R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`, `FakeGitLabTest.kt::writesMilestones`,
   `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
 - R20: `DemoTest.kt::demoServesTheDemoProjectOverHttp`,
