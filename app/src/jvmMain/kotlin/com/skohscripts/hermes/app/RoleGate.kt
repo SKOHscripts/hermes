@@ -1,0 +1,176 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.roles.PASSWORD_ROUNDS
+import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.core.roles.Role
+import com.skohscripts.hermes.core.roles.adminConfigured
+import com.skohscripts.hermes.core.roles.permissionsOf
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.decodeURLQueryComponent
+import io.ktor.http.encodeURLParameter
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.html.respondHtml
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
+import io.ktor.util.AttributeKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.h1
+import kotlinx.html.head
+import kotlinx.html.lang
+import kotlinx.html.meta
+import kotlinx.html.p
+import kotlinx.html.title
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.HexFormat
+import javax.crypto.Mac
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+/** The cookie of a signed-in person (roles-permissions R7), and how long it lasts. */
+internal const val SESSION_COOKIE = "hermes_session"
+internal const val SESSION_SECONDS = 14 * 24 * 3600
+
+// The settings of the application itself have no tracker and no project (roles-permissions § Data model).
+private const val APPLICATION = ""
+private val HEX = HexFormat.of()
+
+// The defaults are written, so that a role keeps its rounds when the rounds of a new password change.
+internal val ROLES_JSON = Json {
+    encodeDefaults = true
+    prettyPrint = true
+}
+
+/** The hash of [password] with [salt] (roles-permissions R3): PBKDF2 with HMAC-SHA-256, 32 bytes. */
+internal fun hashed(password: String, salt: ByteArray, rounds: Int): ByteArray =
+    SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password.toCharArray(), salt, rounds, 256)).encoded
+
+/**
+ * The roles, the secret of the cookies and the trace of an import, kept in the local database (roles-permissions
+ * R2, R7, R17). [rounds] is the cost of a new password, which the tests lower.
+ */
+internal class RoleStore(private val store: LocalStore, private val rounds: Int = PASSWORD_ROUNDS) {
+    private val random = SecureRandom()
+
+    fun roles(): Map<String, Role> = store.setting(APPLICATION, APPLICATION, "roles")?.let { ROLES_JSON.decodeFromString<Map<String, Role>>(it) }.orEmpty()
+
+    fun save(roles: Map<String, Role>) = store.saveSetting(APPLICATION, APPLICATION, "roles", ROLES_JSON.encodeToString(roles))
+
+    /** Where and when the roles were taken from a file, or `null` (roles-permissions R17). */
+    var imported: Pair<String, String>?
+        get() = store.setting(APPLICATION, APPLICATION, "rolesImported")?.split('\n', limit = 2)?.let { it[0] to it[1] }
+        set(value) = store.saveSetting(APPLICATION, APPLICATION, "rolesImported", value?.let { "${it.first}\n${it.second}" }.orEmpty())
+
+    /** A role with [permissions] and the hash of [password] under a new salt (roles-permissions R3). */
+    fun role(permissions: Collection<Permission>, password: String, enabled: Boolean = true): Role {
+        val salt = ByteArray(16).also(random::nextBytes)
+        return Role(Permission.entries.filter { it in permissions }.map { it.key }, HEX.formatHex(hashed(password, salt, rounds)), HEX.formatHex(salt), rounds, enabled)
+    }
+
+    /** Whether [password] is the password of the enabled role [name] (roles-permissions R6), compared in constant time. */
+    fun verified(name: String, password: String, roles: Map<String, Role> = roles()): Boolean {
+        val role = roles[name]?.takeIf { it.enabled && it.passwordHash.isNotEmpty() } ?: return false
+        // A file may hold a salt or a hash that is no whole number of bytes: no password matches it.
+        return runCatching { MessageDigest.isEqual(hashed(password, HEX.parseHex(role.salt), role.rounds), HEX.parseHex(role.passwordHash)) }.getOrDefault(false)
+    }
+
+    /** The secret that signs the cookies, drawn at the first need and kept (roles-permissions R7). */
+    private fun secret(): ByteArray = store.setting(APPLICATION, APPLICATION, "sessionSecret")?.let(HEX::parseHex)
+        ?: ByteArray(32).also(random::nextBytes).also { store.saveSetting(APPLICATION, APPLICATION, "sessionSecret", HEX.formatHex(it)) }
+
+    // The hash is signed with the name: another password ends the sessions of the role.
+    private fun signature(name: String, role: Role): String =
+        HEX.formatHex(Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret(), "HmacSHA256")) }.doFinal("$name\n${role.passwordHash}".toByteArray()))
+
+    /** The cookie that signs [name] in (roles-permissions R7). */
+    fun cookie(name: String, roles: Map<String, Role> = roles()): String = "${name.encodeURLParameter()}.${signature(name, roles.getValue(name))}"
+
+    /** The enabled role that [cookie] signs in among [roles], or `null` (roles-permissions R7). */
+    fun signedIn(cookie: String?, roles: Map<String, Role>): String? {
+        val name = runCatching { cookie?.substringBeforeLast('.')?.decodeURLQueryComponent() }.getOrNull() ?: return null
+        val role = roles[name]?.takeIf { it.enabled } ?: return null
+        return name.takeIf { MessageDigest.isEqual(cookie!!.substringAfterLast('.').toByteArray(), signature(name, role).toByteArray()) }
+    }
+}
+
+/** Who a page is shown to (roles-permissions R4, R8, R11): the [role] signed in, what it may do, and whether the application is [open]. */
+internal class Viewer(val role: String?, val permissions: Set<Permission>, val open: Boolean)
+
+private val VIEWER = AttributeKey<Viewer>("viewer")
+
+/** Who the call is for, or `null` in an application without gate. */
+internal val ApplicationCall.viewer: Viewer? get() = attributes.getOrNull(VIEWER)
+
+/** The addresses of signing in and out, which ask for nothing (roles-permissions R9). */
+private val SIGN_IN = setOf("/login", "/login/setup", "/logout")
+
+/** The right that [path] asks for under [method], or `null` for none (roles-permissions R10). */
+internal fun permissionFor(method: HttpMethod, path: String): Permission? {
+    fun under(vararg roots: String) = roots.any { path == it || path.startsWith("$it/") }
+    val read = method == HttpMethod.Get || method == HttpMethod.Head
+    return when {
+        path in SIGN_IN || (path == "/" && read) -> null
+        under("/roles") -> Permission.ADMIN_SETTINGS
+        under("/links") -> if (read) Permission.LINKS_READ else Permission.LINKS_WRITE
+        under("/release-notes") -> if (read) Permission.RELEASE_NOTES_READ else Permission.RELEASE_NOTES_WRITE
+        path == "/refresh" && !read -> Permission.DELIVERY_READ
+        under("/milestones", "/themes", "/sync") -> if (read) Permission.DELIVERY_READ else Permission.PROJECT_MANAGE
+        under("/work-items", "/categorisation", "/to-do", "/report") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
+        // A page added without a line here is closed to all but the administrator.
+        else -> Permission.ADMIN_SETTINGS
+    }
+}
+
+internal class RoleGateSettings {
+    lateinit var roles: RoleStore
+}
+
+/**
+ * The gate that every call passes (roles-permissions R4, R9, R10): it says who the call is for, sends a person who
+ * is not signed in to the sign-in page, and refuses what the role may not do.
+ */
+internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) {
+    val store = pluginConfig.roles
+    onCall { call ->
+        val path = call.request.path()
+        val viewer = withContext(Dispatchers.IO) {
+            val roles = store.roles()
+            if (!adminConfigured(roles)) {
+                Viewer(null, Permission.entries.toSet(), open = true)
+            } else {
+                // A cookie that cannot be decoded is no cookie.
+                val name = store.signedIn(runCatching { call.request.cookies[SESSION_COOKIE] }.getOrNull(), roles)
+                Viewer(name, permissionsOf(name, roles), open = false)
+            }
+        }
+        call.attributes.put(VIEWER, viewer)
+        if (path in SIGN_IN) return@onCall
+        if (!viewer.open && viewer.role == null) return@onCall call.seeOther("/login")
+        val needed = permissionFor(call.request.httpMethod, path) ?: return@onCall
+        if (needed !in viewer.permissions) {
+            call.respondHtml(HttpStatusCode.Forbidden) {
+                lang = message("language")
+                head {
+                    meta(charset = "utf-8")
+                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
+                    title(message("roles.refused.title"))
+                }
+                body {
+                    pagesNav("", viewer)
+                    h1 { +message("roles.refused.heading") }
+                    p { +message("roles.refused", viewer.role.orEmpty(), message("permission.${needed.key}")) }
+                    p { a(href = "/") { +message("roles.refused.back") } }
+                }
+            }
+        }
+    }
+}

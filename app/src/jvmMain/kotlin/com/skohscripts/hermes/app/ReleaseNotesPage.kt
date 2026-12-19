@@ -149,8 +149,8 @@ internal fun Application.releaseNotesPages(
     suspend fun draft(call: ApplicationCall): ReleaseNote? =
         call.parameters["id"]?.toLongOrNull()?.let { withContext(Dispatchers.IO) { store.releaseNote(delivery.apiUrl, delivery.project, it) } }
 
-    fun BODY.header(current: String, heading: String) {
-        pagesNav(current)
+    fun BODY.header(current: String, heading: String, viewer: Viewer?) {
+        pagesNav(current, viewer)
         h1 { +heading }
         p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
         notice.take()?.let {
@@ -172,7 +172,7 @@ internal fun Application.releaseNotesPages(
                     title(message("releaseNotes.pageTitle"))
                 }
                 body {
-                    header("/release-notes", message("releaseNotes.heading"))
+                    header("/release-notes", message("releaseNotes.heading"), call.viewer)
                     p { +message("releaseNotes.intro") }
                     if (drafts.isEmpty()) {
                         p { +message("releaseNotes.none") }
@@ -241,7 +241,7 @@ internal fun Application.releaseNotesPages(
                     title(message("releaseNote.pageTitle"))
                 }
                 body {
-                    header("", note.title)
+                    header("", note.title, call.viewer)
                     p { +message("releaseNote.line", note.parents.joinToString { "#$it" }, note.sections.size, localTime(Instant.ofEpochMilli(note.updatedAt))) }
                     editForm(note)
                     form(action = "/release-notes/${note.id}/refresh", method = FormMethod.post) {

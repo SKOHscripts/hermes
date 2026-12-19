@@ -137,7 +137,7 @@ suspend fun launch(
     }
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
     val store = openStore(env, err) ?: return Launch.Exit(2)
-    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err)
+    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, dataDirectory(env).resolve("roles.json"))
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -222,6 +222,8 @@ private suspend fun serve(
     demoStoreFile: Path?,
     out: (String) -> Unit,
     err: (String) -> Unit,
+    /** The roles file of the data folder (roles-permissions R16); a demo has none. */
+    rolesFile: Path? = null,
 ): Launch {
     val settings = profile.deliveryTracker
     val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO), descriptionWrites(profile, store))
@@ -236,6 +238,10 @@ private suspend fun serve(
     val server = embeddedServer(CIO, port = port, host = HOST) {
         install(LoopbackOnly)
         val notice = Notice()
+        val roles = RoleStore(store)
+        rolesFile?.let { importRolesFile(roles, it, err) }
+        install(RoleGate) { this.roles = roles }
+        rolesPages(roles, notice)
         refreshRoute(profile, tracker, store, notice, err)
         backlogPage(profile, store, notice)
         backlogEdit(profile, tracker, store, notice, err)

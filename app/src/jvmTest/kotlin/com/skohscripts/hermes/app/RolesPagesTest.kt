@@ -1,0 +1,279 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.roles.PASSWORD_ROUNDS
+import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.core.roles.READER
+import com.skohscripts.hermes.core.roles.rolesOfFile
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.FormDataContent
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.server.application.install
+import io.ktor.server.testing.testApplication
+import kotlinx.serialization.encodeToString
+import java.io.File
+import java.nio.file.Files
+import java.time.Instant
+import java.util.HexFormat
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class RolesPagesTest {
+    private val example = parseProfile(File("../profiles/example.json").readText())
+    private val directory = createTempDirectory("roles-test")
+    private val store = LocalStore.open(directory.resolve("hermes.db"))
+    private val roles = RoleStore(store, rounds = 1000)
+    private val everything = Permission.entries
+
+    @AfterTest
+    fun close() = store.close()
+
+    private fun pages(check: suspend (HttpClient) -> Unit) = testApplication {
+        application {
+            val notice = Notice()
+            install(RoleGate) { roles = this@RolesPagesTest.roles }
+            rolesPages(roles, notice)
+            backlogPage(example, store, notice)
+            linksPage(example, store, notice, LinkSync(example, store))
+        }
+        check(createClient { followRedirects = false })
+    }
+
+    private suspend fun HttpClient.page(path: String, cookie: String? = null): HttpResponse = get(path) { if (cookie != null) header(HttpHeaders.Cookie, cookie) }
+
+    private suspend fun HttpClient.form(path: String, vararg fields: Pair<String, String>, cookie: String? = null, origin: String? = null): HttpResponse = post(path) {
+        if (cookie != null) header(HttpHeaders.Cookie, cookie)
+        if (origin != null) header(HttpHeaders.Origin, origin)
+        setBody(FormDataContent(Parameters.build { fields.forEach { (name, value) -> append(name, value) } }))
+    }
+
+    /** The cookie a sign-in answers, as a browser sends it back. */
+    private fun HttpResponse.session(): String? = headers.getAll(HttpHeaders.SetCookie)?.firstOrNull { it.startsWith("$SESSION_COOKIE=") }?.substringBefore(';')
+
+    private fun HttpResponse.goesTo() = status to headers[HttpHeaders.Location]
+
+    private fun assertParts(html: String, vararg parts: String) = parts.forEach { assertTrue(it in html, "missing: $it\n$html") }
+
+    private suspend fun HttpClient.signIn(role: String, password: String) = form("/login", "role" to role, "password" to password).session()!!
+
+    /** roles-permissions R3: a password is kept as a PBKDF2 hash under a salt of its own, with its rounds, and checked against it; a wrong password, a role that is not enabled or has no hash, and a salt that is no bytes do not pass. */
+    @Test
+    fun hashesAPassword() {
+        assertEquals("120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b", HexFormat.of().formatHex(hashed("password", "salt".toByteArray(), 1)))
+        val one = roles.role(READER, "correct horse")
+        val two = roles.role(READER, "correct horse")
+        assertTrue(one.passwordHash != two.passwordHash && one.salt != two.salt)
+        assertEquals(listOf(64, 32, 1000), listOf(one.passwordHash.length, one.salt.length, one.rounds))
+        assertEquals(listOf("links.read", "delivery.read", "releaseNotes.read", "history.read", "settings.own"), one.permissions)
+        assertEquals(PASSWORD_ROUNDS, RoleStore(store).role(READER, "x").rounds)
+        val all = mapOf("Reader" to one, "Off" to two.copy(enabled = false), "Odd" to one.copy(salt = "abc"), "Empty" to one.copy(passwordHash = ""))
+        assertTrue(roles.verified("Reader", "correct horse", all))
+        assertEquals(
+            List(5) { false },
+            listOf("Reader" to "wrong", "Off" to "correct horse", "Odd" to "correct horse", "Empty" to "", "Ghost" to "correct horse").map { roles.verified(it.first, it.second, all) },
+        )
+    }
+
+    /** roles-permissions R4, R5: an application without administrator is open and says so on its pages; the sign-in page then creates the role "Admin" from a password of 8 characters typed twice, signs in, and serves the form no more. */
+    @Test
+    fun createsTheFirstAdministrator() = pages { client ->
+        assertParts(client.get("/work-items").bodyAsText(), "<p role=\"note\">Anyone who reaches this application can do everything in it. <a href=\"/login\">Set an administrator password</a></p>")
+        assertParts(client.get("/login").bodyAsText(), "<h1>Set the administrator password</h1>", "<form action=\"/login/setup\" method=\"post\">", "name=\"confirmation\"")
+        for ((fields, problem) in listOf(listOf("password" to "short", "confirmation" to "short") to "The password needs 8 characters or more.", listOf("password" to "long enough", "confirmation" to "long enough!") to "The two passwords differ.")) {
+            val refused = client.form("/login/setup", *fields.toTypedArray())
+            assertEquals(HttpStatusCode.BadRequest, refused.status)
+            assertParts(refused.bodyAsText(), "<p role=\"alert\">$problem</p>", "<form action=\"/login/setup\" method=\"post\">")
+        }
+        assertEquals(HttpStatusCode.Forbidden, client.form("/login/setup", "password" to "long enough", "confirmation" to "long enough", origin = "https://evil.example").status)
+        assertEquals(emptyMap(), roles.roles())
+
+        val created = client.form("/login/setup", "password" to "long enough", "confirmation" to "long enough")
+        assertEquals(HttpStatusCode.SeeOther to "/", created.goesTo())
+        assertEquals(mapOf(FIRST_ADMINISTRATOR to everything.map { it.key }), roles.roles().mapValues { it.value.permissions })
+        assertTrue(roles.verified("Admin", "long enough"))
+        val page = client.page("/work-items", created.session()).bodyAsText()
+        assertParts(page, "Signed in as Admin")
+        assertFalse("role=\"note\"" in page)
+
+        assertEquals(HttpStatusCode.SeeOther to "/login", client.form("/login/setup", "password" to "another one", "confirmation" to "another one").goesTo())
+        assertTrue(roles.verified("Admin", "long enough"))
+        assertParts(client.get("/login").bodyAsText(), "<h1>Sign in</h1>", "<form action=\"/login\" method=\"post\">", "<option>Admin</option>")
+    }
+
+    /** roles-permissions R6, R7, R8: the sign-in page offers the enabled roles; a wrong role or password answers 401 with one sentence; the right password answers a cookie of 14 days that a script does not read, accepted until it is changed, the role gets another password, or the person signs out. */
+    @Test
+    fun signsInAndOut() = pages { client ->
+        roles.save(
+            mapOf(
+                "Admin" to roles.role(everything, "administrator"), "Reader" to roles.role(READER, "reader-pass"),
+                "Notes writer" to roles.role(READER, "notes-pass"), "Off" to roles.role(READER, "off-pass", enabled = false),
+            ),
+        )
+        val form = client.get("/login").bodyAsText()
+        assertEquals(listOf("Admin", "Notes writer", "Reader"), Regex("<option>([^<]*)</option>").findAll(form).map { it.groupValues[1] }.toList())
+        for ((role, password) in listOf("Reader" to "wrong", "Ghost" to "reader-pass", "Off" to "off-pass", "Reader" to "")) {
+            val refused = client.form("/login", "role" to role, "password" to password)
+            assertEquals(HttpStatusCode.Unauthorized to null, refused.status to refused.session())
+            assertParts(refused.bodyAsText(), "<p role=\"alert\">Incorrect role or password.</p>", "<form action=\"/login\" method=\"post\">")
+        }
+        assertEquals(HttpStatusCode.Forbidden, client.form("/login", "role" to "Reader", "password" to "reader-pass", origin = "https://evil.example").status)
+
+        val signed = client.form("/login", "role" to "Reader", "password" to "reader-pass")
+        assertEquals(HttpStatusCode.SeeOther to "/", signed.goesTo())
+        val header = signed.headers[HttpHeaders.SetCookie]!!
+        assertParts(header, "$SESSION_COOKIE=Reader.", "Max-Age=1209600", "Path=/", "HttpOnly", "SameSite=Strict")
+        val cookie = signed.session()!!
+        assertParts(client.page("/work-items", cookie).bodyAsText(), "<form action=\"/logout\" method=\"post\">", "Signed in as Reader <button type=\"submit\">Sign out</button>")
+        // A name with a space travels in the cookie.
+        assertParts(client.page("/work-items", client.signIn("Notes writer", "notes-pass")).bodyAsText(), "Signed in as Notes writer")
+
+        val changed = cookie.dropLast(1) + if (cookie.last() == '0') '1' else '0'
+        for (refused in listOf(changed, "$SESSION_COOKIE=Admin.${cookie.substringAfter('.')}", "$SESSION_COOKIE=Reader", "$SESSION_COOKIE=%zz.00")) {
+            assertEquals(HttpStatusCode.SeeOther to "/login", client.page("/work-items", refused).goesTo(), refused)
+        }
+        // Another password ends the session.
+        roles.save(roles.roles() + ("Reader" to roles.role(READER, "another-pass")))
+        assertEquals(HttpStatusCode.SeeOther to "/login", client.page("/work-items", cookie).goesTo())
+
+        val out = client.form("/logout", cookie = client.signIn("Reader", "another-pass"))
+        assertEquals(HttpStatusCode.SeeOther to "/login", out.goesTo())
+        assertParts(out.headers[HttpHeaders.SetCookie]!!, "$SESSION_COOKIE=;", "Max-Age=0")
+    }
+
+    /** roles-permissions R9, R10, R11: once an administrator exists, a request without cookie goes to the sign-in page whatever it asks; a role is refused the pages and the forms it lacks the right for, with the name of the right, and its navigation greys what it may not read. */
+    @Test
+    fun refusesWhatARoleMayNotDo() = pages { client ->
+        roles.save(mapOf("Admin" to roles.role(everything, "administrator"), "Links" to roles.role(listOf(Permission.LINKS_READ), "links-pass")))
+        for (path in listOf("/work-items", "/links", "/roles", "/roles/export.json", "/nowhere", "/")) assertEquals(HttpStatusCode.SeeOther to "/login", client.get(path).goesTo(), path)
+        assertEquals(HttpStatusCode.SeeOther to "/login", client.form("/links", "request" to "101").goesTo())
+        assertEquals(HttpStatusCode.OK, client.get("/login").status)
+
+        val cookie = client.signIn("Links", "links-pass")
+        val links = client.page("/links", cookie)
+        assertEquals(HttpStatusCode.OK, links.status)
+        assertParts(
+            links.bodyAsText(), "<a href=\"/links\" aria-current=\"page\">Links</a>",
+            "<span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\" style=\"color: GrayText\">Work items</span>",
+            "<span aria-disabled=\"true\" title=\"Needs the right: Settings and roles\" style=\"color: GrayText\">Roles</span>", "Signed in as Links",
+        )
+        val refused = client.page("/work-items", cookie)
+        assertEquals(HttpStatusCode.Forbidden, refused.status)
+        assertParts(refused.bodyAsText(), "<h1>Not allowed</h1>", "<p>The role Links cannot do this: it lacks the right &quot;Delivery pages: read&quot;.</p>", "Signed in as Links")
+        assertParts(client.form("/links", "request" to "101", cookie = cookie).also { assertEquals(HttpStatusCode.Forbidden, it.status) }.bodyAsText(), "it lacks the right &quot;Links: write&quot;.")
+        assertEquals(emptyList(), LinkStore(store, example.deliveryTracker).all())
+        for (path in listOf("/roles", "/roles/export.json", "/nowhere")) assertParts(client.page(path, cookie).also { assertEquals(HttpStatusCode.Forbidden, it.status) }.bodyAsText(), "&quot;Settings and roles&quot;")
+        // The first page asks for nothing: it goes to the work items, which refuse.
+        assertEquals(HttpStatusCode.SeeOther to "/work-items", client.page("/", cookie).goesTo())
+
+        val admin = client.signIn("Admin", "administrator")
+        assertEquals(listOf(HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK), listOf("/work-items", "/links", "/roles").map { client.page(it, admin).status })
+        assertFalse("aria-disabled" in client.page("/links", admin).bodyAsText())
+    }
+
+    /** roles-permissions R12, R13, R14, R15: the roles page lists the roles and who can do what; its form creates a role from a preset, from the boxes or as a reader, and replaces one; the last administrator is neither deleted nor demoted; the roles are exported without any password. */
+    @Test
+    fun managesTheRoles() = pages { client ->
+        assertParts(client.get("/roles").bodyAsText(), "<p>No role yet.</p>", "<option value=\"fullEditor\">Full editor</option>", "<input type=\"checkbox\" name=\"permission\" value=\"links.write\">")
+        suspend fun saved(vararg fields: Pair<String, String>, cookie: String? = null): String? {
+            assertEquals(HttpStatusCode.SeeOther to "/roles", client.form("/roles", *fields, cookie = cookie).goesTo())
+            return Regex("<p role=\"status\">([^<]*)</p>").find(client.page("/roles", cookie).bodyAsText())?.groupValues?.get(1)
+        }
+        assertEquals("Role Reader saved.", saved("name" to " Reader ", "password" to "reader-pass"))
+        assertEquals("Role Editor saved.", saved("name" to "Editor", "password" to "editor-pass", "preset" to "fullEditor", "permission" to "settings.admin"))
+        assertEquals("Role Links saved.", saved("name" to "Links", "password" to "links-pass", "permission" to "links.write", "permission" to "everything"))
+        assertEquals("A role needs a name and a password.", saved("name" to "Links", "password" to ""))
+        assertEquals("A role needs a name and a password.", saved("name" to " ", "password" to "some-pass"))
+        assertEquals(
+            mapOf(
+                "Reader" to READER.map { it.key }, "Links" to listOf("links.write"),
+                "Editor" to listOf("links.read", "delivery.read", "releaseNotes.read", "history.read", "links.write", "workItems.write", "project.manage", "settings.own"),
+            ),
+            roles.roles().mapValues { it.value.permissions },
+        )
+        assertTrue(roles.verified("Links", "links-pass"))
+        assertEquals(HttpStatusCode.Forbidden, client.form("/roles", "name" to "Evil", "password" to "evil-pass", origin = "https://evil.example").status)
+
+        // With an administrator, the page asks for the right, and the last administrator stays one.
+        assertEquals(HttpStatusCode.SeeOther to "/roles", client.form("/roles", "name" to "Boss", "password" to "boss-pass", "preset" to "administrator").goesTo())
+        assertEquals(HttpStatusCode.SeeOther to "/login", client.get("/roles").goesTo())
+        val boss = client.signIn("Boss", "boss-pass")
+        assertParts(client.page("/roles", boss).bodyAsText(), "<p role=\"status\">Role Boss saved.</p>")
+        assertEquals("The last administrator must keep the right \"Settings and roles\": nothing was changed.".replace("\"", "&quot;"), saved("name" to "Boss", "password" to "boss-pass", "preset" to "reader", cookie = boss))
+        assertEquals("Role Links saved.", saved("name" to "Links", "password" to "new-links-pass", "preset" to "linksEditor", cookie = boss))
+        assertTrue(roles.verified("Links", "new-links-pass") && !roles.verified("Links", "links-pass"))
+
+        val page = client.page("/roles", boss).bodyAsText()
+        assertEquals(
+            listOf(
+                listOf("Role", "Rights", "State", "Delete"),
+                listOf("Boss", "Links: read, Delivery pages: read, Release notes: read, History: read, Links: write, Work items: write, Project: manage the milestones, the themes and the sync, Release notes: write, Own settings, Settings and roles", "enabled", "Delete Boss Delete"),
+            ),
+            rows(page).take(2),
+        )
+        val matrix = rows(page).dropWhile { it != listOf("Right", "Boss", "Editor", "Links", "Reader") }
+        assertEquals(listOf("Links: read", "yes", "yes", "yes", "yes"), matrix[1])
+        assertEquals(listOf("Links: write", "yes", "yes", "yes", "–"), matrix[5])
+        assertEquals(listOf("Settings and roles", "yes", "–", "–", "–"), matrix[10])
+        assertParts(
+            page, "<h2>Who can do what</h2>", "<p>A role restricts this application only. Give a person who must only read a tracker token that can only read.</p>",
+            "<a href=\"/roles/export.json\">Export the roles as a file</a>", "<form action=\"/roles/delete\" method=\"post\"><input type=\"hidden\" name=\"name\" value=\"Boss\">",
+        )
+
+        suspend fun deleted(vararg fields: Pair<String, String>): String? {
+            assertEquals(HttpStatusCode.SeeOther to "/roles", client.form("/roles/delete", *fields, cookie = boss).goesTo())
+            return Regex("<p role=\"status\">([^<]*)</p>").find(client.page("/roles", boss).bodyAsText())?.groupValues?.get(1)
+        }
+        assertEquals("The last administrator cannot be deleted.", deleted("name" to "Boss", "confirm" to "on"))
+        assertEquals(null, deleted("name" to "Ghost", "confirm" to "on"))
+        assertEquals(null, deleted("name" to "Reader"))
+        assertEquals("Role Reader deleted.", deleted("name" to "Reader", "confirm" to "on"))
+        assertEquals(setOf("Boss", "Editor", "Links"), roles.roles().keys)
+        assertEquals(HttpStatusCode.Forbidden, client.form("/roles/delete", "name" to "Links", "confirm" to "on", cookie = boss, origin = "https://evil.example").status)
+
+        val file = client.page("/roles/export.json", boss)
+        assertEquals("attachment; filename=\"roles.json\"", file.headers[HttpHeaders.ContentDisposition])
+        val text = file.bodyAsText()
+        // A file read has its rights in the order of their keys.
+        assertEquals(roles.roles().mapValues { it.value.copy(permissions = it.value.permissions.sorted()) }, rolesOfFile(text))
+        assertParts(text, "\"rounds\": 1000", "\"enabled\": true", "\"passwordHash\": \"")
+        assertFalse("boss-pass" in text)
+    }
+
+    /** roles-permissions R16, R17: at start the roles file of the data folder is taken when no role exists, and the roles page says from where and when; a file that is not valid is said and nothing is taken; the file is left where it is. */
+    @Test
+    fun takesTheRolesFile() = pages { client ->
+        val err = mutableListOf<String>()
+        val file = directory.resolve("roles.json")
+        importRolesFile(roles, file, err::add)
+        Files.writeString(file, """{"Reader": {"permissions": ["links.read"], "passwordHash": "00ff", "salt": "abcd"}}""")
+        importRolesFile(roles, file, err::add)
+        assertEquals(listOf("roles: $file is not a valid roles file, nothing was taken from it") to emptyMap(), err to roles.roles())
+        assertEquals(null, roles.imported)
+
+        val admin = RoleStore(store, rounds = 1000).role(everything, "administrator")
+        Files.writeString(file, ROLES_JSON.encodeToString(mapOf("Admin" to admin)))
+        val at = Instant.parse("2026-03-18T10:00:00Z")
+        importRolesFile(roles, file, err::add, at)
+        assertEquals(mapOf("Admin" to admin.copy(permissions = admin.permissions.sorted())) to 1, roles.roles() to err.size)
+        assertTrue(Files.exists(file))
+        assertParts(client.page("/roles", client.signIn("Admin", "administrator")).bodyAsText(), "<p>The roles were taken from $file on ${localTime(at)}.</p>")
+
+        // A role exists: another file changes nothing.
+        Files.writeString(file, ROLES_JSON.encodeToString(mapOf("Other" to admin)))
+        importRolesFile(roles, file, err::add)
+        assertEquals(setOf("Admin"), roles.roles().keys)
+    }
+}

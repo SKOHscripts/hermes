@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.queues.InitiativeLine
 import com.skohscripts.hermes.core.queues.InitiativePlan
 import com.skohscripts.hermes.core.queues.InitiativeQueue
 import com.skohscripts.hermes.core.queues.Queue
+import io.ktor.http.HttpMethod
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
@@ -71,19 +72,50 @@ private val BRIEF = setOf(Queue.NEXT_TO_START, Queue.TO_SPECIFY)
 
 internal val COPY_SCRIPT: String = ToDoModel::class.java.getResource("/to-do.js")!!.readText()
 
-/** The links between the pages of the application; [current] is the address of the page shown. */
-internal fun FlowContent.pagesNav(current: String) = nav {
-    for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise", "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync", "/report" to "nav.report", "/themes" to "nav.themes", "/release-notes" to "nav.releaseNotes")) {
-        if (address != "/work-items") +" · "
-        a(href = address) {
-            if (address == current) attributes["aria-current"] = "page"
-            +message(key)
+/**
+ * The links between the pages of the application; [current] is the address of the page shown. With a [viewer], an
+ * entry the role may not read is greyed and says the right it needs, and a line under the navigation says who is
+ * signed in, or that the application is open (roles-permissions R4, R8, R11).
+ */
+internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
+    nav {
+        for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise", "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync", "/report" to "nav.report", "/themes" to "nav.themes", "/release-notes" to "nav.releaseNotes", "/roles" to "nav.roles")) {
+            if (address != "/work-items") +" · "
+            val needed = permissionFor(HttpMethod.Get, address)
+            if (viewer != null && needed != null && needed !in viewer.permissions) {
+                span {
+                    attributes["aria-disabled"] = "true"
+                    title = message("nav.needs", message("permission.${needed.key}"))
+                    style = "color: GrayText"
+                    +message(key)
+                }
+            } else {
+                a(href = address) {
+                    if (address == current) attributes["aria-current"] = "page"
+                    +message(key)
+                }
+            }
+        }
+    }
+    if (viewer?.open == true) {
+        p {
+            role = "note"
+            +"${message("roles.open")} "
+            a(href = "/login") { +message("roles.open.link") }
+        }
+    }
+    viewer?.role?.let { name ->
+        form(action = "/logout", method = FormMethod.post) {
+            p {
+                +"${message("roles.signedIn", name)} "
+                button(type = ButtonType.submit) { +message("roles.signOut") }
+            }
         }
     }
 }
 
 /** The "To do" page (work-queues R22 to R33). */
-internal fun HTML.toDoView(model: ToDoModel) {
+internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
     lang = message("language")
     head {
         meta(charset = "utf-8")
@@ -91,7 +123,7 @@ internal fun HTML.toDoView(model: ToDoModel) {
         title(message("toDo.title"))
     }
     body {
-        pagesNav("/to-do")
+        pagesNav("/to-do", viewer)
         h1 { +message("toDo.heading") }
         p { +model.projectLine }
         val plan = model.plan

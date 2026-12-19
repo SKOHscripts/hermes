@@ -138,7 +138,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
                     title(message("workbook.report.pageTitle"))
                 }
                 body {
-                    pagesNav("/links")
+                    pagesNav("/links", call.viewer)
                     h1 { +message("workbook.report.heading") }
                     p { +message("workbook.report.counts", done.updated, done.created.size, done.divergences.size, done.errors.size) }
                     synced?.let { p { +it } }

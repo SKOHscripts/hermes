@@ -237,7 +237,7 @@ internal fun Application.linksPage(
                     title(message("links.pageTitle"))
                 }
                 body {
-                    pagesNav("/links")
+                    pagesNav("/links", call.viewer)
                     h1 { +message("links.heading") }
                     p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     shown?.let {

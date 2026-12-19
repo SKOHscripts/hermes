@@ -1,5 +1,10 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.roles.Permission
+import io.ktor.http.HttpMethod
+import io.ktor.server.application.plugin
+import io.ktor.server.routing.RoutingRoot
+import io.ktor.server.routing.getAllRoutes
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
@@ -27,6 +32,36 @@ class LaunchTest {
         val version = File("../gradle.properties").readLines().single { it.startsWith("hermes.version=") }.substringAfter('=')
         assertEquals(Launch.Exit(0), run("--version"))
         assertEquals(listOf("HERMES $version"), out)
+    }
+
+    /** roles-permissions R10: every address the application serves asks for the right that its page needs; an address added to the application is added here with its right. */
+    @Test
+    fun everyAddressAsksForARight() = runTest {
+        val running = assertIs<Launch.Running>(run("--profile", exampleProfile()))
+        try {
+            val served = running.server.application.plugin(RoutingRoot).getAllRoutes().mapNotNull { Regex("(.*?)/?\\(method:(\\w+)\\)").matchEntire("$it")?.destructured }
+                .map { (path, method) -> "$method ${path.ifEmpty { "/" }}" to permissionFor(HttpMethod.parse(method), path.ifEmpty { "/" }) }
+            assertEquals(
+                mapOf(
+                    null to "GET /, GET /login, POST /login, POST /login/setup, POST /logout",
+                    Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /roles, POST /roles/delete",
+                    Permission.LINKS_READ to "GET /links, GET /links/export.csv, GET /links/export.html, GET /links/export.pdf, GET /links/export.xlsx, GET /links/import",
+                    Permission.LINKS_WRITE to "POST /links, POST /links/import, POST /links/sync, POST /links/{request}, POST /links/{request}/delete, POST /links/{request}/sync",
+                    Permission.RELEASE_NOTES_READ to "GET /release-notes, GET /release-notes/{id}, GET /release-notes/{id}/export.pdf",
+                    Permission.RELEASE_NOTES_WRITE to "POST /release-notes, POST /release-notes/{id}, POST /release-notes/{id}/delete, POST /release-notes/{id}/refresh",
+                    Permission.DELIVERY_READ to "GET /categorisation, GET /milestones, GET /report, GET /sync, GET /sync/preview, GET /themes, GET /themes/{name}, GET /to-do, GET /work-items, " +
+                        "GET /work-items.csv, GET /work-items/{number}/edit, POST /refresh",
+                    Permission.PROJECT_MANAGE to "POST /milestones, POST /milestones/{id}, POST /sync, POST /themes, POST /themes/delete, POST /themes/rename",
+                    Permission.WORK_ITEMS_WRITE to "POST /categorisation/{number}, POST /to-do/initiatives, POST /to-do/limit, POST /work-items/bulk, POST /work-items/{number}",
+                ),
+                served.groupBy({ it.second }, { it.first }).mapValues { it.value.sorted().joinToString(", ") },
+            )
+        } finally {
+            running.stop()
+        }
+        // An address that no page has is the administrator's, and the right to write gives no more than its pages.
+        assertEquals(listOf(Permission.ADMIN_SETTINGS, Permission.ADMIN_SETTINGS, Permission.ADMIN_SETTINGS), listOf(HttpMethod.Get to "/settings", HttpMethod.Post to "/", HttpMethod.Delete to "/linksmore").map { permissionFor(it.first, it.second) })
+        assertEquals(Permission.LINKS_WRITE, permissionFor(HttpMethod.Delete, "/links/1"))
     }
 
     /** skeleton R10: the application listens on 127.0.0.1 only, on the first free port from 8000 to 8019 or on --port, and prints its address. */

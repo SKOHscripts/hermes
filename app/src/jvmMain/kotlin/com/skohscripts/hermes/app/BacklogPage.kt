@@ -142,7 +142,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
                     meta(name = "viewport", content = "width=device-width, initial-scale=1")
                     title(message("backlog.title"))
                 }
-                body { backlog(model) }
+                body { backlog(model, call.viewer) }
             }
         }
         get("/work-items.csv") {
@@ -161,9 +161,9 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
     }
 }
 
-private fun BODY.backlog(model: BacklogModel) {
+private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
     val delivery = model.profile.deliveryTracker
-    pagesNav("/work-items")
+    pagesNav("/work-items", viewer)
     h1 { +message("backlog.heading") }
     p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
     p { +message("backlog.cached", model.cached.size) }

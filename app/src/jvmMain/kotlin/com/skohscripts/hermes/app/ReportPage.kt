@@ -114,7 +114,7 @@ internal fun Application.reportPage(profile: Profile, store: LocalStore, today: 
                     title(message("report.pageTitle"))
                 }
                 body {
-                    pagesNav("/report")
+                    pagesNav("/report", call.viewer)
                     h1 { +message("report.heading") }
                     p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     p { +(refreshedAt?.let { message("refresh.last", it) } ?: message("refresh.never")) }
