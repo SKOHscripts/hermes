@@ -406,7 +406,7 @@ Each feature of the inventory that this slice does not cover goes to the slice n
 - **Roles**: who may set the limit and the initiatives, the read-only message for the others (the rest of QUE-06 and
   QUE-25), and the capability the page needs (the rest of QUE-29): the slice "Settings, secrets, roles, sharing,
   history". Until then the one user of the machine does everything.
-- **The suite's theme** on the pages of the application: #37.
+- **The suite's theme** on the pages of the application: `application-theme.md`.
 - **French texts**: a second catalogue, before the cutover (the owner's answer to the register's question on the
   language of the interface decides).
 - **The capacity panel and the view by milestone**: QUE-27, and QUE-07 with its detail QUE-28, need the team's

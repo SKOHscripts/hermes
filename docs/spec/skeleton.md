@@ -207,8 +207,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **Performance.** With the synthetic tracker on loopback, `/work-items` for the demo project answers in under 1 s,
   and WALL-E's dry run on the demo project finishes in under 2 s, process start included.
 - **Accessibility.** The page is plain HTML with `lang="en"`, a `<caption>` on the table and header cells with
-  `scope="col"`; no style beyond the browser's defaults and a viewport line. Its design follows the suite's theme
-  later (SKOHscripts/wip#1).
+  `scope="col"`, and a viewport line. Its look is the suite's theme (`application-theme.md`).
 
 ### Success criteria
 
@@ -287,7 +286,7 @@ withdrawn in the index.
 - R6 to R9: the settings page, the secrets and the keyring diagnostic are in `settings.md` (CFG-02, CFG-03,
   CFG-04), and the roles and the login in `roles-permissions.md` (CFG-06).
 - R10 to R14: opening a window (DSK-03), reopening a running instance (DSK-02) and quitting (DSK-05) are in
-  `desktop.md`; the suite's theme is with the specs of the pages.
+  `desktop.md`; the suite's theme is in `application-theme.md`.
 - R15 to R17: moved to `ci-robot.md` on 2026-12-18, with `TRIAGE_DRY_RUN` and write mode (BOT-06), the dependency
   run (BOT-02) and the caps (BOT-05); the reminders (BOT-04) are the slice "Categorisation and author reminders".
 - **Capabilities**: the skeleton's connector does one thing, reading work items, which every connector must do

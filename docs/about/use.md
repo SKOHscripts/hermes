@@ -162,6 +162,9 @@ session and leave it running, write a user unit of systemd whose `ExecStart` is 
 (with `--network` to share a link), and enable it with `systemctl --user enable --now hermes`. The rules are in
 the [desktop specification](../spec/desktop.md).
 
+The pages have the look of the suite and follow the light or dark setting of your system; nothing is fetched
+from another site, fonts included. A page comes back where you left it after you send one of its forms.
+
 The "History" page keeps what each synchronisation did: the requests whose data changed, the work items written
 with their labels and their description, the refresh, and every write of the dependency run with its cause.
 The entries are grouped by run, the last one open; a failure stays there after its notice is gone. The rules are

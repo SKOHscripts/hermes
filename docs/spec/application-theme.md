@@ -1,0 +1,157 @@
+# Application theme
+
+_Role: the look of the application's pages: the suite theme that every page loads from the application itself, the
+header with the navigation and the session, the application's own stylesheet, and the script that keeps the scroll
+of a page across its forms. Files covered: `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Theme.kt`,
+`app/src/jvmMain/resources/assets/app.css`, `app/src/jvmMain/resources/assets/app.js`. Tests: `ThemeTest.kt`,
+`tools/test_application_theme.py`._
+
+Status: implemented on 2026-12-19 (#37). The theme itself (tokens, shared components, fonts) is specified in
+SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs-site.md`.
+Tickets: #37.
+
+## 1. Business need
+
+### Problem and goal
+
+The pages of the application had no style: black on white in the browser's serif, the navigation as a line of
+links, tables without separators. The suite has one look, approved on a HERMES screen (the preview of
+SKOHscripts/wip, `docs/theme/preview/hermes.html`): Cadran's values, one accent, the system font for text and
+JetBrains Mono for identity and data. The goal: every page of the application in that look, light and dark, with
+no value of its own and nothing fetched from elsewhere.
+
+### Users and roles
+
+- **Whoever reads a page**, signed in or not, on a desktop or a phone, in a light or a dark system.
+
+### Requirements
+
+- **R1.** The application serves the theme under `/assets/`: the suite's tokens (`tokens.css`) and shared
+  components (`theme.css`), its fonts with their licence (`fonts/`), the application's stylesheet (`app.css`) and
+  script (`app.js`). The suite's files are those of the `wip` pin: the repository holds no copy of them.
+- **R2.** The assets ask for no right and no sign-in, so that the sign-in page and a shared view have their look;
+  they are read only, and an asset that does not exist is not found.
+- **R3.** Every page of the application loads the tokens, then the shared components, then the application's
+  stylesheet, and the script, deferred; no page loads a stylesheet, a script or a font from another origin. The
+  colours follow the light or dark setting of the system.
+- **R4.** Every page starts with a header: the name "HERMES", the navigation as a list of the pages, the page
+  shown marked as current, a page that the role may not read greyed with the right it needs
+  (`roles-permissions.md` R8), and the session: who is signed in with "Sign out", or that the application is open
+  (`roles-permissions.md` R11), and "Quit" (`desktop.md` R4). The banner of a shared view follows the header
+  (`exports-and-sharing.md` R11).
+- **R5.** The application's stylesheet gives the elements of the pages the look of the theme's components: the
+  page frame, headings, tables as data tables (on a card, a separator between rows, the header kept in view, the
+  veil on the row under the pointer), buttons as pills, fields, groups of fields as cards, the notices (a status,
+  an alert in the error colours, a note), the tiles of the home page. It writes no colour, length or font of its
+  own: every value reads a token.
+- **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
+  followed, it is shown at the scroll position it was left at (CFG-35).
+- **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and
+  loses its boxes and its fields, and the links to an edit page go with them. The gate refuses them in any case
+  (`exports-and-sharing.md` R11).
+
+### Business rules and data
+
+- **Red** is for an error, an overrun and a delay; **green** for what is done; the accent for links, the focus
+  ring and the current page (theme, direction points 1 and 2). A state is a word, never a colour alone.
+- **What a copy takes with it** (the to-do list, the table of the links to copy) keeps its inline styles: a mail
+  reads no stylesheet (`work-queues.md` R33, `exports-and-sharing.md` R4). The page shows it as the mail will:
+  on a light sheet, in the dark theme too.
+- **Bars** (a progress, a count) are neutral, in the secondary text colour.
+
+### Errors and edge cases
+
+- **The `wip` submodule is not initialised at build**: the build fails and says to run
+  `git submodule update --init`.
+- **A browser without scripts, or private browsing without session storage**: the page is shown from its top.
+- **A narrow screen**: the navigation wraps, and a wide table scrolls with the page.
+
+### Non-functional requirements
+
+- **No third party** (theme R8): fonts, stylesheets and scripts come from the application.
+- **Accessibility**: the contrasts are those of the tokens (theme R6); the focus ring on every control; the
+  navigation is a labelled list, and the current page is said to assistive technologies.
+
+### Success criteria
+
+- R1, R2: each asset served with its type, the fonts named by the tokens among them; served without a sign-in and
+  in a shared view; nothing written, nothing outside the folder (`ThemeTest.kt::servesTheTheme`).
+- R3: every page of the demo loads the three stylesheets in their order and the script, and nothing from another
+  origin (`ThemeTest.kt::everyPageLoadsTheTheme`).
+- R4: the header of a page: name, list, current page, greyed entry, session (`ThemeTest.kt::showsTheHeader`).
+- R5: the application's stylesheet reads only tokens, and every token it reads exists
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); the pages looked at
+  in Firefox at 1280 and 360 px, light and dark (manual check, listed in the pull request).
+- R6: the position kept after a form and after a link to the same page, not after a link to another page
+  (manual check with the script run on a stand-in page, listed in the pull request).
+- R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it,
+  and the banner follows the header (`ThemeTest.kt::hidesTheFormsOfASharedView`).
+
+### Out of scope
+
+- **A navigation that folds** (the other part of CFG-35): the navigation is a bar at the top that wraps, not a
+  side panel; nothing to fold.
+- **A choice of light or dark kept by the application**: the system's setting decides.
+- **The suite bar** (the links to the sites of the suite and their search): it belongs to the published sites;
+  the application runs on one machine, without their search index.
+- **The colours of a state, of a change, of a risk** (parts of SUB-20, RPT-07, FCS-29), as chips, and **the font
+  of the PDF files**: the next parts of #37.
+- **Pages that render only what the role may do**, instead of hiding in a shared view: when a role without the
+  right to write reads the pages every day.
+
+## 2. Technical solution
+
+### Design
+
+- `app/build.gradle.kts`: the task `suiteTheme` copies `tokens.css`, `theme.css` and `fonts/` of
+  `wip/tools/suite/` under `assets/` of the generated resources, and fails when the submodule is empty; `app.css`
+  and `app.js` are resources of the application.
+- `Theme.kt`: `themeAssets()` serves the resources of `assets/` under `/assets/`; `HTML.pageHead(title)` writes
+  the head of every page (R3); `pagesNav` of `ToDoView.kt` writes the header (R4).
+- `RoleGate.kt`: `/assets/` passes the gate for a reading (R2).
+
+### Data model and migrations
+
+None. The script keeps the path and the position of the page in the session storage of the browser, under
+`hermes-scroll`, until the next page is shown.
+
+### Interfaces
+
+| Address | Answer |
+|---|---|
+| `GET /assets/<file>` | `tokens.css`, `theme.css`, `app.css`, `app.js`, `fonts/JetBrainsMono-Regular.woff2`, `fonts/JetBrainsMono-Bold.woff2`, `fonts/OFL.txt` (R1). |
+
+### Traceability
+
+| Requirement | Code | Tests |
+|---|---|---|
+| R1, R2, R3 | `Theme.kt`, `RoleGate.kt`, `app/build.gradle.kts` | `ThemeTest.kt` |
+| R4 | `ToDoView.kt` | `ThemeTest.kt` |
+| R5 | `assets/app.css` | `tools/test_application_theme.py` |
+| R6 | `assets/app.js` | manual |
+| R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
+
+### Decisions and pitfalls
+
+- **Served by the application, from the pin**: a site of the suite serves the files of its pin and holds no copy
+  (theme § Interfaces); the application does the same at build, so its look cannot drift from the tokens.
+- **Elements, not classes**: the pages are written as plain HTML (headings, tables, forms), and the stylesheet
+  styles those elements, where the shared components style classes. One stylesheet to change instead of the
+  markup of every page; the price is that a table or a button cannot opt out, but for what a copy takes (inline
+  styles win).
+- **No primary button**: the theme wants one per screen; the pages do not say which of their buttons it is, so
+  all are secondary. To revisit page by page.
+- **The header's name is not a link**: "Home" is the first entry of the navigation (`skeleton.md` R11).
+- **A table keeps its header in view against the page**, not in a card that scrolls (the preview's choice): the
+  pages hold several tables, and a box that scrolls inside a page that scrolls is hard to use with a keyboard.
+- **One system colour, for the sheet of a copy**: the tokens have no colour that stays light in both themes, and
+  the copied list carries dark inline colours. Its block declares a light colour scheme and takes the system's
+  canvas colour; the check of R5 reads it as a keyword.
+- **Native progress bars stay**, in a neutral colour: the text bars in block characters of the portal are text in
+  a page of text; here a bar is an element that says its value to assistive technologies.
+- **Pitfall**: the shared components set the margins of headings and paragraphs to zero; the application's
+  stylesheet gives the flow its spacing.
+
+### Open questions
+
+None.

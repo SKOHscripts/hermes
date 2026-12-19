@@ -76,7 +76,7 @@ page of the documentation site (`docs/spec/code-map.md`). A module marked "no sp
   settle in the forecast spec with the parity fixtures (#25). Kairos solves the same problems (`kmp/core/.../team/forecast/`,
   `docs/spec/equipe-simulation.md` there): read it before designing, and record what is reused (#29). Budget to start
   from: 10,000 trials × 500 items < 1 s on the JVM; on the server, run on `Dispatchers.Default`, cancelled with the page.
-  Display: the HERMES design charter (the `hermes-design` skill, still in dotfiles), figures in IBM Plex Mono.
+  Display: the suite theme (`docs/spec/application-theme.md`), figures in the monospace of the tokens.
 
 ## Commits
 
