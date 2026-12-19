@@ -43,18 +43,14 @@ import kotlinx.html.fileInput
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
-import kotlinx.html.head
 import kotlinx.html.label
-import kotlinx.html.lang
 import kotlinx.html.li
-import kotlinx.html.meta
 import kotlinx.html.p
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
-import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.ul
 import java.time.Duration
@@ -131,12 +127,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
         get("/links/import") {
             val (done, synced) = report.getAndSet(null) ?: return@get call.seeOther("/links")
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("workbook.report.pageTitle"))
-                }
+                pageHead(message("workbook.report.pageTitle"))
                 body {
                     pagesNav("/links", call.viewer)
                     h1 { +message("workbook.report.heading") }

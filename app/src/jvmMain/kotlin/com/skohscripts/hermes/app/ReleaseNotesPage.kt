@@ -49,11 +49,8 @@ import kotlinx.html.fieldSet
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
-import kotlinx.html.head
 import kotlinx.html.label
-import kotlinx.html.lang
 import kotlinx.html.legend
-import kotlinx.html.meta
 import kotlinx.html.p
 import kotlinx.html.role
 import kotlinx.html.table
@@ -165,12 +162,7 @@ internal fun Application.releaseNotesPages(
         get("/release-notes") {
             val drafts = withContext(Dispatchers.IO) { store.releaseNotes(delivery.apiUrl, delivery.project) }
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("releaseNotes.pageTitle"))
-                }
+                pageHead(message("releaseNotes.pageTitle"))
                 body {
                     header("/release-notes", message("releaseNotes.heading"), call.viewer)
                     p { +message("releaseNotes.intro") }
@@ -234,12 +226,7 @@ internal fun Application.releaseNotesPages(
         get("/release-notes/{id}") {
             val note = draft(call) ?: return@get call.respond(HttpStatusCode.NotFound)
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("releaseNote.pageTitle"))
-                }
+                pageHead(message("releaseNote.pageTitle"))
                 body {
                     header("", note.title, call.viewer)
                     p { +message("releaseNote.line", note.parents.joinToString { "#$it" }, note.sections.size, localTime(Instant.ofEpochMilli(note.updatedAt))) }

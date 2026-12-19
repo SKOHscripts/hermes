@@ -39,10 +39,7 @@ import kotlinx.html.caption
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
-import kotlinx.html.head
-import kotlinx.html.lang
 import kotlinx.html.li
-import kotlinx.html.meta
 import kotlinx.html.p
 import kotlinx.html.role
 import kotlinx.html.table
@@ -50,7 +47,6 @@ import kotlinx.html.tbody
 import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
-import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.ul
 
@@ -222,12 +218,7 @@ internal fun Application.syncPage(
 }
 
 private fun HTML.syncHead(titleKey: String) {
-    lang = message("language")
-    head {
-        meta(charset = "utf-8")
-        meta(name = "viewport", content = "width=device-width, initial-scale=1")
-        title(message(titleKey))
-    }
+    pageHead(message(titleKey))
 }
 
 /** The planned writes of [plan], in order, with its notes (dependencies R31); [item] gives the address and the title of a cached work item. */

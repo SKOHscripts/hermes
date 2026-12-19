@@ -24,14 +24,12 @@ import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.h1
-import kotlinx.html.head
+import kotlinx.html.header
 import kotlinx.html.hidden
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
-import kotlinx.html.lang
 import kotlinx.html.li
-import kotlinx.html.meta
 import kotlinx.html.nav
 import kotlinx.html.ol
 import kotlinx.html.option
@@ -90,62 +88,61 @@ internal fun pagesFor(viewer: Viewer?) = PAGES.filter { viewer?.shared != true |
  * signed in, or that the application is open (roles-permissions R4, R8, R11).
  */
 internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
-    nav {
-        pagesFor(viewer).forEachIndexed { index, (address, key) ->
-            if (index > 0) +" · "
-            val needed = permissionFor(HttpMethod.Get, address)
-            if (viewer != null && needed != null && needed !in viewer.permissions) {
-                span {
-                    attributes["aria-disabled"] = "true"
-                    title = message("nav.needs", message("permission.${needed.key}"))
-                    style = "color: GrayText"
-                    +message(key)
-                }
-            } else {
-                a(href = address) {
-                    if (address == current) attributes["aria-current"] = "page"
-                    +message(key)
+    // The header of every page (application-theme R4): the name, the navigation, the session.
+    header("app-bar") {
+        // The stylesheet hides the forms that write under a header with this mark (application-theme R7).
+        if (viewer?.shared == true) attributes["data-shared"] = "true"
+        span("app-name") { +"HERMES" }
+        nav {
+            attributes["aria-label"] = message("nav.label")
+            ul {
+                for ((address, key) in pagesFor(viewer)) li {
+                    val needed = permissionFor(HttpMethod.Get, address)
+                    if (viewer != null && needed != null && needed !in viewer.permissions) {
+                        span {
+                            attributes["aria-disabled"] = "true"
+                            title = message("nav.needs", message("permission.${needed.key}"))
+                            +message(key)
+                        }
+                    } else {
+                        a(href = address) {
+                            if (address == current) attributes["aria-current"] = "page"
+                            +message(key)
+                        }
+                    }
                 }
             }
         }
-    }
-    if (viewer?.window == true && Permission.OWN_SETTINGS in viewer.permissions) {
-        form(action = "/quit", method = FormMethod.post) { p { button(type = ButtonType.submit) { +message("quit.button") } } }
+        if (viewer?.open == true) {
+            p {
+                role = "note"
+                +"${message("roles.open")} "
+                a(href = "/login") { +message("roles.open.link") }
+            }
+        }
+        viewer?.role?.let { name ->
+            form(action = "/logout", method = FormMethod.post) {
+                p {
+                    +"${message("roles.signedIn", name)} "
+                    button(type = ButtonType.submit) { +message("roles.signOut") }
+                }
+            }
+        }
+        if (viewer?.window == true && Permission.OWN_SETTINGS in viewer.permissions) {
+            form(action = "/quit", method = FormMethod.post) { p { button(type = ButtonType.submit) { +message("quit.button") } } }
+        }
     }
     if (viewer?.shared == true) {
-        // shortcut: the pages still carry their forms and the gate refuses them, rework with the application theme (#37).
-        // A form that wraps a table keeps the table and loses its controls; the links to an edit page go too.
-        style { unsafe { +"form[method=post]:not(:has(table)), form[method=post] :is(fieldset, input), a[href*=\"/edit\"] { display: none }" } }
         p {
             role = "note"
             +message("share.banner")
-        }
-    }
-    if (viewer?.open == true) {
-        p {
-            role = "note"
-            +"${message("roles.open")} "
-            a(href = "/login") { +message("roles.open.link") }
-        }
-    }
-    viewer?.role?.let { name ->
-        form(action = "/logout", method = FormMethod.post) {
-            p {
-                +"${message("roles.signedIn", name)} "
-                button(type = ButtonType.submit) { +message("roles.signOut") }
-            }
         }
     }
 }
 
 /** The "To do" page (work-queues R22 to R33). */
 internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
-    lang = message("language")
-    head {
-        meta(charset = "utf-8")
-        meta(name = "viewport", content = "width=device-width, initial-scale=1")
-        title(message("toDo.title"))
-    }
+    pageHead(message("toDo.title"))
     body {
         pagesNav("/to-do", viewer)
         h1 { +message("toDo.heading") }

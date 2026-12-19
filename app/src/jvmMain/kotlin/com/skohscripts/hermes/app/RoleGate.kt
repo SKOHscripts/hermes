@@ -22,11 +22,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.h1
-import kotlinx.html.head
-import kotlinx.html.lang
-import kotlinx.html.meta
 import kotlinx.html.p
-import kotlinx.html.title
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.security.MessageDigest
@@ -120,11 +116,14 @@ internal val ApplicationCall.viewer: Viewer? get() = attributes.getOrNull(VIEWER
 private val SIGN_IN = setOf("/login", "/login/setup", "/logout")
 
 /** The right that [path] asks for under [method], or `null` for none (roles-permissions R10). */
+/** Whether a call reads the theme, which asks for nobody (application-theme R2). */
+private fun isAsset(read: Boolean, path: String) = read && path.startsWith("$ASSETS/")
+
 internal fun permissionFor(method: HttpMethod, path: String): Permission? {
     fun under(vararg roots: String) = roots.any { path == it || path.startsWith("$it/") }
     val read = method == HttpMethod.Get || method == HttpMethod.Head
     return when {
-        path in SIGN_IN || (path == "/" && read) || (path.startsWith("/shared/") && read) -> null
+        path in SIGN_IN || (path == "/" && read) || (path.startsWith("/shared/") && read) || isAsset(read, path) -> null
         under("/roles") -> Permission.ADMIN_SETTINGS
         under("/links") -> if (read) Permission.LINKS_READ else Permission.LINKS_WRITE
         under("/release-notes") -> if (read) Permission.RELEASE_NOTES_READ else Permission.RELEASE_NOTES_WRITE
@@ -163,12 +162,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
     val window = pluginConfig.window
 
     suspend fun refuse(call: ApplicationCall, viewer: Viewer, why: String) = call.respondHtml(HttpStatusCode.Forbidden) {
-        lang = message("language")
-        head {
-            meta(charset = "utf-8")
-            meta(name = "viewport", content = "width=device-width, initial-scale=1")
-            title(message("roles.refused.title"))
-        }
+        pageHead(message("roles.refused.title"))
         body {
             pagesNav("", viewer)
             h1 { +message("roles.refused.heading") }
@@ -199,7 +193,9 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
         // Everybody can do everything on the machine itself only (exports-and-sharing R14).
         if (viewer.open && fromAnotherMachine(call)) return@onCall call.respondText(message("share.setAdminFirst"), status = HttpStatusCode.Forbidden)
         // The sign-in and a share link ask for nobody (roles-permissions R9, exports-and-sharing R10).
-        if (path in SIGN_IN || (path.startsWith("/shared/") && call.request.httpMethod in setOf(HttpMethod.Get, HttpMethod.Head))) return@onCall
+        val read = call.request.httpMethod in setOf(HttpMethod.Get, HttpMethod.Head)
+        // The theme is everybody's, the sign-in page's too (application-theme R2).
+        if (path in SIGN_IN || (path.startsWith("/shared/") && read) || isAsset(read, path)) return@onCall
         if (viewer.shared) {
             if (!sharedOpens(call.request.httpMethod, path)) refuse(call, viewer, message("share.refused"))
             return@onCall

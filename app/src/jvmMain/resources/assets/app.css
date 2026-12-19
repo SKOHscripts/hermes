@@ -1,0 +1,110 @@
+/* The application's own stylesheet (docs/spec/application-theme.md R5), loaded after the suite's tokens.css and
+   theme.css. It gives the plain elements of the pages (headings, tables, forms) the look of the theme's components.
+   Every value reads a token of the suite (wip/theme/tokens.json): no colour, length or font is written here. */
+
+body {
+  max-width: var(--page-max); margin: 0 auto; padding: 0 var(--space-4) var(--space-8);
+  font-size: var(--type-body-m); line-height: var(--line-body-m);
+}
+
+/* ---- Header: the name, the navigation, the session (R4) -------------------------------------------------------- */
+.app-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-6);
+  padding: var(--space-3) 0; border-bottom: var(--line-width) solid var(--separator);
+}
+.app-name {
+  font-family: var(--font-mono); font-size: var(--type-title-l); line-height: var(--line-title-l);
+  font-weight: var(--weight-bold);
+}
+.app-bar nav { flex: 1 1 0; min-width: var(--card-min); }
+.app-bar ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); list-style: none; margin: 0; padding: 0; }
+.app-bar li > * { display: inline-flex; align-items: center; min-height: var(--button-height); }
+.app-bar nav a { color: var(--text-2); text-decoration: none; font-weight: var(--weight-medium); }
+.app-bar nav a:hover { color: var(--text); }
+.app-bar nav a[aria-current="page"] { color: var(--accent); font-weight: var(--weight-bold); }
+.app-bar [aria-disabled="true"] { color: var(--text-2); opacity: var(--press-opacity); cursor: not-allowed; }
+.app-bar > form, .app-bar > p, .app-bar > form > p { margin: 0; color: var(--text-2); }
+.app-bar > form > p { display: flex; align-items: center; gap: var(--space-2); }
+/* The note of an open application takes its own line under the navigation. */
+.app-bar > p { flex-basis: 100%; font-size: var(--type-body-s); line-height: var(--line-body-s); }
+
+/* ---- Flow: the shared components set the margins to zero ------------------------------------------------------- */
+h1 { margin-top: var(--space-6); }
+h2 { margin-top: var(--space-7); }
+h3 { margin-top: var(--space-5); }
+p, ul, ol, dl, table, form, fieldset, pre, details, section, section + section { margin-top: var(--space-3); margin-bottom: 0; }
+:is(td, th, li, fieldset, form, details, section, label) > :first-child { margin-top: 0; }
+body > p, section > p, form > p, li { max-width: var(--measure); }
+ul, ol { padding-left: var(--space-5); }
+dt { color: var(--text-2); margin-top: var(--space-2); }
+dd { margin: 0; }
+pre { padding: var(--space-3); background: var(--card); border-radius: var(--radius-chip); overflow: auto;
+  font-family: var(--font-mono); font-size: var(--type-mono-ratio); }
+summary { cursor: pointer; font-weight: var(--weight-medium); }
+/* Bars are neutral: the accent is for links and the current page (theme, direction point 2). */
+progress, meter { accent-color: var(--text-2); }
+
+/* ---- Notices: a status, an alert, a note ------------------------------------------------------------------------ */
+[role="status"], [role="alert"] { padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); }
+[role="status"] { background: var(--select); color: var(--on-select); }
+[role="alert"] { background: var(--red-container); color: var(--on-red-container); }
+:is([role="status"], [role="alert"]) a { color: inherit; }
+[role="note"] { color: var(--text-2); }
+
+/* ---- Tables as data tables; a table that a copy takes keeps its inline styles ---------------------------------- */
+table:not([style]) {
+  border-collapse: separate; border-spacing: 0; background: var(--card); border-radius: var(--radius-card);
+}
+table:not([style]) :is(th, td) { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; }
+table:not([style]) thead th {
+  position: sticky; top: 0; z-index: 1; background: var(--card); color: var(--text-2);
+  font-size: var(--type-label-m); line-height: var(--line-label-m); font-weight: var(--weight-bold);
+  border-bottom: var(--line-width) solid var(--separator);
+}
+table:not([style]) thead th:first-child { border-top-left-radius: var(--radius-card); }
+table:not([style]) thead th:last-child { border-top-right-radius: var(--radius-card); }
+table:not([style]) tbody tr + tr > * { border-top: var(--line-width) solid var(--separator); }
+table:not([style]) tbody tr:hover > * { background: var(--veil-hover); }
+table:not([style]) tbody th { font-weight: var(--weight-medium); }
+table:not([style]) caption { padding: var(--space-3) var(--space-3) var(--space-1); text-align: left; font-weight: var(--weight-bold); }
+
+/* ---- Buttons as pills, fields, groups of fields as cards -------------------------------------------------------- */
+button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--button-height);
+  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--fill); color: var(--text);
+  font-family: var(--font-text); font-size: var(--type-label-l); line-height: var(--line-label-l);
+  font-weight: var(--weight-medium); cursor: pointer;
+}
+button:hover { background: var(--veil-press); }
+button:active, button:disabled { opacity: var(--press-opacity); }
+button:disabled { cursor: not-allowed; }
+button + button { margin-left: var(--space-2); }
+input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea {
+  min-height: var(--button-height); max-width: 100%; padding: var(--space-1) var(--space-3); font: inherit;
+  color: var(--text); background: var(--card); border: var(--line-width) solid var(--outline);
+  border-radius: var(--radius-field);
+}
+input:is([type="checkbox"], [type="radio"]) { accent-color: var(--accent); }
+/* A label and its field stay together; the labels of a line wrap as units. */
+label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+label:has(textarea) { flex-direction: column; align-items: flex-start; }
+p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); max-width: none; }
+::placeholder { color: var(--text-2); opacity: 1; }
+fieldset { min-width: 0; border: 0; padding: var(--space-4) var(--space-5); background: var(--card); border-radius: var(--radius-card); }
+/* A legend drawn inside its card, not on its edge. */
+legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); font-weight: var(--weight-bold); }
+legend + * { clear: both; }
+
+/* ---- The tiles of the home page --------------------------------------------------------------------------------- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr)); gap: var(--space-4); margin-top: var(--space-5); }
+.tiles > section { margin-top: 0; }
+.tiles h2 { margin-top: 0; font-size: var(--type-title-m); line-height: var(--line-title-m); }
+
+/* ---- A shared view only reads (R7): the gate refuses the forms that write, the pages do not show them ----------- */
+.app-bar[data-shared] ~ form[method="post"]:not(:has(table)), .app-bar[data-shared] ~ * form[method="post"]:not(:has(table)),
+.app-bar[data-shared] ~ form[method="post"] :is(fieldset, input), .app-bar[data-shared] ~ * form[method="post"] :is(fieldset, input),
+.app-bar[data-shared] ~ a[href*="/edit"], .app-bar[data-shared] ~ * a[href*="/edit"] { display: none; }
+
+/* ---- What a copy takes is shown as a mail shows it: on a light sheet in both themes, with its inline styles. The
+   one place that names a system colour: the tokens have no colour that stays light. ------------------------------ */
+#plan-copy { color-scheme: light; background: Canvas; color: CanvasText; padding: var(--space-4) var(--space-5); border-radius: var(--radius-card); }

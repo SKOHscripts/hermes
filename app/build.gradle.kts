@@ -9,6 +9,17 @@ val exampleProfile = tasks.register<Sync>("exampleProfile") {
     into(layout.buildDirectory.dir("generated/exampleProfile"))
 }
 
+// The suite theme of the `wip` pin, served under /assets (docs/spec/application-theme.md R1).
+val suiteTheme = tasks.register<Sync>("suiteTheme") {
+    val suite = rootProject.layout.projectDirectory.dir("wip/tools/suite")
+    from(suite) {
+        include("tokens.css", "theme.css", "fonts/**")
+        into("assets")
+    }
+    into(layout.buildDirectory.dir("generated/suiteTheme"))
+    doFirst { check(suite.file("tokens.css").asFile.exists()) { "wip/ is empty: run git submodule update --init" } }
+}
+
 kotlin {
     jvmToolchain(21)
     jvm()
@@ -16,6 +27,7 @@ kotlin {
     sourceSets {
         jvmMain {
             resources.srcDir(exampleProfile)
+            resources.srcDir(suiteTheme)
             resources.srcDir(rootProject.layout.projectDirectory.dir("assets")) // the icon of the desktop entry (docs/spec/desktop.md R5)
             dependencies {
                 implementation(project(":providers"))

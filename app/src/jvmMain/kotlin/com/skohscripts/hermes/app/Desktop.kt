@@ -13,11 +13,7 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.html.body
 import kotlinx.html.h1
-import kotlinx.html.head
-import kotlinx.html.lang
-import kotlinx.html.meta
 import kotlinx.html.p
-import kotlinx.html.title
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -143,12 +139,7 @@ internal fun Application.quitRoute(quit: CompletableDeferred<Unit>) {
         post("/quit") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("quit.pageTitle"))
-                }
+                pageHead(message("quit.pageTitle"))
                 body {
                     h1 { +message("quit.heading") }
                     p { +message("quit.text") }

@@ -42,16 +42,12 @@ import kotlinx.html.button
 import kotlinx.html.fieldSet
 import kotlinx.html.form
 import kotlinx.html.h1
-import kotlinx.html.head
 import kotlinx.html.input
 import kotlinx.html.label
-import kotlinx.html.lang
 import kotlinx.html.legend
-import kotlinx.html.meta
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.select
-import kotlinx.html.title
 
 /** The value of the milestone list that removes the milestone (backlog R12). */
 internal const val REMOVE_MILESTONE = "-"
@@ -153,12 +149,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                 (others.keys + declared).sorted().map { number -> Blocker(number, others[number] ?: "#$number", number in declared) }
             }
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("edit.title", "${item.number}"))
-                }
+                pageHead(message("edit.title", "${item.number}"))
                 body {
                     pagesNav("", call.viewer)
                     h1 { +"#${item.number} ${item.title}" }

@@ -72,11 +72,11 @@ class LaunchTest {
     fun everyAddressAsksForARight() = runTest {
         val running = assertIs<Launch.Running>(run("--profile", exampleProfile()))
         try {
-            val served = running.server.application.plugin(RoutingRoot).getAllRoutes().mapNotNull { Regex("(.*?)/?\\(method:(\\w+)\\)").matchEntire("$it")?.destructured }
+            val served = running.server.application.plugin(RoutingRoot).getAllRoutes().mapNotNull { Regex("(.*?)/?\\(method:(\\w+)\\)").matchEntire("$it".replace("/(static-content)", ""))?.destructured }
                 .map { (path, method) -> "$method ${path.ifEmpty { "/" }}" to permissionFor(HttpMethod.parse(method), path.ifEmpty { "/" }) }
             assertEquals(
                 mapOf(
-                    null to "GET /, GET /login, GET /shared/{token}, POST /login, POST /login/setup, POST /logout",
+                    null to "GET /, GET /assets/{...}, GET /login, GET /shared/{token}, POST /login, POST /login/setup, POST /logout",
                     Permission.OWN_SETTINGS to "GET /settings, POST /settings/secrets",
                     Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /roles, POST /roles/delete, POST /roles/share, POST /settings/profile",
                     Permission.HISTORY_READ to "GET /history",

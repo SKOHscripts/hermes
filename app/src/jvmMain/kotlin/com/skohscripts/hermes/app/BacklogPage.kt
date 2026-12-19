@@ -49,11 +49,8 @@ import kotlinx.html.hidden
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.legend
-import kotlinx.html.head
 import kotlinx.html.label
-import kotlinx.html.lang
 import kotlinx.html.li
-import kotlinx.html.meta
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
@@ -65,7 +62,6 @@ import kotlinx.html.tbody
 import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
-import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
@@ -135,12 +131,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
                 withContext(Dispatchers.Default) { teamFlow(profile, cached, items, kotlinx.datetime.LocalDate.parse(day)) },
             )
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("backlog.title"))
-                }
+                pageHead(message("backlog.title"))
                 body { backlog(model, call.viewer) }
             }
         }

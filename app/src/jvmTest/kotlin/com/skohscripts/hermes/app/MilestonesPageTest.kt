@@ -87,7 +87,7 @@ class MilestonesPageTest {
         val html = answer.bodyAsText()
         for (part in listOf(
             "<html lang=\"en\">", "<title>Milestones · HERMES</title>", "<h1>Milestones</h1>",
-            "<a href=\"/work-items\">Work items</a> · <a href=\"/to-do\">To do</a> · <a href=\"/categorisation\">Categorise</a> · <a href=\"/milestones\" aria-current=\"page\">Milestones</a>",
+            "<li><a href=\"/work-items\">Work items</a></li>", "<li><a href=\"/to-do\">To do</a></li>", "<li><a href=\"/categorisation\">Categorise</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Milestones</a></li>",
             "<p>$PROJECT on gitlab.example.org</p>", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\">",
             "<caption>Milestones of $PROJECT</caption>", "<td><a href=\"/work-items?milestone=0.2\">0.2</a></td>", "<td><a href=\"/work-items?milestone=0.3\">0.3</a></td>",
             "<td>Second &lt;b&gt;release&lt;/b&gt;</td>", "<summary>Edit 0.2</summary>", "<h2>New milestone</h2>",

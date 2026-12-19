@@ -322,6 +322,7 @@ private suspend fun serve(
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
         }
+        themeAssets()
         homePage()
         rolesPages(roles, notice, share, network)
         sharePages(share, notice)
