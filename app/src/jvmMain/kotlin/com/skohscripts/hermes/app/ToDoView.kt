@@ -79,7 +79,7 @@ internal val COPY_SCRIPT: String = ToDoModel::class.java.getResource("/to-do.js"
  */
 internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
     nav {
-        for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise", "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync", "/report" to "nav.report", "/themes" to "nav.themes", "/release-notes" to "nav.releaseNotes", "/settings" to "nav.settings", "/roles" to "nav.roles")) {
+        for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise", "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync", "/report" to "nav.report", "/themes" to "nav.themes", "/release-notes" to "nav.releaseNotes", "/settings" to "nav.settings", "/roles" to "nav.roles").filter { viewer?.shared != true || it.first in SHARED_PAGES }) {
             if (address != "/work-items") +" · "
             val needed = permissionFor(HttpMethod.Get, address)
             if (viewer != null && needed != null && needed !in viewer.permissions) {
@@ -95,6 +95,15 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                     +message(key)
                 }
             }
+        }
+    }
+    if (viewer?.shared == true) {
+        // shortcut: the pages still carry their forms and the gate refuses them, rework with the application theme (#37).
+        // A form that wraps a table keeps the table and loses its controls; the links to an edit page go too.
+        style { unsafe { +"form[method=post]:not(:has(table)), form[method=post] :is(fieldset, input), a[href*=\"/edit\"] { display: none }" } }
+        p {
+            role = "note"
+            +message("share.banner")
         }
     }
     if (viewer?.open == true) {

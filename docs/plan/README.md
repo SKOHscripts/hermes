@@ -161,8 +161,8 @@ then shadow run with zero difference, then done.
 - Release notes and exports. The drafts of release notes are the pages "Release notes", specified in
   [`release-notes.md`](../spec/release-notes.md) (#141), with their export as a PDF (#142). The exports of the
   links, a CSV file, a table to copy into an e-mail and a PDF report, are specified in
-  [`exports-and-sharing.md`](../spec/exports-and-sharing.md) (#151); the read-only share link comes with the
-  roles.
+  [`exports-and-sharing.md`](../spec/exports-and-sharing.md) (#151), with the read-only share link and the
+  network mode that lets another machine open it (#158).
 - Collaborative priorities. The stakeholders of the profile, their ratings of a request, the arbitration and the
   final priority that orders the links dashboard are specified in
   [`collaborative-priorities.md`](../spec/collaborative-priorities.md) (#145), with the workbook that carries the
@@ -171,7 +171,7 @@ then shadow run with zero difference, then done.
 - Settings, secrets, roles, sharing, history. The roles, their rights, the login and the gate that every page
   passes are specified in [`roles-permissions.md`](../spec/roles-permissions.md) (#153). The settings page, with the
   form of the profile, the secrets and the keyring diagnostic, is specified in
-  [`settings.md`](../spec/settings.md) (#155). The home page, the share link and the history remain.
+  [`settings.md`](../spec/settings.md) (#155). The home page and the history remain.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:
   in [`providers.md`](../spec/providers.md) (#66), R16.

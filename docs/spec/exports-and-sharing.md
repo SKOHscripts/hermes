@@ -1,14 +1,16 @@
 # Exports and sharing
 
-_Role: the exports of the links dashboard for people who do not open HERMES: a CSV file, a table to copy into an
-e-mail and a PDF report by batch. Files covered:
+_Role: what HERMES gives to people who do not use it: the exports of the links dashboard (a CSV file, a table to
+copy into an e-mail and a PDF report by batch), the read-only share link, and the network mode that lets another
+machine open it. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Exports.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinkExports.kt`. Tests: `ExportsTest.kt`,
-`LinkExportsTest.kt`, `ConformanceReplayTest.kt`._
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinkExports.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SharePages.kt`. Tests: `ExportsTest.kt`,
+`LinkExportsTest.kt`, `SharePagesTest.kt`, `LaunchTest.kt`, `ConformanceReplayTest.kt`._
 
-Status: the three exports implemented on 2026-12-19 (#151). The read-only share link is not specified yet: it
-needs the roles. The workbook, the fourth export of the links, is in `collaborative-priorities.md` R9 to R14.
-Tickets: #22, #151.
+Status: the three exports implemented on 2026-12-19 (#151); the share link and the network mode implemented on
+2026-12-19 (#158). The workbook, the fourth export of the links, is in `collaborative-priorities.md` R9 to R14.
+Tickets: #22, #151, #158.
 
 ## 1. Business need
 
@@ -87,7 +89,40 @@ reader expects, and the reader must know which selection the document shows.
   of a request that is closed while its work is not is highlighted, and the row of a sub-request is shaded
   (EXP-10).
 
+#### The share link
+
+- **R8.** The roles page has a section "Share link", for the administrator. It says whether a link exists, and
+  shows it. "Create a new link" draws a new link at random, and the link before it stops working, with the views
+  it opened; "Stop sharing" leaves no link. `POST /roles/share` does one or the other (EXP-05).
+- **R9.** The address of the link is "<base>/shared/<token>". The base is the "Address of HERMES for the others"
+  of the same section, kept without its final "/"; when it is blank, the base is the address the page was asked
+  at. An address that is no "http://" or "https://" address is refused, and the one before stays (EXP-06).
+- **R10.** `GET /shared/<token>`, with the token of the link, opens a shared view and goes to the links page,
+  with the filters of the address. It asks for no sign-in. A person who is signed in keeps their role. A wrong
+  token, or any token while no link exists, answers 404 (EXP-05).
+- **R11.** A shared view reads the links with their exports, the work items with their CSV file, the milestones,
+  the themes and the report, from what the application has in its database: no page of the view reads a tracker
+  (EXP-15, EXP-16, RPT-16, SUB-25). Its navigation has these five pages, each at its ordinary address, and says
+  "Read-only view, shared by a link." (EXP-20). Its pages show no form that writes. Any other address, and any
+  form sent, answers 403 "A shared view only reads: this address is not part of it." A shared view lasts
+  fourteen days, or until its link is replaced or stopped.
+- **R12.** While a link exists, the links page shows "Link to share this view (read only)" to who may read the
+  links and the delivery: the address of the link followed by the filters and the grouping of the page (EXP-07).
+
+#### The network mode
+
+- **R13.** `hermes --network` listens on every network interface of the machine instead of 127.0.0.1 only, and
+  prints, after the line of `skeleton.md` R10, "Network mode: other machines reach HERMES at
+  http://<name of the machine>:<port>." A request is answered when its `Host` names the machine: a loopback name,
+  an address of one of its interfaces, its name, or the host of the base of R9; any other answers 403, as
+  `skeleton.md` R21. Without the option nothing changes (DSK-07).
+- **R14.** In network mode, while no administrator exists, a request that comes from another machine answers 403
+  "Set an administrator password on the machine that runs HERMES first.": everybody can do everything only on
+  the machine itself.
+
 ### Business rules and data
+
+- **The token** of a link is 32 random bytes, written in hexadecimal.
 
 - **The view** is the query of the links page (`links.md` R18, R19): the same names and values, so that an export
   link is the address of the page with another path.
@@ -103,8 +138,17 @@ reader expects, and the reader must know which selection the document shows.
 - **A character outside Latin-1 in the PDF** prints as "#": the report uses the built-in fonts, as the release
   note does (`release-notes.md`).
 - **A line break in a comment** stays a line break inside the quoted cell of the CSV file.
+- **A share link followed from a machine that cannot reach HERMES** (no network mode, a firewall, another
+  network): the browser says it; HERMES sees nothing. The section of R8 says "HERMES answers on this machine
+  only: start it with --network for the link to open elsewhere." when the network mode is off.
+- **A shared view asks for a page it does not have** (a link in a page, an address typed): 403, R11.
+- **The link replaced while a shared view is open**: its next page goes to the sign-in page.
 
 ### Non-functional requirements
+
+- **Security of the network mode.** HERMES speaks HTTP: on the network, a page, a password typed and a share link
+  travel in clear. The network mode is for a network that its owner trusts. The token of a link is compared in
+  constant time, and leaves the address bar at once (R10).
 
 - An export sends nothing to a tracker and reads no tracker.
 - The table to copy is readable without HERMES running and without network: it loads nothing.
@@ -128,11 +172,22 @@ reader expects, and the reader must know which selection the document shows.
 - R6, R7: the cover, the sections by batch even for a view by version, the comments row, the highlighted and
   shaded rows, the empty report, and a PDF document served under its name (`LinkExportsTest.kt::exportsThePdf`).
 
+- R8, R9: the section without link and with one, a link created, replaced and stopped, the base kept without its
+  "/", refused when it is no address, and the address of the page when it is blank
+  (`SharePagesTest.kt::managesTheShareLink`).
+- R10, R11: a link opened without sign-in and with one, the wrong token, the five pages and the exports read,
+  the navigation, no form shown, the other addresses and a form refused, the link replaced
+  (`SharePagesTest.kt::opensASharedView`).
+- R12: the link of the links page with its filters, shown to who has the two rights only
+  (`SharePagesTest.kt::showsTheLinkToShare`).
+- R13: the line printed, the hosts answered and refused (`LaunchTest.kt::listensOnTheNetwork`).
+- R14: another machine refused while no administrator exists, then sent to the sign-in page
+  (`SharePagesTest.kt::refusesAnotherMachineWhileOpen`).
+
 ### Out of scope
 
-- **The read-only share link** (EXP-05, EXP-06, EXP-07, EXP-15, EXP-16, EXP-20): it needs the roles, and comes
-  with them. The capability an export needs (EXP-08) comes with the roles too: until then, whoever reaches the
-  application exports.
+- **The right an export asks for** (EXP-08) is `links.read` (`roles-permissions.md` R10).
+- **HTTPS, and a proxy in front of HERMES**: see the decisions.
 - **The diagnostic of network sharing** (EXP-17, EXP-18, EXP-19): deferred to after the cutover
   (`docs/inventory/exports-and-sharing.md` § Decisions).
 - **The button that copies the table** (EXP-03): see the decisions.
@@ -147,6 +202,11 @@ reader expects, and the reader must know which selection the document shows.
 - `app`, `LinkExports.kt`: the three routes, the section of the links page, `tableToCopy`, the page of R4 and R5,
   and `linksReport`, the page the PDF of R6 and R7 is rendered from by `pdf` of the `reports` module. Both pages
   are built with the HTML builder of the application and take their words from its messages.
+- `app`, `SharePages.kt`: `ShareLink`, the token and the base kept in the settings of the application
+  (`storage.md` R17) and the cookie of a shared view; `sharedOpens`, the addresses of R11; `sharePages`, the
+  route of R10 and the form of R8; `shareSection`, the section of the roles page; `machineNames`, the names of
+  R13. The gate of `RoleGate.kt` knows a shared view (`Viewer.shared`) and the rule of R14; `KnownHosts` of
+  `Main.kt` is the rule of R13.
 
 ### Data model and migrations
 
@@ -159,6 +219,9 @@ None.
 | `GET /links/export.csv` | The CSV file of the view, `priorities.csv` (R2, R3). |
 | `GET /links/export.html` | The table to copy of the view (R4, R5). |
 | `GET /links/export.pdf` | The PDF report of the view, `priorities.pdf` (R6, R7). |
+| `POST /roles/share` | Field `action`: `create`, `stop` or `save`; field `base` (R8, R9). |
+| `GET /shared/<token>` | Opens a shared view: the cookie `hermes_shared`, then 303 to `/links` with the same query (R10). |
+| `hermes --network` | The network mode (R13, R14). |
 
 ### Traceability
 
@@ -168,6 +231,9 @@ None.
 | R2, R3 | `Exports.kt`, `LinkExports.kt` | `ExportsTest.kt`, `LinkExportsTest.kt`, `ConformanceReplayTest.kt` |
 | R4, R5 | `LinkExports.kt`, `Exports.kt` | `LinkExportsTest.kt`, `ExportsTest.kt`, `ConformanceReplayTest.kt` |
 | R6, R7 | `LinkExports.kt` | `LinkExportsTest.kt` |
+| R8 to R12 | `SharePages.kt`, `RoleGate.kt`, `RolesPages.kt`, `LinksPage.kt`, `ToDoView.kt` | `SharePagesTest.kt` |
+| R13 | `Main.kt`, `SharePages.kt` | `LaunchTest.kt` |
+| R14 | `RoleGate.kt` | `SharePagesTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -187,6 +253,27 @@ None.
 - **The PDF report is always by batch**, as the reference's: a report by version is what the version dashboard
   prints.
 - **The cover names the project**, where the reference had a fixed subtitle of its instance.
+
+- **A share link asks for no sign-in**, where the reference sent its visitor to the sign-in page once an
+  administrator existed: a link that needs a password is a role, and the roles already give that. The link is
+  off until the administrator creates one, and reaches nobody without the network mode.
+- **The token is traded for a cookie**, and the view lives at the ordinary addresses: the reference served copies
+  of its pages under the link, one of which did not exist (EXP-20). One set of pages, and the token does not
+  stay in the address bar, the history or a screenshot.
+- **The cookie of a shared view is `SameSite=Lax`**, not `Strict` as the cookie of a role: a link followed from a
+  mail would lose a strict cookie on the way to the links page. A shared view only reads, which is what "Lax"
+  lets another site ask.
+- **A shared view exports** (EXP-16): an export is a reading of what the view shows.
+- **No "copy" button** (EXP-07): the application has no script; the link is copied as any link.
+- **The forms that write are hidden by one style rule** in a shared view, and refused by the gate: the pages
+  still carry them. A form that wraps a table (the work items) keeps its table and loses its boxes and its
+  fields, and the links to an edit page are hidden with them. To rework with the application theme (#37).
+- **The to-do list, the categorisation and the synchronisation page are not part of a shared view**: they are
+  workplaces, and the reference left them out too.
+- **No HTTPS.** The certificate of a machine on a local network is its owner's business; a proxy that adds HTTPS
+  in front of HERMES makes every request come from the machine itself, so R14 protects nothing behind one: set
+  the administrator password before.
+- **IPv4 only** in network mode: the first need is a colleague on the same network.
 
 ### Open questions
 

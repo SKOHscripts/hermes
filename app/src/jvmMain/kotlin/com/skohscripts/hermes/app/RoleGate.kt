@@ -12,6 +12,7 @@ import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.encodeURLParameter
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.response.respondText
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
@@ -87,9 +88,11 @@ internal class RoleStore(private val store: LocalStore, private val rounds: Int 
     private fun secret(): ByteArray = store.setting(APPLICATION, APPLICATION, "sessionSecret")?.let(HEX::parseHex)
         ?: ByteArray(32).also(random::nextBytes).also { store.saveSetting(APPLICATION, APPLICATION, "sessionSecret", HEX.formatHex(it)) }
 
+    /** The signature of [text] under the secret of the cookies. */
+    fun signed(text: String): String = HEX.formatHex(Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret(), "HmacSHA256")) }.doFinal(text.toByteArray()))
+
     // The hash is signed with the name: another password ends the sessions of the role.
-    private fun signature(name: String, role: Role): String =
-        HEX.formatHex(Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret(), "HmacSHA256")) }.doFinal("$name\n${role.passwordHash}".toByteArray()))
+    private fun signature(name: String, role: Role): String = signed("$name\n${role.passwordHash}")
 
     /** The cookie that signs [name] in (roles-permissions R7). */
     fun cookie(name: String, roles: Map<String, Role> = roles()): String = "${name.encodeURLParameter()}.${signature(name, roles.getValue(name))}"
@@ -102,8 +105,11 @@ internal class RoleStore(private val store: LocalStore, private val rounds: Int 
     }
 }
 
-/** Who a page is shown to (roles-permissions R4, R8, R11): the [role] signed in, what it may do, and whether the application is [open]. */
-internal class Viewer(val role: String?, val permissions: Set<Permission>, val open: Boolean)
+/**
+ * Who a page is shown to (roles-permissions R4, R8, R11): the [role] signed in, what it may do, whether the
+ * application is [open], and whether this is a view [shared] by a link (exports-and-sharing R11).
+ */
+internal class Viewer(val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false)
 
 private val VIEWER = AttributeKey<Viewer>("viewer")
 
@@ -118,7 +124,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
     fun under(vararg roots: String) = roots.any { path == it || path.startsWith("$it/") }
     val read = method == HttpMethod.Get || method == HttpMethod.Head
     return when {
-        path in SIGN_IN || (path == "/" && read) -> null
+        path in SIGN_IN || (path == "/" && read) || (path.startsWith("/shared/") && read) -> null
         under("/roles") -> Permission.ADMIN_SETTINGS
         under("/links") -> if (read) Permission.LINKS_READ else Permission.LINKS_WRITE
         under("/release-notes") -> if (read) Permission.RELEASE_NOTES_READ else Permission.RELEASE_NOTES_WRITE
@@ -133,6 +139,12 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
 
 internal class RoleGateSettings {
     lateinit var roles: RoleStore
+
+    /** The share link, whose views the gate lets read (exports-and-sharing R11). */
+    var share: ShareLink? = null
+
+    /** Whether a call comes from another machine, which the network mode asks (exports-and-sharing R14). */
+    var fromAnotherMachine: (ApplicationCall) -> Boolean = { false }
 }
 
 /**
@@ -141,7 +153,27 @@ internal class RoleGateSettings {
  */
 internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) {
     val store = pluginConfig.roles
+    val share = pluginConfig.share
+    val fromAnotherMachine = pluginConfig.fromAnotherMachine
+
+    suspend fun refuse(call: ApplicationCall, viewer: Viewer, why: String) = call.respondHtml(HttpStatusCode.Forbidden) {
+        lang = message("language")
+        head {
+            meta(charset = "utf-8")
+            meta(name = "viewport", content = "width=device-width, initial-scale=1")
+            title(message("roles.refused.title"))
+        }
+        body {
+            pagesNav("", viewer)
+            h1 { +message("roles.refused.heading") }
+            p { +why }
+            p { a(href = "/") { +message("roles.refused.back") } }
+        }
+    }
+
     onCall { call ->
+        // A call already answered (a host that is not known) is not answered twice.
+        if (call.response.isCommitted) return@onCall
         val path = call.request.path()
         val viewer = withContext(Dispatchers.IO) {
             val roles = store.roles()
@@ -150,28 +182,24 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
             } else {
                 // A cookie that cannot be decoded is no cookie.
                 val name = store.signedIn(runCatching { call.request.cookies[SESSION_COOKIE] }.getOrNull(), roles)
-                Viewer(name, permissionsOf(name, roles), open = false)
+                if (name == null && share?.accepts(runCatching { call.request.cookies[SHARED_COOKIE] }.getOrNull()) == true) {
+                    Viewer(null, SHARED_RIGHTS, open = false, shared = true)
+                } else {
+                    Viewer(name, permissionsOf(name, roles), open = false)
+                }
             }
         }
         call.attributes.put(VIEWER, viewer)
-        if (path in SIGN_IN) return@onCall
+        // Everybody can do everything on the machine itself only (exports-and-sharing R14).
+        if (viewer.open && fromAnotherMachine(call)) return@onCall call.respondText(message("share.setAdminFirst"), status = HttpStatusCode.Forbidden)
+        // The sign-in and a share link ask for nobody (roles-permissions R9, exports-and-sharing R10).
+        if (path in SIGN_IN || (path.startsWith("/shared/") && call.request.httpMethod in setOf(HttpMethod.Get, HttpMethod.Head))) return@onCall
+        if (viewer.shared) {
+            if (!sharedOpens(call.request.httpMethod, path)) refuse(call, viewer, message("share.refused"))
+            return@onCall
+        }
         if (!viewer.open && viewer.role == null) return@onCall call.seeOther("/login")
         val needed = permissionFor(call.request.httpMethod, path) ?: return@onCall
-        if (needed !in viewer.permissions) {
-            call.respondHtml(HttpStatusCode.Forbidden) {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("roles.refused.title"))
-                }
-                body {
-                    pagesNav("", viewer)
-                    h1 { +message("roles.refused.heading") }
-                    p { +message("roles.refused", viewer.role.orEmpty(), message("permission.${needed.key}")) }
-                    p { a(href = "/") { +message("roles.refused.back") } }
-                }
-            }
-        }
+        if (needed !in viewer.permissions) refuse(call, viewer, message("roles.refused", viewer.role.orEmpty(), message("permission.${needed.key}")))
     }
 }

@@ -70,9 +70,9 @@ class LaunchTest {
                 .map { (path, method) -> "$method ${path.ifEmpty { "/" }}" to permissionFor(HttpMethod.parse(method), path.ifEmpty { "/" }) }
             assertEquals(
                 mapOf(
-                    null to "GET /, GET /login, POST /login, POST /login/setup, POST /logout",
+                    null to "GET /, GET /login, GET /shared/{token}, POST /login, POST /login/setup, POST /logout",
                     Permission.OWN_SETTINGS to "GET /settings, POST /settings/secrets",
-                    Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /roles, POST /roles/delete, POST /settings/profile",
+                    Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /roles, POST /roles/delete, POST /roles/share, POST /settings/profile",
                     Permission.LINKS_READ to "GET /links, GET /links/export.csv, GET /links/export.html, GET /links/export.pdf, GET /links/export.xlsx, GET /links/import",
                     Permission.LINKS_WRITE to "POST /links, POST /links/import, POST /links/sync, POST /links/{request}, POST /links/{request}/delete, POST /links/{request}/sync",
                     Permission.RELEASE_NOTES_READ to "GET /release-notes, GET /release-notes/{id}, GET /release-notes/{id}/export.pdf",
@@ -136,6 +136,29 @@ class LaunchTest {
             assertEquals("303", status("POST /to-do/limit", "127.0.0.1:${running.port}"))
             assertEquals("404", status("GET /other", "localhost"))
             assertEquals(0, running.demo!!.writeAttempts)
+        } finally {
+            running.stop()
+        }
+    }
+
+    /** exports-and-sharing R13: `--network` says where the other machines reach HERMES, and answers a Host that names the machine, by a loopback name, an address of an interface or its name; any other is refused. */
+    @Test
+    fun listensOnTheNetwork() = runTest {
+        val running = assertIs<Launch.Running>(run("--demo", "--network"))
+        try {
+            assertEquals("Network mode: other machines reach HERMES at http://${machineName()}:${running.port}.", out.last())
+            fun status(host: String, address: String = "127.0.0.1") = Socket(address, running.port).use { socket ->
+                socket.getOutputStream().write("GET /login HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray())
+                socket.getInputStream().bufferedReader().readLine().split(' ')[1]
+            }
+            assertEquals("200", status("127.0.0.1:${running.port}"))
+            assertEquals("200", status("localhost"))
+            assertEquals("403", status("rebound.example.org:${running.port}"))
+            val names = machineNames()
+            assertTrue("127.0.0.1" in names && machineName()!!.lowercase() in names, "$names")
+            for (name in names.filter { ':' !in it }) assertEquals("200", status("$name:${running.port}"), name)
+            // Through an interface of the network, the caller is another machine, and nobody is administrator yet.
+            names.firstOrNull { Regex("\\d+(\\.\\d+){3}").matches(it) && !it.startsWith("127.") }?.let { assertEquals("403", status("$it:${running.port}", it)) }
         } finally {
             running.stop()
         }

@@ -78,7 +78,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 - **R10.** When the owner runs `hermes [--profile PATH] [--port N]`, HERMES loads the profile (default
   `$XDG_CONFIG_HOME/hermes/profile.json`, `~/.config/hermes/profile.json` when the variable is unset), resolves the
-  token (R8), listens on 127.0.0.1 only, on port N, or else on the first free port from 8000 to 8019, and prints
+  token (R8), listens on 127.0.0.1 only (unless the network mode of `exports-and-sharing.md` R13 is asked), on
+  port N, or else on the first free port from 8000 to 8019, and prints
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
   reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
   opens its local store (`storage.md` R14).
@@ -145,7 +146,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   a link can be recorded and synchronised (`links.md` R8, R9).
 - **R21.** When a request reaches the application with a `Host` header that names neither `127.0.0.1` nor
   `localhost`, whatever the route, HERMES answers 403 and does nothing: a page of another site whose name is made to
-  resolve to the loopback address (DNS rebinding) reads no page and sends no form.
+  resolve to the loopback address (DNS rebinding) reads no page and sends no form. The network mode adds the
+  names of the machine (`exports-and-sharing.md` R13).
 
 ### Business rules and data
 
@@ -317,7 +319,7 @@ withdrawn in the index.
   Service (R8, R9); `BacklogPage.kt` holds the redirect of `GET /` and the answer to unknown paths (R11), with the page of `backlog.md`. `--demo`
   reads the example profile from the image's resources, copied from `profiles/example.json` at build time. SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
-  `LoopbackOnly`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
+  `KnownHosts`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
 - **`wall-e`**: moved to `ci-robot.md` § Design.
 - **`reports`**: the PDF of a release note (`release-notes.md` § Design), the workbook of the priorities
   (`collaborative-priorities.md` § Design) and the test of A2, which parses the HTML
@@ -364,7 +366,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 | `BacklogPage.kt` | `BacklogPageTest.kt` |
-| R21 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`LoopbackOnly`) | `LaunchTest.kt` |
+| R21 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
 | R22 | `FakeGitLabServer.kt` (`FakeRedmineServer`), `DemoData.kt`, `Main.kt` | `DemoTest.kt` |
