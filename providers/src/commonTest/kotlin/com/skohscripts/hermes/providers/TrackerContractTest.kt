@@ -101,6 +101,7 @@ class TrackerContractTest {
         for ((name, tracker) in connectors()) {
             assertEquals(declared[name], tracker.capabilities, name)
             val missing = Capability.entries - tracker.capabilities
+            if (Capability.HIERARCHY in missing) assertEquals("the tracker does not support hierarchy", failure { tracker.family(1) }, name)
             if (Capability.LABELS in missing) {
                 assertEquals("the tracker does not support labels", failure { tracker.labels() }, name)
                 assertEquals("the tracker does not support labels", failure { tracker.createLabel("a", "#000000") }, name)

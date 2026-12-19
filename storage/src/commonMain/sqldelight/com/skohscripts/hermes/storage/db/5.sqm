@@ -1,0 +1,9 @@
+-- Version 6: the release note drafts of a project (docs/spec/storage.md R21).
+CREATE TABLE release_note (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    document TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);

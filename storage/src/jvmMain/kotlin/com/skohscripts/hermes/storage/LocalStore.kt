@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.backlog.NO_TRACKING
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
 import java.nio.file.Path
@@ -135,6 +136,36 @@ class LocalStore private constructor(
     fun saveSetting(tracker: String, project: String, key: String, value: String) {
         database.settingQueries.save(tracker, project, key, value)
     }
+
+    /** Keeps [note] as a new draft of a project and returns its number, from 1 and never given twice (storage R21). */
+    fun createReleaseNote(tracker: String, project: String, note: ReleaseNote): Long = database.transactionWithResult {
+        val now = clock.millis()
+        database.releaseNoteQueries.insert(tracker, project, Json.encodeToString(ReleaseNote.serializer(), note), now, now)
+        database.releaseNoteQueries.lastId().executeAsOne()
+    }
+
+    /** The drafts of a project, most recently saved first (storage R21). */
+    fun releaseNotes(tracker: String, project: String): List<ReleaseNote> =
+        database.releaseNoteQueries.ofProject(tracker, project, ::releaseNote).executeAsList()
+
+    /** The draft [id] of a project, or `null` (storage R21). */
+    fun releaseNote(tracker: String, project: String, id: Long): ReleaseNote? =
+        database.releaseNoteQueries.byId(tracker, project, id, ::releaseNote).executeAsOneOrNull()
+
+    /** Replaces the draft that has the number of [note] and dates the save; false when the project has none (storage R21). */
+    fun saveReleaseNote(tracker: String, project: String, note: ReleaseNote): Boolean = database.transactionWithResult {
+        database.releaseNoteQueries.save(Json.encodeToString(ReleaseNote.serializer(), note), clock.millis(), tracker, project, note.id)
+        database.releaseNoteQueries.changed().executeAsOne() > 0
+    }
+
+    /** Deletes the draft [id] of a project; false when the project has none (storage R21). */
+    fun deleteReleaseNote(tracker: String, project: String, id: Long): Boolean = database.transactionWithResult {
+        database.releaseNoteQueries.delete(tracker, project, id)
+        database.releaseNoteQueries.changed().executeAsOne() > 0
+    }
+
+    private fun releaseNote(id: Long, document: String, createdAt: Long, updatedAt: Long): ReleaseNote =
+        Json.decodeFromString(ReleaseNote.serializer(), document).copy(id = id, createdAt = createdAt, updatedAt = updatedAt)
 
     override fun close() = driver.close()
 
