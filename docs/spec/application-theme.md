@@ -109,8 +109,8 @@ no value of its own and nothing fetched from elsewhere.
   their words (§ Decisions).
 - **The colours of what leaves the application** (the copied lists, the table for an e-mail, the PDF of the
   links): literal values of their own, to be taken from the light values of the tokens, #172.
-- **A font embedded in the PDF files**: #171, a choice for the owner; until then a character outside Latin-1
-  prints as "#" (`release-notes.md`).
+- **The font of the PDF files**: Noto Sans, the print font of the suite, embedded by the `reports` module
+  (`release-notes.md` R12).
 - **Pages that render only what the role may do**, instead of hiding in a shared view: when a role without the
   right to write reads the pages every day.
 
