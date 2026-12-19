@@ -4,23 +4,24 @@ _Role: the forecast: what "done" means for a projection, the team throughput, th
 forecast in weeks, the order of versions, the remaining effort of a work item, the working days, and the readiness
 of each release, with its projected end, its slip, its risk and its overlaps, shown on the page "Milestones", and
 the dashboard of one version, with its burn-up and its go/no-go, and the team flow, with the delivery time, the
-bottlenecks and the stuck work items, both shown on the page of work items. The roadmap is the next part of the
-slice. Files covered:
+bottlenecks and the stuck work items, both shown on the page of work items, and the roadmap, with its overlaps,
+its gaps and its overloads, shown on the page "Milestones". Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Forecast.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Readiness.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/VersionDashboard.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/TeamFlow.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Roadmap.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleasePages.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/TeamFlowPanel.kt`, and the readiness shown by
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/MilestonesPage.kt` and
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogPage.kt`. Tests: `ForecastTest.kt`,
-`ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ReadinessTest.kt`, `VersionDashboardTest.kt`, `TeamFlowTest.kt`,
+`ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ReadinessTest.kt`, `VersionDashboardTest.kt`, `TeamFlowTest.kt`, `RoadmapTest.kt`,
 `MilestonesPageTest.kt`, `BacklogPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: the core of the forecast implemented on 2026-12-19 (#103), the working days taken from the shared module
 on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123), the dashboard of a version
-on 2026-12-19 (#126), the team flow on 2026-12-19 (#129); the roadmap is not specified yet. Tickets: #18, #38,
-#103, #123, #126, #129.
+on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12-19 (#131). Tickets: #18, #38,
+#103, #123, #126, #129, #131.
 
 ## 1. Business need
 
@@ -39,7 +40,7 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 - **The product owner**, who reads the readiness of the releases on the page "Milestones" (R16) and the
   dashboard of a version on the page of work items (R17), and will read the rest on the pages of the next parts.
-- **The later parts of the slice** (roadmap, weekly report), which call the same functions.
+- **The later part of the slice** (weekly report), which calls the same functions.
 
 ### Requirements
 
@@ -229,6 +230,40 @@ random computation owes its reader: the number of trials, the seed, the history 
   does not record the day an item entered its state yet (#127): until it does the bottlenecks have no row and
   every age counts from the creation.
 
+#### The roadmap
+
+- **R25.** When HERMES places the releases on the roadmap on a day, it keeps those that have a start date or a
+  due date and are not empty (R13). A release starts on its start date; without one, on that day, or on its due
+  date when it is past. It ends on its due date; without one, on its start. The releases are sorted by start,
+  then by end, and each names the next. The axis they share goes from the earliest to the latest of that day,
+  the starts, the ends and the projected ends, with a tick on each first day of a month in it, its two ends
+  included, and a day is placed on it as a share of its length, from 0 to 100, to two decimals; an axis of one
+  day places everything at 0. Without a release to place there is no roadmap (FCS-28).
+- **R26.** When two consecutive releases of the roadmap are compared, the next one starting before the end of
+  the first is an overlap, of the days between that start and that end, and the next one starting after it is a
+  gap, of the days between the two, with its two dates; starting on the end day is neither (FCS-30). A release
+  is late when its projected end (R11) is after its due date.
+- **R27.** When a release of the roadmap has a due date after its start, the capacity of its window is the
+  throughput × the working days from the start, excluded, to the due date, included (R9) ÷ 5, the past part of
+  the window included, given as a whole number. The release is overloaded when what remains of it (R10) exceeds
+  that capacity, by an excess of their difference, rounded, at least 0; without such a window it has no
+  capacity, is not overloaded and has no excess (FCS-31).
+- **R28.** When the page "Milestones" lists releases, a section "Roadmap" follows their table (FCS-09). Without
+  a roadmap it says "No release that has work items has a start date or a due date: give one a date to place it
+  on the roadmap." (FCS-32, whose throughput is the sentence of R16). Otherwise it holds a sentence with the two
+  ends of the axis, the reading of a bar and the current day; a table of the placed releases: the title, linked
+  to the inventory filtered on it, the start and the end, followed by "(assumed)" when the release does not
+  declare it, the bar, the progress and the load; "Overlaps" and "Gaps", each a list of sentences or "No
+  overlap.", "No gap."; and "Rebalancing". A bar is a box from the start to the end, filled as far as the
+  progress, with the month ticks, a line on the current day and, for a late release, a dashed line from the due
+  date to the projected end; its label says the release, its dates, its progress and that projected end
+  (FCS-29). The load reads "remaining <n>", then "window capacity <c>" when there is one, after "overloaded
+  +<excess>" for an excess above 0, else "spills to <projected end>" for a late release. "Rebalancing" gives the
+  rule of R27 and a table of the releases whose excess is above 0: title, remaining, window capacity, excess,
+  and "Carry about <excess> work items over to <next release>", linked to the inventory of that release, or
+  "Move the due date or add capacity: no later release is placed." for the last one; or "No release is
+  overloaded." (FCS-31).
+
 ### Business rules and data
 
 - **Item of the flow.** What these functions read of a work item: its number, whether it is open, its closing
@@ -246,7 +281,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   number (from 1) times the 64-bit golden-ratio constant. The same algorithm on every Kotlin target.
 - **Parity.** The fixtures `weeklyThroughputSamples`, `teamThroughput`, `monteCarloForecast`, `versionOrder`,
   `remainingEffort`, `releaseReadiness`, `versionOverlaps`, `burnReconstruction`, `burnupChart`, `goNoGo`,
-  `serviceLevelExpectation`, `stateBottlenecks` and `agingWork` of
+  `serviceLevelExpectation`, `stateBottlenecks`, `agingWork` and `releaseRoadmap` of
   `conformance/fixtures/forecast/` are replayed
   (`ConformanceReplayTest.kt`), with the five calendar fixtures of R9: the drawn cases of the forecast within the
   week of tolerance each case gives, every other case exactly, numbers compared as numbers to 9 decimals
@@ -361,6 +396,17 @@ random computation owes its reader: the number of trials, the seed, the history 
   upstream item (`BacklogPageTest.kt::showsTheTeamFlow`); a profile without `dependencies`
   (`BacklogPageTest.kt::showsTheTeamFlowWithoutWorkflow`).
 - R21 to R23: the fixtures `serviceLevelExpectation`, `stateBottlenecks` and `agingWork`, replayed.
+- R25: the releases left out, the three ways a start is set, the order, the next release, the axis, its months,
+  the place of a day, a projected end on the axis, an axis of one day, nothing placed
+  (`RoadmapTest.kt::placesTheReleases`).
+- R26: an overlap, a gap, two releases that touch, a late projection
+  (`RoadmapTest.kt::findsTheOverlapsAndTheGaps`).
+- R27: the capacity with a holiday, an overload and its excess, a window of one day, no throughput, nothing
+  remaining (`RoadmapTest.kt::measuresTheOverload`).
+- R28: the section with its sentence, its table, its bars, its overlaps and gaps; an overload with its
+  suggestions; an excess under half a work item; no dated release; no release
+  (`MilestonesPageTest.kt::showsTheRoadmap`).
+- R25 to R27: the fixture `releaseRoadmap`, replayed.
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
 
@@ -377,7 +423,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
   transitions, the page gives the readiness neither costs nor scope growth: #127.
 - **The day a work item entered its state**, for the bottlenecks and the ages of R22 to R24: recorded with the
   history, #127. **The length of the list of stuck items as a setting**: with the forecast settings below.
-- **The roadmap** (FCS-09, FCS-28, FCS-29, FCS-30, FCS-31, FCS-32): a part of its own.
+- **The colour of a bar by its risk** (a part of FCS-29): with the application theme, hermes#37; until then the
+  risk is the word of the table of R16. **The roadmap in the shared view** (a part of FCS-32, FCS-36): the slice
+  "Settings, secrets, roles, sharing, history".
 - **The forecast settings** (FCS-35): the slice "Settings, secrets, roles, sharing, history"; until then the
   defaults of "Business rules and data" are the arguments' defaults, and the holidays are the profile's (R15).
 - **The shared view** (FCS-36): the same slice, with the share link.
@@ -415,6 +463,11 @@ Each feature of the inventory that this part does not cover goes to the part or 
   (R23), pure functions.
 - **`app`** (`TeamFlowPanel.kt`): `teamFlow`, which computes the panel, the bottlenecks over the listed items and
   the rest over the cache, and renders it (R24); `BacklogPage.kt` calls it at each display.
+- **`core`** (commonMain, `forecast/Roadmap.kt`): `releaseRoadmap` (R25 to R27), a pure function, and
+  `Roadmap.place`, the place of a day on the axis.
+- **`app`** (`ReleasePages.kt`): `releases` computes the roadmap with the readiness, from the same throughput and
+  holidays, and `roadmap` renders the section, each bar an inline SVG without script (R28). `MilestonesPage.kt`
+  calls it under the table of the releases.
 - Nothing in `storage` or `providers`: no migration.
 
 ### Data model and migrations
@@ -440,6 +493,7 @@ None.
 | `burnupChart(series, today, dueDate, projectedEnd, p50, p85, width = 100.0, height = 36.0)` | the series in date order; the dates optional | a `BurnupChart`, or `null` (R19) |
 | `gateItems(items, dependencies, mustHaveLabel, workItemLink)` | cached work items, the settings that read a blocked-by section | a `GateItem(id, open, workflowState, mustHave, blockedBy, requestBlockers)` each (R20) |
 | `goNoGo(release, all, nearFinalStates, dueDate, slipDays)` | the items of the release, those of the project | a `GoNoGo`: six `GateResult(check, ok, count, items)` and `go` (R20) |
+| `releaseRoadmap(releases, today, throughput, holidays)` | a `ReleaseSpan` each, with `remaining` and `empty` | a `Roadmap` of `RoadmapRow(release, start, end, declaredStart, dueDate, projectedEnd, remaining, windowCapacity, overloaded, excess, late, nextRelease)`, or `null` (R25 to R27) |
 | `deliveryTime(items, target = 0.85, horizonDays = null)` | `FlowItem` with `createdAt` and `closedAt` | a `DeliveryTime(sampleSize, targetPercent, days, medianDays, horizonDays, hitRatePercent)` (R21) |
 | `stateBottlenecks(items, workflowStates, nearFinalStates, today)` | `FlowItem` with `workflowState` and `stateSince` | a `Bottleneck(state, count, medianDays, maxDays, oldest, nearFinal, bottleneck)` each (R22) |
 | `stuckItems(items, nearFinalStates, today, p50, p85, listed = 20)` | the same, with `createdAt` and `release`; the thresholds in days or `null` | a `StuckItems`: `rows` of `StuckItem(item, state, release, ageDays, level)`, `counts` by `AgeLevel`, `total` (R23) |
@@ -453,6 +507,8 @@ as `ChartPoint(x, y)`, the projection date, the `ForecastLine(percentile, date, 
 of the due date, the largest scope, the two ends of the window and the months with their place. `GateCheck` is
 one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINAL`, `DUE_DATE_SET`,
 `NO_PROJECTED_SLIP`. `AgeLevel` is one of `BEYOND_P85`, `BEYOND_MEDIAN`, `WITHIN_BOUNDS`. Constants:
+`Roadmap` holds its `rows`, `overlaps` (`RoadmapOverlap(release, nextRelease, days)`), `gaps`
+(`RoadmapGap(release, nextRelease, days, from, to)`), `axisStart`, `axisEnd`, `months` and `place(day)`.
 `DELIVERY_TARGET`, `STUCK_LISTED`, `BURN_POINTS`, `BURNUP_WINDOW_DAYS`, `GATE_LISTED`, `THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`,
 `FORECAST_TRIALS`, `FORECAST_SEED`, `HORIZON_WEEKS`, `MIN_ACTIVE_WEEKS`, `WORKING_DAYS_PER_WEEK`, `NEAR_DUE_DAYS`.
 
@@ -473,6 +529,8 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R18 to R20 | `VersionDashboard.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt` |
 | R21 to R23 | `TeamFlow.kt` | `TeamFlowTest.kt`, `ConformanceReplayTest.kt` |
 | R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
+| R25 to R27 | `Roadmap.kt`, `Readiness.kt` | `RoadmapTest.kt`, `ConformanceReplayTest.kt` |
+| R28 | `ReleasePages.kt`, `MilestonesPage.kt` | `MilestonesPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -541,6 +599,17 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   to the tracker, which that title carried, is on the dashboard.
 - **A release born on the day has one point** (2026-12-19, #126): the reference counts a span of one day at least
   and so adds a point for the next day; the series here ends on the day, as its rule says.
+- **The roadmap is a section of the page "Milestones"** (2026-12-19, #131): the reference gives it a page of its
+  own; here it follows the table of the releases, which already holds their dates, their progress and their
+  risk, and is computed with it, once. A page of its own is a move of `roadmap`, when the page grows too long.
+- **An overload under half a work item is not shown** (2026-12-19, #131): the reference flags a release as
+  overloaded as soon as what remains exceeds the capacity, and so shows "overloaded +0" and suggests carrying 0
+  work items over. `RoadmapRow.overloaded` keeps that rule, which the fixture pins; the page acts on the excess.
+- **Two overlaps, two questions** (2026-12-19, #131): the overlap of R14, in the risk column, compares the
+  projected end of a release with the start of the next; the overlap of R26 compares the plans, due date
+  against start. Both are kept, as in the reference.
+- **A release that is done stays on the roadmap** (2026-12-19, #131): only an empty one is left out, as in the
+  reference; its bar is full and tells what the team delivered in which window.
 - **The stuck items are rated against the delivery time** (2026-12-19, #129): the 85th percentile is the delivery
   time of R21 and the median its median, which is the correction the inventory decided for FCS-27.
 - **The team flow is a closed panel of the page of work items** (2026-12-19, #129): as in the reference, where it
@@ -581,5 +650,6 @@ None.
   the title of a release links to the filtered inventory (R17).
 - `backlog.md` R2: the inventory filtered on a release shows the dashboard of R17.
 - `backlog.md` R2: the page shows the panel "Team flow" of R24.
+- `backlog.md` R15: the page "Milestones" shows the roadmap of R28 under its table.
 - `skeleton.md`: the profile gains the `forecast` keys (R15).
 - `docs/spec/README.md` gains its index row and `docs/plan/README.md` a sentence on the slice.
