@@ -139,9 +139,10 @@ then shadow run with zero difference, then done.
   marks (#108). The dependency run takes what is known of the requests (#110): it adds a linked request that is
   not resolved to the blockers of its work items, keeps the request rows up to date and writes the context table
   of a request entered by hand. "Synchronise everything" runs the three in the application, the request sync, the
-  refresh and the run, and a preview shows what the run would write (#112). The dashboard of the links is the last
-  part of the slice; the steering block comes with the collaborative priorities, and the progress page of the
-  operation is deferred (#113).
+  refresh and the run, and a preview shows what the run would write (#112). The page of the links is their dashboard
+  (#116): the drift between a request and its work, the counts, the filters, the groups by batch or by version and
+  the sync of one row. The slice is done; the steering block comes with the collaborative priorities, the progress
+  page of the operation is deferred (#113), and the sync report is a decision to take (#117).
 - Categorisation and author reminders.
 - Forecasting, roadmap, weekly report. The core of the forecast is in [`forecast.md`](../spec/forecast.md) (#103):
   the team throughput, the weekly samples, the Monte Carlo forecast in weeks, the order of versions and the remaining

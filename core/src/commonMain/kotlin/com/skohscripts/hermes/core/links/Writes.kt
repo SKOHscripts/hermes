@@ -54,15 +54,16 @@ private fun versions(links: List<RequestLink>) = links.mapNotNull { link -> link
 
 /**
  * The writes of a sync on the work items of [links] (links R11 to R14): the labels of each work item, read live
- * and changed once, then the related marks between the work items of each link. A failure is told to [failed] and
- * does not stop the others.
+ * and changed once, then the related marks between the work items of each link; with [only], these work items
+ * alone, still planned with every link that targets them (links R20). A failure is told to [failed] and does not
+ * stop the others.
  */
-suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, rules: LinkWrites, failed: (String) -> Unit): WriteResult {
+suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, rules: LinkWrites, failed: (String) -> Unit, only: Set<Long>? = null): WriteResult {
     val written = mutableListOf<WorkItem>()
     val errors = mutableMapOf<Long, String>()
     if (rules.solvableState != null || rules.versionLabelPrefix != null) {
         val targeting = links.flatMap { link -> link.workItems.map { it to link } }.groupBy({ it.first }, { it.second })
-        for (number in targeting.keys.sorted()) {
+        for (number in targeting.keys.filter { only == null || it in only }.sorted()) {
             val requests = targeting.getValue(number)
             try {
                 val change = plannedLabels(tracker.workItem(number), requests, rules)
@@ -80,7 +81,8 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
             }
         }
     }
-    return WriteResult(written, errors, if (rules.relatedLinks && Capability.LINKS in tracker.capabilities) relate(links, tracker, failed) else 0)
+    val pairs = if (only == null) links else links.map { link -> link.copy(workItems = link.workItems.filter { it in only }) }
+    return WriteResult(written, errors, if (rules.relatedLinks && Capability.LINKS in tracker.capabilities) relate(pairs, tracker, failed) else 0)
 }
 
 /** Marks the work items of each link as related, pair by pair (links R13); the number of marks added. */

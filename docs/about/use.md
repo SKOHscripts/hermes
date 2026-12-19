@@ -41,7 +41,13 @@ page shows its subject, its status, its batch, its version and the fields your p
 sub-requests of a request to the same work items. It then writes on the work items what your profile asks for:
 the solvable state when every request of a work item is resolved, the labels of the versions its requests target,
 and a "related" mark between the work items of one request. It needs the key of the request tracker, given once
-with `hermes token set --request-tracker`. The rules are in the [links specification](../spec/links.md).
+with `hermes token set --request-tracker`.
+
+The same page is the dashboard of the links. Above the list, it counts the requests resolved, the links whose work
+remains, those "to close", whose request is resolved while the work is still open, and those "reopened", whose
+work is closed while the request is not resolved; each count opens the list filtered to it. "Filter" narrows the
+list by batch, status and version, and groups it by batch or by version; "Synchronise" on a row reads that request
+alone. The rules are in the [links specification](../spec/links.md).
 
 "Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run
 on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it

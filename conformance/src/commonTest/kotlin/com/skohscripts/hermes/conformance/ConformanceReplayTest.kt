@@ -12,6 +12,13 @@ import com.skohscripts.hermes.core.backlog.backlogHygiene
 import com.skohscripts.hermes.core.backlog.completeness
 import com.skohscripts.hermes.core.backlog.themeChanges
 import com.skohscripts.hermes.core.dependencies.DeclaredBlockers
+import com.skohscripts.hermes.core.links.LinkFilters
+import com.skohscripts.hermes.core.links.LinkRow
+import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.links.VersionCount
+import com.skohscripts.hermes.core.links.dashboardRows
+import com.skohscripts.hermes.core.links.groupRows
+import com.skohscripts.hermes.core.links.linkStats
 import com.skohscripts.hermes.core.links.statusIsSolvable
 import com.skohscripts.hermes.core.links.workItemIds
 import com.skohscripts.hermes.core.profile.ThemeSettings
@@ -263,6 +270,53 @@ class ConformanceReplayTest {
         },
         ("links" to "workItemIds") to cases { input -> JsonArray(workItemIds(input.text("text")!!).map(::JsonPrimitive)) },
         ("links" to "solvableStatus") to cases { input -> JsonPrimitive(statusIsSolvable(input.text("status")!!, input.strings("triggerStatuses")!!)) },
+        ("links" to "linkDrift") to cases { input ->
+            val row = linkRow(input["link"]!!.jsonObject)
+            buildJsonObject {
+                put("actionable", row.toClose)
+                put("drift", row.drift?.let { if (it.name == "TO_CLOSE") "actionable" else "reopened" })
+                put("hasWorkItem", row.link.workItems.isNotEmpty())
+            }
+        },
+        ("links" to "linkFilters") to cases { input ->
+            val filters = input["filters"]!!.jsonObject
+            fun flag(name: String) = filters[name]?.jsonPrimitive?.boolean ?: false
+            val wanted = LinkFilters(
+                filters.strings("batches").orEmpty(), filters.strings("statuses").orEmpty(), filters.strings("versions").orEmpty(), filters.strings("myPriorities").orEmpty(),
+                flag("remainingOnly"), flag("resolvedOnly"), flag("driftOnly"), flag("withoutWorkItem"),
+            )
+            numbers(dashboardRows(input["links"]!!.jsonArray.map { linkRow(it.jsonObject) }, wanted).map { it.link.request })
+        },
+        ("links" to "linkGroups") to cases { input ->
+            val by = input.text("groupBy")!!
+            JsonArray(
+                groupRows(dashboardRows(input["links"]!!.jsonArray.map { linkRow(it.jsonObject) }), by == "version").map { (name, rows) ->
+                    buildJsonObject {
+                        put(by, name)
+                        put("links", numbers(rows.map { it.link.request }))
+                    }
+                },
+            )
+        },
+        ("links" to "linkStats") to cases { input ->
+            val stats = linkStats(input["links"]!!.jsonArray.map { linkRow(it.jsonObject) })
+            fun count(version: VersionCount, named: Boolean) = buildJsonObject {
+                put("remaining", version.remaining)
+                put("total", version.total)
+                if (named) put("version", version.version)
+            }
+            buildJsonObject {
+                put("actionable", stats.toClose)
+                put("byVersion", JsonArray(stats.byVersion.map { count(it, named = true) }))
+                put("drifted", stats.drifted)
+                put("remaining", stats.remaining)
+                put("resolved", stats.resolved)
+                put("resolvedPercent", stats.resolvedPercent)
+                put("total", stats.total)
+                put("withoutVersion", stats.withoutVersion?.let { count(it, named = false) } ?: JsonNull)
+                put("withoutWorkItem", stats.withoutWorkItem)
+            }
+        },
         ("backlog" to "themeChanges") to cases { input ->
             val changes = themeChanges(input.strings("labels")!!, input.strings("checked")!!, input.text("free")!!, ThemeSettings(input.text("themePrefix")!!, ":"))
             buildJsonObject {
@@ -474,6 +528,23 @@ class ConformanceReplayTest {
             updatedAt = text("updatedAt") ?: "2026-03-10T09:00:00Z",
             closedAt = text("closedAt"),
             weight = (item["weight"] as? JsonPrimitive)?.contentOrNull?.toInt(),
+        )
+    }
+
+    /** A link of the dashboard fixtures: its final priority is the mean of its ratings, and the owner is "amy" (links.md). */
+    private fun linkRow(link: JsonObject): LinkRow {
+        val ratings = (link["ratings"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.int }.orEmpty()
+        // The reference counts work items without a delivery project as none; here the project is the profile's.
+        val items = if ((link["project"] as? JsonPrimitive)?.contentOrNull == "") emptyList() else workItemIds(link.text("workItems").orEmpty())
+        return LinkRow(
+            RequestLink(
+                link["request"]!!.jsonPrimitive.long, items,
+                parent = (link["parent"] as? JsonPrimitive)?.contentOrNull?.toLong(),
+                status = link.text("status").orEmpty(), batch = link.text("batch").orEmpty(), version = link.text("version"), closedAt = link.text("closedOn"),
+            ),
+            closed = link.text("workItemState") == "closed",
+            priority = ratings.values.takeIf { it.isNotEmpty() }?.average(),
+            myPriority = ratings["amy"],
         )
     }
 
