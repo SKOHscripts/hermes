@@ -223,8 +223,9 @@ configured address.
   the request tracker's side).
 - **R24.** When a profile has a `requestTracker` object, HERMES validates it with the rest of the profile
   (`skeleton.md` R6): its `provider`, "redmine", and its `apiUrl`, the address of the tracker, whose trailing "/" is
-  removed; any other key is refused, a key or a token first of all. A profile without the object is valid: it has no
-  request tracker.
+  removed; and its optional `followedFields`, the names of the custom fields that the sync of the links keeps
+  (`links.md` R8). Any other key is refused, a key or a token first of all. A profile without the object is valid:
+  it has no request tracker.
 
 ### Business rules and data
 
