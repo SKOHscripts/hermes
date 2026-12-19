@@ -246,6 +246,7 @@ private suspend fun serve(
         val linkSync = LinkSync(profile, store, requests, err, tracker)
         linksPage(profile, store, notice, linkSync)
         workbookPages(profile, store, notice, linkSync)
+        linkExports(profile, store, linkSync.links)
         syncPage(profile, store, notice, linkSync, tracker, err)
         toDoPage(profile, store, notice)
         reportPage(profile, store)

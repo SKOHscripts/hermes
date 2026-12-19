@@ -64,6 +64,16 @@ import java.util.concurrent.atomic.AtomicReference
 private const val IMPORTED_AT = "linksImportedAt"
 private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
+/** The words of the workbook and of the CSV file of the links (collaborative-priorities R9, exports-and-sharing R2). */
+internal fun workbookTexts() = WorkbookTexts(
+    label = { message("workbook.label.$it") },
+    priority = { message("workbook.label.priority", it) },
+    comment = { message("workbook.label.comment", it) },
+    subRequest = { request, parent -> message("workbook.subRequest", "$request", "$parent") },
+    open = message("workbook.open"),
+    closed = message("workbook.closed"),
+)
+
 /**
  * The workbook of the priorities (collaborative-priorities R9, R13, R15): the export of the links, the import of a
  * file, followed by a sync of [sync], and the report of the last import, which waits in memory for its one display.
@@ -74,14 +84,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
     val requests = profile.requestTracker ?: return
     val stakeholders = profile.stakeholders
     val report = AtomicReference<Pair<ImportReport, String?>?>()
-    val texts = WorkbookTexts(
-        label = { message("workbook.label.$it") },
-        priority = { message("workbook.label.priority", it) },
-        comment = { message("workbook.label.comment", it) },
-        subRequest = { request, parent -> message("workbook.subRequest", "$request", "$parent") },
-        open = message("workbook.open"),
-        closed = message("workbook.closed"),
-    )
+    val texts = workbookTexts()
 
     routing {
         get("/links/export.xlsx") {
