@@ -57,14 +57,7 @@ class LocalStore private constructor(
         return database.transactionWithResult {
             val before = q.workItemNumbers(tracker, project).executeAsList()
             q.deleteWorkItems(tracker, project)
-            for (item in items) {
-                q.insertWorkItem(
-                    tracker, project, item.number, item.title, item.state.name, item.webUrl, item.description,
-                    Json.encodeToString(TEXTS, item.labels), item.milestone, item.milestoneDueDate,
-                    Json.encodeToString(TEXTS, item.assignees), item.author, item.createdAt, item.updatedAt, item.closedAt,
-                    item.dueDate, item.weight?.toLong(), item.commentCount.toLong(), item.projectId,
-                )
-            }
+            for (item in items) insert(tracker, project, item)
             q.deleteMilestones(tracker, project)
             for (m in milestones) {
                 q.insertMilestone(tracker, project, m.id, m.title, if (m.open) 1 else 0, m.startDate, m.dueDate, m.description, m.webUrl)
@@ -72,6 +65,23 @@ class LocalStore private constructor(
             q.setRefreshedAt(tracker, project, clock.instant().toEpochMilli())
             (before.toSet() - items.map { it.number }.toSet()).size
         }
+    }
+
+    /** Replaces the cached work item of [item]'s number, or adds it; the rest of the cache stays (storage R18). */
+    fun saveWorkItem(tracker: String, project: String, item: WorkItem) {
+        database.transaction {
+            database.cacheQueries.deleteWorkItem(tracker, project, item.number)
+            insert(tracker, project, item)
+        }
+    }
+
+    private fun insert(tracker: String, project: String, item: WorkItem) {
+        database.cacheQueries.insertWorkItem(
+            tracker, project, item.number, item.title, item.state.name, item.webUrl, item.description,
+            Json.encodeToString(TEXTS, item.labels), item.milestone, item.milestoneDueDate,
+            Json.encodeToString(TEXTS, item.assignees), item.author, item.createdAt, item.updatedAt, item.closedAt,
+            item.dueDate, item.weight?.toLong(), item.commentCount.toLong(), item.projectId,
+        )
     }
 
     /** The cached work items of a project, by number, with every field a refresh handed (storage R9, R13). */
