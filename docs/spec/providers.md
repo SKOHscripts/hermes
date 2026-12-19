@@ -396,7 +396,7 @@ Phase 5, named here.
   the demo shows.
 - **The cache and what maintains it**: the backlog refresh into a local cache, GET only, PRV-03; transition tracking,
   PRV-04, with its first-sight bounds PRV-23, its phase durations PRV-24 and its blocked state PRV-25 (fixture
-  `providers/transitionDates.json`); pruning vanished items and milestones, PRV-19; enriching the cache from the
+  `providers/transitionDates.json`), which is `storage.md` R19 and R20; pruning vanished items and milestones, PRV-19; enriching the cache from the
   work-item API, PRV-21; updating an item's cache row after an edit, PRV-22: the slice "Backlog steering", on the store
   of the storage slice. PRV-21 is deferred rather than taken here because it writes only to the cache, and it needs the
   query endpoint client, which this slice does not have (R14).

@@ -1,0 +1,12 @@
+-- Version 5: the entry days of a work item and the durations of the states it left (docs/spec/storage.md R19, R20).
+ALTER TABLE work_item ADD COLUMN release_since TEXT;
+ALTER TABLE work_item ADD COLUMN state_since TEXT;
+ALTER TABLE work_item ADD COLUMN blocked_since TEXT;
+
+CREATE TABLE state_duration (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    state TEXT NOT NULL,
+    days INTEGER NOT NULL,
+    recorded_on TEXT NOT NULL
+);

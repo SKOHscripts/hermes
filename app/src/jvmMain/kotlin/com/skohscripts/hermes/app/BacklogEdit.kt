@@ -193,7 +193,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                 // A failure on one item does not stop the others (BKL-29).
                 try {
                     val changed = tracker.update(item.number, change)
-                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed) }
+                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
                 } catch (e: TrackerException) {
                     err("edit: #${item.number}: ${e.message}")
                     failures += "#${item.number} (${e.message})"
@@ -215,7 +215,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                 val (change, linkWrites) = withBlockers(item, planned.second, form)
                 if (!change.isEmpty()) {
                     val changed = tracker.update(item.number, change)
-                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed) }
+                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
                 }
                 notice.set(message(if (change.isEmpty() && linkWrites == 0) "edit.nothing" else "edit.done", "${item.number}"))
             } catch (e: TrackerException) {

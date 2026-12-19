@@ -3,12 +3,19 @@ package com.skohscripts.hermes.storage
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.backlog.DURATION_KEPT_DAYS
+import com.skohscripts.hermes.core.backlog.EntryTracking
+import com.skohscripts.hermes.core.backlog.NO_TRACKING
+import com.skohscripts.hermes.core.backlog.StateDuration
+import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
+import java.time.LocalDate
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -52,46 +59,61 @@ class LocalStore private constructor(
      * and returns the number of cached items that are no longer listed (storage R9 to R12). A number or identifier
      * listed twice fails the table's key, which rolls the whole replacement back.
      */
-    fun replaceProjectCache(tracker: String, project: String, items: List<WorkItem>, milestones: List<Milestone>): Int {
+    fun replaceProjectCache(tracker: String, project: String, items: List<WorkItem>, milestones: List<Milestone>, track: EntryTracking = NO_TRACKING): Int {
         val q = database.cacheQueries
         return database.transactionWithResult {
-            val before = q.workItemNumbers(tracker, project).executeAsList()
+            val before = workItems(tracker, project).associateBy { it.number }
             q.deleteWorkItems(tracker, project)
-            for (item in items) insert(tracker, project, item)
+            record(tracker, project, items.map { track(before[it.number], it, today().toString()) })
             q.deleteMilestones(tracker, project)
             for (m in milestones) {
                 q.insertMilestone(tracker, project, m.id, m.title, if (m.open) 1 else 0, m.startDate, m.dueDate, m.description, m.webUrl)
             }
             q.setRefreshedAt(tracker, project, clock.instant().toEpochMilli())
-            (before.toSet() - items.map { it.number }.toSet()).size
+            (before.keys - items.map { it.number }.toSet()).size
         }
     }
 
     /** Replaces the cached work item of [item]'s number, or adds it; the rest of the cache stays (storage R18). */
-    fun saveWorkItem(tracker: String, project: String, item: WorkItem) {
+    fun saveWorkItem(tracker: String, project: String, item: WorkItem, track: EntryTracking = NO_TRACKING) {
         database.transaction {
+            val before = workItems(tracker, project).firstOrNull { it.number == item.number }
             database.cacheQueries.deleteWorkItem(tracker, project, item.number)
-            insert(tracker, project, item)
+            record(tracker, project, listOf(track(before, item, today().toString())))
         }
     }
 
-    private fun insert(tracker: String, project: String, item: WorkItem) {
-        database.cacheQueries.insertWorkItem(
-            tracker, project, item.number, item.title, item.state.name, item.webUrl, item.description,
-            Json.encodeToString(TEXTS, item.labels), item.milestone, item.milestoneDueDate,
-            Json.encodeToString(TEXTS, item.assignees), item.author, item.createdAt, item.updatedAt, item.closedAt,
-            item.dueDate, item.weight?.toLong(), item.commentCount.toLong(), item.projectId,
-        )
+    /** The durations of the workflow states that the items of a project left, oldest record first (storage R20). */
+    fun stateDurations(tracker: String, project: String): List<StateDuration> =
+        database.cacheQueries.stateDurations(tracker, project) { state, days -> StateDuration(state, days.toInt()) }.executeAsList()
+
+    /** The day of the machine, on which an entry is recorded (storage R19). */
+    private fun today(): LocalDate = LocalDate.now(clock.withZone(ZoneId.systemDefault()))
+
+    /** Inserts the [tracked] items with their entry days, records the durations of the states they left and deletes the old ones (storage R19, R20). */
+    private fun record(tracker: String, project: String, tracked: List<TrackedItem>) {
+        val q = database.cacheQueries
+        for ((item, left) in tracked) {
+            q.insertWorkItem(
+                tracker, project, item.number, item.title, item.state.name, item.webUrl, item.description,
+                Json.encodeToString(TEXTS, item.labels), item.milestone, item.milestoneDueDate,
+                Json.encodeToString(TEXTS, item.assignees), item.author, item.createdAt, item.updatedAt, item.closedAt,
+                item.dueDate, item.weight?.toLong(), item.commentCount.toLong(), item.projectId, item.releaseSince, item.stateSince, item.blockedSince,
+            )
+            if (left != null) q.insertStateDuration(tracker, project, left.state, left.days.toLong(), today().toString())
+        }
+        if (tracked.any { it.left != null }) q.deleteStateDurationsBefore(tracker, project, today().minusDays(DURATION_KEPT_DAYS.toLong()).toString())
     }
 
     /** The cached work items of a project, by number, with every field a refresh handed (storage R9, R13). */
     fun workItems(tracker: String, project: String): List<WorkItem> =
         database.cacheQueries.workItems(tracker, project) { number, title, state, webUrl, description, labels, milestone,
-                                                             milestoneDueDate, assignees, author, createdAt, updatedAt, closedAt, dueDate, weight, commentCount, projectId ->
+                                                             milestoneDueDate, assignees, author, createdAt, updatedAt, closedAt, dueDate, weight, commentCount, projectId,
+                                                             releaseSince, stateSince, blockedSince ->
             WorkItem(
                 number, title, WorkItemState.valueOf(state), webUrl, description, Json.decodeFromString(TEXTS, labels), milestone,
                 milestoneDueDate, Json.decodeFromString(TEXTS, assignees), author, createdAt, updatedAt, closedAt, dueDate,
-                weight?.toInt(), commentCount.toInt(), projectId,
+                weight?.toInt(), commentCount.toInt(), projectId, releaseSince, stateSince, blockedSince,
             )
         }.executeAsList()
 

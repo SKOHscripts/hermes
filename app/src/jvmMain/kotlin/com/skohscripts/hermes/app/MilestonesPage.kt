@@ -80,7 +80,7 @@ internal fun Application.milestonesPage(
         } else {
             try {
                 val saved = write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty()))
-                refreshCache(tracker, store, delivery)
+                refreshCache(tracker, store, delivery, profile.tracking())
                 notice.set(message(done, saved.title))
             } catch (e: TrackerException) {
                 val failed = message("milestones.failed", e.message.orEmpty())

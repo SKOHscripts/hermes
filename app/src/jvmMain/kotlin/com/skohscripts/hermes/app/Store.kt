@@ -3,7 +3,11 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.EntryTracking
+import com.skohscripts.hermes.core.backlog.entryTracking
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,11 +51,17 @@ internal fun openDemoStore(): Pair<LocalStore, Path> {
     return LocalStore.open(file) to file
 }
 
-/** Reads the project of [settings] from [tracker], by reads only, and replaces its cache in [store] (storage R16). */
-suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings): RefreshCounts {
+/** How the cache follows the entry days of the work items of this profile (storage R19). */
+internal fun Profile.tracking(): EntryTracking = entryTracking(dependencies, GitLabTracker.WORK_ITEM_LINK)
+
+/**
+ * Reads the project of [settings] from [tracker], by reads only, and replaces its cache in [store], where [track]
+ * gives the items their entry days (storage R16, R19).
+ */
+suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking): RefreshCounts {
     val items = tracker.workItems()
     val milestones = if (Capability.MILESTONES in tracker.capabilities) tracker.milestones() else emptyList()
-    val pruned = withContext(Dispatchers.IO) { store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones) }
+    val pruned = withContext(Dispatchers.IO) { store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track) }
     val open = items.count { it.state == WorkItemState.OPEN }
     return RefreshCounts(items.size, open, items.size - open, pruned)
 }

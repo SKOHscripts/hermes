@@ -52,7 +52,7 @@ internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             refreshing.withLock {
                 try {
-                    val counts = refreshCache(tracker, store, profile.deliveryTracker)
+                    val counts = refreshCache(tracker, store, profile.deliveryTracker, profile.tracking())
                     notice.set(message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned))
                 } catch (e: TrackerException) {
                     val failed = message("refresh.failed", e.message.orEmpty())

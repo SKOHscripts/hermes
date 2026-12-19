@@ -26,6 +26,9 @@ import com.skohscripts.hermes.core.forecast.GateCheck
 import com.skohscripts.hermes.core.forecast.GateItem
 import com.skohscripts.hermes.core.forecast.Overlap
 import com.skohscripts.hermes.core.forecast.burnupChart
+import com.skohscripts.hermes.core.backlog.EntryDays
+import com.skohscripts.hermes.core.backlog.Held
+import com.skohscripts.hermes.core.backlog.entryDays
 import com.skohscripts.hermes.core.forecast.deliveryTime
 import com.skohscripts.hermes.core.forecast.releaseRoadmap
 import com.skohscripts.hermes.core.forecast.stateBottlenecks
@@ -148,6 +151,39 @@ class ConformanceReplayTest {
         ("guards" to "requestCellText") to cases { JsonPrimitive(textileCellText(it.text("text"))) },
         ("guards" to "finishedRequestStatus") to cases { JsonPrimitive(isFinishedStatus(it.text("status"), it.strings("finishedStatuses")!!)) },
         ("providers" to "errorDescription") to cases { errorDescription(it["error"]!!.jsonObject) },
+        ("providers" to "transitionDates") to { fixture ->
+            dated(fixture) { input, today ->
+                fun JsonObject.optional(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
+                val item = input["item"]!!.jsonObject
+                // Without a blocked state in the settings, an item is blocked when it declares a blocker.
+                val declares = listOf("blockedBy", "requestBlockers").any { !item.longs(it).isNullOrEmpty() }
+                val blocked = if (input.optional("blockedState") == null) declares else item["blocked"]!!.jsonPrimitive.boolean
+                val previous = (input["previous"] as? JsonObject)?.let { Held(it.optional("release"), it.optional("workflowState"), it["blocked"]!!.jsonPrimitive.boolean) }
+                val since = (item["since"] as? JsonObject)?.let { EntryDays(it.optional("release"), it.optional("state"), it.optional("blocked")) } ?: EntryDays()
+                val (days, left) = entryDays(Held(item.optional("release"), item.optional("workflowState"), blocked), previous, since, item.optional("createdAt"), item.optional("updatedAt"), today)
+                buildJsonObject {
+                    put(
+                        "since",
+                        buildJsonObject {
+                            put("blocked", days.blocked)
+                            put("release", days.release)
+                            put("state", days.state)
+                        },
+                    )
+                    put(
+                        "stateSamples",
+                        JsonArray(
+                            listOfNotNull(left).map {
+                                buildJsonObject {
+                                    put("days", it.days)
+                                    put("state", it.state)
+                                }
+                            },
+                        ),
+                    )
+                }
+            }
+        },
         ("guards" to "writeLock") to cases {
             val allowed = writeAllowed(
                 it.text("method")!!, it.text("path")!!, it.strings("required")!!.toSet(), it.strings("roleCapabilities")?.toSet(),

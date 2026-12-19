@@ -470,6 +470,7 @@ private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
             }
         }
     }
+    line.line.daysInState?.let { days -> parts += { +message("line.daysInState", days) } }
     parts.forEachIndexed { index, part ->
         if (index > 0) +" · "
         part()

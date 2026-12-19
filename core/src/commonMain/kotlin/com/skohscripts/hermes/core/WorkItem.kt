@@ -29,6 +29,13 @@ data class WorkItem(
     val commentCount: Int = 0,
     /** The tracker's ID of the item's project, which its links name (dependencies R17); absent when the tracker gives none. */
     val projectId: Long? = null,
+    /**
+     * The days, `YYYY-MM-DD`, the item entered its release, its workflow state and its blocked state: recorded by the
+     * cache (storage R19), never read from the tracker nor written to it.
+     */
+    val releaseSince: String? = null,
+    val stateSince: String? = null,
+    val blockedSince: String? = null,
 )
 
 enum class WorkItemState { OPEN, CLOSED }

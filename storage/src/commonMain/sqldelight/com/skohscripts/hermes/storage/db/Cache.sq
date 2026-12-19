@@ -3,7 +3,7 @@ SELECT number FROM work_item WHERE tracker = ? AND project = ?;
 
 workItems:
 SELECT number, title, state, web_url, description, labels, milestone, milestone_due_date, assignees, author,
-    created_at, updated_at, closed_at, due_date, weight, comment_count, project_id
+    created_at, updated_at, closed_at, due_date, weight, comment_count, project_id, release_since, state_since, blocked_since
 FROM work_item
 WHERE tracker = ? AND project = ?
 ORDER BY number;
@@ -16,8 +16,18 @@ DELETE FROM work_item WHERE tracker = ? AND project = ? AND number = ?;
 
 insertWorkItem:
 INSERT INTO work_item (tracker, project, number, title, state, web_url, description, labels, milestone,
-    milestone_due_date, assignees, author, created_at, updated_at, closed_at, due_date, weight, comment_count, project_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    milestone_due_date, assignees, author, created_at, updated_at, closed_at, due_date, weight, comment_count, project_id,
+    release_since, state_since, blocked_since)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertStateDuration:
+INSERT INTO state_duration (tracker, project, state, days, recorded_on) VALUES (?, ?, ?, ?, ?);
+
+deleteStateDurationsBefore:
+DELETE FROM state_duration WHERE tracker = ? AND project = ? AND recorded_on < ?;
+
+stateDurations:
+SELECT state, days FROM state_duration WHERE tracker = ? AND project = ? ORDER BY recorded_on, rowid;
 
 milestones:
 SELECT id, title, open, start_date, due_date, description, web_url FROM milestone

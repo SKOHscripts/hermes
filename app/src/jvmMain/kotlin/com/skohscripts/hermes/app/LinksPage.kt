@@ -127,7 +127,7 @@ internal class LinkSync(
             val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now, failed, only)
             val items = only?.let { id -> result.links.firstOrNull { it.request == id }?.workItems.orEmpty().toSet() }
             val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed, items) }
-            if (writes != null) withContext(Dispatchers.IO) { writes.written.forEach { store.saveWorkItem(delivery.apiUrl, delivery.project, it) } }
+            if (writes != null) withContext(Dispatchers.IO) { writes.written.forEach { store.saveWorkItem(delivery.apiUrl, delivery.project, it, profile.tracking()) } }
             val synced = result.links.map { if (writes == null) it else it.afterWrites(writes, now) }.associateBy { it.request }
             // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
             links.change { current ->

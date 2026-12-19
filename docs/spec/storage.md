@@ -2,14 +2,18 @@
 
 _Role: the local store of HERMES, one SQLite file opened through SQLDelight, with its schema versions and migrations,
 and its first two uses: the backups of descriptions taken before a rewrite, and the cache of the work items and
-milestones of a project that a refresh replaces; with where the application keeps the file, how it opens it when it
-starts, and the refresh run that fills the cache. Files covered:
-`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LocalStore.kt`, `storage/build.gradle.kts`, the
+milestones of a project that a refresh replaces, with the days each work item entered its release, its workflow
+state and its blocked state; with where the application keeps the file, how it opens it when it starts, and the
+refresh run that fills the cache. Files covered:
+`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LocalStore.kt`, `storage/build.gradle.kts`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/EntryDays.kt`, the
 migrations and queries of `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Store.kt`. Tests: `StorageTest.kt`, `StoreTest.kt`._
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Store.kt`. Tests: `StorageTest.kt`, `StoreTest.kt`,
+`EntryDaysTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18 (#67); the application opens the store and refreshes the cache since 2026-12-19
-(#83), and keeps the settings of a project since #86. Tickets: #67, #83, #86.
+(#83), keeps the settings of a project since #86, and the entry days of the work items since 2026-12-19 (#133).
+Tickets: #67, #83, #86, #133.
 
 ## 1. Business need
 
@@ -40,7 +44,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 #### Opening and schema versions
 
 - **R1.** When the application opens the store on a file that does not exist or is empty, HERMES creates the file and
-  writes the current schema in it, at version 4; when the file already holds version 4, HERMES opens it as it is, with
+  writes the current schema in it, at version 5; when the file already holds version 5, HERMES opens it as it is, with
   its data.
 - **R2.** When the file holds an older version of the schema, HERMES upgrades it to the current version in one
   transaction, keeping every row; if a step fails, the file keeps its old version and its data, and the opening fails
@@ -99,8 +103,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **R16.** When the application refreshes the cache of the profile's project, HERMES reads the work items and the
   milestones of the project from the delivery tracker, by reads only, so that nothing is written and nobody is
   notified (PRV-03); replaces the cache with them (R9 to R12), under the tracker address and the project path of the
-  profile; and gives the counts: the items read, the open ones, the closed ones and the pruned ones (the counts of
-  PRV-20). When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the
+  profile, each item with the entry days that the tracking of the profile gives it (R19); and gives the counts: the
+  items read, the open ones, the closed ones and the pruned ones (the counts of PRV-20). When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the
   cache side of PRV-20).
 
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
@@ -108,7 +112,23 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   reads none for a key never kept. Two projects keep their settings apart.
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
   R10), HERMES replaces the cached item of that number, or adds it, and leaves the other items, the milestones and
-  the time of the last refresh as they were.
+  the time of the last refresh as they were. The item gets its entry days as at a refresh (R19, PRV-22).
+
+#### Entry days and state durations
+
+- **R19.** When a work item enters the cache, at a refresh or at a save, HERMES gives it the days it entered what
+  it holds: its release, the title of its milestone; its workflow state, the most advanced of the profile's among
+  its labels (`work-queues.md` R20); and its blocked state, when it bears the blocked label of the profile, or,
+  without that key, when its blocked-by section declares a work item or a request that is not lifted (PRV-25). An
+  item the cache did not hold gets prudent bounds: the day of its creation for the release, the day of its last
+  update for the state and for the blocked state (PRV-23). An item the cache held keeps a day while what it dates
+  is the same as at the last refresh, gets the current day when it changed or when the day was missing, and loses
+  the day of what it holds no more (PRV-04). Without the `dependencies` of the profile only the release is
+  followed. The days are local: nothing of them is read from the tracker or written to it.
+- **R20.** When a work item the cache held leaves a workflow state, for another or for none, HERMES records the
+  whole days from the day it entered it to the current day, with the state and the day of the record, for its
+  project; nothing when the entry day is missing, unreadable or after the current day. A recording deletes the
+  records of the project older than 550 days (PRV-24).
 
 ### Business rules and data
 
@@ -116,7 +136,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   exist: the store creates the file, the application its directory (R14).
 - **Schema version.** An integer written in the file, from 1. Version 1 holds the description backups; version 2 adds
   the work-item and milestone cache; version 3 adds the other fields of a work item and of a milestone, and the time
-  of the last refresh; version 4 adds the settings of a project. A file without a version (version 0) and without tables is a new file.
+  of the last refresh; version 4 adds the settings of a project; version 5 adds the entry days of a work item and
+  the durations of the states left. A file without a version (version 0) and without tables is a new file.
 - **Item key.** A tracker, a project and an item reference, three texts, compared exactly:
   - the tracker is the address of its API as the profile gives it (`deliveryTracker.apiUrl`, for example
     `https://tracker.example.org/api/v4`), so that two instances never share a key;
@@ -162,12 +183,14 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 
 ### Success criteria
 
-- R1: a missing file and an empty file get version 4 and the tables of the backups and of the cache; a reopened file
+- R1: a missing file and an empty file get version 5 and the tables of the backups and of the cache; a reopened file
   keeps its data (`StorageTest.kt::createsTheSchemaInANewFile`).
-- R2: a file at version 1 with backups opens at version 4 with its backups and an empty cache
+- R2: a file at version 1 with backups opens at version 5 with its backups and an empty cache
   (`StorageTest.kt::upgradesAVersionOneFileKeepingItsBackups`); a file at version 2 with a cached item and a cached
-  milestone opens at version 4 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`).
-- R3: a file at version 5 is refused with the message, and its bytes are unchanged
+  milestone opens at version 5 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`); a file at
+  version 4 with a cached item opens at version 5 with it, without entry days and without durations
+  (`StorageTest.kt::upgradesAVersionFourFileKeepingItsCache`).
+- R3: a file at version 6 is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAFileOfANewerHermes`).
 - R4: a SQLite file with another application's table is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAnotherApplicationsDatabase`).
@@ -198,11 +221,23 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   after the stop (`StoreTest.kt::demoKeepsItsStoreInATemporaryFile`).
 - R16: the cache replaced with the items and the milestones read, the four counts, no write attempted
   (`StoreTest.kt::refreshReplacesTheCacheByReadsOnly`); a read that fails raises and keeps the cache and its time
-  (`StoreTest.kt::keepsTheCacheWhenARefreshFails`).
+  (`StoreTest.kt::keepsTheCacheWhenARefreshFails`); the entry days of the profile's tracking at first sight and
+  after a change, with the duration of the state left (`StoreTest.kt::refreshFollowsTheEntryDays`).
 - R17: no text before, the text kept, replaced, apart by project and by tracker, and still there after a refresh
   and a reopening (`StorageTest.kt::keepsTheSettingsOfAProject`).
 - R18: an item replaced with every field, another one added, the rest and the refresh time untouched
   (`StorageTest.kt::replacesOneCachedWorkItem`).
+- R19: the bounds at first sight, and no day for what an item does not hold
+  (`EntryDaysTest.kt::boundsTheEntryDaysAtFirstSight`); a day that stays, changes, is filled and goes, each of the
+  three on its own (`EntryDaysTest.kt::followsTheEntryDays`); what the tracking of a profile reads, with the
+  blocked label, a declared blocker, a lifted request, and without dependencies
+  (`EntryDaysTest.kt::readsWhatAnItemHolds`); the previous item and the day the store hands to the tracking at a
+  refresh and at a save, and the item it keeps (`StorageTest.kt::keepsTheEntryDaysTheTrackingGives`);
+  `StoreTest.kt::refreshFollowsTheEntryDays`.
+- R20: the days in the state left, and the cases that give none (`EntryDaysTest.kt::measuresTheStateLeft`); the
+  durations recorded per project, kept 550 days, deleted by the next recording
+  (`StorageTest.kt::recordsTheDurationsOfTheStatesLeft`).
+- R19, R20: the fixture `providers/transitionDates.json`, replayed (the replay of `conformance.md`).
 
 ### Out of scope / deferred
 
@@ -217,11 +252,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   of a failed refresh from the request sync of the same run, "Sync everything", which runs the refresh with the
   request sync and the dependency engine (PRV-07), is `dependencies.md` R30; its progress page (PRV-08) is deferred
   to #113.
-- **Transition tracking**: the entry dates in a milestone and in a phase, the blocked-since date and the phase
-  durations maintained at each refresh (PRV-04, PRV-23, PRV-24, PRV-25), and **the daily snapshots** that feed burn-up
-  and scope growth (PRV-05): the "Forecasting, roadmap, weekly report" slice, their first reader. They add columns
-  and tables to the cache, with migrations (R2); the replacement of R9 becomes an update of the rows that keeps what
-  the refresh does not read.
+- **The daily snapshots** that feed the burn-up and the scope growth (PRV-05), the reading of the state durations
+  as costs, and the backfill of the entry days from the history of the tracker (PRV-06, PRV-26): #127.
 - **The run durations** of the remaining-time countdown (PRV-09): the "Redmine connector, links and sync" slice, with
   the progress page.
 - **The sync history** and its page (PRV-10, PRV-28, PRV-29, PRV-30): the "Settings, secrets, roles, sharing, history"
@@ -286,6 +318,7 @@ version is the number of migration files.
 | 2 | `1.sqm` | `work_item` (`tracker`, `project`, `number`, `title`, `state` (`OPEN` or `CLOSED`), `web_url`; key `tracker`, `project`, `number`), `milestone` (`tracker`, `project`, `id`, `title`, `due_date` (ISO date or null); key `tracker`, `project`, `id`) |
 | 3 | `2.sqm` | `work_item` gains `description` (default empty), `labels` and `assignees` (JSON arrays of texts, default `[]`), `milestone`, `milestone_due_date`, `author`, `created_at`, `updated_at`, `closed_at`, `due_date` (texts or null), `weight`, `project_id` (integers or null) and `comment_count` (default 0); `milestone` gains `open` (0 or 1, default 1), `start_date` (text or null), `description` and `web_url` (default empty); new table `cache_refresh` (`tracker`, `project`, `refreshed_at` milliseconds since 1970 UTC; key `tracker`, `project`) |
 | 4 | `3.sqm` | `setting` (`tracker`, `project`, `key`, `value` texts; key `tracker`, `project`, `key`) |
+| 5 | `4.sqm` | `work_item` gains `release_since`, `state_since`, `blocked_since` (ISO dates or null); `state_duration` (`tracker`, `project`, `state` texts; `days` integer; `recorded_on` ISO date) |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -296,7 +329,11 @@ The version is SQLite's `PRAGMA user_version`.
 | `LocalStore.open` | `file: Path`, `clock: Clock = Clock.systemUTC()` | the open store; throws `StoreOpenException` (R3, R4) or SQLite's error |
 | `saveDescriptionBackup` | `tracker`, `project`, `item`, `previous`: texts | nothing; throws on failure (R8) |
 | `descriptionBackups` | `tracker`, `project`, `item` | `List<DescriptionBackup>`, newest first |
-| `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>` | the pruned count; throws on failure (R11) |
+| `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING` | the pruned count; throws on failure (R11) |
+| `saveWorkItem` | `tracker`, `project`, `item: WorkItem`, `track: EntryTracking = NO_TRACKING` | nothing; throws on failure (R18) |
+| `stateDurations` | `tracker`, `project` | `List<StateDuration>`, oldest record first (R20) |
+| `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
+| `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |
@@ -318,9 +355,27 @@ The version is SQLite's `PRAGMA user_version`.
 | R9 to R13 | `LocalStore.kt`, `Cache.sq`, `2.sqm` | `StorageTest.kt` |
 | R17 | `LocalStore.kt`, `Setting.sq`, `3.sqm` | `StorageTest.kt` |
 | R18 | `LocalStore.kt` (`saveWorkItem`), `Cache.sq` | `StorageTest.kt` |
+| R19, R20 | `EntryDays.kt`, `LocalStore.kt`, `Cache.sq`, `4.sqm`, `Store.kt` | `EntryDaysTest.kt`, `StorageTest.kt`, `StoreTest.kt`, `ConformanceReplayTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls
+
+- **The tracking is a function the store is handed** (2026-12-19, #133): what a release, a state and a blocked
+  item are comes from the profile, which the store does not know. The application hands `entryTracking` of the
+  profile to each refresh and each save; the store reads the previous item and calls it in the transaction that
+  replaces the row, so a day never rests on a cache that moved meanwhile. Without it, `NO_TRACKING` keeps the days
+  an item carries, which is what the storage tests and a caller without profile need.
+- **The entry days are fields of the work item** (2026-12-19, #133): `releaseSince`, `stateSince` and
+  `blockedSince` are the only fields of `WorkItem` that no tracker gives. They travel with it so that every reader
+  of the cache has them without a second query; a connector leaves them empty.
+- **A lifted request blocks nothing** (2026-12-19, #133): without a blocked label, the reference counts every
+  request of the blocked-by section; here a lifted one is left out, as in the plan (`work-queues.md` R20), so that
+  an item whose only blocker is lifted has no blocked day.
+- **The day is the machine's** (2026-12-19, #133): the store's clock read in the zone of the machine, the day its
+  user sees on the pages, not the UTC day of the refresh time of R12.
+- **The durations are recorded before they are read** (2026-12-19, #133): nothing reads `stateDurations` yet but
+  the tests; the costs of the workflow states will (#127). They are recorded from now on so that the history
+  exists when its reader comes.
 
 - **The version is read and written by HERMES, not by the driver** (2026-12-18): the JDBC driver's constructor that
   takes a schema creates or migrates by itself, but opens a file of a newer version without a word, and does not run

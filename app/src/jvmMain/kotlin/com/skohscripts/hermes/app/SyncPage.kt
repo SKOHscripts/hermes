@@ -104,7 +104,7 @@ internal fun Application.syncPage(profile: Profile, store: LocalStore, notice: N
 
     /** Refreshes the cache; the sentence of its notice, and whether it succeeded. */
     suspend fun refresh(): Pair<String, Boolean> = try {
-        val counts = refreshCache(tracker, store, delivery)
+        val counts = refreshCache(tracker, store, delivery, profile.tracking())
         message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned) to true
     } catch (e: TrackerException) {
         val failed = message("refresh.failed", e.message.orEmpty())

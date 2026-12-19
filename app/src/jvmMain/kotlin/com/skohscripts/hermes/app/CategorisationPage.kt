@@ -144,7 +144,7 @@ internal fun Application.categorisationPage(
                     notice.set(message("categorise.nothing", "${item.number}"))
                 } else {
                     val changed = tracker.update(item.number, WorkItemChange(addLabels = change.add, removeLabels = change.remove))
-                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed) }
+                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
                     notice.set(message("categorise.done", "${item.number}"))
                 }
             } catch (e: TrackerException) {
