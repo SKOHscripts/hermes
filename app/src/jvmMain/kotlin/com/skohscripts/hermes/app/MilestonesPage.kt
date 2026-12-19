@@ -169,7 +169,7 @@ private fun FlowContent.releaseTable(releases: Releases, project: String) = tabl
                 td { +"${row.remaining}" }
                 td { +projectedText(row, releases.today) }
                 td { +cautiousText(row) }
-                td { +riskText(row, releases.overlaps[row.release]) }
+                td { risk(row, releases.overlaps[row.release]) }
                 td { +milestone?.description.orEmpty() }
                 td {
                     if (milestone != null) {

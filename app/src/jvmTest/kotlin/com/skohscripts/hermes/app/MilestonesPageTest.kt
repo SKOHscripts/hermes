@@ -172,6 +172,29 @@ class MilestonesPageTest {
         assertTrue("<p>Team throughput: 0.02 work items a week, since the first work item done: none was done in the last 12 weeks.</p>" in client.get("/milestones").bodyAsText())
     }
 
+    /** application-theme R8: the risk of a release, a late end and an overload are chips of the suite theme with their word, and the bar of the roadmap takes the colour. */
+    @Test
+    fun chipsTheRisks() = pages { client ->
+        fun item(number: Long, milestone: String, closed: String? = null) = WorkItem(
+            number, "Title $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", milestone = milestone, closedAt = closed,
+        )
+        // 6 items closed in the last 12 weeks: 0.5 a week. 0.1 is done, 0.1.1 ends a day late, 0.2 has not started.
+        val done = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") }
+        store.replaceProjectCache(API, PROJECT, done + (8L..9L).map { item(it, "0.1.1") } + item(10, "0.2"), milestones)
+        val html = client.get("/milestones").bodyAsText()
+        for (part in listOf(
+            "<span class=\"chip chip-done\">done</span>", "<span class=\"chip chip-watch\">at risk</span>",
+            "<span class=\"chip chip-error\">spills to 2026-04-16</span> remaining 2", " class=\"bar-error\" role=\"img\"", " class=\"bar-done\" role=\"img\"",
+        )) assertTrue(part in html, "$part\n$html")
+        // A release that is neither done nor late keeps the colour of the text.
+        assertEquals(2, Regex("<svg[^>]* class=\"bar-").findAll(html).count())
+
+        // Three more items in 0.1.1 than its window holds.
+        store.replaceProjectCache(API, PROJECT, done + (8L..13L).map { item(it, "0.1.1") }, milestones)
+        val overloaded = client.get("/milestones").bodyAsText()
+        assertTrue(Regex("<span class=\"chip chip-error\">overloaded \\+\\d+</span> remaining 6").containsMatchIn(overloaded), overloaded)
+    }
+
     /** forecast R28: the roadmap places the dated releases on one axis, with their load, their overlaps, their gaps and the rebalancing of the overloaded ones. */
     @Test
     fun showsTheRoadmap() = pages { client ->
@@ -199,7 +222,7 @@ class MilestonesPageTest {
                 listOf("Release", "Start", "End", "Timeline", "Progress", "Load"),
                 listOf("0.1", "2026-01-01", "2026-03-31", "", "100 %", "remaining 0, window capacity ${capacity(LocalDate(2026, 1, 1), LocalDate(2026, 3, 31))}"),
                 // 19 working days at 0.5 a week: 1.9 for 2 that remain, an excess under half a work item.
-                listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "40 %", "spills to 2026-04-16, remaining 2, window capacity 2"),
+                listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "40 %", "spills to 2026-04-16 remaining 2, window capacity 2"),
                 listOf("0.2", "2026-04-01", "2026-06-30", "", "0 %", "remaining 1, window capacity ${capacity(LocalDate(2026, 4, 1), LocalDate(2026, 6, 30))}"),
             ),
             rows(html),
@@ -214,7 +237,7 @@ class MilestonesPageTest {
             "<td>Carry about 3 work items over to <a href=\"/work-items?milestone=0.2\">0.2</a></td>", "<td>Move the due date or add capacity: no later release is placed.</td>",
         )) assertTrue(part in overloaded, "$part\n$overloaded")
         assertEquals(
-            listOf(listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "20 %", "overloaded +3, remaining 5, window capacity 2"), listOf("0.1.1", "5", "2", "3", "Carry about 3 work items over to 0.2")),
+            listOf(listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "20 %", "overloaded +3 remaining 5, window capacity 2"), listOf("0.1.1", "5", "2", "3", "Carry about 3 work items over to 0.2")),
             rows(overloaded).filter { it[0] == "0.1.1" },
         )
         assertEquals(listOf("0.2", "3", "1", "2", "Move the due date or add capacity: no later release is placed."), rows(overloaded).last())

@@ -257,7 +257,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   progress, with the month ticks, a line on the current day and, for a late release, a dashed line from the due
   date to the projected end; its label says the release, its dates, its progress and that projected end
   (FCS-29). The load reads "remaining <n>", then "window capacity <c>" when there is one, after "overloaded
-  +<excess>" for an excess above 0, else "spills to <projected end>" for a late release. "Rebalancing" gives the
+  +<excess>" for an excess above 0, else "spills to <projected end>" for a late release; that first part is a
+  chip, and the bar takes its colour (`application-theme.md` R8). "Rebalancing" gives the
   rule of R27 and a table of the releases whose excess is above 0: title, remaining, window capacity, excess,
   and "Carry about <excess> work items over to <next release>", linked to the inventory of that release, or
   "Move the due date or add capacity: no later release is placed." for the last one; or "No release is
@@ -420,8 +421,7 @@ Each feature of the inventory that this part does not cover goes to the part or 
   the first one on and see the items that entered or left it (the rest of FCS-21). Until the cache records the
   transitions, the page gives the readiness neither costs nor scope growth: #127.
 - **The length of the list of stuck items as a setting**: with the forecast settings below.
-- **The colour of a bar by its risk** (a part of FCS-29): with the application theme, hermes#37; until then the
-  risk is the word of the table of R16. **The roadmap in the shared view** (a part of FCS-32, FCS-36): the slice
+- **The roadmap in the shared view** (a part of FCS-32, FCS-36): the slice
   "Settings, secrets, roles, sharing, history".
 - **The forecast settings** (FCS-35): the slice "Settings, secrets, roles, sharing, history"; until then the
   defaults of "Business rules and data" are the arguments' defaults, and the holidays are the profile's (R15).

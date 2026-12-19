@@ -4,7 +4,7 @@ _Role: the look of the application's pages: the suite theme that every page load
 header with the navigation and the session, the application's own stylesheet, and the script that keeps the scroll
 of a page across its forms. Files covered: `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Theme.kt`,
 `app/src/jvmMain/resources/assets/app.css`, `app/src/jvmMain/resources/assets/app.js`. Tests: `ThemeTest.kt`,
-`tools/test_application_theme.py`._
+`MilestonesPageTest.kt`, `ReportPageTest.kt`, `tools/test_application_theme.py`._
 
 Status: implemented on 2026-12-19 (#37). The theme itself (tokens, shared components, fonts) is specified in
 SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs-site.md`.
@@ -49,6 +49,12 @@ no value of its own and nothing fetched from elsewhere.
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and
   loses its boxes and its fields, and the links to an edit page go with them. The gate refuses them in any case
   (`exports-and-sharing.md` R11).
+- **R8.** When a page tells what needs attention, it writes the word in a chip of the suite theme, and the word
+  is always there: the risk of a release (green for "done", red for "overdue", an outline for "at risk", a plain
+  chip otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release
+  in the load of the roadmap (red), and a change for the worse in the weekly report (an outline). The bar of a
+  release on the roadmap is red when the release is late or overloaded, green when it is done, and of the colour
+  of the text otherwise (parts of FCS-29 and RPT-07).
 
 ### Business rules and data
 
@@ -86,6 +92,10 @@ no value of its own and nothing fetched from elsewhere.
   (manual check with the script run on a stand-in page, listed in the pull request).
 - R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it,
   and the banner follows the header (`ThemeTest.kt::hidesTheFormsOfASharedView`).
+- R8: a done release, one at risk, a late end and an overload with their chips, the two coloured bars and the
+  third left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its outlined chip, one for
+  the better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
+  `forecast.md` R20.
 
 ### Out of scope
 
@@ -94,8 +104,13 @@ no value of its own and nothing fetched from elsewhere.
 - **A choice of light or dark kept by the application**: the system's setting decides.
 - **The suite bar** (the links to the sites of the suite and their search): it belongs to the published sites;
   the application runs on one machine, without their search index.
-- **The colours of a state, of a change, of a risk** (parts of SUB-20, RPT-07, FCS-29), as chips, and **the font
-  of the PDF files**: the next parts of #37.
+- **Chips in the lists that are copied** (the to-do lists, the list of a theme with the states and the importance
+  of its items, a part of SUB-20): a copy keeps no stylesheet, so these lists keep their own inline styles and
+  their words (§ Decisions).
+- **The colours of what leaves the application** (the copied lists, the table for an e-mail, the PDF of the
+  links): literal values of their own, to be taken from the light values of the tokens, #172.
+- **A font embedded in the PDF files**: #171, a choice for the owner; until then a character outside Latin-1
+  prints as "#" (`release-notes.md`).
 - **Pages that render only what the role may do**, instead of hiding in a shared view: when a role without the
   right to write reads the pages every day.
 
@@ -130,6 +145,7 @@ None. The script keeps the path and the position of the page in the session stor
 | R5 | `assets/app.css` | `tools/test_application_theme.py` |
 | R6 | `assets/app.js` | manual |
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
+| R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -149,6 +165,12 @@ None. The script keeps the path and the position of the page in the session stor
   canvas colour; the check of R5 reads it as a keyword.
 - **Native progress bars stay**, in a neutral colour: the text bars in block characters of the portal are text in
   a page of text; here a bar is an element that says its value to assistive technologies.
+- **Colour where something is to do, and only there** (2026-12-19, #37): green says done, red says late, overrun
+  or refused, an outline says "to watch", as the suite's direction has it. A change for the better, a release
+  that is on time and the passing checks of a go/no-go keep the colour of the text. Rejected: the green and red
+  arrows of the reference on every change.
+- **No chip in a copied list** (2026-12-19, #37): the classes of a chip do not survive a paste into a mail; the
+  lists made to be copied keep their inline styles on a light sheet.
 - **Pitfall**: the shared components set the margins of headings and paragraphs to zero; the application's
   stylesheet gives the flow its spacing.
 
