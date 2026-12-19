@@ -56,7 +56,9 @@ report of a theme gives the list of its open work items in the order to handle t
 into a mail. The same page creates a theme, renames one with its sub-themes, and deletes one: the work items stay. The page
 "Release notes" drafts a release note from one or several parent work items: one section per parent and per child
 task, with its description and the remarks people wrote, that you then rewrite, leave out or complete; "Resync"
-adds the tasks created since and keeps what you wrote. Nothing is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates: what was created and
+adds the tasks created since and keeps what you wrote. "Export as PDF" gives the note to send: the title, the
+table of the components delivered, the summary, the sections you kept and the images of the tracker, embedded so
+that the file reads without access to it. Nothing is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates: what was created and
 closed, what got blocked, what joined a release, each figure against the previous period, then the releases still
 ahead. A label named in the profile lists the work items to raise at another meeting. HERMES notes, at each refresh, the day a work item entered its
 release, its workflow state and its blocked state: the first refresh starts from the dates of the tracker, and the

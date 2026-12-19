@@ -2,13 +2,15 @@
 
 _Role: the drafts of release notes: a draft is built from one or several parent work items, one section per parent
 and per child, pre-filled with the description and the comments people wrote, then edited and kept locally, with
-its header table and its final section, and resynced without losing the edits. Files covered:
+its header table and its final section, resynced without losing the edits, and exported as a PDF with its images
+embedded. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/releasenotes/ReleaseNotes.kt`,
+`reports/src/jvmMain/kotlin/com/skohscripts/hermes/reports/ReleaseNotePdf.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleaseNotesPage.kt`. Tests: `ReleaseNotesTest.kt`,
-`ReleaseNotesPageTest.kt`, `ConformanceReplayTest.kt`._
+`ReleaseNotePdfTest.kt`, `ReleaseNotesPageTest.kt`, `ConformanceReplayTest.kt`._
 
-Status: the drafts implemented on 2026-12-19 (#141); the export as a PDF and its embedded images are specified
-with #142. Tickets: #20, #141, #142.
+Status: the drafts implemented on 2026-12-19 (#141), the export as a PDF and its embedded images on 2026-12-19
+(#142). Tickets: #20, #141, #142.
 
 ## 1. Business need
 
@@ -24,7 +26,7 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 ### Users and roles
 
 - **The product owner**, who creates a draft, rewrites its sections, leaves some out, fills the header table and
-  resyncs when tasks were added. In the reference, reading the drafts needs the capability to read the release
+  resyncs when tasks were added, then exports the PDF that is sent with the delivery. In the reference, reading the drafts needs the capability to read the release
   notes, and creating, saving, resyncing and deleting one needs the capability to write them, which implies the
   first; the drafts have no shared, read-only copy (REL-18). Until the roles exist, one user holds both.
 
@@ -57,7 +59,7 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   navigation, where "Release notes" follows "Themes", the heading, the project line, the notice of the last action
   once, and the drafts of the project, the last saved first, in a table: the title, which links to the draft, the
   parents as "#a, #b", the number of sections, and the day and time of the last save; "No draft yet." when there
-  is none. Under "New release note", a form takes the parent work items, "their numbers separated by spaces or
+  is none; each row ends with the link "PDF" (R11). Under "New release note", a form takes the parent work items, "their numbers separated by spaces or
   commas", required, an optional title of 500 characters at most, and the button "Create the draft" (REL-06,
   REL-17).
 - **R6.** When that form is sent (`POST /release-notes`), HERMES reads the numbers (R1), separated by spaces,
@@ -77,7 +79,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   "Type", "Format", "Release note URL" and "Date", then one empty group, "New component"; under "Sections (<n>)",
   one group per section in their order, named by the number of its work item, with the box "Include", the heading
   and the text; under "Additional elements", the final section; and the button "Save". After it come the button
-  "Resync", a box to tick with the button "Delete", and the link "Back to the drafts" (REL-12, REL-14, REL-15).
+  "Resync", a box to tick with the button "Delete", the link "Export as PDF" (R11), and the link "Back to the
+  drafts" (REL-12, REL-14, REL-15).
 - **R8.** When that form is sent (`POST /release-notes/<id>`), HERMES replaces the title, trimmed and cut at 500
   characters, a blank one keeping the old; the summary and the final section; the header table, built from the
   groups in their order, each value trimmed, a group with seven empty fields being left out, so that emptying a
@@ -96,6 +99,36 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   ticked, and says "Tick the box to delete the draft."; ticked, it deletes the draft, comes back to the list and
   says "Deleted: <title>."; 404 for an unknown draft. Nothing of these pages writes to the tracker, and the four
   forms answer 403 to a form of another site (`work-queues.md` R34) (REL-06).
+
+#### The export
+
+- **R11.** When `GET /release-notes/<id>/export.pdf` is requested, HERMES answers the draft as last saved as a
+  PDF, `application/pdf`, to download under the name `release-note-<id>.pdf`; 404 for an unknown draft. The PDF
+  is built at each request and kept nowhere (REL-04, REL-21).
+- **R12.** When HERMES lays a draft out, the PDF is A4, each page ending with "Release Note - page <n> / <total>".
+  It prints the title, then "Generated on <day>"; the header table when the draft has components, one row per
+  field in the order of R7 and one column per component, the name of the field first; under "Summary", the
+  summary, when it is not blank; under "Details", each included section in their order, its heading then its
+  text, or "No content for this item." when the text is blank, and "No section is included." when none is; under
+  "Additional elements", the final section, when it is not blank. A section left out is not printed (REL-04,
+  REL-19).
+- **R13.** When HERMES prints a text of a draft, the summary, the text of a section or the final section, it
+  renders its Markdown: headings, lists, bold, links, tables, code blocks, quotes, and a line end inside a
+  paragraph as a line break; the HTML the text holds is kept as it is, as the texts come from the owner's own
+  tracker and edits. A cell of the header table renders the Markdown of one line, so that it may hold a link
+  (REL-20).
+- **R14.** When HERMES prints a text of a draft, it first embeds its images: for each Markdown image and each HTML
+  `img` of the summary, of the included sections and of the final section, it reads the file and puts it in the
+  page in place of its address; the draft itself is not changed. An upload of the tracker,
+  `/uploads/<32 hexadecimal digits>/<file>`, relative or not, is read through the API of the project
+  (`providers.md` R29), then, when its address was a whole web address, at that address; another web address is
+  read as it is; any other reference has no source. A reference without source, a file that could not be read, and
+  a file that is not a PNG, a JPEG, a GIF or a BMP by the end of its address stay as they are: a link the PDF
+  cannot follow costs an image, never the export. An address met twice in a text is read once. HERMES logs
+  "release notes: images of draft <id>: <f> found, <e> embedded, <u> without source, <r> not read, <s> not
+  images" when the texts hold an image, each file not read with its reason, and "release notes: draft <id> holds
+  <n> upload references, none written as an image" when they hold uploads but no image (REL-05, REL-22, REL-23,
+  REL-24).
 
 ### Business rules and data
 
@@ -118,13 +151,17 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   project (R2).
 - A draft of another project, or an unknown number, is not found (R7 to R10).
 - A form that carries no section, or not all of them, leaves the others as they are (R8).
+- An image on another host than the tracker's is read without the token (`providers.md` R29).
+- A character the PDF's built-in fonts do not have, outside Latin-1, prints as "#" (R12).
 
 ### Non-functional requirements
 
 - **Read-only for the tracker.** Creating and resyncing read; no request with a method other than GET is sent but
   the query of `providers.md` R28, which is a read.
 - **Requests.** A parent costs one query; in the fallback, two requests for the related work items, then one per
-  related work item.
+  related work item. An export costs one request per distinct image of a text, two for an upload whose API read
+  fails.
+- **Rendering.** The PDF is rendered off the request thread, on `Dispatchers.Default`.
 
 ### Success criteria
 
@@ -151,15 +188,27 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   (`ReleaseNotesTest.kt::ordersNewSectionsAfterTheKeptOnes`); every section kept when a read failed
   (`ReleaseNotesTest.kt::keepsEverySectionWhenAReadFailed`); through the page, with its notices
   (`ReleaseNotesPageTest.kt::resyncsADraft`).
+- R11: the status, the type, the file name, the first bytes of a PDF, an unknown draft, no write attempt
+  (`ReleaseNotesPageTest.kt::exportsADraftAsAPdf`).
+- R12: the texts of the page in their order, the header table by rows, the placeholders, the parts left out when
+  blank, the page rule (`ReleaseNotePdfTest.kt::laysOutTheNote`); the PDF, its texts, its footer with the page
+  count, a section left out, and one image of the size embedded (`ReleaseNotePdfTest.kt::rendersThePdf`).
+- R13: each construct and the HTML kept (`ReleaseNotePdfTest.kt::rendersTheMarkdown`); a link in a cell of the
+  header table (`ReleaseNotePdfTest.kt::laysOutTheNote`).
+- R14: the fixture `release-notes/imageSources.json`, replayed; a Markdown and an HTML image embedded, the second
+  source, one read for two references, and the three kinds left as they are, with the counts
+  (`ReleaseNotePdfTest.kt::embedsTheImages`); through the page, an upload read with the token, an image of another
+  host not read, a section left out not read, and the two log lines
+  (`ReleaseNotesPageTest.kt::exportsADraftAsAPdf`).
 - R10: the box not ticked, the deletion and its notice, an unknown draft, a form of another site
   (`ReleaseNotesPageTest.kt::deletesADraft`).
 
 ### Out of scope
 
-- **The export as a PDF**: the title block, the header table printed transposed, the summary, the sections, the
-  final section, the Markdown rendered and the download (REL-04, REL-19, REL-20, REL-21), and **the images
-  embedded** in it (REL-05, REL-22, REL-23, REL-24): the next part of the slice, #142. Until then the list has no
-  PDF link.
+- **A font of the application in the PDF**: it comes with the application theme (hermes#37); until then the PDF
+  uses its built-in fonts.
+- **A comparison with the reference's PDF**, page by page: parity is on content (`docs/plan/README.md`), and step
+  A2 of `skeleton.md` leaves the owner's sample to the owner.
 - **The capabilities that read and write the release notes** (REL-18): they come with the roles, in the slice
   "Settings, secrets, roles, sharing, history".
 - **Changing the order of the sections**: the reference does not offer it either.
@@ -175,7 +224,15 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 - `app`, `ReleaseNotesPage.kt`: `releaseNotesPages` installs the six routes. `families` reads the parents through
   the connector and gathers the failures; the drafts are read and kept through `LocalStore` (`storage.md` R21).
   `ToDoView.kt`: `pagesNav` gains "Release notes". `Main.kt` installs the pages.
-- The demo tracker gives work item 1 a comment and two child tasks (`skeleton.md` R19).
+- `core`, `ReleaseNotes.kt`: `imageSources` (R14), the addresses to try for a reference.
+- `reports`, `ReleaseNotePdf.kt`, on the JVM: `releaseNoteHtml` builds the page of R12 from a draft and
+  `NotePdfTexts`, the texts the application gives it from its catalogue; `markdown` renders a text with commonmark
+  and its tables extension (R13); `pdf` hands the page to OpenHTMLtoPDF through jsoup, which reads HTML as a
+  browser does; `embedImages` rewrites the image references of a text from the sources and the read it is given,
+  and counts them in `ImageCounts` (R14).
+- `app`, `ReleaseNotesPage.kt`: the route of R11 embeds the images through `DeliveryTracker.attachment`, logs
+  their counts, and renders.
+- The demo tracker gives work item 1 an image, a comment and two child tasks (`skeleton.md` R19).
 
 ### Data model and migrations
 
@@ -191,6 +248,7 @@ its creation and of its last save beside it.
 | `GET /release-notes/<id>` | none | the page of the draft, or 404 (R7) |
 | `POST /release-notes/<id>` | `title`, `intro`, `extra`; one of each of the seven fields per component; `heading-<n>`, `body-<n>`, `included-<n>` per section of work item `<n>` | 303 to the draft (R8) |
 | `POST /release-notes/<id>/refresh` | none | 303 to the draft (R9) |
+| `GET /release-notes/<id>/export.pdf` | none | the PDF, or 404 (R11) |
 | `POST /release-notes/<id>/delete` | `confirm`, "yes" | 303 to the list, or to the draft when not confirmed (R10) |
 
 ### Traceability
@@ -200,6 +258,9 @@ its creation and of its last save beside it.
 | R1 to R4 | `ReleaseNotes.kt` | `ReleaseNotesTest.kt`, `ConformanceReplayTest.kt`, `ReleaseNotesPageTest.kt` |
 | R5 to R7, R10 | `ReleaseNotesPage.kt` | `ReleaseNotesPageTest.kt` |
 | R8, R9 | `ReleaseNotesPage.kt`, `ReleaseNotes.kt` | `ReleaseNotesPageTest.kt`, `ReleaseNotesTest.kt`, `ConformanceReplayTest.kt` |
+| R11 | `ReleaseNotesPage.kt` | `ReleaseNotesPageTest.kt` |
+| R12, R13 | `ReleaseNotePdf.kt` | `ReleaseNotePdfTest.kt` |
+| R14 | `ReleaseNotePdf.kt`, `ReleaseNotes.kt` (`imageSources`), `ReleaseNotesPage.kt` | `ReleaseNotePdfTest.kt`, `ConformanceReplayTest.kt`, `ReleaseNotesPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -220,6 +281,18 @@ its creation and of its last save beside it.
   only: the list has no button per row.
 - **A draft is one JSON document** (2026-12-19, #141), as in the reference, where the sections and the components
   are JSON columns: nothing queries inside a draft.
+- **The token never leaves the tracker** (2026-12-19, #142): the reference reads every image with its tracker
+  client, so an image of another site receives the token. The connector sends it to the tracker's own address
+  only (`providers.md` R29).
+- **The type of an image is read from its address** (2026-12-19, #142), as the reference does, and only the types
+  the PDF library draws are embedded: PNG, JPEG, GIF and BMP. An SVG or a WebP stays a link.
+- **commonmark for the Markdown** (2026-12-19, #142): the reference uses a Markdown library with tables, fenced
+  code and line breaks; commonmark with its tables extension and a soft break rendered as a line break gives the
+  same constructs. Rejected: a renderer of our own.
+- **The headings of a text are printed smaller than those of the page** (2026-12-19, #142): the "## Comments" of a
+  section would else look like a part of the note.
+- **The export prints the draft as saved**: an edit that is not saved is not in the PDF, and the page says so.
+- **Pitfall: the renderer logs on the error output**, one line per font; its log is turned off.
 - **Pitfall: the fallback path reads no comment**, even for the parent, whose comments the first read may have
   given: the fixture `fallbackSource` pins it.
 - **Pitfall: a text area is sent with CR LF**: kept as sent, a section would never equal the text of the tracker

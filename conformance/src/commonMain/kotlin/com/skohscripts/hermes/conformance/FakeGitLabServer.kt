@@ -9,6 +9,7 @@ import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
@@ -53,7 +54,8 @@ private suspend fun serveFake(
                     val body = if (method == "GET") null else call.receiveText().ifEmpty { null }
                     val response = answer(method, call.request.path(), query, { call.request.headers[it] }, body)
                     for ((name, value) in response.headers) call.response.header(name, value)
-                    call.respondText(response.body, ContentType.Application.Json, HttpStatusCode.fromValue(response.status))
+                    val status = HttpStatusCode.fromValue(response.status)
+                    response.bytes?.let { call.respondBytes(it, ContentType.Application.OctetStream, status) } ?: call.respondText(response.body, ContentType.Application.Json, status)
                 }
             }
         }

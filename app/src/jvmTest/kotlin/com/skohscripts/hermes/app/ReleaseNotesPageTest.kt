@@ -23,6 +23,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -62,7 +63,7 @@ class ReleaseNotesPageTest {
     fun close() = store.close()
 
     private fun pages(check: suspend (HttpClient) -> Unit) = testApplication {
-        application { releaseNotesPages(profile, tracker, store, Notice(), errors::add) }
+        application { releaseNotesPages(profile, tracker, store, Notice(), errors::add) { "2026-03-18" } }
         check(createClient { followRedirects = false })
     }
 
@@ -91,9 +92,12 @@ class ReleaseNotesPageTest {
         store.createReleaseNote(API, PROJECT, ReleaseNote(listOf(3L), "Second", emptyList()))
         store.createReleaseNote(API, "other/project", ReleaseNote(listOf(3L), "Elsewhere", emptyList()))
         val html = client.get("/release-notes").bodyAsText()
-        assertEquals(listOf(listOf("Title", "Parents", "Sections", "Last saved"), listOf("Second", "#3", "0"), listOf("First <note>", "#1, #2", "2")), rows(html).mapIndexed { index, row -> if (index == 0) row else row.dropLast(1) })
-        assertTrue(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}").matches(rows(html)[1].last()))
-        assertParts(html, "<a href=\"/release-notes/2\">Second</a>", "<a href=\"/release-notes/1\">First &lt;note&gt;</a>")
+        assertEquals(
+            listOf(listOf("Title", "Parents", "Sections", "Last saved", "PDF"), listOf("Second", "#3", "0", "PDF"), listOf("First <note>", "#1, #2", "2", "PDF")),
+            rows(html).mapIndexed { index, row -> if (index == 0) row else row.take(3) + row.last() },
+        )
+        assertTrue(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}").matches(rows(html)[1][3]))
+        assertParts(html, "<a href=\"/release-notes/2\">Second</a>", "<a href=\"/release-notes/1\">First &lt;note&gt;</a>", "<a href=\"/release-notes/2/export.pdf\">PDF</a>")
     }
 
     /** release-notes R3, R4, R6: a draft is created from the parents typed, each with its children, under the title typed or the default one; no number, an unreadable parent and a form of another site create nothing. */
@@ -167,7 +171,8 @@ class ReleaseNotesPageTest {
             "<textarea rows=\"8\" cols=\"100\" name=\"body-12\">One &amp; two</textarea>", "<input type=\"checkbox\" name=\"included-13\">", "<textarea rows=\"8\" cols=\"100\" name=\"body-13\">Second\ntext</textarea>",
             "<textarea rows=\"6\" cols=\"100\" name=\"extra\">Thanks</textarea>", "<button type=\"submit\">Save</button>",
             "<form action=\"/release-notes/1/refresh\" method=\"post\">", "<button type=\"submit\">Resync</button>",
-            "<form action=\"/release-notes/1/delete\" method=\"post\">", "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\">", "<a href=\"/release-notes\">Back to the drafts</a>",
+            "<form action=\"/release-notes/1/delete\" method=\"post\">", "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\">", "<a href=\"/release-notes/1/export.pdf\">Export as PDF</a>",
+            "<a href=\"/release-notes\">Back to the drafts</a>",
         )
         assertTrue(html.indexOf("name=\"heading-12\"") < html.indexOf("name=\"heading-13\""))
         assertEquals(14, Regex("<input type=\"text\" name=\"(software|url|version|type|format|releaseNoteUrl|date)\"").findAll(html).count())
@@ -226,6 +231,37 @@ class ReleaseNotesPageTest {
         assertEquals(listOf(1L, 102L, 103L), note(1).sections.map { it.item })
         assertEquals(HttpStatusCode.NotFound, client.form("/release-notes/9/refresh").status)
         assertEquals(HttpStatusCode.Forbidden, client.form("/release-notes/1/refresh", origin = "https://elsewhere.example").status)
+        assertEquals(0, fake.writeAttempts)
+    }
+
+    /** release-notes R11, R14: a draft is downloaded as a PDF named after its number, the images of its printed texts read through the tracker and counted in the log; an unknown draft is not found. */
+    @Test
+    fun exportsADraftAsAPdf() = pages { client ->
+        val upload = "/uploads/0123456789abcdef0123456789abcdef/shot.png"
+        fake.addUpload(PROJECT, upload, java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQ96sEAAF2AOe2j1NWAAAAAElFTkSuQmCC"))
+        store.createReleaseNote(
+            API, PROJECT,
+            ReleaseNote(
+                listOf(1L), "Spring",
+                listOf(NoteSection(1, "#1 Overview", "Shown ![shot]($upload)", 0), NoteSection(2, "#2 Left out", "![other]($upload)", 1, included = false)),
+                intro = "<img src=\"https://cdn.example.org/logo.png\">", extra = "Plain.",
+            ),
+        )
+        val answer = client.get("/release-notes/1/export.pdf")
+        assertEquals(HttpStatusCode.OK, answer.status)
+        assertEquals("application/pdf" to "attachment; filename=\"release-note-1.pdf\"", answer.headers[HttpHeaders.ContentType] to answer.headers[HttpHeaders.ContentDisposition])
+        val bytes = answer.readRawBytes()
+        assertEquals("%PDF", bytes.decodeToString(0, 4))
+        // The synthetic tracker refuses the address of another host, which gets no token: its image stays a link.
+        assertEquals(
+            listOf("release notes: image https://cdn.example.org/logo.png: the tracker answered HTTP 401", "release notes: images of draft 1: 2 found, 1 embedded, 0 without source, 1 not read, 0 not images"),
+            errors,
+        )
+        errors.clear()
+        store.createReleaseNote(API, PROJECT, ReleaseNote(listOf(1L), "Bare", listOf(NoteSection(1, "#1", "See $upload", 0))))
+        assertEquals(HttpStatusCode.OK, client.get("/release-notes/2/export.pdf").status)
+        assertEquals(listOf("release notes: draft 2 holds 1 upload references, none written as an image"), errors)
+        assertEquals(HttpStatusCode.NotFound, client.get("/release-notes/9/export.pdf").status)
         assertEquals(0, fake.writeAttempts)
     }
 

@@ -31,6 +31,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -206,6 +207,14 @@ class GitLabTracker(
         return WorkItemFamily(familyItem(node, number), children["nodes"].list().map { familyItem(it, 0) })
     }
 
+    override suspend fun attachment(url: String): ByteArray {
+        val address = Url(url)
+        val tracker = Url(apiUrl)
+        // The token goes to the tracker only (R3): another address is read without it.
+        val own = address.protocol == tracker.protocol && address.host == tracker.host && address.port == tracker.port
+        return send(HttpMethod.Get, url, notFound = TrackerError.HttpStatus(404), withToken = own)!!.bodyAsBytes()
+    }
+
     private fun familyItem(node: JsonElement, number: Long): FamilyItem {
         val widgets = node["widgets"].list()
         // shortcut: the comments of the first 100 discussions only, read the next pages when a release note misses one.
@@ -274,23 +283,31 @@ class GitLabTracker(
      * the [plan] (answer `null`) or sent with the token; any answer outside 2xx is an error. A [read] sent with
      * another method than GET, the query of R28, is never planned.
      */
-    internal suspend fun send(method: HttpMethod, url: String, body: JsonObject? = null, notFound: TrackerError? = null, read: Boolean = false): HttpResponse? {
+    internal suspend fun send(
+        method: HttpMethod,
+        url: String,
+        body: JsonObject? = null,
+        notFound: TrackerError? = null,
+        read: Boolean = false,
+        withToken: Boolean = true,
+    ): HttpResponse? {
         val path = Url(url).encodedPath
         checkWriteLock(method.value, path, DELIVERY_TRACKER_WRITE, READ_ONLY_PATHS)
         if (method != HttpMethod.Get && !read && plan != null) {
             plan += PlannedWrite(method.value, path, body)
             return null
         }
-        val response = client.sendOrUnreachable(host, url) {
+        val response = client.sendOrUnreachable(Url(url).host, url) {
             this.method = method
-            header("PRIVATE-TOKEN", token)
+            if (withToken) header("PRIVATE-TOKEN", token)
             if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
         }
         val status = response.status.value
         if (status in 200..299) return response
         val reason = when (status) {
-            401 -> TrackerError.TokenRefused()
-            403 -> TrackerError.AccessDenied(project)
+            // An address that got no token says nothing of the token nor of the project.
+            401 -> if (withToken) TrackerError.TokenRefused() else TrackerError.HttpStatus(status)
+            403 -> if (withToken) TrackerError.AccessDenied(project) else TrackerError.HttpStatus(status)
             404 -> notFound ?: TrackerError.ProjectNotFound(project)
             in 300..399 -> TrackerError.Redirection(response.headers[HttpHeaders.Location] ?: "no address")
             else -> TrackerError.HttpStatus(status)

@@ -10,17 +10,27 @@ import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.releasenotes.componentTable
 import com.skohscripts.hermes.core.releasenotes.defaultTitle
 import com.skohscripts.hermes.core.releasenotes.draftSections
+import com.skohscripts.hermes.core.releasenotes.imageSources
 import com.skohscripts.hermes.core.releasenotes.parentNumbers
 import com.skohscripts.hermes.core.releasenotes.releaseParent
 import com.skohscripts.hermes.core.releasenotes.resyncMerge
+import com.skohscripts.hermes.reports.ImageCounts
+import com.skohscripts.hermes.reports.NotePdfTexts
+import com.skohscripts.hermes.reports.embedImages
+import com.skohscripts.hermes.reports.pdf
+import com.skohscripts.hermes.reports.releaseNoteHtml
 import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -63,12 +73,48 @@ private const val TITLE_LENGTH = 500
 /** A text of a form as the store keeps it: a browser sends the line ends of a text area as CR LF. */
 private fun String?.lines() = orEmpty().replace("\r\n", "\n")
 
+/** An upload reference of the tracker, wherever a text holds it (release-notes R14). */
+private val UPLOAD_HINT = Regex("/uploads/[0-9a-f]{32}/")
+
 /**
- * The pages of the release notes (release-notes R5 to R10): the drafts of [profile]'s project, kept in [store] and
+ * The pages of the release notes (release-notes R5 to R14): the drafts of [profile]'s project, kept in [store] and
  * drafted from what [tracker] reads; nothing is written to the tracker.
  */
-internal fun Application.releaseNotesPages(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+internal fun Application.releaseNotesPages(
+    profile: Profile,
+    tracker: DeliveryTracker,
+    store: LocalStore,
+    notice: Notice,
+    err: (String) -> Unit,
+    today: () -> String = { java.time.LocalDate.now().toString() },
+) {
     val delivery = profile.deliveryTracker
+
+    /** [note] with the images of its printed texts embedded (release-notes R14); what became of them is logged. */
+    suspend fun withImages(note: ReleaseNote): ReleaseNote {
+        val trackerUrl = delivery.apiUrl.trimEnd('/').removeSuffix("/api/v4")
+        var counts = ImageCounts()
+        suspend fun embedded(text: String): String {
+            val (result, counted) = embedImages(text, { imageSources(it, trackerUrl, delivery.project) }) { address ->
+                try {
+                    if (Capability.ATTACHMENTS in tracker.capabilities) tracker.attachment(address) else null
+                } catch (e: TrackerException) {
+                    err(message("releaseNote.images.failed", address, e.message.orEmpty()))
+                    null
+                }
+            }
+            counts += counted
+            return result
+        }
+        val printed = note.copy(intro = embedded(note.intro), extra = embedded(note.extra), sections = note.sections.map { if (it.included) it.copy(body = embedded(it.body)) else it })
+        val hints = (listOf(note.intro, note.extra) + note.sections.filter { it.included }.map { it.body }).sumOf { UPLOAD_HINT.findAll(it).count() }
+        if (counts.found > 0) {
+            err(message("releaseNote.images", "${note.id}", "${counts.found}", "${counts.embedded}", "${counts.unresolved}", "${counts.failed}", "${counts.skipped}"))
+        } else if (hints > 0) {
+            err(message("releaseNote.images.unrecognised", "${note.id}", "$hints"))
+        }
+        return printed
+    }
 
     /** The parents [numbers] with their children (release-notes R2), and what the tracker failed to answer. */
     suspend fun families(numbers: List<Long>): Pair<List<WorkItemFamily>, List<String>> {
@@ -132,7 +178,7 @@ internal fun Application.releaseNotesPages(profile: Profile, tracker: DeliveryTr
                         p { +message("releaseNotes.none") }
                     } else {
                         table {
-                            thead { tr { for (column in listOf("title", "parents", "sections", "modified")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
+                            thead { tr { for (column in listOf("title", "parents", "sections", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
                             tbody {
                                 for (note in drafts) {
                                     tr {
@@ -140,6 +186,7 @@ internal fun Application.releaseNotesPages(profile: Profile, tracker: DeliveryTr
                                         td { +note.parents.joinToString { "#$it" } }
                                         td { +"${note.sections.size}" }
                                         td { +localTime(Instant.ofEpochMilli(note.updatedAt)) }
+                                        td { a(href = "/release-notes/${note.id}/export.pdf") { +message("releaseNotes.column.pdf") } }
                                     }
                                 }
                             }
@@ -216,9 +263,24 @@ internal fun Application.releaseNotesPages(profile: Profile, tracker: DeliveryTr
                             button(type = ButtonType.submit) { +message("releaseNote.delete") }
                         }
                     }
+                    p {
+                        a(href = "/release-notes/${note.id}/export.pdf") { +message("releaseNote.export") }
+                        +" ${message("releaseNote.export.hint")}"
+                    }
                     p { a(href = "/release-notes") { +message("releaseNote.back") } }
                 }
             }
+        }
+        get("/release-notes/{id}/export.pdf") {
+            val note = draft(call) ?: return@get call.respond(HttpStatusCode.NotFound)
+            val texts = NotePdfTexts(
+                message("releaseNotes.name"), message("releaseNote.pdf.generated", today()), message("releaseNote.pdf.summary"), message("releaseNote.pdf.details"),
+                message("releaseNote.extra"), message("releaseNote.pdf.noContent"), message("releaseNote.pdf.noSection"), COMPONENT_FIELDS.associateWith { message("releaseNote.field.$it") },
+            )
+            val printed = withImages(note)
+            val bytes = withContext(Dispatchers.Default) { pdf(releaseNoteHtml(printed, texts)) }
+            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"release-note-${note.id}.pdf\"")
+            call.respondBytes(bytes, ContentType.Application.Pdf)
         }
         post("/release-notes/{id}") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)

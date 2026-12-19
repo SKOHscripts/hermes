@@ -15,6 +15,7 @@ openhtmltopdf = "1.2.8"
 # The PDFBox version OpenHTMLtoPDF depends on.
 pdfbox = "3.0.8"
 jsoup = "1.24.1"
+commonmark = "0.33.0"
 # The SLF4J version Ktor depends on.
 slf4j = "2.0.20"
 
@@ -49,6 +50,9 @@ openhtmltopdf-pdfbox = { module = "io.github.openhtmltopdf:openhtmltopdf-pdfbox"
 pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 # MIT
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+# BSD-2-Clause
+commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 # Apache-2.0; with sqlite-jdbc (Apache-2.0), which bundles SQLite (public domain)
 sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 # MIT

@@ -179,6 +179,21 @@ class FakeGitLabTest {
         assertEquals(listOf("POST", "PUT", "DELETE", "PUT"), fake.writes.map { it.method })
     }
 
+    /** skeleton R18: an upload of a project is answered as bytes at its reference, to the token only, and 404 elsewhere. */
+    @Test
+    fun servesTheUploadsOfAProject() {
+        val fake = FakeGitLab("test-token")
+        fake.addProject("group/app", emptyList())
+        fake.addUpload("group/app", "/uploads/0123456789abcdef0123456789abcdef/screen shot.png", byteArrayOf(1, 2, 3))
+        val path = "/api/v4/projects/group%2Fapp/uploads/0123456789abcdef0123456789abcdef"
+        val answer = fake.handle("GET", "$path/screen%20shot.png", emptyMap(), "test-token")
+        assertEquals(200 to listOf<Byte>(1, 2, 3), answer.status to answer.bytes?.toList())
+        assertEquals(404, fake.handle("GET", "$path/other.png", emptyMap(), "test-token").status)
+        assertEquals(401, fake.handle("GET", "$path/screen%20shot.png", emptyMap(), null).status)
+        assertEquals(405, fake.handle("DELETE", "$path/screen%20shot.png", emptyMap(), "test-token").status)
+        assertNull(fake.handle("GET", "/api/v4/projects/group%2Fapp/issues", emptyMap(), "test-token").bytes)
+    }
+
     /** skeleton R18: the query endpoint answers the family a work item was given, else the work item alone, else no node; a query is no write attempt, another document is one and is refused. */
     @Test
     fun answersTheQueryEndpoint() {
