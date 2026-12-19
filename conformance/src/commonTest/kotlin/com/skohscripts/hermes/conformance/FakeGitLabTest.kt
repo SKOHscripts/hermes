@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.conformance
 
+import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Milestone
@@ -142,5 +143,25 @@ class FakeGitLabTest {
         assertEquals(404, send("PUT", "/99", """{"title":"x"}""").status)
         assertEquals(405, fake.handle("DELETE", "$path/3", emptyMap(), "test-token").status)
         assertEquals(listOf("POST", "PUT", "PUT"), fake.writes.map { it.method })
+    }
+
+    /** skeleton R18: the comments of a work item are paged with their system flag, a POST adds one and is recorded, and the author of an item is answered. */
+    @Test
+    fun keepsTheCommentsOfAWorkItem() {
+        val fake = FakeGitLab("test-token")
+        val path = "/api/v4/projects/group%2Fapp/issues"
+        fake.addProject("group/app", listOf(WorkItem(1, "One", WorkItemState.OPEN, "https://gitlab.example.org/group/app/-/issues/1", author = "ana")))
+        fun send(method: String, at: String, body: String? = null, query: Map<String, String> = emptyMap()) = fake.handle(method, "$path$at", query, "test-token", body)
+        assertEquals("ana", Json.parseToJsonElement(send("GET", "/1").body).jsonObject["author"]!!.jsonObject["username"]!!.jsonPrimitive.content)
+        assertEquals("[]", send("GET", "/1/notes").body)
+        fake.addComment("group/app", 1, Comment("label added", system = true))
+        assertEquals(201, send("POST", "/1/notes", """{"body":"A reminder"}""").status)
+        assertEquals(listOf(Comment("label added", system = true), Comment("A reminder")), fake.comments("group/app", 1))
+        val page = send("GET", "/1/notes", query = mapOf("per_page" to "1", "page" to "2"))
+        assertEquals("""[{"body":"A reminder","system":false}]""", page.body)
+        assertEquals("", page.headers["X-Next-Page"])
+        assertEquals(PlannedWrite("POST", "$path/1/notes", Json.parseToJsonElement("""{"body":"A reminder"}""").jsonObject), fake.writes.single())
+        assertEquals(404, send("GET", "/9/notes").status)
+        assertEquals(405, send("PUT", "/1/notes", "{}").status)
     }
 }

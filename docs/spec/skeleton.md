@@ -104,13 +104,15 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R18.** HERMES has a synthetic GitLab tracker that answers the requests of `providers.md` R1 the way GitLab does
   (`GET <api>/projects/<project>/issues` with `state`, `per_page` from 1 to 100, 20 by default, `page`, and the
   headers `X-Page`, `X-Per-Page`, `X-Next-Page`, and `X-Total` and `X-Total-Pages` up to 10,000 items, left out
-  above as GitLab does, each work item with its description, labels, milestone, assignees, creation date, last update and due
+  above as GitLab does, each work item with its description, labels, milestone, assignees, author, creation date, last update and due
   date), the members of a project (`GET .../members/all`), the writes of a milestone (`POST .../milestones` and
   `PUT .../milestones/<id>`, `providers.md` R25), and those of the dependency run (`dependencies.md` R15 to
   R22): one work item (`GET` and `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`,
   `remove_labels`, `milestone_id`, 0 removing the milestone, and `assignee_ids`, the IDs of members), its
   links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
-  `.../links/<link ID>`), and the milestones (`GET .../milestones`, paged as the items). It answers only to the token
+  `.../links/<link ID>`), the milestones (`GET .../milestones`, paged as the items), and the comments of a work
+  item that the reminders read and add (`providers.md` R26: `GET .../issues/<n>/notes`, paged as the items, each
+  with its `body` and whether it is a `system` one, and `POST` of a `body`, answered 201). It answers only to the token
   it was given (401 otherwise), with 404 for an unknown project, work item or link, and 405 for a method a path does
   not take; it counts every request with a method other than GET as a write attempt, and records each write it
   applies (method, path, body), as the connector's plan mode does (`providers.md` R15). Tests use it in memory, without a socket; the demo (R14) and the native tests of WALL-E use it over HTTP on
@@ -205,7 +207,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
   proven by acceptance step A1.
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`, `FakeGitLabTest.kt::writesMilestones`,
-  `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`.
+  `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`,
+  `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
 - R22: `DemoTest.kt::demoSynchronisesALink`.
 - R20: `DemoTest.kt::demoServesTheDemoProjectOverHttp`,
@@ -281,11 +284,12 @@ withdrawn in the index.
 
 - **`core`** (commonMain): `WorkItem`, `DeliveryTracker` and `TrackerException` are in `providers.md`; `Profile`,
   `DeliveryTrackerSettings`, `PROFILE_RULES` (the profile table as data: key path, type, required, pattern, minimum
-  and maximum length, allowed values) and `parseProfile(text: String): Profile`, which checks the parsed JSON against
+  and maximum length, allowed values, and for a whole number its minimum) and `parseProfile(text: String): Profile`, which checks the parsed JSON against
   `PROFILE_RULES` (unknown keys refused, `$schema` allowed), collects every problem into a `ProfileException`, then
   decodes with kotlinx.serialization. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES` with the
   schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum`, `additionalProperties`,
-  and for the `dependencies` and `workQueues` objects `items`, `minItems`, `maxItems` and `format`.
+  and for the `dependencies` and `workQueues` objects `items`, `minItems`, `maxItems` and `format`, and for the
+  whole numbers of `categorisation.reminders` `minimum`.
 - **`providers`** (commonMain): `GitLabTracker`, in `providers.md`. The page builds it with the `HttpClient` of CIO,
   without a logging plugin and without managed regions: it only reads. WALL-E's is in `ci-robot.md`.
 - **`conformance`** (commonMain): `FakeGitLab(token: String)`, a pure request handler over an in-memory state
@@ -409,7 +413,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   be one of: <values>" and "not valid JSON: <first line of the parser's message>"; the `dependencies` object
   (`dependencies.md` R25) adds "must have at least <min> character(s)", "expected a list of strings", "must hold at
   least <min> item(s)", "must hold from <min> to <max> items", "expected true or false" and "must be a regular
-  expression with a group", an item of a list named `<key>[<index>]`. Unknown keys of an object are listed
+  expression with a group", an item of a list named `<key>[<index>]`; the reminders (`ci-robot.md` R8) add
+  "expected a whole number of <min> or more". Unknown keys of an object are listed
   before its rules, in the order of the file, then the rules in the order of `PROFILE_RULES`. The pattern of `apiUrl`
   is `^https?://[^/?#\s]+(/[^?#\s]*)?$`. `ProfileFilesTest.kt` reads files of the repository, so it runs on the JVM
   only (`core/src/jvmTest`); `ProfileTest.kt` runs on both targets.

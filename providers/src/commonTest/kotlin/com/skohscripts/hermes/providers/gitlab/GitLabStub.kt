@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.providers.gitlab
 
+import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
@@ -46,6 +47,9 @@ class GitLabStub(
     val milestones = milestones.toMutableList()
     val links = links.mapValues { it.value.toMutableList() }.toMutableMap()
     val requests = mutableListOf<HttpRequestData>()
+
+    /** The comments of each work item, oldest first; a test seeds them. */
+    val comments = mutableMapOf<Long, MutableList<Comment>>()
 
     /** Requests with a method other than GET that reached the stub. */
     val writes get() = requests.filter { it.method.value != "GET" }
@@ -117,6 +121,12 @@ class GitLabStub(
                 if (links[number].orEmpty().none { it.linkId == linkId }) return Triple(404, """{"message":"404 Not found"}""", "")
                 links[number!!]!!.removeAll { it.linkId == linkId }
                 Triple(204, "", "")
+            }
+            issuePath.endsWith("/notes") && method == "GET" ->
+                paged(comments[number].orEmpty().map { buildJsonObject { put("body", it.body); put("system", it.system) } }, page)
+            issuePath.endsWith("/notes") -> {
+                comments.getOrPut(number!!) { mutableListOf() } += Comment(body!!["body"]!!.jsonPrimitive.content)
+                Triple(201, "{}", "")
             }
             method == "PUT" -> {
                 items[number!!] = apply(item!!, body!!)

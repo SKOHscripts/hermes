@@ -268,4 +268,34 @@ class ProfileTest {
             assertFailsWith<ProfileException> { parseProfile(with(""""country": "FR", "holidayCountry": "fr", "extraHolidays": ["2026-05-15", "15 May"]""")) }.problems,
         )
     }
+
+    /** ci-robot R8: the reminders of a profile are optional, need a marker and a start date, default the rest, and refuse a number that is not whole or below 0, a date and a comment marker of another form. */
+    @Test
+    fun validatesTheReminderSettings() {
+        fun with(keys: String) = valid.dropLast(1) + ", \"categorisation\": {\"criteria\": [], \"reminders\": {$keys}}}"
+        assertNull(parseProfile(valid.dropLast(1) + ", \"categorisation\": {\"criteria\": []}}").categorisation!!.reminders)
+        val defaults = parseProfile(with(""""marker": "to-sort", "startDate": "2026-03-01"""")).categorisation!!.reminders!!
+        assertEquals(ReminderSettings("to-sort", "2026-03-01", 2, 7, 3, null, "<!-- categorisation-reminder -->"), defaults)
+        assertEquals("to-sort-no-answer", defaults.noAnswer)
+        val given = parseProfile(
+            with(""""marker": "to-sort", "startDate": "2026-03-01", "delayDays": 0, "followUpDays": 14, "maxFollowUps": 1, "noAnswerLabel": "silent", "commentMarker": "<!-- sorted -->""""),
+        ).categorisation!!.reminders!!
+        assertEquals(ReminderSettings("to-sort", "2026-03-01", 0, 14, 1, "silent", "<!-- sorted -->"), given)
+        assertEquals("silent", given.noAnswer)
+        assertEquals(
+            listOf(
+                "categorisation.reminders.days: unknown key",
+                "categorisation.reminders.marker: required key missing",
+                "categorisation.reminders.startDate: must match ^\\d{4}-\\d{2}-\\d{2}$",
+                "categorisation.reminders.delayDays: expected a whole number of 0 or more",
+                "categorisation.reminders.followUpDays: expected a whole number of 0 or more",
+                "categorisation.reminders.maxFollowUps: expected a whole number of 0 or more",
+                "categorisation.reminders.noAnswerLabel: must have at least 1 character(s)",
+                "categorisation.reminders.commentMarker: must match ^<!--[\\s\\S]*-->$",
+            ),
+            assertFailsWith<ProfileException> {
+                parseProfile(with(""""days": 2, "startDate": "1 March", "delayDays": -1, "followUpDays": 1.5, "maxFollowUps": "3", "noAnswerLabel": "", "commentMarker": "reminder""""))
+            }.problems,
+        )
+    }
 }

@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.conformance
 
+import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
@@ -38,8 +39,8 @@ sealed interface Fault {
 }
 
 /**
- * The synthetic GitLab tracker (skeleton R18): answers the reads and the writes of the dependency run the way GitLab
- * does, over an in-memory state, only to [token]. A pure handler: [FakeGitLabServer] serves it over HTTP, tests call it
+ * The synthetic GitLab tracker (skeleton R18): answers the reads and the writes of the dependency run and of the reminders
+ * the way GitLab does, over an in-memory state, only to [token]. A pure handler: [FakeGitLabServer] serves it over HTTP, tests call it
  * directly or through Ktor's MockEngine.
  */
 class FakeGitLab(private val token: String) {
@@ -47,6 +48,7 @@ class FakeGitLab(private val token: String) {
     private val milestones = mutableMapOf<String, List<Milestone>>()
     private val members = mutableMapOf<String, List<Member>>()
     private val links = mutableMapOf<Pair<String, Long>, MutableList<Link>>()
+    private val comments = mutableMapOf<Pair<String, Long>, MutableList<Comment>>()
     private var lastLinkId = 1000L
 
     /** Set by a test to make every request fail one way; null answers normally. */
@@ -72,6 +74,14 @@ class FakeGitLab(private val token: String) {
         links.getOrPut(project to number) { mutableListOf() } += link
     }
 
+    /** Adds [comment] to work item [number] of [project], after the others. */
+    fun addComment(project: String, number: Long, comment: Comment) {
+        comments.getOrPut(project to number) { mutableListOf() } += comment
+    }
+
+    /** The comments of work item [number] of [project] as they stand, oldest first. */
+    fun comments(project: String, number: Long): List<Comment> = comments[project to number].orEmpty()
+
     /** The work item [number] of [project] as it stands. */
     fun workItem(project: String, number: Long): WorkItem = projects.getValue(project).getValue(number)
 
@@ -94,7 +104,7 @@ class FakeGitLab(private val token: String) {
         val route = routes.firstNotNullOfOrNull { (name, regex) -> regex.find(path)?.let { name to it.groupValues } }
         val allowed = when (route?.first) {
             "item" -> setOf("GET", "PUT")
-            "links" -> setOf("GET", "POST")
+            "links", "notes" -> setOf("GET", "POST")
             "link" -> setOf("DELETE")
             "milestones" -> setOf("GET", "POST")
             "milestone" -> setOf("PUT")
@@ -135,7 +145,13 @@ class FakeGitLab(private val token: String) {
         val number = route.second[2].toLong()
         val item = items[number] ?: return error(404, "404 Not found")
         val json = body?.let { Json.parseToJsonElement(it).jsonObject }
+        if (route.first == "notes" && method == "GET") return page(comments(project, number), query, ::note)
         val response = when (route.first) {
+            "notes" -> {
+                val added = Comment(json!!["body"]!!.jsonPrimitive.content)
+                addComment(project, number, added)
+                FakeResponse(201, body = note(added).toString())
+            }
             "item" -> {
                 val updated = if (json == null) item else update(project, item, json)
                 items[number] = updated
@@ -208,6 +224,7 @@ class FakeGitLab(private val token: String) {
         put("labels", JsonArray(item.labels.map(::JsonPrimitive)))
         put("milestone", item.milestone?.let { title -> buildJsonObject { put("title", title); put("due_date", item.milestoneDueDate) } } ?: JsonNull)
         put("assignees", JsonArray(item.assignees.map { buildJsonObject { put("username", it) } }))
+        put("author", item.author?.let { buildJsonObject { put("username", it) } } ?: JsonNull)
         put("created_at", item.createdAt)
         put("updated_at", item.updatedAt)
         put("closed_at", item.closedAt)
@@ -232,6 +249,11 @@ class FakeGitLab(private val token: String) {
         put("name", member.name)
     }
 
+    private fun note(comment: Comment) = buildJsonObject {
+        put("body", comment.body)
+        put("system", comment.system)
+    }
+
     private fun link(link: Link) = buildJsonObject {
         put("iid", link.number)
         put("project_id", link.projectId)
@@ -247,6 +269,7 @@ class FakeGitLab(private val token: String) {
             "item" to Regex("/projects/([^/]+)/issues/(\\d+)$"),
             "links" to Regex("/projects/([^/]+)/issues/(\\d+)/links$"),
             "link" to Regex("/projects/([^/]+)/issues/(\\d+)/links/(\\d+)$"),
+            "notes" to Regex("/projects/([^/]+)/issues/(\\d+)/notes$"),
             "milestones" to Regex("/projects/([^/]+)/milestones$"),
             "milestone" to Regex("/projects/([^/]+)/milestones/(\\d+)$"),
             "members" to Regex("/projects/([^/]+)/members/all$"),

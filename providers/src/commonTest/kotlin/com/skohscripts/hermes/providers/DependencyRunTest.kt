@@ -41,36 +41,39 @@ private const val API = "https://tracker.example.org/api/v4"
 private const val PROJECT = "group/app"
 private val LINK = GitLabTracker.WORK_ITEM_LINK
 
+/** The dependency settings of the run tests: invented texts, labels and markers. */
+internal val runSettings = DependencySettings(
+    headings = listOf("Blocked by"),
+    columns = listOf("Blocker", "Source", "Version", "Status", "Blocking"),
+    workItemSource = "Tracker",
+    requestSource = "Request",
+    liftedWords = listOf("lifted"),
+    blockingWord = "**blocking**",
+    openWord = "open",
+    developmentFinishedWord = "development finished",
+    closedWord = "closed",
+    help = "_Add a work item number or a request link here._",
+    tableMarkers = MarkerSettings("<!-- BLOCKERS:START -->", "<!-- BLOCKERS:END -->"),
+    syncMarker = "<!-- BLOCKERS:SYNC {ids} -->",
+    contextMarkers = MarkerSettings("<!-- BLOCKERS:CONTEXT {id} -->", "<!-- BLOCKERS:CONTEXT:END -->"),
+    steeringMarkers = MarkerSettings("<!-- STEERING:START -->", "<!-- STEERING:END -->"),
+    requestLink = "/issues/(\\d+)",
+    nearFinalStates = listOf("state::review"),
+    workflowStates = listOf("state::ready", "state::doing", "state::review", "state::blocked"),
+    blockedLabel = "state::blocked",
+    fallbackState = "state::ready",
+    priorityScale = listOf("priority::1", "priority::2", "priority::3", "priority::4"),
+    releaseSuffix = " - maintenance",
+    themes = ThemeSettings("theme:", ":"),
+    mustHave = MustHaveSettings("scope::must-have", "Backlog"),
+)
+
 /**
  * The dependency run (dependencies R15 to R24) on the GitLab connector, answered by [GitLabStub], and on the in-memory
  * connector, with invented items of one project (ID 1).
  */
 class DependencyRunTest {
-    private val settings = DependencySettings(
-        headings = listOf("Blocked by"),
-        columns = listOf("Blocker", "Source", "Version", "Status", "Blocking"),
-        workItemSource = "Tracker",
-        requestSource = "Request",
-        liftedWords = listOf("lifted"),
-        blockingWord = "**blocking**",
-        openWord = "open",
-        developmentFinishedWord = "development finished",
-        closedWord = "closed",
-        help = "_Add a work item number or a request link here._",
-        tableMarkers = MarkerSettings("<!-- BLOCKERS:START -->", "<!-- BLOCKERS:END -->"),
-        syncMarker = "<!-- BLOCKERS:SYNC {ids} -->",
-        contextMarkers = MarkerSettings("<!-- BLOCKERS:CONTEXT {id} -->", "<!-- BLOCKERS:CONTEXT:END -->"),
-        steeringMarkers = MarkerSettings("<!-- STEERING:START -->", "<!-- STEERING:END -->"),
-        requestLink = "/issues/(\\d+)",
-        nearFinalStates = listOf("state::review"),
-        workflowStates = listOf("state::ready", "state::doing", "state::review", "state::blocked"),
-        blockedLabel = "state::blocked",
-        fallbackState = "state::ready",
-        priorityScale = listOf("priority::1", "priority::2", "priority::3", "priority::4"),
-        releaseSuffix = " - maintenance",
-        themes = ThemeSettings("theme:", ":"),
-        mustHave = MustHaveSettings("scope::must-have", "Backlog"),
-    )
+    private val settings = runSettings
     private val quiet = settings.copy(blockedLabel = null, themes = null, mustHave = null)
     private val format = settings.sectionFormat(LINK)
     private val writes = DescriptionWrites(Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->"), settings.headings) { _, _ -> }
@@ -118,6 +121,9 @@ class DependencyRunTest {
             plan.writes.journal(),
         )
         assertEquals(emptyList(), stub.writes)
+        // The items as planned: what the reminders of WALL-E read (ci-robot R8).
+        assertEquals(listOf("theme:a:b", "scope::must-have", "theme:a", "priority::4", "state::blocked"), plan.planned[0].labels)
+        assertEquals("Backlog" to listOf("priority::3"), plan.planned[0].milestone to plan.planned[1].labels)
         assertTrue(run(gitlab(stub)).apply(plan.writes).all { it.error == null })
         val five = stub.items.getValue(5)
         assertEquals(listOf("theme:a:b", "scope::must-have", "theme:a", "priority::4", "state::blocked"), five.labels)

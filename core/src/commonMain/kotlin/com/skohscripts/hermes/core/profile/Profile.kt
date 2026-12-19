@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 
 /**
  * A profile: which tracker the application reads, never its token (skeleton R6, decision 0006), the settings of the
@@ -31,9 +32,31 @@ data class Profile(
 @Serializable
 data class ForecastSettings(val holidayCountry: String? = null, val extraHolidays: List<String> = emptyList())
 
-/** The criteria asked of each open work item, each "<name>=<prefix>", and the rule of the precise themes (categorisation R1, R3). */
+/**
+ * The criteria asked of each open work item, each "<name>=<prefix>", the rule of the precise themes (categorisation R1, R3),
+ * and the author reminders of WALL-E, none without [reminders] (ci-robot R8).
+ */
 @Serializable
-data class CategorisationSettings(val criteria: List<String>, val preciseThemes: Boolean = true)
+data class CategorisationSettings(val criteria: List<String>, val preciseThemes: Boolean = true, val reminders: ReminderSettings? = null)
+
+/**
+ * The author reminders (ci-robot R8): the [marker] label of a reminded item, the day from which the author is the one reminded,
+ * the days before the first reminder and before each follow-up, the number of follow-ups, the label left once they are over,
+ * and the hidden comment that ends and counts each reminder.
+ */
+@Serializable
+data class ReminderSettings(
+    val marker: String,
+    val startDate: String,
+    val delayDays: Int = 2,
+    val followUpDays: Int = 7,
+    val maxFollowUps: Int = 3,
+    val noAnswerLabel: String? = null,
+    val commentMarker: String = "<!-- categorisation-reminder -->",
+) {
+    /** The "no answer" label: the profile's, else the marker followed by "-no-answer". */
+    val noAnswer: String get() = noAnswerLabel ?: "$marker-no-answer"
+}
 
 @Serializable
 data class DeliveryTrackerSettings(val provider: String, val apiUrl: String, val project: String)
@@ -129,12 +152,12 @@ data class AcceptanceSettings(val prefix: String, val validated: String, val inP
 @Serializable
 data class ImportanceSettings(val mustHave: String? = null, val optional: String? = null)
 
-enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STRINGS("array"), BOOLEAN("boolean") }
+enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STRINGS("array"), BOOLEAN("boolean"), INTEGER("integer") }
 
 /**
  * One key of the profile table of skeleton.md, dependencies.md, work-queues.md, providers.md, categorisation.md and forecast.md; [key] is a dotted path.
  * For a list of strings, [minLength], [maxLength] and [pattern] bound each item and [minItems] and [maxItems] the list; [format] "regex" asks for a
- * regular expression with at least one group.
+ * regular expression with at least one group; [minimum] bounds a whole number.
  */
 data class ProfileRule(
     val key: String,
@@ -147,6 +170,7 @@ data class ProfileRule(
     val minItems: Int? = null,
     val maxItems: Int? = null,
     val format: String? = null,
+    val minimum: Int? = null,
 )
 
 private fun text(key: String, required: Boolean = true, pattern: String? = null) =
@@ -234,6 +258,14 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     // "<name>=<prefix>": a name without "=", then a prefix without blank that ends with a colon.
     ProfileRule("categorisation.criteria", ValueType.STRINGS, required = true, pattern = "^[^=]*\\S[^=]*=\\s*\\S+:\\s*$", minLength = 1, minItems = 0),
     ProfileRule("categorisation.preciseThemes", ValueType.BOOLEAN, required = false),
+    ProfileRule("categorisation.reminders", ValueType.OBJECT, required = false),
+    text("categorisation.reminders.marker"),
+    text("categorisation.reminders.startDate", pattern = "^\\d{4}-\\d{2}-\\d{2}$"),
+) + listOf("delayDays", "followUpDays", "maxFollowUps").map {
+    ProfileRule("categorisation.reminders.$it", ValueType.INTEGER, required = false, minimum = 0)
+} + listOf(
+    text("categorisation.reminders.noAnswerLabel", required = false),
+    text("categorisation.reminders.commentMarker", required = false, pattern = "^<!--[\\s\\S]*-->$"),
     ProfileRule("forecast", ValueType.OBJECT, required = false),
     ProfileRule("forecast.holidayCountry", ValueType.STRING, required = false, pattern = "^[A-Z]{2}$"),
     ProfileRule("forecast.extraHolidays", ValueType.STRINGS, required = false, pattern = "^\\d{4}-\\d{2}-\\d{2}$", minLength = 1, minItems = 0),
@@ -283,6 +315,12 @@ private fun checkObject(element: JsonElement, path: String, problems: MutableLis
             rule.type == ValueType.OBJECT -> checkObject(value, rule.key, problems)
             rule.type == ValueType.BOOLEAN ->
                 if ((value as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == null) problems += "${rule.key}: expected true or false"
+            rule.type == ValueType.INTEGER -> {
+                val number = (value as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+                if (number == null || number < (rule.minimum ?: Int.MIN_VALUE)) {
+                    problems += "${rule.key}: expected a whole number" + (rule.minimum?.let { " of $it or more" } ?: "")
+                }
+            }
             rule.type == ValueType.STRINGS -> checkStrings(rule, value, problems)
             value !is JsonPrimitive || !value.isString -> problems += "${rule.key}: expected a string"
             else -> checkString(rule, rule.key, value.content, problems)

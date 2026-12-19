@@ -37,6 +37,7 @@ import com.skohscripts.hermes.core.links.groupRows
 import com.skohscripts.hermes.core.links.linkStats
 import com.skohscripts.hermes.core.links.statusIsSolvable
 import com.skohscripts.hermes.core.links.workItemIds
+import com.skohscripts.hermes.core.profile.ReminderSettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.dependencies.BlockerRow
 import com.skohscripts.hermes.core.dependencies.Cause
@@ -78,7 +79,16 @@ import com.skohscripts.hermes.core.queues.initiativePlan
 import com.skohscripts.hermes.core.queues.interleave
 import com.skohscripts.hermes.core.queues.normalizeInitiatives
 import com.skohscripts.hermes.core.queues.workQueues
+import com.skohscripts.hermes.core.robot.Missing
+import com.skohscripts.hermes.core.robot.MissingRule
+import com.skohscripts.hermes.core.robot.Reminder
 import com.skohscripts.hermes.core.robot.dryRunMode
+import com.skohscripts.hermes.core.robot.missingCriteria
+import com.skohscripts.hermes.core.robot.reminderCoverage
+import com.skohscripts.hermes.core.robot.reminderPlan
+import com.skohscripts.hermes.core.robot.reminderRecipients
+import com.skohscripts.hermes.core.robot.reminderShare
+import com.skohscripts.hermes.core.robot.suggestedThemes
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -103,10 +113,14 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+/** The themes of the ci-robot fixtures, whose generated script has them built in. */
+private val ROBOT_THEMES = ThemeSettings("theme:", ":")
 
 class ConformanceReplayTest {
     /** The domains whose rewrite has started: each of their fixture files needs a replay. */
-    private val startedDomains: Set<String> = setOf("guards")
+    private val startedDomains: Set<String> = setOf("guards", "ci-robot")
 
     /** The replays, by domain and function; each compares the cases of one fixture file (docs/spec/conformance.md). */
     private val replays: Map<Pair<String, String>, (JsonObject) -> Unit> = mapOf(
@@ -137,6 +151,56 @@ class ConformanceReplayTest {
                 put("origin", mode?.let { camel(it.origin) })
                 put("simulate", mode?.simulate)
             }
+        },
+        ("ci-robot" to "missingCriteria") to cases { input ->
+            JsonArray(missingCriteria(input.strings("labels")!!, input.strings("knownLabels")!!.toSet(), robotCriteria(input), preciseThemes(input)).map(::missing))
+        },
+        ("ci-robot" to "reminderRecipients") to cases { input ->
+            val settings = reminderSettings(input)
+            JsonArray(reminderRecipients(robotItem(input["item"]!!.jsonObject, settings), settings.startDate).map(::JsonPrimitive))
+        },
+        ("ci-robot" to "reminderPlan") to cases { input ->
+            val settings = reminderSettings(input)
+            val items = input["workItems"]!!.jsonArray.map { robotItem(it.jsonObject, settings) }
+            val plan = reminderPlan(items, robotCriteria(input), preciseThemes(input), settings, Instant.parse(input.text("now")!!))
+            fun entries(reminders: List<Reminder>) =
+                JsonArray(reminders.map { buildJsonObject { put("item", it.item.number); put("missing", JsonArray(it.missing.map(::missing))) } })
+            buildJsonObject {
+                put("followUps", entries(plan.followUps))
+                put("lifts", numbers(plan.lifts.map { it.number }))
+                put("reminders", entries(plan.reminders))
+            }
+        },
+        ("ci-robot" to "reminderShare") to cases { input ->
+            val (kept, followUps) =
+                reminderShare(robotReminders(input, "reminders"), robotReminders(input, "followUps"), input["cap"]!!.jsonPrimitive.int, reminderSettings(input).startDate)
+            buildJsonObject {
+                put("followUps", numbers(followUps.map { it.item.number }))
+                put("reminders", numbers(kept.map { it.item.number }))
+            }
+        },
+        ("ci-robot" to "reminderCoverage") to cases { input ->
+            val coverage = reminderCoverage(
+                robotReminders(input, "reminders"), robotReminders(input, "kept"), input["followUpsPostponed"]!!.jsonPrimitive.int,
+                input["engineWritesPostponed"]!!.jsonPrimitive.int, input["cap"]!!.jsonPrimitive.int, reminderSettings(input).startDate,
+            )
+            buildJsonObject {
+                put("allReviewed", coverage.allReviewed)
+                put("engineWritesPostponed", coverage.engineWritesPostponed)
+                put("estimatedRuns", coverage.estimatedRuns)
+                put("followUpsPostponed", coverage.followUpsPostponed)
+                put("newFasterThanReminded", coverage.newFasterThanReminded)
+                put("remaining", coverage.remaining)
+                put("remainingNew", coverage.remainingNew)
+                put("remainingOlder", coverage.remainingOlder)
+            }
+        },
+        ("ci-robot" to "suggestedThemes") to cases { input ->
+            val settings = reminderSettings(input)
+            val item = robotItem(input["item"]!!.jsonObject, settings)
+            val others = input["otherItems"]!!.jsonArray.map { robotItem(it.jsonObject, settings) }
+            val suggestions = suggestedThemes(item, (others + item).associateBy { it.number }, input.longs("linked")!!, ROBOT_THEMES, robotSection(input))
+            JsonArray(suggestions.map { buildJsonObject { put("items", numbers(it.items)); put("theme", it.theme) } })
         },
         ("dependencies" to "blockedBySectionBounds") to cases { input ->
             blockedBySection(input.text("description")!!, sectionFormat(input).headings)
@@ -728,6 +792,47 @@ class ConformanceReplayTest {
     }
 
     private fun holidays(input: JsonObject): Set<LocalDate> = input.strings("holidays").orEmpty().map(LocalDate::parse).toSet()
+
+    /** The reminder settings of a ci-robot fixture; its "no answer" label is the default one, which the items' flag stands for. */
+    private fun reminderSettings(input: JsonObject): ReminderSettings = input["config"]!!.jsonObject.let {
+        ReminderSettings(it.text("marker")!!, it.text("startDate")!!, it["delayDays"]!!.jsonPrimitive.int, it["followUpDays"]!!.jsonPrimitive.int, it["maxFollowUps"]!!.jsonPrimitive.int)
+    }
+
+    /** The criteria of a ci-robot fixture; `multiple` is what the prefix says, one colon or two. */
+    private fun robotCriteria(input: JsonObject) =
+        input["config"]!!.jsonObject["criteria"]!!.jsonArray.map { it.jsonObject }.map { Criterion(it.text("name")!!, it.text("prefix")!!) }
+
+    private fun preciseThemes(input: JsonObject) = ROBOT_THEMES.takeIf { input["config"]!!.jsonObject["preciseTheme"]!!.jsonPrimitive.boolean }
+
+    private fun robotItem(item: JsonObject, settings: ReminderSettings) = WorkItem(
+        item["id"]!!.jsonPrimitive.long, "", if (item["open"]!!.jsonPrimitive.boolean) WorkItemState.OPEN else WorkItemState.CLOSED, "",
+        description = (item["description"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+        labels = item.strings("labels")!! + listOfNotNull(settings.noAnswer.takeIf { item["noAnswer"]!!.jsonPrimitive.boolean }),
+        assignees = item.strings("assignees")!!, author = item.text("author"), createdAt = item.text("createdAt"), updatedAt = item.text("updatedAt"),
+    )
+
+    /** The reminders a ci-robot fixture names by number under [key], each with the creation date the case gives it. */
+    private fun robotReminders(input: JsonObject, key: String) = input.longs(key)!!.map { number ->
+        val created = (input["createdAt"]!!.jsonObject["$number"] as? JsonPrimitive)?.contentOrNull
+        Reminder(WorkItem(number, "", WorkItemState.OPEN, "", createdAt = created), emptyList())
+    }
+
+    private fun missing(entry: Missing) = buildJsonObject {
+        put("kind", if (entry.rule == MissingRule.SUB_THEME) "preciseTheme" else "criterion")
+        if (entry.rule != MissingRule.SUB_THEME) {
+            put("multiple", entry.rule == MissingRule.SEVERAL)
+            put("name", entry.name)
+        }
+        put("prefix", entry.prefix)
+    }
+
+    /** The section of a ci-robot fixture: the case's when it declares blockers, any other otherwise; the robot reads no context table. */
+    private fun robotSection(input: JsonObject) = sectionFormat(
+        buildJsonObject {
+            put("section", input["section"] ?: Json.parseToJsonElement("""{"heading": "Blocked by", "workItemSource": "Tracker", "requestSource": "Request", "liftedWord": "lifted"}"""))
+            put("contextMarkers", Json.parseToJsonElement("""{"start": "<!-- CONTEXT:START -->", "end": "<!-- CONTEXT:END -->"}"""))
+        },
+    )
 
     private fun JsonObject.text(key: String): String? = this[key]!!.jsonPrimitive.contentOrNull
 

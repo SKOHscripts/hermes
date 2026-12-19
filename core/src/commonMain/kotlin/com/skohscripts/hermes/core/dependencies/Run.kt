@@ -30,8 +30,11 @@ data class RunWrite(
     val replaces: Long? = null,
 )
 
-/** The journal of a planned run (dependencies R23): the number of [items] read, the [notes] in order, and the [writes]. */
-data class RunPlan(val items: Int, val notes: List<String>, val writes: List<RunWrite>)
+/**
+ * The journal of a planned run (dependencies R23): the number of [items] read, the [notes] in order, the [writes], and the
+ * items read as the plan leaves them ([planned]), with their planned labels, milestone and description.
+ */
+data class RunPlan(val items: Int, val notes: List<String>, val writes: List<RunWrite>, val planned: List<WorkItem> = emptyList())
 
 /** A write once applied, with the [error] it failed with, `null` when it was sent (dependencies R22, R23). */
 data class RunResult(val write: RunWrite, val error: String?)
@@ -112,7 +115,8 @@ class DependencyRun(
         planning.propagation()
         planning.sections()
         planning.derivedStates()
-        return RunPlan(items.size, planning.notes, planning.writes)
+        val planned = items.map { it.item.copy(labels = it.labels, milestone = it.milestone, description = it.description) }
+        return RunPlan(items.size, planning.notes, planning.writes, planned)
     }
 
     /** Sends each write on its own (R22): a failure is kept with its write, and the next ones are sent. */

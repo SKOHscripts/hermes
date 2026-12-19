@@ -209,8 +209,10 @@ reference's order and applies them, so that native WALL-E replaces the generated
   and the next writes are sent, those of the same item included; a cancellation stops the run.
 - **R23.** When the run has planned, it gives its caller the journal (DEP-13): the number of items read, the notes in
   the order found, and each planned write with its item, its step and its text from R16 to R20, which says what
-  changes and why; the caller counts the writes of each step for its summary (DEP-28). Once applied, each write
-  carries its error, or none when it was sent. Nothing is stored: keeping the journal as history is a later slice's.
+  changes and why; the caller counts the writes of each step for its summary (DEP-28). The journal also holds the
+  work items read, each with the labels, the milestone and the description the plan leaves it, which the
+  reminders of WALL-E read (`ci-robot.md` R8). Once applied, each write carries its error, or none when it was
+  sent. Nothing is stored: keeping the journal as history is a later slice's.
 - **R24.** When the run is given the versions of request blockers, by request number, the propagation uses them (R11).
   Native WALL-E has no access to the request tracker and gives none, as the reference's script does: a request blocker
   then requires no release, and its row keeps the version, status and lifted state it says (R2, R13).
@@ -380,7 +382,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
   records the links present; the connector in plan mode records the same writes as the stub receives
   (`DependencyRunTest.kt::appliesEachWriteOnItsOwn`, `DependencyRunTest.kt::defersAChangedDescription`,
   `DependencyRunTest.kt::plansTheSameWritesInPlanMode`).
-- R23: the journal's count, notes, steps and texts (`DependencyRunTest.kt::plansTheStepsInOrder`,
+- R23: the journal's count, notes, steps, texts and planned items (`DependencyRunTest.kt::plansTheStepsInOrder`,
   `DependencyRunTest.kt::appliesEachWriteOnItsOwn`).
 - R24: with a request version given, the release it requires; without, none
   (`DependencyRunTest.kt::propagatesPrioritiesAndReleases`).
@@ -452,7 +454,7 @@ Phase 5, named here.
   mutable copy of each item (`Copy`: labels, milestone, description, and the description a rewrite expects):
   `requestBlockers` (R28), `themes` (R16), `links` (R17), `propagation` (R18), `sections` (R19, R26, R27),
   `derivedStates` (R20), each gated by the
-  tracker's capabilities (R21), and answers a `RunPlan` of the count, the notes and the `RunWrite`s. `apply(writes)`
+  tracker's capabilities (R21), and answers a `RunPlan` of the count, the notes, the `RunWrite`s and the items as planned. `apply(writes)`
   sends them one by one (R22) and answers a `RunResult` per write, with its error or `null`. `sectionFormat` builds
   the `SectionFormat` of the profile and the connector.
 - `Profile.kt`: `DependencySettings`, `MarkerSettings`, `ThemeSettings`, `MustHaveSettings`, and their rules in
@@ -481,7 +483,7 @@ None: nothing is stored.
 | `priorityLevel` | labels, priority scale | the level from 1, or `null` |
 | `toWorkItemChange` | the item's current level or `null`, priority scale, milestone IDs by title | `WorkItemChange` or `null` |
 
-| `DependencyRun.plan` | none (the tracker, settings, work-item link and request versions are the run's) | `RunPlan(items, notes, writes)` |
+| `DependencyRun.plan` | none (the tracker, settings, work-item link and request versions are the run's) | `RunPlan(items, notes, writes, planned)` |
 | `DependencyRun.apply` | the writes to send, in order | one `RunResult(write, error)` per write |
 | `DependencySettings.sectionFormat` | the connector's work-item link | `SectionFormat` |
 
