@@ -1,0 +1,230 @@
+# Release notes
+
+_Role: the drafts of release notes: a draft is built from one or several parent work items, one section per parent
+and per child, pre-filled with the description and the comments people wrote, then edited and kept locally, with
+its header table and its final section, and resynced without losing the edits. Files covered:
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/releasenotes/ReleaseNotes.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleaseNotesPage.kt`. Tests: `ReleaseNotesTest.kt`,
+`ReleaseNotesPageTest.kt`, `ConformanceReplayTest.kt`._
+
+Status: the drafts implemented on 2026-12-19 (#141); the export as a PDF and its embedded images are specified
+with #142. Tickets: #20, #141, #142.
+
+## 1. Business need
+
+### Problem and goal
+
+At each delivery the owner of a product writes a release note: what the version brings, item by item. The matter
+is already in the tracker, as a parent work item and its child tasks, with their descriptions and the remarks made
+along the way; copying it by hand into a document takes an afternoon and forgets a task. HERMES reads the parents
+and their children, lays out one section per work item, and keeps the result as a draft that the owner rewrites
+freely: the draft is the owner's text, and the tracker is never written. The reference is the release notes of the
+Python HERMES, inventoried in `docs/inventory/release-notes.md`.
+
+### Users and roles
+
+- **The product owner**, who creates a draft, rewrites its sections, leaves some out, fills the header table and
+  resyncs when tasks were added. In the reference, reading the drafts needs the capability to read the release
+  notes, and creating, saving, resyncing and deleting one needs the capability to write them, which implies the
+  first; the drafts have no shared, read-only copy (REL-18). Until the roles exist, one user holds both.
+
+### Requirements
+
+#### What a draft is made of
+
+- **R1.** When HERMES reads the parent numbers typed for a draft, it keeps the whole numbers from 1, with or
+  without a "#" before them, each once, in the order typed; anything else is left out (REL-07).
+- **R2.** When HERMES reads a parent for a draft, it asks the tracker for the work item and its children
+  (`providers.md` R28) and takes them when there is one child or more. Else the parent keeps the title and the
+  description that read gave, or, when it gave no title, those of the work item read on its own; its children are
+  then the work items related to it in the same project, each read on its own, without comments, an unreadable one
+  being skipped; and the parent itself is then taken without comments. A read that fails counts as a read that
+  gave nothing, and a tracker without hierarchy or without links is not asked for them (REL-01, REL-11).
+- **R3.** When HERMES builds the sections of a draft, each parent gives a section for itself, then one per child,
+  in that order; a work item met twice, as a parent and as a child or under two parents, is kept once, where it
+  was first met. The sections are numbered from 0 in that order and are all included. The heading of a section is
+  "#<number> <title>". Its text is the description, trimmed, then, when people commented, the heading "##
+  Comments" and one paragraph per comment in order of arrival, "<author> — <day> : <text>", the author being "?"
+  when unknown, the day the first ten characters of the comment's time, left out with its dash when unknown, and
+  the text trimmed; the parts are separated by an empty line (REL-02, REL-08, REL-09).
+- **R4.** When a draft is created without a title, HERMES names it "Release Note — <title of the parent>" for one
+  parent that has a title, "Release Note (#a, #b)" for several parents or for one without title, and "Release
+  Note" without parent (REL-10).
+
+#### The drafts
+
+- **R5.** When `GET /release-notes` is requested, HERMES answers the page "Release notes · HERMES": the
+  navigation, where "Release notes" follows "Themes", the heading, the project line, the notice of the last action
+  once, and the drafts of the project, the last saved first, in a table: the title, which links to the draft, the
+  parents as "#a, #b", the number of sections, and the day and time of the last save; "No draft yet." when there
+  is none. Under "New release note", a form takes the parent work items, "their numbers separated by spaces or
+  commas", required, an optional title of 500 characters at most, and the button "Create the draft" (REL-06,
+  REL-17).
+- **R6.** When that form is sent (`POST /release-notes`), HERMES reads the numbers (R1), separated by spaces,
+  commas or semicolons. Without number it says "A release note needs the number of one parent work item or more."
+  and creates nothing. Else it reads each parent (R2); when one gave neither title, nor description, nor child, it
+  says "Work item #<n> could not be read: no draft was created." and creates nothing. Else it keeps a draft
+  (`storage.md` R21) with the parents, the title typed, trimmed and cut at 500 characters, or the default one
+  (R4), the sections (R3), an empty summary, an empty final section and no component, and answers 303 to the page
+  of the draft, which says "Created with <n> sections.". When reads of the tracker failed, the sentence "<k>
+  reads of the tracker failed, the first: <what>: <reason>." follows either notice, `<what>` being "the children
+  of #<n>", "work item #<n>" or "the work items related to #<n>", and each failure is logged. The profile always
+  names its delivery tracker, so the form is never disabled (REL-07, REL-10).
+- **R7.** When `GET /release-notes/<id>` is requested, HERMES answers the page "Release note · HERMES" of that
+  draft of the project, or 404 when the project has none of that number: the title as heading, the notice once,
+  the line "Parents: #a, #b · <n> sections · last saved <day and time>", and one form with the title, required;
+  the summary; under "Header table", one group of seven fields per component, "Software", "URL", "Version",
+  "Type", "Format", "Release note URL" and "Date", then one empty group, "New component"; under "Sections (<n>)",
+  one group per section in their order, named by the number of its work item, with the box "Include", the heading
+  and the text; under "Additional elements", the final section; and the button "Save". After it come the button
+  "Resync", a box to tick with the button "Delete", and the link "Back to the drafts" (REL-12, REL-14, REL-15).
+- **R8.** When that form is sent (`POST /release-notes/<id>`), HERMES replaces the title, trimmed and cut at 500
+  characters, a blank one keeping the old; the summary and the final section; the header table, built from the
+  groups in their order, each value trimmed, a group with seven empty fields being left out, so that emptying a
+  component removes it; and, for each section the form carries, its heading, its text and whether its box is
+  ticked. The order of the sections is not sent and stays. The line ends CR LF that a browser sends become LF.
+  HERMES dates the save, says "Saved." and comes back to the page; 404 for an unknown draft (REL-13, REL-14).
+- **R9.** When "Resync" is sent (`POST /release-notes/<id>/refresh`), HERMES reads the parents of the draft again
+  (R2) and builds their sections (R3). A work item the draft already has keeps its heading, its text, its box and
+  its order: the newer description of the tracker is not taken. A new work item is added with the tracker's text,
+  after the last order kept, in the order of the fresh list, so that no two sections share an order. A section
+  whose work item is no longer returned is dropped, unless a read of the tracker failed: then every section is
+  kept. The title, the summary, the final section and the header table are untouched. HERMES dates the save and
+  says "Resynced: <a> added, <d> dropped.", followed, when reads failed, by the sentence of R6 and "No section was
+  dropped."; 404 for an unknown draft (REL-03, REL-16).
+- **R10.** When "Delete" is sent (`POST /release-notes/<id>/delete`), HERMES deletes nothing unless the box is
+  ticked, and says "Tick the box to delete the draft."; ticked, it deletes the draft, comes back to the list and
+  says "Deleted: <title>."; 404 for an unknown draft. Nothing of these pages writes to the tracker, and the four
+  forms answer 403 to a form of another site (`work-queues.md` R34) (REL-06).
+
+### Business rules and data
+
+- **A draft** belongs to a project of a tracker. It has a number given by the store, its parents, a title, a
+  summary, sections, a final section, a header table, and the times it was created and last saved.
+- **A section** has the number of the work item it came from, a heading, a text in Markdown, an order and whether
+  it is included. Leaving a section out does not lose it.
+- **A component** of the header table has seven texts: software, URL, version, type, format, release note URL and
+  date. A text may hold a Markdown link.
+- **The words written into a draft**, "Release Note" and "Comments", come from the message catalogue, as every
+  text of the pages.
+
+### Errors and edge cases
+
+- A parent number that names no work item creates no draft (R6); at a resync it gives a section the draft already
+  has or an empty one, and, as its reads failed, drops nothing (R9).
+- A tracker that fails for the children only gives a draft from the related work items, and the notice says so
+  (R6); nothing is retried.
+- A link to a work item of another project is not followed: its number would name another work item of this
+  project (R2).
+- A draft of another project, or an unknown number, is not found (R7 to R10).
+- A form that carries no section, or not all of them, leaves the others as they are (R8).
+
+### Non-functional requirements
+
+- **Read-only for the tracker.** Creating and resyncing read; no request with a method other than GET is sent but
+  the query of `providers.md` R28, which is a read.
+- **Requests.** A parent costs one query; in the fallback, two requests for the related work items, then one per
+  related work item.
+
+### Success criteria
+
+- R1: the numbers kept and left out, with and without "#" (`ReleaseNotesTest.kt::readsTheParentNumbers`), and the
+  fixture `release-notes/parentNumbers.json`, replayed (the replay of `conformance.md`).
+- R2: the fixture `release-notes/fallbackSource.json`, replayed; through the page, the related work items of the
+  project when there is no child, a link to another project left out, and the fallback when the read of the
+  children fails (`ReleaseNotesPageTest.kt::fallsBackOnTheRelatedWorkItems`).
+- R3: the fixture `release-notes/draftSections.json`, replayed, and the sections of a draft of two parents
+  (`ReleaseNotesPageTest.kt::createsADraftFromItsParents`).
+- R4: the fixture `release-notes/defaultTitle.json`, replayed, and the titles of three drafts
+  (`ReleaseNotesPageTest.kt::createsADraftFromItsParents`).
+- R5: the empty page with its form, then the table, its order, its link and the drafts of another project left out
+  (`ReleaseNotesPageTest.kt::listsTheDrafts`).
+- R6: the draft created from two parents, its sections, the three titles, no number, an unreadable parent, a form
+  of another site, and no write attempt (`ReleaseNotesPageTest.kt::createsADraftFromItsParents`), and
+  `ReleaseNotesPageTest.kt::fallsBackOnTheRelatedWorkItems` for the sentence of the failed reads.
+- R7: each field of the form, the order of the sections, the empty component, the other forms, an unknown draft
+  (`ReleaseNotesPageTest.kt::showsTheDraftToEdit`).
+- R8: each part replaced, the line ends, an unticked box, an empty component left out, a blank title, a section
+  the form does not carry, an unknown draft, a form of another site (`ReleaseNotesPageTest.kt::savesADraft`), and
+  the fixture `release-notes/componentTable.json`, replayed.
+- R9: the fixture `release-notes/resyncMerge.json`, replayed; the orders after a resync and a dropped section
+  (`ReleaseNotesTest.kt::ordersNewSectionsAfterTheKeptOnes`); every section kept when a read failed
+  (`ReleaseNotesTest.kt::keepsEverySectionWhenAReadFailed`); through the page, with its notices
+  (`ReleaseNotesPageTest.kt::resyncsADraft`).
+- R10: the box not ticked, the deletion and its notice, an unknown draft, a form of another site
+  (`ReleaseNotesPageTest.kt::deletesADraft`).
+
+### Out of scope
+
+- **The export as a PDF**: the title block, the header table printed transposed, the summary, the sections, the
+  final section, the Markdown rendered and the download (REL-04, REL-19, REL-20, REL-21), and **the images
+  embedded** in it (REL-05, REL-22, REL-23, REL-24): the next part of the slice, #142. Until then the list has no
+  PDF link.
+- **The capabilities that read and write the release notes** (REL-18): they come with the roles, in the slice
+  "Settings, secrets, roles, sharing, history".
+- **Changing the order of the sections**: the reference does not offer it either.
+
+## 2. Technical solution
+
+### Design
+
+- `core`, `releasenotes/ReleaseNotes.kt`, pure and common: `parentNumbers` (R1), `releaseParent` (R2), which takes
+  the three reads as functions and is inline so that they may suspend, `draftSections` (R3), `defaultTitle` (R4),
+  `componentTable` (R8) and `resyncMerge` (R9), with the types `ReleaseNote` and `NoteSection`, serialisable for
+  the store, and `COMPONENT_FIELDS`.
+- `app`, `ReleaseNotesPage.kt`: `releaseNotesPages` installs the six routes. `families` reads the parents through
+  the connector and gathers the failures; the drafts are read and kept through `LocalStore` (`storage.md` R21).
+  `ToDoView.kt`: `pagesNav` gains "Release notes". `Main.kt` installs the pages.
+- The demo tracker gives work item 1 a comment and two child tasks (`skeleton.md` R19).
+
+### Data model and migrations
+
+The table `release_note` of `storage.md` (version 6 of the schema): a draft is one JSON document, with the times of
+its creation and of its last save beside it.
+
+### Interfaces
+
+| Route | Parameters | Answer |
+|---|---|---|
+| `GET /release-notes` | none | the list and the form (R5) |
+| `POST /release-notes` | `parents`, `title` | 303 to the draft, or to the list when nothing was created (R6) |
+| `GET /release-notes/<id>` | none | the page of the draft, or 404 (R7) |
+| `POST /release-notes/<id>` | `title`, `intro`, `extra`; one of each of the seven fields per component; `heading-<n>`, `body-<n>`, `included-<n>` per section of work item `<n>` | 303 to the draft (R8) |
+| `POST /release-notes/<id>/refresh` | none | 303 to the draft (R9) |
+| `POST /release-notes/<id>/delete` | `confirm`, "yes" | 303 to the list, or to the draft when not confirmed (R10) |
+
+### Traceability
+
+| Requirement | Code | Tests |
+|---|---|---|
+| R1 to R4 | `ReleaseNotes.kt` | `ReleaseNotesTest.kt`, `ConformanceReplayTest.kt`, `ReleaseNotesPageTest.kt` |
+| R5 to R7, R10 | `ReleaseNotesPage.kt` | `ReleaseNotesPageTest.kt` |
+| R8, R9 | `ReleaseNotesPage.kt`, `ReleaseNotes.kt` | `ReleaseNotesPageTest.kt`, `ReleaseNotesTest.kt`, `ConformanceReplayTest.kt` |
+
+### Decisions and pitfalls
+
+- **A new section never shares the order of a kept one** (2026-12-19, #141): the reference gives a new work item
+  its position in the fresh list, which can equal the order of a kept section (REL-16). The owner decided on
+  2026-12-18 that the defect is fixed; a new section comes after the last kept order.
+- **A failed read drops nothing** (2026-12-19, #141): in the reference a tracker out of reach at a resync gives
+  parents without children, and every child section is dropped with its edits. The resync keeps every section as
+  soon as one read failed, and says so.
+- **A parent that cannot be read creates no draft** (2026-12-19, #141): the reference creates a draft of one empty
+  section for a mistyped number.
+- **The failed reads are said** (2026-12-19, #141): the reference falls back on the related work items silently,
+  and the draft then misses the tasks without a word.
+- **One field for the parents, one empty component** (2026-12-19, #141): the reference adds and removes rows and
+  cards with a script. The pages have no script but the copy: the numbers are typed in one field, and a new
+  component is offered after the others at each display.
+- **A box to tick before deleting**, as for the themes (`themes.md`), and the deletion on the page of the draft
+  only: the list has no button per row.
+- **A draft is one JSON document** (2026-12-19, #141), as in the reference, where the sections and the components
+  are JSON columns: nothing queries inside a draft.
+- **Pitfall: the fallback path reads no comment**, even for the parent, whose comments the first read may have
+  given: the fixture `fallbackSource` pins it.
+- **Pitfall: a text area is sent with CR LF**: kept as sent, a section would never equal the text of the tracker
+  again, and the PDF would print stray characters.
+
+### Open questions
+
+None.

@@ -300,6 +300,7 @@ The fixtures' neutral inputs map to these parameters: `steeringMarkers` to `Mark
      asks the lock per operation, whichever is smaller and true. Applied in `providers.md` R14: the connector sends
      nothing to the query endpoint, so it declares no read-only path, and a test shows that a POST there is locked like
      any write; the slice that adds the query endpoint client declares the path and proves that it builds queries only.
+     Done on 2026-12-19 with the release notes (`providers.md` R28).
 
 ### Open questions
 

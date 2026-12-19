@@ -74,7 +74,7 @@ configured address.
   When the tracker answers with a redirection (3xx), the request fails with an error naming the target address, and
   the token is not sent to it.
 - **R4.** When a later slice needs to change a tracker, the connector offers only the writes of R10, R11, R25, R26
-  and R27: no operation deletes a work item, changes or deletes a comment, or writes the weight, removing a link
+  and R27, the query of R28 being a read: no operation deletes a work item, changes or deletes a comment, or writes the weight, removing a link
   leaves both work items as they are, and deleting a label leaves every work item, without it; the one comment it can add is the reminder of WALL-E (R26), which the
   application never sends (GRD-01, GRD-08, GRD-12).
 - **R5.** When a request fails, the error is one of these, and its message never contains the token:
@@ -117,8 +117,8 @@ configured address.
 #### Capabilities
 
 - **R9.** When a caller asks a connector what it supports, it gets its capabilities, among "description writes",
-  "labels", "milestones", "assignees", "links", "history" and "comments"; reading work items, one by one or all of
-  them, needs none. The GitLab connector declares all seven. When a caller asks for an operation whose capability the connector
+  "labels", "milestones", "assignees", "links", "history", "comments" and "hierarchy"; reading work items, one by one or all of
+  them, needs none. The GitLab connector declares all eight. When a caller asks for an operation whose capability the connector
   does not declare, the connector fails with "the tracker does not support <capability>" before it reads or writes
   anything: reading labels or a label history, or a change that adds or removes labels, needs "labels"; reading
   milestones or a milestone history, or a change of milestone, needs "milestones" (a history needs "history" too);
@@ -152,9 +152,9 @@ configured address.
   `repository.manage`), and the current role's capabilities, which the caller sets for the length of an interactive
   request and which are absent anywhere else (start-up, WALL-E, tests, batch runs). A refused request is not sent and
   fails with "the current role may not write to the delivery tracker: it has none of the capabilities issues.write,
-  repository.manage. The personal token does not change this: the role is at fault." The GitLab connector declares no
-  read-only path: every request it sends with a method other than GET, HEAD or OPTIONS is a write for the lock,
-  including one sent to the query endpoint (GRD-09, GRD-17).
+  repository.manage. The personal token does not change this: the role is at fault." The GitLab connector declares
+  one read-only path, `/api/graphql`, the query endpoint, where it sends queries only (R28): every other request it
+  sends with a method other than GET, HEAD or OPTIONS is a write for the lock (GRD-09, GRD-17).
 - **R15.** When the connector is built with a plan, for the shadow run (A1), it reads, re-reads, guards and asks the
   lock as it otherwise would, but records each write in the plan instead of sending it, as its method, its path
   without host, and its JSON body; it takes no backup, as nothing is rewritten, and a change answers with the work
@@ -177,6 +177,17 @@ configured address.
   already taken, fails with its status (R5). The three are writes for the role lock (R14); with a plan (R15) they
   are recorded instead of sent, a creation answering the label it would send, with the ID 0. The in-memory
   connector, which has no labels (R16), refuses the three with "the tracker does not support labels" (BKL-07).
+- **R28.** When HERMES reads the family of a work item, the connector asks the tracker's query endpoint, in one
+  request, for the work item of that number, its comments, and its child work items with theirs, 100 children at
+  most. It answers the work item and each child with its number, title, description, empty when there is none,
+  whether it is closed, and the comments people wrote, in order of arrival, those of the first 100 discussions:
+  each with its author's name, else username, else empty, its text and its time; a comment the tracker wrote
+  itself is left out. More than 100 children fail with "more than 100 children of work item #<n>: not supported by
+  this version"; no work item of that number, with "work item #<n> was not found (HTTP 404)"; an answer that
+  carries errors, with "unexpected answer from the tracker: the query endpoint answered: <first error>". The
+  request is a read: it passes the role lock on its path (R14), it is sent even with a plan (R15), and the
+  connector refuses, before sending, a document that is not a query. The in-memory connector, which has no
+  hierarchy, refuses with "the tracker does not support hierarchy" (PRV-13).
 - **R26.** When WALL-E's reminders read the comments of a work item (`ci-robot.md` R14), the connector answers each
   comment with its text, empty when the tracker gives none, and whether the tracker wrote it itself, as it does to
   record a change of label or of state; it reads every page (R2), in the order the tracker gives. When they add a
@@ -188,8 +199,8 @@ configured address.
 #### The in-memory connector
 
 - **R16.** HERMES has an in-memory delivery-tracker connector, seeded with work items, milestones and members, whose
-  capabilities differ from GitLab's: description writes, milestones and assignees, without labels, links, history
-  or comments.
+  capabilities differ from GitLab's: description writes, milestones and assignees, without labels, links, history,
+  comments or hierarchy.
   It follows R1 (order and duplicates), R8 (one work item, milestones, members), R9, R10 for what it supports, and R12
   to R14, and the same abstraction tests run on it and on the GitLab connector (plan, Phase 5; PRV-13: the in-memory
   connector of its genericity note).
@@ -348,6 +359,10 @@ configured address.
 - R11: `GitLabTrackerTest.kt::addsAndRemovesLinks`.
 - R25: `GitLabTrackerTest.kt::writesMilestones` (the requests and their bodies, the missing milestone),
   `TrackerContractTest.kt::createsAndChangesAMilestone` (both connectors).
+- R28: the request, its document and its variables, the comments kept and left out, the author's fallbacks, a
+  role without capability and a plan, a missing work item, a missing project, more children than a page, an answer
+  of errors, a document that is not a query, and the same read against the synthetic tracker
+  (`GitLabTrackerTest.kt::readsAFamilyThroughTheQueryEndpoint`); the in-memory connector's refusal is one of R9's.
 - R27: the three requests and their bodies, a name with a reserved character, the work items following, a name
   taken, a missing label, and a plan that sends nothing (`GitLabTrackerTest.kt::writesLabels`).
 - R12: the live text is re-read and guarded, an attachment kept, nothing sent on refusal, no regions no write
@@ -453,7 +468,7 @@ Phase 5, named here.
 
 - **`core`**, `DeliveryTracker.kt`: the interface `DeliveryTracker` (`capabilities`, `workItems`, `workItem`, `labels`,
   `milestones`, `members`, `links`, `labelEvents`, `milestoneEvents`, `update`, `addLink`, `removeLink`,
-  `createMilestone`, `updateMilestone`, `createLabel`, `renameLabel`, `deleteLabel`); the enum
+  `createMilestone`, `updateMilestone`, `createLabel`, `renameLabel`, `deleteLabel`, `family`); the enum
   `Capability`; `WorkItemChange`; `DescriptionWrites` (the managed regions and the backup); `CurrentRole`, a coroutine
   context element; `PlannedWrite`; `ErrorDescription` (R6) with its two cases and their normalisation;
   `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`; `DELIVERY_TRACKER_WRITE`, the
@@ -518,6 +533,7 @@ None: nothing is stored.
 | `links(number)`, `addLink(number, target, type)`, `removeLink(number, linkId)` | links; nothing (R11) | links |
 | `createMilestone(change)`, `updateMilestone(id, change)`, with `MilestoneChange(title, startDate, dueDate, description, open)`, `null` leaving a part out | the milestone (R25) | milestones |
 | `createLabel(name, color)`, `renameLabel(name, newName)`, `deleteLabel(name)` | the label created; nothing (R27) | labels |
+| `family(number)`, with `WorkItemFamily(parent, children)`, `FamilyItem(number, title, description, state, comments)` and `HumanComment(author, body, createdAt)` | the work item and its children (R28) | hierarchy |
 | `update(number, change)` | the work item after the change (R10) | per part of the change (R9) |
 | `comments(number)`, `addComment(number, body)`, with `Comment(body, system)` | the comments; nothing (R26) | comments |
 
@@ -564,6 +580,7 @@ GitLab requests, under the API address, `<project>` URL-encoded:
 | `links`, `addLink`, `removeLink` | `GET` and `POST /projects/<project>/issues/<number>/links`, `DELETE …/links/<link ID>` |
 | `createMilestone`, `updateMilestone` | `POST /projects/<project>/milestones`, `PUT …/milestones/<ID>` with `state_event`, "close" or "activate" |
 | `createLabel`, `renameLabel`, `deleteLabel` | `POST /projects/<project>/labels` with `{"name", "color"}`, `PUT …/labels/<encoded name>` with `{"new_name"}`, `DELETE …/labels/<encoded name>` |
+| `family` | `POST <API address without its last segment "v4">/graphql` with `{"query", "variables": {"fullPath", "iid"}}`: `project.workItems(iid)` with the description, notes and hierarchy widgets |
 | `labelEvents`, `milestoneEvents` | `GET /projects/<project>/issues/<number>/resource_label_events` and `…/resource_milestone_events`, `?per_page=100&page=<n>` |
 | `comments`, `addComment` | `GET /projects/<project>/issues/<number>/notes?per_page=100&page=<n>` and `POST …/notes` with `{"body": "<text>"}` |
 
@@ -583,6 +600,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 | R25 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R26 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R27 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
+| R28 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 
@@ -602,11 +620,14 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 - **The current role is a coroutine context element** (2026-12-18): Kotlin's way of carrying a value for the length of
   a request, as the reference's per-request context variable does; absent outside an interactive request. Rejected: a
   role parameter of the connector (it cannot know which request it serves), a global (shared by concurrent requests).
-- **No read-only path for the GitLab connector** (2026-12-18, `guards.md` question 7): the connector sends nothing to
-  the query endpoint, so it declares no such path, and a POST there is a write for the lock
-  (`GitLabTrackerTest.kt::locksEveryWriteItSends`). The slice that adds the query endpoint client (PRV-21, "Backlog
-  steering") declares the path and proves, by a test, that its client builds queries only. Rejected: asking the lock
-  per operation (a change of `guards.md` R11 and of its fixture, for a path no request uses yet).
+- **One read-only path, the query endpoint** (2026-12-19, #141, `guards.md` question 7): until the release notes the
+  connector sent nothing there and declared no such path. It now declares `/api/graphql`, and proves that it builds
+  queries only: one function sends there, it refuses a document that does not start with `query`, and the one
+  document is a constant (`GitLabTrackerTest.kt::readsAFamilyThroughTheQueryEndpoint`). Rejected: asking the lock
+  per operation (a change of `guards.md` R11 and of its fixture). PRV-21 will reuse the same function.
+- **The family is read in one page** (2026-12-19, #141): 100 children at most, an error beyond, and the comments
+  of the first 100 discussions, silently: a parent of a release has a handful of tasks, and a missing remark is
+  seen in the draft, which is edited by hand anyway.
 - **Strict bounds on every paginated read** (2026-12-18), as the skeleton decided for work items: the reference stops
   silently after 10 pages of labels and 20 pages of events, and a truncated list would be a wrong answer shown as
   right. Milestones and members are one page of 100, an error above; the reference reads milestones in one page of

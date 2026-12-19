@@ -3,7 +3,7 @@
 _Role: the local store of HERMES, one SQLite file opened through SQLDelight, with its schema versions and migrations,
 and its first two uses: the backups of descriptions taken before a rewrite, and the cache of the work items and
 milestones of a project that a refresh replaces, with the days each work item entered its release, its workflow
-state and its blocked state; with where the application keeps the file, how it opens it when it starts, and the
+state and its blocked state; the release note drafts of a project; with where the application keeps the file, how it opens it when it starts, and the
 refresh run that fills the cache. Files covered:
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LocalStore.kt`, `storage/build.gradle.kts`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/EntryDays.kt`, the
@@ -44,7 +44,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 #### Opening and schema versions
 
 - **R1.** When the application opens the store on a file that does not exist or is empty, HERMES creates the file and
-  writes the current schema in it, at version 5; when the file already holds version 5, HERMES opens it as it is, with
+  writes the current schema in it, at version 6; when the file already holds version 6, HERMES opens it as it is, with
   its data.
 - **R2.** When the file holds an older version of the schema, HERMES upgrades it to the current version in one
   transaction, keeping every row; if a step fails, the file keeps its old version and its data, and the opening fails
@@ -129,6 +129,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   whole days from the day it entered it to the current day, with the state and the day of the record, for its
   project; nothing when the entry day is missing, unreadable or after the current day. A recording deletes the
   records of the project older than 550 days (PRV-24).
+- **R21.** When the application keeps a release note draft of a project (`release-notes.md` R6), HERMES stores it
+  under the tracker address and the project path, with a number of its own, from 1 and never given twice in the
+  file, even after a deletion, and the times of its creation and of its last save. It gives the drafts of a
+  project, the last saved first, and one draft by its number; it replaces a draft that exists and dates the save;
+  it deletes one; a save and a deletion answer whether the project had the draft (REL-02, REL-06).
 
 ### Business rules and data
 
@@ -136,7 +141,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   exist: the store creates the file, the application its directory (R14).
 - **Schema version.** An integer written in the file, from 1. Version 1 holds the description backups; version 2 adds
   the work-item and milestone cache; version 3 adds the other fields of a work item and of a milestone, and the time
-  of the last refresh; version 4 adds the settings of a project; version 5 adds the entry days of a work item and
+  of the last refresh; version 4 adds the settings of a project; version 6 adds the release note drafts; version 5 adds the entry days of a work item and
   the durations of the states left. A file without a version (version 0) and without tables is a new file.
 - **Item key.** A tracker, a project and an item reference, three texts, compared exactly:
   - the tracker is the address of its API as the profile gives it (`deliveryTracker.apiUrl`, for example
@@ -183,14 +188,16 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 
 ### Success criteria
 
-- R1: a missing file and an empty file get version 5 and the tables of the backups and of the cache; a reopened file
+- R1: a missing file and an empty file get version 6 and the tables of the backups and of the cache; a reopened file
   keeps its data (`StorageTest.kt::createsTheSchemaInANewFile`).
-- R2: a file at version 1 with backups opens at version 5 with its backups and an empty cache
+- R2: a file at version 1 with backups opens at version 6 with its backups and an empty cache
   (`StorageTest.kt::upgradesAVersionOneFileKeepingItsBackups`); a file at version 2 with a cached item and a cached
-  milestone opens at version 5 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`); a file at
-  version 4 with a cached item opens at version 5 with it, without entry days and without durations
+  milestone opens at version 6 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`); a file at
+  version 5 with a cached item opens at version 6 with it and without draft
+  (`StorageTest.kt::upgradesAVersionFiveFileKeepingItsCache`); a file at
+  version 4 with a cached item opens at version 6 with it, without entry days and without durations
   (`StorageTest.kt::upgradesAVersionFourFileKeepingItsCache`).
-- R3: a file at version 6 is refused with the message, and its bytes are unchanged
+- R3: a file at version 7 is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAFileOfANewerHermes`).
 - R4: a SQLite file with another application's table is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAnotherApplicationsDatabase`).
@@ -238,6 +245,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   durations recorded per project, kept 550 days, deleted by the next recording
   (`StorageTest.kt::recordsTheDurationsOfTheStatesLeft`).
 - R19, R20: the fixture `providers/transitionDates.json`, replayed (the replay of `conformance.md`).
+- R21: two drafts of a project and one of another, their numbers, their order, a save and its time, a draft of
+  another project or tracker not found, a deletion, and a number not given again
+  (`StorageTest.kt::keepsReleaseNoteDrafts`); a file of the version before opens without draft
+  (`StorageTest.kt::upgradesAVersionFiveFileKeepingItsCache`).
 
 ### Out of scope / deferred
 
@@ -288,7 +299,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - `setting(tracker, project, key)` and `saveSetting(tracker, project, key, value)` (R17).
   - `close()`: closes the driver. `StoreOpenException` carries the messages of R3 and R4.
 - The SQL is in `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`: the migrations `0.sqm`,
-  `1.sqm`, `2.sqm` and `3.sqm`, and the queries `DescriptionBackup.sq`, `Cache.sq` and `Setting.sq`; SQLDelight generates the database class
+  `1.sqm`, `2.sqm` and `3.sqm`, and the queries `DescriptionBackup.sq`, `Cache.sq`, `Setting.sq` and `ReleaseNote.sq`; SQLDelight generates the database class
   `HermesDatabase` and its queries into `storage/build/`, and derives the schema from the migrations.
 - The functions are blocking (JDBC): a caller in a coroutine runs them on `Dispatchers.IO`. The application adapts
   `saveDescriptionBackup` to the connector's `suspend (itemId: String, previous: String) -> Unit`, with the tracker
@@ -319,6 +330,7 @@ version is the number of migration files.
 | 3 | `2.sqm` | `work_item` gains `description` (default empty), `labels` and `assignees` (JSON arrays of texts, default `[]`), `milestone`, `milestone_due_date`, `author`, `created_at`, `updated_at`, `closed_at`, `due_date` (texts or null), `weight`, `project_id` (integers or null) and `comment_count` (default 0); `milestone` gains `open` (0 or 1, default 1), `start_date` (text or null), `description` and `web_url` (default empty); new table `cache_refresh` (`tracker`, `project`, `refreshed_at` milliseconds since 1970 UTC; key `tracker`, `project`) |
 | 4 | `3.sqm` | `setting` (`tracker`, `project`, `key`, `value` texts; key `tracker`, `project`, `key`) |
 | 5 | `4.sqm` | `work_item` gains `release_since`, `state_since`, `blocked_since` (ISO dates or null); `state_duration` (`tracker`, `project`, `state` texts; `days` integer; `recorded_on` ISO date) |
+| 6 | `5.sqm` | `release_note` (`id` integer, the key, never given twice; `tracker`, `project` texts; `document`, the draft as JSON; `created_at`, `updated_at` in milliseconds) |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -356,6 +368,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R17 | `LocalStore.kt`, `Setting.sq`, `3.sqm` | `StorageTest.kt` |
 | R18 | `LocalStore.kt` (`saveWorkItem`), `Cache.sq` | `StorageTest.kt` |
 | R19, R20 | `EntryDays.kt`, `LocalStore.kt`, `Cache.sq`, `4.sqm`, `Store.kt` | `EntryDaysTest.kt`, `StorageTest.kt`, `StoreTest.kt`, `ConformanceReplayTest.kt` |
+| R21 | `LocalStore.kt`, `ReleaseNote.sq`, `5.sqm` | `StorageTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls

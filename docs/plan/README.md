@@ -158,7 +158,8 @@ then shadow run with zero difference, then done.
   items (#129); the roadmap follows the releases on the page "Milestones" (#131); the weekly report is the page "Report", specified in [`weekly-report.md`](../spec/weekly-report.md) (#135), which ends the slice. The cache records the day a work item entered its release, its state and its blocked state, and the durations of the states left (#133); what the figures still wait for from the history is #127.
 - Themes. The overview of the themes and the report of one theme are the pages "Themes", specified in
   [`themes.md`](../spec/themes.md) (#137), which also creates, renames and deletes the theme labels (#138). The slice is done.
-- Release notes and exports.
+- Release notes and exports. The drafts of release notes are the pages "Release notes", specified in
+  [`release-notes.md`](../spec/release-notes.md) (#141); their export as a PDF follows (#142).
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:
