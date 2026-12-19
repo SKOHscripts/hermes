@@ -4,10 +4,12 @@ import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.core.HermesBuild
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
@@ -17,6 +19,8 @@ import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.system.exitProcess
 import io.ktor.client.engine.cio.CIO as ClientCIO
 
@@ -32,10 +36,20 @@ private val DEFAULT_PORTS = 8000..8019
 sealed interface Launch {
     data class Exit(val code: Int) : Launch
 
-    class Running(val server: EmbeddedServer<*, *>, val port: Int, val demo: FakeGitLab?, private val demoServer: FakeGitLabServer?) : Launch {
+    class Running(
+        val server: EmbeddedServer<*, *>,
+        val port: Int,
+        /** The local store, open until [stop] (storage R14, R15). */
+        val store: LocalStore,
+        val demo: FakeGitLab?,
+        private val demoServer: FakeGitLabServer?,
+        private val demoStoreFile: Path?,
+    ) : Launch {
         fun stop() {
             server.stop(0, 0)
             demoServer?.stop()
+            store.close()
+            demoStoreFile?.let(Files::deleteIfExists)
         }
     }
 }
@@ -97,7 +111,8 @@ suspend fun launch(
         return Launch.Exit(2)
     }
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
-    return serve(profile, token, chosen, null, null, out, err)
+    val store = openStore(env, err) ?: return Launch.Exit(2)
+    return serve(profile, token, chosen, store, null, null, null, out, err)
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -150,21 +165,32 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     val example = parseProfile(Launch::class.java.getResource("/profiles/example.json")!!.readText())
     val profile = example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = demoServer.apiUrl))
     out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
-    return serve(profile, DemoData.TOKEN, chosen, fake, demoServer, out, err)
+    val (store, file) = openDemoStore()
+    return serve(profile, DemoData.TOKEN, chosen, store, fake, demoServer, file, out, err)
 }
 
-private fun serve(
+private suspend fun serve(
     profile: Profile,
     token: String,
     port: Int,
+    store: LocalStore,
     demo: FakeGitLab?,
     demoServer: FakeGitLabServer?,
+    demoStoreFile: Path?,
     out: (String) -> Unit,
     err: (String) -> Unit,
 ): Launch {
     val settings = profile.deliveryTracker
     val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO))
+    if (demo != null) {
+        // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.
+        try {
+            refreshCache(tracker, store, settings)
+        } catch (e: TrackerException) {
+            err("refresh: ${e.message}")
+        }
+    }
     val server = embeddedServer(CIO, port = port, host = HOST) { workItemsPage(profile, tracker, err) }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
-    return Launch.Running(server, port, demo, demoServer)
+    return Launch.Running(server, port, store, demo, demoServer, demoStoreFile)
 }

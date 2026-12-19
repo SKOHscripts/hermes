@@ -2,19 +2,22 @@ package com.skohscripts.hermes.storage
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
-import java.time.LocalDate
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 
 /** A description as it was before a rewrite (docs/spec/storage.md R7). */
 data class DescriptionBackup(val text: String, val savedAt: Instant)
 
-/** A milestone of the cache: the store's own type while the core has none (storage.md § Open questions). */
-data class CachedMilestone(val id: Long, val title: String, val dueDate: LocalDate?)
+/** Labels and assignees are one column each, a JSON array of texts (storage.md § Decisions). */
+private val TEXTS = ListSerializer(String.serializer())
 
 /** Why a file was not opened (storage R3, R4). */
 class StoreOpenException(message: String) : Exception(message)
@@ -45,33 +48,52 @@ class LocalStore private constructor(
         }.executeAsList()
 
     /**
-     * Replaces the cache of a project with what a refresh read, in one transaction, and returns the number of cached
-     * items that are no longer listed (storage R9 to R11). A number or identifier listed twice fails the table's key,
-     * which rolls the whole replacement back.
+     * Replaces the cache of a project with what a refresh read, in one transaction, records the time of the refresh,
+     * and returns the number of cached items that are no longer listed (storage R9 to R12). A number or identifier
+     * listed twice fails the table's key, which rolls the whole replacement back.
      */
-    fun replaceProjectCache(tracker: String, project: String, items: List<WorkItem>, milestones: List<CachedMilestone>): Int {
+    fun replaceProjectCache(tracker: String, project: String, items: List<WorkItem>, milestones: List<Milestone>): Int {
         val q = database.cacheQueries
         return database.transactionWithResult {
-            val before = q.workItems(tracker, project).executeAsList().map { it.number }
+            val before = q.workItemNumbers(tracker, project).executeAsList()
             q.deleteWorkItems(tracker, project)
-            items.forEach { q.insertWorkItem(tracker, project, it.number, it.title, it.state.name, it.webUrl) }
+            for (item in items) {
+                q.insertWorkItem(
+                    tracker, project, item.number, item.title, item.state.name, item.webUrl, item.description,
+                    Json.encodeToString(TEXTS, item.labels), item.milestone, item.milestoneDueDate,
+                    Json.encodeToString(TEXTS, item.assignees), item.author, item.createdAt, item.updatedAt, item.closedAt,
+                    item.dueDate, item.weight?.toLong(), item.commentCount.toLong(), item.projectId,
+                )
+            }
             q.deleteMilestones(tracker, project)
-            milestones.forEach { q.insertMilestone(tracker, project, it.id, it.title, it.dueDate?.toString()) }
+            for (m in milestones) {
+                q.insertMilestone(tracker, project, m.id, m.title, if (m.open) 1 else 0, m.startDate, m.dueDate, m.description, m.webUrl)
+            }
+            q.setRefreshedAt(tracker, project, clock.instant().toEpochMilli())
             (before.toSet() - items.map { it.number }.toSet()).size
         }
     }
 
-    /** The cached work items of a project, by number (storage R9). */
+    /** The cached work items of a project, by number, with every field a refresh handed (storage R9, R13). */
     fun workItems(tracker: String, project: String): List<WorkItem> =
-        database.cacheQueries.workItems(tracker, project) { number, title, state, webUrl ->
-            WorkItem(number, title, WorkItemState.valueOf(state), webUrl)
+        database.cacheQueries.workItems(tracker, project) { number, title, state, webUrl, description, labels, milestone,
+                                                             milestoneDueDate, assignees, author, createdAt, updatedAt, closedAt, dueDate, weight, commentCount, projectId ->
+            WorkItem(
+                number, title, WorkItemState.valueOf(state), webUrl, description, Json.decodeFromString(TEXTS, labels), milestone,
+                milestoneDueDate, Json.decodeFromString(TEXTS, assignees), author, createdAt, updatedAt, closedAt, dueDate,
+                weight?.toInt(), commentCount.toInt(), projectId,
+            )
         }.executeAsList()
 
-    /** The cached milestones of a project, by identifier (storage R9). */
-    fun milestones(tracker: String, project: String): List<CachedMilestone> =
-        database.cacheQueries.milestones(tracker, project) { id, title, dueDate ->
-            CachedMilestone(id, title, dueDate?.let(LocalDate::parse))
+    /** The cached milestones of a project, by identifier (storage R9, R13). */
+    fun milestones(tracker: String, project: String): List<Milestone> =
+        database.cacheQueries.milestones(tracker, project) { id, title, open, startDate, dueDate, description, webUrl ->
+            Milestone(id, title, open != 0L, startDate, dueDate, description, webUrl)
         }.executeAsList()
+
+    /** The time of the last refresh of a project, or `null` when it was never refreshed (storage R12). */
+    fun refreshedAt(tracker: String, project: String): Instant? =
+        database.cacheQueries.refreshedAt(tracker, project).executeAsOneOrNull()?.let(Instant::ofEpochMilli)
 
     override fun close() = driver.close()
 

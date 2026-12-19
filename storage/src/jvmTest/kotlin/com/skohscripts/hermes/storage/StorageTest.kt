@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.storage
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
@@ -9,7 +10,6 @@ import java.nio.file.Path
 import java.sql.DriverManager
 import java.time.Clock
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.readBytes
@@ -42,20 +42,20 @@ class StorageTest {
         val missing = file()
         LocalStore.open(missing).use { store ->
             store.saveDescriptionBackup(tracker, "group/app", "12", "Before")
-            assertEquals(0, store.replaceProjectCache(tracker, "group/app", listOf(item(1)), listOf(CachedMilestone(7, "Q1", null))))
+            assertEquals(0, store.replaceProjectCache(tracker, "group/app", listOf(item(1)), listOf(Milestone(7, "Q1", true))))
         }
-        assertEquals(2, userVersion(missing))
+        assertEquals(3, userVersion(missing))
         LocalStore.open(missing).use { store ->
             assertEquals(listOf("Before"), store.descriptionBackups(tracker, "group/app", "12").map { it.text })
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
-            assertEquals(listOf(CachedMilestone(7, "Q1", null)), store.milestones(tracker, "group/app"))
+            assertEquals(listOf(Milestone(7, "Q1", true)), store.milestones(tracker, "group/app"))
         }
         val empty = Files.createFile(file("empty.db"))
         LocalStore.open(empty).use { store -> assertEquals(emptyList(), store.workItems(tracker, "group/app")) }
-        assertEquals(2, userVersion(empty))
+        assertEquals(3, userVersion(empty))
     }
 
-    /** storage R2: a file at version 1 with backups is upgraded to version 2, its backups kept. */
+    /** storage R2: a file at version 1 with backups is upgraded to the current version, its backups kept. */
     @Test
     fun upgradesAVersionOneFileKeepingItsBackups() {
         val old = file()
@@ -75,18 +75,37 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
         }
-        assertEquals(2, userVersion(old))
+        assertEquals(3, userVersion(old))
+    }
+
+    /** storage R2, R13: a file at version 2 keeps its cached rows, which read with their other fields empty and their milestones open. */
+    @Test
+    fun upgradesAVersionTwoFileKeepingItsCache() {
+        val old = file()
+        JdbcSqliteDriver("jdbc:sqlite:$old").use { driver -> HermesDatabase.Schema.migrate(driver, 0, 2) }
+        sql(
+            old,
+            "INSERT INTO work_item (tracker, project, number, title, state, web_url) VALUES ('$tracker', 'group/app', 4, 'Kept', 'CLOSED', 'https://tracker.example.org/4')",
+            "INSERT INTO milestone (tracker, project, id, title, due_date) VALUES ('$tracker', 'group/app', 7, 'Q1', '2027-03-31')",
+            "PRAGMA user_version = 2",
+        )
+        LocalStore.open(old).use { store ->
+            assertEquals(listOf(WorkItem(4, "Kept", WorkItemState.CLOSED, "https://tracker.example.org/4")), store.workItems(tracker, "group/app"))
+            assertEquals(listOf(Milestone(7, "Q1", open = true, dueDate = "2027-03-31")), store.milestones(tracker, "group/app"))
+            assertEquals(null, store.refreshedAt(tracker, "group/app"))
+        }
+        assertEquals(3, userVersion(old))
     }
 
     /** storage R3: a file written by a newer HERMES is refused, untouched. */
     @Test
     fun refusesAFileOfANewerHermes() {
         val newer = file()
-        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 3")
+        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 4")
         val before = newer.readBytes()
         val error = assertFailsWith<StoreOpenException> { LocalStore.open(newer) }
         assertEquals(
-            "The local database $newer has schema version 3, newer than version 2 that this HERMES knows: " +
+            "The local database $newer has schema version 4, newer than version 3 that this HERMES knows: " +
                 "open it with a newer HERMES.",
             error.message,
         )
@@ -166,22 +185,22 @@ class StorageTest {
     @Test
     fun replacesTheCacheOfOneProject() {
         LocalStore.open(file()).use { store ->
-            store.replaceProjectCache(tracker, "group/lib", listOf(item(5)), listOf(CachedMilestone(1, "Lib", null)))
-            store.replaceProjectCache(tracker, "group/app", listOf(item(2), item(1)), listOf(CachedMilestone(9, "Old", null)))
-            val due = LocalDate.parse("2027-03-31")
+            store.replaceProjectCache(tracker, "group/lib", listOf(item(5)), listOf(Milestone(1, "Lib", true)))
+            store.replaceProjectCache(tracker, "group/app", listOf(item(2), item(1)), listOf(Milestone(9, "Old", true)))
+            val due = "2027-03-31"
             store.replaceProjectCache(
                 tracker,
                 "group/app",
                 listOf(item(3, "Renamed", WorkItemState.CLOSED), item(1, "", WorkItemState.CLOSED), item(2)),
-                listOf(CachedMilestone(9, "Q1", due), CachedMilestone(4, "Q0", null)),
+                listOf(Milestone(9, "Q1", true, dueDate = due), Milestone(4, "Q0", true)),
             )
             assertEquals(
                 listOf(item(1, "", WorkItemState.CLOSED), item(2), item(3, "Renamed", WorkItemState.CLOSED)),
                 store.workItems(tracker, "group/app"),
             )
-            assertEquals(listOf(CachedMilestone(4, "Q0", null), CachedMilestone(9, "Q1", due)), store.milestones(tracker, "group/app"))
+            assertEquals(listOf(Milestone(4, "Q0", true), Milestone(9, "Q1", true, dueDate = due)), store.milestones(tracker, "group/app"))
             assertEquals(listOf(item(5)), store.workItems(tracker, "group/lib"))
-            assertEquals(listOf(CachedMilestone(1, "Lib", null)), store.milestones(tracker, "group/lib"))
+            assertEquals(listOf(Milestone(1, "Lib", true)), store.milestones(tracker, "group/lib"))
             assertEquals(emptyList(), store.workItems("https://other.example.org/api/v4", "group/app"))
         }
     }
@@ -190,8 +209,8 @@ class StorageTest {
     @Test
     fun prunesWhatVanishedAndCountsIt() {
         LocalStore.open(file()).use { store ->
-            store.replaceProjectCache(tracker, "group/app", (1L..5L).map { item(it) }, listOf(CachedMilestone(1, "A", null), CachedMilestone(2, "B", null)))
-            assertEquals(2, store.replaceProjectCache(tracker, "group/app", listOf(item(1), item(3), item(5), item(6)), listOf(CachedMilestone(2, "B", null))))
+            store.replaceProjectCache(tracker, "group/app", (1L..5L).map { item(it) }, listOf(Milestone(1, "A", true), Milestone(2, "B", true)))
+            assertEquals(2, store.replaceProjectCache(tracker, "group/app", listOf(item(1), item(3), item(5), item(6)), listOf(Milestone(2, "B", true))))
             assertEquals(listOf(1L, 3L, 5L, 6L), store.workItems(tracker, "group/app").map { it.number })
             assertEquals(listOf(2L), store.milestones(tracker, "group/app").map { it.id })
             assertEquals(4, store.replaceProjectCache(tracker, "group/app", emptyList(), emptyList()))
@@ -205,16 +224,69 @@ class StorageTest {
     fun keepsThePreviousCacheWhenARefreshFails() {
         LocalStore.open(file()).use { store ->
             val items = listOf(item(1), item(2))
-            val milestones = listOf(CachedMilestone(1, "A", null))
+            val milestones = listOf(Milestone(1, "A", true))
             store.replaceProjectCache(tracker, "group/app", items, milestones)
             assertFailsWith<Exception> {
                 store.replaceProjectCache(tracker, "group/app", listOf(item(3), item(4), item(3)), emptyList())
             }
             assertFailsWith<Exception> {
-                store.replaceProjectCache(tracker, "group/app", listOf(item(3)), listOf(CachedMilestone(2, "B", null), CachedMilestone(2, "C", null)))
+                store.replaceProjectCache(tracker, "group/app", listOf(item(3)), listOf(Milestone(2, "B", true), Milestone(2, "C", true)))
             }
             assertEquals(items, store.workItems(tracker, "group/app"))
             assertEquals(milestones, store.milestones(tracker, "group/app"))
+        }
+    }
+
+    /** storage R12: the time of a refresh is the store's clock, per project; none before, and a failed refresh keeps the old one. */
+    @Test
+    fun recordsTheTimeOfARefresh() {
+        var now = Instant.parse("2026-03-18T09:00:00Z")
+        val clock = object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId) = this
+            override fun instant() = now
+        }
+        LocalStore.open(file(), clock).use { store ->
+            assertEquals(null, store.refreshedAt(tracker, "group/app"))
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
+            assertEquals(now, store.refreshedAt(tracker, "group/app"))
+            assertEquals(null, store.refreshedAt(tracker, "group/lib"))
+            val first = now
+            now = first.plusSeconds(60)
+            assertFailsWith<Exception> { store.replaceProjectCache(tracker, "group/app", listOf(item(2), item(2)), emptyList()) }
+            assertEquals(first, store.refreshedAt(tracker, "group/app"))
+            store.replaceProjectCache(tracker, "group/app", emptyList(), emptyList())
+            assertEquals(now, store.refreshedAt(tracker, "group/app"))
+        }
+    }
+
+    /** storage R13: a work item and a milestone read back with every field a refresh handed, lists in their order. */
+    @Test
+    fun keepsEveryFieldOfTheCache() {
+        val full = WorkItem(
+            number = 12,
+            title = "Export \"all\"",
+            state = WorkItemState.CLOSED,
+            webUrl = "https://tracker.example.org/group/app/-/issues/12",
+            description = "Line one\n\n## Blocked by\n",
+            labels = listOf("state::doing", "theme:core", "a, \"b\""),
+            milestone = "1.2",
+            milestoneDueDate = "2027-03-31",
+            assignees = listOf("zoe", "ana"),
+            author = "sam",
+            createdAt = "2026-01-05T09:00:00Z",
+            updatedAt = "2026-02-01T10:00:00.000+01:00",
+            closedAt = "2026-02-02T10:00:00Z",
+            dueDate = "2026-04-01",
+            weight = 3,
+            commentCount = 7,
+            projectId = 42,
+        )
+        val milestone = Milestone(9, "1.2", open = false, startDate = "2027-01-01", dueDate = "2027-03-31", description = "Spring", webUrl = "https://tracker.example.org/m/9")
+        LocalStore.open(file()).use { store ->
+            store.replaceProjectCache(tracker, "group/app", listOf(full, item(1)), listOf(milestone))
+            assertEquals(listOf(item(1), full), store.workItems(tracker, "group/app"))
+            assertEquals(listOf(milestone), store.milestones(tracker, "group/app"))
         }
     }
 }

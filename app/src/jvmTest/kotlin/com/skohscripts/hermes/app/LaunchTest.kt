@@ -14,7 +14,8 @@ import kotlin.test.assertTrue
 class LaunchTest {
     private val out = mutableListOf<String>()
     private val err = mutableListOf<String>()
-    private val env = mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN)
+    // The store of a launch goes to a directory of the test, never to the user's.
+    private val env = mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to createTempDirectory("hermes-data").toString())
 
     private suspend fun run(vararg args: String, env: Map<String, String> = this.env) =
         launch(args.toList(), env, MemoryKeyring(), out::add, err::add) { null }

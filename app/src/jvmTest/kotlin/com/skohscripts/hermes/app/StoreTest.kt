@@ -1,0 +1,153 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.conformance.DemoData
+import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.LocalStore
+import kotlinx.coroutines.test.runTest
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+import java.sql.DriverManager
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.exists
+import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.writeText
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class StoreTest {
+    private val dir = createTempDirectory("store-test")
+    private val err = mutableListOf<String>()
+    private val settings = DeliveryTrackerSettings("gitlab", "https://gitlab.example.org/api/v4", DemoData.PROJECT)
+
+    private suspend fun run(vararg args: String, env: Map<String, String>) =
+        launch(args.toList(), env + ("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN), MemoryKeyring(), {}, err::add) { null }
+
+    private fun permissions(path: Path) = PosixFilePermissions.toString(Files.getPosixFilePermissions(path))
+
+    /** storage R14: the store is `hermes.db` in the data directory, from XDG_DATA_HOME or the home directory, created for the user only. */
+    @Test
+    fun opensTheStoreInTheDataDirectory() = runTest {
+        assertEquals(dir.resolve("xdg/hermes"), dataDirectory(mapOf("XDG_DATA_HOME" to "$dir/xdg", "HOME" to "$dir/home")))
+        assertEquals(dir.resolve("home/.local/share/hermes"), dataDirectory(mapOf("XDG_DATA_HOME" to "", "HOME" to "$dir/home")))
+        assertEquals(Path.of(System.getProperty("user.home"), ".local/share/hermes"), dataDirectory(emptyMap()))
+
+        val running = assertIs<Launch.Running>(run("--profile", exampleProfile(), env = mapOf("XDG_DATA_HOME" to "$dir/xdg")))
+        try {
+            assertTrue(dir.resolve("xdg/hermes/hermes.db").exists())
+            assertEquals("rwx------", permissions(dir.resolve("xdg/hermes")))
+            // Nothing is read from the tracker at start: the cache waits for a refresh.
+            assertNull(running.store.refreshedAt(settings.apiUrl, settings.project))
+        } finally {
+            running.stop()
+        }
+        assertEquals(emptyList(), err)
+
+        // A directory that exists keeps its permissions, and its file its data.
+        val shared = Files.createDirectories(dir.resolve("shared/hermes"), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxr-xr-x")))
+        openStore(mapOf("XDG_DATA_HOME" to "$dir/shared"), err::add)!!.use { it.replaceProjectCache("t", "p", listOf(WorkItem(1, "Kept", WorkItemState.OPEN, "")), emptyList()) }
+        openStore(mapOf("XDG_DATA_HOME" to "$dir/shared"), err::add)!!.use { assertEquals(listOf("Kept"), it.workItems("t", "p").map { item -> item.title }) }
+        assertEquals("rwxr-xr-x", permissions(shared))
+    }
+
+    /** storage R14: a directory that cannot be created, or a file of a newer HERMES, stops the start with the message and code 2; --version opens nothing. */
+    @Test
+    fun stopsWhenTheStoreDoesNotOpen() = runTest {
+        val blocked = dir.resolve("blocked").apply { writeText("a file where the data directory should be") }
+        assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), env = mapOf("XDG_DATA_HOME" to "$blocked")))
+        assertTrue(err.single().startsWith("local database $blocked/hermes/hermes.db: "), err.single())
+
+        err.clear()
+        val newer = Files.createDirectories(dir.resolve("newer/hermes")).resolve("hermes.db")
+        DriverManager.getConnection("jdbc:sqlite:$newer").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 99") } }
+        assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), env = mapOf("XDG_DATA_HOME" to "$dir/newer")))
+        assertEquals(
+            "local database $newer: The local database $newer has schema version 99, newer than version 3 that this HERMES knows: open it with a newer HERMES.",
+            err.single(),
+        )
+
+        assertEquals(Launch.Exit(0), run("--version", env = mapOf("XDG_DATA_HOME" to "$dir/unused")))
+        assertTrue(!dir.resolve("unused").exists())
+    }
+
+    /** storage R15: the demo's store is a temporary file outside the data directory, refreshed before the first request and deleted at the stop. */
+    @Test
+    fun demoKeepsItsStoreInATemporaryFile() = runTest {
+        val before = temporaryStores()
+        val out = mutableListOf<String>()
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), mapOf("XDG_DATA_HOME" to "$dir/demo"), MemoryKeyring(), out::add, err::add) { null })
+        val created = temporaryStores() - before
+        try {
+            assertEquals(1, created.size)
+            val api = out[0].substringAfter("Demo tracker at ").substringBefore(",")
+            assertEquals(DemoData.workItems.map { it.title }, running.store.workItems(api, DemoData.PROJECT).map { it.title })
+            assertNotNull(running.store.refreshedAt(api, DemoData.PROJECT))
+            assertEquals(0, running.demo!!.writeAttempts)
+        } finally {
+            running.stop()
+        }
+        assertTrue(!created.single().exists())
+        assertTrue(!dir.resolve("demo").exists())
+        assertEquals(emptyList(), err)
+    }
+
+    /** storage R16: a refresh replaces the cache with the items and the milestones read, gives the four counts, and writes nothing. */
+    @Test
+    fun refreshReplacesTheCacheByReadsOnly() = runTest {
+        val fake = DemoData.fake(TEST_TOKEN)
+        val tracker = GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake))
+        LocalStore.open(dir.resolve("refresh.db")).use { store ->
+            store.replaceProjectCache(settings.apiUrl, settings.project, listOf(WorkItem(98, "Gone", WorkItemState.OPEN, ""), WorkItem(99, "Gone too", WorkItemState.CLOSED, "")), emptyList())
+            val counts = refreshCache(tracker, store, settings)
+            val open = DemoData.workItems.count { it.state == WorkItemState.OPEN }
+            assertEquals(RefreshCounts(items = 12, open = open, closed = 12 - open, pruned = 2), counts)
+            assertEquals(tracker.workItems(), store.workItems(settings.apiUrl, settings.project))
+            assertEquals(tracker.milestones(), store.milestones(settings.apiUrl, settings.project))
+            assertEquals(0, fake.writeAttempts)
+
+            // A tracker without the milestones capability is not asked for them.
+            val milestone = Milestone(3, "Q1", open = true)
+            val plain = InMemoryTracker(listOf(WorkItem(1, "Only", WorkItemState.OPEN, "")), listOf(milestone))
+            assertEquals(RefreshCounts(1, 1, 0, 11), refreshCache(plain, store, settings))
+            assertEquals(listOf(milestone), store.milestones(settings.apiUrl, settings.project))
+            val without = object : DeliveryTracker by plain {
+                override val capabilities = plain.capabilities - Capability.MILESTONES
+                override suspend fun milestones(): List<Milestone> = error("not asked")
+            }
+            assertEquals(RefreshCounts(1, 1, 0, 0), refreshCache(without, store, settings))
+            assertEquals(emptyList(), store.milestones(settings.apiUrl, settings.project))
+        }
+    }
+
+    /** storage R16: a read that fails raises the tracker's error and keeps the cache and the time of its last refresh. */
+    @Test
+    fun keepsTheCacheWhenARefreshFails() = runTest {
+        val fake = DemoData.fake(TEST_TOKEN)
+        val tracker = GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
+        LocalStore.open(dir.resolve("failed.db")).use { store ->
+            refreshCache(tracker, store, settings)
+            val cached = store.workItems(settings.apiUrl, settings.project)
+            val time = store.refreshedAt(settings.apiUrl, settings.project)
+            fake.fault = Fault.Status(500)
+            assertFailsWith<TrackerException> { refreshCache(tracker, store, settings) }
+            assertEquals(cached, store.workItems(settings.apiUrl, settings.project))
+            assertEquals(time, store.refreshedAt(settings.apiUrl, settings.project))
+        }
+    }
+
+    private fun temporaryStores(): Set<Path> = Path.of(System.getProperty("java.io.tmpdir")).listDirectoryEntries("hermes-demo*.db").toSet()
+}
