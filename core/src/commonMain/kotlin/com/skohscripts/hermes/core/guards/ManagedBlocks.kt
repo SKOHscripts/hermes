@@ -58,7 +58,7 @@ fun isFinishedStatus(status: String?, finishedStatuses: List<String>): Boolean {
 }
 
 /** Lower case, without accents, trimmed. */
-private fun fold(text: String): String = buildString {
+internal fun fold(text: String): String = buildString {
     for (c in text.lowercase()) {
         if (c in '\u0300'..'\u036f') continue // combining marks of an already decomposed text
         append(ACCENTS[c] ?: c)

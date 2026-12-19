@@ -2,9 +2,11 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.DemoData
 import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.parameters
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,7 +21,7 @@ class DemoTest {
         val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), out::add, {}) { null })
         try {
             assertTrue(Regex("Demo tracker at http://127\\.0\\.0\\.1:\\d+/api/v4, project example-group/example-project, token demo-token\\.").matches(out[0]), out[0])
-            assertTrue(out[1].endsWith("/work-items (profile example). Press Ctrl+C to stop."), out[1])
+            assertTrue(out[2].endsWith("/work-items (profile example). Press Ctrl+C to stop."), out[2])
             HttpClient().use { client ->
                 val response = client.get("http://127.0.0.1:${running.port}/work-items")
                 assertEquals(HttpStatusCode.OK, response.status)
@@ -27,6 +29,30 @@ class DemoTest {
                 assertTrue("<p>12 work items in the cache.</p>" in html, html)
                 assertTrue("<p>example-group/example-project on 127.0.0.1</p>" in html, html)
                 for (item in DemoData.workItems) assertTrue(">${item.title}<" in html, item.title)
+            }
+            assertEquals(0, running.demo!!.writeAttempts)
+        } finally {
+            running.stop()
+        }
+    }
+
+    /** skeleton R22: the demo serves a synthetic request tracker with the key "demo-key", so that a link is recorded, its sub-requests discovered and its requests read. */
+    @Test
+    fun demoSynchronisesALink() = runTest {
+        val out = mutableListOf<String>()
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), out::add, {}) { null })
+        try {
+            assertTrue(Regex("Demo request tracker at http://127\\.0\\.0\\.1:\\d+, requests 4021 to 4024, key demo-key\\.").matches(out[1]), out[1])
+            HttpClient().use { client ->
+                val address = "http://127.0.0.1:${running.port}/links"
+                assertEquals(HttpStatusCode.SeeOther, client.submitForm(address, parameters { append("request", "4021"); append("workItems", "5") }).status)
+                assertTrue("Link of request #4021 recorded. Sub-requests linked: #4022, #4023." in client.get(address).bodyAsText())
+                assertEquals(HttpStatusCode.SeeOther, client.submitForm("$address/sync").status)
+                val html = visible(client.get(address).bodyAsText())
+                for (part in listOf(
+                    "Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered.", "#4021 Export the work items In progress Batch A 0.2 Customer: Team A",
+                    "#4022 Export the work items as CSV · sub-request of #4021 Resolved", "#4023 Export the work items as PDF · sub-request of #4021 New",
+                )) assertTrue(part in html, "$part\n$html")
             }
             assertEquals(0, running.demo!!.writeAttempts)
         } finally {

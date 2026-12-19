@@ -28,7 +28,12 @@ data class DeliveryTrackerSettings(val provider: String, val apiUrl: String, val
 
 /** The request tracker of a profile, never its key (providers R24). */
 @Serializable
-data class RequestTrackerSettings(val provider: String, val apiUrl: String)
+data class RequestTrackerSettings(
+    val provider: String,
+    val apiUrl: String,
+    /** The names of the custom fields that the sync of the links keeps (links R8). */
+    val followedFields: List<String> = emptyList(),
+)
 
 /** The texts, markers, states, scale, suffix and switches of the dependency run (dependencies § Interfaces). */
 @Serializable
@@ -194,6 +199,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("requestTracker", ValueType.OBJECT, required = false),
     ProfileRule("requestTracker.provider", ValueType.STRING, required = true, allowed = listOf("redmine")),
     ProfileRule("requestTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
+    texts("requestTracker.followedFields", required = false),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */

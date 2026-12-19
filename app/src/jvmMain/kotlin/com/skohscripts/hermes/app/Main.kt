@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
+import com.skohscripts.hermes.conformance.FakeRedmineServer
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.TrackerException
@@ -11,6 +12,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
@@ -35,7 +37,7 @@ import io.ktor.client.engine.cio.CIO as ClientCIO
 
 const val USAGE = """usage: hermes [--profile PATH] [--port N]
        hermes --demo [--port N]
-       hermes token set [--profile PATH]
+       hermes token set [--request-tracker] [--profile PATH]
        hermes --version"""
 
 private const val HOST = "127.0.0.1"
@@ -62,11 +64,13 @@ sealed interface Launch {
         val store: LocalStore,
         val demo: FakeGitLab?,
         private val demoServer: FakeGitLabServer?,
+        private val demoRequests: FakeRedmineServer?,
         private val demoStoreFile: Path?,
     ) : Launch {
         fun stop() {
             server.stop(0, 0)
             demoServer?.stop()
+            demoRequests?.stop()
             store.close()
             demoStoreFile?.let(Files::deleteIfExists)
         }
@@ -99,8 +103,9 @@ suspend fun launch(
     var profilePath: String? = null
     var port: Int? = null
     var demo = false
+    var requestKey = false
     val rest = ArrayDeque(if (tokenSet) args.drop(2) else args)
-    val known = if (tokenSet) setOf("--profile") else setOf("--version", "--profile", "--port", "--demo")
+    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo")
     while (rest.isNotEmpty()) {
         val option = rest.removeFirst()
         if (option !in known) return usageError(err, "unknown option $option")
@@ -115,6 +120,7 @@ suspend fun launch(
                 }
             }
             "--demo" -> demo = true
+            "--request-tracker" -> requestKey = true
         }
     }
     if (demo && profilePath != null) return usageError(err, "--demo reads the example profile: leave out --profile")
@@ -122,7 +128,7 @@ suspend fun launch(
     if (demo) return startDemo(port, out, err)
     val path = profilePath ?: defaultProfilePath(env)
     val profile = loadProfile(path, err) ?: return Launch.Exit(2)
-    if (tokenSet) return Launch.Exit(storeToken(readToken(), keyring, profile.name, out, err))
+    if (tokenSet) return Launch.Exit(storeToken(readToken(), keyring, profile.name, out, err, requestKey))
     val token = try {
         resolveToken(env, keyring, profile.name)
     } catch (e: TokenException) {
@@ -131,7 +137,7 @@ suspend fun launch(
     }
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
     val store = openStore(env, err) ?: return Launch.Exit(2)
-    return serve(profile, token, chosen, store, null, null, null, out, err)
+    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err)
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -182,10 +188,15 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     val fake = DemoData.fake()
     val demoServer = FakeGitLabServer.start(fake)
     val example = parseProfile(Launch::class.java.getResource("/profiles/example.json")!!.readText())
-    val profile = example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = demoServer.apiUrl))
+    val demoRequests = FakeRedmineServer.start(DemoData.fakeRequests())
+    val profile = example.copy(
+        deliveryTracker = example.deliveryTracker.copy(apiUrl = demoServer.apiUrl),
+        requestTracker = example.requestTracker?.copy(apiUrl = demoRequests.apiUrl),
+    )
     out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
+    out("Demo request tracker at ${demoRequests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.")
     val (store, file) = openDemoStore()
-    return serve(profile, DemoData.TOKEN, chosen, store, fake, demoServer, file, out, err)
+    return serve(profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, store, fake, demoServer, demoRequests, file, out, err)
 }
 
 /**
@@ -202,10 +213,12 @@ internal fun descriptionWrites(profile: Profile, store: LocalStore): Description
 private suspend fun serve(
     profile: Profile,
     token: String,
+    requestKey: String?,
     port: Int,
     store: LocalStore,
     demo: FakeGitLab?,
     demoServer: FakeGitLabServer?,
+    demoRequests: FakeRedmineServer?,
     demoStoreFile: Path?,
     out: (String) -> Unit,
     err: (String) -> Unit,
@@ -227,9 +240,11 @@ private suspend fun serve(
         backlogPage(profile, store, notice)
         backlogEdit(profile, tracker, store, notice, err)
         milestonesPage(profile, tracker, store, notice, err)
-        linksPage(profile, store, notice)
+        // Without its key the request tracker is not read (links R7).
+        val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, HttpClient(ClientCIO)) } }
+        linksPage(profile, store, notice, requests, err)
         toDoPage(profile, store, notice)
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
-    return Launch.Running(server, port, store, demo, demoServer, demoStoreFile)
+    return Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile)
 }

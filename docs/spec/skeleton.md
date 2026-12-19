@@ -127,6 +127,11 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   application and WALL-E are shown to read the same items.
 - **R20.** In every test of this spec, the synthetic tracker records zero write attempts, WALL-E's dry run on the demo
   project included.
+- **R22.** When the demo starts, it also serves a synthetic request tracker (`providers.md` R23) on 127.0.0.1, with
+  the key "demo-key", holding invented requests: 4021, with the sub-requests 4022 and 4023, and 4024, resolved, each
+  with the followed field of the example profile. The profile of the demo names it, and the demo prints "Demo
+  request tracker at http://127.0.0.1:<port>, requests 4021 to 4024, key demo-key." after its tracker line, so that
+  a link can be recorded and synchronised (`links.md` R8, R9).
 - **R21.** When a request reaches the application with a `Host` header that names neither `127.0.0.1` nor
   `localhost`, whatever the route, HERMES answers 403 and does nothing: a page of another site whose name is made to
   resolve to the loopback address (DNS rebinding) reads no page and sends no form.
@@ -201,6 +206,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`, `FakeGitLabTest.kt::writesMilestones`,
   `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
+- R22: `DemoTest.kt::demoSynchronisesALink`.
 - R20: `DemoTest.kt::demoServesTheDemoProjectOverHttp`,
   `WallETest.kt::dryRunReadsTheDemoItems`, each ending with zero write attempts.
 - R21: on the running application, a request whose `Host` is another name answers 403 on a page, on a form and on
@@ -309,7 +315,7 @@ None: nothing is stored.
 |---|---|
 | `hermes [--profile PATH] [--port N]` | Serves the page (R10). |
 | `hermes --demo [--port N]` | Demo on the synthetic tracker (R14). |
-| `hermes token set [--profile PATH]` | Stores the token (R9). |
+| `hermes token set [--request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
 | `hermes --version` | `HERMES <version>` (`build.md` R5). |
 | `wall-e ...` | In `ci-robot.md` § Interfaces. |
 
@@ -342,6 +348,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R21 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`LoopbackOnly`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
+| R22 | `FakeGitLabServer.kt` (`FakeRedmineServer`), `DemoData.kt`, `Main.kt` | `DemoTest.kt` |
 
 ### Decisions and pitfalls
 

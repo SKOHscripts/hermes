@@ -1,13 +1,14 @@
 # Request links
 
 _Role: the links between a request of a stakeholder and the work items that answer it: the link itself, kept in the
-local store, and the page that records, changes and deletes links. The sync of the requests, what it writes on the
-work items and the dashboard are the next parts of the slice. Files covered:
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`. Tests: `LinksTest.kt`, `LinksPageTest.kt`._
+local store, the page that records, changes and deletes links, and the sync that reads the linked requests from the
+request tracker. What the sync writes on the work items and the dashboard are the next parts of the slice. Files
+covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Sync.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`. Tests: `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt`._
 
-Status: the link and its page implemented on 2026-12-19 (#102); the sync, its writes and the dashboard are not
-specified yet. Tickets: #11, #102.
+Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105); the
+writes of the sync and the dashboard are not specified yet. Tickets: #11, #102, #105.
 
 ## 1. Business need
 
@@ -19,8 +20,9 @@ for it. Neither tracker knows the other: the reference implementation keeps the 
 between the two trackers (the sync of a request's data, the steering block of a work item, the dashboard of what is
 resolved and what drifts) starts from these links.
 
-This part gives the rewrite the link and the page where the product owner records it. Nothing is read from or
-written to either tracker yet.
+The first part gives the rewrite the link and the page where the product owner records it; the second reads the
+linked requests from the request tracker, so that the page says what each request is and where it stands. Nothing
+is written to either tracker yet.
 
 ### Users and roles
 
@@ -67,12 +69,46 @@ the machine does everything.
   The box, required by the form, is the confirmation: without it nothing is deleted and the page says "Tick the box
   to delete the link of request #<number>.". An unknown request gets 404 (LNK-03, LNK-16).
 
+#### The sync of the requests
+
+- **R7.** When the application starts with a profile that names a request tracker, it takes the tracker's key from
+  the environment variable `HERMES_REQUEST_TRACKER_KEY` when it is set and not empty, otherwise from the system
+  keyring (service "HERMES", account "<profile name>/request-tracker"), and starts without one when neither holds
+  it or the keyring cannot be read: the page of links then says "No key for the request tracker: run `hermes token
+  set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY." and offers no sync (LNK-27). When the owner runs
+  `hermes token set --request-tracker [--profile PATH]`, HERMES stores the line read as that key, as `skeleton.md`
+  R9 does for the token, and prints "Key of the request tracker stored in the keyring for profile <name>.".
+- **R8.** When `POST /links/sync` is requested and the key is known, HERMES reads each linked request through the
+  connector (`providers.md` R17), one sync at a time, and keeps on its link the request's subject, status, batch,
+  target version, closing date and last update, and the values of the custom fields that the profile follows
+  (`requestTracker.followedFields`), a field being found by its name without case or accents and a missing one kept
+  as empty, with the values of the sync before (LNK-04). A link without work item is read the same (LNK-26). A
+  request that cannot be read keeps its error on its link, written on the standard error after "sync: ", and does
+  not stop the others; the next read that succeeds clears it (LNK-21). The date of the last sync of a link changes
+  when its request's data changed, the followed fields apart, or at its first sync (LNK-22). HERMES then redirects
+  (303) to the page, which says "Synchronised: <n> requests read, <f> failed, <d> sub-requests discovered.",
+  "request" and "sub-request" in the singular for one. The work items of a link changed during a sync are kept,
+  and a link deleted during it stays deleted. Without the key the route gets 404, and a form sent from another
+  origin 403.
+- **R9.** When the request tracker has sub-requests (`providers.md` R21), HERMES discovers them: for a link that is
+  not itself a discovered one and has at least one work item, the leaves of the request's tree (`providers.md`
+  R18) that have no link yet are linked to the same work items and marked as sub-requests of that request. This
+  happens at each sync, before the reads, which include the new links, when a link is recorded with work items,
+  and when work items are given to a link that had none (LNK-12, LNK-15). A discovery that fails is written on the
+  standard error after "sync: " and is tried again at the next sync; outside a sync it is not an error of the form.
+  After a form, the notice goes on with "Sub-requests linked: #<a>, #<b>." when some were.
+- **R10.** When the page lists links that were synchronised, each row also shows the subject after the request's
+  number, "sub-request of #<parent>" for a discovered link, the status, the batch, the target version, the
+  followed fields as "<name>: <value>", followed by "(was <old>)", or "(was empty)", when the value changed at the last sync, the time
+  of the last sync in the machine's time zone, and "Error: <message>" for a link whose last read failed. When the
+  key is known, "Synchronise the requests" is the button of R8.
+
 ### Business rules and data
 
 - **Link.** A request number and an ordered list of work item numbers without duplicates. One link per request and
-  per project.
-- **What a link does not hold yet.** The data of the request (subject, status, batch, version, dates), the parent of
-  a sub-request and the state of the last sync come with the sync (§ Out of scope).
+  per project. After a sync it also holds the request's data (R8), the request it is a sub-request of (R9), the
+  time of its last sync and the error of its last read.
+- **Followed fields.** Names given by the profile, in its order; none by default.
 - **Parity.** The fixture `workItemIds` is replayed on `workItemIds` (`conformance.md`).
 
 ### Errors and edge cases
@@ -82,6 +118,10 @@ the machine does everything.
 - A profile whose request tracker changes: the links recorded for the project stay, with the numbers of the former
   tracker. The owner deletes them; nothing tells one tracker's numbers from another's.
 - Two forms sent at once: the changes are applied one after the other, each on the list the other left.
+- A request deleted from the request tracker: its read fails at each sync, and its link keeps the last data read
+  with the error, until the owner deletes the link.
+- A leaf that is already linked, as a root or under another request: left as it is (R9).
+- A profile without request tracker, or a tracker without sub-requests: no discovery.
 - A stored list that cannot be read (a file edited by hand): the page fails with the error instead of showing an
   empty list, so that a later change cannot replace the links with nothing.
 
@@ -107,16 +147,23 @@ the machine does everything.
 - R6: a deletion with the box, without it, an unknown request, and no request to either tracker
   (`LinksPageTest.kt::deletesALink`).
 
+- R7: the environment, the keyring, neither, the command and its sentence (`TokenTest.kt::keepsTheRequestTrackerKey`);
+  the page without the key (`LinksPageTest.kt::synchronisesTheRequests`).
+- R8: the data kept, the followed fields and their previous values, an error and its clearing, the date of the
+  last sync (`LinksTest.kt::keepsWhatARequestSays`, `LinkSyncTest.kt::synchronisesTheLinks`); the route, its notice, a
+  link changed during the sync, 404 and 403 (`LinksPageTest.kt::synchronisesTheRequests`).
+- R9: the leaves linked once, a link without work item, a discovered link, a failure, a tracker without
+  sub-requests (`LinkSyncTest.kt::discoversSubRequests`); the discovery at a sync
+  (`LinkSyncTest.kt::synchronisesTheLinks`); the discovery after the two forms
+  (`LinksPageTest.kt::discoversAfterAForm`).
+- R10: the cells of a synchronised link, of a sub-request and of a failed one
+  (`LinksPageTest.kt::synchronisesTheRequests`).
+
 ### Out of scope / deferred
 
 Each feature of the inventory that this part does not cover goes to the part named here; each part has its issue
 when it starts.
 
-- **The sync of the requests**: the data read from the request tracker and what changed since the last sync
-  (LNK-04), the sub-requests discovered and linked (LNK-12), the errors kept per request (LNK-21), the date of the
-  last sync (LNK-22), a link without work item (LNK-26), and the page's notice of an incomplete configuration, for
-  the key of the request tracker (the rest of LNK-27). The discovery that LNK-15 starts when work items are added
-  to a link that had none comes with it.
 - **What the sync writes on the work items**: the steering block (LNK-05), the "related" links between the work
   items of one request (LNK-06), the "solvable" state and its trigger statuses (LNK-07, LNK-18), the version labels
   (LNK-08, LNK-19), the "to arbitrate" label (LNK-20), and the request registered as a blocker (LNK-11).
@@ -129,17 +176,24 @@ when it starts.
 
 ### Design
 
-- **`core`** (commonMain, `links/Links.kt`): `RequestLink`, serialisable, and `workItemIds` (R2).
+- **`core`** (commonMain, `links/Links.kt`): `RequestLink`, serialisable, and `workItemIds` (R2). `links/Sync.kt`:
+  `withRequest`, what a link keeps of a request read (R8); `discoverSubRequests`, the links to add for the leaves
+  of some links (R9); `syncLinks`, the discovery then the reads, each failure kept on its link (R8, R9).
 - **`app`** (jvmMain, `LinksPage.kt`): `linksPage` adds `GET /links` and the three `POST` routes (R3 to R6), each
   `POST` after the check of `work-queues.md` R34. `LinkStore` reads and keeps the links of the project as one JSON
   text of the project's settings (`storage.md` R17), under the key `links`; a change reads the list, changes it and
-  writes it back under a mutex. The cached work items give the titles and the states.
+  writes it back under a mutex. The cached work items give the titles and the states. `POST /links/sync` runs
+  `syncLinks` outside that mutex, under its own, then merges the result into the list as it stands (R8).
+  `Token.kt` resolves and stores the key (R7); `Main.kt` builds the Redmine connector when the profile and the key
+  allow it, and the demo serves a synthetic request tracker (`skeleton.md` R22).
 - `ToDoView.kt`: `pagesNav` gains "Links".
 
 ### Data model and migrations
 
 No table and no migration: the links are one setting of the project (`storage.md` R17), a JSON list of
-`{"request": <number>, "workItems": [<number>, …]}`.
+`{"request": <number>, "workItems": [<number>, …]}`, each with the fields of the sync once it ran: `parent`,
+`subject`, `status`, `batch`, `version`, `closedAt`, `updatedAt`, `followed`, `followedBefore`, `error`,
+`syncedAt`. The profile gains `requestTracker.followedFields`, a list of names, optional.
 
 ### Interfaces
 
@@ -149,12 +203,16 @@ No table and no migration: the links are one setting of the project (`storage.md
 | `POST /links` | 303 to the page; 403; 404 without request tracker (R4). Fields: `request`, `workItems`. |
 | `POST /links/<request>` | 303 to the page; 404; 403 (R5). Field: `workItems`. |
 | `POST /links/<request>/delete` | 303 to the page; 404; 403 (R6). Field: `confirm`. |
+| `POST /links/sync` | 303 to the page; 404 without the key; 403 (R8). |
 
 ```kotlin
 @Serializable
-data class RequestLink(val request: Long, val workItems: List<Long> = emptyList())
+data class RequestLink(val request: Long, val workItems: List<Long> = emptyList(), /* then the fields of the sync */)
 
 fun workItemIds(text: String): List<Long>
+fun RequestLink.withRequest(request: Request, followedFields: List<String>, now: String): RequestLink
+suspend fun discoverSubRequests(links: List<RequestLink>, roots: List<RequestLink>, tracker: RequestTracker, failed: (String) -> Unit): List<RequestLink>
+suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followedFields: List<String>, now: String, failed: (String) -> Unit): SyncResult
 ```
 
 ### Traceability
@@ -164,9 +222,18 @@ fun workItemIds(text: String): List<Long>
 | R1 | `Links.kt`, `LinksPage.kt` | `LinksPageTest.kt` |
 | R2 | `Links.kt` | `LinksTest.kt`, `ConformanceReplayTest.kt` |
 | R3 to R6 | `LinksPage.kt`, `ToDoView.kt` | `LinksPageTest.kt` |
+| R7 | `Token.kt`, `Main.kt`, `LinksPage.kt` | `TokenTest.kt`, `LinksPageTest.kt` |
+| R8, R9 | `Sync.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt` |
+| R10 | `LinksPage.kt` | `LinksPageTest.kt` |
 
 ### Decisions and pitfalls
 
+- **The application starts without the key of the request tracker** (2026-12-19, #105): a profile may name a
+  request tracker that its user does not reach; only the sync needs the key, and the page says how to give it.
+- **The followed fields do not move the date of the last sync** (2026-12-19, #105), as in the reference: they are
+  not part of the steering block that the next part writes, so they must not make it change.
+- **A sync merges, it does not replace** (2026-12-19, #105): it runs outside the mutex of the list, as it waits for
+  the tracker; what a form changed meanwhile wins for the work items and the deletions.
 - **The links are one setting, not a table** (2026-12-19, #102): the page lists them all and no query filters them
   in SQL, so the store needs no migration. The sync adds its fields to `RequestLink`; a table comes when a query
   needs one or when the list passes a few thousand links.
@@ -188,3 +255,6 @@ None.
 
 - `backlog.md`: in the navigation of R15, "Links" follows "Milestones".
 - `storage.md`: R17 has a second user, the links of a project.
+- `skeleton.md`: the command line gains `hermes token set --request-tracker` (R9, usage), and R22: the demo serves
+  a synthetic request tracker.
+- `providers.md`: R24, the profile's `requestTracker` gains `followedFields`.

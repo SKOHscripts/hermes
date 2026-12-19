@@ -25,6 +25,7 @@ import kotlinx.html.FormMethod
 import kotlinx.html.button
 import kotlinx.html.form
 import kotlinx.html.p
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicReference
@@ -66,7 +67,10 @@ internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker
 
 /** The time of the last refresh of [delivery]'s project in the machine's time zone, `null` when there was none. */
 internal fun LocalStore.refreshTime(delivery: DeliveryTrackerSettings): String? =
-    refreshedAt(delivery.apiUrl, delivery.project)?.atZone(ZoneId.systemDefault())?.format(REFRESH_TIME)
+    refreshedAt(delivery.apiUrl, delivery.project)?.let(::localTime)
+
+/** [instant] as a page shows a time: `yyyy-MM-dd HH:mm` in the machine's time zone. */
+internal fun localTime(instant: Instant): String = instant.atZone(ZoneId.systemDefault()).format(REFRESH_TIME)
 
 /** The refresh line of a page (work-queues R25), whose button returns to [back]. */
 internal fun FlowContent.refreshLine(refreshedAt: String?, back: String) = form(action = "/refresh?back=${back.encodeURLParameter()}", method = FormMethod.post) {

@@ -8,7 +8,8 @@
   },
   "requestTracker": {
     "provider": "redmine",
-    "apiUrl": "https://requests.example.org"
+    "apiUrl": "https://requests.example.org",
+    "followedFields": ["Customer"]
   },
   "dependencies": {
     "headings": ["Blocked by"],

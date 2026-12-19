@@ -134,7 +134,8 @@ then shadow run with zero difference, then done.
   [`providers.md`](../spec/providers.md) (#91): a request and the leaves of its tree of sub-requests, read from
   Redmine behind an abstraction, with a synthetic Redmine for the tests. The links between a request and its work
   items are in [`links.md`](../spec/links.md) (#102): kept in the local store, with the page that records, changes
-  and deletes them. Their sync, what it writes and the dashboard are the next parts of the slice.
+  and deletes them, and the sync that reads the linked requests and discovers their sub-requests (#105). What the
+  sync writes on the work items and the dashboard are the next parts of the slice.
 - Categorisation and author reminders.
 - Forecasting, roadmap, weekly report. The core of the forecast is in [`forecast.md`](../spec/forecast.md) (#103):
   the team throughput, the weekly samples, the Monte Carlo forecast in weeks, the order of versions and the remaining
