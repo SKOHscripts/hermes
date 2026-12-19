@@ -219,7 +219,7 @@ None.
 - `code-map.md`: "Failing on modules without a spec" leaves "Out of scope"; its decision "'No spec' is a warning"
   points to R7.
 - `skeleton.md`: the success criteria of skeleton R6, skeleton R13, skeleton R15 and skeleton R16 name the tests
-  that cite them (`LaunchTest.kt::stopsOnInvalidProfile`, `WorkItemsPageTest.kt::pageNeverShowsTheToken`, since withdrawn,
+  that cite them (`LaunchTest.kt::stopsOnInvalidProfile`, the test of skeleton R13, since withdrawn with it,
   `WallETest.kt::outputNeverShowsTheToken`).
 - `README.md` of `docs/spec/`: a row for this spec. `CLAUDE.md`: the check in "Checks before pushing", and acceptance
   steps in "Tests and how they cite their requirement".

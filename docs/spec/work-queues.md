@@ -167,7 +167,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R25.** When the page is shown, its refresh line says "Last refresh: <yyyy-MM-dd HH:mm>.", the time of the
   project's last refresh (`storage.md` R12) in the machine's time zone, or "Never refreshed.", next to a "Refresh"
   button. When `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, and redirects
-  (303) to the page whose form sent it, `/work-items` when its `back` field says so (`backlog.md` R1) and `/to-do`
+  (303) to the page whose form sent it, `/work-items` when its `back` parameter says so (`backlog.md` R1) and `/to-do`
   otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open, <c> closed, <p> no
   longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed: <message>. The cache is
   as it was.", which HERMES also writes on its standard error after "refresh: ".
@@ -454,7 +454,7 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   styles. `to-do.js`, read from the resources and written in the page, does the two copies (R33).
 - `Texts.kt`: `message(key, arguments…)` reads `messages.properties` with the JDK's `ResourceBundle` and formats with
   `MessageFormat` in the root locale (R35); a missing key throws, which the test of R35 catches for every key.
-- `WorkItemsPage.kt` gains the link to the "To do" page (R22), and `Main.kt` installs both pages.
+- The page of work items links to the "To do" page (R22), and `Main.kt` installs both pages.
 - The demo data (`skeleton.md` R19) gains labels, assignees, dates and blockers, so that `hermes --demo` shows a
   plan with several queues, a deferred item, a waiting group and inconsistencies.
 

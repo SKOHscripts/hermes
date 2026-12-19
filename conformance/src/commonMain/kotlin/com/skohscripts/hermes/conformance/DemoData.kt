@@ -50,7 +50,14 @@ object DemoData {
             description = steered?.blockedBy?.takeIf { it.isNotEmpty() }?.let { "## Blocked by\n\n$it\n" }.orEmpty(),
             labels = steered?.labels.orEmpty(),
             assignees = listOfNotNull(steered?.assignee),
+            // The items of the first version, the closed ones and the two nearly done, then those of the next.
+            milestone = when (number) {
+                in 1..6 -> "0.1"
+                in 7..10 -> "0.2"
+                else -> null
+            },
             createdAt = "2026-01-${(number + 4).toString().padStart(2, '0')}T09:00:00Z",
+            updatedAt = "2026-02-${(number + 4).toString().padStart(2, '0')}T09:00:00Z",
             dueDate = steered?.dueDate,
         )
     }

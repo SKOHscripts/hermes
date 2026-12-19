@@ -1,7 +1,5 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.DeliveryTracker
-import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.queues.Initiative
@@ -13,32 +11,19 @@ import com.skohscripts.hermes.core.queues.planItems
 import com.skohscripts.hermes.core.queues.queueRules
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
-import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.server.application.Application
-import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
-import io.ktor.server.request.header
-import io.ktor.server.request.host
-import io.ktor.server.request.port
 import io.ktor.server.request.receiveParameters
-import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.concurrent.atomic.AtomicReference
-
-private val REFRESH_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 /** The window of "due soon", in days, until it is a setting (work-queues § Out of scope). */
 internal const val DUE_SOON_DAYS = 30
@@ -85,20 +70,12 @@ internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<
         .map { it.second }
 
 /**
- * The routes of the "To do" page (work-queues R22 to R34): the plan of the cached work items of [profile]'s project,
- * its settings kept in [store], and the refresh of the cache from [tracker].
+ * The routes of the "To do" page (work-queues R22 to R34): the plan of the cached work items of [profile]'s project
+ * and its settings kept in [store]; [notice] is what the last refresh said.
  */
-fun Application.toDoPage(
-    profile: Profile,
-    tracker: DeliveryTracker,
-    store: LocalStore,
-    err: (String) -> Unit,
-    today: () -> LocalDate = LocalDate::now,
-) {
+internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: Notice, today: () -> LocalDate = LocalDate::now) {
     val delivery = profile.deliveryTracker
     val settings = ToDoSettings(store, delivery.apiUrl, delivery.project)
-    val refreshing = Mutex()
-    val notice = AtomicReference<String?>()
 
     fun model(oneOffLimit: Int?): ToDoModel {
         val cached = store.workItems(delivery.apiUrl, delivery.project)
@@ -112,10 +89,10 @@ fun Application.toDoPage(
         val planned = if (dependencies == null || queues == null) null else planItems(cached, dependencies, queues, GitLabTracker.WORK_ITEM_LINK)
         return ToDoModel(
             profile = profile,
-            projectLine = message("toDo.projectLine", delivery.project, Url(delivery.apiUrl).host),
+            projectLine = message("page.projectLine", delivery.project, Url(delivery.apiUrl).host),
             lacks = listOfNotNull("dependencies".takeIf { dependencies == null }, "workQueues".takeIf { queues == null }),
-            refreshedAt = store.refreshedAt(delivery.apiUrl, delivery.project)?.atZone(ZoneId.systemDefault())?.format(REFRESH_TIME),
-            notice = notice.getAndSet(null),
+            refreshedAt = store.refreshTime(delivery),
+            notice = notice.take(),
             today = day,
             keptLimit = keptLimit,
             limit = limit,
@@ -135,25 +112,11 @@ fun Application.toDoPage(
             val model = withContext(Dispatchers.IO) { model(oneOff) }
             call.respondHtml { toDoView(model) }
         }
-        post("/refresh") {
-            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            refreshing.withLock {
-                try {
-                    val counts = refreshCache(tracker, store, delivery)
-                    notice.set(message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned))
-                } catch (e: TrackerException) {
-                    val failed = message("refresh.failed", e.message.orEmpty())
-                    err("refresh: $failed")
-                    notice.set(failed)
-                }
-            }
-            call.backToThePage()
-        }
         post("/to-do/limit") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val limit = call.receiveParameters()["limit"]?.trim()?.toIntOrNull()?.takeIf { it >= 0 }
             if (limit != null) withContext(Dispatchers.IO) { settings.queueLimit = limit }
-            call.backToThePage()
+            call.seeOther("/to-do")
         }
         post("/to-do/initiatives") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -164,23 +127,7 @@ fun Application.toDoPage(
                 settings.initiatives = normalizeInitiatives(rows, profile.dependencies?.themes?.prefix.orEmpty())
                 settings.otherWeight = if (other.isEmpty()) 0 else other.toIntOrNull()?.coerceAtLeast(0) ?: 1
             }
-            call.backToThePage()
+            call.seeOther("/to-do")
         }
     }
-}
-
-private suspend fun ApplicationCall.backToThePage() {
-    response.header(HttpHeaders.Location, "/to-do")
-    respond(HttpStatusCode.SeeOther)
-}
-
-/**
- * Whether a form comes from a page of another site (work-queues R34): its `Origin` is not the address the request was
- * sent to, as a browser writes it, without the port for 80.
- */
-private fun ApplicationCall.fromAnotherSite(): Boolean {
-    val origin = request.header(HttpHeaders.Origin) ?: return false
-    val host = request.host()
-    val port = request.port()
-    return !origin.equals(if (port == 80) "http://$host" else "http://$host:$port", ignoreCase = true)
 }

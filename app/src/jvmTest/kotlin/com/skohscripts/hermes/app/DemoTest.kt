@@ -12,7 +12,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class DemoTest {
-    /** skeleton R14, R19: `hermes --demo` serves the twelve demo work items over HTTP, read from the synthetic tracker on loopback with the token "demo-token". */
+    /** skeleton R14, R19, R20: `hermes --demo` serves the twelve demo work items over HTTP, read from the synthetic tracker on loopback with the token "demo-token", and writes nothing. */
     @Test
     fun demoServesTheDemoProjectOverHttp() = runTest {
         val out = mutableListOf<String>()
@@ -24,7 +24,7 @@ class DemoTest {
                 val response = client.get("http://127.0.0.1:${running.port}/work-items")
                 assertEquals(HttpStatusCode.OK, response.status)
                 val html = response.bodyAsText()
-                assertTrue("<p>12 work items</p>" in html, html)
+                assertTrue("<p>12 work items in the cache.</p>" in html, html)
                 assertTrue("<p>example-group/example-project on 127.0.0.1</p>" in html, html)
                 for (item in DemoData.workItems) assertTrue(">${item.title}<" in html, item.title)
             }

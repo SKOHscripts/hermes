@@ -1,0 +1,261 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.backlog.Hygiene
+import com.skohscripts.hermes.core.backlog.backlogCsv
+import com.skohscripts.hermes.core.backlog.backlogHygiene
+import com.skohscripts.hermes.core.backlog.completeness
+import com.skohscripts.hermes.core.backlog.filterBacklog
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.Url
+import io.ktor.http.formUrlEncode
+import io.ktor.http.withCharset
+import io.ktor.server.application.Application
+import io.ktor.server.html.respondHtml
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.html.BODY
+import kotlinx.html.FlowContent
+import kotlinx.html.FormMethod
+import kotlinx.html.ThScope
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.button
+import kotlinx.html.caption
+import kotlinx.html.details
+import kotlinx.html.form
+import kotlinx.html.h1
+import kotlinx.html.head
+import kotlinx.html.label
+import kotlinx.html.lang
+import kotlinx.html.li
+import kotlinx.html.meta
+import kotlinx.html.option
+import kotlinx.html.p
+import kotlinx.html.role
+import kotlinx.html.select
+import kotlinx.html.summary
+import kotlinx.html.table
+import kotlinx.html.tbody
+import kotlinx.html.td
+import kotlinx.html.th
+import kotlinx.html.thead
+import kotlinx.html.title
+import kotlinx.html.tr
+import kotlinx.html.ul
+import java.time.LocalDate
+
+/** The hygiene window, in days, until it is a setting (backlog § Business rules). */
+internal const val STALE_DAYS = 30
+
+/** What the page of work items shows (backlog R1 to R6). */
+private class BacklogModel(
+    val profile: Profile,
+    val notice: String?,
+    val refreshedAt: String?,
+    val cached: List<WorkItem>,
+    val filter: BacklogFilter,
+    val items: List<WorkItem>,
+    val hygiene: Hygiene,
+)
+
+/** The filters of an address (backlog R2): anything else filters nothing. */
+private fun Parameters.backlogFilter() = BacklogFilter(
+    state = when (this["state"]) {
+        "open" -> WorkItemState.OPEN
+        "closed" -> WorkItemState.CLOSED
+        else -> null
+    },
+    milestone = this["milestone"]?.takeIf { it.isNotEmpty() },
+    label = this["label"]?.takeIf { it.isNotEmpty() },
+)
+
+private fun WorkItemState.word() = if (this == WorkItemState.OPEN) "open" else "closed"
+
+/** [path] with the filters of [filter] as its query. */
+private fun address(filter: BacklogFilter, path: String = "/work-items"): String {
+    val query = listOfNotNull(filter.state?.let { "state" to it.word() }, filter.milestone?.let { "milestone" to it }, filter.label?.let { "label" to it }).formUrlEncode()
+    return if (query.isEmpty()) path else "$path?$query"
+}
+
+/**
+ * The page of work items and its export (backlog R1 to R7), read from the cache of [profile]'s project in [store],
+ * with the redirect of `GET /` and the answer to any path that no page answers (skeleton R11).
+ */
+internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice: Notice, today: () -> LocalDate = LocalDate::now) {
+    val delivery = profile.deliveryTracker
+    routing {
+        get("/") { call.seeOther("/work-items") }
+        get("/work-items") {
+            val filter = call.request.queryParameters.backlogFilter()
+            val model = withContext(Dispatchers.IO) {
+                val cached = store.workItems(delivery.apiUrl, delivery.project)
+                val items = filterBacklog(cached, filter)
+                BacklogModel(profile, notice.take(), store.refreshTime(delivery), cached, filter, items, backlogHygiene(items, today().toString(), STALE_DAYS))
+            }
+            call.respondHtml {
+                lang = message("language")
+                head {
+                    meta(charset = "utf-8")
+                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
+                    title(message("backlog.title"))
+                }
+                body { backlog(model) }
+            }
+        }
+        get("/work-items.csv") {
+            val filter = call.request.queryParameters.backlogFilter()
+            val items = withContext(Dispatchers.IO) { filterBacklog(store.workItems(delivery.apiUrl, delivery.project), filter) }
+            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"work-items.csv\"")
+            // The byte-order mark tells a spreadsheet that the file is UTF-8.
+            call.respondText("\uFEFF" + backlogCsv(items, profile.dependencies, GitLabTracker.WORK_ITEM_LINK), ContentType.Text.CSV.withCharset(Charsets.UTF_8))
+        }
+        // Any other path, or another method: 404.
+        route("{...}") {
+            handle { call.respond(HttpStatusCode.NotFound) }
+        }
+    }
+}
+
+private fun BODY.backlog(model: BacklogModel) {
+    val delivery = model.profile.deliveryTracker
+    pagesNav("/work-items")
+    h1 { +message("backlog.heading") }
+    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+    p { +message("backlog.cached", model.cached.size) }
+    model.notice?.let { notice ->
+        p {
+            role = "status"
+            +notice
+        }
+    }
+    refreshLine(model.refreshedAt, "/work-items")
+    if (model.cached.isEmpty()) {
+        p { +message("backlog.empty") }
+        return
+    }
+    filterForm(model)
+    val filter = model.filter
+    val active = listOfNotNull(
+        filter.state?.let { Triple("filter.state", message("state.${it.word()}"), filter.copy(state = null)) },
+        filter.milestone?.let { Triple("filter.milestone", it, filter.copy(milestone = null)) },
+        filter.label?.let { Triple("filter.label", it, filter.copy(label = null)) },
+    )
+    if (active.isNotEmpty()) {
+        p {
+            for ((name, value, without) in active) {
+                a(href = address(without)) { +message("filter.active", message(name), value) }
+                +" · "
+            }
+            a(href = "/work-items") { +message("filter.clear") }
+        }
+    }
+    p {
+        a(href = "/work-items") { +message("backlog.total", model.items.size) }
+        +" · "
+        a(href = address(BacklogFilter(state = WorkItemState.OPEN))) { +message("backlog.open", model.items.count { it.state == WorkItemState.OPEN }) }
+        +" · "
+        a(href = address(BacklogFilter(state = WorkItemState.CLOSED))) { +message("backlog.closed", model.items.count { it.state == WorkItemState.CLOSED }) }
+        +" · "
+        a(href = address(filter, "/work-items.csv")) { +message("backlog.export") }
+    }
+    if (model.items.isEmpty()) {
+        p { +message("backlog.noMatch") }
+        return
+    }
+    hygiene(model)
+    val counted = listOfNotNull("state".takeIf { model.profile.dependencies != null }, "theme".takeIf { model.profile.dependencies?.themes != null }, "milestone", "assignee")
+    p { +message("completeness.legend", counted.joinToString(", ") { message("completeness.$it") }) }
+    table {
+        caption { +message("backlog.caption", delivery.project) }
+        thead {
+            tr {
+                for (column in listOf("item", "title", "state", "milestone", "assignees", "labels", "completeness", "updated")) {
+                    th(ThScope.col) { +message("backlog.column.$column") }
+                }
+            }
+        }
+        tbody {
+            for (item in model.items) {
+                val score = completeness(item, model.profile.dependencies)
+                tr {
+                    td { linked("#${item.number}", item.webUrl) }
+                    td { +item.title }
+                    td { +message("state.${item.state.word()}") }
+                    td { +item.milestone.orEmpty() }
+                    td { +item.assignees.joinToString(", ") }
+                    td { +item.labels.joinToString(", ") }
+                    td {
+                        +"${score.points}/${score.possible}"
+                        if (score.missing.isNotEmpty()) +": ${score.missing.joinToString(", ") { message("completeness.missing", message("completeness.$it")) }}"
+                    }
+                    td { +item.updatedAt?.take(10).orEmpty() }
+                }
+            }
+        }
+    }
+}
+
+private fun FlowContent.filterForm(model: BacklogModel) = form(action = "/work-items", method = FormMethod.get) {
+    fun choice(name: String, current: String?, values: List<Pair<String, String>>) = label {
+        +message("filter.$name")
+        +" "
+        select {
+            this.name = name
+            option {
+                value = ""
+                +message("filter.all")
+            }
+            for ((value, text) in values) {
+                option {
+                    this.value = value
+                    selected = value == current
+                    +text
+                }
+            }
+        }
+        +" "
+    }
+    p {
+        choice("state", model.filter.state?.word(), listOf("open", "closed").map { it to message("state.$it") })
+        choice("milestone", model.filter.milestone, model.cached.mapNotNull { it.milestone?.takeIf(String::isNotEmpty) }.distinct().sorted().map { it to it })
+        choice("label", model.filter.label, model.cached.flatMap { it.labels }.distinct().sorted().map { it to it })
+        button { +message("filter.submit") }
+    }
+}
+
+/** The hygiene panel (backlog R6), absent when the filtered list has no open item. */
+private fun FlowContent.hygiene(model: BacklogModel) {
+    val open = model.items.count { it.state == WorkItemState.OPEN }
+    if (open == 0) return
+    val hygiene = model.hygiene
+    details {
+        summary { +message("hygiene.heading") }
+        p { +message("hygiene.counts", open, hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, STALE_DAYS) }
+        if (hygiene.stale.isNotEmpty()) {
+            ul {
+                for (item in hygiene.stale) {
+                    li {
+                        linked("#${item.number}", item.webUrl)
+                        +" ${item.title} · ${message("hygiene.stale", item.updatedAt!!.take(10))}"
+                    }
+                }
+            }
+            if (hygiene.staleCount > hygiene.stale.size) p { +message("hygiene.more", hygiene.staleCount - hygiene.stale.size) }
+        }
+    }
+}

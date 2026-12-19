@@ -135,9 +135,9 @@ then the one user of the machine sees everything.
 
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
-- **The edits**: the edit panel and its rules (BKL-03, BKL-04, BKL-21 to BKL-28), the bulk bar (BKL-05, BKL-29,
-  BKL-30), the milestones (BKL-06, BKL-31 to BKL-33) and the theme labels (BKL-07, BKL-34 to BKL-36): the next
-  parts of this slice, each with its issue.
+- **The edits**: the edit panel and its rules (BKL-03, BKL-04, BKL-21, BKL-22, BKL-23, BKL-24, BKL-25, BKL-26,
+  BKL-27, BKL-28), the bulk bar (BKL-05, BKL-29, BKL-30), the milestones (BKL-06, BKL-31, BKL-32, BKL-33) and the
+  theme labels (BKL-07, BKL-34, BKL-35, BKL-36): the next parts of this slice, each with its issue.
 - **The type of an item**, "tracked request" or "development": its badge and the split rate (the rest of BKL-01),
   its filter (the rest of BKL-12), its counters (the rest of BKL-14) and its column of the export (the rest of
   BKL-45) need the links between requests and work items: the slice "Redmine connector, links and sync".
@@ -149,7 +149,7 @@ Each feature of the inventory that this part does not cover goes to the part or 
   with the edit panel, which shows and changes the state. The states themselves are already in the profile.
 - **Rights** (BKL-20), and the hygiene window and list size as settings (the rest of BKL-09): the slice "Settings,
   secrets, roles, sharing, history".
-- **The label migration** (BKL-08, BKL-37 to BKL-42): deferred to after the cutover (`docs/inventory/backlog.md`,
+- **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): deferred to after the cutover (`docs/inventory/backlog.md`,
   "Decisions").
 
 ## 2. Technical solution
