@@ -117,18 +117,22 @@ sealed interface ErrorDescription {
     }
 }
 
-/** Why a tracker could not be read or refused a write (providers R5, R9, R12, R14). The messages never hold the token. */
+/** Why a tracker could not be read or refused a write (providers R5, R9, R12, R14, R20, R21). The messages never hold the token. */
 sealed class TrackerError(val message: String) {
     class Unreachable(host: String, cause: String) : TrackerError("cannot reach $host: $cause")
     class TokenRefused : TrackerError("the token was refused (HTTP 401)")
     class AccessDenied(project: String) : TrackerError("access to $project is denied (HTTP 403)")
     class ProjectNotFound(project: String) : TrackerError("project $project was not found (HTTP 404)")
     class WorkItemNotFound(number: Long) : TrackerError("work item #$number was not found (HTTP 404)")
+    class RequestNotFound(id: Long) : TrackerError("request #$id was not found (HTTP 404)")
     class Redirection(location: String) : TrackerError("unexpected redirection to $location")
     class HttpStatus(status: Int) : TrackerError("the tracker answered HTTP $status")
     class UnexpectedAnswer(detail: String) : TrackerError("unexpected answer from the tracker: $detail")
     class TooMany(bound: String) : TrackerError("more than $bound: not supported by this version")
-    class NotSupported(capability: Capability) : TrackerError("the tracker does not support ${capability.label}")
+    class NotSupported private constructor(capability: String) : TrackerError("the tracker does not support $capability") {
+        constructor(capability: Capability) : this(capability.label)
+        constructor(capability: RequestCapability) : this(capability.label)
+    }
     class NoManagedRegions : TrackerError("description writes need the managed regions of the profile")
     class DescriptionRefused(val problems: List<DescriptionProblem>) : TrackerError(refusalMessage(problems))
     class RoleLacksCapability(required: Set<String>) : TrackerError(

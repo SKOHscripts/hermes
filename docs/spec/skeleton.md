@@ -142,6 +142,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `deliveryTracker.project` | string | yes | 1 to 255 characters: a numeric project ID or a path such as `group/project` |
   | `dependencies` | object | no | the settings of the dependency run, whose keys and rules are in `dependencies.md` § Interfaces (R25) |
   | `workQueues` | object | no | the steps of the workflow as the work queues read them, whose keys and rules are in `work-queues.md` § Interfaces (R21) |
+  | `requestTracker` | object | no | the request tracker, whose keys and rules are in `providers.md` § Interfaces (R24) |
 
 - **Example profile**: `name` "example", `apiUrl` "https://gitlab.example.org/api/v4", `project`
   "example-group/example-project".

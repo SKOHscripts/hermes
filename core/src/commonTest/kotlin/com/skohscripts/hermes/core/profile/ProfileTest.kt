@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.profile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ProfileTest {
@@ -172,6 +173,29 @@ class ProfileTest {
                 "workQueues.importance.mustHave: expected a string",
             ),
             error.problems,
+        )
+    }
+
+    /** providers R24: the requestTracker object decodes without its trailing slash, is optional, and every problem of its keys is listed, a token first of all. */
+    @Test
+    fun validatesTheRequestTrackerSettings() {
+        fun withRequests(keys: String) = valid.dropLast(1) + ", \"requestTracker\": {$keys}}"
+        assertNull(parseProfile(valid).requestTracker)
+        assertEquals(
+            RequestTrackerSettings("redmine", "https://requests.example.org/tracker"),
+            parseProfile(withRequests(""""provider": "redmine", "apiUrl": "https://requests.example.org/tracker/"""")).requestTracker,
+        )
+        assertEquals(
+            listOf(
+                "requestTracker.token: unknown key",
+                "requestTracker.provider: must be one of: redmine",
+                "requestTracker.apiUrl: must match ^https?://[^/?#\\s]+(/[^?#\\s]*)?$",
+            ),
+            assertFailsWith<ProfileException> { parseProfile(withRequests(""""provider": "gitlab", "apiUrl": "requests.example.org", "token": "key-x"""")) }.problems,
+        )
+        assertEquals(
+            listOf("requestTracker.provider: required key missing", "requestTracker.apiUrl: required key missing"),
+            assertFailsWith<ProfileException> { parseProfile(withRequests("")) }.problems,
         )
     }
 }

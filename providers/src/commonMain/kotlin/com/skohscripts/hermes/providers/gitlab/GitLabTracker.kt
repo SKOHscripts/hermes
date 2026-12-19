@@ -20,14 +20,10 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
+import com.skohscripts.hermes.providers.forTracker
+import com.skohscripts.hermes.providers.sendOrUnreachable
 import io.ktor.client.HttpClient
-import io.ktor.client.network.sockets.ConnectTimeoutException
-import io.ktor.client.network.sockets.SocketTimeoutException
-import io.ktor.client.plugins.HttpRequestRetry
-import io.ktor.client.plugins.HttpRequestTimeoutException
-import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
-import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -37,9 +33,6 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.Url
 import io.ktor.http.content.TextContent
 import io.ktor.http.encodeURLParameter
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -68,24 +61,7 @@ class GitLabTracker(
     retries: Int = 3,
     private val plan: MutableList<PlannedWrite>? = null,
 ) : DeliveryTracker {
-    init {
-        require(retries >= 0) { "retries must be 0 or more" }
-    }
-
-    private val client = client.config {
-        followRedirects = false // the token header would follow the redirection to another host (R3)
-        expectSuccess = false
-        install(HttpTimeout) { requestTimeoutMillis = TIMEOUT_MILLIS }
-        install(HttpRequestRetry) {
-            maxRetries = retries
-            retryIf { _, _ -> false } // Ktor's default retries 5xx answers
-            // A read only: common code cannot tell whether a failed write reached the tracker (R7).
-            retryOnExceptionIf { request, cause ->
-                request.method == HttpMethod.Get && !isTimeout(cause) && cause !is CancellationException
-            }
-            delayMillis { retry -> 500L shl (retry - 1) } // 0.5 s, 1 s, 2 s
-        }
-    }
+    private val client = client.forTracker(retries)
     private val host = Url(apiUrl).host
     private val projectUrl = "$apiUrl/projects/${project.encodeURLParameter()}"
 
@@ -197,17 +173,10 @@ class GitLabTracker(
             plan += PlannedWrite(method.value, path, body)
             return null
         }
-        val response = try {
-            client.request(url) {
-                this.method = method
-                header("PRIVATE-TOKEN", token)
-                if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
-            }
-        } catch (e: Exception) {
-            if (e is CancellationException) currentCoroutineContext().ensureActive() // a timeout is a failure, a cancellation is not
-            val detail = e.message ?: e::class.simpleName ?: "unknown error"
-            val kind = if (isTimeout(e)) "timeout" else "connect"
-            throw TrackerException(TrackerError.Unreachable(host, detail), ErrorDescription.Network(kind, url, detail))
+        val response = client.sendOrUnreachable(host, url) {
+            this.method = method
+            header("PRIVATE-TOKEN", token)
+            if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
         }
         val status = response.status.value
         if (status in 200..299) return response
@@ -239,9 +208,6 @@ class GitLabTracker(
             dueDate, weight, commentCount, projectId,
         )
     }
-
-    /** The 20 s time-out, or the engine's own connect or socket time-out (CIO's fires first on a silent host). */
-    private fun isTimeout(e: Throwable) = e is HttpRequestTimeoutException || e is ConnectTimeoutException || e is SocketTimeoutException
 
     private fun unexpected(detail: String) = TrackerException(TrackerError.UnexpectedAnswer(detail))
 
@@ -330,7 +296,6 @@ class GitLabTracker(
         /** None: the connector sends nothing to the query endpoint, so a request there is a write for the lock (R14). */
         val READ_ONLY_PATHS: List<String> = emptyList()
 
-        private const val TIMEOUT_MILLIS = 20_000L
         private val LINK_TYPES = mapOf("relates_to" to LinkType.RELATES_TO, "blocks" to LinkType.BLOCKS, "is_blocked_by" to LinkType.IS_BLOCKED_BY)
         private val json = Json {
             ignoreUnknownKeys = true

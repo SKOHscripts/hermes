@@ -126,7 +126,10 @@ then shadow run with zero difference, then done.
 - Backlog steering (inventory, edit, bulk, milestones, labels). The inventory is in
   [`backlog.md`](../spec/backlog.md) (#90): the page of work items reads the cache, with filters, counters, the
   completeness of each item, the hygiene panel and the CSV export. The edits are the next parts of the slice.
-- Redmine connector, links and sync.
+- Redmine connector, links and sync. The request-tracker connector's reads are in
+  [`providers.md`](../spec/providers.md) (#91): a request and the leaves of its tree of sub-requests, read from
+  Redmine behind an abstraction, with a synthetic Redmine for the tests. The links, their sync and the writes are the
+  next parts of the slice.
 - Categorisation and author reminders.
 - Forecasting, roadmap, weekly report.
 - Release notes and exports.
