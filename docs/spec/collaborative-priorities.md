@@ -223,9 +223,9 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
 Each feature of the inventory that this part does not cover goes to the part named here; each part has its issue
 when it starts.
 
-- **The stakeholder form of the settings** (PRI-12, and the form of PRI-01): the profile is a file until the
-  settings page exists, in the slice "Settings, secrets, roles, sharing, history"; the fixture `stakeholderForm` is
-  replayed with it.
+- **The stakeholder form of the settings** (PRI-12, and the form of PRI-01): dropped. The stakeholders are a key
+  of the profile, which its rules check and the settings page edits (`settings.md`); the fixture `stakeholderForm`,
+  the form of the reference row by row, is left out.
 - **Stakeholders declared through environment variables** (PRI-13): not rewritten. The profile is the one place
   that declares them (§ Decisions and pitfalls).
 - **The progress of an import, step by step** (the streamed steps of PRI-27): the pages have no script, and an

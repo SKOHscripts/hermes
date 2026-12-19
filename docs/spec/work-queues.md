@@ -416,9 +416,8 @@ Each feature of the inventory that this slice does not cover goes to the slice n
 - **What stays in English whatever the language**: the messages of the command line and of WALL-E, the problems
   of a profile (they are also the command line's), and what a tracker answers. Dates and numbers keep their form
   (§ Decisions).
-- **The capacity panel and the view by milestone**: QUE-27, and QUE-07 with its detail QUE-28, need the team's
-  throughput: the slice "Forecasting, roadmap, weekly report". The fixture `work-queues/workPlan.json` stays pending
-  until then.
+- **The capacity panel and the view by milestone**: QUE-27, and QUE-07 with its detail QUE-28, on the team's
+  throughput (`forecast.md`): #178. The fixture `work-queues/workPlan.json` is left out until then.
 - **The due-soon window as a setting**: the planner takes it as a parameter; the page uses the default of 30 days
   until the slice "Settings, secrets, roles, sharing, history" brings the setting, with the same queue limit shown
   among the settings (the rest of QUE-06).

@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.links.shareBase
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.Cookie
@@ -142,7 +143,7 @@ internal fun Application.sharePages(share: ShareLink, notice: Notice) {
         post("/roles/share") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val fields = call.receiveParameters()
-            val base = fields["base"].orEmpty().trim().trimEnd('/')
+            val base = shareBase(fields["base"].orEmpty()).orEmpty()
             val said = if (base.isNotEmpty() && !ADDRESS.matches(base)) {
                 message("share.base.refused", base)
             } else {

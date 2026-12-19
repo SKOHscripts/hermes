@@ -23,7 +23,7 @@ class ConformanceTest(unittest.TestCase):
         (self.root / "docs/inventory").mkdir(parents=True)
         (self.root / "docs/inventory/demo.md").write_text(
             "# Demo (DEM)\n\n| ID | Feature |\n|---|---|\n| DEM-01 | Adds | \n| DEM-02 | Shows |\n| DEM-03 | Saves |\n"
-            "| DEM-04 | Lists on a page |\n")
+            "| DEM-04 | Lists on a page |\n| DEM-05 | Reads an old file |\n")
         (self.root / "conformance/fixtures").mkdir(parents=True)
         shutil.copy(REPO / conformance.SCHEMA, self.root / conformance.SCHEMA)
         (self.root / "conformance/fixtures/README.md").write_text("Not a fixture.\n")
@@ -164,26 +164,27 @@ class ConformanceTest(unittest.TestCase):
         """conformance R8: covered features, those without a case and those left for end-to-end scenarios, per
         classified domain, then the unclassified count."""
         (self.root / conformance.FEATURES).write_text(json.dumps({"DEM-01": "computes", "DEM-02": "none",
-                                                                  "DEM-03": "writes", "DEM-04": "scenario"}))
+                                                                  "DEM-03": "writes", "DEM-04": "scenario",
+                                                                  "DEM-05": "dropped"}))
         self.write(self.fixture())
         self.assertEqual(conformance.coverage(self.root), [
             "conformance coverage: features that compute or write, with at least one case",
-            "  demo (DEM): 1 of 3 covered; left for end-to-end scenarios: DEM-03, DEM-04",
+            "  demo (DEM): 1 of 3 covered; left for end-to-end scenarios: DEM-03, DEM-04; dropped: DEM-05",
             "  not classified yet: 0 domains, 0 features (conformance/features.json)"])
         (self.root / conformance.FIXTURES / "demo/addNumbers.json").unlink()
         self.assertEqual(conformance.coverage(self.root)[1],
                          "  demo (DEM): 0 of 3 covered; without a case: DEM-01; left for end-to-end scenarios: DEM-03, "
-                         "DEM-04")
+                         "DEM-04; dropped: DEM-05")
         (self.root / conformance.FEATURES).unlink()
         self.assertEqual(conformance.coverage(self.root)[1:],
-                         ["  not classified yet: 1 domains, 4 features (conformance/features.json)"])
+                         ["  not classified yet: 1 domains, 5 features (conformance/features.json)"])
 
     def test_features_file_checked(self):
         """conformance R8: the classification names existing features with a known class."""
         (self.root / conformance.FEATURES).write_text(json.dumps({"DEM-01": "display", "DEM-07": "none"}))
         self.assertEqual(self.errors(), ["conformance/features.json: unknown feature DEM-07",
                                          "conformance/features.json: DEM-01: class must be one of computes, "
-                                         "writes, scenario, none"])
+                                         "writes, scenario, none, dropped"])
 
     def test_committed_tree_is_valid(self):
         """conformance R2: the committed fixtures and classification pass the check."""

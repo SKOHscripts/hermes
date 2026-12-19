@@ -173,6 +173,8 @@ reader expects, and the reader must know which selection the document shows.
   shaded rows, the empty report, the family of the print font, and a PDF document served under its name
   (`LinkExportsTest.kt::exportsThePdf`).
 
+- R9: the base without its trailing "/" and the blank one, by the replay of the fixture
+  `exports-and-sharing/shareBase.json` in `ConformanceReplayTest.kt`.
 - R8, R9: the section without link and with one, a link created, replaced and stopped, the base kept without its
   "/", refused when it is no address, and the address of the page when it is blank
   (`SharePagesTest.kt::managesTheShareLink`).

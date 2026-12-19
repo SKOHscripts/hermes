@@ -113,8 +113,8 @@ terminal, and to know what the keyring holds when a start fails.
   rendering the README (CFG-34, its decisions).
 - **The navigation that folds and remembers the scroll** (CFG-35): the scroll is `application-theme.md` R6; the
   navigation is a bar that wraps and does not fold (its § Out of scope).
-- **The proxy and the certificates of a company network** (`providers.md`, PRV-11): they are not keys of the
-  profile yet.
+- **The proxy and the certificates of a company network** (`providers.md`, PRV-11, PRV-18): they are not keys of
+  the profile, and the application reads no proxy variable: #179.
 
 ## 2. Technical solution
 

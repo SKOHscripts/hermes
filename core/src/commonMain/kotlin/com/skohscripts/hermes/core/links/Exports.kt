@@ -5,6 +5,9 @@ import com.skohscripts.hermes.core.priorities.WorkbookTexts
 import com.skohscripts.hermes.core.priorities.shownPriority
 import com.skohscripts.hermes.core.priorities.weightedMean
 
+/** The base of the share link as it is kept (exports-and-sharing R9): [text] without the "/" that ends it, and nothing for a blank, which means the address of the page. */
+fun shareBase(text: String): String? = text.trim().trimEnd('/').ifEmpty { null }
+
 /**
  * [text] as a spreadsheet reads it as a text (exports-and-sharing R3): an apostrophe in front of what it would run
  * as a formula. A leading "-" stays, because comments often start with one.
