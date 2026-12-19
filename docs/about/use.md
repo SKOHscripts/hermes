@@ -57,6 +57,12 @@ make and why. The rules are in the [dependencies specification](../spec/dependen
 The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
 description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).
 
+The "Categorise" page lists the open work items that miss a label your profile asks for: a priority, a theme, a
+state, whatever its `categorisation.criteria` name. It counts what is left for each criterion, narrows the list to
+one of them or to the items created in the last days, and gives the missing label from a list, one work item at a
+time. A theme that has sub-themes counts as missing until the item carries one of them. The rules are in the
+[categorisation specification](../spec/categorisation.md).
+
 The application also has a "To do" page: the open work of a project sorted into queues, one per step, from what is nearly
 done to what must still be specified, then what waits for a request and the inconsistencies to fix. You choose how
 many lines each queue shows and which initiatives come first, and two buttons copy the list for a message to the team.

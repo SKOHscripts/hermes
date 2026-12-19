@@ -239,6 +239,7 @@ private suspend fun serve(
         refreshRoute(profile, tracker, store, notice, err)
         backlogPage(profile, store, notice)
         backlogEdit(profile, tracker, store, notice, err)
+        categorisationPage(profile, tracker, store, notice, err)
         milestonesPage(profile, tracker, store, notice, err)
         // Without its key the request tracker is not read (links R7).
         val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, HttpClient(ClientCIO)) } }

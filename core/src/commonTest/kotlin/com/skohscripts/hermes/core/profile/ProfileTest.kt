@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core.profile
 
+import com.skohscripts.hermes.core.categorisation.Criterion
+import com.skohscripts.hermes.core.categorisation.criteria
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -216,6 +218,37 @@ class ProfileTest {
         assertEquals(
             listOf("requestTracker.provider: required key missing", "requestTracker.apiUrl: required key missing"),
             assertFailsWith<ProfileException> { parseProfile(withRequests("")) }.problems,
+        )
+    }
+
+    /** categorisation R1: the criteria of a profile are read as names and prefixes, exclusive or not; the object is optional, the rule of the precise themes is on by default, and a criterion without name, without a colon, or sharing a prefix is refused. */
+    @Test
+    fun readsTheCategorisationSettings() {
+        fun with(keys: String) = valid.dropLast(1) + ", \"categorisation\": {$keys}}"
+        assertNull(parseProfile(valid).categorisation)
+        val settings = parseProfile(with(""""criteria": ["Priority=priority::", " Theme = theme: ", "Kind of work=kind::"], "preciseThemes": false""")).categorisation!!
+        assertEquals(listOf(Criterion("Priority", "priority::"), Criterion("Theme", "theme:"), Criterion("Kind of work", "kind::")), settings.criteria())
+        assertEquals(listOf(true, false, true), settings.criteria().map { it.exclusive })
+        assertEquals(false, settings.preciseThemes)
+        // The name ends at the first "=": a prefix may hold one.
+        assertEquals(listOf(Criterion("A", "b=kind::")), parseProfile(with(""""criteria": ["A=b=kind::"]""")).categorisation!!.criteria())
+        val defaults = parseProfile(with(""""criteria": []""")).categorisation!!
+        assertEquals(emptyList<Criterion>() to true, defaults.criteria() to defaults.preciseThemes)
+
+        val pattern = "^[^=]*\\S[^=]*=\\s*\\S+:\\s*$"
+        assertEquals(
+            listOf("=kind::", "Kind=kind", "Kind", "Kind=", "Kind=two words:").mapIndexed { index, _ -> "categorisation.criteria[$index]: must match $pattern" },
+            assertFailsWith<ProfileException> {
+                parseProfile(with(""""criteria": ["=kind::", "Kind=kind", "Kind", "Kind=", "Kind=two words:"]"""))
+            }.problems,
+        )
+        assertEquals(
+            listOf("categorisation.criteria: two criteria share the prefix kind::"),
+            assertFailsWith<ProfileException> { parseProfile(with(""""criteria": ["Kind=kind::", "Type=kind::", "Team=team:"]""")) }.problems,
+        )
+        assertEquals(
+            listOf("categorisation.rules: unknown key", "categorisation.criteria: required key missing", "categorisation.preciseThemes: expected true or false"),
+            assertFailsWith<ProfileException> { parseProfile(with(""""rules": [], "preciseThemes": "yes"""")) }.problems,
         )
     }
 }

@@ -143,7 +143,9 @@ then shadow run with zero difference, then done.
   (#116): the drift between a request and its work, the counts, the filters, the groups by batch or by version and
   the sync of one row. The slice is done; the steering block comes with the collaborative priorities, the progress
   page of the operation is deferred (#113), and the sync report is a decision to take (#117).
-- Categorisation and author reminders.
+- Categorisation and author reminders. The criteria of the profile, the view and the page "Categorise", which
+  fixes one work item at a time, are in [`categorisation.md`](../spec/categorisation.md) (#119). The author
+  reminders of WALL-E are the second part (#120).
 - Forecasting, roadmap, weekly report. The core of the forecast is in [`forecast.md`](../spec/forecast.md) (#103):
   the team throughput, the weekly samples, the Monte Carlo forecast in weeks, the order of versions and the remaining
   effort of an item; the working days (#38), the dates and the pages are the next parts of the slice.
