@@ -95,6 +95,15 @@ class LocalStore private constructor(
     fun refreshedAt(tracker: String, project: String): Instant? =
         database.cacheQueries.refreshedAt(tracker, project).executeAsOneOrNull()?.let(Instant::ofEpochMilli)
 
+    /** The text kept under [key] for a project, or `null` (storage R17). */
+    fun setting(tracker: String, project: String, key: String): String? =
+        database.settingQueries.valueOf(tracker, project, key).executeAsOneOrNull()
+
+    /** Keeps [value] under [key] for a project, in place of the text kept before (storage R17). */
+    fun saveSetting(tracker: String, project: String, key: String, value: String) {
+        database.settingQueries.save(tracker, project, key, value)
+    }
+
     override fun close() = driver.close()
 
     companion object {

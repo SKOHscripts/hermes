@@ -1,0 +1,8 @@
+-- Version 4: the settings of a project (docs/spec/storage.md R17).
+CREATE TABLE setting (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (tracker, project, key)
+);

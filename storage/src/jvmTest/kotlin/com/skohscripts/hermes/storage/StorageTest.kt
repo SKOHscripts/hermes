@@ -44,7 +44,7 @@ class StorageTest {
             store.saveDescriptionBackup(tracker, "group/app", "12", "Before")
             assertEquals(0, store.replaceProjectCache(tracker, "group/app", listOf(item(1)), listOf(Milestone(7, "Q1", true))))
         }
-        assertEquals(3, userVersion(missing))
+        assertEquals(4, userVersion(missing))
         LocalStore.open(missing).use { store ->
             assertEquals(listOf("Before"), store.descriptionBackups(tracker, "group/app", "12").map { it.text })
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
@@ -52,7 +52,7 @@ class StorageTest {
         }
         val empty = Files.createFile(file("empty.db"))
         LocalStore.open(empty).use { store -> assertEquals(emptyList(), store.workItems(tracker, "group/app")) }
-        assertEquals(3, userVersion(empty))
+        assertEquals(4, userVersion(empty))
     }
 
     /** storage R2: a file at version 1 with backups is upgraded to the current version, its backups kept. */
@@ -75,7 +75,7 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
         }
-        assertEquals(3, userVersion(old))
+        assertEquals(4, userVersion(old))
     }
 
     /** storage R2, R13: a file at version 2 keeps its cached rows, which read with their other fields empty and their milestones open. */
@@ -94,18 +94,18 @@ class StorageTest {
             assertEquals(listOf(Milestone(7, "Q1", open = true, dueDate = "2027-03-31")), store.milestones(tracker, "group/app"))
             assertEquals(null, store.refreshedAt(tracker, "group/app"))
         }
-        assertEquals(3, userVersion(old))
+        assertEquals(4, userVersion(old))
     }
 
     /** storage R3: a file written by a newer HERMES is refused, untouched. */
     @Test
     fun refusesAFileOfANewerHermes() {
         val newer = file()
-        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 4")
+        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 5")
         val before = newer.readBytes()
         val error = assertFailsWith<StoreOpenException> { LocalStore.open(newer) }
         assertEquals(
-            "The local database $newer has schema version 4, newer than version 3 that this HERMES knows: " +
+            "The local database $newer has schema version 5, newer than version 4 that this HERMES knows: " +
                 "open it with a newer HERMES.",
             error.message,
         )
@@ -287,6 +287,28 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(full, item(1)), listOf(milestone))
             assertEquals(listOf(item(1), full), store.workItems(tracker, "group/app"))
             assertEquals(listOf(milestone), store.milestones(tracker, "group/app"))
+        }
+    }
+
+    /** storage R17: a setting is kept per tracker, project and key, replaced by the next save, and survives a refresh and a reopening. */
+    @Test
+    fun keepsTheSettingsOfAProject() {
+        val file = file()
+        LocalStore.open(file).use { store ->
+            assertEquals(null, store.setting(tracker, "group/app", "toDo.queueLimit"))
+            store.saveSetting(tracker, "group/app", "toDo.queueLimit", "10")
+            store.saveSetting(tracker, "group/app", "toDo.queueLimit", "25")
+            store.saveSetting(tracker, "group/lib", "toDo.queueLimit", "5")
+            store.saveSetting("https://other.example.org/api/v4", "group/app", "toDo.queueLimit", "7")
+            store.saveSetting(tracker, "group/app", "toDo.otherWeight", "")
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
+        }
+        LocalStore.open(file).use { store ->
+            assertEquals("25", store.setting(tracker, "group/app", "toDo.queueLimit"))
+            assertEquals("5", store.setting(tracker, "group/lib", "toDo.queueLimit"))
+            assertEquals("7", store.setting("https://other.example.org/api/v4", "group/app", "toDo.queueLimit"))
+            assertEquals("", store.setting(tracker, "group/app", "toDo.otherWeight"))
+            assertEquals(null, store.setting(tracker, "group/app", "toDo.initiatives"))
         }
     }
 }
