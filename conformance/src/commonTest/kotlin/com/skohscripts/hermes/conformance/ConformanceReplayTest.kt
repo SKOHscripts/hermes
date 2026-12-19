@@ -4,6 +4,7 @@ import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readString
+import com.skohscripts.hermes.core.links.shareBase
 import com.skohscripts.hermes.core.ErrorDescription
 import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HumanComment
@@ -180,8 +181,32 @@ import kotlin.time.Instant
 private val ROBOT_THEMES = ThemeSettings("theme:", ":")
 
 class ConformanceReplayTest {
-    /** The domains whose rewrite has started: each of their fixture files needs a replay. */
-    private val startedDomains: Set<String> = setOf("guards", "ci-robot")
+    /** The fixture files that no replay reads, by domain and function, each with its reason: the spec that drops its feature, or the issue it waits for (conformance.md, "Fixtures left out"). */
+    private val leftOut: Map<Pair<String, String>, String> = mapOf(
+        ("backlog" to "backlogCounters") to "deferred, #175: the type of an item",
+        ("backlog" to "inventoryOrder") to "deferred, #176: the hierarchy of the items",
+        ("backlog" to "labelList") to "dropped, backlog.md: the states are a list of the profile",
+        ("backlog" to "labelMigrationPlan") to "deferred, #177: the label migration",
+        ("backlog" to "migratedPrefix") to "deferred, #177: the label migration",
+        ("backlog" to "migrationFamilies") to "deferred, #177: the label migration",
+        ("categorisation" to "effectiveCriteria") to "dropped, categorisation.md: the criteria are those of the profile",
+        ("categorisation" to "normalizeCriteria") to "dropped, categorisation.md: a malformed criterion is refused, not completed",
+        ("categorisation" to "savedCriteria") to "dropped, categorisation.md: no retired family",
+        ("collaborative-priorities" to "stakeholderForm") to "dropped, collaborative-priorities.md: the stakeholders are a key of the profile",
+        ("dependencies" to "applyLabelChange") to "deferred, #180: exclusive scoped labels",
+        ("dependencies" to "blockedItems") to "deferred, #114: the blockages panel",
+        ("dependencies" to "themeDependencyOrder") to "deferred, #114: the dependencies panel",
+        ("dependencies" to "versionInversions") to "deferred, #114: the version inversion alert",
+        ("desktop" to "externalProcessEnvironment") to "dropped, desktop.md: a need of the reference's packager",
+        ("providers" to "proxyEnvironment") to "deferred, #179: the proxy of a company network",
+        ("providers" to "runEstimate") to "deferred, #113: the time left of a run",
+        ("settings" to "legacyEnvLines") to "dropped, settings.md: the .env file",
+        ("settings" to "legacyStakeholders") to "dropped, settings.md: older setting names",
+        ("settings" to "legacyValue") to "dropped, settings.md: older setting names",
+        ("settings" to "renamedSettings") to "dropped, settings.md: older setting names",
+        ("settings" to "retiredLabels") to "dropped, settings.md: older setting names",
+        ("work-queues" to "workPlan") to "deferred, #178: the capacity panel",
+    )
 
     /** The replays, by domain and function; each compares the cases of one fixture file (docs/spec/conformance.md). */
     private val replays: Map<Pair<String, String>, (JsonObject) -> Unit> = mapOf(
@@ -740,6 +765,14 @@ class ConformanceReplayTest {
                 put("withoutWorkItem", stats.withoutWorkItem)
             }
         },
+        // The state only, among the states as the reference cleaned them (backlog.md, "What the parity replays compare").
+        ("backlog" to "workflowStates") to { fixture ->
+            for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
+                val expected = case["expected"]!!.jsonObject
+                assertEquals(expected.text("state"), workflowState(case["input"]!!.jsonObject.strings("labels")!!, expected.strings("states")!!), "workflowStates/${case.text("id")}")
+            }
+        },
+        ("exports-and-sharing" to "shareBase") to cases { input -> shareBase(input.text("shareBaseUrl")!!)?.let(::JsonPrimitive) ?: JsonNull },
         ("backlog" to "themeChanges") to cases { input ->
             val changes = themeChanges(input.strings("labels")!!, input.strings("checked")!!, input.text("free")!!, ThemeSettings(input.text("themePrefix")!!, ":"))
             buildJsonObject {
@@ -1269,26 +1302,30 @@ class ConformanceReplayTest {
         },
     )
 
-    /** build R9: every fixture of a started domain is replayed, the others are pending, and the counts are printed. */
+    /** build R9: every fixture is replayed or left out with its reason, a file with neither fails, so does a reason without its file, and the counts are printed. */
     @Test
     fun replaysEveryFixture() {
         // Both test tasks run in the module directory.
         val files = jsonFiles(Path("fixtures"))
         var replayed = 0
-        var pending = 0
+        val left = mutableSetOf<Pair<String, String>>()
         val missing = mutableListOf<String>()
         for (file in files) {
             val fixture = Json.parseToJsonElement(SystemFileSystem.source(file).buffered().use { it.readString() }).jsonObject
             val domain = fixture["domain"]!!.jsonPrimitive.content
-            val replay = replays[domain to fixture["function"]!!.jsonPrimitive.content]
+            val key = domain to fixture["function"]!!.jsonPrimitive.content
+            val replay = replays[key]
             when {
                 replay != null -> replay(fixture).also { replayed++ }
-                domain in startedDomains -> missing += file.toString()
-                else -> pending++
+                key in leftOut -> left += key
+                else -> missing += file.toString()
             }
         }
-        assertTrue(missing.isEmpty(), "fixtures of a started domain without a replay: ${missing.joinToString()}")
-        println("conformance: $replayed files replayed, $pending pending (domains not rewritten yet).")
+        assertTrue(missing.isEmpty(), "fixtures with neither a replay nor a reason: ${missing.joinToString()}")
+        assertEquals(emptySet(), leftOut.keys - left, "reasons without a fixture left out")
+        assertEquals(emptySet(), leftOut.keys intersect replays.keys, "fixtures both replayed and left out")
+        assertTrue(leftOut.values.all { Regex("(dropped, [a-z-]+\\.md|deferred, #\\d+): .+").matches(it) }, "a reason names its spec or its issue")
+        println("conformance: $replayed files replayed, ${left.size} left out (dropped or deferred, each with its reason).")
     }
 
     private fun familyItem(item: JsonObject) = FamilyItem(
