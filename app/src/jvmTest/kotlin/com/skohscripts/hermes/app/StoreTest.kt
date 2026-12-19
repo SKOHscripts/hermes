@@ -9,6 +9,9 @@ import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.NO_TRACKING
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
@@ -76,7 +79,7 @@ class StoreTest {
         DriverManager.getConnection("jdbc:sqlite:$newer").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 99") } }
         assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), env = mapOf("XDG_DATA_HOME" to "$dir/newer")))
         assertEquals(
-            "local database $newer: The local database $newer has schema version 99, newer than version 4 that this HERMES knows: open it with a newer HERMES.",
+            "local database $newer: The local database $newer has schema version 99, newer than version 5 that this HERMES knows: open it with a newer HERMES.",
             err.single(),
         )
 
@@ -112,7 +115,7 @@ class StoreTest {
         val tracker = GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake))
         LocalStore.open(dir.resolve("refresh.db")).use { store ->
             store.replaceProjectCache(settings.apiUrl, settings.project, listOf(WorkItem(98, "Gone", WorkItemState.OPEN, ""), WorkItem(99, "Gone too", WorkItemState.CLOSED, "")), emptyList())
-            val counts = refreshCache(tracker, store, settings)
+            val counts = refreshCache(tracker, store, settings, NO_TRACKING)
             val open = DemoData.workItems.count { it.state == WorkItemState.OPEN }
             assertEquals(RefreshCounts(items = 12, open = open, closed = 12 - open, pruned = 2), counts)
             assertEquals(tracker.workItems(), store.workItems(settings.apiUrl, settings.project))
@@ -122,14 +125,32 @@ class StoreTest {
             // A tracker without the milestones capability is not asked for them.
             val milestone = Milestone(3, "Q1", open = true)
             val plain = InMemoryTracker(listOf(WorkItem(1, "Only", WorkItemState.OPEN, "")), listOf(milestone))
-            assertEquals(RefreshCounts(1, 1, 0, 11), refreshCache(plain, store, settings))
+            assertEquals(RefreshCounts(1, 1, 0, 11), refreshCache(plain, store, settings, NO_TRACKING))
             assertEquals(listOf(milestone), store.milestones(settings.apiUrl, settings.project))
             val without = object : DeliveryTracker by plain {
                 override val capabilities = plain.capabilities - Capability.MILESTONES
                 override suspend fun milestones(): List<Milestone> = error("not asked")
             }
-            assertEquals(RefreshCounts(1, 1, 0, 0), refreshCache(without, store, settings))
+            assertEquals(RefreshCounts(1, 1, 0, 0), refreshCache(without, store, settings, NO_TRACKING))
             assertEquals(emptyList(), store.milestones(settings.apiUrl, settings.project))
+        }
+    }
+
+    /** storage R16, R19: a refresh gives each work item its entry days, by the tracking of the profile, and records the state it left. */
+    @Test
+    fun refreshFollowsTheEntryDays() = runTest {
+        val profile = parseProfile(java.io.File("../profiles/example.json").readText())
+        val item = WorkItem(1, "One", WorkItemState.OPEN, "", labels = listOf("state::doing"), milestone = "0.2", createdAt = "2026-01-05T09:00:00Z", updatedAt = "2026-03-10T15:00:00Z")
+        val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-03-18T10:00:00Z"), java.time.ZoneOffset.UTC)
+        LocalStore.open(dir.resolve("tracked.db"), clock).use { store ->
+            fun cached() = store.workItems(settings.apiUrl, settings.project).single()
+            refreshCache(InMemoryTracker(listOf(item)), store, settings, profile.tracking())
+            // First sight: the creation for the release, the last update for the state.
+            assertEquals(item.copy(releaseSince = "2026-01-05", stateSince = "2026-03-10"), cached())
+            val moved = item.copy(labels = listOf("state::blocked"), updatedAt = "2026-03-18T08:00:00Z")
+            refreshCache(InMemoryTracker(listOf(moved)), store, settings, profile.tracking())
+            assertEquals(moved.copy(releaseSince = "2026-01-05", stateSince = "2026-03-18", blockedSince = "2026-03-18"), cached())
+            assertEquals(listOf(StateDuration("state::doing", 8)), store.stateDurations(settings.apiUrl, settings.project))
         }
     }
 
@@ -139,11 +160,11 @@ class StoreTest {
         val fake = DemoData.fake(TEST_TOKEN)
         val tracker = GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
         LocalStore.open(dir.resolve("failed.db")).use { store ->
-            refreshCache(tracker, store, settings)
+            refreshCache(tracker, store, settings, NO_TRACKING)
             val cached = store.workItems(settings.apiUrl, settings.project)
             val time = store.refreshedAt(settings.apiUrl, settings.project)
             fake.fault = Fault.Status(500)
-            assertFailsWith<TrackerException> { refreshCache(tracker, store, settings) }
+            assertFailsWith<TrackerException> { refreshCache(tracker, store, settings, NO_TRACKING) }
             assertEquals(cached, store.workItems(settings.apiUrl, settings.project))
             assertEquals(time, store.refreshedAt(settings.apiUrl, settings.project))
         }

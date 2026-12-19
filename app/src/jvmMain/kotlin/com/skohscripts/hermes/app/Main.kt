@@ -228,7 +228,7 @@ private suspend fun serve(
     if (demo != null) {
         // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.
         try {
-            refreshCache(tracker, store, settings)
+            refreshCache(tracker, store, settings, profile.tracking())
         } catch (e: TrackerException) {
             err("refresh: ${e.message}")
         }

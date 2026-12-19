@@ -59,9 +59,9 @@ internal fun day(text: String?): LocalDate? = text?.let { runCatching { LocalDat
 /** [part] of [total] in whole percent, a half going to the even number; 0 of nothing. */
 private fun percent(part: Double, total: Int): Int = if (total == 0) 0 else round(100 * part / total).toInt()
 
-/** The cached [items] as the forecast reads them (forecast R1, R10): the day an item entered its state is not cached. */
+/** The cached [items] as the forecast reads them (forecast R1, R10), with the day the cache saw them enter their state (storage R19). */
 fun flowItems(items: List<WorkItem>, workflowStates: List<String>): List<FlowItem> = items.map {
-    FlowItem(it.number, it.state == WorkItemState.OPEN, it.closedAt, workflowState(it.labels, workflowStates), release = it.milestone, releaseDue = it.milestoneDueDate, createdAt = it.createdAt)
+    FlowItem(it.number, it.state == WorkItemState.OPEN, it.closedAt, workflowState(it.labels, workflowStates), it.stateSince, it.milestone, it.milestoneDueDate, it.createdAt)
 }
 
 /**

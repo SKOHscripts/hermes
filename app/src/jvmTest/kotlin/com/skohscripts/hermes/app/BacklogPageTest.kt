@@ -146,6 +146,22 @@ class BacklogPageTest {
         // The delivery time and the stuck items are those of the whole cache, whatever is filtered.
         assertEquals(flow, panel("/work-items?state=closed"))
 
+        // With the days the cache recorded: the bottlenecks of the listed items, and the ages from the entry in the state.
+        cache(
+            dated(item(1, open = false), "2026-01-05T09:00:00Z", "2026-01-07T21:00:00Z"), dated(item(2, open = false), "2026-01-05T09:00:00Z", "2026-01-19T09:00:00Z"),
+            dated(item(3, "state::doing", milestone = "0.2"), "2026-02-25T10:00:00Z").copy(stateSince = "2026-03-11"), dated(item(4, "state::doing"), "2026-03-01T10:00:00Z").copy(stateSince = "2026-03-15"),
+            dated(item(5, "state::review"), "2026-01-10T10:00:00Z").copy(stateSince = "2026-02-16"),
+        )
+        assertEquals(
+            listOf(
+                listOf("State", "Open", "Median age", "Oldest age", "Oldest work item"),
+                listOf("state::doing", "2", "5.0 d", "7 d", "#3 Title 3"), listOf("state::review (near-final) · bottleneck", "1", "30.0 d", "30 d", "#5 Title 5"),
+                listOf("Work item", "State", "Milestone", "Age", "Level"), listOf("#3 Title 3", "state::doing", "0.2", "7 d", "within bounds"), listOf("#4 Title 4", "state::doing", "", "3 d", "within bounds"),
+            ),
+            rows(panel("/work-items")),
+        )
+        assertEquals(listOf("state::doing · bottleneck", "1", "7.0 d", "7 d", "#3 Title 3"), rows(panel("/work-items?milestone=0.2"))[1])
+
         // No closed dated item: no delivery time, and no threshold to rate against.
         cache(dated(item(3, "state::doing"), "2026-02-25T10:00:00Z"), dated(item(5, "state::review"), "2026-01-10T10:00:00Z"))
         val undated = panel("/work-items")

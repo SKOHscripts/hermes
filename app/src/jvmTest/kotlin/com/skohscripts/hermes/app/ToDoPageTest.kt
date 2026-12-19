@@ -206,7 +206,7 @@ class ToDoPageTest {
             item(12, "state::ready", "priority::1", "theme:core", blockedBy = "#11"),
             item(13, "state::solvable", "theme:reports", title = "<b>Bold</b> & co", due = "2026-03-01"),
             item(14, "state::blocked", "theme:reports", blockedBy = "#13"),
-            item(15, "state::doing", "theme:core", due = "2026-12-31", assignee = "ana"),
+            item(15, "state::doing", "theme:core", due = "2026-12-31", assignee = "ana").copy(stateSince = "2026-03-10"),
         )
         val plain = client.get("/to-do?limit=0").bodyAsText()
         assertEquals(listOf("Item", "Title", "Due date", "Dependencies"), rows(plain).first { "Dependencies" in it && "Solvable" !in it })
@@ -214,7 +214,7 @@ class ToDoPageTest {
         assertEquals(listOf("#10", "Title 10", "", "", "unblocks #11 · priority for #12"), rowOf(plain, "#10"))
         assertEquals(listOf("#13", "<b>Bold</b> & co", "Solvable", "2026-03-01 (overdue)", "unblocks #14"), rowOf(plain, "#13"))
         assertEquals(listOf("#14", "Title 14", "", "", "blocked by #13"), rowOf(plain, "#14"))
-        assertEquals(listOf("#15", "Title 15", "2026-12-31", ""), rowOf(plain, "#15"))
+        assertEquals(listOf("#15", "Title 15", "2026-12-31", "in its state for 8 days"), rowOf(plain, "#15"))
         assertTrue("&lt;b&gt;Bold&lt;/b&gt; &amp; co" in plain)
         assertTrue(Regex("<strong style=\"[^\"]+\">2026-03-01</strong>").containsMatchIn(plain))
         assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/10\" style=\"color: #335780;\">#10</a>" in plain, plain)

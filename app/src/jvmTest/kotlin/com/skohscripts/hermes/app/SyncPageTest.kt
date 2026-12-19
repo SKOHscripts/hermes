@@ -102,7 +102,10 @@ class SyncPageTest {
             assertTrue("| [#101](https://requests.example.org/issues/101) | Request | 0.2 | New | **blocking** |" in blockedBy(12), blockedBy(12))
             assertTrue("state::blocked" in fake.workItem(PROJECT, 12).labels)
             // The cache is the tracker after the writes.
-            assertEquals(listOf(12L, 13L).map { fake.workItem(PROJECT, it) }, store.workItems(API, PROJECT).sortedBy { it.number })
+            // The cache holds what the tracker holds, and the entry days it records itself (storage R19): #12 is blocked from this run on.
+            val cached = store.workItems(API, PROJECT).sortedBy { it.number }
+            assertEquals(listOf(12L, 13L).map { fake.workItem(PROJECT, it) }, cached.map { it.copy(releaseSince = null, stateSince = null, blockedSince = null) })
+            assertEquals(listOf(true, false), cached.map { it.blockedSince != null })
             // The notes of the run go to the standard error, and nothing else did.
             assertTrue(err.isNotEmpty() && err.all { it.startsWith("sync: note: ") }, "$err")
 

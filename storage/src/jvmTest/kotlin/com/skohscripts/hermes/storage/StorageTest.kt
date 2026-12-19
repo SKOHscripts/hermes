@@ -4,6 +4,9 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.EntryTracking
+import com.skohscripts.hermes.core.backlog.StateDuration
+import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.storage.db.HermesDatabase
 import java.nio.file.Files
 import java.nio.file.Path
@@ -44,7 +47,7 @@ class StorageTest {
             store.saveDescriptionBackup(tracker, "group/app", "12", "Before")
             assertEquals(0, store.replaceProjectCache(tracker, "group/app", listOf(item(1)), listOf(Milestone(7, "Q1", true))))
         }
-        assertEquals(4, userVersion(missing))
+        assertEquals(5, userVersion(missing))
         LocalStore.open(missing).use { store ->
             assertEquals(listOf("Before"), store.descriptionBackups(tracker, "group/app", "12").map { it.text })
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
@@ -52,7 +55,7 @@ class StorageTest {
         }
         val empty = Files.createFile(file("empty.db"))
         LocalStore.open(empty).use { store -> assertEquals(emptyList(), store.workItems(tracker, "group/app")) }
-        assertEquals(4, userVersion(empty))
+        assertEquals(5, userVersion(empty))
     }
 
     /** storage R2: a file at version 1 with backups is upgraded to the current version, its backups kept. */
@@ -75,7 +78,7 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
         }
-        assertEquals(4, userVersion(old))
+        assertEquals(5, userVersion(old))
     }
 
     /** storage R2, R13: a file at version 2 keeps its cached rows, which read with their other fields empty and their milestones open. */
@@ -94,18 +97,18 @@ class StorageTest {
             assertEquals(listOf(Milestone(7, "Q1", open = true, dueDate = "2027-03-31")), store.milestones(tracker, "group/app"))
             assertEquals(null, store.refreshedAt(tracker, "group/app"))
         }
-        assertEquals(4, userVersion(old))
+        assertEquals(5, userVersion(old))
     }
 
     /** storage R3: a file written by a newer HERMES is refused, untouched. */
     @Test
     fun refusesAFileOfANewerHermes() {
         val newer = file()
-        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 5")
+        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 6")
         val before = newer.readBytes()
         val error = assertFailsWith<StoreOpenException> { LocalStore.open(newer) }
         assertEquals(
-            "The local database $newer has schema version 5, newer than version 4 that this HERMES knows: " +
+            "The local database $newer has schema version 6, newer than version 5 that this HERMES knows: " +
                 "open it with a newer HERMES.",
             error.message,
         )
@@ -281,12 +284,92 @@ class StorageTest {
             weight = 3,
             commentCount = 7,
             projectId = 42,
+            releaseSince = "2026-01-05",
+            stateSince = "2026-01-20",
+            blockedSince = "2026-01-22",
         )
         val milestone = Milestone(9, "1.2", open = false, startDate = "2027-01-01", dueDate = "2027-03-31", description = "Spring", webUrl = "https://tracker.example.org/m/9")
         LocalStore.open(file()).use { store ->
             store.replaceProjectCache(tracker, "group/app", listOf(full, item(1)), listOf(milestone))
             assertEquals(listOf(item(1), full), store.workItems(tracker, "group/app"))
             assertEquals(listOf(milestone), store.milestones(tracker, "group/app"))
+        }
+    }
+
+    /** storage R2: a file at version 4 keeps its cached rows, which read without entry days. */
+    @Test
+    fun upgradesAVersionFourFileKeepingItsCache() {
+        val old = file()
+        JdbcSqliteDriver("jdbc:sqlite:$old").use { driver -> HermesDatabase.Schema.migrate(driver, 0, 4) }
+        sql(old, "INSERT INTO work_item (tracker, project, number, title, state, web_url, milestone) VALUES ('$tracker', 'group/app', 4, 'Kept', 'OPEN', '', '1.0')", "PRAGMA user_version = 4")
+        LocalStore.open(old).use { store ->
+            assertEquals(listOf(WorkItem(4, "Kept", WorkItemState.OPEN, "", milestone = "1.0")), store.workItems(tracker, "group/app"))
+            assertEquals(emptyList(), store.stateDurations(tracker, "group/app"))
+        }
+        assertEquals(5, userVersion(old))
+    }
+
+    /** A clock of the tests, whose instant moves. */
+    private class MovingClock(var now: Instant) : Clock() {
+        override fun getZone() = ZoneOffset.UTC
+        override fun withZone(zone: java.time.ZoneId) = this
+        override fun instant() = now
+    }
+
+    /**
+     * storage R19: a refresh and a save hand each work item to the tracking with the cached item of its number, none at first sight, and the day of the
+     * store's clock, and keep the item it gives; without tracking an item keeps the days it carries.
+     */
+    @Test
+    fun keepsTheEntryDaysTheTrackingGives() {
+        val clock = MovingClock(Instant.parse("2026-03-18T09:00:00Z"))
+        val seen = mutableListOf<Triple<WorkItem?, WorkItem, String>>()
+        val track: EntryTracking = { previous, item, today ->
+            seen += Triple(previous, item, today)
+            TrackedItem(item.copy(stateSince = previous?.stateSince ?: today))
+        }
+        LocalStore.open(file(), clock).use { store ->
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1), item(2)), emptyList(), track)
+            val first = listOf(item(1).copy(stateSince = "2026-03-18"), item(2).copy(stateSince = "2026-03-18"))
+            assertEquals(first, store.workItems(tracker, "group/app"))
+            assertEquals(listOf(Triple(null, item(1), "2026-03-18"), Triple(null, item(2), "2026-03-18")), seen.toList())
+            // The next day: the cached item, with its days, is the previous one; a new number has none.
+            clock.now = Instant.parse("2026-03-19T09:00:00Z")
+            seen.clear()
+            store.replaceProjectCache(tracker, "group/app", listOf(item(2, "Renamed"), item(3)), emptyList(), track)
+            assertEquals(listOf(Triple(first[1], item(2, "Renamed"), "2026-03-19"), Triple(null, item(3), "2026-03-19")), seen.toList())
+            assertEquals(listOf(item(2, "Renamed").copy(stateSince = "2026-03-18"), item(3).copy(stateSince = "2026-03-19")), store.workItems(tracker, "group/app"))
+            seen.clear()
+            store.saveWorkItem(tracker, "group/app", item(3, "Edited"), track)
+            store.saveWorkItem(tracker, "group/app", item(4), track)
+            assertEquals(listOf(Triple(item(3).copy(stateSince = "2026-03-19"), item(3, "Edited"), "2026-03-19"), Triple(null, item(4), "2026-03-19")), seen.toList())
+            assertEquals(listOf("2026-03-18", "2026-03-19", "2026-03-19"), store.workItems(tracker, "group/app").map { it.stateSince })
+            // Without tracking the days are those of the item handed.
+            store.saveWorkItem(tracker, "group/app", item(2).copy(blockedSince = "2026-02-02"))
+            assertEquals(item(2).copy(blockedSince = "2026-02-02"), store.workItems(tracker, "group/app").first())
+        }
+    }
+
+    /** storage R20: the duration of a state that the tracking says an item left is recorded on the day, per project, and a recording deletes those older than 550 days. */
+    @Test
+    fun recordsTheDurationsOfTheStatesLeft() {
+        val clock = MovingClock(Instant.parse("2026-03-18T09:00:00Z"))
+        fun leaving(vararg left: Pair<Long, StateDuration>): EntryTracking = { _, item, _ -> TrackedItem(item, left.toMap()[item.number]) }
+        LocalStore.open(file(), clock).use { store ->
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1), item(2), item(3)), emptyList(), leaving(1L to StateDuration("doing", 4), 3L to StateDuration("review", 0)))
+            store.saveWorkItem(tracker, "group/lib", item(1), leaving(1L to StateDuration("ready", 9)))
+            assertEquals(listOf(StateDuration("doing", 4), StateDuration("review", 0)), store.stateDurations(tracker, "group/app"))
+            assertEquals(listOf(StateDuration("ready", 9)), store.stateDurations(tracker, "group/lib"))
+            // 550 days later the records are kept, as a refresh that records nothing deletes nothing; the day after, a recording deletes them.
+            clock.now = Instant.parse("2027-09-19T09:00:00Z")
+            store.saveWorkItem(tracker, "group/app", item(2), leaving(2L to StateDuration("doing", 7)))
+            assertEquals(3, store.stateDurations(tracker, "group/app").size)
+            clock.now = Instant.parse("2027-09-20T09:00:00Z")
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
+            assertEquals(3, store.stateDurations(tracker, "group/app").size)
+            store.saveWorkItem(tracker, "group/app", item(1), leaving(1L to StateDuration("review", 2)))
+            assertEquals(listOf(StateDuration("doing", 7), StateDuration("review", 2)), store.stateDurations(tracker, "group/app"))
+            assertEquals(listOf(StateDuration("ready", 9)), store.stateDurations(tracker, "group/lib"))
         }
     }
 
