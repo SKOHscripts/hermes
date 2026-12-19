@@ -17,6 +17,7 @@ One spec per functional domain. Add a row when you add a spec, and update the st
 | [`docs-site.md`](docs-site.md) | Documentation site: its publication, its configuration and its checks; the generator is wip's. | implemented |
 | [`user-pages.md`](user-pages.md) | User pages of the documentation site: what HERMES does, its story, its roadmap and how to use it; the README points to them. | implemented |
 | [`traceability.md`](traceability.md) | Traceability check: inventory feature, spec requirement and test, in both directions, strict domain by domain. | implemented |
+| [`application-theme.md`](application-theme.md) | Application theme: the suite theme served by the application to every page, the header with the navigation and the session, the application's own stylesheet, and the scroll kept across a form. | implemented |
 | [`build.md`](build.md) | Gradle project, modules and their dependency rule, versions, packaging of the application and of WALL-E, release workflow and gate. | implemented |
 | [`guards.md`](guards.md) | Data safety guards: the description guard, the managed regions and their change detection, finished requests and the role write lock. | implemented |
 | [`history.md`](history.md) | History: what each synchronisation read, changed and failed to change, kept by run in the local database, and the page that shows it. | implemented |

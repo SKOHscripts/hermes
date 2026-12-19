@@ -31,11 +31,8 @@ import kotlinx.html.details
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
-import kotlinx.html.head
 import kotlinx.html.input
 import kotlinx.html.label
-import kotlinx.html.lang
-import kotlinx.html.meta
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.passwordInput
@@ -44,7 +41,6 @@ import kotlinx.html.select
 import kotlinx.html.summary
 import kotlinx.html.textArea
 import kotlinx.html.textInput
-import kotlinx.html.title
 import kotlinx.html.ul
 import kotlinx.html.li
 import kotlinx.serialization.json.Json
@@ -191,12 +187,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
 
     /** The page; [sent] is a form that was refused, with its [problems] (R3). */
     fun HTML.page(viewer: Viewer?, shown: String?, json: JsonObject?, ticked: (String) -> Boolean, problems: List<String>, states: List<SecretState>) {
-        lang = message("language")
-        head {
-            meta(charset = "utf-8")
-            meta(name = "viewport", content = "width=device-width, initial-scale=1")
-            title(message("settings.pageTitle"))
-        }
+        pageHead(message("settings.pageTitle"))
         body {
             pagesNav("/settings", viewer)
             h1 { +message("settings.heading") }

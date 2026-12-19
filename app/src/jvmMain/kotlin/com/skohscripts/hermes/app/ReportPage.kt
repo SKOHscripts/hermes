@@ -42,13 +42,10 @@ import kotlinx.html.caption
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
-import kotlinx.html.head
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
-import kotlinx.html.lang
 import kotlinx.html.li
-import kotlinx.html.meta
 import kotlinx.html.p
 import kotlinx.html.progress
 import kotlinx.html.table
@@ -56,7 +53,6 @@ import kotlinx.html.tbody
 import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
-import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.ul
 import java.util.Locale
@@ -107,12 +103,7 @@ internal fun Application.reportPage(profile: Profile, store: LocalStore, today: 
             // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
             val report = withContext(Dispatchers.Default) { report(profile, items, milestones, LocalDate.parse(today().toString()), query["days"], query["since"], query["until"]) }
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("report.pageTitle"))
-                }
+                pageHead(message("report.pageTitle"))
                 body {
                     pagesNav("/report", call.viewer)
                     h1 { +message("report.heading") }

@@ -111,7 +111,8 @@ terminal, and to know what the keyring holds when a start fails.
   at the cutover.
 - **The home page** (CFG-12, CFG-33) is `skeleton.md` R11, which links to the documentation site instead of
   rendering the README (CFG-34, its decisions).
-- **The navigation that folds and remembers the scroll** (CFG-35): it waits for the application theme (#37).
+- **The navigation that folds and remembers the scroll** (CFG-35): the scroll is `application-theme.md` R6; the
+  navigation is a bar that wraps and does not fold (its § Out of scope).
 - **The proxy and the certificates of a company network** (`providers.md`, PRV-11): they are not keys of the
   profile yet.
 

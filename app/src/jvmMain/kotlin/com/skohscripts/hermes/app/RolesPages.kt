@@ -36,13 +36,10 @@ import kotlinx.html.fieldSet
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
-import kotlinx.html.head
 import kotlinx.html.hiddenInput
 import kotlinx.html.input
 import kotlinx.html.label
-import kotlinx.html.lang
 import kotlinx.html.legend
-import kotlinx.html.meta
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.passwordInput
@@ -54,7 +51,6 @@ import kotlinx.html.td
 import kotlinx.html.textInput
 import kotlinx.html.th
 import kotlinx.html.thead
-import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.serialization.encodeToString
 import java.nio.file.Files
@@ -78,12 +74,7 @@ internal fun importRolesFile(roles: RoleStore, file: Path, err: (String) -> Unit
 private fun label(permission: Permission) = message("permission.${permission.key}")
 
 private fun HTML.frame(title: String, content: kotlinx.html.BODY.() -> Unit) {
-    lang = message("language")
-    head {
-        meta(charset = "utf-8")
-        meta(name = "viewport", content = "width=device-width, initial-scale=1")
-        title(title)
-    }
+    pageHead(title)
     body { content() }
 }
 

@@ -40,11 +40,8 @@ import kotlinx.html.button
 import kotlinx.html.caption
 import kotlinx.html.form
 import kotlinx.html.h1
-import kotlinx.html.head
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
-import kotlinx.html.lang
-import kotlinx.html.meta
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
@@ -54,7 +51,6 @@ import kotlinx.html.tbody
 import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
-import kotlinx.html.title
 import kotlinx.html.tr
 import java.time.LocalDate
 
@@ -99,12 +95,7 @@ internal fun Application.categorisationPage(
             val query = call.request.queryParameters.triageQuery()
             val items = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project) }
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("categorise.pageTitle"))
-                }
+                pageHead(message("categorise.pageTitle"))
                 body {
                     pagesNav("/categorisation", call.viewer)
                     h1 { +message("categorise.heading") }

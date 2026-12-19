@@ -167,8 +167,8 @@ class RolesPagesTest {
         assertEquals(HttpStatusCode.OK, links.status)
         assertParts(
             links.bodyAsText(), "<a href=\"/links\" aria-current=\"page\">Links</a>",
-            "<span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\" style=\"color: GrayText\">Work items</span>",
-            "<span aria-disabled=\"true\" title=\"Needs the right: Settings and roles\" style=\"color: GrayText\">Roles</span>", "Signed in as Links",
+            "<span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Work items</span>",
+            "<span aria-disabled=\"true\" title=\"Needs the right: Settings and roles\">Roles</span>", "Signed in as Links",
         )
         val refused = client.page("/work-items", cookie)
         assertEquals(HttpStatusCode.Forbidden, refused.status)

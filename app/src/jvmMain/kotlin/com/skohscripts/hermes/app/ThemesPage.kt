@@ -48,13 +48,10 @@ import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
-import kotlinx.html.head
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.label
-import kotlinx.html.lang
 import kotlinx.html.li
-import kotlinx.html.meta
 import kotlinx.html.ol
 import kotlinx.html.p
 import kotlinx.html.progress
@@ -159,12 +156,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
     }
 
     fun HTML.page(title: String, heading: String, themes: Themes, viewer: Viewer?, content: BODY.(List<PlanItem>, ThemeRules) -> Unit) {
-        lang = message("language")
-        head {
-            meta(charset = "utf-8")
-            meta(name = "viewport", content = "width=device-width, initial-scale=1")
-            title(title)
-        }
+        pageHead(title)
         body {
             pagesNav("/themes", viewer)
             h1 { +heading }

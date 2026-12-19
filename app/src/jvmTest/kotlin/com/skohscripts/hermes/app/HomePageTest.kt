@@ -24,7 +24,7 @@ class HomePageTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun tiles(html: String) = Regex("<section>(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { it.groupValues[1] }.toList()
+    private fun tiles(html: String) = Regex("<section class=\"card\">(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { it.groupValues[1] }.toList()
 
     /** skeleton R11: the home page has one tile per page of the navigation, in its order, each with what the page is for and what can be done there, and a link to the documentation; the tile of a page that the role may not read names the right it needs, and a shared view has the tiles of its pages only. */
     @Test
@@ -39,7 +39,7 @@ class HomePageTest {
         val client = createClient { followRedirects = false }
         val html = client.get("/").bodyAsText()
         for (part in listOf(
-            "<title>HERMES</title>", "<h1>HERMES</h1>", "<nav><a href=\"/\" aria-current=\"page\">Home</a> · <a href=\"/work-items\">Work items</a> · ",
+            "<title>HERMES</title>", "<h1>HERMES</h1>", "<li><a href=\"/\" aria-current=\"page\">Home</a></li>", "<li><a href=\"/work-items\">Work items</a></li>",
             "<a href=\"https://skohscripts.github.io/hermes/\">Documentation</a>",
         )) assertTrue(part in html, "$part\n$html")
         val all = tiles(html)

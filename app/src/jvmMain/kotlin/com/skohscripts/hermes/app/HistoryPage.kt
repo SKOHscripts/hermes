@@ -18,9 +18,6 @@ import kotlinx.html.body
 import kotlinx.html.caption
 import kotlinx.html.details
 import kotlinx.html.h1
-import kotlinx.html.head
-import kotlinx.html.lang
-import kotlinx.html.meta
 import kotlinx.html.p
 import kotlinx.html.summary
 import kotlinx.html.table
@@ -28,7 +25,6 @@ import kotlinx.html.tbody
 import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
-import kotlinx.html.title
 import kotlinx.html.tr
 import java.time.Instant
 
@@ -81,12 +77,7 @@ internal fun Application.historyPage(profile: Profile, store: LocalStore) {
             }
             val runs = historyRuns(entries)
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("history.pageTitle"))
-                }
+                pageHead(message("history.pageTitle"))
                 body {
                     pagesNav("/history", call.viewer)
                     h1 { +message("history.heading") }

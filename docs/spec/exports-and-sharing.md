@@ -265,9 +265,8 @@ None.
   lets another site ask.
 - **A shared view exports** (EXP-16): an export is a reading of what the view shows.
 - **No "copy" button** (EXP-07): the application has no script; the link is copied as any link.
-- **The forms that write are hidden by one style rule** in a shared view, and refused by the gate: the pages
-  still carry them. A form that wraps a table (the work items) keeps its table and loses its boxes and its
-  fields, and the links to an edit page are hidden with them. To rework with the application theme (#37).
+- **The forms that write are hidden by the stylesheet** in a shared view (`application-theme.md` R7), and
+  refused by the gate: the pages still carry them.
 - **The to-do list, the categorisation and the synchronisation page are not part of a shared view**: they are
   workplaces, and the reference left them out too.
 - **No HTTPS.** The certificate of a machine on a local network is its owner's business; a proxy that adds HTTPS

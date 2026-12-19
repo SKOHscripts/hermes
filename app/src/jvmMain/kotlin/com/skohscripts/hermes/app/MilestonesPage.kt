@@ -34,11 +34,8 @@ import kotlinx.html.details
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
-import kotlinx.html.head
 import kotlinx.html.input
 import kotlinx.html.label
-import kotlinx.html.lang
-import kotlinx.html.meta
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
@@ -99,12 +96,7 @@ internal fun Application.milestonesPage(
             val releases = withContext(Dispatchers.Default) { releases(profile, cached.first, cached.second, LocalDate.parse(today())) }
             val shown = notice.take()
             call.respondHtml {
-                lang = message("language")
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
-                    title(message("milestones.pageTitle"))
-                }
+                pageHead(message("milestones.pageTitle"))
                 body {
                     pagesNav("/milestones", call.viewer)
                     h1 { +message("milestones.heading") }
