@@ -248,7 +248,7 @@ private suspend fun serve(
         syncPage(profile, store, notice, linkSync, tracker, err)
         toDoPage(profile, store, notice)
         reportPage(profile, store)
-        themesPages(profile, store)
+        themesPages(profile, tracker, store, notice, err)
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
     return Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile)

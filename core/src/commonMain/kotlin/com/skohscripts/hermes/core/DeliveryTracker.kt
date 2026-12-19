@@ -54,6 +54,15 @@ interface DeliveryTracker {
     /** Sends [change] to milestone [id] in one write (R25); answers the milestone after it. */
     suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone
 
+    /** Creates the label [name] of the project, in [color], `#rrggbb` (R27). */
+    suspend fun createLabel(name: String, color: String): Label
+
+    /** Renames the label [name] to [newName] (R27): the work items that bear it follow, in the tracker. */
+    suspend fun renameLabel(name: String, newName: String)
+
+    /** Deletes the label [name] (R27): the work items that bore it stay, without it. */
+    suspend fun deleteLabel(name: String)
+
     /** The comments of work item [number], in the tracker's order (R26). */
     suspend fun comments(number: Long): List<Comment>
 
@@ -150,6 +159,7 @@ sealed class TrackerError(val message: String) {
     class ProjectNotFound(project: String) : TrackerError("project $project was not found (HTTP 404)")
     class WorkItemNotFound(number: Long) : TrackerError("work item #$number was not found (HTTP 404)")
     class MilestoneNotFound(id: Long) : TrackerError("milestone $id was not found (HTTP 404)")
+    class LabelNotFound(name: String) : TrackerError("label $name was not found (HTTP 404)")
     class RequestNotFound(id: Long) : TrackerError("request #$id was not found (HTTP 404)")
     class Redirection(location: String) : TrackerError("unexpected redirection to $location")
     class HttpStatus(val status: Int) : TrackerError("the tracker answered HTTP $status")

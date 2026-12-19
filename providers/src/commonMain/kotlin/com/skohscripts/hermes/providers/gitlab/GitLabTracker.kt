@@ -151,6 +151,25 @@ class GitLabTracker(
         return decode(GitLabMilestone.serializer(), response.bodyAsText()).toMilestone()
     }
 
+    override suspend fun createLabel(name: String, color: String): Label {
+        val body = buildJsonObject {
+            put("name", name)
+            put("color", color)
+        }
+        // With a plan nothing is created: the label that would be sent, without an ID.
+        val response = send(HttpMethod.Post, "$projectUrl/labels", body) ?: return Label(0, name, color, true)
+        val label = decode(GitLabLabel.serializer(), response.bodyAsText())
+        return Label(label.id, label.name ?: name, label.color, label.isProjectLabel)
+    }
+
+    override suspend fun renameLabel(name: String, newName: String) {
+        send(HttpMethod.Put, labelUrl(name), buildJsonObject { put("new_name", newName) }, TrackerError.LabelNotFound(name))
+    }
+
+    override suspend fun deleteLabel(name: String) {
+        send(HttpMethod.Delete, labelUrl(name), notFound = TrackerError.LabelNotFound(name))
+    }
+
     override suspend fun addLink(number: Long, target: Long, type: LinkType) {
         val body = buildJsonObject {
             put("target_project_id", project)
@@ -174,6 +193,9 @@ class GitLabTracker(
     }
 
     private fun itemUrl(number: Long) = "$projectUrl/issues/$number"
+
+    /** GitLab names a label in a path by its ID or by its encoded name. */
+    private fun labelUrl(name: String) = "$projectUrl/labels/${name.encodeURLParameter()}"
 
     private fun itemNotFound(number: Long) = TrackerError.WorkItemNotFound(number)
 

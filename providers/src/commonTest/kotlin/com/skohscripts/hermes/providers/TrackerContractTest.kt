@@ -103,6 +103,9 @@ class TrackerContractTest {
             val missing = Capability.entries - tracker.capabilities
             if (Capability.LABELS in missing) {
                 assertEquals("the tracker does not support labels", failure { tracker.labels() }, name)
+                assertEquals("the tracker does not support labels", failure { tracker.createLabel("a", "#000000") }, name)
+                assertEquals("the tracker does not support labels", failure { tracker.renameLabel("a", "b") }, name)
+                assertEquals("the tracker does not support labels", failure { tracker.deleteLabel("a") }, name)
                 assertEquals("the tracker does not support labels", failure { tracker.labelEvents(1) }, name)
                 val change = WorkItemChange(description = "x", addLabels = listOf("a"), milestoneId = 4)
                 assertEquals("the tracker does not support labels", failure { tracker.update(1, change) }, name)

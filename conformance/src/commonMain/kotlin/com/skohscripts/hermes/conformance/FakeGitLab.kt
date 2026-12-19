@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.conformance
 
 import com.skohscripts.hermes.core.Comment
+import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
@@ -49,7 +50,11 @@ class FakeGitLab(private val token: String) {
     private val members = mutableMapOf<String, List<Member>>()
     private val links = mutableMapOf<Pair<String, Long>, MutableList<Link>>()
     private val comments = mutableMapOf<Pair<String, Long>, MutableList<Comment>>()
+
+    /** The labels of each project, in the order they came: those its work items bore when it was added, then those created. */
+    private val labels = mutableMapOf<String, MutableList<Label>>()
     private var lastLinkId = 1000L
+    private var lastLabelId = 0L
 
     /** Set by a test to make every request fail one way; null answers normally. */
     var fault: Fault? = null
@@ -67,6 +72,14 @@ class FakeGitLab(private val token: String) {
         projects[project] = items.associateByTo(LinkedHashMap()) { it.number }
         this.milestones[project] = milestones
         this.members[project] = members
+        labels[project] = mutableListOf()
+        bear(project, items.flatMap { it.labels })
+    }
+
+    /** GitLab creates the label a work item is given when the project has none of that name. */
+    private fun bear(project: String, names: List<String>) {
+        val known = labels.getValue(project)
+        for (name in names) if (known.none { it.name == name }) known += Label(++lastLabelId, name, "#6699cc", true)
     }
 
     /** Adds [link] to work item [number] of [project], as GitLab answers it, without its other side. */
@@ -81,6 +94,9 @@ class FakeGitLab(private val token: String) {
 
     /** The comments of work item [number] of [project] as they stand, oldest first. */
     fun comments(project: String, number: Long): List<Comment> = comments[project to number].orEmpty()
+
+    /** The names of the labels of [project] as they stand. */
+    fun labels(project: String): List<String> = labels.getValue(project).map { it.name }
 
     /** The work item [number] of [project] as it stands. */
     fun workItem(project: String, number: Long): WorkItem = projects.getValue(project).getValue(number)
@@ -106,8 +122,9 @@ class FakeGitLab(private val token: String) {
             "item" -> setOf("GET", "PUT")
             "links", "notes" -> setOf("GET", "POST")
             "link" -> setOf("DELETE")
-            "milestones" -> setOf("GET", "POST")
+            "milestones", "labels" -> setOf("GET", "POST")
             "milestone" -> setOf("PUT")
+            "label" -> setOf("PUT", "DELETE")
             else -> setOf("GET")
         }
         if (method !in allowed) return error(405, "405 Method Not Allowed")
@@ -142,6 +159,32 @@ class FakeGitLab(private val token: String) {
             return FakeResponse(if (old == null) 201 else 200, body = milestone(changed).toString())
         }
         if (route.first == "members") return page(members.getValue(project), query) { member(it) }
+        if (route.first == "labels" || route.first == "label") {
+            val known = labels.getValue(project)
+            if (method == "GET") return page(known, query, ::label)
+            val sent = body?.let { Json.parseToJsonElement(it).jsonObject }
+            fun text(key: String) = sent?.get(key)?.jsonPrimitive?.content.orEmpty()
+            // GitLab holds one label of a name, compared without case.
+            fun taken(name: String) = known.any { it.name.equals(name, ignoreCase = true) }
+            val response = if (route.first == "labels") {
+                if (taken(text("name"))) return error(409, "Label already exists")
+                val created = Label(++lastLabelId, text("name"), text("color"), true)
+                known += created
+                FakeResponse(201, body = label(created).toString())
+            } else {
+                val name = route.second[2].decodeURLPart()
+                val index = known.indexOfFirst { it.name == name }
+                if (index < 0) return error(404, "404 Label Not Found")
+                val renamed = if (method == "PUT") text("new_name") else null
+                if (renamed != null && renamed != name && taken(renamed)) return error(400, "Title has already been taken")
+                if (renamed == null) known.removeAt(index) else known[index] = known[index].copy(name = renamed)
+                // The work items follow: they bear the new name, or the label no more.
+                for (item in items.values.toList()) if (name in item.labels) items[item.number] = item.copy(labels = item.labels.mapNotNull { if (it == name) renamed else it })
+                if (renamed == null) FakeResponse(204, body = "") else FakeResponse(200, body = label(known[index]).toString())
+            }
+            writes += PlannedWrite(method, path, sent)
+            return response
+        }
         val number = route.second[2].toLong()
         val item = items[number] ?: return error(404, "404 Not found")
         val json = body?.let { Json.parseToJsonElement(it).jsonObject }
@@ -185,6 +228,7 @@ class FakeGitLab(private val token: String) {
         fun names(key: String) = body[key]?.jsonPrimitive?.content?.split(",").orEmpty()
         val milestoneId = body["milestone_id"]?.jsonPrimitive?.long
         val milestone = milestones.getValue(project).firstOrNull { it.id == milestoneId }
+        bear(project, names("add_labels"))
         return item.copy(
             description = body["description"]?.jsonPrimitive?.content ?: item.description,
             labels = (item.labels - names("remove_labels").toSet() + names("add_labels")).distinct(),
@@ -243,6 +287,13 @@ class FakeGitLab(private val token: String) {
         put("web_url", milestone.webUrl)
     }
 
+    private fun label(label: Label) = buildJsonObject {
+        put("id", label.id)
+        put("name", label.name)
+        put("color", label.color)
+        put("is_project_label", label.projectLabel)
+    }
+
     private fun member(member: Member) = buildJsonObject {
         put("id", member.id)
         put("username", member.username)
@@ -272,6 +323,8 @@ class FakeGitLab(private val token: String) {
             "notes" to Regex("/projects/([^/]+)/issues/(\\d+)/notes$"),
             "milestones" to Regex("/projects/([^/]+)/milestones$"),
             "milestone" to Regex("/projects/([^/]+)/milestones/(\\d+)$"),
+            "labels" to Regex("/projects/([^/]+)/labels$"),
+            "label" to Regex("/projects/([^/]+)/labels/([^/]+)$"),
             "members" to Regex("/projects/([^/]+)/members/all$"),
         )
         val LINK_TYPES = mapOf("relates_to" to LinkType.RELATES_TO, "blocks" to LinkType.BLOCKS, "is_blocked_by" to LinkType.IS_BLOCKED_BY)
