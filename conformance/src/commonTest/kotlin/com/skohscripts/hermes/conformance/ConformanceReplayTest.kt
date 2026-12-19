@@ -12,6 +12,7 @@ import com.skohscripts.hermes.core.backlog.backlogHygiene
 import com.skohscripts.hermes.core.backlog.completeness
 import com.skohscripts.hermes.core.backlog.themeChanges
 import com.skohscripts.hermes.core.dependencies.DeclaredBlockers
+import com.skohscripts.hermes.core.links.workItemIds
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.dependencies.BlockerRow
 import com.skohscripts.hermes.core.dependencies.Cause
@@ -259,6 +260,7 @@ class ConformanceReplayTest {
         ("backlog" to "completenessScore") to cases { input ->
             JsonPrimitive(completeness(backlogItem(input["item"]!!.jsonObject), input.strings("workflowStates"), ThemeSettings(input.text("themePrefix")!!, ":")).points)
         },
+        ("links" to "workItemIds") to cases { input -> JsonArray(workItemIds(input.text("text")!!).map(::JsonPrimitive)) },
         ("backlog" to "themeChanges") to cases { input ->
             val changes = themeChanges(input.strings("labels")!!, input.strings("checked")!!, input.text("free")!!, ThemeSettings(input.text("themePrefix")!!, ":"))
             buildJsonObject {
