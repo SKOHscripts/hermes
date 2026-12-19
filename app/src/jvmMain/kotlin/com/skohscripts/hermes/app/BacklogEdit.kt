@@ -1,0 +1,194 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.Member
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.ItemEdit
+import com.skohscripts.hermes.core.backlog.isEmpty
+import com.skohscripts.hermes.core.backlog.planEdit
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.server.application.Application
+import io.ktor.server.html.respondHtml
+import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.FormMethod
+import kotlinx.html.InputType
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.button
+import kotlinx.html.fieldSet
+import kotlinx.html.form
+import kotlinx.html.h1
+import kotlinx.html.head
+import kotlinx.html.input
+import kotlinx.html.label
+import kotlinx.html.lang
+import kotlinx.html.legend
+import kotlinx.html.meta
+import kotlinx.html.option
+import kotlinx.html.p
+import kotlinx.html.select
+import kotlinx.html.title
+
+/** The labels of a text of the form, between commas. */
+private fun labels(text: String?) = text.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty)
+
+/** What the form of R8 sent, as the edit that [planEdit] reads (backlog § Business rules). */
+private fun Parameters.itemEdit() = ItemEdit(
+    state = this["state"],
+    priority = this["priority"],
+    milestone = this["milestone"],
+    assigneeId = this["assignee"]?.trim()?.toLongOrNull(),
+    addLabels = labels(this["addLabels"]),
+    removeLabels = labels(this["removeLabels"]),
+    themes = if (this["manageThemes"] == null) null else getAll("themes").orEmpty(),
+    newThemes = this["newThemes"].orEmpty(),
+)
+
+/**
+ * The edit of one open work item (backlog R8 to R10): its form, and the write of what the form asks, sent to
+ * [tracker], whose answer replaces the cached item in [store].
+ */
+internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+    val delivery = profile.deliveryTracker
+
+    /** The open cached item of that number, or `null`: a closed item is not edited. */
+    fun openItem(number: String?): WorkItem? =
+        number?.toLongOrNull()?.let { wanted -> store.workItems(delivery.apiUrl, delivery.project).firstOrNull { it.number == wanted && it.state == WorkItemState.OPEN } }
+
+    routing {
+        get("/work-items/{number}/edit") {
+            val back = address(call.request.queryParameters.backlogFilter())
+            val found = withContext(Dispatchers.IO) {
+                openItem(call.parameters["number"])?.let { item ->
+                    Triple(item, store.milestones(delivery.apiUrl, delivery.project).filter { it.open }, store.workItems(delivery.apiUrl, delivery.project))
+                }
+            } ?: return@get call.respond(HttpStatusCode.NotFound)
+            val (item, milestones, cached) = found
+            val (members, membersError) = try {
+                tracker.members() to null
+            } catch (e: TrackerException) {
+                emptyList<Member>() to e.message.orEmpty()
+            }
+            val themes = profile.dependencies?.themes
+            val known = if (themes == null) emptyList() else cached.flatMap { themeNames(it, themes.prefix, themes.separator) }.distinct().sorted()
+            call.respondHtml {
+                lang = message("language")
+                head {
+                    meta(charset = "utf-8")
+                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
+                    title(message("edit.title", "${item.number}"))
+                }
+                body {
+                    pagesNav("")
+                    h1 { +"#${item.number} ${item.title}" }
+                    editForm(profile, item, milestones, members, membersError, known, back)
+                    p { a(href = back) { +message("edit.back") } }
+                }
+            }
+        }
+        post("/work-items/{number}") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val back = address(call.request.queryParameters.backlogFilter())
+            val form = call.receiveParameters()
+            val planned = withContext(Dispatchers.IO) {
+                openItem(call.parameters["number"])?.let { it to planEdit(it, form.itemEdit(), profile.dependencies, store.milestones(delivery.apiUrl, delivery.project)) }
+            } ?: return@post call.respond(HttpStatusCode.NotFound)
+            val (item, change) = planned
+            if (change.isEmpty()) {
+                notice.set(message("edit.nothing", "${item.number}"))
+            } else {
+                try {
+                    val changed = tracker.update(item.number, change)
+                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed) }
+                    notice.set(message("edit.done", "${item.number}"))
+                } catch (e: TrackerException) {
+                    val failed = message("edit.failed", "${item.number}", e.message.orEmpty())
+                    err("edit: $failed")
+                    notice.set(failed)
+                }
+            }
+            call.seeOther(back)
+        }
+    }
+}
+
+/** The themes a work item carries, without the prefix (work-queues R20). */
+private fun themeNames(item: WorkItem, prefix: String, separator: String) =
+    item.labels.filter { it.startsWith(prefix) }.map { it.substring(prefix.length) }.filterNot { it.startsWith(separator) }
+
+private fun FlowContent.editForm(profile: Profile, item: WorkItem, milestones: List<Milestone>, members: List<Member>, membersError: String?, knownThemes: List<String>, back: String) =
+    form(action = "/work-items/${item.number}${back.removePrefix("/work-items")}", method = FormMethod.post) {
+        fun choice(name: String, values: List<Pair<String, String>>) = p {
+            label {
+                +message("edit.$name")
+                +" "
+                select {
+                    this.name = name
+                    option {
+                        value = ""
+                        +message("edit.unchanged")
+                    }
+                    for ((value, text) in values) {
+                        option {
+                            this.value = value
+                            +text
+                        }
+                    }
+                }
+            }
+        }
+        fun text(name: String) = p {
+            label {
+                +message("edit.$name")
+                +" "
+                input(type = InputType.text, name = name)
+            }
+        }
+        val dependencies = profile.dependencies
+        if (dependencies != null) {
+            choice("state", dependencies.workflowStates.map { it to it })
+            choice("priority", dependencies.priorityScale.map { it to it })
+        }
+        choice("milestone", milestones.map { it.title to it.title })
+        if (membersError == null) {
+            choice("assignee", members.map { "${it.id}" to message("edit.member", it.name, it.username) })
+        } else {
+            p { +message("edit.noMembers", membersError) }
+        }
+        text("addLabels")
+        text("removeLabels")
+        val themes = dependencies?.themes
+        if (themes != null) {
+            val carried = themeNames(item, themes.prefix, themes.separator).toSet()
+            fieldSet {
+                legend { +message("edit.themes") }
+                input(type = InputType.hidden, name = "manageThemes") { value = "1" }
+                for (theme in knownThemes) {
+                    label {
+                        input(type = InputType.checkBox, name = "themes") {
+                            value = theme
+                            checked = theme in carried
+                        }
+                        +" $theme"
+                    }
+                    +" "
+                }
+                text("newThemes")
+            }
+        }
+        p { button(type = ButtonType.submit) { +message("edit.save") } }
+    }

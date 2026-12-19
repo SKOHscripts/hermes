@@ -97,22 +97,18 @@ then the one user of the machine sees everything.
   when the profile has themes, the themes of the cached items as boxes, ticked for those the item carries, with a
   text for new themes (BKL-04). When the members cannot be read, the page says "The members could not be read:
   <message>." in place of that list. For an item that is closed or not cached, HERMES answers 404.
-- **R9.** When `POST /work-items/<number>` is requested for an open cached item, HERMES plans one change from the
-  form and the cached item:
-  - a state that is a workflow state of the profile is added, and the item's other workflow states are removed
-    (BKL-21); a priority that is a level of the profile's scale is added, and the item's other levels are removed
-    (BKL-22); any other value is ignored;
-  - a milestone whose title is a cached milestone is set; an empty or unknown title changes nothing, and nothing
-    removes the milestone (BKL-23);
-  - an assignee, the ID of a member, replaces the item's assignees; empty changes nothing (BKL-24);
-  - the labels to add and to remove are read between commas, blanks dropped (BKL-26); a theme label to add brings
-    its ancestors;
-  - with themes, the wanted set is the ticked themes and those of the text, read between commas or semicolons, the
-    prefix optional, a doubled separator read as one; their ancestors are wanted too; the wanted theme labels the
-    item lacks are added, and the item's theme labels that are not wanted are removed (BKL-28). Without the field
-    that says the form shows the themes, they are left alone.
-  A label to add is never removed; a label the item has is not added, and one it lacks is not removed. Compared
-  without case: the workflow states and the priority levels.
+- **R9.** When `POST /work-items/<number>` is requested for an open cached item, HERMES plans one change from the form
+  and the cached item. A state that is a workflow state of the profile is added, and the item's other workflow states
+  are removed (BKL-21); a priority that is a level of the profile's scale is added, and the item's other levels are
+  removed (BKL-22); any other value is ignored. A milestone whose title is a cached milestone is set; an empty or
+  unknown title changes nothing, and nothing removes the milestone (BKL-23). An assignee, the ID of a member, replaces
+  the item's assignees; empty changes nothing (BKL-24). The labels to add and to remove are read between commas,
+  blanks dropped (BKL-26); a theme label to add brings its ancestors. With themes, the wanted set is the ticked themes
+  and those of the text, read between commas or semicolons, the prefix optional, a doubled separator read as one;
+  their ancestors are wanted too; the wanted theme labels the item lacks are added, and the item's theme labels that
+  are not wanted are removed (BKL-28); without the field that says the form shows the themes, they are left alone. A
+  label to add is never removed; a label the item has is not added, and one it lacks is not removed. The workflow
+  states and the priority levels are compared without case.
 - **R10.** When the planned change is not empty, HERMES sends it in one write through the connector
   (`providers.md` R10), replaces the cached item with the tracker's answer (BKL-27, PRV-22, `storage.md` R18), and
   redirects (303) to the inventory with the filters of the request, where the notice says "#<number> changed.".
@@ -212,8 +208,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
   with the edit panel, which shows and changes the state. The states themselves are already in the profile.
 - **Rights** (BKL-20), and the hygiene window and list size as settings (the rest of BKL-09): the slice "Settings,
   secrets, roles, sharing, history".
-- **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): deferred to after the cutover (`docs/inventory/backlog.md`,
-  "Decisions").
+- **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): deferred to after the cutover
+  (`docs/inventory/backlog.md`, "Decisions").
 
 ## 2. Technical solution
 
@@ -221,7 +217,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
 
 - **`core`** (commonMain, `backlog/Backlog.kt`), pure functions: `BacklogFilter` and `filterBacklog` (R2);
   `Completeness` and `completeness` (R5); `Hygiene` and `backlogHygiene` (R6), which counts days with the planner's
-  `epochDay`; `backlogCsv` (R7), which reads the blockers with `declaredBlockers` (`dependencies.md` R1).
+  `epochDay`; `backlogCsvRows` and `csv` (R7): the cells of the export, the blockers given by the caller, which
+  reads them with `declaredBlockers` (`dependencies.md` R1), then the text.
 - **`core`** (commonMain, `backlog/Edit.kt`): `ItemEdit`, what the form says; `themeChanges` (R9, BKL-28); and
   `planEdit`, which turns an edit into the connector's `WorkItemChange` (R9).
 - **`app`** (jvmMain): `BacklogEdit.kt` holds `GET /work-items/<number>/edit` and `POST /work-items/<number>` (R8,
@@ -255,7 +252,8 @@ fun completeness(item: WorkItem, workflowStates: List<String>?, themes: ThemeSet
 data class Hygiene(val noMilestone: Int, val noAssignee: Int, val noLabel: Int, val staleCount: Int, val stale: List<WorkItem>)
 fun backlogHygiene(items: List<WorkItem>, today: String, staleDays: Int = 30, top: Int = 20): Hygiene
 
-fun backlogCsv(items: List<WorkItem>, dependencies: DependencySettings?, workItemLink: Regex): String
+fun backlogCsvRows(items: List<WorkItem>, blockers: (WorkItem) -> DeclaredBlockers?): List<List<String>>
+fun csv(rows: List<List<String>>): String
 
 data class ItemEdit(
     val state: String? = null, val priority: String? = null, val milestone: String? = null, val assigneeId: Long? = null,
@@ -279,7 +277,7 @@ catalogue.
 | R1 to R4 | `BacklogPage.kt`, `Backlog.kt` (`filterBacklog`), `RefreshRoute.kt` | `BacklogPageTest.kt`, `BacklogTest.kt` |
 | R5 | `Backlog.kt` (`completeness`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R6 | `Backlog.kt` (`backlogHygiene`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
-| R7 | `Backlog.kt` (`backlogCsv`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
+| R7 | `Backlog.kt` (`backlogCsvRows`, `csv`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R8 | `BacklogEdit.kt`, `BacklogPage.kt` | `BacklogEditTest.kt` |
 | R9 | `Edit.kt` | `BacklogTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |

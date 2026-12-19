@@ -27,8 +27,9 @@ and can try it first in dry run. Its options, variables and the job to copy are 
 
 The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone
 or label, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody has
-touched for a month, and an export of the list as CSV. The rules are in the
-[backlog specification](../spec/backlog.md).
+touched for a month, and an export of the list as CSV. An open item is edited from its row: its workflow state, its
+priority, its milestone, its assignee, its labels and its themes, sent to the tracker in one change. The rules are
+in the [backlog specification](../spec/backlog.md).
 
 The application also has a "To do" page: the open work of a project sorted into queues, one per step, from what is nearly
 done to what must still be specified, then what waits for a request and the inconsistencies to fix. You choose how

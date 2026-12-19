@@ -1,7 +1,11 @@
 package com.skohscripts.hermes.core.backlog
 
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.declaredBlockers
+import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import kotlin.test.Test
@@ -63,15 +67,15 @@ class BacklogTest {
     /** backlog R5: one point each for a workflow state, a theme, a milestone and an assignee, among what the profile can tell. */
     @Test
     fun scoresCompleteness() {
-        assertEquals(Completeness(4, 4, emptyList()), completeness(item(1, "State::Doing", "theme:core", milestone = "1.0", assignee = "ana"), dependencies))
-        assertEquals(Completeness(0, 4, listOf("state", "theme", "milestone", "assignee")), completeness(item(2, "bug"), dependencies))
+        assertEquals(Completeness(4, 4, emptyList()), completeness(item(1, "State::Doing", "theme:core", milestone = "1.0", assignee = "ana"), dependencies.workflowStates, dependencies.themes))
+        assertEquals(Completeness(0, 4, listOf("state", "theme", "milestone", "assignee")), completeness(item(2, "bug"), dependencies.workflowStates, dependencies.themes))
         // Several states earn one point; the blocked label is no workflow state; a label of another family is no theme.
-        assertEquals(Completeness(2, 4, listOf("theme", "assignee")), completeness(item(3, "state::doing", "state::ready", "theme::other", milestone = "1.0"), dependencies))
-        assertEquals(Completeness(1, 4, listOf("state", "milestone", "assignee")), completeness(item(4, dependencies.blockedLabel!!, "theme:core:api"), dependencies))
+        assertEquals(Completeness(2, 4, listOf("theme", "assignee")), completeness(item(3, "state::doing", "state::ready", "theme::other", milestone = "1.0"), dependencies.workflowStates, dependencies.themes))
+        assertEquals(Completeness(1, 4, listOf("state", "milestone", "assignee")), completeness(item(4, dependencies.blockedLabel!!, "theme:core:api"), dependencies.workflowStates, dependencies.themes))
         // A profile that has no themes, or no dependencies object, cannot tell them: they are not counted.
-        assertEquals(Completeness(1, 3, listOf("milestone", "assignee")), completeness(item(5, "state::doing", "theme:core"), dependencies.copy(themes = null)))
-        assertEquals(Completeness(1, 2, listOf("milestone")), completeness(item(6, "state::doing", assignee = "ana"), null))
-        assertEquals(Completeness(1, 4, listOf("state", "milestone", "assignee")), completeness(item(7, "topic/core"), dependencies.copy(themes = ThemeSettings("topic/", "/"))))
+        assertEquals(Completeness(1, 3, listOf("milestone", "assignee")), completeness(item(5, "state::doing", "theme:core"), dependencies.workflowStates, null))
+        assertEquals(Completeness(1, 2, listOf("milestone")), completeness(item(6, "state::doing", assignee = "ana"), null, null))
+        assertEquals(Completeness(1, 4, listOf("state", "milestone", "assignee")), completeness(item(7, "topic/core"), dependencies.workflowStates, ThemeSettings("topic/", "/")))
     }
 
     /** backlog R6: the open items without milestone, assignee or label, and the stale ones, not updated for 30 days or more. */
@@ -96,6 +100,11 @@ class BacklogTest {
         assertEquals(0, backlogHygiene(items, "today").staleCount)
     }
 
+    private fun export(items: List<WorkItem>): String {
+        val format = dependencies.sectionFormat(WORK_ITEM_LINK)
+        return csv(backlogCsvRows(items) { declaredBlockers(it.description, format) })
+    }
+
     /** backlog R7: the header line, one line per item with its fields, quoted when needed, formulas neutralised, blockers read from the description. */
     @Test
     fun writesTheCsv() {
@@ -116,7 +125,7 @@ class BacklogTest {
             weight = 3,
         )
         val bare = WorkItem(number = 8, title = "=1+1", state = WorkItemState.OPEN, webUrl = "", labels = listOf("-x"), milestone = "@home", author = "+ana")
-        val lines = backlogCsv(listOf(full, bare, bare.copy(number = 9, title = " two\nlines ", labels = emptyList(), milestone = null, author = null)), dependencies, WORK_ITEM_LINK).split("\r\n")
+        val lines = export(listOf(full, bare, bare.copy(number = 9, title = " two\nlines ", labels = emptyList(), milestone = null, author = null))).split("\r\n")
         assertEquals(
             listOf(
                 "number;title;state;labels;milestone;milestone_due;assignees;author;created;closed;updated;weight;blocked_by_work_items;blocked_by_requests;link",
@@ -128,7 +137,60 @@ class BacklogTest {
             lines,
         )
         // Without the dependencies object nothing says where the blockers are.
-        assertEquals("7;\"Say \"\"hello\"\"; then stop\";closed;theme:core bug;1.0;2026-06-30;ana ben;cleo;2026-01-05T09:00:00Z;2026-03-02T11:00:00Z;2026-03-01T10:00:00Z;3;;;https://gitlab.example.org/g/p/-/issues/7", backlogCsv(listOf(full), null, WORK_ITEM_LINK).split("\r\n")[1])
-        assertEquals(1, backlogCsv(emptyList(), dependencies, WORK_ITEM_LINK).split("\r\n").count { it.isNotEmpty() })
+        assertEquals("7;\"Say \"\"hello\"\"; then stop\";closed;theme:core bug;1.0;2026-06-30;ana ben;cleo;2026-01-05T09:00:00Z;2026-03-02T11:00:00Z;2026-03-01T10:00:00Z;3;;;https://gitlab.example.org/g/p/-/issues/7", csv(backlogCsvRows(listOf(full)) { null }).split("\r\n")[1])
+        assertEquals(1, export(emptyList()).split("\r\n").count { it.isNotEmpty() })
+    }
+
+    /** backlog R9: the wanted themes are the ticked ones and those of the text, with their ancestors; the others go, and no other label is touched. */
+    @Test
+    fun plansThemeChanges() {
+        val themes = dependencies.themes!!
+        assertEquals(
+            LabelChanges(listOf("theme:billing", "theme:billing:invoices", "theme:ops", "theme:ops:alerts", "theme:reports"), listOf("theme:old")),
+            themeChanges(listOf("other", "theme:old"), listOf("billing:invoices"), "theme:reports; ops::alerts ,", themes),
+        )
+        // An ancestor of a kept theme stays; a label of another family written with the same prefix is no theme.
+        assertEquals(LabelChanges(emptyList(), listOf("theme:legacy")), themeChanges(listOf("theme:billing", "theme:billing:invoices", "theme:legacy", "theme::scoped"), listOf("billing:invoices"), "", themes))
+        assertEquals(LabelChanges(emptyList(), listOf("theme:a", "theme:a:b")), themeChanges(listOf("theme:a", "theme:a:b", "bug"), emptyList(), " ; ", themes))
+        assertEquals(LabelChanges(listOf("topic/a", "topic/a/b"), emptyList()), themeChanges(emptyList(), emptyList(), "a/b", ThemeSettings("topic/", "/")))
+    }
+
+    /** backlog R9: an edit becomes one change: a state and a priority replace the others, a known milestone is set, an assignee replaces, labels are added and removed. */
+    @Test
+    fun plansAnEdit() {
+        val milestones = listOf(Milestone(11, "1.0", true), Milestone(12, "1.1", true))
+        val current = item(1, "state::ready", "State::Doing", "priority::3", "theme:core", "bug", milestone = "1.0", assignee = "ana")
+        fun plan(edit: ItemEdit, on: WorkItem = current) = planEdit(on, edit, dependencies, milestones)
+
+        assertEquals(WorkItemChange(), plan(ItemEdit()))
+        assertEquals(true, plan(ItemEdit()).isEmpty())
+        assertEquals(WorkItemChange(addLabels = listOf("state::review"), removeLabels = listOf("state::ready", "State::Doing")), plan(ItemEdit(state = "STATE::review")))
+        // The state the item already has: the other one goes, nothing is added.
+        assertEquals(WorkItemChange(removeLabels = listOf("State::Doing")), plan(ItemEdit(state = "state::ready")))
+        assertEquals(WorkItemChange(addLabels = listOf("priority::1"), removeLabels = listOf("priority::3")), plan(ItemEdit(priority = "priority::1")))
+        // Values the profile does not know, the blocked label included, are ignored.
+        assertEquals(WorkItemChange(), plan(ItemEdit(state = "blocked", priority = "urgent", milestone = "2.0")))
+        assertEquals(WorkItemChange(milestoneId = 12), plan(ItemEdit(milestone = "1.1")))
+        assertEquals(WorkItemChange(), plan(ItemEdit(milestone = "1.0")))
+        assertEquals(WorkItemChange(assigneeIds = listOf(7)), plan(ItemEdit(assigneeId = 7)))
+        assertEquals(false, plan(ItemEdit(assigneeId = 7)).isEmpty())
+        // Labels: blanks dropped, what the item has is not added, what it lacks is not removed, and an added label is never removed.
+        assertEquals(
+            WorkItemChange(addLabels = listOf("docs", "ux"), removeLabels = listOf("bug")),
+            plan(ItemEdit(addLabels = listOf(" docs ", "", "theme:core", "ux", "docs"), removeLabels = listOf("bug", "absent", "ux"))),
+        )
+        assertEquals(WorkItemChange(addLabels = listOf("docs")), plan(ItemEdit(addLabels = listOf("docs", "bug"), removeLabels = listOf("docs"))))
+        // A theme label typed among the labels brings its ancestors.
+        assertEquals(WorkItemChange(addLabels = listOf("theme:ops:alerts", "theme:ops")), plan(ItemEdit(addLabels = listOf("theme:ops:alerts"))))
+        // Themes are left alone unless the form shows them; shown, the ticked ones and the new ones are the whole set.
+        assertEquals(WorkItemChange(addLabels = listOf("theme:reports"), removeLabels = listOf("theme:core")), plan(ItemEdit(themes = emptyList(), newThemes = "reports")))
+        assertEquals(WorkItemChange(), plan(ItemEdit(themes = listOf("core"))))
+        // Everything at once, in one change.
+        assertEquals(
+            WorkItemChange(addLabels = listOf("docs", "theme:ops", "state::review", "priority::2"), removeLabels = listOf("state::ready", "State::Doing", "priority::3"), milestoneId = 12, assigneeIds = listOf(8)),
+            plan(ItemEdit("state::review", "priority::2", "1.1", 8, listOf("docs"), emptyList(), listOf("core"), "ops")),
+        )
+        // Without the dependencies object: no state, no priority, no theme; labels, milestone and assignee still.
+        assertEquals(WorkItemChange(addLabels = listOf("docs"), milestoneId = 12), planEdit(current, ItemEdit(state = "state::review", priority = "priority::1", milestone = "1.1", addLabels = listOf("docs"), themes = emptyList()), null, milestones))
     }
 }

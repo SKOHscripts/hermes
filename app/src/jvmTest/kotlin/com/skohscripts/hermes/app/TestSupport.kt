@@ -7,6 +7,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 
 const val TEST_TOKEN = "glpat-RECOGNISABLE-test-token"
 
@@ -14,7 +15,8 @@ const val TEST_TOKEN = "glpat-RECOGNISABLE-test-token"
 fun mockClient(fake: FakeGitLab) = HttpClient(
     MockEngine { request ->
         val query = request.url.parameters.names().associateWith { request.url.parameters[it]!! }
-        val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["PRIVATE-TOKEN"])
+        val body = (request.body as? TextContent)?.text
+        val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["PRIVATE-TOKEN"], body)
         val headers = HeadersBuilder().apply {
             answer.headers.forEach { (name, value) -> append(name, value) }
             append("Content-Type", "application/json")

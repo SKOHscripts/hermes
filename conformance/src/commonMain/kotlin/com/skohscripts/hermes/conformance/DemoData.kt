@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.conformance
 
+import com.skohscripts.hermes.core.Member
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 
@@ -38,6 +40,12 @@ object DemoData {
         11L to Steering(listOf("state::ready", "priority::3", "theme:robot", "scope::optional")),
     )
 
+    /** The two versions of the demo project. */
+    val milestones: List<Milestone> = listOf(Milestone(1, "0.1", true), Milestone(2, "0.2", true))
+
+    /** The three members of the demo project. */
+    val members: List<Member> = listOf(Member(1, "ana", "Ana Example"), Member(2, "ben", "Ben Example"), Member(3, "cleo", "Cleo Example"))
+
     /** 12 work items numbered 1 to 12: the first 4 closed, the other 8 open, steered as the example profile reads them. */
     val workItems: List<WorkItem> = titles.mapIndexed { index, title ->
         val number = index + 1L
@@ -63,5 +71,5 @@ object DemoData {
     }
 
     /** A synthetic tracker holding the demo project, answering [token]. */
-    fun fake(token: String = TOKEN): FakeGitLab = FakeGitLab(token).apply { addProject(PROJECT, workItems) }
+    fun fake(token: String = TOKEN): FakeGitLab = FakeGitLab(token).apply { addProject(PROJECT, workItems, milestones, members) }
 }

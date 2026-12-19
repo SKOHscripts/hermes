@@ -2,6 +2,7 @@ package com.skohscripts.hermes.conformance
 
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.WorkItem
@@ -44,6 +45,7 @@ sealed interface Fault {
 class FakeGitLab(private val token: String) {
     private val projects = mutableMapOf<String, MutableMap<Long, WorkItem>>()
     private val milestones = mutableMapOf<String, List<Milestone>>()
+    private val members = mutableMapOf<String, List<Member>>()
     private val links = mutableMapOf<Pair<String, Long>, MutableList<Link>>()
     private var lastLinkId = 1000L
 
@@ -58,10 +60,11 @@ class FakeGitLab(private val token: String) {
     /** The writes applied, in order, as the connector's plan mode records them (method, encoded path, JSON body). */
     val writes = mutableListOf<PlannedWrite>()
 
-    /** Adds or replaces [project] (a path such as `group/project`, or a numeric ID), its work items, oldest first, and its milestones. */
-    fun addProject(project: String, items: List<WorkItem>, milestones: List<Milestone> = emptyList()) {
+    /** Adds or replaces [project] (a path such as `group/project`, or a numeric ID), its work items, oldest first, its milestones and its members. */
+    fun addProject(project: String, items: List<WorkItem>, milestones: List<Milestone> = emptyList(), members: List<Member> = emptyList()) {
         projects[project] = items.associateByTo(LinkedHashMap()) { it.number }
         this.milestones[project] = milestones
+        this.members[project] = members
     }
 
     /** Adds [link] to work item [number] of [project], as GitLab answers it, without its other side. */
@@ -101,6 +104,7 @@ class FakeGitLab(private val token: String) {
         val items = projects[project] ?: return error(404, "404 Project Not Found")
         if (route.first == "issues") return page(items.values.filter { query["state"] == null || query["state"] == "all" || state(it) == query["state"] }, query) { issue(it) }
         if (route.first == "milestones") return page(milestones.getValue(project), query) { milestone(it) }
+        if (route.first == "members") return page(members.getValue(project), query) { member(it) }
         val number = route.second[2].toLong()
         val item = items[number] ?: return error(404, "404 Not found")
         val json = body?.let { Json.parseToJsonElement(it).jsonObject }
@@ -133,7 +137,7 @@ class FakeGitLab(private val token: String) {
         return response
     }
 
-    /** [item] with the description, labels and milestone of a PUT [body] applied, as GitLab does. */
+    /** [item] with the description, labels, milestone and assignees of a PUT [body] applied, as GitLab does. */
     private fun update(project: String, item: WorkItem, body: JsonObject): WorkItem {
         fun names(key: String) = body[key]?.jsonPrimitive?.content?.split(",").orEmpty()
         val milestone = body["milestone_id"]?.jsonPrimitive?.long?.let { id -> milestones.getValue(project).first { it.id == id }.title }
@@ -141,6 +145,7 @@ class FakeGitLab(private val token: String) {
             description = body["description"]?.jsonPrimitive?.content ?: item.description,
             labels = (item.labels - names("remove_labels").toSet() + names("add_labels")).distinct(),
             milestone = milestone ?: item.milestone,
+            assignees = (body["assignee_ids"] as? JsonArray)?.mapNotNull { id -> members.getValue(project).firstOrNull { it.id == id.jsonPrimitive.long }?.username } ?: item.assignees,
         )
     }
 
@@ -186,6 +191,12 @@ class FakeGitLab(private val token: String) {
         put("state", if (milestone.open) "active" else "closed")
     }
 
+    private fun member(member: Member) = buildJsonObject {
+        put("id", member.id)
+        put("username", member.username)
+        put("name", member.name)
+    }
+
     private fun link(link: Link) = buildJsonObject {
         put("iid", link.number)
         put("project_id", link.projectId)
@@ -202,6 +213,7 @@ class FakeGitLab(private val token: String) {
             "links" to Regex("/projects/([^/]+)/issues/(\\d+)/links$"),
             "link" to Regex("/projects/([^/]+)/issues/(\\d+)/links/(\\d+)$"),
             "milestones" to Regex("/projects/([^/]+)/milestones$"),
+            "members" to Regex("/projects/([^/]+)/members/all$"),
         )
         val LINK_TYPES = mapOf("relates_to" to LinkType.RELATES_TO, "blocks" to LinkType.BLOCKS, "is_blocked_by" to LinkType.IS_BLOCKED_BY)
         val REVERSE = mapOf(LinkType.RELATES_TO to LinkType.RELATES_TO, LinkType.BLOCKS to LinkType.IS_BLOCKED_BY, LinkType.IS_BLOCKED_BY to LinkType.BLOCKS)

@@ -5,6 +5,14 @@ import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readString
 import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.backlogCsvRows
+import com.skohscripts.hermes.core.backlog.backlogHygiene
+import com.skohscripts.hermes.core.backlog.completeness
+import com.skohscripts.hermes.core.backlog.themeChanges
+import com.skohscripts.hermes.core.dependencies.DeclaredBlockers
+import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.dependencies.BlockerRow
 import com.skohscripts.hermes.core.dependencies.Cause
 import com.skohscripts.hermes.core.dependencies.DependencyItem
@@ -239,6 +247,54 @@ class ConformanceReplayTest {
                 }
             }
         },
+        ("backlog" to "completenessScore") to cases { input ->
+            JsonPrimitive(completeness(backlogItem(input["item"]!!.jsonObject), input.strings("workflowStates"), ThemeSettings(input.text("themePrefix")!!, ":")).points)
+        },
+        ("backlog" to "themeChanges") to cases { input ->
+            val changes = themeChanges(input.strings("labels")!!, input.strings("checked")!!, input.text("free")!!, ThemeSettings(input.text("themePrefix")!!, ":"))
+            buildJsonObject {
+                put("add", JsonArray(changes.add.map(::JsonPrimitive)))
+                put("remove", JsonArray(changes.remove.map(::JsonPrimitive)))
+            }
+        },
+        // The counts and the stale list only: the reference computes other lists that its page does not show (backlog.md).
+        ("backlog" to "backlogHealth") to { fixture ->
+            for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
+                val input = case["input"]!!.jsonObject
+                val expected = case["expected"]!!.jsonObject
+                val counts = expected["counts"]!!.jsonObject
+                val hygiene = backlogHygiene(
+                    input["items"]!!.jsonArray.map { backlogItem(it.jsonObject) }, input.text("now")!!.take(10),
+                    input["staleDays"]!!.jsonPrimitive.int, input["topSize"]!!.jsonPrimitive.int,
+                )
+                val name = "backlogHealth/${case["id"]!!.jsonPrimitive.content}"
+                assertEquals(
+                    listOf("withoutRelease", "withoutAssignee", "withoutLabel", "stale").map { counts[it]!!.jsonPrimitive.int },
+                    listOf(hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount), name,
+                )
+                assertEquals(expected.longs("stale"), hygiene.stale.map { it.number }, name)
+            }
+        },
+        // Every cell but `tracked`; the reference writes "opened" and marks its blockers "!n" and "#n" (backlog.md).
+        ("backlog" to "backlogCsv") to { fixture ->
+            for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
+                val input = case["input"]!!.jsonObject
+                val expected = case["expected"]!!.jsonObject
+                val tracked = expected.strings("columns")!!.indexOf("tracked")
+                val items = input["items"]!!.jsonArray.map { it.jsonObject }
+                val rows = backlogCsvRows(items.map(::backlogItem)) { item ->
+                    val json = items.single { it["id"]!!.jsonPrimitive.long == item.number }
+                    DeclaredBlockers(json.longs("blockedBy").orEmpty(), json.longs("requestBlockers").orEmpty(), emptyList())
+                }
+                val wanted = expected["rows"]!!.jsonArray.map { row ->
+                    row.jsonArray.filterIndexed { index, _ -> index != tracked }.map { cell ->
+                        (cell as? JsonPrimitive)?.contentOrNull.orEmpty().let { if (it == "opened") "open" else it.replace(Regex("[!#](\\d+)"), "$1") }
+                    }
+                }
+                assertEquals(expected.strings("columns")!!.size - 1, rows.first().size, "backlogCsv/columns")
+                assertEquals(wanted, rows.drop(1), "backlogCsv/${case["id"]!!.jsonPrimitive.content}")
+            }
+        },
         ("work-queues" to "interleave") to cases { input ->
             val lists = input["lists"]!!.jsonArray.map { list -> list.jsonArray.map { it.jsonPrimitive.content } }
             JsonArray(interleave(lists, input["weights"]!!.jsonArray.map { it.jsonPrimitive.int }).map(::JsonPrimitive))
@@ -325,6 +381,27 @@ class ConformanceReplayTest {
             acceptanceValues = input["acceptanceValues"]!!.jsonObject.map { (name, value) -> queue(name) to value.jsonPrimitive.content }.toMap(),
             nearFinalStates = input.strings("nearFinalStates")!!,
             solvableState = input.text("solvableState"),
+        )
+    }
+
+    /** A work item of a backlog fixture; an absent key is the default of the fixtures' base item. */
+    private fun backlogItem(item: JsonObject): WorkItem {
+        val id = item["id"]!!.jsonPrimitive.long
+        fun text(key: String) = (item[key] as? JsonPrimitive)?.contentOrNull
+        return WorkItem(
+            number = id,
+            title = text("title") ?: "Item $id",
+            state = if (item["open"]?.jsonPrimitive?.boolean == false) WorkItemState.CLOSED else WorkItemState.OPEN,
+            webUrl = "https://tracker.example.org/group/app/-/issues/$id",
+            labels = item.strings("labels").orEmpty(),
+            milestone = text("release"),
+            milestoneDueDate = text("releaseDue"),
+            assignees = item.strings("assignees").orEmpty(),
+            author = text("author"),
+            createdAt = text("createdAt") ?: "2026-01-05T09:00:00Z",
+            updatedAt = text("updatedAt") ?: "2026-03-10T09:00:00Z",
+            closedAt = text("closedAt"),
+            weight = (item["weight"] as? JsonPrimitive)?.contentOrNull?.toInt(),
         )
     }
 
