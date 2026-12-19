@@ -105,8 +105,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   (`GET <api>/projects/<project>/issues` with `state`, `per_page` from 1 to 100, 20 by default, `page`, and the
   headers `X-Page`, `X-Per-Page`, `X-Next-Page`, and `X-Total` and `X-Total-Pages` up to 10,000 items, left out
   above as GitLab does, each work item with its description, labels, milestone, assignees, creation date, last update and due
-  date), and those of the dependency run (`dependencies.md` R15 to R22): one work item (`GET` and
-  `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`, `remove_labels` and `milestone_id`), its
+  date), the members of a project (`GET .../members/all`), and those of the dependency run (`dependencies.md` R15 to
+  R22): one work item (`GET` and `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`,
+  `remove_labels`, `milestone_id` and `assignee_ids`, the IDs of members), its
   links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
   `.../links/<link ID>`), and the milestones (`GET .../milestones`, paged as the items). It answers only to the token
   it was given (401 otherwise), with 404 for an unknown project, work item or link, and 405 for a method a path does
@@ -119,7 +120,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   items carry the labels of the example profile, assignees, dates and blockers, so that the "To do" page of the demo
   shows several queues, a deferred item, a waiting group and inconsistencies (`work-queues.md` R22); ten of the items
   have one of two milestones and every item its last update day, so that the page of work items has filters to try
-  and a hygiene panel to read (`backlog.md` R2, R6); tests add their
+  and a hygiene panel to read (`backlog.md` R2, R6); the project has those two milestones and three members, so that
+  an item can be edited (`backlog.md` R8); tests add their
   own generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
   application and WALL-E are shown to read the same items.
 - **R20.** In every test of this spec, the synthetic tracker records zero write attempts, WALL-E's dry run on the demo
