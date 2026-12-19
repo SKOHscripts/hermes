@@ -1,0 +1,205 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.links.dashboardRows
+import com.skohscripts.hermes.core.links.linkRow
+import com.skohscripts.hermes.core.priorities.COMMENT_KEY
+import com.skohscripts.hermes.core.priorities.ImportReport
+import com.skohscripts.hermes.core.priorities.WorkbookTexts
+import com.skohscripts.hermes.core.priorities.importSheet
+import com.skohscripts.hermes.core.priorities.workbookRows
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.reports.readWorkbook
+import com.skohscripts.hermes.reports.writeWorkbook
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.ContentDisposition
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.PartData
+import io.ktor.http.content.forEachPart
+import io.ktor.server.application.Application
+import io.ktor.server.html.respondHtml
+import io.ktor.server.request.receiveMultipart
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import io.ktor.utils.io.toByteArray
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.FormEncType
+import kotlinx.html.FormMethod
+import kotlinx.html.ThScope
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.button
+import kotlinx.html.caption
+import kotlinx.html.fileInput
+import kotlinx.html.form
+import kotlinx.html.h1
+import kotlinx.html.h2
+import kotlinx.html.head
+import kotlinx.html.label
+import kotlinx.html.lang
+import kotlinx.html.li
+import kotlinx.html.meta
+import kotlinx.html.p
+import kotlinx.html.table
+import kotlinx.html.tbody
+import kotlinx.html.td
+import kotlinx.html.th
+import kotlinx.html.thead
+import kotlinx.html.title
+import kotlinx.html.tr
+import kotlinx.html.ul
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
+
+private const val IMPORTED_AT = "linksImportedAt"
+private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+/**
+ * The workbook of the priorities (collaborative-priorities R9, R13): the export of the links, the import of a
+ * file, and the report of the last import, which waits in memory for its one display.
+ */
+internal fun Application.workbookPages(profile: Profile, store: LocalStore, notice: Notice, links: LinkStore, now: () -> Instant = Instant::now) {
+    val delivery = profile.deliveryTracker
+    val requests = profile.requestTracker ?: return
+    val stakeholders = profile.stakeholders
+    val report = AtomicReference<ImportReport?>()
+    val texts = WorkbookTexts(
+        label = { message("workbook.label.$it") },
+        priority = { message("workbook.label.priority", it) },
+        comment = { message("workbook.label.comment", it) },
+        subRequest = { request, parent -> message("workbook.subRequest", "$request", "$parent") },
+        open = message("workbook.open"),
+        closed = message("workbook.closed"),
+    )
+
+    routing {
+        get("/links/export.xlsx") {
+            val bytes = withContext(Dispatchers.IO) {
+                val cached = store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number }
+                val closed = cached.values.filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
+                val rows = dashboardRows(links.all().map { linkRow(it, closed, stakeholders) }, call.request.queryParameters.linkQuery().filters)
+                val sheet = workbookRows(rows, stakeholders, requests.followedFields, delivery.project, cached, profile.dependencies?.requestAddress, texts)
+                // The subject and the comments are the long texts.
+                writeWorkbook("prioritisation", sheet, sheet[0].indices.filter { sheet[0][it].text == "subject" || sheet[0][it].text.startsWith(COMMENT_KEY) }.toSet())
+            }
+            call.response.header(HttpHeaders.ContentDisposition, ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, "priorities.xlsx").toString())
+            call.respondBytes(bytes, ContentType.parse(XLSX))
+        }
+        post("/links/import") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            var file: ByteArray? = null
+            call.receiveMultipart().forEachPart { part ->
+                if (part is PartData.FileItem && part.name == "workbook") file = part.provider().toByteArray()
+                part.dispose()
+            }
+            val sheet = file?.let { bytes -> withContext(Dispatchers.IO) { runCatching { readWorkbook(bytes) }.getOrNull() } }
+            if (sheet == null) {
+                notice.set(message("workbook.unreadable"))
+                return@post call.seeOther("/links")
+            }
+            var done = ImportReport()
+            links.change { all ->
+                val (merged, result) = importSheet(all, sheet, stakeholders)
+                done = result
+                merged.takeUnless { result.refused }
+            }
+            if (!done.refused) withContext(Dispatchers.IO) { store.saveSetting(delivery.apiUrl, delivery.project, IMPORTED_AT, now().toString()) }
+            report.set(done)
+            call.seeOther("/links/import")
+        }
+        get("/links/import") {
+            val done = report.getAndSet(null) ?: return@get call.seeOther("/links")
+            call.respondHtml {
+                lang = message("language")
+                head {
+                    meta(charset = "utf-8")
+                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
+                    title(message("workbook.report.pageTitle"))
+                }
+                body {
+                    pagesNav("/links")
+                    h1 { +message("workbook.report.heading") }
+                    p { +message("workbook.report.counts", done.updated, done.created.size, done.divergences.size, done.errors.size) }
+                    if (done.created.isNotEmpty()) {
+                        h2 { +message("workbook.report.created") }
+                        p { +message("workbook.report.created.hint", done.created.joinToString(", ") { "#$it" }) }
+                    }
+                    if (done.undeclared.isNotEmpty()) {
+                        h2 { +message("workbook.report.undeclared") }
+                        p { +message("workbook.report.undeclared.hint", done.undeclared.joinToString(", ")) }
+                    }
+                    if (done.divergences.isNotEmpty()) {
+                        h2 { +message("workbook.report.divergences") }
+                        table {
+                            caption { +message("workbook.report.divergences.caption") }
+                            thead {
+                                tr { for (column in listOf("request", "value", "old", "new")) th(ThScope.col) { +message("workbook.report.column.$column") } }
+                            }
+                            tbody {
+                                for (divergence in done.divergences) {
+                                    tr {
+                                        td { +"#${divergence.request}" }
+                                        td { +(divergence.stakeholder?.let { message("workbook.report.${divergence.field}", it) } ?: message("workbook.report.arbitration")) }
+                                        td { +(divergence.old ?: "–") }
+                                        td { +divergence.new }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (done.errors.isNotEmpty()) {
+                        h2 { +message("workbook.report.errors") }
+                        ul { for (error in done.errors) li { +message("workbook.report.error.${error.kind}", "${error.row}") } }
+                    }
+                    p { a(href = "/links") { +message("workbook.report.back") } }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The section of the links page on the workbook (collaborative-priorities R14): the export of the view of [query],
+ * the import form, and when the last import was, as the store of [profile]'s project says.
+ */
+internal fun FlowContent.workbookSection(profile: Profile, importedAt: String?, query: String, now: Instant) {
+    h2 { +message("workbook.heading") }
+    p { a(href = "/links/export.xlsx" + if (query.isEmpty()) "" else "?$query") { +message("workbook.export") } }
+    form(action = "/links/import", method = FormMethod.post, encType = FormEncType.multipartFormData) {
+        p {
+            label {
+                +message("workbook.file")
+                +" "
+                fileInput(name = "workbook") {
+                    accept = ".xlsx"
+                    required = true
+                }
+            }
+            +" "
+            button(type = ButtonType.submit) { +message("workbook.import") }
+        }
+    }
+    p {
+        if (importedAt == null) {
+            +message("workbook.never")
+        } else {
+            val imported = Instant.parse(importedAt)
+            val days = Duration.between(imported, now).toDays().toInt()
+            +message("workbook.last", localTime(imported), days)
+            if (days >= (profile.priorities?.reimportAfterDays ?: 5)) +" ${message("workbook.again")}"
+        }
+    }
+}
+
+/** When the last workbook of [profile]'s project was imported, `null` for never (collaborative-priorities R13). */
+internal fun LocalStore.importedAt(profile: Profile): String? = setting(profile.deliveryTracker.apiUrl, profile.deliveryTracker.project, IMPORTED_AT)

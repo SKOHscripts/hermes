@@ -35,6 +35,7 @@ import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.priorities.Stakeholder
 import com.skohscripts.hermes.core.priorities.declaredStakeholder
 import com.skohscripts.hermes.core.priorities.finalPriority
+import com.skohscripts.hermes.core.priorities.importSheet
 import com.skohscripts.hermes.core.priorities.shownPriority
 import com.skohscripts.hermes.core.priorities.stakeholders
 import com.skohscripts.hermes.core.priorities.weightedMean
@@ -520,6 +521,77 @@ class ConformanceReplayTest {
                 put("finalPriority", final)
                 put("shown", shownPriority(final).toDoubleOrNull())
                 put("weightedMean", weightedMean(rated, raters(input)))
+            }
+        },
+        ("collaborative-priorities" to "excelImport") to cases { input ->
+            val stored = input["requests"]!!.jsonArray.map { it.jsonObject }.map { request ->
+                RequestLink(
+                    request["request"]!!.jsonPrimitive.long, request["workItems"]!!.jsonArray.map { it.jsonPrimitive.long },
+                    reviews = request["reviews"]!!.jsonObject.mapValues { Review((it.value.jsonObject["priority"] as? JsonPrimitive)?.intOrNull, it.value.jsonObject.opt("comment")) },
+                    arbitration = (request["arbitration"] as? JsonPrimitive)?.intOrNull,
+                )
+            }
+            val sheet = input["sheet"]!!.jsonArray.map { row -> row.jsonArray.map { (it as? JsonPrimitive)?.contentOrNull } }
+            val declared = input["stakeholders"]!!.jsonArray.map { it.jsonObject }.map { Stakeholder(it.text("id")!!, it.text("name")!!, it["weight"]!!.jsonPrimitive.double) }
+            val (links, report) = importSheet(stored, sheet, declared)
+            buildJsonObject {
+                put(
+                    "report",
+                    buildJsonObject {
+                        put("created", numbers(report.created))
+                        put(
+                            "divergences",
+                            JsonArray(
+                                report.divergences.map {
+                                    buildJsonObject {
+                                        put("field", it.field)
+                                        put("new", it.new)
+                                        put("old", it.old)
+                                        put("request", it.request)
+                                        put("stakeholder", it.stakeholder)
+                                    }
+                                },
+                            ),
+                        )
+                        put(
+                            "errors",
+                            JsonArray(
+                                report.errors.map {
+                                    buildJsonObject {
+                                        put("kind", it.kind)
+                                        put("row", it.row)
+                                    }
+                                },
+                            ),
+                        )
+                        put("undeclaredStakeholders", JsonArray(report.undeclared.map(::JsonPrimitive)))
+                        put("updated", report.updated)
+                    },
+                )
+                put(
+                    "requests",
+                    JsonArray(
+                        links.sortedBy { it.request }.map { link ->
+                            buildJsonObject {
+                                put("arbitration", link.arbitration)
+                                put("followed", JsonObject(emptyMap()))
+                                put("request", link.request)
+                                put(
+                                    "reviews",
+                                    JsonObject(
+                                        link.reviews.mapValues {
+                                            buildJsonObject {
+                                                put("comment", it.value.comment)
+                                                put("priority", it.value.priority)
+                                            }
+                                        },
+                                    ),
+                                )
+                                put("workItems", numbers(link.workItems))
+                            }
+                        },
+                    ),
+                )
             }
         },
         ("collaborative-priorities" to "requestOrder") to cases { input ->

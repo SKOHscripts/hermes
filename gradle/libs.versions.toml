@@ -16,6 +16,7 @@ openhtmltopdf = "1.2.8"
 pdfbox = "3.0.8"
 jsoup = "1.24.1"
 commonmark = "0.33.0"
+fastexcel = "0.20.4"
 # The SLF4J version Ktor depends on.
 slf4j = "2.0.20"
 
@@ -53,6 +54,8 @@ jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 # BSD-2-Clause
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
+fastexcel = { module = "org.dhatim:fastexcel", version.ref = "fastexcel" }
+fastexcel-reader = { module = "org.dhatim:fastexcel-reader", version.ref = "fastexcel" }
 # Apache-2.0; with sqlite-jdbc (Apache-2.0), which bundles SQLite (public domain)
 sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 # MIT

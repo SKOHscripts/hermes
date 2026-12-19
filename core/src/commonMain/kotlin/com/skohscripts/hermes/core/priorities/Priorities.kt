@@ -67,10 +67,12 @@ fun finalPriority(arbitration: Int?, reviews: Map<String, Review>, stakeholders:
 fun shownPriority(value: Double?): String = value?.let { (round(it * 100) / 100).toString().removeSuffix(".0") }.orEmpty()
 
 /**
- * The priority that a form field holds (collaborative-priorities R7): `null` inside the result for a blank field,
+ * The priority that a form field or a cell holds (collaborative-priorities R7, R11): `null` inside the result for a blank one,
  * and a failure for a text that is no whole number of 0 or more.
  */
 fun wholePriority(text: String): Result<Int?> = when {
     text.isBlank() -> Result.success(null)
-    else -> text.trim().toIntOrNull()?.takeIf { it >= 0 }?.let { Result.success(it) } ?: Result.failure(IllegalArgumentException(text))
+    // "3.0" is 3: a spreadsheet writes a whole number so.
+    else -> text.trim().toDoubleOrNull()?.takeIf { it >= 0 && it % 1.0 == 0.0 && it <= Int.MAX_VALUE }?.let { Result.success(it.toInt()) }
+        ?: Result.failure(IllegalArgumentException(text))
 }

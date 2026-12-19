@@ -40,7 +40,12 @@ data class Profile(
 
 /** What the priorities read of a profile: the stakeholders, each "<ID>=<name>" or "<ID>=<name>*<weight>", and their owner (collaborative-priorities R1). */
 @Serializable
-data class PrioritySettings(val stakeholders: List<String> = emptyList(), val owner: String? = null)
+data class PrioritySettings(
+    val stakeholders: List<String> = emptyList(),
+    val owner: String? = null,
+    /** The age, in days, from which the links page asks for a new import of the workbooks; 5 without it (collaborative-priorities R14). */
+    val reimportAfterDays: Int? = null,
+)
 
 /** What the weekly report reads of a profile: the label of the work items to raise at another meeting (weekly-report R9). */
 @Serializable
@@ -295,6 +300,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
         pattern = "^\\s*[A-Za-z0-9_]+\\s*=[^=*]*[^=*\\s][^=*]*(\\*\\s*\\d+(\\.\\d+)?\\s*)?$", minLength = 1, minItems = 0,
     ),
     ProfileRule("priorities.owner", ValueType.STRING, required = false, pattern = "^[A-Za-z0-9_]+$", minLength = 1),
+    ProfileRule("priorities.reimportAfterDays", ValueType.INTEGER, required = false, minimum = 1),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */

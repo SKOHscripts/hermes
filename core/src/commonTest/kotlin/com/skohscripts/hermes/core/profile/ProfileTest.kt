@@ -270,7 +270,7 @@ class ProfileTest {
         )
     }
 
-    /** collaborative-priorities R1: the stakeholders of a profile are texts with an ID, a name and an optional weight, the owner is one of them, and the rest is refused. */
+    /** collaborative-priorities R1, R14: the stakeholders of a profile are texts with an ID, a name and an optional weight, the owner is one of them, and the rest is refused. */
     @Test
     fun readsTheStakeholders() {
         fun with(keys: String) = valid.dropLast(1) + ", \"priorities\": {$keys}}"
@@ -298,6 +298,12 @@ class ProfileTest {
             assertFailsWith<ProfileException> { parseProfile(with(""""stakeholders": ["amy=Amy Lind", "bo_WEIGHT=Bo", "amy=Amy Two"], "owner": "cy"""")) }.problems,
         )
         assertEquals(listOf("priorities.owner: no stakeholder has the ID amy"), assertFailsWith<ProfileException> { parseProfile(with(""""owner": "amy"""")) }.problems)
+        // The age that asks for a new import of the workbooks (R14).
+        assertEquals(7, parseProfile(with(""""reimportAfterDays": 7""")).priorities!!.reimportAfterDays)
+        assertEquals(
+            listOf("priorities.reimportAfterDays: expected a whole number of 1 or more"),
+            assertFailsWith<ProfileException> { parseProfile(with(""""reimportAfterDays": 0""")) }.problems,
+        )
     }
 
     /** weekly-report R9: the flag label of the report is optional, and refused empty or under another key. */

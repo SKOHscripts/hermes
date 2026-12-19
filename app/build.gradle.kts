@@ -51,7 +51,8 @@ val collectJars = tasks.register<Sync>("collectJars") {
     into(jpackageInput)
 }
 
-// `jdeps --multi-release 21 --ignore-missing-deps --print-module-deps build/jpackage-input/*.jar`, plus
+// `jdeps --multi-release 21 --ignore-missing-deps --print-module-deps --module-path build/jpackage-input
+// build/jpackage-input/*.jar` (the module path lets jdeps find the libraries that name their modules), plus
 // jdk.crypto.ec, which jdeps does not report and without which a TLS handshake with an elliptic-curve certificate
 // fails in the image only (docs/spec/build.md § Decisions). Run jdeps again when a library is added.
 val runtimeModules = listOf(

@@ -1,5 +1,6 @@
-// reports: PDF, Excel, CSV and inline-styled HTML (decision 0003). Its first report is the PDF of a release note
-// (docs/spec/release-notes.md R11 to R14); its tests keep the early check of OpenHTMLtoPDF (docs/spec/skeleton.md A2).
+// reports: PDF, Excel, CSV and inline-styled HTML (decision 0003): the PDF of a release note
+// (docs/spec/release-notes.md R11 to R14) and the workbook of the priorities (docs/spec/collaborative-priorities.md
+// R10, R11); its tests keep the early check of OpenHTMLtoPDF (docs/spec/skeleton.md A2).
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
@@ -15,6 +16,8 @@ kotlin {
             implementation(libs.jsoup)
             implementation(libs.commonmark)
             implementation(libs.commonmark.ext.gfm.tables)
+            implementation(libs.fastexcel)
+            implementation(libs.fastexcel.reader)
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
