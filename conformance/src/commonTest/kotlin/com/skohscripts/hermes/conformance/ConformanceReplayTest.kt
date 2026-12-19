@@ -30,6 +30,13 @@ import com.skohscripts.hermes.core.backlog.EntryDays
 import com.skohscripts.hermes.core.backlog.Held
 import com.skohscripts.hermes.core.backlog.entryDays
 import com.skohscripts.hermes.core.forecast.deliveryTime
+import com.skohscripts.hermes.core.queues.workflowState
+import com.skohscripts.hermes.core.report.REPORT_DAYS
+import com.skohscripts.hermes.core.report.ReportWindow
+import com.skohscripts.hermes.core.report.Share
+import com.skohscripts.hermes.core.report.flaggedItems
+import com.skohscripts.hermes.core.report.reportPeriodStats
+import com.skohscripts.hermes.core.report.reportWindow
 import com.skohscripts.hermes.core.forecast.releaseRoadmap
 import com.skohscripts.hermes.core.forecast.stateBottlenecks
 import com.skohscripts.hermes.core.forecast.stuckItems
@@ -642,6 +649,94 @@ class ConformanceReplayTest {
                 },
             )
         },
+        ("weekly-report" to "reportWindow") to { fixture ->
+            dated(fixture) { input, today ->
+                val window = reportWindow(input, today)
+                buildJsonObject {
+                    put("closed", JsonArray(window.closed.map { JsonPrimitive(it.number) }))
+                    put("created", JsonArray(window.created.map { JsonPrimitive(it.number) }))
+                    // The reference gives the days between the two bounds, one less than the days covered.
+                    put("days", window.days - 1)
+                    put("newBlockages", JsonArray(window.newBlockages.map { JsonPrimitive(it.number) }))
+                    put("releaseEntries", JsonArray(window.releaseEntries.map { JsonPrimitive(it.number) }))
+                    put("since", "${window.since}")
+                    put("until", "${window.until}")
+                }
+            }
+        },
+        ("weekly-report" to "flaggedItems") to cases { input ->
+            val items = reportItems(input)
+            val states = items.flatMap { it.labels }.distinct()
+            JsonArray(
+                flaggedItems(items, input.text("flagLabel")).map {
+                    buildJsonObject {
+                        put("id", it.number)
+                        put("open", it.state == WorkItemState.OPEN)
+                        put("release", it.milestone)
+                        put("updated", it.updatedAt.orEmpty().take(10))
+                        put("workflowState", workflowState(it.labels - input.text("flagLabel").orEmpty(), states))
+                    }
+                },
+            )
+        },
+        ("weekly-report" to "reportPeriodStats") to { fixture ->
+            dated(fixture) { input, today ->
+                val items = reportItems(input)
+                val window = reportWindow(input, today)
+                val stats = reportPeriodStats(items, window, input.strings("workflowStates")!!)
+                fun shares(shares: List<Share>) = JsonArray(
+                    shares.map {
+                        buildJsonObject {
+                            put("count", it.count)
+                            put("percent", it.percent)
+                            put("value", it.value)
+                        }
+                    },
+                )
+                buildJsonObject {
+                    put("activeCount", stats.activeCount)
+                    put("byAssignee", shares(stats.byAssignee))
+                    put("byRelease", shares(stats.byRelease))
+                    put("byState", shares(stats.byState))
+                    put("days", window.days)
+                    put(
+                        "indicators",
+                        JsonArray(
+                            stats.indicators.map {
+                                // The counts are whole numbers, the lead time has a decimal.
+                                fun number(value: Double?) = if (value == null) JsonNull else if (it.key == "lead") JsonPrimitive(value) else JsonPrimitive(value.toInt())
+                                buildJsonObject {
+                                    put("better", camel(it.better))
+                                    put("delta", number(it.delta))
+                                    put("key", it.key)
+                                    put("previous", number(it.previous))
+                                    put("value", number(it.value))
+                                }
+                            },
+                        ),
+                    )
+                    put("leadTimeCount", stats.leadTimeCount)
+                    put("leadTimeP85", stats.leadTimeP85)
+                    put("newBlockageAverageAge", stats.newBlockageAverageAge)
+                    put("previousSince", "${stats.previousSince}")
+                    put("previousUntil", "${stats.previousUntil}")
+                    put("slicePeak", stats.slicePeak)
+                    put(
+                        "slices",
+                        JsonArray(
+                            stats.slices.map {
+                                buildJsonObject {
+                                    put("closed", it.closed)
+                                    put("created", it.created)
+                                    put("end", "${it.end}")
+                                    put("start", "${it.start}")
+                                }
+                            },
+                        ),
+                    )
+                }
+            }
+        },
         ("forecast" to "releaseRoadmap") to { fixture ->
             dated(fixture) { input, today ->
                 fun JsonObject.date(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.let(LocalDate::parse)
@@ -948,6 +1043,22 @@ class ConformanceReplayTest {
         if (number == null) return assertEquals(expected, actual, name)
         val got = (actual as? JsonPrimitive)?.doubleOrNull
         assertTrue(got != null && abs(number - got) <= gap + 1e-9, "$name: expected $expected within $gap, got $actual")
+    }
+
+    /** The work items of a weekly-report fixture: the workflow state is the item's one label. */
+    private fun reportItems(input: JsonObject): List<WorkItem> = input["items"]!!.jsonArray.map { it.jsonObject }.map { item ->
+        WorkItem(
+            item["id"]!!.jsonPrimitive.long, "", if (item["open"]!!.jsonPrimitive.boolean) WorkItemState.OPEN else WorkItemState.CLOSED, "",
+            labels = item.strings("labels").orEmpty() + listOfNotNull(item.text("workflowState")), milestone = item.text("release"), assignees = item.strings("assignees")!!,
+            createdAt = item.text("createdAt"), updatedAt = (item["updatedAt"] as? JsonPrimitive)?.contentOrNull, closedAt = item.text("closedAt"), releaseSince = item.text("releaseSince"), blockedSince = item.text("blockedSince"),
+        )
+    }
+
+    /** The window of a weekly-report fixture, from its period. */
+    private fun reportWindow(input: JsonObject, today: String): ReportWindow {
+        val period = input["period"]!!.jsonObject
+        fun date(key: String) = (period[key] as? JsonPrimitive)?.contentOrNull?.let(LocalDate::parse)
+        return reportWindow(reportItems(input), LocalDate.parse(today), (period["days"] as? JsonPrimitive)?.intOrNull ?: REPORT_DAYS, date("since"), date("until"))
     }
 
     /** The work items of a forecast fixture, as the forecast reads them. */

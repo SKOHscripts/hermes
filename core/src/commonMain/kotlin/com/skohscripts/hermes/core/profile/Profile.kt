@@ -26,7 +26,12 @@ data class Profile(
     val requestTracker: RequestTrackerSettings? = null,
     val categorisation: CategorisationSettings? = null,
     val forecast: ForecastSettings? = null,
+    val weeklyReport: WeeklyReportSettings? = null,
 )
+
+/** What the weekly report reads of a profile: the label of the work items to raise at another meeting (weekly-report R9). */
+@Serializable
+data class WeeklyReportSettings(val flagLabel: String? = null)
 
 /** The holidays the projections skip: the national ones of a country of the shared module, and the team's own days (forecast R15). */
 @Serializable
@@ -269,6 +274,8 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("forecast", ValueType.OBJECT, required = false),
     ProfileRule("forecast.holidayCountry", ValueType.STRING, required = false, pattern = "^[A-Z]{2}$"),
     ProfileRule("forecast.extraHolidays", ValueType.STRINGS, required = false, pattern = "^\\d{4}-\\d{2}-\\d{2}$", minLength = 1, minItems = 0),
+    ProfileRule("weeklyReport", ValueType.OBJECT, required = false),
+    ProfileRule("weeklyReport.flagLabel", ValueType.STRING, required = false, minLength = 1),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */

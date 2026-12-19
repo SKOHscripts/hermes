@@ -27,11 +27,18 @@ data class DeliveryTime(
 
 private fun instant(text: String?): Instant? = text?.let { runCatching { Instant.parse(it) }.getOrNull() }
 
+/** The days, hours included, from the instant [createdAt] to the instant [closedAt]; `null` without one of them or when the second is before the first. */
+internal fun leadDays(createdAt: String?, closedAt: String?): Double? {
+    val created = instant(createdAt) ?: return null
+    val closed = instant(closedAt) ?: return null
+    return (closed - created).takeUnless { it.isNegative() }?.toDouble(DurationUnit.DAYS)
+}
+
 /** To one decimal, a half going to the even digit. */
-private fun oneDecimal(value: Double) = round(value * 10) / 10
+internal fun oneDecimal(value: Double) = round(value * 10) / 10
 
 /** The value at [share] of the sorted [values], between two of them in proportion. */
-private fun percentile(values: List<Double>, share: Double): Double {
+internal fun percentile(values: List<Double>, share: Double): Double {
     val rank = (values.size - 1) * share
     val low = rank.toInt()
     val high = minOf(low + 1, values.size - 1)
@@ -40,11 +47,7 @@ private fun percentile(values: List<Double>, share: Double): Double {
 
 /** The delivery time over the closed [items] that have their two dates, in days from creation to closing (forecast R21). */
 fun deliveryTime(items: List<FlowItem>, target: Double = DELIVERY_TARGET, horizonDays: Int? = null): DeliveryTime {
-    val days = items.filter { !it.open }.mapNotNull { item ->
-        val created = instant(item.createdAt) ?: return@mapNotNull null
-        val closed = instant(item.closedAt) ?: return@mapNotNull null
-        (closed - created).takeUnless { it.isNegative() }?.toDouble(DurationUnit.DAYS)
-    }.sorted()
+    val days = items.filter { !it.open }.mapNotNull { leadDays(it.createdAt, it.closedAt) }.sorted()
     val targetPercent = round(target * 100).toInt()
     if (days.isEmpty()) return DeliveryTime(0, targetPercent, horizonDays = horizonDays)
     return DeliveryTime(

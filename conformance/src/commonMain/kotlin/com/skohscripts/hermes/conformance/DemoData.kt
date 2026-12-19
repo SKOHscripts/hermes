@@ -37,7 +37,7 @@ object DemoData {
         8L to Steering(listOf("state::ready", "priority::1", "theme:connector", "scope::must-have"), dueDate = "2026-01-15"),
         // Blocked by a work item only: planned after it. Blocked by a request: waiting.
         9L to Steering(listOf("state::blocked", "priority::3", "theme:packaging"), blockedBy = "#8"),
-        10L to Steering(listOf("state::blocked", "priority::2", "theme:packaging"), blockedBy = "https://requests.example.org/issues/4321"),
+        10L to Steering(listOf("state::blocked", "priority::2", "theme:packaging", "to-raise"), blockedBy = "https://requests.example.org/issues/4321"),
         11L to Steering(listOf("state::ready", "priority::3", "theme:robot", "scope::optional")),
     )
 

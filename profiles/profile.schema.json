@@ -544,6 +544,16 @@
           "minItems": 0
         }
       }
+    },
+    "weeklyReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "flagLabel": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }

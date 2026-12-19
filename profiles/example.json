@@ -46,6 +46,7 @@
     }
   },
   "forecast": {"holidayCountry": "FR", "extraHolidays": ["2026-05-15"]},
+  "weeklyReport": {"flagLabel": "to-raise"},
   "categorisation": {
     "criteria": ["Priority=priority::", "Theme=theme:", "State=state::"],
     "preciseThemes": true,
