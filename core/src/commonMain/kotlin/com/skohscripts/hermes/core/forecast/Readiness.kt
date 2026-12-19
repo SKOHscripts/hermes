@@ -54,14 +54,14 @@ class Readiness(
 }
 
 /** The day of the first ten characters of [text]; `null` when it is not a real day. */
-private fun day(text: String?): LocalDate? = text?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+internal fun day(text: String?): LocalDate? = text?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
 
 /** [part] of [total] in whole percent, a half going to the even number; 0 of nothing. */
 private fun percent(part: Double, total: Int): Int = if (total == 0) 0 else round(100 * part / total).toInt()
 
 /** The cached [items] as the forecast reads them (forecast R1, R10): the day an item entered its state is not cached. */
 fun flowItems(items: List<WorkItem>, workflowStates: List<String>): List<FlowItem> = items.map {
-    FlowItem(it.number, it.state == WorkItemState.OPEN, it.closedAt, workflowState(it.labels, workflowStates), release = it.milestone, releaseDue = it.milestoneDueDate)
+    FlowItem(it.number, it.state == WorkItemState.OPEN, it.closedAt, workflowState(it.labels, workflowStates), release = it.milestone, releaseDue = it.milestoneDueDate, createdAt = it.createdAt)
 }
 
 /**

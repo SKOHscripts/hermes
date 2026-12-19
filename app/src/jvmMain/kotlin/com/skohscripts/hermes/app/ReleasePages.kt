@@ -1,0 +1,242 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.forecast.BurnPoint
+import com.skohscripts.hermes.core.forecast.BurnupChart
+import com.skohscripts.hermes.core.forecast.ChartPoint
+import com.skohscripts.hermes.core.forecast.FORECAST_SEED
+import com.skohscripts.hermes.core.forecast.FORECAST_TRIALS
+import com.skohscripts.hermes.core.forecast.GateCheck
+import com.skohscripts.hermes.core.forecast.GoNoGo
+import com.skohscripts.hermes.core.forecast.MIN_ACTIVE_WEEKS
+import com.skohscripts.hermes.core.forecast.Overlap
+import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.SAMPLE_WEEKS
+import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
+import com.skohscripts.hermes.core.forecast.Throughput
+import com.skohscripts.hermes.core.forecast.burnupChart
+import com.skohscripts.hermes.core.forecast.flowItems
+import com.skohscripts.hermes.core.forecast.gateItems
+import com.skohscripts.hermes.core.forecast.goNoGo
+import com.skohscripts.hermes.core.forecast.reconstructBurn
+import com.skohscripts.hermes.core.forecast.releaseReadiness
+import com.skohscripts.hermes.core.forecast.teamThroughput
+import com.skohscripts.hermes.core.forecast.versionOverlaps
+import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.wip.holidays.Workdays
+import kotlinx.datetime.LocalDate
+import kotlinx.html.FlowContent
+import kotlinx.html.ThScope
+import kotlinx.html.caption
+import kotlinx.html.h2
+import kotlinx.html.h3
+import kotlinx.html.li
+import kotlinx.html.p
+import kotlinx.html.progress
+import kotlinx.html.role
+import kotlinx.html.section
+import kotlinx.html.strong
+import kotlinx.html.svg
+import kotlinx.html.table
+import kotlinx.html.tbody
+import kotlinx.html.td
+import kotlinx.html.th
+import kotlinx.html.thead
+import kotlinx.html.tr
+import kotlinx.html.ul
+import kotlinx.html.unsafe
+import java.util.Locale
+
+/** What the pages show of the releases on a day (forecast R16, R17). */
+internal class Releases(val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, val activeWeeks: Int)
+
+/** The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16). */
+internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate): Releases {
+    val states = profile.dependencies?.workflowStates.orEmpty()
+    val nearFinal = profile.dependencies?.nearFinalStates.orEmpty()
+    val flow = flowItems(items, states)
+    val throughput = teamThroughput(flow, nearFinal, today.toString())
+    val holidays = Workdays.holidaysFor(today, profile.forecast?.holidayCountry, profile.forecast?.extraHolidays.orEmpty().joinToString(","))
+    val samples = weeklyThroughputSamples(flow, nearFinal, today.toString())
+    val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples)
+    // Open first: the order of the readiness, by due date then title, is kept within each.
+    return Releases(throughput, rows.sortedBy { it.milestone?.open == false }, versionOverlaps(rows.map { it.span }), today, samples.count { it > 0 })
+}
+
+/** The team throughput with its measurement period, and what the cautious dates rest on when [cautious] (forecast R16). */
+internal fun FlowContent.throughputLines(releases: Releases, cautious: Boolean) {
+    // Two decimals under one item a week, where one would hide a slow team behind "0.0".
+    val perWeek = (if (releases.throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, releases.throughput.perWeek)
+    p { +message("readiness.throughput.${releases.throughput.basis.name.lowercase()}", perWeek, "$THROUGHPUT_WEEKS") }
+    if (cautious) {
+        p {
+            +message("readiness.forecast", "$FORECAST_TRIALS", "$FORECAST_SEED", "$SAMPLE_WEEKS", "${releases.activeWeeks}")
+            if (releases.activeWeeks < MIN_ACTIVE_WEEKS) +" ${message("readiness.unreliable", "$MIN_ACTIVE_WEEKS")}"
+        }
+    }
+}
+
+/** " (+12 d)" for a date [slip] days after the due date, " (on time)" for one that is not, nothing without a due date. */
+private fun slipText(slip: Int?) = when {
+    slip == null -> ""
+    slip > 0 -> " (${message("readiness.late", "$slip")})"
+    else -> " (${message("readiness.onTime")})"
+}
+
+internal fun dueText(row: Readiness): String =
+    row.dueDate?.toString().orEmpty() + (row.daysRemaining?.let { " (${if (it >= 0) message("readiness.daysLeft", it) else message("readiness.daysPast", -it)})" } ?: "")
+
+internal fun projectedText(row: Readiness, today: LocalDate): String = when {
+    row.projectedEnd != null ->
+        "${row.projectedEnd}${slipText(row.slip(row.projectedEnd))}" + if (row.projectedFrom > today) ", ${message("readiness.from", "${row.projectedFrom}")}" else ""
+    row.remaining > 0 -> message("readiness.undetermined")
+    else -> ""
+}
+
+internal fun cautiousText(row: Readiness): String = row.forecastP85?.let { "$it${slipText(row.slip(it))}" }.orEmpty()
+
+internal fun riskText(row: Readiness, overlap: Overlap?): String = listOfNotNull(
+    message("readiness.risk.${row.risk.name.lowercase()}"),
+    overlap?.next?.let { message("readiness.overlapsNext", it, overlap.nextDays!!) },
+    overlap?.previous?.let { message("readiness.overlapsPrevious", it, overlap.previousDays!!) },
+).joinToString(" · ")
+
+internal fun FlowContent.progressBar(row: Readiness) {
+    progress {
+        max = "100"
+        value = "${row.progressPercent}"
+        attributes["aria-label"] = message("readiness.progress")
+    }
+    +" ${message("readiness.percent", "${row.progressPercent}")}"
+}
+
+/** The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` without a profile's `dependencies`. */
+internal class VersionDashboard(val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?)
+
+/** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
+internal fun versionDashboard(profile: Profile, release: String, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate): VersionDashboard? {
+    val releases = releases(profile, items, milestones, today)
+    val row = releases.rows.firstOrNull { it.release == release } ?: return null
+    val own = items.filter { it.milestone == release }
+    val series = reconstructBurn(flowItems(own, emptyList()), today)
+    val gate = profile.dependencies?.let { dependencies ->
+        val all = gateItems(items, dependencies, profile.workQueues?.importance?.mustHave, GitLabTracker.WORK_ITEM_LINK)
+        val numbers = own.map { it.number }.toSet()
+        goNoGo(all.filter { it.id in numbers }, all, dependencies.nearFinalStates, row.dueDate, row.slip(row.projectedEnd))
+    }
+    return VersionDashboard(releases, row, series.lastOrNull(), burnupChart(series, today, row.dueDate, row.projectedEnd, row.forecastP50, row.forecastP85), gate)
+}
+
+private fun points(line: List<ChartPoint>) = line.joinToString(" ") { "${it.x},${it.y}" }
+
+/** The section of [dashboard] on the page of work items (forecast R17 to R20). */
+internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section {
+    val row = dashboard.row
+    val milestone = row.milestone
+    h2 { +message("dashboard.heading", row.release) }
+    milestone?.description?.takeIf { it.isNotBlank() }?.let { p { +it } }
+    milestone?.webUrl?.takeIf { it.isNotEmpty() }?.let { p { linked(message("dashboard.tracker"), it) } }
+    throughputLines(dashboard.releases, row.forecastP85 != null)
+    table {
+        caption { +message("dashboard.figures", row.release) }
+        tbody {
+            fun figure(name: String, value: FlowContent.() -> Unit) = tr {
+                th(ThScope.row) { +message(name) }
+                td { value() }
+            }
+            figure("readiness.progress") { progressBar(row) }
+            figure("readiness.done") { +message("readiness.doneOf", "${row.done}", "${row.total}") }
+            figure("readiness.remaining") { +"${row.remaining}" }
+            figure("milestones.startDate") { +milestone?.startDate.orEmpty() }
+            figure("milestones.dueDate") { +dueText(row) }
+            figure("readiness.projectedEnd") { +projectedText(row, dashboard.releases.today) }
+            figure("readiness.cautiousDate") { +cautiousText(row) }
+            figure("readiness.risk") { +riskText(row, dashboard.releases.overlaps[row.release]) }
+        }
+    }
+
+    h3 { +message("dashboard.states") }
+    if (row.breakdown.isEmpty()) {
+        p { +message("dashboard.states.none") }
+    } else {
+        table {
+            thead {
+                tr { for (column in listOf("state", "count", "share")) th(ThScope.col) { +message("dashboard.$column") } }
+            }
+            tbody {
+                for (state in row.breakdown) {
+                    tr {
+                        td { +if (state.nearFinal) message("dashboard.nearFinal", state.state) else state.state }
+                        td { +"${state.count}" }
+                        td {
+                            progress {
+                                max = "${row.open}"
+                                value = "${state.count}"
+                                attributes["aria-label"] = message("dashboard.share")
+                            }
+                            +" ${message("readiness.percent", "${Math.round(100.0 * state.count / row.open)}")}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    h3 { +message("dashboard.burnup") }
+    val chart = dashboard.chart
+    val last = dashboard.last
+    if (chart == null || last == null) {
+        p { +message("dashboard.burnup.none") }
+    } else {
+        // Lines told apart by their stroke, not by a colour: thin for the scope, thick for what is delivered, dashes for the dates to come.
+        svg {
+            role = "img"
+            attributes["aria-label"] = message("dashboard.burnup.label", row.release, "${last.scope}", "${last.delivered}", "${last.date}")
+            attributes["viewBox"] = "0 0 100 36"
+            attributes["preserveAspectRatio"] = "none"
+            attributes["style"] = "width: 100%; max-width: 48rem; height: 12rem; overflow: visible"
+            unsafe {
+                fun line(points: List<ChartPoint>, stroke: String) {
+                    if (points.isNotEmpty()) +"<polyline points=\"${points(points)}\" fill=\"none\" stroke=\"currentColor\" vector-effect=\"non-scaling-stroke\" $stroke/>"
+                }
+                fun mark(x: Double, stroke: String) = line(listOf(ChartPoint(x, 0.0), ChartPoint(x, 36.0)), stroke)
+                for ((_, x) in chart.months) mark(x, "stroke-width=\"1\" opacity=\"0.2\"")
+                chart.dueX?.let { mark(it, "stroke-width=\"1\" stroke-dasharray=\"8 3 2 3\"") }
+                line(chart.scopeLine, "stroke-width=\"1\"")
+                line(chart.deliveredLine, "stroke-width=\"3\"")
+                line(chart.projectionLine, "stroke-width=\"2\" stroke-dasharray=\"6 4\"")
+                for (forecast in chart.forecastLines) line(forecast.line, "stroke-width=\"1\" stroke-dasharray=\"2 3\"")
+            }
+        }
+        p {
+            +listOfNotNull(
+                message("dashboard.burnup.window", "${chart.windowStart}", "${chart.windowEnd}", "${last.scope}", "${last.delivered}", "${last.date}"),
+                chart.projectionDate?.let { message("dashboard.burnup.projection", "$it") },
+                chart.forecastLines.takeIf { it.isNotEmpty() }?.let { lines -> message("dashboard.burnup.forecast", lines.joinToString(", ") { "${it.percentile.uppercase()} ${it.date}" }) },
+                row.dueDate?.let { message("dashboard.burnup.due", "$it") },
+            ).joinToString(" ")
+        }
+    }
+
+    dashboard.gate?.let { gate ->
+        h3 { +message("dashboard.gate") }
+        p { strong { +message(if (gate.go) "dashboard.go" else "dashboard.noGo") } }
+        ul {
+            for (check in gate.checks) {
+                li {
+                    val name = message("gate.${check.check.name.lowercase()}")
+                    val detail = when {
+                        check.ok -> row.dueDate?.toString().takeIf { check.check == GateCheck.DUE_DATE_SET }
+                        check.items.isNotEmpty() -> check.items.joinToString(", ") { "#$it" }
+                        check.count != null -> message("gate.${check.check.name.lowercase()}.failed", check.count!!)
+                        else -> null
+                    }
+                    +"${message(if (check.ok) "gate.ok" else "gate.no")}: $name${detail?.let { " ($it)" }.orEmpty()}"
+                }
+            }
+        }
+    }
+}

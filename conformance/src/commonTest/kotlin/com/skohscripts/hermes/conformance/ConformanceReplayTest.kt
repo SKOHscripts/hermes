@@ -20,7 +20,14 @@ import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
 import com.skohscripts.hermes.core.links.LinkFilters
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.forecast.BurnPoint
+import com.skohscripts.hermes.core.forecast.ChartPoint
+import com.skohscripts.hermes.core.forecast.GateCheck
+import com.skohscripts.hermes.core.forecast.GateItem
 import com.skohscripts.hermes.core.forecast.Overlap
+import com.skohscripts.hermes.core.forecast.burnupChart
+import com.skohscripts.hermes.core.forecast.goNoGo
+import com.skohscripts.hermes.core.forecast.reconstructBurn
 import com.skohscripts.hermes.core.forecast.ReleaseSpan
 import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.ThroughputBasis
@@ -595,6 +602,83 @@ class ConformanceReplayTest {
                 },
             )
         },
+        ("forecast" to "burnReconstruction") to { fixture ->
+            dated(fixture) { input, today ->
+                val items = input["workItems"]!!.jsonArray.map { it.jsonObject }.map { FlowItem(it["id"]!!.jsonPrimitive.long, closedAt = it.text("closedAt"), createdAt = it.text("createdAt")) }
+                JsonArray(reconstructBurn(items, LocalDate.parse(today), input["maxPoints"]!!.jsonPrimitive.int).map(::burnPoint))
+            }
+        },
+        ("forecast" to "burnupChart") to { fixture ->
+            dated(fixture) { input, today ->
+                fun date(key: String, from: JsonObject = input) = (from[key] as? JsonPrimitive)?.contentOrNull?.let(LocalDate::parse)
+                fun line(points: List<ChartPoint>) = JsonArray(points.map { JsonArray(listOf(JsonPrimitive(it.x), JsonPrimitive(it.y))) })
+                val series = input["series"]!!.jsonArray.map { it.jsonObject }.map { BurnPoint(LocalDate.parse(it.text("date")!!), it["open"]!!.jsonPrimitive.int, it["delivered"]!!.jsonPrimitive.int) }
+                val forecast = input["forecast"]!!.jsonObject
+                val chart = burnupChart(
+                    series, LocalDate.parse(today), date("dueDate"), date("projectedEnd"), date("p50", forecast), date("p85", forecast),
+                    input["width"]!!.jsonPrimitive.double, input["height"]!!.jsonPrimitive.double,
+                )
+                if (chart == null) {
+                    JsonNull
+                } else {
+                    buildJsonObject {
+                        put("deliveredLine", line(chart.deliveredLine))
+                        put("dueDate", input["dueDate"]!!)
+                        put("dueX", chart.dueX)
+                        put(
+                            "forecastLines",
+                            JsonArray(
+                                chart.forecastLines.map {
+                                    buildJsonObject {
+                                        put("date", it.date.toString())
+                                        put("line", line(it.line))
+                                        put("percentile", it.percentile)
+                                        put("x", it.line.last().x)
+                                    }
+                                },
+                            ),
+                        )
+                        put("months", JsonArray(chart.months.map { (month, x) -> buildJsonObject { put("month", month.toString()); put("x", x) } }))
+                        put("points", chart.deliveredLine.size)
+                        put("projectionDate", chart.projectionDate?.toString())
+                        put("projectionLine", line(chart.projectionLine))
+                        put("projectionX", chart.projectionLine.lastOrNull()?.x)
+                        put("scopeLine", line(chart.scopeLine))
+                        put("windowEnd", chart.windowEnd.toString())
+                        put("windowStart", chart.windowStart.toString())
+                        put("yMax", chart.yMax)
+                    }
+                }
+            }
+        },
+        ("forecast" to "goNoGo") to cases { input ->
+            fun items(key: String) = input[key]!!.jsonArray.map { it.jsonObject }.map {
+                GateItem(it["id"]!!.jsonPrimitive.long, it["open"]!!.jsonPrimitive.boolean, it.text("workflowState"), it["mustHave"]!!.jsonPrimitive.boolean, it.longs("blockedBy")!!, it.longs("requestBlockers")!!)
+            }
+            val release = items("releaseItems")
+            val result = goNoGo(release, release + items("otherItems"), input.strings("nearFinalStates")!!, input.text("dueDate")?.let(LocalDate::parse), input["slipDays"]!!.jsonPrimitive.intOrNull)
+            buildJsonObject {
+                put(
+                    "checks",
+                    JsonArray(
+                        result.checks.map { check ->
+                            buildJsonObject {
+                                put("check", camel(check.check))
+                                when (check.check) {
+                                    GateCheck.ALL_CLOSED, GateCheck.REMAINING_NEAR_FINAL -> put("count", check.count)
+                                    GateCheck.MUST_HAVE_CLOSED, GateCheck.NO_BLOCKED_ITEM -> put("items", numbers(check.items))
+                                    GateCheck.DUE_DATE_SET -> put("dueDate", input["dueDate"]!!)
+                                    GateCheck.NO_PROJECTED_SLIP -> {}
+                                }
+                                put("ok", check.ok)
+                                if (check.check == GateCheck.NO_PROJECTED_SLIP) put("slipDays", check.count)
+                            }
+                        },
+                    ),
+                )
+                put("go", result.go)
+            }
+        },
         ("forecast" to "weeklyThroughputSamples") to { fixture ->
             dated(fixture) { input, today ->
                 JsonArray(weeklyThroughputSamples(flowItems(input), input.strings("nearFinalStates")!!, today, input["weeks"]!!.jsonPrimitive.int).map(::JsonPrimitive))
@@ -789,6 +873,13 @@ class ConformanceReplayTest {
             priority = ratings.values.takeIf { it.isNotEmpty() }?.average(),
             myPriority = ratings["amy"],
         )
+    }
+
+    private fun burnPoint(point: BurnPoint) = buildJsonObject {
+        put("date", point.date.toString())
+        put("delivered", point.delivered)
+        put("open", point.open)
+        put("scope", point.scope)
     }
 
     private fun holidays(input: JsonObject): Set<LocalDate> = input.strings("holidays").orEmpty().map(LocalDate::parse).toSet()

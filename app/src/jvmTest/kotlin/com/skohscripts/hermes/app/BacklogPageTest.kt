@@ -1,10 +1,13 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.wip.holidays.Workdays
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -13,6 +16,7 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
+import kotlinx.datetime.daysUntil
 import java.io.File
 import java.time.LocalDate
 import kotlin.io.path.createTempDirectory
@@ -46,6 +50,80 @@ class BacklogPageTest {
     }
 
     private fun numbers(html: String) = rows(html).mapNotNull { it.getOrNull(1)?.takeIf { cell -> cell.startsWith("#") } }
+
+    /**
+     * forecast R17: the inventory filtered on a release shows its dashboard: the figures of the readiness, the open items by state,
+     * the burn-up and the go/no-go, whatever the other filters; a title that names no release shows none.
+     */
+    @Test
+    fun showsTheDashboardOfAVersion() = pages { client ->
+        fun dated(item: WorkItem, created: String, closed: String? = null) = item.copy(createdAt = "${created}T09:00:00Z", closedAt = closed?.let { "${it}T17:00:00Z" })
+        val items = listOf(
+            dated(item(1, open = false, milestone = "0.2"), "2026-01-05", "2026-03-02"),
+            dated(item(2, open = false, milestone = "0.2"), "2026-01-05", "2026-03-09"),
+            dated(item(3, "state::review", milestone = "0.2"), "2026-02-02"),
+            dated(item(4, "state::doing", "scope::must-have", milestone = "0.2").copy(description = "## Blocked by\n\n#9\n"), "2026-02-02"),
+            dated(item(5, milestone = "0.2"), "2026-03-16"),
+            dated(item(9), "2026-01-05"),
+        )
+        val milestone = Milestone(2, "0.2", true, "2026-03-02", "2026-04-15", "Second <b>release</b>", "https://gitlab.example.org/$PROJECT/-/milestones/2")
+        store.replaceProjectCache(API, PROJECT, items, listOf(milestone, Milestone(3, "0.3", true)))
+        val today = kotlinx.datetime.LocalDate(2026, 3, 18)
+        // 2 items done in the last 12 weeks, 2 remaining: 60 working days, the holidays of the profile skipped.
+        val holidays = Workdays.holidaysFor(today, "FR", "2026-05-15")
+        val due = kotlinx.datetime.LocalDate(2026, 4, 15)
+        val end = Workdays.addBusinessDays(today, 60, holidays)
+        val cautious = Workdays.addBusinessDays(today, monteCarloForecast(listOf(0, 1, 1) + List(23) { 0 }, 2.0).p85!! * 5, holidays)
+
+        val html = client.get("/work-items?milestone=0.2").bodyAsText()
+        val section = html.substringAfter("<section>").substringBefore("</section>")
+        for (part in listOf(
+            "<h2>Version 0.2</h2>", "<p>Second &lt;b&gt;release&lt;/b&gt;</p>",
+            "<p><a href=\"https://gitlab.example.org/$PROJECT/-/milestones/2\">Open in the tracker</a></p>",
+            "<p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
+            "drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>",
+            "<caption>Figures of 0.2</caption>", "<progress max=\"100\" value=\"60\" aria-label=\"Progress\"></progress> 60 %",
+            "<h3>Open work items by state</h3>", "<progress max=\"3\" value=\"1\" aria-label=\"Share\"></progress> 33 %",
+            "<h3>Burn-up</h3>", "role=\"img\" aria-label=\"Burn-up of 0.2: scope 5, delivered 2 on 2026-03-18\"", "<polyline points=\"",
+            "Thin line: the scope, 5 on 2026-03-18. Thick line: what is delivered, 2. Dashed line: the projection, to $end. Dotted lines: ",
+            "P85 $cautious. Vertical dashed line: the due date, 2026-04-15.</p>",
+            "<h3>Go / no-go</h3>", "<p><strong>NO GO</strong></p>",
+            "<li>no: every work item of the version is closed (3 still open)</li>", "<li>no: every must-have work item is closed (#4)</li>",
+            "<li>no: no open work item is blocked (#4)</li>", "<li>no: the open work items are in a near-final state (2 upstream)</li>",
+            "<li>ok: the version has a due date (2026-04-15)</li>", "<li>no: no projected slip (projected end ${due.daysUntil(end)} days after the due date)</li>",
+        )) assertTrue(part in section, "$part\n$section")
+        assertEquals(
+            listOf(
+                listOf("Progress", "60 %"), listOf("Done", "3 of 5"), listOf("Remaining", "2"), listOf("Start date", "2026-03-02"), listOf("Due date", "2026-04-15 (in 28 days)"),
+                listOf("Projected end", "$end (+${due.daysUntil(end)} d)"), listOf("Cautious date (P85)", "$cautious (+${due.daysUntil(cautious)} d)"), listOf("Risk", "at risk"),
+                listOf("State", "Open", "Share"), listOf("state::doing", "1", "33 %"), listOf("state::review (near-final)", "1", "33 %"),
+            ),
+            rows(section),
+        )
+        // The figures are those of the whole release, whatever else is filtered; the inventory under them is filtered.
+        val closed = client.get("/work-items?milestone=0.2&state=closed").bodyAsText()
+        assertTrue("<th scope=\"row\">Done</th><td>3 of 5</td>" in closed.replace(Regex(">\\s+<"), "><"), closed)
+        assertEquals(listOf("#1", "#2"), numbers(closed))
+
+        // A release without work item: nothing to draw, and nothing fails but the due date.
+        val empty = client.get("/work-items?milestone=0.3").bodyAsText().substringAfter("<section>").substringBefore("</section>")
+        for (part in listOf(
+            "<h2>Version 0.3</h2>", "<p>No open work item has a workflow state.</p>", "<p>No work item of this version has a creation date: no burn-up.</p>",
+            "<li>ok: every work item of the version is closed</li>", "<li>no: the version has a due date</li>", "<li>ok: no projected slip</li>",
+        )) assertTrue(part in empty, "$part\n$empty")
+        assertFalse("<svg" in empty || "Open in the tracker" in empty, empty)
+        // No dashboard without a release in the filter, nor for a title that names none.
+        for (address in listOf("/work-items", "/work-items?state=open", "/work-items?milestone=9.9")) assertFalse("<section>" in client.get(address).bodyAsText(), address)
+    }
+
+    /** forecast R17: without the `dependencies` of the profile no state is read and no go/no-go is shown. */
+    @Test
+    fun showsTheDashboardWithoutWorkflow() = pages(example.copy(dependencies = null, workQueues = null)) { client ->
+        store.replaceProjectCache(API, PROJECT, listOf(item(1, "state::doing", milestone = "0.2").copy(createdAt = "2026-03-02T09:00:00Z")), emptyList())
+        val section = client.get("/work-items?milestone=0.2").bodyAsText().substringAfter("<section>").substringBefore("</section>")
+        for (part in listOf("<h2>Version 0.2</h2>", "<p>No open work item has a workflow state.</p>", "<svg", "<p>Team throughput: undetermined")) assertTrue(part in section, "$part\n$section")
+        assertFalse("Go / no-go" in section || "Open in the tracker" in section, section)
+    }
 
     /** backlog R1: the page shows the cached work items with its header and the refresh line; an empty cache asks for a refresh. */
     @Test
