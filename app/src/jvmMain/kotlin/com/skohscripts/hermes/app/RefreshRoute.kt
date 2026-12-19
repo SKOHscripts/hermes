@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicReference
 private val REFRESH_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 /** The pages a refresh returns to (work-queues R25): never an address a form could name. */
-private val REFRESH_PAGES = setOf("/to-do", "/work-items")
+private val REFRESH_PAGES = setOf("/to-do", "/work-items", "/milestones")
 
 /** What the last refresh said, kept in memory until a page shows it, once (work-queues R25). */
 internal class Notice {
