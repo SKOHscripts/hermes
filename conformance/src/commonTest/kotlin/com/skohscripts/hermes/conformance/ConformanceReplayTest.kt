@@ -22,6 +22,9 @@ import com.skohscripts.hermes.core.backlog.backlogCsvRows
 import com.skohscripts.hermes.core.backlog.backlogHygiene
 import com.skohscripts.hermes.core.backlog.completeness
 import com.skohscripts.hermes.core.backlog.themeChanges
+import com.skohscripts.hermes.core.desktop.appBrowser
+import com.skohscripts.hermes.core.desktop.desktopEntry
+import com.skohscripts.hermes.core.desktop.desktopEntryFields
 import com.skohscripts.hermes.core.dependencies.DeclaredBlockers
 import com.skohscripts.hermes.core.categorisation.Criterion
 import com.skohscripts.hermes.core.categorisation.TriageQuery
@@ -639,6 +642,16 @@ class ConformanceReplayTest {
                     },
                 )
             } ?: JsonNull
+        },
+        ("desktop" to "appBrowser") to cases { input -> appBrowser(input.text("forced"), input.strings("installed")!!)?.let(::JsonPrimitive) ?: JsonNull },
+        // The rewrite is named "HERMES", without the accent of the reference (desktop § Decisions): the other fields are compared.
+        ("desktop" to "desktopEntry") to { fixture ->
+            for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
+                val expected = case["expected"]!!.jsonObject["fields"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
+                val entry = desktopEntryFields(case["input"]!!.jsonObject.text("executable")!!)
+                assertEquals(expected - "Name", entry - "Name", case["id"]!!.jsonPrimitive.content)
+                assertEquals("[Desktop Entry]", desktopEntry("x").lines().first())
+            }
         },
         ("exports-and-sharing" to "csvCellSafe") to cases { input -> input["value"]!!.jsonPrimitive.let { if (it.isString) JsonPrimitive(csvSafe(it.content)) else it } },
         // The cells as texts: the reference writes "2.0" where the file says "2", and the columns have the application's words (exports-and-sharing.md).
