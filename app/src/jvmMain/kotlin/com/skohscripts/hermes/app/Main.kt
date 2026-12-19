@@ -227,6 +227,7 @@ private suspend fun serve(
         backlogPage(profile, store, notice)
         backlogEdit(profile, tracker, store, notice, err)
         milestonesPage(profile, tracker, store, notice, err)
+        linksPage(profile, store, notice)
         toDoPage(profile, store, notice)
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")

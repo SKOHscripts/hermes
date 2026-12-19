@@ -186,5 +186,5 @@ None.
 
 ### Impacts on existing specs
 
-- `work-queues.md`: the navigation of the pages gains "Links".
+- `backlog.md`: in the navigation of R15, "Links" follows "Milestones".
 - `storage.md`: R17 has a second user, the links of a project.
