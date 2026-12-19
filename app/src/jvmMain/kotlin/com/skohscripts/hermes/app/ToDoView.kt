@@ -69,11 +69,11 @@ private const val WARNING = "color: #892e31;"
 /** The queues that the short copy keeps (work-queues R33). */
 private val BRIEF = setOf(Queue.NEXT_TO_START, Queue.TO_SPECIFY)
 
-private val COPY_SCRIPT: String = ToDoModel::class.java.getResource("/to-do.js")!!.readText()
+internal val COPY_SCRIPT: String = ToDoModel::class.java.getResource("/to-do.js")!!.readText()
 
 /** The links between the pages of the application; [current] is the address of the page shown. */
 internal fun FlowContent.pagesNav(current: String) = nav {
-    for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise", "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync", "/report" to "nav.report")) {
+    for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise", "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync", "/report" to "nav.report", "/themes" to "nav.themes")) {
         if (address != "/work-items") +" · "
         a(href = address) {
             if (address == current) attributes["aria-current"] = "page"

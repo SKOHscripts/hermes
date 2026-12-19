@@ -44,6 +44,9 @@ data class PlanItem(
     val dueDate: String? = null,
     val createdAt: String? = null,
     val stateSince: String? = null,
+    /** The title of its release and the day that release is due, which the order of a theme reads (themes R7). */
+    val release: String? = null,
+    val releaseDue: String? = null,
 )
 
 /**
@@ -156,7 +159,9 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
 
     /** What each open item unblocks, directly or not (R4). */
     val dependents: Map<Long, Set<Long>>
-    private val depth = mutableMapOf<Long, Int>()
+
+    /** How many open items stand in the longest chain each open item waits for (R4). */
+    val depth = mutableMapOf<Long, Int>()
     private val own: Map<Long, Urgency>
     private val urgency = mutableMapOf<Long, Urgency>()
 
