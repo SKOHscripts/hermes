@@ -1,0 +1,5 @@
+valueOf:
+SELECT value FROM setting WHERE tracker = ? AND project = ? AND key = ?;
+
+save:
+INSERT OR REPLACE INTO setting (tracker, project, key, value) VALUES (?, ?, ?, ?);

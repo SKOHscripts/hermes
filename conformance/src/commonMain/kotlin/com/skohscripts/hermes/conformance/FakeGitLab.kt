@@ -172,6 +172,9 @@ class FakeGitLab(private val token: String) {
         put("description", item.description)
         put("labels", JsonArray(item.labels.map(::JsonPrimitive)))
         put("milestone", item.milestone?.let { buildJsonObject { put("title", it) } } ?: JsonNull)
+        put("assignees", JsonArray(item.assignees.map { buildJsonObject { put("username", it) } }))
+        put("created_at", item.createdAt)
+        put("due_date", item.dueDate)
         put("project_id", item.projectId)
         put("confidential", false) // a field the connector ignores
     }

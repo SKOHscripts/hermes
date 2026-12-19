@@ -87,7 +87,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   ("1 work item", "<n> work items"), and a table with the columns "#", "Title" and "State": one row per work item in
   the order of R1, "#<number>" linking to its web address, the title as text (markup in a title is shown, never
   interpreted), and the state "open" or "closed". `GET /` redirects (303) to `/work-items`; any other path or method
-  answers 404.
+  answers 404, the routes of the "To do" page excepted (`work-queues.md` R22), to which the page links.
 - **R12.** When the project has no work item, the page answers 200 with the heading, the project line and "No work
   items in <project>.", without a count line or a table.
 - **R13.** When the read fails (R5), the page answers 502 with the heading, the project line and "The delivery tracker
@@ -110,7 +110,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R18.** HERMES has a synthetic GitLab tracker that answers the requests of `providers.md` R1 the way GitLab does
   (`GET <api>/projects/<project>/issues` with `state`, `per_page` from 1 to 100, 20 by default, `page`, and the
   headers `X-Page`, `X-Per-Page`, `X-Next-Page`, and `X-Total` and `X-Total-Pages` up to 10,000 items, left out
-  above as GitLab does), and those of the dependency run (`dependencies.md` R15 to R22): one work item (`GET` and
+  above as GitLab does, each work item with its description, labels, milestone, assignees, creation date and due
+  date), and those of the dependency run (`dependencies.md` R15 to R22): one work item (`GET` and
   `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`, `remove_labels` and `milestone_id`), its
   links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
   `.../links/<link ID>`), and the milestones (`GET .../milestones`, paged as the items). It answers only to the token
@@ -120,8 +121,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   127.0.0.1. Tests can make it answer a given status, a malformed body, a redirection, or pages that never end
   (PRV-13, the subset the skeleton reads).
 - **R19.** The synthetic tracker holds only invented data: the demo project `example-group/example-project` with 12
-  work items numbered 1 to 12, 8 open and 4 closed, whose titles describe building HERMES itself; tests add their own
-  generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
+  work items numbered 1 to 12, 8 open and 4 closed, whose titles describe building HERMES itself, and whose open
+  items carry the labels of the example profile, assignees, dates and blockers, so that the "To do" page of the demo
+  shows several queues, a deferred item, a waiting group and inconsistencies (`work-queues.md` R22); tests add their
+  own generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
   application and WALL-E are shown to read the same items.
 - **R20.** In every test of this spec, the synthetic tracker records zero write attempts, WALL-E's dry run on the demo
   project included.

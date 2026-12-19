@@ -23,14 +23,35 @@ object DemoData {
         "Store the token of the delivery tracker in the keyring",
     )
 
-    /** 12 work items numbered 1 to 12: the first 4 closed, the other 8 open. */
+    /** What the open items carry, in the words of the example profile: labels, assignee, due date, blocked-by section. */
+    private class Steering(val labels: List<String>, val assignee: String? = null, val dueDate: String? = null, val blockedBy: String = "")
+
+    private val steering = mapOf(
+        5L to Steering(listOf("state::review", "priority::1", "theme:connector"), "ana"),
+        6L to Steering(listOf("state::doing", "priority::2", "theme:pages"), "ben", dueDate = "2099-12-31"),
+        // In progress without assignee: an inconsistency for the "To do" page.
+        7L to Steering(listOf("state::doing", "priority::2", "theme:robot")),
+        8L to Steering(listOf("state::ready", "priority::1", "theme:connector", "scope::must-have"), dueDate = "2026-01-15"),
+        // Blocked by a work item only: planned after it. Blocked by a request: waiting.
+        9L to Steering(listOf("state::blocked", "priority::3", "theme:packaging"), blockedBy = "#8"),
+        10L to Steering(listOf("state::blocked", "priority::2", "theme:packaging"), blockedBy = "https://requests.example.org/issues/4321"),
+        11L to Steering(listOf("state::ready", "priority::3", "theme:robot", "scope::optional")),
+    )
+
+    /** 12 work items numbered 1 to 12: the first 4 closed, the other 8 open, steered as the example profile reads them. */
     val workItems: List<WorkItem> = titles.mapIndexed { index, title ->
         val number = index + 1L
+        val steered = steering[number]
         WorkItem(
             number = number,
             title = title,
             state = if (number <= 4) WorkItemState.CLOSED else WorkItemState.OPEN,
             webUrl = "https://gitlab.example.org/$PROJECT/-/issues/$number",
+            description = steered?.blockedBy?.takeIf { it.isNotEmpty() }?.let { "## Blocked by\n\n$it\n" }.orEmpty(),
+            labels = steered?.labels.orEmpty(),
+            assignees = listOfNotNull(steered?.assignee),
+            createdAt = "2026-01-${(number + 4).toString().padStart(2, '0')}T09:00:00Z",
+            dueDate = steered?.dueDate,
         )
     }
 

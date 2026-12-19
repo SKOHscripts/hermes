@@ -1,8 +1,10 @@
 package com.skohscripts.hermes.core.queues
 
+import kotlinx.serialization.Serializable
 import kotlin.math.round
 
 /** An initiative: the [themes] it covers, without the label prefix, and its [weight], 0 or more (work-queues § Business rules). */
+@Serializable
 data class Initiative(val name: String, val themes: List<String>, val weight: Int)
 
 /** A row of initiatives as a user typed it (work-queues R12). */
@@ -10,9 +12,17 @@ data class InitiativeRow(val name: String, val themes: List<String>, val weight:
 
 /**
  * A line of a queue shared between initiatives: its [initiative] is an index in the list, `null` for the other themes,
- * and [via] the unblocked item that gives it (work-queues R14); [optional] by R15, [deferred] by R17.
+ * and [via] the unblocked item that gives it (work-queues R14); [optional] by R15; [deferred] by R17, with the work
+ * items it waits for in [blockedBy].
  */
-data class InitiativeLine(val line: QueueLine, val initiative: Int?, val via: Long?, val optional: Boolean, val deferred: Boolean)
+data class InitiativeLine(
+    val line: QueueLine,
+    val initiative: Int?,
+    val via: Long?,
+    val optional: Boolean,
+    val deferred: Boolean,
+    val blockedBy: List<Long>,
+)
 
 data class InitiativeCount(val initiative: Int?, val count: Int)
 
@@ -108,6 +118,7 @@ fun initiativePlan(
             via = via,
             optional = ordering.open.getValue(source).importance == Importance.OPTIONAL,
             deferred = deferred,
+            blockedBy = if (deferred) ordering.openBlockers(id) else emptyList(),
         )
     }
 

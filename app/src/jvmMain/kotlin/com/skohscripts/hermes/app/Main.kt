@@ -190,7 +190,10 @@ private suspend fun serve(
             err("refresh: ${e.message}")
         }
     }
-    val server = embeddedServer(CIO, port = port, host = HOST) { workItemsPage(profile, tracker, err) }.start(wait = false)
+    val server = embeddedServer(CIO, port = port, host = HOST) {
+        workItemsPage(profile, tracker, err)
+        toDoPage(profile, tracker, store, err)
+    }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
     return Launch.Running(server, port, store, demo, demoServer, demoStoreFile)
 }

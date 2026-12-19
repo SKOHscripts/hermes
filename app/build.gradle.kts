@@ -24,6 +24,7 @@ kotlin {
                 implementation(libs.ktor.server.cio)
                 implementation(libs.ktor.server.html.builder)
                 implementation(libs.java.keyring)
+                implementation(libs.kotlinx.serialization.json)
                 runtimeOnly(libs.slf4j.simple)
             }
         }

@@ -121,7 +121,8 @@ then shadow run with zero difference, then done.
   the dependency run against the reference script (`ci-robot.md` A1).
 - Work queues ("To do", planner, copies). The planner is in [`work-queues.md`](../spec/work-queues.md) (#80): the
   queues, their order, the waiting list, the inconsistencies and the sharing between initiatives, with their
-  conformance tests green. The "To do" page, its settings and its two copies are the next part of the slice.
+  conformance tests green. The "To do" page shows that plan from the local cache, with the refresh, the queue limit,
+  the initiatives and the two copies for the team (#86).
 - Backlog steering (inventory, edit, bulk, milestones, labels).
 - Redmine connector, links and sync.
 - Categorisation and author reminders.

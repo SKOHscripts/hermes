@@ -1,0 +1,510 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.dependencies.BlockerSource
+import com.skohscripts.hermes.core.queues.InitiativeLine
+import com.skohscripts.hermes.core.queues.InitiativePlan
+import com.skohscripts.hermes.core.queues.InitiativeQueue
+import com.skohscripts.hermes.core.queues.Queue
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.FormMethod
+import kotlinx.html.HTML
+import kotlinx.html.InputType
+import kotlinx.html.TABLE
+import kotlinx.html.ThScope
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.br
+import kotlinx.html.button
+import kotlinx.html.caption
+import kotlinx.html.dataList
+import kotlinx.html.details
+import kotlinx.html.div
+import kotlinx.html.form
+import kotlinx.html.h1
+import kotlinx.html.head
+import kotlinx.html.hidden
+import kotlinx.html.id
+import kotlinx.html.input
+import kotlinx.html.label
+import kotlinx.html.lang
+import kotlinx.html.li
+import kotlinx.html.meta
+import kotlinx.html.nav
+import kotlinx.html.ol
+import kotlinx.html.option
+import kotlinx.html.p
+import kotlinx.html.role
+import kotlinx.html.script
+import kotlinx.html.span
+import kotlinx.html.strong
+import kotlinx.html.style
+import kotlinx.html.summary
+import kotlinx.html.table
+import kotlinx.html.tbody
+import kotlinx.html.td
+import kotlinx.html.th
+import kotlinx.html.thead
+import kotlinx.html.title
+import kotlinx.html.tr
+import kotlinx.html.ul
+import kotlinx.html.unsafe
+
+// The copied list carries its styles on each element: a mail client drops style sheets and classes (work-queues R33).
+private const val LIST = "font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1f2937;"
+private const val TITLE = "font-weight: bold; font-size: 13pt; margin: 0 0 4px;"
+private const val MUTED = "margin: 0 0 8px; color: #4b5563;"
+private const val HEADING = "font-weight: bold; margin: 14px 0 4px;"
+private const val BULLETS = "margin: 0 0 0 20px; padding-left: 12px;"
+private const val BULLET = "margin: 1px 0;"
+private const val TABLE_STYLE = "border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;"
+private const val CAPTION = "font-weight: bold; text-align: left; padding: 0 0 4px;"
+private const val TH = "border: 1px solid #c9ced6; background: #eef1f5; padding: 3px 6px; text-align: left;"
+private const val TD = "border: 1px solid #c9ced6; padding: 3px 6px; vertical-align: top;"
+private const val NARROW = "$TD white-space: nowrap;"
+private const val LINK = "color: #335780;"
+private const val DIM = "color: #4b5563;"
+private const val WARNING = "color: #892e31;"
+
+/** The queues that the short copy keeps (work-queues R33). */
+private val BRIEF = setOf(Queue.NEXT_TO_START, Queue.TO_SPECIFY)
+
+private val COPY_SCRIPT: String = ToDoModel::class.java.getResource("/to-do.js")!!.readText()
+
+/** The links between the pages of the application; [current] is the address of the page shown. */
+internal fun FlowContent.pagesNav(current: String) = nav {
+    for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo")) {
+        if (address != "/work-items") +" · "
+        a(href = address) {
+            if (address == current) attributes["aria-current"] = "page"
+            +message(key)
+        }
+    }
+}
+
+/** The "To do" page (work-queues R22 to R33). */
+internal fun HTML.toDoView(model: ToDoModel) {
+    lang = message("language")
+    head {
+        meta(charset = "utf-8")
+        meta(name = "viewport", content = "width=device-width, initial-scale=1")
+        title(message("toDo.title"))
+    }
+    body {
+        pagesNav("/to-do")
+        h1 { +message("toDo.heading") }
+        p { +model.projectLine }
+        val plan = model.plan
+        if (plan == null) {
+            for (missing in model.lacks) p { +message("toDo.profileLacks", model.profile.name, missing) }
+            return@body
+        }
+        model.notice?.let { notice ->
+            p {
+                role = "status"
+                +notice
+            }
+        }
+        form(action = "/refresh", method = FormMethod.post) {
+            p {
+                +(model.refreshedAt?.let { message("refresh.last", it) } ?: message("refresh.never"))
+                +" "
+                button(type = ButtonType.submit) { +message("refresh.button") }
+            }
+        }
+        limitForm(model)
+        initiativesForm(model)
+        if (plan.total == 0) {
+            p { +message("toDo.empty") }
+            return@body
+        }
+        p {
+            for ((id, key) in listOf("copy-plan" to "copy.full", "copy-brief" to "copy.brief")) {
+                button(type = ButtonType.button) {
+                    this.id = id
+                    attributes["data-done"] = message("copy.done")
+                    attributes["data-failed"] = message("copy.failed")
+                    +message(key)
+                }
+                +" "
+            }
+        }
+        list(model, plan)
+        script { unsafe { +COPY_SCRIPT } }
+    }
+}
+
+private fun FlowContent.limitForm(model: ToDoModel) = form(action = "/to-do/limit", method = FormMethod.post) {
+    p {
+        label {
+            +message("limit.label")
+            +" "
+            input(type = InputType.number, name = "limit") {
+                min = "0"
+                value = "${model.keptLimit}"
+            }
+        }
+        +" "
+        button(type = ButtonType.submit) { +message("limit.save") }
+    }
+    p { +if (model.limit > 0) message("limit.limited", model.limit) else message("limit.all") }
+}
+
+private fun FlowContent.initiativesForm(model: ToDoModel) = details {
+    if (model.initiatives.isEmpty()) attributes["open"] = "open"
+    summary {
+        strong { +message("initiatives.heading") }
+        +": "
+        +if (model.initiatives.isEmpty()) {
+            message("initiatives.none")
+        } else {
+            (model.initiatives.mapIndexed { index, it -> message("initiatives.entry", index + 1, it.name, it.weight) } + message("initiatives.other", model.otherWeight)).joinToString(" · ")
+        }
+    }
+    p { +message("initiatives.help") }
+    form(action = "/to-do/initiatives", method = FormMethod.post) {
+        table {
+            caption { +message("initiatives.caption") }
+            thead {
+                tr {
+                    for (column in listOf("rank", "name", "themes", "weight")) th(ThScope.col) { +message("initiatives.$column") }
+                }
+            }
+            tbody {
+                // Three blank rows to add initiatives, of weight 1.
+                val rows = model.initiatives.map { Triple(it.name, it.themes.joinToString(", "), "${it.weight}") } + List(3) { Triple("", "", "1") }
+                rows.forEachIndexed { index, (name, themes, weight) ->
+                    tr {
+                        td { field(InputType.number, "rank", "${index + 1}", "1") }
+                        td { field(InputType.text, "name", name) }
+                        td { field(InputType.text, "themes", themes) { list = "known-themes" } }
+                        td { field(InputType.number, "weight", weight, "0") }
+                    }
+                }
+            }
+        }
+        dataList {
+            id = "known-themes"
+            for (theme in model.knownThemes) option { value = theme }
+        }
+        p {
+            label {
+                +message("initiatives.otherWeight")
+                +" "
+                input(type = InputType.number, name = "otherWeight") {
+                    min = "0"
+                    value = "${model.otherWeight}"
+                }
+            }
+            +" "
+            button(type = ButtonType.submit) { +message("initiatives.save") }
+        }
+        if (model.knownThemes.isNotEmpty()) p { +message("initiatives.known", model.knownThemes.joinToString(", ")) }
+    }
+}
+
+/** A field of a row of the initiatives form, named by its column for a screen reader. */
+private fun FlowContent.field(type: InputType, name: String, value: String, min: String? = null, more: kotlinx.html.INPUT.() -> Unit = {}) =
+    input(type = type, name = name) {
+        attributes["aria-label"] = message("initiatives.$name")
+        this.value = value
+        if (min != null) this.min = min
+        more()
+    }
+
+private fun FlowContent.fullOnly() {
+    attributes["data-full-only"] = ""
+}
+
+/** The list that the two buttons copy (work-queues R26 to R29, R32, R33). */
+private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
+    id = "plan-copy"
+    style = LIST
+    val named = plan.initiatives.isNotEmpty()
+    fun initiative(index: Int?) = index?.let { plan.initiatives[it].name } ?: message("list.otherThemes")
+    fun optional(count: Int) = if (count > 0) message("list.optional", count) else ""
+
+    p {
+        fullOnly()
+        style = TITLE
+        +message("list.title", model.today)
+    }
+    p {
+        attributes["data-brief-only"] = ""
+        hidden = true
+        style = TITLE
+        +message("list.briefTitle", model.today)
+    }
+    p {
+        fullOnly()
+        style = MUTED
+        +(message("list.total", plan.total) + optional(plan.optionalCount) + ": ")
+        +(plan.queues.map { "${it.count} ${message("queue.${it.queue.name}").lowercase()}" } + message("list.waiting", plan.waitingCount)).joinToString(" · ")
+    }
+
+    p {
+        style = HEADING
+        +message("how.heading")
+    }
+    if (named) {
+        p {
+            style = "margin: 0 0 4px;"
+            +message("how.initiatives")
+        }
+        ol {
+            style = BULLETS
+            for (index in plan.initiatives.indices.toList() + null) {
+                li {
+                    style = BULLET
+                    strong { +initiative(index) }
+                    if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
+                    +": "
+                    +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
+                }
+            }
+        }
+    }
+    ul {
+        style = BULLETS
+        fun rule(key: String, full: Boolean = false, vararg arguments: Any) = li {
+            if (full) fullOnly()
+            style = BULLET
+            +message(key, *arguments)
+        }
+        rule("how.queues", full = true)
+        if (named) rule("how.sharing")
+        rule("how.order", false, DUE_SOON_DAYS)
+        rule(if (named) "how.blockersInitiative" else "how.blockers")
+        rule("how.deferred")
+        if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
+        rule("how.optional")
+        rule("how.waiting", full = true)
+    }
+
+    for (queue in plan.queues) {
+        div {
+            if (queue.queue !in BRIEF) fullOnly()
+            table {
+                style = TABLE_STYLE
+                caption {
+                    style = CAPTION
+                    +message("queue.count", message("queue.${queue.queue.name}"), queue.count, optional(queue.optionalCount))
+                    if (named && queue.byInitiative.size > 1) {
+                        span {
+                            style = "font-weight: normal; $DIM"
+                            +" ${queue.byInitiative.joinToString(", ") { "${initiative(it.initiative)} ${it.count}" }}"
+                        }
+                    }
+                }
+                queueRows(model, queue, named, ::initiative)
+            }
+            if (queue.hidden > 0) {
+                p {
+                    style = MUTED
+                    +message("queue.more", queue.hidden)
+                }
+            }
+        }
+    }
+
+    if (plan.waiting.isNotEmpty()) {
+        div {
+            fullOnly()
+            table {
+                style = TABLE_STYLE
+                caption {
+                    style = CAPTION
+                    +message("waiting.heading", plan.waitingCount, message(if (named) "waiting.byInitiative" else "waiting.byPenalty"))
+                }
+                thead {
+                    tr {
+                        for (column in listOfNotNull("initiative".takeIf { named }, "blocker", "held")) {
+                            th(ThScope.col) {
+                                style = TH
+                                +message("column.$column")
+                            }
+                        }
+                    }
+                }
+                tbody {
+                    for (group in plan.waiting) {
+                        tr {
+                            if (named) {
+                                td {
+                                    style = NARROW
+                                    strong { +initiative(group.initiative) }
+                                }
+                            }
+                            td {
+                                style = NARROW
+                                if (group.group.kind == BlockerSource.REQUEST) request(model, group.group.blocker) else item(model, group.group.blocker, WARNING)
+                            }
+                            td {
+                                style = TD
+                                group.group.items.forEachIndexed { index, held ->
+                                    if (index > 0) br
+                                    item(model, held)
+                                    +" ${model.items[held]?.title.orEmpty()}"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (plan.waitingHidden > 0) {
+                p {
+                    style = MUTED
+                    +message("waiting.more", plan.waitingHidden)
+                }
+            }
+        }
+    }
+
+    if (plan.anomalies.isNotEmpty()) {
+        div {
+            fullOnly()
+            p {
+                style = HEADING
+                +message("anomalies.heading")
+            }
+            ul {
+                style = BULLETS
+                for (anomaly in plan.anomalies) {
+                    li {
+                        style = BULLET
+                        +"${message("anomaly.${anomaly.kind.name}")} (${anomaly.items.size}): "
+                        references(anomaly.items) { item(model, it) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The header and the lines of a queue, one column per datum (work-queues R27). */
+private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boolean, initiative: (Int?) -> String) {
+    thead {
+        tr {
+            for (column in listOfNotNull("initiative".takeIf { named }, "item", "title", "solvable".takeIf { queue.solvableColumn }, "due", "dependencies")) {
+                th(ThScope.col) {
+                    style = TH
+                    +message("column.$column")
+                }
+            }
+        }
+    }
+    tbody {
+        for (line in queue.lines) {
+            val number = line.line.item
+            val cached = model.items[number]
+            tr {
+                if (named) {
+                    td {
+                        style = NARROW
+                        strong { +initiative(line.initiative) }
+                        // Not said twice: the dependencies cell already names what the line unblocks.
+                        line.via?.takeIf { it !in line.line.unblocks }?.let { via ->
+                            span {
+                                style = DIM
+                                +" ${message("line.via")} "
+                                item(model, via, DIM)
+                            }
+                        }
+                    }
+                }
+                td {
+                    style = NARROW
+                    item(model, number)
+                }
+                td {
+                    style = TD
+                    +cached?.title.orEmpty()
+                }
+                if (queue.solvableColumn) {
+                    td {
+                        style = NARROW
+                        if (line.line.solvable) +message("line.solvable")
+                    }
+                }
+                td {
+                    style = NARROW
+                    val due = cached?.dueDate?.take(10)
+                    when {
+                        due == null -> {}
+                        line.line.overdue -> {
+                            strong {
+                                style = WARNING
+                                +due
+                            }
+                            // Said in words too: a colour alone says nothing to some readers.
+                            +" ${message("line.overdue")}"
+                        }
+                        else -> +due
+                    }
+                }
+                td {
+                    style = TD
+                    dependencies(model, line)
+                }
+            }
+        }
+    }
+}
+
+/** What explains the place of a line (work-queues R27), its parts separated by " · ". */
+private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
+    val parts = mutableListOf<FlowContent.() -> Unit>()
+    val unblocks = line.line.unblocks
+    if (unblocks.isNotEmpty()) {
+        parts += {
+            +"${message("line.unblocks")} "
+            references(unblocks) { item(model, it) }
+        }
+    }
+    line.line.inheritsFrom?.takeIf { it !in unblocks }?.let { source ->
+        parts += {
+            +"${message("line.priorityFor")} "
+            item(model, source)
+        }
+    }
+    if (line.blockedBy.isNotEmpty()) {
+        parts += {
+            span {
+                style = WARNING
+                +"${message("line.blockedBy")} "
+                references(line.blockedBy) { item(model, it, WARNING) }
+            }
+        }
+    }
+    parts.forEachIndexed { index, part ->
+        if (index > 0) +" · "
+        part()
+    }
+}
+
+private fun FlowContent.references(numbers: List<Long>, reference: FlowContent.(Long) -> Unit) = numbers.forEachIndexed { index, number ->
+    if (index > 0) +", "
+    reference(number)
+}
+
+/** "#<number>", linked to the cached item's address, else to the address the profile gives for a work item. */
+private fun FlowContent.item(model: ToDoModel, number: Long, linkStyle: String = LINK) =
+    linked("#$number", model.items[number]?.webUrl ?: model.profile.dependencies?.workItemAddress?.replace("{id}", "$number"), linkStyle)
+
+/** "<request word> #<number>", linked when the profile gives the address of a request. */
+private fun FlowContent.request(model: ToDoModel, number: Long) {
+    val dependencies = model.profile.dependencies!!
+    linked("${dependencies.requestSource} #$number", dependencies.requestAddress?.replace("{id}", "$number"), WARNING)
+}
+
+// Only a web address becomes a link: a tracker cannot slip a javascript: link into the page.
+private fun FlowContent.linked(label: String, address: String?, linkStyle: String) {
+    if (address != null && (address.startsWith("https://") || address.startsWith("http://"))) {
+        a(href = address) {
+            style = linkStyle
+            +label
+        }
+    } else {
+        +label
+    }
+}
