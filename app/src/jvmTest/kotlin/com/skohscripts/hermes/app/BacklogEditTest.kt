@@ -2,10 +2,17 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.declaredBlockers
+import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.dependencies.syncedBlockers
+import com.skohscripts.hermes.core.dependencies.withBlockedBySection
+import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -42,13 +49,23 @@ class BacklogEditTest {
     private val members = listOf(Member(1, "ana", "Ana Example"), Member(2, "ben", "Ben Example"))
     private val state = dependencies.workflowStates[0]
     private val otherState = dependencies.workflowStates[1]
+    private val format = dependencies.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
+    private val steering = Markers(dependencies.steeringMarkers.start, dependencies.steeringMarkers.end)
+
+    /** Item 5 declares the blockers 3 and 9, and has the links of 3 (blocker), 1 (related) and 2 (blocked by it). */
     private val items = listOf(
         item(1, state, "theme:core", "bug", milestone = "0.1", assignees = listOf("ana")),
         item(2, open = false),
         item(3, "theme:reports", "theme:reports:kpi"),
+        item(5).copy(description = withBlockedBySection("Intro.\n\n${steering.start}\nkept\n${steering.end}", listOf(3, 9), emptyMap(), listOf(3), format, steering)),
     )
-    private val fake = FakeGitLab(TEST_TOKEN).apply { addProject(PROJECT, items, milestones, members) }
-    private val tracker = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0)
+    private val fake = FakeGitLab(TEST_TOKEN).apply {
+        addProject(PROJECT, items, milestones, members)
+        addLink(PROJECT, 5, Link(1, 3, null, LinkType.IS_BLOCKED_BY))
+        addLink(PROJECT, 5, Link(2, 1, null, LinkType.RELATES_TO))
+        addLink(PROJECT, 5, Link(3, 2, null, LinkType.BLOCKS))
+    }
+    private val tracker = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), descriptionWrites(example, store), retries = 0)
 
     init {
         store.replaceProjectCache(API, PROJECT, items, milestones)
@@ -268,6 +285,75 @@ class BacklogEditTest {
         client.form("/work-items/bulk", "item" to "1", "milestone" to "2.0")
         assertTrue("Changed: 0. Already as asked: 1." in client.get("/work-items").bodyAsText())
         assertEquals(HttpStatusCode.Forbidden, client.form("/work-items/bulk", "item" to "1", "addLabels" to "ux", origin = "https://elsewhere.example.org").status)
+        assertEquals(writes, fake.writeAttempts)
+    }
+
+    private fun blockerOptions(html: String) =
+        Regex("<option value=\"(\\d+)\"( selected=\"selected\")?>([^<]*)</option>").findAll(html.substringAfter("<select name=\"blockedBy\" multiple=\"multiple\">", "").substringBefore("</select>"))
+            .map { Triple(it.groupValues[1], it.groupValues[3], it.groupValues[2].isNotEmpty()) }.toList()
+
+    /** backlog R13: the form lists the other cached items as blockers, a closed one marked, those the description declares chosen, one the cache lacks included. */
+    @Test
+    fun showsTheBlockers() {
+        pages { client ->
+            val html = client.get("/work-items/5/edit").bodyAsText()
+            assertEquals(
+                listOf(Triple("1", "#1 Title 1", false), Triple("2", "#2 Title 2 (closed)", false), Triple("3", "#3 Title 3", true), Triple("9", "#9", true)),
+                blockerOptions(html),
+            )
+            assertTrue(Regex("<label>Blocked by\\s").containsMatchIn(html), html)
+            assertTrue("<input type=\"hidden\" name=\"manageBlockers\" value=\"1\">" in html)
+            assertEquals(listOf("2", "3", "5"), blockerOptions(client.get("/work-items/1/edit").bodyAsText()).map { it.first })
+        }
+        pages(example.copy(dependencies = null, workQueues = null)) { client ->
+            val html = client.get("/work-items/5/edit").bodyAsText()
+            assertFalse("blockedBy" in html || "manageBlockers" in html)
+        }
+    }
+
+    /** backlog R14: a new set of blockers changes the native links first, then the section in the one write, the previous description saved; the same set writes nothing. */
+    @Test
+    fun changesTheBlockers() = pages { client ->
+        fun blockers(number: Long) = fake.links(PROJECT, number).filter { it.type == LinkType.IS_BLOCKED_BY }.map { it.number }.sorted()
+        val before = items[3].description
+
+        // The same set, in another order and with noise; then a form that does not manage the blockers.
+        client.form("/work-items/5", "manageBlockers" to "1", "blockedBy" to "9", "blockedBy" to "3", "blockedBy" to "5", "blockedBy" to "x", "blockedBy" to "3")
+        assertTrue("<p role=\"status\">#5: nothing to change.</p>" in client.get("/work-items").bodyAsText())
+        client.form("/work-items/5", "blockedBy" to "1")
+        assertEquals(0, fake.writeAttempts)
+        assertEquals(before, cached(5).description)
+
+        // 1 replaces its "relates to" link, 2 is blocked by the item and gets none, 3 goes, 77 is unknown to the tracker.
+        val answer = client.form("/work-items/5?state=open", "manageBlockers" to "1", "blockedBy" to "1", "blockedBy" to "2", "blockedBy" to "77", "addLabels" to "docs")
+        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=open", answer.status to answer.headers[HttpHeaders.Location])
+        assertEquals(listOf(1L), blockers(5))
+        assertEquals(emptyList(), fake.links(PROJECT, 5).filter { it.type == LinkType.RELATES_TO })
+        assertEquals(listOf("DELETE", "POST", "DELETE", "PUT"), fake.writes.map { it.method })
+        val after = cached(5)
+        assertEquals(listOf(1L, 2L, 77L), declaredBlockers(after.description, format).workItems)
+        assertEquals(listOf(1L), syncedBlockers(after.description, format))
+        assertTrue(after.description.startsWith("Intro.") && "${steering.start}\nkept\n${steering.end}" in after.description, after.description)
+        assertEquals(listOf("docs"), after.labels)
+        assertEquals(after.description, fake.workItem(PROJECT, 5).description)
+        assertEquals(listOf(before), store.descriptionBackups(API, PROJECT, "5").map { it.text })
+        assertTrue("<p role=\"status\">#5 changed.</p>" in client.get("/work-items").bodyAsText())
+        assertEquals(2, errors.size, "$errors")
+        assertEquals("edit: #5 and #2 block each other: the native link is not created.", errors[0])
+        assertTrue(Regex("edit: #5: the \"blocked by\" link to #77 could not be changed: .*404.*\\.").matches(errors[1]), errors[1])
+
+        // No blocker left: the link goes and the section says so.
+        client.form("/work-items/5", "manageBlockers" to "1")
+        assertEquals(emptyList(), blockers(5))
+        assertEquals(emptyList(), declaredBlockers(cached(5).description, format).workItems)
+        assertEquals(2, store.descriptionBackups(API, PROJECT, "5").size)
+
+        // The links cannot be read: a failed edit, and nothing is written.
+        val writes = fake.writeAttempts
+        fake.fault = Fault.Status(500)
+        client.form("/work-items/5", "manageBlockers" to "1", "blockedBy" to "3", "addLabels" to "ux")
+        fake.fault = null
+        assertTrue(Regex("The change of #5 failed: [^<]*500").containsMatchIn(client.get("/work-items").bodyAsText()))
         assertEquals(writes, fake.writeAttempts)
     }
 }

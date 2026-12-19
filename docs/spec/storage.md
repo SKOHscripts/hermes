@@ -231,8 +231,6 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **The rest of the data directory**: the instance lock, the crash file and the browser profile that the reference
   keeps there (DSK-09, DSK-11, DSK-14), and the directory that each operating system expects for an installed
   application: the "Desktop packaging" slice. Until then the directory of R14 is the same on every system.
-- **Giving the backups to the connector**: no page of the application writes a description yet; the first slice whose
-  page writes one adapts `saveDescriptionBackup` to the connector's function (§ Design).
 - **Cleaning the cache of a project that is no longer configured**: its rows stay until a refresh of that project;
   nothing reads them.
 
@@ -260,9 +258,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - The SQL is in `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`: the migrations `0.sqm`,
   `1.sqm`, `2.sqm` and `3.sqm`, and the queries `DescriptionBackup.sq`, `Cache.sq` and `Setting.sq`; SQLDelight generates the database class
   `HermesDatabase` and its queries into `storage/build/`, and derives the schema from the migrations.
-- The functions are blocking (JDBC): a caller in a coroutine runs them on `Dispatchers.IO`. The slice that wires
-  the connector to the backups (§ Out of scope) adapts `saveDescriptionBackup` to the connector's
-  `suspend (itemId: String, previous: String) -> Unit`, with the tracker and project of that connector.
+- The functions are blocking (JDBC): a caller in a coroutine runs them on `Dispatchers.IO`. The application adapts
+  `saveDescriptionBackup` to the connector's `suspend (itemId: String, previous: String) -> Unit`, with the tracker
+  and project of that connector (`descriptionWrites` in `Main.kt`, `backlog.md` R14).
 - `Store.kt`, package `com.skohscripts.hermes.app`:
   - `dataDirectory(env)` and `openStore(env, err)` (R14): the directory, created with `rwx------` where the default
     file system has the POSIX attribute view, then `LocalStore.open` on `hermes.db`; any failure is printed and gives
