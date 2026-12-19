@@ -1,0 +1,351 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.profile.PROFILE_RULES
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.ProfileException
+import com.skohscripts.hermes.core.profile.ProfileRule
+import com.skohscripts.hermes.core.profile.ValueType
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.roles.Permission
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.server.application.Application
+import io.ktor.server.html.respondHtml
+import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.FormMethod
+import kotlinx.html.HTML
+import kotlinx.html.InputType
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.button
+import kotlinx.html.code
+import kotlinx.html.details
+import kotlinx.html.form
+import kotlinx.html.h1
+import kotlinx.html.h2
+import kotlinx.html.head
+import kotlinx.html.input
+import kotlinx.html.label
+import kotlinx.html.lang
+import kotlinx.html.meta
+import kotlinx.html.option
+import kotlinx.html.p
+import kotlinx.html.passwordInput
+import kotlinx.html.role
+import kotlinx.html.select
+import kotlinx.html.summary
+import kotlinx.html.textArea
+import kotlinx.html.textInput
+import kotlinx.html.title
+import kotlinx.html.ul
+import kotlinx.html.li
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+
+private val RULES = PROFILE_RULES.associateBy { it.key }
+private val PRETTY = Json { prettyPrint = true }
+
+private fun JsonObject.at(key: String): JsonElement? = key.split('.').fold<String, JsonElement?>(this) { node, part -> (node as? JsonObject)?.get(part) }
+
+/** What the field of [rule] shows for the profile [json] (settings R2): a list as one text per line, nothing for a key the profile leaves out. */
+internal fun fieldValue(json: JsonObject, rule: ProfileRule): String = when (val value = json.at(rule.key)) {
+    is JsonArray -> value.joinToString("\n") { (it as? JsonPrimitive)?.content ?: "$it" }
+    is JsonPrimitive -> value.content
+    else -> ""
+}
+
+/**
+ * The profile that the form [fields] describes (settings R2): `v:<key>` is the value of a key and `has:<key>` the
+ * box of an object that a profile may leave out, whose keys count only when it is ticked.
+ */
+internal fun profileOf(fields: Parameters): JsonObject {
+    fun kept(rule: ProfileRule) = rule.required || fields["has:${rule.key}"] != null
+    val root = LinkedHashMap<String, Any>()
+    for (rule in PROFILE_RULES) {
+        val path = rule.key.split('.')
+        if ((1 until path.size).any { depth -> RULES[path.take(depth).joinToString(".")]?.let(::kept) == false }) continue
+        val text = fields["v:${rule.key}"].orEmpty()
+        val value: Any = when (rule.type) {
+            ValueType.OBJECT -> if (kept(rule)) LinkedHashMap<String, Any>() else null
+            ValueType.STRING -> text.takeIf(String::isNotBlank)?.let(::JsonPrimitive)
+            ValueType.STRINGS -> text.lines().map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() }?.let { JsonArray(it.map(::JsonPrimitive)) }
+            // A number typed wrong goes to the check as it is, which says so with the words of any problem.
+            ValueType.INTEGER -> text.trim().takeIf(String::isNotEmpty)?.let { it.toIntOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(it) }
+            ValueType.BOOLEAN -> text.toBooleanStrictOrNull()?.let(::JsonPrimitive)
+        } ?: continue
+        @Suppress("UNCHECKED_CAST")
+        val parent = path.dropLast(1).fold(root) { node, part -> node.getOrPut(part) { LinkedHashMap<String, Any>() } as LinkedHashMap<String, Any> }
+        parent.putIfAbsent(path.last(), value)
+    }
+    @Suppress("UNCHECKED_CAST")
+    fun json(node: Map<String, Any>): JsonObject = JsonObject(node.mapValues { (_, value) -> if (value is JsonElement) value else json(value as Map<String, Any>) })
+    return json(root)
+}
+
+/** A secret of a profile (settings R5): the [field] of the form, its [account] in the keyring and the [variable] that gives it. */
+internal class Secret(val field: String, val account: String, val variable: String)
+
+internal fun secretsOf(profile: Profile): List<Secret> = listOfNotNull(
+    Secret("token", tokenAccount(profile.name), TOKEN_VARIABLE),
+    profile.requestTracker?.let { Secret("requestKey", requestKeyAccount(profile.name), REQUEST_KEY_VARIABLE) },
+)
+
+/** Where a secret comes from (settings R5, R6): the variable, the keyring with the length of the secret, or nowhere, with what the keyring answered. */
+internal sealed interface SecretState {
+    data object Variable : SecretState
+    data class Stored(val length: Int) : SecretState
+    data class Missing(val answer: String?) : SecretState
+}
+
+internal fun stateOf(secret: Secret, env: Map<String, String>, keyring: Keyring): SecretState = when {
+    !env[secret.variable].isNullOrEmpty() -> SecretState.Variable
+    else -> try {
+        keyring.get(secret.account)?.takeIf { it.isNotEmpty() }?.let { SecretState.Stored(it.length) } ?: SecretState.Missing(null)
+    } catch (e: KeyringException) {
+        SecretState.Missing(e.message)
+    }
+}
+
+/** `hermes --check-keyring` (settings R6): what gives each secret of [profile], without any secret. */
+internal fun checkKeyring(path: String, profile: Profile, env: Map<String, String>, keyring: Keyring, out: (String) -> Unit) {
+    out("Profile: $path")
+    out("Session bus: DBUS_SESSION_BUS_ADDRESS is ${if (env["DBUS_SESSION_BUS_ADDRESS"].isNullOrEmpty()) "not set" else "set"}")
+    for (secret in secretsOf(profile)) {
+        val state = when (val found = stateOf(secret, env, keyring)) {
+            SecretState.Variable -> "given by the variable ${secret.variable}"
+            is SecretState.Stored -> "present in the keyring (${found.length} characters)"
+            is SecretState.Missing -> "not in the keyring" + found.answer?.let { " (the keyring answered: $it)" }.orEmpty()
+        }
+        out("${secret.account}: $state")
+    }
+}
+
+/** The field of one key (settings R2), with its [problems] under it (R3). */
+private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<String>) {
+    p {
+        label {
+            code { +rule.key }
+            if (rule.required) +" ${message("settings.required")}"
+            +" "
+            val name = "v:${rule.key}"
+            when {
+                rule.type == ValueType.BOOLEAN || rule.allowed != null -> select {
+                    this.name = name
+                    val choices = rule.allowed?.map { it to it } ?: listOf("true" to message("settings.yes"), "false" to message("settings.no"))
+                    if (!rule.required || rule.type == ValueType.BOOLEAN) {
+                        option {
+                            this.value = ""
+                            selected = value.isEmpty()
+                            +message("settings.default")
+                        }
+                    }
+                    for ((choice, text) in choices) {
+                        option {
+                            this.value = choice
+                            selected = choice == value
+                            +text
+                        }
+                    }
+                }
+                rule.type == ValueType.STRINGS -> textArea(rows = "${maxOf(2, value.lines().size + 1)}", cols = "70") {
+                    this.name = name
+                    +value
+                }
+                else -> textInput(name = name) {
+                    this.value = value
+                    size = if (rule.type == ValueType.INTEGER) "8" else "70"
+                }
+            }
+        }
+    }
+    for (problem in problems) {
+        p {
+            role = "alert"
+            +problem
+        }
+    }
+}
+
+/**
+ * The settings page (settings R1 to R5): the profile of [file] as a form, and the secrets of [profile] in [keyring].
+ * A demo has no [file]: it shows no form.
+ */
+internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder: Path?, env: Map<String, String>, keyring: Keyring?, notice: Notice) {
+    val secrets = secretsOf(profile)
+    val sections = listOf("" to PROFILE_RULES.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
+        PROFILE_RULES.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to PROFILE_RULES.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
+
+    /** The page; [sent] is a form that was refused, with its [problems] (R3). */
+    fun HTML.page(viewer: Viewer?, shown: String?, json: JsonObject?, ticked: (String) -> Boolean, problems: List<String>, states: List<SecretState>) {
+        lang = message("language")
+        head {
+            meta(charset = "utf-8")
+            meta(name = "viewport", content = "width=device-width, initial-scale=1")
+            title(message("settings.pageTitle"))
+        }
+        body {
+            pagesNav("/settings", viewer)
+            h1 { +message("settings.heading") }
+            shown?.let {
+                p {
+                    role = "status"
+                    +it
+                }
+            }
+            if (file == null || keyring == null) {
+                p { +message("settings.demo") }
+                return@body
+            }
+            p { +message("settings.restart") }
+            p { +message("settings.where", "$file", "$dataFolder") }
+            h2 { +message("settings.secrets") }
+            form(action = "/settings/secrets", method = FormMethod.post) {
+                secrets.forEachIndexed { index, secret ->
+                    p {
+                        val state = when (val found = states[index]) {
+                            SecretState.Variable -> message("settings.secret.variable", secret.variable)
+                            is SecretState.Stored -> message("settings.secret.stored")
+                            is SecretState.Missing -> message("settings.secret.missing") + found.answer?.let { " " + message("settings.secret.answer", it) }.orEmpty()
+                        }
+                        label {
+                            +"${message("settings.secret.${secret.field}")} ($state) "
+                            passwordInput(name = secret.field) { attributes["autocomplete"] = "off" }
+                        }
+                        +" "
+                        label {
+                            input(type = InputType.checkBox, name = "clear:${secret.field}")
+                            +" ${message("settings.secret.clear")}"
+                        }
+                    }
+                }
+                p { button(type = ButtonType.submit) { +message("settings.secrets.save") } }
+            }
+            if (viewer != null && Permission.ADMIN_SETTINGS !in viewer.permissions) return@body
+            h2 { +message("settings.profile") }
+            if (json == null) {
+                p { +message("settings.unreadable") }
+                return@body
+            }
+            val byKey = problems.groupBy { problem -> problem.substringBefore(": ").replace(Regex("\\[\\d+]$"), "").takeIf { it in RULES }.orEmpty() }
+            byKey[""]?.let { others ->
+                ul {
+                    role = "alert"
+                    for (problem in others) li { +problem }
+                }
+            }
+            form(action = "/settings/profile", method = FormMethod.post) {
+                for ((name, rules) in sections) {
+                    details {
+                        if (name.isEmpty() || rules.any { it.key in byKey }) attributes["open"] = "open"
+                        summary { +(name.ifEmpty { message("settings.general") }) }
+                        for (rule in rules) {
+                            if (rule.type != ValueType.OBJECT) {
+                                field(rule, fieldValue(json, rule), byKey[rule.key].orEmpty())
+                            } else {
+                                p {
+                                    if (rule.required) {
+                                        code { +rule.key }
+                                        +" ${message("settings.required")}"
+                                    } else {
+                                        label {
+                                            input(type = InputType.checkBox, name = "has:${rule.key}") { checked = ticked(rule.key) }
+                                            +" "
+                                            code { +rule.key }
+                                            +" ${message("settings.present")}"
+                                        }
+                                    }
+                                }
+                                for (problem in byKey[rule.key].orEmpty()) {
+                                    p {
+                                        role = "alert"
+                                        +problem
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                p { button(type = ButtonType.submit) { +message("settings.save") } }
+            }
+            p { a(href = "/roles") { +message("nav.roles") } }
+        }
+    }
+
+    fun stored(): JsonObject? = file?.let { runCatching { Json.parseToJsonElement(Files.readString(it)) as? JsonObject }.getOrNull() }
+    fun states() = if (keyring == null) emptyList() else secrets.map { stateOf(it, env, keyring) }
+
+    routing {
+        get("/settings") {
+            val (json, found) = withContext(Dispatchers.IO) { stored() to states() }
+            val shown = notice.take()
+            call.respondHtml { page(call.viewer, shown, json, { json?.at(it) != null }, emptyList(), found) }
+        }
+        post("/settings/profile") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            if (file == null) return@post call.respond(HttpStatusCode.NotFound)
+            val fields = call.receiveParameters()
+            val sent = profileOf(fields)
+            val text = PRETTY.encodeToString(JsonObject.serializer(), sent) + "\n"
+            val problems = try {
+                parseProfile(text)
+                withContext(Dispatchers.IO) {
+                    val next = Files.createTempFile(file.parent, file.fileName.toString(), ".new")
+                    Files.writeString(next, text)
+                    if (Files.exists(file)) Files.copy(file, file.resolveSibling("${file.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
+                    Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                }
+                null
+            } catch (e: ProfileException) {
+                e.problems
+            } catch (e: java.io.IOException) {
+                listOf(message("settings.notWritten", "$file", e.message ?: e::class.java.simpleName))
+            }
+            if (problems != null) {
+                val found = withContext(Dispatchers.IO) { states() }
+                return@post call.respondHtml(HttpStatusCode.BadRequest) { page(call.viewer, null, sent, { fields["has:$it"] != null || RULES[it]?.required == true }, problems, found) }
+            }
+            notice.set(message("settings.saved"))
+            call.seeOther("/settings")
+        }
+        post("/settings/secrets") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            if (keyring == null) return@post call.respond(HttpStatusCode.NotFound)
+            val fields = call.receiveParameters()
+            var stored = 0
+            var cleared = 0
+            val said = try {
+                withContext(Dispatchers.IO) {
+                    for (secret in secrets) {
+                        val typed = fields[secret.field].orEmpty()
+                        if (fields["clear:${secret.field}"] != null) {
+                            keyring.delete(secret.account)
+                            cleared++
+                        } else if (typed.isNotEmpty()) {
+                            keyring.set(secret.account, typed)
+                            stored++
+                        }
+                    }
+                }
+                if (stored + cleared == 0) message("settings.secrets.none") else message("settings.secrets.done", "$stored", "$cleared")
+            } catch (e: KeyringException) {
+                message("settings.secrets.refused", e.message.orEmpty())
+            }
+            notice.set(said)
+            call.seeOther("/settings")
+        }
+    }
+}

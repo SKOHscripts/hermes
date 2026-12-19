@@ -18,6 +18,11 @@ class MemoryKeyring(var failure: String? = null) : Keyring {
         failure?.let { throw KeyringException(it) }
         secrets[account] = secret
     }
+
+    override fun delete(account: String) {
+        failure?.let { throw KeyringException(it) }
+        secrets.remove(account)
+    }
 }
 
 class TokenTest {

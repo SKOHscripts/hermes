@@ -14,6 +14,7 @@ import java.net.Socket
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -34,6 +35,32 @@ class LaunchTest {
         assertEquals(listOf("HERMES $version"), out)
     }
 
+    /** settings R6: `hermes --check-keyring` says where each secret of the profile comes from, with its length and never its value, and what the keyring answered when it gave none. */
+    @Test
+    fun checksTheKeyring() = runTest {
+        val path = exampleProfile()
+        val keyring = MemoryKeyring()
+        suspend fun lines(env: Map<String, String> = emptyMap()): List<String> {
+            out.clear()
+            assertEquals(Launch.Exit(0), launch(listOf("--check-keyring", "--profile", path), env, keyring, out::add, err::add) { null })
+            return out.toList()
+        }
+        assertEquals(
+            listOf("Profile: $path", "Session bus: DBUS_SESSION_BUS_ADDRESS is not set", "example/delivery-tracker: not in the keyring", "example/request-tracker: not in the keyring"),
+            lines(),
+        )
+        keyring.set("example/delivery-tracker", "glpat-secret")
+        assertEquals(
+            listOf("Session bus: DBUS_SESSION_BUS_ADDRESS is set", "example/delivery-tracker: present in the keyring (12 characters)", "example/request-tracker: given by the variable HERMES_REQUEST_TRACKER_KEY"),
+            lines(mapOf("DBUS_SESSION_BUS_ADDRESS" to "unix:path=/run/user/1000/bus", "HERMES_REQUEST_TRACKER_KEY" to "key")).drop(1),
+        )
+        keyring.failure = "no Secret Service"
+        assertEquals(listOf("example/delivery-tracker: not in the keyring (the keyring answered: no Secret Service)"), lines().drop(2).take(1))
+        assertFalse(out.any { "glpat" in it })
+        assertEquals(emptyList(), err)
+        assertEquals(Launch.Exit(2), launch(listOf("--check-keyring", "--profile", "$path.missing"), emptyMap(), keyring, out::add, err::add) { null })
+    }
+
     /** roles-permissions R10: every address the application serves asks for the right that its page needs; an address added to the application is added here with its right. */
     @Test
     fun everyAddressAsksForARight() = runTest {
@@ -44,7 +71,8 @@ class LaunchTest {
             assertEquals(
                 mapOf(
                     null to "GET /, GET /login, POST /login, POST /login/setup, POST /logout",
-                    Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /roles, POST /roles/delete",
+                    Permission.OWN_SETTINGS to "GET /settings, POST /settings/secrets",
+                    Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /roles, POST /roles/delete, POST /settings/profile",
                     Permission.LINKS_READ to "GET /links, GET /links/export.csv, GET /links/export.html, GET /links/export.pdf, GET /links/export.xlsx, GET /links/import",
                     Permission.LINKS_WRITE to "POST /links, POST /links/import, POST /links/sync, POST /links/{request}, POST /links/{request}/delete, POST /links/{request}/sync",
                     Permission.RELEASE_NOTES_READ to "GET /release-notes, GET /release-notes/{id}, GET /release-notes/{id}/export.pdf",
@@ -60,7 +88,7 @@ class LaunchTest {
             running.stop()
         }
         // An address that no page has is the administrator's, and the right to write gives no more than its pages.
-        assertEquals(listOf(Permission.ADMIN_SETTINGS, Permission.ADMIN_SETTINGS, Permission.ADMIN_SETTINGS), listOf(HttpMethod.Get to "/settings", HttpMethod.Post to "/", HttpMethod.Delete to "/linksmore").map { permissionFor(it.first, it.second) })
+        assertEquals(listOf(Permission.ADMIN_SETTINGS, Permission.ADMIN_SETTINGS, Permission.ADMIN_SETTINGS), listOf(HttpMethod.Get to "/settings/other", HttpMethod.Post to "/", HttpMethod.Delete to "/linksmore").map { permissionFor(it.first, it.second) })
         assertEquals(Permission.LINKS_WRITE, permissionFor(HttpMethod.Delete, "/links/1"))
     }
 

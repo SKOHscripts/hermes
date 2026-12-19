@@ -125,6 +125,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         path == "/refresh" && !read -> Permission.DELIVERY_READ
         under("/milestones", "/themes", "/sync") -> if (read) Permission.DELIVERY_READ else Permission.PROJECT_MANAGE
         under("/work-items", "/categorisation", "/to-do", "/report") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
+        path == "/settings" || path == "/settings/secrets" -> Permission.OWN_SETTINGS
         // A page added without a line here is closed to all but the administrator.
         else -> Permission.ADMIN_SETTINGS
     }

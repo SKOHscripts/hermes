@@ -7,6 +7,9 @@ interface Keyring {
 
     /** Stores [secret] for [account], replacing any previous one; throws [KeyringException]. */
     fun set(account: String, secret: String)
+
+    /** Forgets the secret of [account] (settings R5); throws [KeyringException]. */
+    fun delete(account: String)
 }
 
 class KeyringException(message: String) : Exception(message)
@@ -73,6 +76,8 @@ class SystemKeyring : Keyring {
     override fun get(account: String): String? = use { it.getPassword(SERVICE, account) }
 
     override fun set(account: String, secret: String) = use { it.setPassword(SERVICE, account, secret) }
+
+    override fun delete(account: String) = use { it.deletePassword(SERVICE, account) }
 
     private fun <T> use(action: (com.github.javakeyring.Keyring) -> T): T = try {
         com.github.javakeyring.Keyring.create().use(action)
