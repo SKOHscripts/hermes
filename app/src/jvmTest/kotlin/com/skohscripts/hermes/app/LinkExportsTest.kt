@@ -170,6 +170,8 @@ class LinkExportsTest {
         assertParts(filtered, "<p>0 requests</p>", "<p>filters: batch = Batch C · status = all · version = all · drifts only</p>", "<p class=\"empty\">No request matches the filters.</p>")
         assertFalse("<h2>" in filtered)
 
+        assertParts(filtered, "body { font-family: 'Noto Sans', sans-serif;")
+
         val answer = client.get("/links/export.pdf?batch=Batch+A")
         assertEquals("application/pdf" to "attachment; filename=\"priorities.pdf\"", answer.headers[HttpHeaders.ContentType] to answer.headers[HttpHeaders.ContentDisposition])
         assertEquals("%PDF", answer.readRawBytes().decodeToString(0, 4))

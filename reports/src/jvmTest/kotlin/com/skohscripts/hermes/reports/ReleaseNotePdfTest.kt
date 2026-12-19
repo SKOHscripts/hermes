@@ -101,6 +101,21 @@ class ReleaseNotePdfTest {
         }
     }
 
+    /** release-notes R12: the text is set in the print font, embedded with its bold and its italics, and a ligature, a typographic apostrophe, Greek and Cyrillic print as written. */
+    @Test
+    fun embedsThePrintFont() {
+        val bytes = pdf(releaseNoteHtml(note.copy(title = "Cœur d’œuvre", intro = "**Мир** and *Ωmega* and ***both***", components = emptyList()), texts))
+        Loader.loadPDF(bytes).use { document ->
+            val fonts = document.pages.flatMap { page -> page.resources.fontNames.map { page.resources.getFont(it) } }
+            assertEquals(setOf("NotoSans-Regular", "NotoSans-Bold", "NotoSans-Italic", "NotoSans-BoldItalic"), fonts.map { it.name.substringAfter('+') }.toSet())
+            assertTrue(fonts.all { it.isEmbedded })
+            val text = PDFTextStripper().getText(document).replace(Regex("\\s+"), " ")
+            for (part in listOf("Cœur d’œuvre", "Мир", "Ωmega", "both", "Release Note - page 1 / 1")) assertTrue(part in text, "missing: $part in $text")
+        }
+        // The licence travels with the files.
+        assertTrue("SIL OPEN FONT LICENSE" in ImageCounts::class.java.getResource("/print/OFL.txt")!!.readText())
+    }
+
     /** release-notes R14: a Markdown and an HTML image are embedded from the first source that answers, a reference met twice is read once, and one without source, without answer or that is no image stays. */
     @Test
     fun embedsTheImages() = runTest {

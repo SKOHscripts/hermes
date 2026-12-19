@@ -135,8 +135,8 @@ reader expects, and the reader must know which selection the document shows.
 - **No request tracker in the profile**: the three addresses answer "not found", and the links page offers no
   export.
 - **A stakeholder removed from the profile**: its ratings are not exported (`collaborative-priorities.md`).
-- **A character outside Latin-1 in the PDF** prints as "#": the report uses the built-in fonts, as the release
-  note does (`release-notes.md`).
+- **A character Noto Sans does not have in the PDF** (an arrow, a symbol) prints as "#": the report embeds the
+  print font of the suite, as the release note does (`release-notes.md` R12).
 - **A line break in a comment** stays a line break inside the quoted cell of the CSV file.
 - **A share link followed from a machine that cannot reach HERMES** (no network mode, a firewall, another
   network): the browser says it; HERMES sees nothing. The section of R8 says "HERMES answers on this machine
@@ -170,7 +170,8 @@ reader expects, and the reader must know which selection the document shows.
   `exports-and-sharing/filterRecall.json`, replayed; the line with and without filter, and a page without style
   sheet, class or script (`LinkExportsTest.kt::showsTheTableToCopy`).
 - R6, R7: the cover, the sections by batch even for a view by version, the comments row, the highlighted and
-  shaded rows, the empty report, and a PDF document served under its name (`LinkExportsTest.kt::exportsThePdf`).
+  shaded rows, the empty report, the family of the print font, and a PDF document served under its name
+  (`LinkExportsTest.kt::exportsThePdf`).
 
 - R8, R9: the section without link and with one, a link created, replaced and stopped, the base kept without its
   "/", refused when it is no address, and the address of the page when it is blank
@@ -248,7 +249,7 @@ None.
 - **Numbers without useless zero** in the CSV file ("2", "1.33"), where the reference wrote "2.0": same value,
   and the form the pages already show.
 - **Work items are "#<number>"** in the table to copy, as on the pages, where the reference wrote "!<number>".
-- **No arrow in the PDF report** before a sub-request: the built-in fonts cannot print it. The line "sub-request
+- **No arrow in the PDF report** before a sub-request: the print font has none. The line "sub-request
   of #<parent>" says it.
 - **The PDF report is always by batch**, as the reference's: a report by version is what the version dashboard
   prints.

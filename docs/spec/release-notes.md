@@ -111,7 +111,9 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   summary, when it is not blank; under "Details", each included section in their order, its heading then its
   text, or "No content for this item." when the text is blank, and "No section is included." when none is; under
   "Additional elements", the final section, when it is not blank. A section left out is not printed (REL-04,
-  REL-19).
+  REL-19). The text is set in Noto Sans, the print font of the suite (`docs/spec/theme.md` R10 of SKOHscripts/wip),
+  embedded in the file with its bold and its italics, so that it prints the same on every machine; code keeps the
+  monospace built into the format.
 - **R13.** When HERMES prints a text of a draft, the summary, the text of a section or the final section, it
   renders its Markdown: headings, lists, bold, links, tables, code blocks, quotes, and a line end inside a
   paragraph as a line break; the HTML the text holds is kept as it is, as the texts come from the owner's own
@@ -152,7 +154,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 - A draft of another project, or an unknown number, is not found (R7 to R10).
 - A form that carries no section, or not all of them, leaves the others as they are (R8).
 - An image on another host than the tracker's is read without the token (`providers.md` R29).
-- A character the PDF's built-in fonts do not have, outside Latin-1, prints as "#" (R12).
+- A character Noto Sans does not have (an arrow, a symbol, a script other than Latin, Greek and Cyrillic) prints as
+  "#" (R12).
 
 ### Non-functional requirements
 
@@ -192,7 +195,9 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   (`ReleaseNotesPageTest.kt::exportsADraftAsAPdf`).
 - R12: the texts of the page in their order, the header table by rows, the placeholders, the parts left out when
   blank, the page rule (`ReleaseNotePdfTest.kt::laysOutTheNote`); the PDF, its texts, its footer with the page
-  count, a section left out, and one image of the size embedded (`ReleaseNotePdfTest.kt::rendersThePdf`).
+  count, a section left out, and one image of the size embedded (`ReleaseNotePdfTest.kt::rendersThePdf`); the four
+  faces embedded, and a ligature, a typographic apostrophe, Greek and Cyrillic printed as written
+  (`ReleaseNotePdfTest.kt::embedsThePrintFont`).
 - R13: each construct and the HTML kept (`ReleaseNotePdfTest.kt::rendersTheMarkdown`); a link in a cell of the
   header table (`ReleaseNotePdfTest.kt::laysOutTheNote`).
 - R14: the fixture `release-notes/imageSources.json`, replayed; a Markdown and an HTML image embedded, the second
@@ -205,8 +210,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 
 ### Out of scope
 
-- **A font embedded in the PDF**: the font is a choice for the owner, #171; until then the PDF uses its built-in
-  fonts.
+- **A second font for arrows and symbols, and the monospace of the theme for code**: when a note needs them; the
+  suite keeps one print font.
 - **A comparison with the reference's PDF**, page by page: parity is on content (`docs/plan/README.md`), and step
   A2 of `skeleton.md` leaves the owner's sample to the owner.
 - **The capabilities that read and write the release notes** (REL-18): they come with the roles, in the slice
@@ -228,7 +233,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 - `reports`, `ReleaseNotePdf.kt`, on the JVM: `releaseNoteHtml` builds the page of R12 from a draft and
   `NotePdfTexts`, the texts the application gives it from its catalogue; `markdown` renders a text with commonmark
   and its tables extension (R13); `pdf` hands the page to OpenHTMLtoPDF through jsoup, which reads HTML as a
-  browser does; `embedImages` rewrites the image references of a text from the sources and the read it is given,
+  browser does, with the four faces of the print font, which `reports/build.gradle.kts` takes from the `wip` pin
+  into the resources of the module, under `print/`, with their licence; `PDF_FONT` is the family a page names; `embedImages` rewrites the image references of a text from the sources and the read it is given,
   and counts them in `ImageCounts` (R14).
 - `app`, `ReleaseNotesPage.kt`: the route of R11 embeds the images through `DeliveryTracker.attachment`, logs
   their counts, and renders.
@@ -259,7 +265,7 @@ its creation and of its last save beside it.
 | R5 to R7, R10 | `ReleaseNotesPage.kt` | `ReleaseNotesPageTest.kt` |
 | R8, R9 | `ReleaseNotesPage.kt`, `ReleaseNotes.kt` | `ReleaseNotesPageTest.kt`, `ReleaseNotesTest.kt`, `ConformanceReplayTest.kt` |
 | R11 | `ReleaseNotesPage.kt` | `ReleaseNotesPageTest.kt` |
-| R12, R13 | `ReleaseNotePdf.kt` | `ReleaseNotePdfTest.kt` |
+| R12, R13 | `ReleaseNotePdf.kt`, `reports/build.gradle.kts` | `ReleaseNotePdfTest.kt` |
 | R14 | `ReleaseNotePdf.kt`, `ReleaseNotes.kt` (`imageSources`), `ReleaseNotesPage.kt` | `ReleaseNotePdfTest.kt`, `ConformanceReplayTest.kt`, `ReleaseNotesPageTest.kt` |
 
 ### Decisions and pitfalls

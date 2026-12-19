@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.reports
 
+import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder
 import com.openhtmltopdf.util.XRLog
 import com.skohscripts.hermes.core.releasenotes.COMPONENT_FIELDS
@@ -41,9 +42,17 @@ private fun inlineMarkdown(text: String): String = markdown(text).trim().removeP
 
 private fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-// shortcut: the PDF's built-in fonts, so a character outside Latin-1 prints as "#"; embed a font once it is chosen (#171).
+/** The family a page that becomes a PDF names: the print font of the suite, which [pdf] embeds (release-notes R12). */
+const val PDF_FONT = "'Noto Sans', sans-serif"
+
+// shortcut: Noto Sans has no arrow and no symbol, which print as "#", and code keeps the built-in monospace; add a second font when a document needs them.
+private val FACES = listOf(
+    Triple("Regular", 400, FontStyle.NORMAL), Triple("Bold", 700, FontStyle.NORMAL),
+    Triple("Italic", 400, FontStyle.ITALIC), Triple("BoldItalic", 700, FontStyle.ITALIC),
+)
+
 private val STYLE = """
-    body { font-family: sans-serif; font-size: 10.5pt; line-height: 1.4; }
+    body { font-family: $PDF_FONT; font-size: 10.5pt; line-height: 1.4; }
     h1 { font-size: 20pt; margin: 0; }
     .subtitle { color: #555; margin: 2pt 0 14pt 0; }
     h2 { font-size: 14pt; border-bottom: 1px solid #888; padding-bottom: 2pt; margin-top: 18pt; }
@@ -64,7 +73,7 @@ private val STYLE = """
 fun releaseNoteHtml(note: ReleaseNote, texts: NotePdfTexts): String = buildString {
     val footer = texts.name.replace("\\", "\\\\").replace("\"", "\\\"")
     append("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"/><title>${escape(note.title)}</title>\n<style>\n")
-    append("@page { size: A4; margin: 20mm 18mm 22mm 18mm; @bottom-center { content: \"$footer - page \" counter(page) \" / \" counter(pages); font-family: sans-serif; font-size: 9pt; color: #555; } }\n")
+    append("@page { size: A4; margin: 20mm 18mm 22mm 18mm; @bottom-center { content: \"$footer - page \" counter(page) \" / \" counter(pages); font-family: $PDF_FONT; font-size: 9pt; color: #555; } }\n")
     append(STYLE).append("\n</style></head>\n<body>\n")
     append("<h1>${escape(note.title)}</h1>\n<p class=\"subtitle\">${escape(texts.generated)}</p>\n")
     if (note.components.isNotEmpty()) {
@@ -92,7 +101,10 @@ fun releaseNoteHtml(note: ReleaseNote, texts: NotePdfTexts): String = buildStrin
 fun pdf(html: String): ByteArray = ByteArrayOutputStream().also {
     // The renderer logs each font it loads on the error output, where the application writes its own lines.
     XRLog.setLoggingEnabled(false)
-    PdfRendererBuilder().withW3cDocument(W3CDom().fromJsoup(Jsoup.parse(html)), null).toStream(it).run()
+    val builder = PdfRendererBuilder()
+    // Only the glyphs a document uses are embedded.
+    for ((face, weight, style) in FACES) builder.useFont({ ImageCounts::class.java.getResourceAsStream("/print/NotoSans-$face.ttf")!! }, "Noto Sans", weight, style, true)
+    builder.withW3cDocument(W3CDom().fromJsoup(Jsoup.parse(html)), null).toStream(it).run()
 }.toByteArray()
 
 /** What became of the image references of a text (release-notes R14). */
