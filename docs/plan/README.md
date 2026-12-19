@@ -161,6 +161,10 @@ then shadow run with zero difference, then done.
 - Release notes and exports. The drafts of release notes are the pages "Release notes", specified in
   [`release-notes.md`](../spec/release-notes.md) (#141), with their export as a PDF (#142). The exports of the
   links come with the collaborative priorities, whose columns they print.
+- Collaborative priorities. The stakeholders of the profile, their ratings of a request, the arbitration and the
+  final priority that orders the links dashboard are specified in
+  [`collaborative-priorities.md`](../spec/collaborative-priorities.md) (#145); the workbook that carries the
+  ratings of the others, then the steering block and the "to arbitrate" label, follow.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:

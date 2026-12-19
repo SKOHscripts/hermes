@@ -160,15 +160,16 @@ the machine does everything.
   above the list offers the batches, the statuses and the versions that the links hold, the four flags and the
   view (R19), with the current choice selected; with a filter the page says "<n> of <t> links shown.", offers "Show
   all links", and says "No link matches the filters." when none passes. The forms of the page, R5, R6 and R20, come
-  back to the same filtered view (the return of LNK-16). The filter also knows the owner's own rating of a link,
-  "none" for a link the owner did not rate, which no page gives yet (§ Out of scope).
+  back to the same filtered view (the return of LNK-16). `mine`, given once or several times, keeps the links by the
+  owner's own rating (`collaborative-priorities.md` R4), a number, or "none" for a link the owner did not rate; the
+  form offers, under "My priority", the ratings that the links hold and "not rated by me".
 - **R19.** When the page lists links, it orders them by batch, a link without batch first, then by final priority,
   the lowest number first and a link without priority last, then by request number; a sub-request directly follows
   its parent, in the same order between sisters, and a sub-request whose parent is not listed goes last. It shows
   one table per batch, in that order, captioned "<batch>: <n> links" or "No batch: <n> links", "link" in the
   singular for one; with `view=version`
   one table per target version, sorted by name, "No version" last, each keeping the order of the list (LNK-24).
-  No link has a final priority until the priorities of the stakeholders exist (§ Out of scope).
+  The final priority is the one of `collaborative-priorities.md` R4.
 - **R20.** When `POST /links/<request>/sync` is requested for a recorded link and the key is known, HERMES
   synchronises that link alone: the discovery of its sub-requests (R9), the read of its request and of the
   sub-requests just discovered (R8), then the labels and the related marks of its work items only (R11 to R14),
@@ -271,13 +272,9 @@ the machine does everything.
 Each feature of the inventory that this part does not cover goes to the part named here; each part has its issue
 when it starts.
 
-- **The steering block** (LNK-05): with the priorities of the stakeholders, which are most of its content, in the
-  slice of the collaborative priorities; a block without them would replace the reference's and lose them.
-- **The "to arbitrate" label** (LNK-20, and its half of LNK-08): with the priorities of the stakeholders, in the
-  slice of the collaborative priorities.
-- **The priorities on the dashboard**: the final priority that orders the links (R19) and the filter on the owner's
-  own rating (R18, the "my priority" of LNK-25) are known to `Dashboard.kt` and replayed, and get their values and
-  their form field with the slice of the collaborative priorities.
+- **The steering block** (LNK-05): the priorities of the stakeholders are most of its content
+  (`collaborative-priorities.md`); it is the part after their workbook.
+- **The "to arbitrate" label** (LNK-20, and its half of LNK-08): with the steering block.
 - **The sync report** (LNK-09): the notice says the counts and each failure stays on its row (R10, R14); the view
   by work item and the reminder are a decision to take, #117.
 - **Deleting or synchronising a row in place, without reloading the page** (the scripts of LNK-16 and LNK-17): the

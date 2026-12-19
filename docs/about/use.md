@@ -79,6 +79,14 @@ work is closed while the request is not resolved; each count opens the list filt
 list by batch, status and version, and groups it by batch or by version; "Synchronise" on a row reads that request
 alone. The rules are in the [links specification](../spec/links.md).
 
+The people who wait for the product rate the requests there. Declare them in your profile, each with a name and a
+weight (`"priorities": {"stakeholders": ["amy=Amy Lind*2", "bo=Bo Chen"], "owner": "amy"}`); without that, HERMES
+starts with a lead and three reviewers. "Edit" on a row takes your priority, 0 for the most urgent, your comment,
+and an arbitration when you settle the request yourself. Each table shows the rating of everyone, the weighted mean
+and the arbitration, and orders the requests of a batch by the result, the ones nobody rated last; "My priority"
+in the filter finds those you have not rated yet. The rules are in the
+[collaborative priorities specification](../spec/collaborative-priorities.md).
+
 "Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run
 on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it
 once it is resolved. "Preview the dependency run" shows first, without writing anything, each change the run would
