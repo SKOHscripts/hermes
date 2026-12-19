@@ -140,7 +140,7 @@ private fun HTML.signIn(roles: Map<String, Role>, problem: String?) = frame(mess
 }
 
 /** The pages of the roles (roles-permissions R5 to R8, R12 to R15, R17): signing in and out, and the roles page. */
-internal fun Application.rolesPages(roles: RoleStore, notice: Notice) {
+internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: ShareLink? = null, network: Boolean = false) {
     suspend fun stored() = withContext(Dispatchers.IO) { roles.roles() }
 
     fun ApplicationCall.session(value: String, seconds: Int) =
@@ -183,6 +183,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice) {
         get("/roles") {
             val all = stored().toSortedMap()
             val imported = withContext(Dispatchers.IO) { roles.imported }
+            val shared = withContext(Dispatchers.IO) { share?.let { it.address(call) to it.base } }
             val shown = notice.take()
             call.respondHtml {
                 frame(message("roles.pageTitle")) {
@@ -224,6 +225,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice) {
                         }
                         p { a(href = "/roles/export.json") { +message("roles.export") } }
                     }
+                    shared?.let { (address, base) -> shareSection(address, base, network) }
                     h2 { +message("roles.form") }
                     form(action = "/roles", method = FormMethod.post) {
                         p { +message("roles.form.hint") }

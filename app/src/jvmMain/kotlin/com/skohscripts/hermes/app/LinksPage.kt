@@ -199,6 +199,7 @@ internal fun Application.linksPage(
     notice: Notice,
     sync: LinkSync = LinkSync(profile, store),
     now: () -> Instant = Instant::now,
+    share: ShareLink? = null,
 ) {
     val delivery = profile.deliveryTracker
     val links = sync.links
@@ -224,6 +225,8 @@ internal fun Application.linksPage(
                 (if (configured) links.all() else emptyList()) to store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number }
             }
             val importedAt = withContext(Dispatchers.IO) { store.importedAt(profile) }
+            // Shown to who gives nothing they do not have (exports-and-sharing R12).
+            val shareAddress = call.viewer.let { viewer -> if (viewer == null || (!viewer.shared && viewer.permissions.containsAll(SHARED_RIGHTS))) withContext(Dispatchers.IO) { share?.address(call) } else null }
             val shown = notice.take()
             val query = call.request.queryParameters.linkQuery()
             val closed = cached.values.filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
@@ -278,6 +281,7 @@ internal fun Application.linksPage(
                     }
                     workbookSection(profile, importedAt, query.query, now())
                     exportsSection(query.query)
+                    shareAddress?.let { address -> p { a(href = address + if (query.query.isEmpty()) "" else "?${query.query}") { +message("share.thisView") } } }
                     if (recorded.isEmpty()) {
                         p { +message("links.empty") }
                         return@body

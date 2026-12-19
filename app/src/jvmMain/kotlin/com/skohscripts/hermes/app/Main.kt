@@ -47,10 +47,17 @@ private val DEFAULT_PORTS = 8000..8019
  * Refuses a request whose `Host` is not a loopback name (skeleton R21): the browser of the user reaches 127.0.0.1
  * for any site whose name resolves to it.
  */
-internal val LoopbackOnly = createApplicationPlugin("LoopbackOnly") {
+internal val KnownHosts = createApplicationPlugin("KnownHosts", ::KnownHostsSettings) {
+    val others = pluginConfig.others
     onCall { call ->
-        if (call.request.origin.serverHost.lowercase() !in setOf(HOST, "localhost")) call.respond(HttpStatusCode.Forbidden)
+        val host = call.request.origin.serverHost.lowercase()
+        if (host !in setOf(HOST, "localhost") && host !in others()) call.respond(HttpStatusCode.Forbidden)
     }
+}
+
+internal class KnownHostsSettings {
+    /** The names of the machine that the network mode adds (exports-and-sharing R13). */
+    var others: suspend () -> Set<String> = { emptySet() }
 }
 
 /** What a launch gives: an exit code, or a server that serves until the process stops. */
@@ -106,7 +113,8 @@ suspend fun launch(
     var requestKey = false
     val rest = ArrayDeque(if (tokenSet) args.drop(2) else args)
     var checkKeyring = false
-    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring")
+    var network = false
+    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring", "--network")
     while (rest.isNotEmpty()) {
         val option = rest.removeFirst()
         if (option !in known) return usageError(err, "unknown option $option")
@@ -122,12 +130,13 @@ suspend fun launch(
             }
             "--demo" -> demo = true
             "--check-keyring" -> checkKeyring = true
+            "--network" -> network = true
             "--request-tracker" -> requestKey = true
         }
     }
     if (demo && profilePath != null) return usageError(err, "--demo reads the example profile: leave out --profile")
 
-    if (demo) return startDemo(port, out, err)
+    if (demo) return startDemo(port, out, err, network)
     val path = profilePath ?: defaultProfilePath(env)
     val profile = loadProfile(path, err) ?: return Launch.Exit(2)
     if (tokenSet) return Launch.Exit(storeToken(readToken(), keyring, profile.name, out, err, requestKey))
@@ -140,7 +149,7 @@ suspend fun launch(
     }
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
     val store = openStore(env, err) ?: return Launch.Exit(2)
-    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, dataDirectory(env).resolve("roles.json"), Path.of(path).toAbsolutePath(), dataDirectory(env), env, keyring)
+    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, dataDirectory(env).resolve("roles.json"), Path.of(path).toAbsolutePath(), dataDirectory(env), env, keyring, network)
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -186,7 +195,7 @@ private fun isFree(port: Int): Boolean = try {
     false
 }
 
-private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -> Unit): Launch {
+private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -> Unit, network: Boolean): Launch {
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
     val fake = DemoData.fake()
     val demoServer = FakeGitLabServer.start(fake)
@@ -199,7 +208,7 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
     out("Demo request tracker at ${demoRequests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.")
     val (store, file) = openDemoStore()
-    return serve(profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, store, fake, demoServer, demoRequests, file, out, err)
+    return serve(profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, store, fake, demoServer, demoRequests, file, out, err, network = network)
 }
 
 /**
@@ -232,6 +241,8 @@ private suspend fun serve(
     dataFolder: Path? = null,
     env: Map<String, String> = emptyMap(),
     keyring: Keyring? = null,
+    /** Listens on every interface of the machine (exports-and-sharing R13). */
+    network: Boolean = false,
 ): Launch {
     val settings = profile.deliveryTracker
     val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO), descriptionWrites(profile, store))
@@ -243,13 +254,24 @@ private suspend fun serve(
             err("refresh: ${e.message}")
         }
     }
-    val server = embeddedServer(CIO, port = port, host = HOST) {
-        install(LoopbackOnly)
+    val server = embeddedServer(CIO, port = port, host = if (network) "0.0.0.0" else HOST) {
         val notice = Notice()
         val roles = RoleStore(store)
+        val share = ShareLink(store, roles)
+        install(KnownHosts) {
+            if (network) {
+                val machine = machineNames()
+                others = { machine + listOfNotNull(withContext(Dispatchers.IO) { share.baseHost() }) }
+            }
+        }
         rolesFile?.let { importRolesFile(roles, it, err) }
-        install(RoleGate) { this.roles = roles }
-        rolesPages(roles, notice)
+        install(RoleGate) {
+            this.roles = roles
+            this.share = share
+            if (network) fromAnotherMachine = ::fromAnotherMachine
+        }
+        rolesPages(roles, notice, share, network)
+        sharePages(share, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice)
         refreshRoute(profile, tracker, store, notice, err)
         backlogPage(profile, store, notice)
@@ -259,7 +281,7 @@ private suspend fun serve(
         // Without its key the request tracker is not read (links R7).
         val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, HttpClient(ClientCIO)) } }
         val linkSync = LinkSync(profile, store, requests, err, tracker)
-        linksPage(profile, store, notice, linkSync)
+        linksPage(profile, store, notice, linkSync, share = share)
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
         syncPage(profile, store, notice, linkSync, tracker, err)
@@ -269,5 +291,6 @@ private suspend fun serve(
         releaseNotesPages(profile, tracker, store, notice, err)
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
+    if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
     return Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile)
 }
