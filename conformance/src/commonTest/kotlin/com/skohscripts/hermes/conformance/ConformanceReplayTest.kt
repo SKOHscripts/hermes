@@ -19,6 +19,8 @@ import com.skohscripts.hermes.core.categorisation.scopedLabelChange
 import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
 import com.skohscripts.hermes.core.links.LinkFilters
+import com.skohscripts.wip.holidays.Workdays
+import kotlinx.datetime.LocalDate
 import com.skohscripts.hermes.core.links.LinkRow
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.VersionCount
@@ -430,6 +432,20 @@ class ConformanceReplayTest {
                 assertEquals(wanted, rows.drop(1), "backlogCsv/${case["id"]!!.jsonPrimitive.content}")
             }
         },
+        // The working days are the shared module's of the suite, compiled into `core` (forecast R9).
+        ("forecast" to "isWorkingDay") to cases { input -> JsonPrimitive(Workdays.isWorkday(LocalDate.parse(input.text("day")!!), holidays(input))) },
+        ("forecast" to "addWorkingDays") to cases { input ->
+            JsonPrimitive(Workdays.addBusinessDays(LocalDate.parse(input.text("start")!!), input["days"]!!.jsonPrimitive.int, holidays(input)).toString())
+        },
+        ("forecast" to "workingDaysBetween") to cases { input ->
+            JsonPrimitive(Workdays.businessDaysBetween(LocalDate.parse(input.text("start")!!), LocalDate.parse(input.text("end")!!), holidays(input)))
+        },
+        ("forecast" to "easterSunday") to cases { input -> JsonPrimitive(Workdays.easterSunday(input["year"]!!.jsonPrimitive.int).toString()) },
+        ("forecast" to "holidayCalendar") to cases { input ->
+            val years = input["years"]!!.jsonArray.map { it.jsonPrimitive.int }
+            val country = "FR".takeIf { input["france"]!!.jsonPrimitive.boolean }
+            JsonArray(Workdays.buildHolidays(years.min()..years.max(), country, input.strings("extra")!!.joinToString(",")).sorted().map { JsonPrimitive(it.toString()) })
+        },
         ("forecast" to "weeklyThroughputSamples") to { fixture ->
             dated(fixture) { input, today ->
                 JsonArray(weeklyThroughputSamples(flowItems(input), input.strings("nearFinalStates")!!, today, input["weeks"]!!.jsonPrimitive.int).map(::JsonPrimitive))
@@ -622,6 +638,8 @@ class ConformanceReplayTest {
             myPriority = ratings["amy"],
         )
     }
+
+    private fun holidays(input: JsonObject): Set<LocalDate> = input.strings("holidays").orEmpty().map(LocalDate::parse).toSet()
 
     private fun JsonObject.text(key: String): String? = this[key]!!.jsonPrimitive.contentOrNull
 

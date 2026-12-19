@@ -28,6 +28,11 @@ val generateHermesBuild = tasks.register("generateHermesBuild") {
     }
 }
 
+// The shared holidays module of the suite, compiled from the `wip` submodule with the targets of `core`: its own
+// build applies the Android plugin, which this build does not record (docs/spec/build.md, decision 0011).
+val sharedHolidays = rootProject.file("wip/kotlin/holidays/src/commonMain/kotlin")
+require(sharedHolidays.isDirectory) { "The wip submodule is empty: run `git submodule update --init`." }
+
 kotlin {
     jvmToolchain(21)
     jvm()
@@ -36,8 +41,11 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir(generateHermesBuild)
+            kotlin.srcDir(sharedHolidays)
             dependencies {
                 implementation(libs.kotlinx.serialization.json)
+                // LocalDate is in every signature of the shared module.
+                api(libs.kotlinx.datetime)
             }
         }
         commonTest.dependencies {
