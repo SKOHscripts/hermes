@@ -43,7 +43,7 @@ _None yet._
 - [x] Every row confirmed and its usage filled
 - [x] A decision recorded for every row marked `never`
 - [x] Golden fixtures planned for the rows that compute or write (#25)
-- [ ] Spec issue opened (Phase 3)
+- [x] Spec issue opened (Phase 3)
 
 ## Genericity notes
 
