@@ -70,7 +70,8 @@ set of rights, and a page that a role may not use says so instead of acting.
 #### The gate
 
 - **R9.** Once an administrator exists, every address but the sign-in page, its two forms and the sign-out goes
-  to the sign-in page for a request that carries no accepted cookie, whatever its method (CFG-19).
+  to the sign-in page for a request that carries no accepted cookie, whatever its method (CFG-19). A share link
+  and the view it opens are the exception (`exports-and-sharing.md` R10, R11).
 - **R10.** Every address asks for one right, by its path and its method (§ Business rules and data), and an
   address that the table does not name asks for "settings and roles". A request whose role lacks the right is
   answered 403 with "The role <role> cannot do this: it lacks the right "<right>"." and nothing is done (CFG-07,
@@ -122,6 +123,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/` | none | |
   | `/login`, `/login/setup`, `/logout` | none | none |
   | `/roles` and under | `settings.admin` | `settings.admin` |
+  | `/shared/<token>` | none | |
   | `/settings` | `settings.own` | |
   | `/settings/secrets` | | `settings.own` |
   | `/links` and under | `links.read` | `links.write` |

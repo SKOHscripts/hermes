@@ -144,3 +144,11 @@ same page stores the token of each tracker in the keyring of your session, or cl
 you save applies at the next start of HERMES. When a start says that a token is missing, `hermes --check-keyring`
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
 [settings specification](../spec/settings.md).
+
+To show the state of the requests to a person who has no role, the administrator creates a share link on the
+"Roles" page. Whoever opens it reads the links, the work items, the milestones, the themes and the report, and
+changes nothing; the links page gives the link of its current view, filters included. "Create a new link" ends
+the link before it, and "Stop sharing" ends them all. HERMES answers on your machine only: start it with
+`hermes --network` for another machine to open the link, on a network you trust, since nothing is encrypted. Until
+an administrator password is set, another machine gets nothing. The rules are in the
+[exports and sharing specification](../spec/exports-and-sharing.md).
