@@ -270,6 +270,7 @@ private suspend fun serve(
             this.share = share
             if (network) fromAnotherMachine = ::fromAnotherMachine
         }
+        homePage()
         rolesPages(roles, notice, share, network)
         sharePages(share, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice)

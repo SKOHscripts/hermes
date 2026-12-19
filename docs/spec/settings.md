@@ -5,8 +5,8 @@ secrets kept in the keyring, and the command that says what the keyring holds. F
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SettingsPage.kt`. Tests: `SettingsPageTest.kt`,
 `LaunchTest.kt`._
 
-Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155). The home page is not
-specified yet. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it names; the
+Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155). The home page is
+`skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it names; the
 roles are in `roles-permissions.md`.
 Tickets: #23, #155.
 
@@ -109,8 +109,9 @@ terminal, and to know what the keyring holds when a start fails.
 - **Older setting names, the `.env` file and a database in the launch folder** (CFG-05, CFG-30, CFG-31,
   CFG-32): dropped (`docs/inventory/settings.md` § Decisions); what a reference settings file needs is done once
   at the cutover.
-- **The home page and its documentation** (CFG-12, CFG-33, CFG-34), and the navigation that folds and remembers
-  the scroll (CFG-35): a later part of the slice; the second waits for the application theme.
+- **The home page** (CFG-12, CFG-33) is `skeleton.md` R11, which links to the documentation site instead of
+  rendering the README (CFG-34, its decisions).
+- **The navigation that folds and remembers the scroll** (CFG-35): it waits for the application theme (#37).
 - **The proxy and the certificates of a company network** (`providers.md`, PRV-11): they are not keys of the
   profile yet.
 

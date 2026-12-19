@@ -8,7 +8,7 @@ database, and the page that shows it by run. Files covered:
 
 Status: implemented on 2026-12-19 (#160). The history of the forecast (the daily snapshots and the backfill) is
 not part of it: `providers.md` § Out of scope.
-Tickets: #18, #160.
+Tickets: #10, #160.
 
 ## 1. Business need
 

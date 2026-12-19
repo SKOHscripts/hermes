@@ -360,12 +360,9 @@ class BacklogPageTest {
         assertTrue("<a href=\"/work-items.csv\">Export as CSV</a>" in client.get("/work-items").bodyAsText())
     }
 
-    /** skeleton R11: `/` redirects (303) to /work-items; any other path or method is 404. */
+    /** skeleton R11: a path or a method that no page answers is 404. */
     @Test
-    fun rootRedirectsAndOthersAreNotFound() = pages { client ->
-        val root = client.get("/")
-        assertEquals(HttpStatusCode.SeeOther, root.status)
-        assertEquals("/work-items", root.headers[HttpHeaders.Location])
+    fun othersAreNotFound() = pages { client ->
         assertEquals(HttpStatusCode.NotFound, client.get("/other").status)
         assertEquals(HttpStatusCode.NotFound, client.get("/work-items/1").status)
         assertEquals(HttpStatusCode.NotFound, client.post("/work-items").status)

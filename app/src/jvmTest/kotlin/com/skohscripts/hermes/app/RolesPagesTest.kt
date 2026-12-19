@@ -46,6 +46,7 @@ class RolesPagesTest {
             val notice = Notice()
             install(RoleGate) { roles = this@RolesPagesTest.roles }
             rolesPages(roles, notice)
+            homePage()
             backlogPage(example, store, notice)
             linksPage(example, store, notice, LinkSync(example, store))
         }
@@ -175,8 +176,8 @@ class RolesPagesTest {
         assertParts(client.form("/links", "request" to "101", cookie = cookie).also { assertEquals(HttpStatusCode.Forbidden, it.status) }.bodyAsText(), "it lacks the right &quot;Links: write&quot;.")
         assertEquals(emptyList(), LinkStore(store, example.deliveryTracker).all())
         for (path in listOf("/roles", "/roles/export.json", "/nowhere")) assertParts(client.page(path, cookie).also { assertEquals(HttpStatusCode.Forbidden, it.status) }.bodyAsText(), "&quot;Settings and roles&quot;")
-        // The first page asks for nothing: it goes to the work items, which refuse.
-        assertEquals(HttpStatusCode.SeeOther to "/work-items", client.page("/", cookie).goesTo())
+        // The home page asks for nothing.
+        assertEquals(HttpStatusCode.OK, client.page("/", cookie).status)
 
         val admin = client.signIn("Admin", "administrator")
         assertEquals(listOf(HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK), listOf("/work-items", "/links", "/roles").map { client.page(it, admin).status })

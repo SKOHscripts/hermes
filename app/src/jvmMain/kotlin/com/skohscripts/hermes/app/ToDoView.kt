@@ -72,6 +72,17 @@ private val BRIEF = setOf(Queue.NEXT_TO_START, Queue.TO_SPECIFY)
 
 internal val COPY_SCRIPT: String = ToDoModel::class.java.getResource("/to-do.js")!!.readText()
 
+/** The pages of the navigation, in its order, the home page first (skeleton R11). */
+internal val PAGES = listOf(
+    "/" to "nav.home", "/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise",
+    "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync",
+    "/report" to "nav.report", "/themes" to "nav.themes", "/release-notes" to "nav.releaseNotes",
+    "/history" to "nav.history", "/settings" to "nav.settings", "/roles" to "nav.roles",
+)
+
+/** The pages that the navigation shows to [viewer]: all of them, or those of a shared view (exports-and-sharing R11). */
+internal fun pagesFor(viewer: Viewer?) = PAGES.filter { viewer?.shared != true || it.first == "/" || it.first in SHARED_PAGES }
+
 /**
  * The links between the pages of the application; [current] is the address of the page shown. With a [viewer], an
  * entry the role may not read is greyed and says the right it needs, and a line under the navigation says who is
@@ -79,8 +90,8 @@ internal val COPY_SCRIPT: String = ToDoModel::class.java.getResource("/to-do.js"
  */
 internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
     nav {
-        for ((address, key) in listOf("/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise", "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync", "/report" to "nav.report", "/themes" to "nav.themes", "/release-notes" to "nav.releaseNotes", "/history" to "nav.history", "/settings" to "nav.settings", "/roles" to "nav.roles").filter { viewer?.shared != true || it.first in SHARED_PAGES }) {
-            if (address != "/work-items") +" · "
+        pagesFor(viewer).forEachIndexed { index, (address, key) ->
+            if (index > 0) +" · "
             val needed = permissionFor(HttpMethod.Get, address)
             if (viewer != null && needed != null && needed !in viewer.permissions) {
                 span {
