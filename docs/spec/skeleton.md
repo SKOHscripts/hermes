@@ -115,7 +115,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `color`, 409 for a name taken; `PUT .../labels/<name>` of a `new_name` and `DELETE .../labels/<name>`, the work
   items following, 400 for a new name taken; `providers.md` R27), the query endpoint (`POST /api/graphql`, `providers.md` R28: the family a work item
   was given, else the work item alone, else no node, and no project when it is unknown; a query there is no write
-  attempt, and another document is answered with an error), and the comments of a work
+  attempt, and another document is answered with an error), the uploads of a project
+  (`GET .../uploads/<32 hexadecimal digits>/<file>`, answered as bytes, `providers.md` R29), and the comments of a work
   item that the reminders read and add (`providers.md` R26: `GET .../issues/<n>/notes`, paged as the items, each
   with its `body` and whether it is a `system` one, and `POST` of a `body`, answered 201). It answers only to the token
   it was given (401 otherwise), with 404 for an unknown project, work item or link, and 405 for a method a path does
@@ -129,8 +130,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   shows several queues, a deferred item, a waiting group and inconsistencies (`work-queues.md` R22); ten of the items
   have one of two milestones and every item its last update day, so that the page of work items has filters to try
   and a hygiene panel to read (`backlog.md` R2, R6); one open item bears the flag label of the example profile, so
-  that the report has an item to raise (`weekly-report.md` R9); work item 1 has a comment and two child tasks that are
-  not in the backlog, so that a release note has sections to edit (`release-notes.md` R6); the project has those two milestones and three members, so that
+  that the report has an item to raise (`weekly-report.md` R9); work item 1 has a comment, an image among the uploads of the project and two child tasks that are
+  not in the backlog, so that a release note has sections to edit and an image to embed (`release-notes.md` R6, R14); the project has those two milestones and three members, so that
   an item can be edited (`backlog.md` R8); tests add their
   own generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
   application and WALL-E are shown to read the same items.
@@ -215,7 +216,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
   proven by acceptance step A1.
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`, `FakeGitLabTest.kt::writesMilestones`,
-  `FakeGitLabTest.kt::writesLabels`, `FakeGitLabTest.kt::answersTheQueryEndpoint`,
+  `FakeGitLabTest.kt::writesLabels`, `FakeGitLabTest.kt::answersTheQueryEndpoint`, `FakeGitLabTest.kt::servesTheUploadsOfAProject`,
   `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`,
   `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
@@ -316,8 +317,9 @@ withdrawn in the index.
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
   `LoopbackOnly`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
 - **`wall-e`**: moved to `ci-robot.md` § Design.
-- **`reports`**: no main code; the test of A2 only. It parses the HTML with jsoup before OpenHTMLtoPDF (`build.md`
-  § Decisions), and its test task declares `HERMES_PDF_SAMPLE` as an input, so a new sample reruns it.
+- **`reports`**: the PDF of a release note (`release-notes.md` § Design) and the test of A2, which parses the HTML
+  with jsoup before OpenHTMLtoPDF (`build.md` § Decisions); its test task declares `HERMES_PDF_SAMPLE` as an input,
+  so a new sample reruns it.
 
 ### Data model and migrations
 

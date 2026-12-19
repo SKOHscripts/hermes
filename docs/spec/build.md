@@ -155,8 +155,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | java-keyring 1.0.4 (`app`), with secret-service, dbus-java and JNA | `app` | BSD-3-Clause; secret-service MIT; JNA LGPL-2.1-or-later or Apache-2.0; dbus-java listed by the implementing pull request |
   | kotlinx-io (tests of `conformance`; already a dependency of Ktor) | `conformance` | Apache-2.0 |
   | SLF4J simple binding (`app`, Ktor needs an SLF4J binding) | `app` | MIT |
-  | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`) and PDFBox 3 (tests of `reports` only) | `reports` | LGPL-2.1-or-later; Apache-2.0 |
-| jsoup 1.24.1 (tests of `reports` only: reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
+  | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`), with PDFBox 3, which the tests of `reports` also use to read a PDF | `reports` | LGPL-2.1-or-later; Apache-2.0 |
+| jsoup 1.24.1 (reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
+| commonmark 0.33.0 with its tables extension (`org.commonmark`: the Markdown of a release note) | `reports` | BSD-2-Clause |
 | SQLDelight 2.4.0 (`app.cash.sqldelight`): its Gradle plugin, which generates the database code at build time, and its SQLite driver, with the SQLDelight runtime and JDBC driver and sqlite-jdbc 3.53.4.0 (`org.xerial`), which bundles the SQLite library (`storage.md`) | `storage` | Apache-2.0; the bundled SQLite is in the public domain (the licence list below); the plugin's own build-time dependencies, not distributed: KotlinPoet, sql-psi, jheaps (Apache-2.0), apfloat (MIT), JGraphT (EPL-2.0 or LGPL-2.1-or-later), the JUnit BOM (EPL-2.0) |
 
 - **Licences.** A dependency's licence must let HERMES be distributed under AGPL-3.0-or-later: Apache-2.0, MIT,
@@ -366,7 +367,8 @@ None.
   XHTML only, and the reference exports HTML (`<br>`, `<meta>` without end tag), so step A2 of `skeleton.md` could not
   render the owner's sample as first written. jsoup parses HTML as browsers do and hands OpenHTMLtoPDF a W3C document.
   Rejected: asking the owner to convert the sample to XHTML (A2 would then not test what the reports slice will
-  render). The reports slice decides whether jsoup moves to its main code.
+  render). The reports slice decides whether jsoup moves to its main code: it did, on 2026-12-19, with the PDF
+  of a release note (#142), whose page is HTML too.
 - **No HTML builder in `conformance`** (2026-12-18, at implementation): the synthetic tracker answers JSON only, so
   the HTML builder is a library of `app` alone. Rejected: declaring it in `conformance` as first listed (an unused
   dependency).

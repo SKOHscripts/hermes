@@ -159,7 +159,8 @@ then shadow run with zero difference, then done.
 - Themes. The overview of the themes and the report of one theme are the pages "Themes", specified in
   [`themes.md`](../spec/themes.md) (#137), which also creates, renames and deletes the theme labels (#138). The slice is done.
 - Release notes and exports. The drafts of release notes are the pages "Release notes", specified in
-  [`release-notes.md`](../spec/release-notes.md) (#141); their export as a PDF follows (#142).
+  [`release-notes.md`](../spec/release-notes.md) (#141), with their export as a PDF (#142). The exports of the
+  links come with the collaborative priorities, whose columns they print.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:

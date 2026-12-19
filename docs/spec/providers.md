@@ -117,8 +117,8 @@ configured address.
 #### Capabilities
 
 - **R9.** When a caller asks a connector what it supports, it gets its capabilities, among "description writes",
-  "labels", "milestones", "assignees", "links", "history", "comments" and "hierarchy"; reading work items, one by one or all of
-  them, needs none. The GitLab connector declares all eight. When a caller asks for an operation whose capability the connector
+  "labels", "milestones", "assignees", "links", "history", "comments", "hierarchy" and "attachments"; reading work items, one by one or all of
+  them, needs none; reading a file needs "attachments" (R29). The GitLab connector declares all nine. When a caller asks for an operation whose capability the connector
   does not declare, the connector fails with "the tracker does not support <capability>" before it reads or writes
   anything: reading labels or a label history, or a change that adds or removes labels, needs "labels"; reading
   milestones or a milestone history, or a change of milestone, needs "milestones" (a history needs "history" too);
@@ -188,6 +188,12 @@ configured address.
   request is a read: it passes the role lock on its path (R14), it is sent even with a plan (R15), and the
   connector refuses, before sending, a document that is not a query. The in-memory connector, which has no
   hierarchy, refuses with "the tracker does not support hierarchy" (PRV-13).
+- **R29.** When HERMES reads a file by its web address, an image of a release note, the connector asks for it with
+  GET and answers its bytes. It sends the token only when the address has the scheme, the host and the port of the
+  tracker's API address: any other address is asked without it (R3). An answer outside 2xx fails as in R5, a
+  redirection included, which is not followed; at an address that got no token, 401 and 403 fail with "the tracker
+  answered HTTP <status>", as they say nothing of the token. The in-memory connector refuses with "the tracker
+  does not support attachments" (REL-05, REL-23).
 - **R26.** When WALL-E's reminders read the comments of a work item (`ci-robot.md` R14), the connector answers each
   comment with its text, empty when the tracker gives none, and whether the tracker wrote it itself, as it does to
   record a change of label or of state; it reads every page (R2), in the order the tracker gives. When they add a
@@ -200,7 +206,7 @@ configured address.
 
 - **R16.** HERMES has an in-memory delivery-tracker connector, seeded with work items, milestones and members, whose
   capabilities differ from GitLab's: description writes, milestones and assignees, without labels, links, history,
-  comments or hierarchy.
+  comments, hierarchy or attachments.
   It follows R1 (order and duplicates), R8 (one work item, milestones, members), R9, R10 for what it supports, and R12
   to R14, and the same abstraction tests run on it and on the GitLab connector (plan, Phase 5; PRV-13: the in-memory
   connector of its genericity note).
@@ -363,6 +369,8 @@ configured address.
   role without capability and a plan, a missing work item, a missing project, more children than a page, an answer
   of errors, a document that is not a query, and the same read against the synthetic tracker
   (`GitLabTrackerTest.kt::readsAFamilyThroughTheQueryEndpoint`); the in-memory connector's refusal is one of R9's.
+- R29: an upload read with the token, a missing one, and three addresses that are not the tracker's, by host,
+  port and scheme, asked without it (`GitLabTrackerTest.kt::readsAnAttachment`).
 - R27: the three requests and their bodies, a name with a reserved character, the work items following, a name
   taken, a missing label, and a plan that sends nothing (`GitLabTrackerTest.kt::writesLabels`).
 - R12: the live text is re-read and guarded, an attachment kept, nothing sent on refusal, no regions no write
@@ -449,8 +457,7 @@ Phase 5, named here.
   (§ Decisions).
 - **The reference database's upgrade in place**, PRV-31: the rewrite imports the reference's data at cutover (#28)
   instead of upgrading its database; the migrations of the rewrite's own store are the storage slice's.
-- **Writes this slice does not offer**: downloading authenticated attachments, the slice "Release notes
-  and exports"; incremental reads of the items updated after a date, the slice "Backlog steering". The project's ID is
+- **Reads this slice does not offer**: incremental reads of the items updated after a date, the slice "Backlog steering". The project's ID is
   read with each work item (R1), for the dependency run.
 - **Capabilities detected at run time** (decision 0005): exclusive scoped labels, with "Backlog steering". Native
   "blocks" links are not detected: the dependency run's mirror has a profile switch instead (`dependencies.md`
@@ -468,7 +475,7 @@ Phase 5, named here.
 
 - **`core`**, `DeliveryTracker.kt`: the interface `DeliveryTracker` (`capabilities`, `workItems`, `workItem`, `labels`,
   `milestones`, `members`, `links`, `labelEvents`, `milestoneEvents`, `update`, `addLink`, `removeLink`,
-  `createMilestone`, `updateMilestone`, `createLabel`, `renameLabel`, `deleteLabel`, `family`); the enum
+  `createMilestone`, `updateMilestone`, `createLabel`, `renameLabel`, `deleteLabel`, `family`, `attachment`); the enum
   `Capability`; `WorkItemChange`; `DescriptionWrites` (the managed regions and the backup); `CurrentRole`, a coroutine
   context element; `PlannedWrite`; `ErrorDescription` (R6) with its two cases and their normalisation;
   `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`; `DELIVERY_TRACKER_WRITE`, the
@@ -534,6 +541,7 @@ None: nothing is stored.
 | `createMilestone(change)`, `updateMilestone(id, change)`, with `MilestoneChange(title, startDate, dueDate, description, open)`, `null` leaving a part out | the milestone (R25) | milestones |
 | `createLabel(name, color)`, `renameLabel(name, newName)`, `deleteLabel(name)` | the label created; nothing (R27) | labels |
 | `family(number)`, with `WorkItemFamily(parent, children)`, `FamilyItem(number, title, description, state, comments)` and `HumanComment(author, body, createdAt)` | the work item and its children (R28) | hierarchy |
+| `attachment(url)` | the bytes of the file (R29) | attachments |
 | `update(number, change)` | the work item after the change (R10) | per part of the change (R9) |
 | `comments(number)`, `addComment(number, body)`, with `Comment(body, system)` | the comments; nothing (R26) | comments |
 
@@ -581,6 +589,7 @@ GitLab requests, under the API address, `<project>` URL-encoded:
 | `createMilestone`, `updateMilestone` | `POST /projects/<project>/milestones`, `PUT …/milestones/<ID>` with `state_event`, "close" or "activate" |
 | `createLabel`, `renameLabel`, `deleteLabel` | `POST /projects/<project>/labels` with `{"name", "color"}`, `PUT …/labels/<encoded name>` with `{"new_name"}`, `DELETE …/labels/<encoded name>` |
 | `family` | `POST <API address without its last segment "v4">/graphql` with `{"query", "variables": {"fullPath", "iid"}}`: `project.workItems(iid)` with the description, notes and hierarchy widgets |
+| `attachment` | `GET <address>`, an upload being `…/projects/<project>/uploads/<32 hexadecimal digits>/<file>` |
 | `labelEvents`, `milestoneEvents` | `GET /projects/<project>/issues/<number>/resource_label_events` and `…/resource_milestone_events`, `?per_page=100&page=<n>` |
 | `comments`, `addComment` | `GET /projects/<project>/issues/<number>/notes?per_page=100&page=<n>` and `POST …/notes` with `{"body": "<text>"}` |
 
@@ -601,6 +610,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 | R26 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R27 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R28 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
+| R29 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 
