@@ -162,9 +162,11 @@ configured address.
   date, its due date and its description; when HERMES changes a milestone, named by its ID, the connector sends one
   request holding only the parts the change gives: the title, the start date, the due date and the description, an
   empty one clearing it, and its closing or its reopening. Both answer with the milestone as the tracker returns
-  it, and a change of a milestone the tracker does not have fails with "milestone <id> was not found". A tracker
-  without "milestones" refuses both (R9). The in-memory connector does the same on its own milestones, a new one
-  taking the ID after the highest (BKL-06, BKL-31, BKL-32).
+  it, and a change of a milestone the tracker does not have fails with "milestone <id> was not found (HTTP 404)".
+  The in-memory connector does the same on its own milestones, a new one taking the ID after the highest, and the
+  work items that carry a changed milestone follow its title and its due date. With a plan (R15), both writes are
+  recorded instead of sent: a creation answers the milestone it would send, with the ID 0, and a change the
+  milestone as read (BKL-06, BKL-31, BKL-32).
 
 #### The in-memory connector
 
