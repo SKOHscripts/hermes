@@ -116,8 +116,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   days taken in UTC, so that the hour of the job never delays a follow-up by a day. An item without the marker
   that is not complete and was created `delayDays` days before the instant or earlier, to the second, is a *first
   reminder*. An item without a readable creation date gets no first reminder, and one without a readable update
-  date no follow-up. An item is *older* when the day of its creation date is before `startDate`, and *new*
-  otherwise. The first reminders go the new items first, from the oldest to the most recent, then the older ones,
+  date no follow-up. An item is *older* when the day of its creation date is before `startDate`, or when it has
+  no creation date, and *new* otherwise. The first reminders go the new items first, from the oldest to the most recent, then the older ones,
   from the most recent to the oldest; the follow-up candidates go from the longest without update.
 - **R11.** When WALL-E names the recipients of a reminder, they are the author of a new item; for an older item,
   its assignees, as its author may have left, and its author when it has no assignee; nobody when the item has
@@ -156,18 +156,18 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   waits for the next run, which plans it again.
 - **R16.** When WALL-E sends the reminders, it prints each action before sending it, as R5 does, "#<n>: <text>" or
   "dry run: #<n>: <text>" followed by the requests recorded: the first reminders kept, the follow-ups kept, the
-  exhausted items, then the lifts (BOT-26).
+  exhausted items, then the lifts (BOT-20, BOT-22, BOT-23, BOT-26).
   - A first reminder is "reminder to <recipients>: missing <names>", the recipients as "@<username>" joined by ", "
     and the names those of R9; "reminder without recipient: missing <names>" when there is nobody; and "; suggested
     themes: <labels>" at the end when there are suggestions. WALL-E adds the marker label, then posts the comment
-    (R13): the label first, so that a comment that fails is never posted twice (BOT-20).
+    (R13): the label first, so that a comment that fails is never posted twice.
   - A follow-up is "follow-up <n>/<maxFollowUps> to <recipients>: missing <names>", written like a first reminder,
     and "reminder …" when `n` is 0. WALL-E posts the comment; when `n` reaches `maxFollowUps`, it adds the "no
-    answer" label first, so that no follow-up comes after the last one (BOT-22).
+    answer" label first, so that no follow-up comes after the last one.
   - An exhausted item is "<maxFollowUps> follow-up(s) without answer: label "<no answer label>" set, nobody
-    notified": WALL-E adds that label and posts nothing (BOT-22).
+    notified": WALL-E adds that label and posts nothing.
   - A lift is "marker lifted: the work item is complete": WALL-E removes the marker and the "no answer" label in
-    one change (BOT-23).
+    one change.
 
   A label that cannot be written leaves its comment unsent. An action that fails prints "wall-e: #<n>: <error>" on
   the standard error, the others go on, and it counts in the failed writes of R5 (exit 1). In a dry run the
@@ -218,8 +218,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   run (`dependencies.md` R22).
 - Two pipelines at once: each reads and guards on its own; the last write wins, as in the reference.
 - `--max-writes 0`: nothing is sent; every write is postponed and listed in the slice line.
-- `--max-reminders 0`: no reminder and no follow-up is sent, and no comment is read; the exhausted items and the
-  lifts are still written.
+- `--max-reminders 0`: no reminder and no follow-up is sent, and no comment is read, so no exhausted item is
+  found; the lifts are still written.
 - An item completed between two runs: its marker is lifted at the next run, whoever completed it.
 - An item updated by anybody, a comment or a label: its next follow-up waits `followUpDays` days again; the
   reminder itself updates the item.
@@ -251,8 +251,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 - R7: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`,
   `WallETest.kt::helpPrintsUsage` (the Curl engine's CA bundle is the file of `SSL_CERT_FILE` when it names one, the
   default path otherwise; a real handshake is `skeleton.md` A1's).
-- R8: the keys, their defaults and their refusals (`ProfileTest.kt::validatesTheReminderSettings`,
-  `ProfileFilesTest.kt::schemaMatchesValidation`, `ProfileFilesTest.kt::exampleProfileIsValid`); WALL-E reminds
+- R8: the keys, their defaults and their refusals (`ProfileTest.kt::validatesTheReminderSettings`; the schema
+  and the example profile are held to them by the tests of `skeleton.md` R7); WALL-E reminds
   after the dependency run, in a dry run and for real, and prints nothing more without the object
   (`WallETest.kt::remindsAfterTheDependencyRun`, `WallETest.kt::runsTheDependencyRunForReal`); a connector without
   comments (`ReminderRunTest.kt::needsLabelsAndComments`).
@@ -269,8 +269,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   (`WallETest.kt::remindsAfterTheDependencyRun`, `WallETest.kt::namesMissingConfiguration`).
 - R16: the actions, their order and their requests (`ReminderRunTest.kt::remindsFollowsUpAndLifts`); with a plan
   nothing is sent (`ReminderRunTest.kt::plansTheWritesWithoutSendingThem`); a label that fails
-  (`ReminderRunTest.kt::aFailedLabelSendsNoComment`); the failure in the exit code
-  (`WallETest.kt::remindsAfterTheDependencyRun`).
+  (`ReminderRunTest.kt::aFailedLabelSendsNoComment`); WALL-E prints and sends them, in a dry run and for real
+  (`WallETest.kt::remindsAfterTheDependencyRun`). A failed action counts through the loop of the writes of R5.
 - R17: `RemindersTest.kt::summarisesTheCoverage`; the fixture `ci-robot/reminderCoverage.json` replays; the lines
   of a run (`ReminderRunTest.kt::remindsFollowsUpAndLifts`, `ReminderRunTest.kt::capsTheRemindersOfARun`).
 

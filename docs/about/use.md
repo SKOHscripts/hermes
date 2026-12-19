@@ -25,6 +25,12 @@ profile file, keeps the blocked-by sections, native links, priorities, releases 
 and can try it first in dry run. Its options, variables and the job to copy are in the
 [CI robot specification](../spec/ci-robot.md).
 
+In the same job, WALL-E can chase the categorisation. When the profile asks for reminders, it posts a comment on
+each open item that has missed a criterion for two days, naming the author and what is missing, with the themes of
+the linked items as suggestions; it sets a marker label, follows up after a week without change, three times at
+most, then leaves a "no answer" label and stops. Once the item is complete the labels go away by themselves. The
+delays, the labels and the number of reminders per run are settings of the profile and options of the command.
+
 The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone
 or label, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody has
 touched for a month, and an export of the list as CSV. An open item is edited from its row: its workflow state, its
