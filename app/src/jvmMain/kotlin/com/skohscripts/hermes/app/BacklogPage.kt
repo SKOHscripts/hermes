@@ -33,15 +33,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.BODY
 import kotlinx.html.FlowContent
+import kotlinx.html.ButtonType
 import kotlinx.html.FormMethod
+import kotlinx.html.InputType
 import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
 import kotlinx.html.details
+import kotlinx.html.fieldSet
 import kotlinx.html.form
 import kotlinx.html.h1
+import kotlinx.html.hidden
+import kotlinx.html.id
+import kotlinx.html.input
+import kotlinx.html.legend
 import kotlinx.html.head
 import kotlinx.html.label
 import kotlinx.html.lang
@@ -50,6 +57,7 @@ import kotlinx.html.meta
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
+import kotlinx.html.script
 import kotlinx.html.select
 import kotlinx.html.summary
 import kotlinx.html.table
@@ -60,6 +68,7 @@ import kotlinx.html.thead
 import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.ul
+import kotlinx.html.unsafe
 import java.time.LocalDate
 
 /** The hygiene window, in days, until it is a setting (backlog § Business rules). */
@@ -74,7 +83,11 @@ private class BacklogModel(
     val filter: BacklogFilter,
     val items: List<WorkItem>,
     val hygiene: Hygiene,
+    /** The titles of the open cached milestones. */
+    val milestones: List<String>,
 )
+
+private val BULK_SCRIPT: String = BacklogModel::class.java.getResource("/bulk.js")!!.readText()
 
 /** The filters of an address (backlog R2): anything else filters nothing. */
 internal fun Parameters.backlogFilter() = BacklogFilter(
@@ -108,7 +121,10 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             val model = withContext(Dispatchers.IO) {
                 val cached = store.workItems(delivery.apiUrl, delivery.project)
                 val items = filterBacklog(cached, filter)
-                BacklogModel(profile, notice.take(), store.refreshTime(delivery), cached, filter, items, backlogHygiene(items, today().toString(), STALE_DAYS))
+                BacklogModel(
+                    profile, notice.take(), store.refreshTime(delivery), cached, filter, items, backlogHygiene(items, today().toString(), STALE_DAYS),
+                    store.milestones(delivery.apiUrl, delivery.project).filter { it.open }.map { it.title },
+                )
             }
             call.respondHtml {
                 lang = message("language")
@@ -185,37 +201,100 @@ private fun BODY.backlog(model: BacklogModel) {
     hygiene(model)
     val counted = listOfNotNull("state".takeIf { model.profile.dependencies != null }, "theme".takeIf { model.profile.dependencies?.themes != null }, "milestone", "assignee")
     p { +message("completeness.legend", counted.joinToString(", ") { message("completeness.$it") }) }
-    table {
-        caption { +message("backlog.caption", delivery.project) }
-        thead {
-            tr {
-                for (column in listOf("item", "title", "state", "milestone", "assignees", "labels", "completeness", "updated", "edit")) {
-                    th(ThScope.col) { +message("backlog.column.$column") }
+    val milestones = model.milestones
+    val themes = model.profile.dependencies?.themes
+    form(action = address(filter, "/work-items/bulk"), method = FormMethod.post) {
+        table {
+            caption { +message("backlog.caption", delivery.project) }
+            thead {
+                tr {
+                    th(ThScope.col) {
+                        // Shown by the script that works it: without scripts each row has its own box.
+                        input(type = InputType.checkBox) {
+                            id = "select-all"
+                            hidden = true
+                            attributes["aria-label"] = message("bulk.all")
+                        }
+                    }
+                    for (column in listOf("item", "title", "state", "milestone", "assignees", "labels", "completeness", "updated", "edit")) {
+                        th(ThScope.col) { +message("backlog.column.$column") }
+                    }
+                }
+            }
+            tbody {
+                for (item in model.items) {
+                    val score = completeness(item, model.profile.dependencies?.workflowStates, themes)
+                    tr {
+                        td {
+                            input(type = InputType.checkBox, name = "item") {
+                                value = "${item.number}"
+                                attributes["aria-label"] = message("bulk.select", "${item.number}")
+                            }
+                        }
+                        td { linked("#${item.number}", item.webUrl) }
+                        td { +item.title }
+                        td { +message("state.${item.state.word()}") }
+                        td { +item.milestone.orEmpty() }
+                        td { +item.assignees.joinToString(", ") }
+                        td { +item.labels.joinToString(", ") }
+                        td {
+                            +"${score.points}/${score.possible}"
+                            if (score.missing.isNotEmpty()) +": ${score.missing.joinToString(", ") { message("completeness.missing", message("completeness.$it")) }}"
+                        }
+                        td { +item.updatedAt?.take(10).orEmpty() }
+                        td {
+                            if (item.state == WorkItemState.OPEN) a(href = address(filter, "/work-items/${item.number}/edit")) { +message("backlog.edit", "${item.number}") }
+                        }
+                    }
                 }
             }
         }
-        tbody {
-            for (item in model.items) {
-                val score = completeness(item, model.profile.dependencies?.workflowStates, model.profile.dependencies?.themes)
-                tr {
-                    td { linked("#${item.number}", item.webUrl) }
-                    td { +item.title }
-                    td { +message("state.${item.state.word()}") }
-                    td { +item.milestone.orEmpty() }
-                    td { +item.assignees.joinToString(", ") }
-                    td { +item.labels.joinToString(", ") }
-                    td {
-                        +"${score.points}/${score.possible}"
-                        if (score.missing.isNotEmpty()) +": ${score.missing.joinToString(", ") { message("completeness.missing", message("completeness.$it")) }}"
+        fieldSet {
+            legend { +message("bulk.heading") }
+            p {
+                id = "selected-count"
+                attributes["data-text"] = message("bulk.count")
+            }
+            fun choice(name: String, first: String, values: List<Pair<String, String>>) = label {
+                +message("bulk.$name")
+                +" "
+                select {
+                    this.name = name
+                    option {
+                        value = ""
+                        +message(first)
                     }
-                    td { +item.updatedAt?.take(10).orEmpty() }
-                    td {
-                        if (item.state == WorkItemState.OPEN) a(href = address(filter, "/work-items/${item.number}/edit")) { +message("backlog.edit", "${item.number}") }
+                    for ((value, text) in values) {
+                        option {
+                            this.value = value
+                            +text
+                        }
                     }
                 }
+                +" "
             }
+            fun text(name: String) = label {
+                +message("edit.$name")
+                +" "
+                input(type = InputType.text, name = name)
+                +" "
+            }
+            p {
+                choice("milestone", "edit.unchanged", listOf(REMOVE_MILESTONE to message("bulk.removeMilestone")) + milestones.map { it to it })
+                text("addLabels")
+                text("removeLabels")
+            }
+            if (themes != null) {
+                val known = model.cached.flatMap { themeNames(it, themes.prefix, themes.separator) }.distinct().sorted().map { it to it }
+                p {
+                    choice("addTheme", "bulk.none", known)
+                    choice("removeTheme", "bulk.none", known)
+                }
+            }
+            p { button(type = ButtonType.submit) { +message("bulk.apply") } }
         }
     }
+    script { unsafe { +BULK_SCRIPT } }
 }
 
 private fun FlowContent.filterForm(model: BacklogModel) = form(action = "/work-items", method = FormMethod.get) {

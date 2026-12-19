@@ -43,6 +43,9 @@ import kotlinx.html.p
 import kotlinx.html.select
 import kotlinx.html.title
 
+/** The value of the milestone list that removes the milestone (backlog R12). */
+internal const val REMOVE_MILESTONE = "-"
+
 /** The labels of a text of the form, between commas. */
 private fun labels(text: String?) = text.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty)
 
@@ -100,6 +103,42 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                 }
             }
         }
+        post("/work-items/bulk") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val back = address(call.request.queryParameters.backlogFilter())
+            val form = call.receiveParameters()
+            val themes = profile.dependencies?.themes
+            val edit = ItemEdit(
+                milestone = form["milestone"]?.takeIf { it.isNotEmpty() && it != REMOVE_MILESTONE },
+                removeMilestone = form["milestone"] == REMOVE_MILESTONE,
+                addLabels = labels(form["addLabels"]) + listOfNotNull(form["addTheme"]?.takeIf { it.isNotEmpty() && themes != null }?.let { themes!!.prefix + it }),
+                removeLabels = labels(form["removeLabels"]) + listOfNotNull(form["removeTheme"]?.takeIf { it.isNotEmpty() && themes != null }?.let { themes!!.prefix + it }),
+            )
+            val selected = form.getAll("item").orEmpty().mapNotNull(String::toLongOrNull).toSet()
+            val planned = withContext(Dispatchers.IO) {
+                val milestones = store.milestones(delivery.apiUrl, delivery.project)
+                store.workItems(delivery.apiUrl, delivery.project).filter { it.number in selected }.map { it to planEdit(it, edit, profile.dependencies, milestones) }
+            }
+            val changes = planned.filterNot { it.second.isEmpty() }
+            if (planned.isEmpty() || edit == ItemEdit()) {
+                notice.set(message("bulk.nothing"))
+                return@post call.seeOther(back)
+            }
+            val failures = mutableListOf<String>()
+            for ((item, change) in changes) {
+                // A failure on one item does not stop the others (BKL-29).
+                try {
+                    val changed = tracker.update(item.number, change)
+                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed) }
+                } catch (e: TrackerException) {
+                    err("edit: #${item.number}: ${e.message}")
+                    failures += "#${item.number} (${e.message})"
+                }
+            }
+            val result = message("bulk.result", changes.size - failures.size, planned.size - changes.size)
+            notice.set(if (failures.isEmpty()) result else "$result ${message("bulk.failed", failures.joinToString(", "))}")
+            call.seeOther(back)
+        }
         post("/work-items/{number}") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val back = address(call.request.queryParameters.backlogFilter())
@@ -127,7 +166,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
 }
 
 /** The themes a work item carries, without the prefix (work-queues R20). */
-private fun themeNames(item: WorkItem, prefix: String, separator: String) =
+internal fun themeNames(item: WorkItem, prefix: String, separator: String) =
     item.labels.filter { it.startsWith(prefix) }.map { it.substring(prefix.length) }.filterNot { it.startsWith(separator) }
 
 private fun FlowContent.editForm(profile: Profile, item: WorkItem, milestones: List<Milestone>, members: List<Member>, membersError: String?, knownThemes: List<String>, back: String) =

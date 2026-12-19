@@ -107,7 +107,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   above as GitLab does, each work item with its description, labels, milestone, assignees, creation date, last update and due
   date), the members of a project (`GET .../members/all`), and those of the dependency run (`dependencies.md` R15 to
   R22): one work item (`GET` and `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`,
-  `remove_labels`, `milestone_id` and `assignee_ids`, the IDs of members), its
+  `remove_labels`, `milestone_id`, 0 removing the milestone, and `assignee_ids`, the IDs of members), its
   links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
   `.../links/<link ID>`), and the milestones (`GET .../milestones`, paged as the items). It answers only to the token
   it was given (401 otherwise), with 404 for an unknown project, work item or link, and 405 for a method a path does
