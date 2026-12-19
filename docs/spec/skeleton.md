@@ -137,6 +137,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `deliveryTracker.apiUrl` | string | yes | an absolute `http` or `https` address with a host, without query or fragment, such as `https://gitlab.example.org/api/v4`; a trailing `/` is removed |
   | `deliveryTracker.project` | string | yes | 1 to 255 characters: a numeric project ID or a path such as `group/project` |
   | `dependencies` | object | no | the settings of the dependency run, whose keys and rules are in `dependencies.md` § Interfaces (R25) |
+  | `workQueues` | object | no | the steps of the workflow as the work queues read them, whose keys and rules are in `work-queues.md` § Interfaces (R21) |
 
 - **Example profile**: `name` "example", `apiUrl` "https://gitlab.example.org/api/v4", `project`
   "example-group/example-project".
@@ -270,7 +271,7 @@ withdrawn in the index.
   `PROFILE_RULES` (unknown keys refused, `$schema` allowed), collects every problem into a `ProfileException`, then
   decodes with kotlinx.serialization. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES` with the
   schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum`, `additionalProperties`,
-  and for the `dependencies` object `items`, `minItems`, `maxItems` and `format`.
+  and for the `dependencies` and `workQueues` objects `items`, `minItems`, `maxItems` and `format`.
 - **`providers`** (commonMain): `GitLabTracker`, in `providers.md`. The page builds it with the `HttpClient` of CIO,
   without a logging plugin and without managed regions: it only reads. WALL-E's is in `ci-robot.md`.
 - **`conformance`** (commonMain): `FakeGitLab(token: String)`, a pure request handler over an in-memory state

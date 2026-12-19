@@ -10,11 +10,16 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /**
- * A profile: which tracker the application reads, never its token (skeleton R6, decision 0006), and the settings of the
- * dependency run when it has them (dependencies R25).
+ * A profile: which tracker the application reads, never its token (skeleton R6, decision 0006), the settings of the
+ * dependency run when it has them (dependencies R25), and those of the work queues (work-queues R21).
  */
 @Serializable
-data class Profile(val name: String, val deliveryTracker: DeliveryTrackerSettings, val dependencies: DependencySettings? = null)
+data class Profile(
+    val name: String,
+    val deliveryTracker: DeliveryTrackerSettings,
+    val dependencies: DependencySettings? = null,
+    val workQueues: WorkQueueSettings? = null,
+)
 
 @Serializable
 data class DeliveryTrackerSettings(val provider: String, val apiUrl: String, val project: String)
@@ -61,10 +66,39 @@ data class ThemeSettings(val prefix: String, val separator: String)
 @Serializable
 data class MustHaveSettings(val label: String, val milestone: String)
 
+/** The steps of the workflow as the work queues read them (work-queues § Interfaces). */
+@Serializable
+data class WorkQueueSettings(
+    val stateQueues: StateQueueSettings = StateQueueSettings(),
+    val solvableState: String? = null,
+    val acceptance: AcceptanceSettings? = null,
+    val importance: ImportanceSettings? = null,
+)
+
+/** The workflow states that feed each queue fed by a state (work-queues R2). */
+@Serializable
+data class StateQueueSettings(
+    val integrated: List<String> = emptyList(),
+    val toIntegrate: List<String> = emptyList(),
+    val controlAndMonitoring: List<String> = emptyList(),
+    val development: List<String> = emptyList(),
+    val nextToStart: List<String> = emptyList(),
+    val toSpecify: List<String> = emptyList(),
+    val toDraftRequirements: List<String> = emptyList(),
+)
+
+/** The prefix of the acceptance labels and the three values that have a queue (work-queues R2). */
+@Serializable
+data class AcceptanceSettings(val prefix: String, val validated: String, val inProgress: String, val toAssign: String)
+
+/** The two importance labels (work-queues R20). */
+@Serializable
+data class ImportanceSettings(val mustHave: String? = null, val optional: String? = null)
+
 enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STRINGS("array"), BOOLEAN("boolean") }
 
 /**
- * One key of the profile table of skeleton.md and dependencies.md; [key] is a dotted path. For a list of strings,
+ * One key of the profile table of skeleton.md, dependencies.md and work-queues.md; [key] is a dotted path. For a list of strings,
  * [minLength] and [maxLength] bound each item and [minItems] and [maxItems] the list; [format] "regex" asks for a
  * regular expression with at least one group.
  */
@@ -84,8 +118,8 @@ data class ProfileRule(
 private fun text(key: String, required: Boolean = true, pattern: String? = null) =
     ProfileRule(key, ValueType.STRING, required, pattern = pattern, minLength = 1)
 
-private fun texts(key: String, minItems: Int = 0, maxItems: Int? = null) =
-    ProfileRule(key, ValueType.STRINGS, required = true, minLength = 1, minItems = minItems, maxItems = maxItems)
+private fun texts(key: String, minItems: Int = 0, maxItems: Int? = null, required: Boolean = true) =
+    ProfileRule(key, ValueType.STRINGS, required, minLength = 1, minItems = minItems, maxItems = maxItems)
 
 private fun markers(key: String, startPattern: String? = null) = listOf(
     ProfileRule(key, ValueType.OBJECT, required = true),
@@ -135,6 +169,20 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     text("dependencies.mustHave.label"),
     text("dependencies.mustHave.milestone"),
     ProfileRule("dependencies.nativeLinks", ValueType.BOOLEAN, required = false),
+    ProfileRule("workQueues", ValueType.OBJECT, required = false),
+    ProfileRule("workQueues.stateQueues", ValueType.OBJECT, required = false),
+) + listOf("integrated", "toIntegrate", "controlAndMonitoring", "development", "nextToStart", "toSpecify", "toDraftRequirements").map {
+    texts("workQueues.stateQueues.$it", required = false)
+} + listOf(
+    text("workQueues.solvableState", required = false),
+    ProfileRule("workQueues.acceptance", ValueType.OBJECT, required = false),
+    text("workQueues.acceptance.prefix"),
+    text("workQueues.acceptance.validated"),
+    text("workQueues.acceptance.inProgress"),
+    text("workQueues.acceptance.toAssign"),
+    ProfileRule("workQueues.importance", ValueType.OBJECT, required = false),
+    text("workQueues.importance.mustHave", required = false),
+    text("workQueues.importance.optional", required = false),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */

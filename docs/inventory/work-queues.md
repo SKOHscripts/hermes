@@ -1,6 +1,6 @@
 # Work queues and planner, the "To do" page (QUE)
 
-Prefix: QUE. Issue: #16. Spec to write: `work-queues.md`.
+Prefix: QUE. Issue: #16. Spec: `work-queues.md`.
 
 These are the features of this domain in the reference implementation (Python, `hermes/` in the private dotfiles repository; source paths below are relative to that folder). There is one row per observable behaviour. Each ID is stable: spec requirements will cite it.
 
@@ -55,7 +55,7 @@ These are the features of this domain in the reference implementation (Python, `
 - [x] Every row confirmed and its usage filled
 - [x] A decision recorded for every row marked `never`
 - [x] Golden fixtures planned for the rows that compute or write (#25)
-- [ ] Spec issue opened (Phase 3)
+- [x] Spec issue opened (Phase 3)
 
 ## Genericity notes
 

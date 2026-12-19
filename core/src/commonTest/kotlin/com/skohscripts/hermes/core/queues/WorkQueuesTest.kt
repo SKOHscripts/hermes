@@ -1,0 +1,623 @@
+package com.skohscripts.hermes.core.queues
+
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.BlockerSource
+import com.skohscripts.hermes.core.profile.parseProfile
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+
+private const val TODAY = "2026-03-18"
+
+private val rules = QueueRules(
+    stateQueues = mapOf(
+        Queue.INTEGRATED to listOf("delivered"),
+        Queue.TO_INTEGRATE to listOf("integration"),
+        Queue.CONTROL_AND_MONITORING to listOf("review"),
+        Queue.DEVELOPMENT to listOf("doing"),
+        Queue.NEXT_TO_START to listOf("ready", "solvable"),
+        Queue.TO_SPECIFY to listOf("analysis"),
+        Queue.TO_DRAFT_REQUIREMENTS to listOf("requirements"),
+    ),
+    acceptanceValues = mapOf(
+        Queue.ACCEPTANCE_VALIDATED to "validated",
+        Queue.ACCEPTANCE_IN_PROGRESS to "in progress",
+        Queue.ACCEPTANCE_TO_ASSIGN to "to assign",
+    ),
+    nearFinalStates = listOf("integration", "delivered"),
+    solvableState = "solvable",
+)
+
+/** An open item to specify, of priority 2, created on 2026-01-05, unless said. */
+private fun item(
+    id: Long,
+    state: String? = "analysis",
+    priority: Int? = 2,
+    open: Boolean = true,
+    blocked: Boolean = false,
+    acceptance: String? = null,
+    importance: Importance? = null,
+    themes: List<String> = emptyList(),
+    blockedBy: List<Long> = emptyList(),
+    requests: List<Long> = emptyList(),
+    assignees: List<String> = emptyList(),
+    due: String? = null,
+    created: String? = "2026-01-05T09:00:00Z",
+    since: String? = null,
+) = PlanItem(id, open, state, blocked, acceptance, priority, importance, themes, blockedBy, requests, assignees, due, created, since)
+
+private fun plan(items: List<PlanItem>, limit: Int = 0, dueSoon: Int = 30) = workQueues(items, rules, TODAY, limit, dueSoon)
+
+private fun QueuePlan.order(queue: Queue): List<Long> = queues.single { it.queue == queue }.lines.map { it.item }
+
+private fun QueuePlan.line(id: Long): QueueLine = queues.flatMap { it.lines }.single { it.item == id }
+
+private val platformAndReporting = listOf(Initiative("Platform", listOf("core"), 2), Initiative("Reporting", listOf("reports"), 1))
+
+private fun shared(items: List<PlanItem>, initiatives: List<Initiative> = platformAndReporting, otherWeight: Int = 1, limit: Int = 0) =
+    initiativePlan(items, rules, initiatives, TODAY, ":", otherWeight, limit)
+
+private fun InitiativePlan.order(queue: Queue): List<Long> = queues.single { it.queue == queue }.lines.map { it.line.item }
+
+private fun InitiativePlan.line(id: Long): InitiativeLine = queues.flatMap { it.lines }.single { it.line.item == id }
+
+class WorkQueuesTest {
+    /** work-queues R1: closed items are in no queue, group or inconsistency, and the total counts the open items. */
+    @Test
+    fun plansOpenItemsOnly() {
+        val plan = plan(
+            listOf(
+                item(1),
+                item(2, open = false),
+                item(3, open = false, blocked = true, requests = listOf(101)),
+                item(4, open = false, state = null, priority = null),
+            ),
+        )
+        assertEquals(1, plan.total)
+        assertEquals(listOf(PlannedQueue(Queue.TO_SPECIFY, listOf(plan.line(1)), 1, 0)), plan.queues)
+        assertEquals(emptyList(), plan.waiting)
+        assertEquals(0, plan.waitingCount)
+        assertEquals(emptyList(), plan.anomalies)
+        assertEquals(QueuePlan(0, emptyList(), emptyList(), 0, 0, emptyList()), plan(emptyList()))
+    }
+
+    /** work-queues R2: the blocked state first, then the acceptance value, then the workflow state, each compared in any case. */
+    @Test
+    fun decidesTheStepOfAnItem() {
+        assertNull(planStep(item(1, state = "doing", blocked = true, acceptance = "validated"), rules))
+        assertEquals(Queue.ACCEPTANCE_VALIDATED, planStep(item(1, acceptance = "Validated"), rules))
+        assertEquals(Queue.ACCEPTANCE_IN_PROGRESS, planStep(item(1, state = "doing", acceptance = "IN PROGRESS"), rules))
+        assertEquals(Queue.ACCEPTANCE_TO_ASSIGN, planStep(item(1, state = null, acceptance = "to assign"), rules))
+        assertEquals(Queue.ACCEPTANCE_TO_LAUNCH, planStep(item(1, acceptance = "pending"), rules))
+        assertEquals(Queue.ACCEPTANCE_TO_LAUNCH, planStep(item(1, acceptance = ""), rules))
+        assertEquals(Queue.DEVELOPMENT, planStep(item(1, state = "DOING"), rules))
+        assertEquals(Queue.NEXT_TO_START, planStep(item(1, state = "Solvable"), rules))
+        assertEquals(Queue.OTHER_STATES, planStep(item(1, state = "custom"), rules))
+        assertEquals(Queue.TO_QUALIFY, planStep(item(1, state = null), rules))
+        // A state under two queues goes to the first one of the order.
+        val twice = QueueRules(stateQueues = mapOf(Queue.TO_SPECIFY to listOf("x"), Queue.DEVELOPMENT to listOf("x")))
+        assertEquals(Queue.DEVELOPMENT, planStep(item(1, state = "x"), twice))
+        // A profile that names no acceptance prefix gives no acceptance value.
+        val read = planItems(listOf(workItem(1, labels = listOf("acceptance::validated", "state::doing"))), settings.dependencies!!, settings.workQueues!!.copy(acceptance = null), LINK)
+        assertNull(read.single().acceptance)
+    }
+
+    /** work-queues R3: the thirteen queues come from the step closest to delivery to the furthest, and an empty queue is left out. */
+    @Test
+    fun givesTheQueuesFromDeliveryBackwards() {
+        val items = listOf(
+            item(1, state = null),
+            item(2, state = "custom"),
+            item(3, state = "requirements"),
+            item(4, state = "analysis"),
+            item(5, state = "ready"),
+            item(6, state = "doing"),
+            item(7, state = "review"),
+            item(8, state = "integration"),
+            item(9, state = "delivered"),
+            item(10, acceptance = "pending"),
+            item(11, acceptance = "to assign"),
+            item(12, acceptance = "in progress"),
+            item(13, acceptance = "validated"),
+        )
+        assertEquals(Queue.entries.toList(), plan(items).queues.map { it.queue })
+        assertEquals(Queue.entries - Queue.DEVELOPMENT, plan(items.filter { it.id != 6L }).queues.map { it.queue })
+    }
+
+    /** work-queues R4: only open work items that are not near-final count; depths follow chains, and a cycle keeps finite depths. */
+    @Test
+    fun readsTheDependenciesThatOrderThePlan() {
+        val plan = plan(
+            listOf(
+                item(1, blockedBy = listOf(2, 3, 4, 99, 1), requests = listOf(500)),
+                item(2),
+                item(3, open = false),
+                item(4, state = "delivered"),
+                item(5, blockedBy = listOf(6)),
+                item(6, blockedBy = listOf(7)),
+                item(7),
+                item(8, blockedBy = listOf(9)),
+                item(9, blockedBy = listOf(8)),
+            ),
+        )
+        // Depth first, then the number of items unblocked, through others too (7 unblocks 6 and 5).
+        assertEquals(listOf<Long>(7, 2, 9, 6, 8, 1, 5), plan.order(Queue.TO_SPECIFY))
+        assertEquals(listOf<Long>(1), plan.line(2).unblocks)
+        assertEquals(emptyList(), plan.line(4).unblocks)
+        assertEquals(listOf<Long>(6), plan.line(7).unblocks)
+        assertEquals(listOf<Long>(8), plan.line(9).unblocks)
+        assertEquals(listOf<Long>(9), plan.line(8).unblocks)
+    }
+
+    /** work-queues R5: importance, then a due date that is soon, then priority, then the due date; the window at 0 leaves the dates as a tie-breaker. */
+    @Test
+    fun ordersByUrgency() {
+        val items = listOf(
+            item(1, priority = 1, importance = Importance.OPTIONAL),
+            item(2, priority = 3),
+            item(3, priority = 3, importance = Importance.MUST_HAVE),
+            item(4, due = "2026-04-10"),
+            item(5, priority = 3, due = "2026-03-30"),
+            item(6, due = "2026-09-30"),
+            item(7),
+            item(8, priority = 3, due = "2026-03-02"),
+            item(9, priority = null),
+            item(10, due = "2026-02-30"),
+            item(11, priority = 3, due = "2026-04-17"),
+            item(12, priority = 3, due = "2026-04-18"),
+        )
+        assertEquals(listOf<Long>(3, 8, 5, 4, 11, 6, 7, 10, 12, 2, 9, 1), plan(items).order(Queue.TO_SPECIFY))
+        assertEquals(listOf<Long>(3, 4, 6, 7, 10, 8, 5, 11, 12, 2, 9, 1), plan(items, dueSoon = 0).order(Queue.TO_SPECIFY))
+    }
+
+    /** work-queues R6: a blocker takes the strongest urgency of what it unblocks, through a chain and from the waiting list, and names where it comes from. */
+    @Test
+    fun givesABlockerTheUrgencyOfWhatItUnblocks() {
+        val plan = plan(
+            listOf(
+                item(1, priority = 1, blockedBy = listOf(2)),
+                item(2, state = "review", priority = 3, blockedBy = listOf(3)),
+                item(3, state = "ready", priority = 3),
+                item(4, state = "ready"),
+                item(5, priority = 1, blocked = true, blockedBy = listOf(6)),
+                item(6, state = "doing", priority = 3),
+                item(7, priority = 1, blockedBy = listOf(9)),
+                item(8, priority = 1, blockedBy = listOf(9)),
+                item(9, state = "requirements", priority = 3),
+                item(10, state = "delivered", priority = 1),
+                item(11, state = "integration", blockedBy = listOf(10)),
+            ),
+        )
+        assertEquals(listOf<Long>(3, 4), plan.order(Queue.NEXT_TO_START))
+        assertEquals(1, plan.line(3).inheritsFrom)
+        assertEquals(1, plan.line(2).inheritsFrom)
+        assertEquals(5, plan.line(6).inheritsFrom)
+        assertEquals(7, plan.line(9).inheritsFrom)
+        assertNull(plan.line(4).inheritsFrom)
+        assertNull(plan.line(1).inheritsFrom)
+        assertNull(plan.line(10).inheritsFrom)
+    }
+
+    /** work-queues R7: the same urgency is ordered by depth, items unblocked, entry day, creation day and number, whatever the order read. */
+    @Test
+    fun breaksTiesByReadableRules() {
+        val items = listOf(
+            item(1, since = "2026-03-01"),
+            item(2, blockedBy = listOf(1), since = "2026-02-01"),
+            item(3, created = "2025-12-01T09:00:00Z", since = "2026-03-10"),
+            item(4, created = "2026-01-20T09:00:00Z"),
+            item(5, since = "2026-03-10"),
+            item(6, since = "2026-03-12"),
+            item(7, state = "review", blockedBy = listOf(5)),
+            item(8, created = null),
+            item(9, since = "2026-03-10"),
+        )
+        assertEquals(listOf<Long>(1, 5, 4, 3, 9, 6, 8, 2), plan(items).order(Queue.TO_SPECIFY))
+        assertEquals(plan(items), plan(items.reversed()))
+    }
+
+    /** work-queues R8: a line says what it unblocks, whether it is overdue, its days in its state and whether it is solvable. */
+    @Test
+    fun explainsEachLine() {
+        val plan = plan(
+            listOf(
+                item(1, state = "ready", due = "2026-03-02", since = "2026-03-01"),
+                item(2, state = "Solvable"),
+                item(3, blockedBy = listOf(2)),
+                item(4, priority = 1, blockedBy = listOf(2)),
+                item(5, due = "2026-03-18", since = "soon"),
+            ),
+        )
+        assertEquals(QueueLine(1, inheritsFrom = null, unblocks = emptyList(), overdue = true, daysInState = 17, solvable = false), plan.line(1))
+        assertEquals(QueueLine(2, inheritsFrom = 4, unblocks = listOf(4, 3), overdue = false, daysInState = null, solvable = true), plan.line(2))
+        assertEquals(QueueLine(5, inheritsFrom = null, unblocks = emptyList(), overdue = false, daysInState = null, solvable = false), plan.line(5))
+    }
+
+    /** work-queues R9: the waiting items are grouped under each blocker that is not lifted, unread ones included, the most urgent group first. */
+    @Test
+    fun groupsTheWaitingListByBlocker() {
+        val plan = plan(
+            listOf(
+                item(1, state = null, priority = 3, blocked = true, blockedBy = listOf(9), requests = listOf(101)),
+                item(2, state = null, priority = 1, blocked = true, requests = listOf(102)),
+                item(3, state = null, priority = 3, blocked = true, requests = listOf(101)),
+                item(9, priority = 3),
+                item(4, state = null, priority = 3, blocked = true, requests = listOf(103)),
+                item(5, state = null, priority = 3, blocked = true, blockedBy = listOf(77, 5, 20, 21)),
+                item(20, open = false),
+                item(21, state = "delivered"),
+            ),
+        )
+        assertEquals(
+            listOf(
+                WaitingGroup(BlockerSource.REQUEST, 102, listOf(2)),
+                WaitingGroup(BlockerSource.REQUEST, 101, listOf(3, 1)),
+                WaitingGroup(BlockerSource.WORK_ITEM, 9, listOf(1)),
+                WaitingGroup(BlockerSource.WORK_ITEM, 77, listOf(5)),
+                WaitingGroup(BlockerSource.REQUEST, 103, listOf(4)),
+            ),
+            plan.waiting,
+        )
+        assertEquals(5, plan.waitingCount)
+    }
+
+    /** work-queues R10: the five kinds of inconsistency, in order, each with its items by number; a kind without item is left out. */
+    @Test
+    fun listsTheInconsistencies() {
+        val plan = plan(
+            listOf(
+                item(7, state = "doing", assignees = listOf("ana")),
+                item(6, state = "doing"),
+                item(5, requests = listOf(101)),
+                item(4, state = null, priority = null),
+                item(3, state = null, blocked = true),
+                item(2, priority = null),
+                item(1, blockedBy = listOf(2)),
+            ),
+        )
+        assertEquals(
+            listOf(
+                Anomaly(AnomalyKind.IN_PROGRESS_WITHOUT_ASSIGNEE, listOf(6)),
+                Anomaly(AnomalyKind.CITES_OPEN_BLOCKER_WITHOUT_BLOCKED_STATE, listOf(1, 5)),
+                Anomaly(AnomalyKind.BLOCKED_STATE_WITHOUT_BLOCKER, listOf(3)),
+                Anomaly(AnomalyKind.NO_STATE, listOf(4)),
+                Anomaly(AnomalyKind.NO_PRIORITY, listOf(2, 4)),
+            ),
+            plan.anomalies,
+        )
+        assertEquals(1, plan.waitingCount)
+        assertEquals(emptyList(), plan.waiting)
+        assertEquals(emptyList(), plan(listOf(item(7, state = "doing", assignees = listOf("ana")))).anomalies)
+    }
+
+    /** work-queues R11: the limit cuts the queues not started and the waiting groups, counts what it leaves out, and 0 cuts nothing. */
+    @Test
+    fun limitsTheQueuesNotStarted() {
+        val items = (1L..3L).map { item(it) } + (4L..6L).map { item(it, state = "doing") } +
+            (7L..9L).map { item(it, state = null, blocked = true, requests = listOf(100 + it)) }
+        val cut = plan(items, limit = 2)
+        assertEquals(PlannedQueue(Queue.TO_SPECIFY, listOf(cut.line(1), cut.line(2)), 3, 1), cut.queues.single { it.queue == Queue.TO_SPECIFY })
+        assertEquals(listOf<Long>(4, 5, 6), cut.order(Queue.DEVELOPMENT))
+        assertEquals(0, cut.queues.single { it.queue == Queue.DEVELOPMENT }.hidden)
+        assertEquals(listOf<Long>(107, 108), cut.waiting.map { it.blocker })
+        assertEquals(1, cut.waitingHidden)
+        assertEquals(3, cut.waitingCount)
+        val whole = plan(items, limit = 0)
+        assertEquals(listOf<Long>(1, 2, 3), whole.order(Queue.TO_SPECIFY))
+        assertEquals(3, whole.waiting.size)
+        assertEquals(0, whole.waitingHidden)
+        assertEquals("the queue limit must be 0 or more", assertFailsWith<IllegalArgumentException> { plan(items, limit = -1) }.message)
+        assertEquals("the due-soon window must be 0 days or more", assertFailsWith<IllegalArgumentException> { plan(items, dueSoon = -1) }.message)
+    }
+
+    /** work-queues R12: names and themes are trimmed, the label prefix removed in any case, empty rows dropped and weights read. */
+    @Test
+    fun cleansTheInitiatives() {
+        val rows = listOf(
+            InitiativeRow(" Platform ", listOf("core", " core ", "", "theme:api", " Theme: ui ", "theme:"), "3"),
+            InitiativeRow("", listOf("ops"), "1"),
+            InitiativeRow("No themes", listOf("", "  ", "theme:"), "1"),
+            InitiativeRow("Reporting", listOf("reports"), "-2"),
+            InitiativeRow("Billing", listOf("billing"), "many"),
+            InitiativeRow("Search", listOf("search"), null),
+            InitiativeRow("Mobile", listOf("mobile"), " 4 "),
+            InitiativeRow("Huge", listOf("huge"), "99999999999"),
+        )
+        assertEquals(
+            listOf(
+                Initiative("Platform", listOf("core", "api", "ui"), 3),
+                Initiative("Reporting", listOf("reports"), 0),
+                Initiative("Billing", listOf("billing"), 1),
+                Initiative("Search", listOf("search"), 1),
+                Initiative("Mobile", listOf("mobile"), 4),
+                Initiative("Huge", listOf("huge"), 1),
+            ),
+            normalizeInitiatives(rows, "theme:"),
+        )
+    }
+
+    /** work-queues R13: places follow the weights smoothly, an exhausted list leaves its share, and the lists of weight 0 come last. */
+    @Test
+    fun interleavesByWeight() {
+        assertEquals(listOf("a1", "b1", "a2", "b2"), interleave(listOf(listOf("a1", "a2"), listOf("b1", "b2")), listOf(1, 1)))
+        assertEquals(
+            listOf("a1", "b1", "a2", "c1", "b2", "a3", "a4", "b3", "a5", "c2", "a6"),
+            interleave(listOf(listOf("a1", "a2", "a3", "a4", "a5", "a6"), listOf("b1", "b2", "b3"), listOf("c1", "c2")), listOf(3, 2, 1)),
+        )
+        assertEquals(listOf("a1", "b1", "b2", "b3"), interleave(listOf(listOf("a1"), listOf("b1", "b2", "b3")), listOf(3, 1)))
+        assertEquals(
+            listOf("a1", "b1", "a2", "z1", "y1", "y2"),
+            interleave(listOf(listOf("a1", "a2"), listOf("z1"), listOf("b1"), listOf("y1", "y2")), listOf(1, 0, 1, 0)),
+        )
+        assertEquals(emptyList(), interleave(listOf(emptyList<String>(), emptyList()), listOf(2, 1)))
+        assertEquals(emptyList(), interleave(emptyList<List<String>>(), emptyList()))
+    }
+
+    /** work-queues R14: an item goes to the best initiative of its themes and of what it unblocks, which is then named. */
+    @Test
+    fun attachesAnItemToItsBestInitiative() {
+        val plan = shared(
+            listOf(
+                item(1, themes = listOf("core")),
+                item(2, themes = listOf("Core:api")),
+                item(3, themes = listOf("reports")),
+                item(4, themes = listOf("misc")),
+                item(5, themes = listOf("reports", "core")),
+                item(6, themes = listOf("misc")),
+                item(7, themes = listOf("core"), blockedBy = listOf(6)),
+                item(8, themes = listOf("corex")),
+                item(9, themes = listOf("core")),
+                item(10, themes = listOf("reports"), blockedBy = listOf(9)),
+                item(11),
+                item(12, themes = listOf("reports"), blockedBy = listOf(11)),
+                item(13, themes = listOf("reports"), blockedBy = listOf(11)),
+            ),
+        )
+        fun attached(id: Long) = plan.line(id).let { it.initiative to it.via }
+        assertEquals(0 to null, attached(1))
+        assertEquals(0 to null, attached(2))
+        assertEquals(1 to null, attached(3))
+        assertEquals(null to null, attached(4))
+        assertEquals(0 to null, attached(5))
+        assertEquals<Pair<Int?, Long?>>(0 to 7L, attached(6))
+        assertEquals(null to null, attached(8))
+        assertEquals(0 to null, attached(9))
+        assertEquals<Pair<Int?, Long?>>(1 to 12L, attached(11))
+        // Two initiatives on one theme: the first one takes the item.
+        val twice = shared(listOf(item(1, themes = listOf("x"))), listOf(Initiative("A", listOf("x"), 1), Initiative("B", listOf("x"), 1)))
+        assertEquals(0, twice.line(1).initiative)
+    }
+
+    /** work-queues R15: a queue is shared by weight, and the optional items come after all the others unless they unblock a more important one. */
+    @Test
+    fun sharesAQueueBetweenInitiatives() {
+        val byWeight = shared(
+            listOf(
+                item(1, themes = listOf("core")),
+                item(2, themes = listOf("Core:api")),
+                item(3, themes = listOf("core")),
+                item(4, themes = listOf("reports")),
+                item(5, themes = listOf("reports")),
+                item(6, themes = listOf("misc")),
+                item(7, themes = listOf("core")),
+            ),
+        )
+        assertEquals(listOf<Long>(1, 4, 6, 2, 3, 7, 5), byWeight.order(Queue.TO_SPECIFY))
+        val optional = shared(
+            listOf(
+                item(1, themes = listOf("core"), importance = Importance.OPTIONAL),
+                item(2, themes = listOf("reports")),
+                item(3, themes = listOf("reports"), importance = Importance.OPTIONAL),
+                item(4, themes = listOf("core"), importance = Importance.OPTIONAL),
+                item(5, themes = listOf("reports"), blockedBy = listOf(4)),
+            ),
+        )
+        assertEquals(listOf<Long>(4, 2, 5, 1, 3), optional.order(Queue.TO_SPECIFY))
+        assertEquals(listOf(false, false, false, true, true), optional.queues.single().lines.map { it.optional })
+        // No initiative: the order of R7.
+        assertEquals(listOf<Long>(1, 2, 3, 4, 5, 6, 7), shared(byWeightItems(), emptyList()).order(Queue.TO_SPECIFY))
+    }
+
+    private fun byWeightItems() = (1L..7L).map { item(it, themes = listOf(if (it % 2 == 0L) "core" else "reports")) }
+
+    /** work-queues R16: a blocker that the sharing put after the item waiting for it is moved just before it, chains included. */
+    @Test
+    fun keepsBlockersFirst() {
+        val initiatives = listOf(Initiative("Platform", listOf("core"), 1), Initiative("Reporting", listOf("reports"), 3))
+        val items = listOf(
+            item(1, priority = 1, themes = listOf("core")),
+            item(2, priority = 1, themes = listOf("core")),
+            item(3, priority = 3, themes = listOf("core")),
+            item(4, priority = 3, themes = listOf("reports"), blockedBy = listOf(3)),
+        )
+        assertEquals(listOf<Long>(3, 4, 1, 2), shared(items, initiatives).order(Queue.TO_SPECIFY))
+        val chain = items.map { if (it.id == 3L) it.copy(blockedBy = listOf(5)) else it } + item(5, priority = 3, themes = listOf("core"))
+        assertEquals(listOf<Long>(5, 3, 4, 1, 2), shared(chain, initiatives).order(Queue.TO_SPECIFY))
+    }
+
+    /** work-queues R17: an item blocked by work items only is planned in next to start after its last blocker; one waiting for a request stays waiting. */
+    @Test
+    fun defersItemsBlockedByWorkItemsOnly() {
+        val plan = shared(
+            listOf(
+                item(1, priority = 3),
+                item(2, state = null, priority = 1, blocked = true, blockedBy = listOf(5), themes = listOf("core")),
+                item(5, state = null, priority = 3, blocked = true, blockedBy = listOf(1), themes = listOf("reports")),
+                item(3, state = null, priority = 1, blocked = true, blockedBy = listOf(1), requests = listOf(101)),
+                item(4),
+            ),
+        )
+        // Next to start exists for the deferred items alone; the chain 1, 5, 2 keeps its order.
+        assertEquals(listOf(Queue.NEXT_TO_START, Queue.TO_SPECIFY), plan.queues.map { it.queue })
+        assertEquals(listOf<Long>(5, 2), plan.order(Queue.NEXT_TO_START))
+        assertEquals(listOf(true, true), plan.queues.first().lines.map { it.deferred })
+        assertEquals(listOf<Long>(1, 4), plan.order(Queue.TO_SPECIFY))
+        assertEquals(false, plan.line(1).deferred)
+        assertEquals(2, plan.deferredCount)
+        assertEquals(1, plan.waitingCount)
+        assertEquals(
+            listOf(WaitingGroup(BlockerSource.WORK_ITEM, 1, listOf(3)), WaitingGroup(BlockerSource.REQUEST, 101, listOf(3))),
+            plan.waiting.map { it.group },
+        )
+        // A deferred item ranked before its blocker of the same queue goes just after it.
+        val sameQueue = shared(
+            listOf(
+                item(1, state = "ready", priority = 3),
+                item(2, state = null, priority = 1, blocked = true, blockedBy = listOf(1), themes = listOf("core")),
+                item(3, state = "ready", priority = 3, themes = listOf("misc")),
+            ),
+            otherWeight = 0,
+        )
+        assertEquals(listOf<Long>(1, 2, 3), sameQueue.order(Queue.NEXT_TO_START))
+    }
+
+    /** work-queues R18: the waiting groups lose their deferred items, are ordered by initiative, and the counts follow. */
+    @Test
+    fun ordersTheWaitingListByInitiative() {
+        val items = listOf(
+            item(1, state = null, priority = 1, blocked = true, requests = listOf(101), themes = listOf("misc")),
+            item(2, state = null, priority = 3, blocked = true, requests = listOf(102), themes = listOf("core")),
+            item(3, state = null, blocked = true, blockedBy = listOf(4)),
+            item(4),
+        )
+        assertEquals(listOf<Long>(101, 102), plan(items).waiting.filter { it.kind == BlockerSource.REQUEST }.map { it.blocker })
+        val plan = shared(items)
+        assertEquals(
+            listOf(
+                InitiativeWaitingGroup(WaitingGroup(BlockerSource.REQUEST, 102, listOf(2)), 0),
+                InitiativeWaitingGroup(WaitingGroup(BlockerSource.REQUEST, 101, listOf(1)), null),
+            ),
+            plan.waiting,
+        )
+        assertEquals(2, plan.waitingCount)
+        assertEquals(1, plan.deferredCount)
+        assertEquals(0, plan.waitingHidden)
+        val cut = shared(items, limit = 1)
+        assertEquals(listOf<Long>(102), cut.waiting.map { it.group.blocker })
+        assertEquals(1, cut.waitingHidden)
+    }
+
+    /** work-queues R19: shares in percent, a half going to the even number, with the counts per initiative, the optional counts and the solvable column. */
+    @Test
+    fun givesTheSharesAndTheCounts() {
+        val initiatives = listOf(Initiative("A", listOf("a"), 1), Initiative("B", listOf("b"), 3), Initiative("Z", listOf("z"), 0))
+        val plan = shared(
+            listOf(
+                item(1, state = "ready", themes = listOf("a")),
+                item(2, state = "ready", themes = listOf("b"), importance = Importance.OPTIONAL),
+                item(3, state = "solvable", themes = listOf("misc")),
+                item(4, themes = listOf("a")),
+                item(5, themes = listOf("z")),
+            ),
+            initiatives,
+            otherWeight = 4,
+        )
+        assertEquals(listOf(Share(0, 1, 12), Share(1, 3, 38), Share(null, 4, 50)), plan.shares)
+        assertEquals(5, plan.total)
+        assertEquals(1, plan.optionalCount)
+        val next = plan.queues.single { it.queue == Queue.NEXT_TO_START }
+        assertEquals(listOf(InitiativeCount(0, 1), InitiativeCount(1, 1), InitiativeCount(null, 1)), next.byInitiative)
+        assertEquals(3, next.count)
+        assertEquals(1, next.optionalCount)
+        assertEquals(true, next.solvableColumn)
+        val toSpecify = plan.queues.single { it.queue == Queue.TO_SPECIFY }
+        assertEquals(listOf(InitiativeCount(0, 1), InitiativeCount(2, 1)), toSpecify.byInitiative)
+        assertEquals(false, toSpecify.solvableColumn)
+        // A weight of 0 comes after the others; every weight at 0 gives no share.
+        assertEquals(listOf<Long>(4, 5), plan.order(Queue.TO_SPECIFY))
+        assertEquals(emptyList(), shared(listOf(item(1)), listOf(Initiative("A", listOf("a"), 0)), otherWeight = 0).shares)
+        assertEquals("the weight of the other themes must be 0 or more", assertFailsWith<IllegalArgumentException> { shared(emptyList(), otherWeight = -1) }.message)
+    }
+
+    /** work-queues R20: a work item of the tracker is read through the profile: state, blocked, acceptance, priority, importance, themes, blockers. */
+    @Test
+    fun readsAWorkItemThroughTheProfile() {
+        val description = """
+            Some text with #9 outside the section.
+
+            ## Blocked by
+
+            | Blocker | Source | Version | Status | Blocking |
+            |---|---|---|---|---|
+            | #3 | Tracker | - | open | **blocking** |
+            | https://requests.example.org/issues/101 | Request | - | - | **blocking** |
+            | https://requests.example.org/issues/102 | Request | - | - | lifted |
+        """.trimIndent()
+        val items = listOf(
+            workItem(
+                1,
+                labels = listOf("STATE::READY", "state::doing", "State::Blocked", "Acceptance:: In progress ", "priority::2", "scope::optional", "scope::must-have", "theme:core:api", "theme:core", "theme::old"),
+                description = description,
+                assignees = listOf("ana"),
+                dueDate = "2026-04-01",
+                createdAt = "2026-01-05T09:00:00Z",
+            ),
+            workItem(2, state = WorkItemState.CLOSED),
+        )
+        val read = planItems(items, settings.dependencies!!, settings.workQueues!!, LINK)
+        assertEquals(
+            PlanItem(
+                id = 1,
+                open = true,
+                workflowState = "state::blocked",
+                blocked = true,
+                acceptance = "In progress",
+                priority = 2,
+                importance = Importance.OPTIONAL,
+                themes = listOf("core:api", "core"),
+                blockedBy = listOf(3),
+                requestBlockers = listOf(101),
+                assignees = listOf("ana"),
+                dueDate = "2026-04-01",
+                createdAt = "2026-01-05T09:00:00Z",
+                stateSince = null,
+            ),
+            read[0],
+        )
+        assertEquals(PlanItem(id = 2, open = false), read[1])
+        // The rules of the profile: its queues, its acceptance values, the near-final states of the dependencies.
+        val rules = queueRules(settings.dependencies, settings.workQueues)
+        assertEquals(Queue.DEVELOPMENT, planStep(read[0].copy(blocked = false, acceptance = null, workflowState = "state::doing"), rules))
+        assertEquals(Queue.ACCEPTANCE_IN_PROGRESS, planStep(read[0].copy(blocked = false), rules))
+        assertEquals(listOf("state::review"), rules.nearFinalStates)
+        assertEquals("state::solvable", rules.solvableState)
+    }
+
+    private fun workItem(
+        number: Long,
+        state: WorkItemState = WorkItemState.OPEN,
+        labels: List<String> = emptyList(),
+        description: String = "",
+        assignees: List<String> = emptyList(),
+        dueDate: String? = null,
+        createdAt: String? = null,
+    ) = WorkItem(number, "Item $number", state, "", description, labels, assignees = assignees, dueDate = dueDate, createdAt = createdAt)
+
+    private companion object {
+        /** A work-item link in the shape of a tracker's (`dependencies.md` § Business rules). */
+        val LINK = Regex("/-/issues/(\\d+)")
+
+        val settings = parseProfile(
+            """
+            {"name": "example", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "g/p"},
+             "dependencies": {
+               "headings": ["Blocked by"], "columns": ["Blocker", "Source", "Version", "Status", "Blocking"],
+               "workItemSource": "Tracker", "requestSource": "Request", "liftedWords": ["lifted"], "blockingWord": "**blocking**",
+               "openWord": "open", "developmentFinishedWord": "development finished", "closedWord": "closed", "help": "_Help._",
+               "tableMarkers": {"start": "<!-- B:START -->", "end": "<!-- B:END -->"}, "syncMarker": "<!-- B:SYNC {ids} -->",
+               "contextMarkers": {"start": "<!-- B:CONTEXT {id} -->", "end": "<!-- B:CONTEXT:END -->"},
+               "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"}, "requestLink": "/issues/(\\d+)",
+               "nearFinalStates": ["state::review"], "workflowStates": ["state::ready", "state::doing", "state::review", "state::blocked"],
+               "blockedLabel": "state::blocked", "priorityScale": ["priority::1", "priority::2", "priority::3"], "releaseSuffix": " - m",
+               "themes": {"prefix": "theme:", "separator": ":"}},
+             "workQueues": {
+               "stateQueues": {"development": ["state::doing"], "nextToStart": ["state::ready", "state::solvable"]},
+               "solvableState": "state::solvable",
+               "acceptance": {"prefix": "acceptance::", "validated": "validated", "inProgress": "in progress", "toAssign": "to assign"},
+               "importance": {"mustHave": "scope::must-have", "optional": "scope::optional"}}}
+            """.trimIndent(),
+        )
+    }
+}
