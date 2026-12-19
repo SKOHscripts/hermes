@@ -122,6 +122,8 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/` | none | |
   | `/login`, `/login/setup`, `/logout` | none | none |
   | `/roles` and under | `settings.admin` | `settings.admin` |
+  | `/settings` | `settings.own` | |
+  | `/settings/secrets` | | `settings.own` |
   | `/links` and under | `links.read` | `links.write` |
   | `/release-notes` and under | `releaseNotes.read` | `releaseNotes.write` |
   | `/refresh` | | `delivery.read` |

@@ -136,3 +136,11 @@ editor, full editor, administrator) or box by box. A page that a role may not re
 and says which right it needs; a form that a role may not send is refused with the name of the missing right. A
 role restricts HERMES only: give a person who must only read a tracker token that can only read. The rules are
 in the [roles and permissions specification](../spec/roles-permissions.md).
+
+The "Settings" page changes your profile without an editor: one field per key, by sections, a box for each part
+that a profile may leave out. Saving checks the whole profile as a start does; with a problem nothing is saved and
+each problem is written under its field. The file as it was is kept next to it, with ".bak" after its name. The
+same page stores the token of each tracker in the keyring of your session, or clears it, and never shows it. What
+you save applies at the next start of HERMES. When a start says that a token is missing, `hermes --check-keyring`
+tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
+[settings specification](../spec/settings.md).

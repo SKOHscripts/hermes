@@ -169,8 +169,9 @@ then shadow run with zero difference, then done.
   ratings of the others (#147), and the steering block and the "to arbitrate" label that the sync writes on the
   work items (#149). The slice is done but for the stakeholder form, which comes with the settings.
 - Settings, secrets, roles, sharing, history. The roles, their rights, the login and the gate that every page
-  passes are specified in [`roles-permissions.md`](../spec/roles-permissions.md) (#153). The settings panel, the
-  secrets, the home page, the share link and the history remain.
+  passes are specified in [`roles-permissions.md`](../spec/roles-permissions.md) (#153). The settings page, with the
+  form of the profile, the secrets and the keyring diagnostic, is specified in
+  [`settings.md`](../spec/settings.md) (#155). The home page, the share link and the history remain.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:
   in [`providers.md`](../spec/providers.md) (#66), R16.
