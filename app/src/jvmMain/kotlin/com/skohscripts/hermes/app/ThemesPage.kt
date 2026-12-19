@@ -158,7 +158,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
         notice.set(listOfNotNull(message(done, written, label), failures.takeIf { it.isNotEmpty() }?.let { message("themes.failed", it.size, it.first()) }).joinToString(" "))
     }
 
-    fun HTML.page(title: String, heading: String, themes: Themes, content: BODY.(List<PlanItem>, ThemeRules) -> Unit) {
+    fun HTML.page(title: String, heading: String, themes: Themes, viewer: Viewer?, content: BODY.(List<PlanItem>, ThemeRules) -> Unit) {
         lang = message("language")
         head {
             meta(charset = "utf-8")
@@ -166,7 +166,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             title(title)
         }
         body {
-            pagesNav("/themes")
+            pagesNav("/themes", viewer)
             h1 { +heading }
             p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
             themes.notice?.let {
@@ -226,13 +226,13 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
         }
         get("/themes") {
             val themes = themes(live = true)
-            call.respondHtml { page(message("themes.pageTitle"), message("themes.heading"), themes) { plan, rules -> overview(themes, plan, rules) } }
+            call.respondHtml { page(message("themes.pageTitle"), message("themes.heading"), themes, call.viewer) { plan, rules -> overview(themes, plan, rules) } }
         }
         get("/themes/{name}") {
             val themes = themes()
             val name = call.parameters["name"].orEmpty()
             call.respondHtml {
-                page(message("theme.pageTitle", themes.prefix + name), message("theme.heading", themes.prefix + name), themes) { plan, rules ->
+                page(message("theme.pageTitle", themes.prefix + name), message("theme.heading", themes.prefix + name), themes, call.viewer) { plan, rules ->
                     report(themes, themeReport(plan, name, rules), plan.associateBy { it.id }, rules)
                 }
             }

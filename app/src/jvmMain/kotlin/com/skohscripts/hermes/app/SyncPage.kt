@@ -138,7 +138,7 @@ internal fun Application.syncPage(profile: Profile, store: LocalStore, notice: N
             call.respondHtml {
                 syncHead("sync.pageTitle")
                 body {
-                    pagesNav("/sync")
+                    pagesNav("/sync", call.viewer)
                     h1 { +message("sync.heading") }
                     p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     shown?.let {
@@ -186,7 +186,7 @@ internal fun Application.syncPage(profile: Profile, store: LocalStore, notice: N
             call.respondHtml {
                 syncHead("preview.pageTitle")
                 body {
-                    pagesNav("/sync/preview")
+                    pagesNav("/sync/preview", call.viewer)
                     h1 { +message("preview.heading") }
                     p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     when {

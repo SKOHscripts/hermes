@@ -31,6 +31,12 @@ import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
 import com.skohscripts.hermes.core.links.LinkFilters
 import com.skohscripts.hermes.core.links.opinionsDiverge
+import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.core.roles.Role
+import com.skohscripts.hermes.core.roles.adminConfigured
+import com.skohscripts.hermes.core.roles.granted
+import com.skohscripts.hermes.core.roles.permissionsOf
+import com.skohscripts.hermes.core.roles.rolesOfFile
 import com.skohscripts.hermes.core.links.csvSafe
 import com.skohscripts.hermes.core.links.filterRecall
 import com.skohscripts.hermes.core.links.linkCsvRows
@@ -613,6 +619,26 @@ class ConformanceReplayTest {
         ("links" to "opinionsDiverge") to cases { input ->
             val link = RequestLink(1, reviews = reviews(input["ratings"]!!.jsonObject), arbitration = (input["arbitration"] as? JsonPrimitive)?.intOrNull)
             JsonPrimitive(opinionsDiverge(link, input.strings("stakeholders").orEmpty().map { Stakeholder(it, it) }, input["threshold"]!!.jsonPrimitive.int))
+        },
+        // The rights have the rewrite's keys, and the cases that name the reference's older rights are not replayed (roles-permissions.md).
+        ("settings" to "capabilityMigration") to current { input -> rights(granted(input.strings("capabilities").orEmpty().map(::right))) },
+        ("settings" to "roleCapabilities") to current { input -> rights(permissionsOf(input.text("role"), input["roles"]!!.jsonObject.mapValues { role(it.value.jsonObject) })) },
+        ("settings" to "adminConfigured") to current { input -> JsonPrimitive(adminConfigured(input["roles"]!!.jsonObject.mapValues { role(it.value.jsonObject) })) },
+        ("settings" to "rolesFileValidation") to current { input ->
+            val file = input["file"]!!
+            val text = if (file is JsonObject) JsonObject(file.mapValues { (_, entry) -> if (entry is JsonObject) fileRole(entry) else entry }).toString() else file.toString()
+            rolesOfFile(text)?.let { roles ->
+                JsonObject(
+                    roles.mapValues { (_, role) ->
+                        buildJsonObject {
+                            put("capabilities", JsonArray(role.permissions.map { key -> JsonPrimitive(RIGHTS.entries.single { it.value == key }.key) }.sortedBy { it.content }))
+                            put("enabled", role.enabled)
+                            put("passwordHash", role.passwordHash)
+                            put("salt", role.salt)
+                        }
+                    },
+                )
+            } ?: JsonNull
         },
         ("exports-and-sharing" to "csvCellSafe") to cases { input -> input["value"]!!.jsonPrimitive.let { if (it.isString) JsonPrimitive(csvSafe(it.content)) else it } },
         // The cells as texts: the reference writes "2.0" where the file says "2", and the columns have the application's words (exports-and-sharing.md).
@@ -1448,6 +1474,39 @@ class ConformanceReplayTest {
     }
 
     /** The ratings of a priorities case, by stakeholder; `null` is no rating. */
+    /** The reference's names of the rights, and the rewrite's keys. */
+    private val RIGHTS = mapOf(
+        "liaisons_read" to "links.read", "gitlab_read" to "delivery.read", "release_notes_read" to "releaseNotes.read", "history_read" to "history.read",
+        "liaisons_write" to "links.write", "gitlab_issue_write" to "workItems.write", "gitlab_repo_manage" to "project.manage",
+        "release_notes_write" to "releaseNotes.write", "settings_self" to "settings.own", "settings_admin" to "settings.admin",
+    )
+    private val OLDER_RIGHTS = Regex("\"(view|liaison_edit|gitlab_issue_edit)\"")
+
+    private fun right(name: String) = RIGHTS[name] ?: name
+
+    private fun rights(granted: Set<Permission>) = JsonArray(granted.map { permission -> RIGHTS.entries.single { it.value == permission.key }.key }.sorted().map(::JsonPrimitive))
+
+    /** A role of a roles case, with the rewrite's keys. */
+    private fun role(json: JsonObject) = Role(json.strings("caps").orEmpty().map(::right), json.text("pwd_hash").orEmpty(), json.text("salt").orEmpty(), enabled = json["enabled"]?.jsonPrimitive?.boolean ?: true)
+
+    /** A role of a roles file case, as the rewrite's file writes it: the two renamed keys and the keys of the rights. */
+    private fun fileRole(json: JsonObject) = JsonObject(
+        json.entries.associate { (key, value) ->
+            when (key) {
+                "caps" -> "permissions" to if (value is JsonArray) JsonArray(value.map { if (it is JsonPrimitive && it.isString) JsonPrimitive(right(it.content)) else it }) else value
+                "pwd_hash" -> "passwordHash" to value
+                else -> key to value
+            }
+        },
+    )
+
+    /** A replay of the cases that do not name the reference's older rights. */
+    private fun current(compute: (JsonObject) -> JsonElement): (JsonObject) -> Unit = { fixture ->
+        for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }.filterNot { OLDER_RIGHTS.containsMatchIn(it["input"].toString()) }) {
+            assertEquals(case["expected"], compute(case["input"]!!.jsonObject), "${fixture["function"]!!.jsonPrimitive.content}/${case["id"]!!.jsonPrimitive.content}")
+        }
+    }
+
     private fun reviews(ratings: JsonObject) = ratings.mapValues { Review((it.value as? JsonPrimitive)?.intOrNull) }
 
     /** The stakeholders of a priorities case, which gives their weights. */

@@ -106,7 +106,7 @@ internal fun Application.milestonesPage(
                     title(message("milestones.pageTitle"))
                 }
                 body {
-                    pagesNav("/milestones")
+                    pagesNav("/milestones", call.viewer)
                     h1 { +message("milestones.heading") }
                     p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     shown?.let {

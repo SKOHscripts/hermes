@@ -106,7 +106,7 @@ internal fun Application.categorisationPage(
                     title(message("categorise.pageTitle"))
                 }
                 body {
-                    pagesNav("/categorisation")
+                    pagesNav("/categorisation", call.viewer)
                     h1 { +message("categorise.heading") }
                     p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     shown?.let {

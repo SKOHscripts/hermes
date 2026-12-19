@@ -160,7 +160,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                     title(message("edit.title", "${item.number}"))
                 }
                 body {
-                    pagesNav("")
+                    pagesNav("", call.viewer)
                     h1 { +"#${item.number} ${item.title}" }
                     editForm(profile, item, milestones, members, membersError, known, blockers, back)
                     p { a(href = back) { +message("edit.back") } }

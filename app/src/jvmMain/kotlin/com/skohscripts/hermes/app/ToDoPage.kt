@@ -110,7 +110,7 @@ internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: N
         get("/to-do") {
             val oneOff = call.request.queryParameters["limit"]?.toIntOrNull()?.takeIf { it >= 0 }
             val model = withContext(Dispatchers.IO) { model(oneOff) }
-            call.respondHtml { toDoView(model) }
+            call.respondHtml { toDoView(model, call.viewer) }
         }
         post("/to-do/limit") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
