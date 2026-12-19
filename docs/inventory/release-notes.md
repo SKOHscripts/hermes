@@ -45,9 +45,9 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Done when
 
-- [ ] Every row confirmed and its usage filled
-- [ ] A decision recorded for every row marked `never`
-- [ ] Golden fixtures planned for the rows that compute or write (#25)
+- [x] Every row confirmed and its usage filled
+- [x] A decision recorded for every row marked `never`
+- [x] Golden fixtures planned for the rows that compute or write (#25)
 - [ ] Spec issue opened (Phase 3)
 
 ## Genericity notes

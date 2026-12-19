@@ -19,7 +19,7 @@ These are the features of this domain in the reference implementation (Python, `
 | TRI-04 | Counters per criterion, clickable as filters; creation window 7/14/30 days or all; complete items hidden by default | `templates/gitlab_triage.html` | weekly |
 | TRI-05 | Row-by-row fixing through the standard edit route: a multi-value criterion adds a label, otherwise it replaces the value with the same prefix | `POST /gitlab/issues/{iid}/update` | weekly |
 | TRI-06 | State labels carried by items but missing from the configured workflow list are flagged, to be placed in settings | `templates/gitlab_triage.html` | weekly |
-| TRI-07 | "Automations" panel: download of the CI robot files (script and CI job) | `/gitlab/tri/fichiers/{name}` | ? |
+| TRI-07 | "Automations" panel: download of the CI robot files (script and CI job) | `/gitlab/tri/fichiers/{name}` | rare |
 | TRI-08 | A criterion is missing when the item has no label of its prefix; a single-colon prefix does not match the old exclusive form of the same family | `app/gitlab_queries.py::triage_values`, `label_has_prefix` | weekly |
 | TRI-09 | Precise-theme rule (setting, on by default): the theme criterion counts as missing while an item has a theme that has known sub-themes in the backlog and none of its own sub-themes; the cell shows a "to specify" badge; the robot applies the same rule | `app/gitlab_queries.py::imprecise_subjects`, `triage_view` | weekly |
 | TRI-10 | Counters are computed on the creation window before the "missing" and "show complete" filters: "to complete / total", one per criterion, and the percentage of complete items (100 when there is no item) | `app/gitlab_queries.py::triage_view` | weekly |
@@ -31,8 +31,8 @@ These are the features of this domain in the reference implementation (Python, `
 | TRI-16 | Criteria validation on save: a row needs both a name and a prefix, two criteria cannot share a prefix, blank rows are ignored, a prefix without trailing colon gets the exclusive double colon; errors block the save | `app/gitlab_queries.py::normalize_triage_criteria` | weekly |
 | TRI-17 | A saved criterion on the retired scope of an old state family is dropped when the list is read | `app/settings_store.py::triage_criteria` | weekly |
 | TRI-18 | Banners: tracker not configured; no criterion configured (link to settings) | `templates/gitlab_triage.html` | weekly |
-| TRI-19 | Automations panel (collapsed, absent when the files cannot be generated): lists the engine actions and, from the settings, the reminder delay, follow-up rule and caps, the per-run caps, the setup steps (project token, files, daily schedule in simulation first), and shows each generated file in a read-only box; a warning appears when the start date is not set (today is then used) | `templates/gitlab_triage.html`, `app/main.py::_triage_files` | ? |
-| TRI-20 | Generation: refused without any criterion or without marker label (the panel hides, the download answers not found); a missing embedded source only hides the panel; download file names are the script file and a job file | `app/main.py::_triage_files`, `gitlab_triage_file`, `app/triage_script.py::build_script` | ? |
+| TRI-19 | Automations panel (collapsed, absent when the files cannot be generated): lists the engine actions and, from the settings, the reminder delay, follow-up rule and caps, the per-run caps, the setup steps (project token, files, daily schedule in simulation first), and shows each generated file in a read-only box; a warning appears when the start date is not set (today is then used) | `templates/gitlab_triage.html`, `app/main.py::_triage_files` | rare |
+| TRI-20 | Generation: refused without any criterion or without marker label (the panel hides, the download answers not found); a missing embedded source only hides the panel; download file names are the script file and a job file | `app/main.py::_triage_files`, `gitlab_triage_file`, `app/triage_script.py::build_script` | rare |
 
 ## Decisions
 
@@ -40,9 +40,9 @@ _None yet._
 
 ## Done when
 
-- [ ] Every row confirmed and its usage filled
-- [ ] A decision recorded for every row marked `never`
-- [ ] Golden fixtures planned for the rows that compute or write (#25)
+- [x] Every row confirmed and its usage filled
+- [x] A decision recorded for every row marked `never`
+- [x] Golden fixtures planned for the rows that compute or write (#25)
 - [ ] Spec issue opened (Phase 3)
 
 ## Genericity notes

@@ -19,7 +19,7 @@ These are the features of this domain in the reference implementation (Python, `
 | QUE-04 | Waiting list (items in the blocked state) grouped by blocker (request or work item, a multi-blocked item appears under each), the group holding the most urgent item first, then the largest, then initiative rank; items waiting only for work items are not here but in "next to start" (QUE-13) | `work_queues`, `plan_by_macros` | weekly |
 | QUE-05 | Inconsistencies listed apart: in progress without assignee, cites a blocker without being blocked (or the reverse), no state, no priority | `work_queues` | weekly |
 | QUE-06 | Queue limit (10 by default, 0 = all), set at the top of the page and saved for everyone (capability), or in settings; a non-numeric input changes nothing; a one-off query parameter overrides it without saving (the page has no link for it) | `POST /gitlab/plan/limite`, `GET /gitlab/plan` | weekly |
-| QUE-07 | Legacy view by milestone then theme, collapsed under the list | `templates/gitlab_plan.html` | ? |
+| QUE-07 | Legacy view by milestone then theme, collapsed under the list | `templates/gitlab_plan.html` | rare |
 | QUE-08 | Initiatives: ordered name, themes (sub-themes included) and weight, plus a weight for other themes; stored in the application settings, nothing written to the tracker | `POST /gitlab/plan/macros` | weekly |
 | QUE-09 | Weighted smooth round-robin in each queue; weight 0 = after all others | `app/gitlab_queries.py::interleave` | weekly |
 | QUE-10 | An item in several initiatives goes to the best ranked. A blocker is attached to the highest initiative of what it unblocks (transitively), appears once and never after what it blocks | `plan_by_macros`, `_blockers_first` | weekly |
@@ -39,8 +39,8 @@ These are the features of this domain in the reference implementation (Python, `
 | QUE-24 | Each initiative shows its share of places: percent of the total of positive weights, rounded; weight 0 means "after the others" | `plan_by_macros` | weekly |
 | QUE-25 | Initiatives form (management capability): rank number orders rows (invalid rank = position), a row without name or themes is dropped, themes comma or semicolon separated with optional prefix, weight a whole number at least 0 (invalid = 1), other-themes weight (empty = 0, invalid = 1), three blank rows to add; other roles see a read-only message | `POST /gitlab/plan/macros`, `normalize_macros` | weekly |
 | QUE-26 | Copy mechanics: rich HTML plus plain text to the clipboard with a selection fallback, a confirmation text on the button, a message when impossible; styles are inline so mail clients keep them | `templates/_work_items.html::copy_block_script` | weekly |
-| QUE-27 | Capacity panel: historic cadence with its period; per dated milestone: open items, due date, weeks left (one decimal), cumulative needed rate (items not done of this and earlier milestones, near-final excluded, divided by weeks left), "overdue" or "above cadence" badges | `app/gitlab_queries.py::work_plan` | ? |
-| QUE-28 | Legacy view detail: grouped by milestone then by the leaf themes of the item, ordered importance, milestone due date then version, priority, state, number, each line "item, priority and importance, title, state, assignees, blocked by"; has its own copy button; hidden without open items | `work_plan`, `work_order_key`, `templates/_work_items.html::work_item_line` | ? |
+| QUE-27 | Capacity panel: historic cadence with its period; per dated milestone: open items, due date, weeks left (one decimal), cumulative needed rate (items not done of this and earlier milestones, near-final excluded, divided by weeks left), "overdue" or "above cadence" badges | `app/gitlab_queries.py::work_plan` | weekly |
+| QUE-28 | Legacy view detail: grouped by milestone then by the leaf themes of the item, ordered importance, milestone due date then version, priority, state, number, each line "item, priority and importance, title, state, assignees, blocked by"; has its own copy button; hidden without open items | `work_plan`, `work_order_key`, `templates/_work_items.html::work_item_line` | rare |
 | QUE-29 | Empty states: no open item gives a message to refresh the backlog; the page needs the backlog read capability | `templates/gitlab_plan.html` | weekly |
 | QUE-30 | Waiting group row: the blocker as a tracker link or request link (link only when the base address is configured), the retained items listed | `templates/gitlab_plan.html` | weekly |
 | QUE-31 | Defects to decide: the "in state for n days" explanation and the state-entry age are computed but not displayed on the current page | `templates/_work_items.html::work_item_why` | weekly |
@@ -52,9 +52,9 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Done when
 
-- [ ] Every row confirmed and its usage filled
-- [ ] A decision recorded for every row marked `never`
-- [ ] Golden fixtures planned for the rows that compute or write (#25)
+- [x] Every row confirmed and its usage filled
+- [x] A decision recorded for every row marked `never`
+- [x] Golden fixtures planned for the rows that compute or write (#25)
 - [ ] Spec issue opened (Phase 3)
 
 ## Genericity notes
