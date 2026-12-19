@@ -2,13 +2,16 @@
 
 _Role: native WALL-E, the program a scheduled pipeline of the delivery tracker runs in place of the script the
 reference generated: it reads a profile and the pipeline's variables, runs the dependency run (`dependencies.md` R15
-to R24) in dry run or for real, caps and orders its writes, prints what it does and exits with a code the pipeline can
-read. Files covered: `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt`,
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/robot/DryRunMode.kt`. Tests: `WallETest.kt`, and the replay
-of `conformance/fixtures/ci-robot/dryRunMode.json` in `ConformanceReplayTest.kt`._
+to R24) in dry run or for real, caps and orders its writes, then reminds the people who can complete a work item
+that misses categorisation criteria, prints what it does and exits with a code the pipeline can read. Files covered:
+`wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/robot/DryRunMode.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/robot/Reminders.kt`. Tests: `WallETest.kt`,
+`RemindersTest.kt`, `ReminderRunTest.kt`, and the replay of the fixtures of `conformance/fixtures/ci-robot/` in
+`ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-18, for the dependency run; the author reminders come with their slice (§ Out of
-scope). Ticket: #73.
+Status: implemented on 2026-12-18 for the dependency run (#73), on 2026-12-19 for the author reminders (#120).
+Tickets: #73, #120.
 
 ## 1. Business need
 
@@ -20,10 +23,15 @@ changes, and must be copied into the project by hand. Native WALL-E replaces it 
 native WALL-E"): one binary, released with the application, that runs the same dependency run as the application,
 with its settings read from a profile at run time. Nothing is generated any more (owner's decision of 2026-12-18).
 
+The same script also chased the categorisation: a work item that nobody labelled stays out of every view built on
+labels, and nobody notices. After the dependency run, WALL-E reminds the author of each open work item that misses a
+criterion, follows up a few times, then stops and leaves a label (slice "Categorisation and author reminders").
+
 ### Users and roles
 
 - **The team's pipeline** runs WALL-E on a schedule, with a project token in a masked variable.
 - **A maintainer** of the project configures the job, the profile and the token, and reads the job's log.
+- **An author or an assignee** of a work item is mentioned by a reminder, and completes the labels in the tracker.
 - **The owner** runs the shadow run (A1) against the reference tracker.
 
 No role is checked: WALL-E runs outside any interactive request, where the connector's write lock lets writes pass
@@ -31,8 +39,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 
 ### Requirements
 
-- **R1.** When WALL-E runs as `wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--api-url URL]
-  [--project ID_OR_PATH]`, it loads the profile at `PATH` (validated as `skeleton.md` R6 says, the `dependencies`
+- **R1.** When WALL-E runs as `wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--max-reminders N]
+  [--api-url URL] [--project ID_OR_PATH]`, it loads the profile at `PATH` (validated as `skeleton.md` R6 says, the `dependencies`
   object required), takes the token from `GITLAB_TRIAGE_TOKEN` only, the API address from `--api-url`, else
   `CI_API_V4_URL`, else the profile's, and the project from `--project`, else `CI_PROJECT_ID`, else the profile's, an
   empty variable counting as absent; it builds the GitLab connector with the Curl engine and the profile's managed
@@ -62,13 +70,13 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   the standard error, and the others go on; at the end, when some failed, "wall-e: <f> write(s) failed: they are tried
   again at the next run." on the standard error and exit 1, otherwise exit 0 (BOT-10). It sends nothing but the run's
   writes: labels and milestones changed, "is blocked by" links created, the "relates to" links they replace removed,
-  and descriptions rewritten in their blocked-by section, which the guard holds to that section; it never deletes a
-  work item or a comment (BOT-30).
+  and descriptions rewritten in their blocked-by section, which the guard holds to that section; and the writes of
+  the reminders (R16), whose failures count with the others; it never deletes a work item or a comment (BOT-30).
 - **R6.** WALL-E exits 2 with lines on the standard error starting with "wall-e: ", and writes nothing, when (BOT-09,
   BOT-10):
   - an option is unknown or lacks its value: "wall-e: unknown option <option>" or "wall-e: option <option> needs a
-    value", then the usage; `--max-writes` that is not a whole number of 0 or more: "wall-e: --max-writes must be a
-    whole number of 0 or more";
+    value", then the usage; `--max-writes` or `--max-reminders` that is not a whole number of 0 or more: "wall-e:
+    <option> must be a whole number of 0 or more";
   - the profile or the token is missing: "wall-e: missing --profile, GITLAB_TRIAGE_TOKEN", naming only what is
     missing;
   - the profile cannot be read, "wall-e: profile <path>: cannot be read", is not valid, one line per problem,
@@ -80,6 +88,103 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   `https_proxy` or `HTTPS_PROXY` (and `http_proxy` for an `http` address), except for the hosts of `no_proxy` or
   `NO_PROXY`. `wall-e --help` prints the usage and exits 0; `wall-e --version` is in `build.md` R5.
 
+#### The author reminders
+
+- **R8.** When the profile has a `categorisation.reminders` object, WALL-E reminds the people who can complete an
+  open work item that misses categorisation criteria (BOT-04): once the writes of the dependency run are sent (R5),
+  it plans the reminders from the work items as that run plans to leave them (`dependencies.md` R23), reads the
+  comments and the links it needs, prints and sends its own writes (R16) and prints the coverage (R17). The object
+  holds `marker`, the label a reminded item carries, and `startDate`, `YYYY-MM-DD`, the day from which the author
+  is the one reminded (R11), both required; and, optional, `delayDays` (2), `followUpDays` (7) and `maxFollowUps`
+  (3), whole numbers of 0 or more, `noAnswerLabel` (the marker followed by "-no-answer") and `commentMarker`
+  (`<!-- categorisation-reminder -->`), a hidden comment `<!--…-->`. It is validated with the rest of the profile
+  (`skeleton.md` R6), a value that is not a whole number of 0 or more being refused as "<key>: expected a whole
+  number of 0 or more". Without the object WALL-E does nothing of R9 to R17: it reads no comment, sends no reminder
+  and prints nothing more; and when the connector does not declare "labels" and "comments" (`providers.md` R9), it
+  only prints "Reminders: none, the tracker does not support labels and comments."
+- **R9.** When WALL-E lists what a work item misses, it takes, in the order of the profile, each criterion of
+  `categorisation.md` R1 that has no value on the item (R2 there), with its name, its prefix and its rule, "only
+  one" for an exclusive prefix and "at least one" otherwise; then, when the rule of the precise themes applies (R3
+  there), one entry for each theme to specify, named "Precise theme", with the rule "choose a sub-theme of" and,
+  as prefix, the theme followed by the separator. A theme to specify does not make the criterion of the themes
+  missing here, as it does in the categorisation view. The labels of the project are those of every work item
+  read, open or closed. A work item that misses nothing is *complete* (BOT-16).
+- **R10.** When WALL-E plans the reminders at an instant, it looks at the open work items only (BOT-16, BOT-21,
+  BOT-23). An item that carries the marker and is complete is a *lift*. An item that carries the marker and is not
+  complete is a *follow-up candidate* when `followUpDays` and `maxFollowUps` are both above 0, it does not carry
+  the "no answer" label, and its last update is on or before the day `followUpDays` days before the instant, both
+  days taken in UTC, so that the hour of the job never delays a follow-up by a day. An item without the marker
+  that is not complete and was created `delayDays` days before the instant or earlier, to the second, is a *first
+  reminder*. An item without a readable creation date gets no first reminder, and one without a readable update
+  date no follow-up. An item is *older* when the day of its creation date is before `startDate`, and *new*
+  otherwise. The first reminders go the new items first, from the oldest to the most recent, then the older ones,
+  from the most recent to the oldest; the follow-up candidates go from the longest without update.
+- **R11.** When WALL-E names the recipients of a reminder, they are the author of a new item; for an older item,
+  its assignees, as its author may have left, and its author when it has no assignee; nobody when the item has
+  none of them (BOT-17).
+- **R12.** When the profile names the theme labels (`dependencies.themes`), WALL-E suggests with a reminder the
+  themes of the related work items: those the blocked-by section of the item declares (`dependencies.md` R2) and
+  those its links name in the same project (`providers.md` R8), in the order of their numbers, the item itself and
+  the items WALL-E did not read left out. From each related item it takes each theme (a value of the themes'
+  prefix, `categorisation.md` R2) that is a leaf there, the related item carrying no label that starts with the
+  theme followed by the separator, and that the reminded item neither carries nor specifies with a sub-theme of
+  its own. The suggestions are sorted by label and cut to 8, each with the numbers of the items that carry it;
+  they never count in what the item misses, and an item whose links cannot be read keeps those of its section
+  (BOT-18).
+- **R13.** When WALL-E writes a reminder, the comment holds, in this order (BOT-19): one line with the recipients,
+  each as "@<username>", then "Please complete the categorisation of this work item. It misses:" for a first
+  reminder, "Reminder <n>/<maxFollowUps>: this work item is still incomplete. It misses:" for the follow-up `n`,
+  and "Last reminder: this work item is still incomplete. It misses:" when `n` reaches `maxFollowUps`; an empty
+  line; one line for each entry of R9, "- **<name>**: <rule> `<prefix>…`"; when there are suggestions, an empty
+  line, "Themes of the linked or blocking work items, to add if they also concern this one:", an empty line and
+  one line for each, `- ~"<label>" (#<n>, #<m>)`; an empty line, "Please also check that **every** theme concerned
+  is present, at the most precise level.", an empty line and `The label ~"<marker>" is removed automatically once
+  the work item is complete.`; on the last reminder, `No reminder follows: the work item stays flagged with the
+  label ~"<no answer label>".`; an empty line and the comment marker, which the reader does not see.
+- **R14.** When WALL-E prepares the follow-ups, it reads the comments of each candidate, in the order of R10, and
+  counts those that hold the comment marker and that the tracker did not write itself: that count is the number
+  `n` of the follow-up (BOT-21). It stops reading once as many follow-ups are ready as the cap of R15 allows, and
+  reads them all with `--force`. A count of 0 is a marker somebody set by hand: the item gets the text of the first
+  reminder. A candidate that counts more reminders than `maxFollowUps` is *exhausted*: nobody is notified again
+  (BOT-22). A candidate whose comments cannot be read is postponed, with "wall-e: #<n>: comments unreadable:
+  <error>; follow-up postponed" on the standard error, which does not change the exit code.
+- **R15.** When WALL-E shares a run, `--max-reminders N` (30 by default, 0 or more) caps the first reminders and
+  the follow-ups together (BOT-05, BOT-24). One place in three, rounded down and at least one, is reserved for the
+  older items, as far as there are some; the new items take the other places in their order, the follow-ups ready
+  take what the new items leave of those, and the older items take the rest, in their order. `--force` keeps
+  every first reminder and every follow-up. The exhausted items and the lifts are not capped. What is not kept
+  waits for the next run, which plans it again.
+- **R16.** When WALL-E sends the reminders, it prints each action before sending it, as R5 does, "#<n>: <text>" or
+  "dry run: #<n>: <text>" followed by the requests recorded: the first reminders kept, the follow-ups kept, the
+  exhausted items, then the lifts (BOT-26).
+  - A first reminder is "reminder to <recipients>: missing <names>", the recipients as "@<username>" joined by ", "
+    and the names those of R9; "reminder without recipient: missing <names>" when there is nobody; and "; suggested
+    themes: <labels>" at the end when there are suggestions. WALL-E adds the marker label, then posts the comment
+    (R13): the label first, so that a comment that fails is never posted twice (BOT-20).
+  - A follow-up is "follow-up <n>/<maxFollowUps> to <recipients>: missing <names>", written like a first reminder,
+    and "reminder …" when `n` is 0. WALL-E posts the comment; when `n` reaches `maxFollowUps`, it adds the "no
+    answer" label first, so that no follow-up comes after the last one (BOT-22).
+  - An exhausted item is "<maxFollowUps> follow-up(s) without answer: label "<no answer label>" set, nobody
+    notified": WALL-E adds that label and posts nothing (BOT-22).
+  - A lift is "marker lifted: the work item is complete": WALL-E removes the marker and the "no answer" label in
+    one change (BOT-23).
+
+  A label that cannot be written leaves its comment unsent. An action that fails prints "wall-e: #<n>: <error>" on
+  the standard error, the others go on, and it counts in the failed writes of R5 (exit 1). In a dry run the
+  comments and the links are read, and nothing is sent (`providers.md` R15).
+- **R17.** When WALL-E has planned the reminders, it prints, before its actions, "Reminders: <r> work item(s) to
+  remind, <f> possible follow-up(s), <l> marker(s) to lift (criteria: <names>; reminder after <delayDays> day(s),
+  to the author since <startDate>, to the assignees before)."; and, when a first reminder or a follow-up waits for
+  the next run, "Slice of this run: <k> reminder(s), <p> postponed to the next run; <g> follow-up(s), <q>
+  postponed.", the follow-ups postponed being the candidates neither kept nor exhausted (BOT-26). After its
+  actions it prints the coverage (BOT-25): "Coverage: <m> incomplete work item(s) left to remind (<a> created
+  since <startDate>, <b> earlier), <q> follow-up(s) postponed, <e> write(s) of the dependency run postponed.", the
+  items left being the first reminders not kept; then "At <N> reminder(s) per run: about <runs> more run(s) to
+  cover them all.", the runs being the items left divided by the cap, rounded up, when some are left and the cap
+  is above 0; or "Every open work item was reviewed." when none is left and no write of the dependency run was
+  postponed; and "Warning: new work items arrive faster than they are reminded: raise --max-reminders." when a new
+  item is left.
+
 ### Business rules and data
 
 - **Variables** keep the reference's names, so the pipeline and its schedules need no change at cutover:
@@ -88,9 +193,18 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 - **The profile** is a file of the project's repository, or of the job's image, holding the keys of `skeleton.md` R6
   and the `dependencies` object of `dependencies.md` § Interfaces; it never holds the token.
 - **Defaults and bounds**: 50 writes per run (`--max-writes`, from 0, 0 sending none); an alert above 500 planned
-  writes; a read gives up after 20 s and is tried 4 times in all when it cannot connect (`providers.md` R7).
+  writes; 30 reminders per run (`--max-reminders`, from 0), a reminder after 2 days, a follow-up after 7 days
+  without update, 3 follow-ups, 8 suggested themes; a read gives up after 20 s and is tried 4 times in all when it
+  cannot connect (`providers.md` R7).
 - **Exit codes** (BOT-10): 0 done; 1 some writes failed, tried again at the next run; 2 bad input or tracker
-  unreadable, nothing written; 3 alert threshold passed, nothing written.
+  unreadable, nothing written; 3 alert threshold passed, nothing written, no reminder either.
+- **The marker label** says that an item was reminded: WALL-E never reminds it a second time, only follows it up,
+  and lifts the label once the item is complete. The **"no answer" label** says that the follow-ups are over.
+  GitLab creates a label that does not exist yet when it is first set.
+- **The comment marker** is how WALL-E counts its reminders on an item: it keeps no store. A profile that takes
+  over a project the reference reminded gives the reference's marker and "no answer" label, so that nobody is
+  reminded from the start again.
+- **The reminder texts** use the references GitLab renders, `@user`, `~"label"` and `#n`.
 - **No backup**: WALL-E has no local store, so it gives the connector a backup that keeps nothing, as the reference's
   script took none; the guard still refuses any loss (`providers.md` R12).
 
@@ -104,6 +218,14 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   run (`dependencies.md` R22).
 - Two pipelines at once: each reads and guards on its own; the last write wins, as in the reference.
 - `--max-writes 0`: nothing is sent; every write is postponed and listed in the slice line.
+- `--max-reminders 0`: no reminder and no follow-up is sent, and no comment is read; the exhausted items and the
+  lifts are still written.
+- An item completed between two runs: its marker is lifted at the next run, whoever completed it.
+- An item updated by anybody, a comment or a label: its next follow-up waits `followUpDays` days again; the
+  reminder itself updates the item.
+- A marker removed by hand from an incomplete item: the item gets a first reminder again, after `delayDays`.
+- A closed work item: never reminded, and its marker stays.
+- A criterion list that is empty: every item is complete, so WALL-E only lifts markers.
 - A title or a note with control characters: printed as it is; WALL-E prints no title.
 
 ### Non-functional requirements
@@ -129,6 +251,28 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 - R7: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`,
   `WallETest.kt::helpPrintsUsage` (the Curl engine's CA bundle is the file of `SSL_CERT_FILE` when it names one, the
   default path otherwise; a real handshake is `skeleton.md` A1's).
+- R8: the keys, their defaults and their refusals (`ProfileTest.kt::validatesTheReminderSettings`,
+  `ProfileFilesTest.kt::schemaMatchesValidation`, `ProfileFilesTest.kt::exampleProfileIsValid`); WALL-E reminds
+  after the dependency run, in a dry run and for real, and prints nothing more without the object
+  (`WallETest.kt::remindsAfterTheDependencyRun`, `WallETest.kt::runsTheDependencyRunForReal`); a connector without
+  comments (`ReminderRunTest.kt::needsLabelsAndComments`).
+- R9: `RemindersTest.kt::listsWhatAnItemMisses`; the fixture `ci-robot/missingCriteria.json` replays.
+- R10: `RemindersTest.kt::plansRemindersFollowUpsAndLifts`; the fixture `ci-robot/reminderPlan.json` replays.
+- R11: `RemindersTest.kt::namesTheRecipients`; the fixture `ci-robot/reminderRecipients.json` replays.
+- R12: `RemindersTest.kt::suggestsTheThemesOfRelatedItems`; the fixture `ci-robot/suggestedThemes.json` replays;
+  the links read from the tracker, and those that cannot be read (`ReminderRunTest.kt::remindsFollowsUpAndLifts`).
+- R13: `RemindersTest.kt::writesTheReminderText`.
+- R14: the number read from the comments, the marker set by hand, the exhausted item, the comments that cannot be
+  read (`ReminderRunTest.kt::numbersFollowUpsFromTheComments`).
+- R15: `RemindersTest.kt::sharesTheRun`; the fixture `ci-robot/reminderShare.json` replays; the cap, `--force`
+  and what is read (`ReminderRunTest.kt::capsTheRemindersOfARun`); the option
+  (`WallETest.kt::remindsAfterTheDependencyRun`, `WallETest.kt::namesMissingConfiguration`).
+- R16: the actions, their order and their requests (`ReminderRunTest.kt::remindsFollowsUpAndLifts`); with a plan
+  nothing is sent (`ReminderRunTest.kt::plansTheWritesWithoutSendingThem`); a label that fails
+  (`ReminderRunTest.kt::aFailedLabelSendsNoComment`); the failure in the exit code
+  (`WallETest.kt::remindsAfterTheDependencyRun`).
+- R17: `RemindersTest.kt::summarisesTheCoverage`; the fixture `ci-robot/reminderCoverage.json` replays; the lines
+  of a run (`ReminderRunTest.kt::remindsFollowsUpAndLifts`, `ReminderRunTest.kt::capsTheRemindersOfARun`).
 
 #### Acceptance step (the owner's)
 
@@ -157,10 +301,12 @@ Phase 5, named here, or leaves parity.
   profile at run time instead, validated when it starts (R6).
 - **The job definition**, BOT-08: no longer generated; § Interfaces gives the job to copy, with the same shape as the
   reference's (a schedule carrying a variable of its own, the first stage, no cache).
-- **The author reminders**: their part of the caps and the log, BOT-05 and BOT-26 (the reminder cap of 30, the
-  reminder order, the coverage summary), and BOT-04, BOT-16, BOT-17, BOT-18, BOT-19, BOT-20, BOT-21, BOT-22, BOT-23,
-  BOT-24, BOT-25: the slice "Categorisation and author
-  reminders", which adds them to WALL-E's run after the dependency run, as the reference does.
+- **Leaves parity with the reminders** (#120, § Decisions): the sentence of the reference's first reminders,
+  which it still counted beside its marker (BOT-21); the workflow state its text named (BOT-19); a start date left
+  empty, which meant the day of the run (BOT-04).
+- **A shadow run of the reminders**: A1 compares the dependency run only. The reminders' requests carry texts in
+  another language than the reference's, so they have no zero-difference comparison; a dry run prints each
+  request they would send (R16).
 - **How the binary reaches the pipeline** (the inventory's genericity note): a release file of `build.md` R10, copied
   or downloaded by the job; the choice belongs to the owner's environment (`skeleton.md` A1).
 
@@ -173,7 +319,16 @@ Phase 5, named here, or leaves parity.
   `dryRunMode` (R2), loads the profile with `parseProfile` (a POSIX read of the file), builds `GitLabTracker` with the
   Curl client, the profile's `DescriptionWrites` (a backup that keeps nothing) and, in a dry run, a plan list; then
   `DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK).plan()`, the summary (R3), the alert and the slice
-  (R4), and `apply` write by write, printing the requests the plan list gained (R5).
+  (R4), and `apply` write by write, printing the requests the plan list gained (R5). With reminders in the
+  profile, it then gives the work items the run planned, the instant, the cap and the number of writes postponed
+  to `ReminderRun.plan`, prints the journal's lines, applies its actions through the same loop, and prints the
+  coverage (R8, R16, R17). `run` takes the instant as a parameter, the system clock by default, so the tests fix it.
+- `core`, `robot/Reminders.kt`, pure but for `ReminderRun`: `missingCriteria` (R9), `reminderPlan` (R10),
+  `reminderRecipients` (R11), `suggestedThemes` (R12), `reminderText` (R13), `reminderShare` (R15),
+  `reminderCoverage` and `coverageLines` (R17). `ReminderRun(tracker, categorisation, dependencies, workItemLink)`
+  is the part that reads and writes: `plan` reads the comments (R14) and the links (R12) and answers a
+  `ReminderJournal`, its lines, its problems, its actions and its coverage; `apply` sends one action, the label
+  before the comment (R16). It is in `core` with the engine, so that the JVM tests run it against the connector.
 - `core`, `robot/DryRunMode.kt`: `dryRunMode(flag, variable)` (R2), pure, in `core` so that the conformance replay,
   which cannot depend on `wall-e`, reaches it.
 
@@ -185,7 +340,7 @@ None: WALL-E stores nothing.
 
 | Command | Effect |
 |---|---|
-| `wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--api-url URL] [--project ID_OR_PATH]` | The dependency run (R1 to R6). |
+| `wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--max-reminders N] [--api-url URL] [--project ID_OR_PATH]` | The dependency run (R1 to R6), then the reminders (R8 to R17). |
 | `wall-e --help`, `wall-e --version` | Usage (R7), version (`build.md` R5). |
 
 | Variable | Use |
@@ -195,9 +350,32 @@ None: WALL-E stores nothing.
 | `TRIAGE_DRY_RUN` | The mode (R2). |
 | `SSL_CERT_FILE`, `https_proxy`, `HTTPS_PROXY`, `http_proxy`, `no_proxy`, `NO_PROXY` | Certificates and proxy (R7). |
 
-The usage: "usage: wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--api-url URL] [--project
-ID_OR_PATH]", "wall-e --help | --version", and a sentence saying where the token, the mode, the address and the
-project come from.
+The usage: "usage: wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--max-reminders N] [--api-url URL]
+[--project ID_OR_PATH]", "wall-e --help | --version", and a sentence saying where the token, the mode, the address
+and the project come from.
+
+**Profile keys** (R8), in the optional `categorisation` object of a profile (`categorisation.md` § Data model):
+
+| Key | Type | Required | Rule |
+|---|---|---|---|
+| `categorisation.reminders` | object | no | the author reminders; none without it |
+| `categorisation.reminders.marker` | string | yes | the label of a reminded item, such as `needs-categorisation` |
+| `categorisation.reminders.startDate` | string `YYYY-MM-DD` | yes | items created from that day go to their author, the earlier ones to their assignees (R11) |
+| `categorisation.reminders.delayDays` | whole number, 0 or more | no | days left to the author before the first reminder; 2 by default |
+| `categorisation.reminders.followUpDays` | whole number, 0 or more | no | days without update before a follow-up, 0 for none; 7 by default |
+| `categorisation.reminders.maxFollowUps` | whole number, 0 or more | no | follow-ups after the first reminder, 0 for none; 3 by default |
+| `categorisation.reminders.noAnswerLabel` | string | no | the label left when the follow-ups are over; the marker followed by `-no-answer` by default |
+| `categorisation.reminders.commentMarker` | string `<!--…-->` | no | the hidden comment that ends each reminder and counts them; `<!-- categorisation-reminder -->` by default |
+
+`missingCriteria(labels, known, criteria, themes)` answers `Missing(name, prefix, rule)`, the rule `ONE`, `SEVERAL`
+or `SUB_THEME`; `reminderPlan(items, criteria, themes, settings, now)` a `ReminderPlan(reminders, followUps, lifts)`
+of `Reminder(item, missing, followUp)`, `followUp` being `null` for a first reminder and the number read from the
+comments otherwise; `reminderRecipients(item, startDate)` usernames; `suggestedThemes(item, byNumber, linked,
+themes, section)` a list of `Suggestion(theme, items)`; `reminderText(reminder, recipients, suggestions,
+settings)` the comment; `reminderShare(reminders, followUps, cap, startDate)` the pair kept;
+`reminderCoverage(reminders, kept, followUpsPostponed, engineWritesPostponed, cap, startDate)` a `Coverage`,
+which `coverageLines` words. `themes` is `null` when the rule of the precise themes is off.
+`ReminderAction(item, text, addLabels, removeLabels, comment)` is what `ReminderRun.apply` sends.
 
 `dryRunMode(flag: Boolean, variable: String?)` answers `DryRunMode(simulate, origin)`, the origin `FLAG`, `VARIABLE` or
 `VARIABLE_ABSENT`, or `null` for a value it does not recognise; the fixture's `dryRunFlag` and `variable` are its
@@ -222,6 +400,10 @@ wall-e:
 |------|------|-------|
 | R1, R3 to R7 | `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `WallETest.kt` |
 | R2 | `DryRunMode.kt`, `Main.kt` | `WallETest.kt`, `ConformanceReplayTest.kt` |
+| R8 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json`, `Main.kt`, `Reminders.kt::ReminderRun` | `ProfileTest.kt`, `ProfileFilesTest.kt`, `WallETest.kt`, `ReminderRunTest.kt` |
+| R9 to R13 | `Reminders.kt` | `RemindersTest.kt`, `ConformanceReplayTest.kt`, `ReminderRunTest.kt` |
+| R14, R16 | `Reminders.kt::ReminderRun`, `Main.kt` | `ReminderRunTest.kt`, `WallETest.kt` |
+| R15, R17 | `Reminders.kt`, `Main.kt` | `RemindersTest.kt`, `ConformanceReplayTest.kt`, `ReminderRunTest.kt`, `WallETest.kt` |
 
 ### Decisions and pitfalls
 
@@ -245,6 +427,34 @@ wall-e:
 - **`dryRunMode` is in `core`** (2026-12-18, #73): the replay of `conformance` cannot reach `wall-e` (`build.md`
   § Business rules); the function is a pure rule of a few lines. The reference's words in its own language are left
   out, as the fixture excludes them.
+
+- **The reminders are a step of their own, after the engine's writes** (2026-12-19, #120): the reference printed
+  one count line and one slice line for the engine and the reminders together, before any write. WALL-E keeps the
+  lines of R3 and R4 as they are and prints the reminders' own count, slice and coverage around their actions
+  (R17): a profile without reminders keeps its log unchanged, and the step is one call. What is planned does not
+  move: the reminders read the items as the run plans to leave them, postponed writes included, as the reference
+  did, so a priority the propagation is about to set is not asked from the author.
+- **The marker, the "no answer" label and the comment marker are keys of the profile** (2026-12-19, #120): the
+  reference had the marker in its settings, and built the other two from words of its own language. A team that
+  takes over a project it reminded gives them in `noAnswerLabel` and `commentMarker`: without them WALL-E would
+  count no earlier reminder and start the follow-ups again. The defaults are English.
+- **The start date is required** (2026-12-19, #120): empty, the reference took the day of the run, which silently
+  sent every reminder to the assignees. A profile that asks for reminders says from when the author answers.
+- **Leaves parity** (2026-12-19, #120): the sentence of the reference's first reminders, counted beside the marker
+  (an item reminded only then counts fewer follow-ups, so it may get up to `maxFollowUps` more); and the workflow
+  state the text named, "it cannot move to" a fixed state: the text says what is missing and nothing about the
+  workflow, which belongs to each team's profile.
+- **The texts are English constants of `core`** (2026-12-19, #120): the job's log and the comments are in one
+  language, as the reference's were. A second language is a message catalogue for WALL-E, asked by no one yet.
+- **Days in UTC** (2026-12-19, #120): the follow-up delay compares days, not seconds, as the reference does, so a
+  job that starts a few seconds earlier than the day before still follows up. Both days are UTC days; the older
+  items are told by the first ten characters of the creation date, as the tracker writes it.
+- **`ReminderRun` is in `core`** (2026-12-19, #120): the native tests of WALL-E run on linuxX64 only; the step is
+  proved on the JVM against the GitLab connector and its stub, and WALL-E keeps the options, the clock and the
+  printing.
+- **A second read of the project is not made**: `RunPlan` gives the items it planned (`dependencies.md` R23).
+- **The reminder for a marker set by hand** posts the first text without the marker write, as the label is there;
+  it is printed "reminder", and shares the places of the follow-ups (R15), as in the reference.
 
 ### Open questions
 

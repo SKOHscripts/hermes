@@ -20,7 +20,7 @@ covered:
 `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and on 2026-12-19 for the reads of the
-request-tracker connector (#91); the rest of the domain comes with its slices (§ Out of scope), and acceptance step A1
+request-tracker connector (#91) and the comments of a work item (#120); the rest of the domain comes with its slices (§ Out of scope), and acceptance step A1
 is the owner's. Ticket: #66.
 
 ## 1. Business need
@@ -68,14 +68,15 @@ configured address.
 - **R2.** When a read is paginated, it asks for 100 entries per page and follows only the tracker's next-page header;
   it stops with an error, rather than return a truncated list or loop, when the tracker still names a next page at the
   bound, or names a next page that is not greater than the current one. The bounds are 100 pages of work items
-  (10,000), 10 pages of labels (1,000) and 20 pages of each history of a work item (2,000 events); milestones and
-  members are read in one page of 100 (PRV-15).
+  (10,000), 10 pages of labels (1,000) and 20 pages of each history of a work item (2,000 events) and of its comments
+  (2,000); milestones and members are read in one page of 100 (PRV-15).
 - **R3.** Every request carries the token in the `PRIVATE-TOKEN` header and goes only to the configured API address.
   When the tracker answers with a redirection (3xx), the request fails with an error naming the target address, and
   the token is not sent to it.
-- **R4.** When a later slice needs to change a tracker, the connector offers only the writes of R10, R11 and R25: no
-  operation deletes a work item, writes a comment, or writes the weight, and removing a link leaves both work items
-  as they are (GRD-01, GRD-08, GRD-12).
+- **R4.** When a later slice needs to change a tracker, the connector offers only the writes of R10, R11, R25 and
+  R26: no operation deletes a work item, changes or deletes a comment, or writes the weight, and removing a link
+  leaves both work items as they are; the one comment it can add is the reminder of WALL-E (R26), which the
+  application never sends (GRD-01, GRD-08, GRD-12).
 - **R5.** When a request fails, the error is one of these, and its message never contains the token:
 
   | Case | Message |
@@ -88,7 +89,7 @@ configured address.
   | HTTP 3xx | "unexpected redirection to <location>" |
   | Any other HTTP status outside 200 to 299 | "the tracker answered HTTP <status>" |
   | A body that does not decode: not the expected JSON, a required field missing, a work item state other than "opened" or "closed" | "unexpected answer from the tracker: <detail>" |
-  | R2 | "more than <bound>: not supported by this version", the bound being "10,000 work items", "1,000 labels", "100 milestones", "100 members", "2,000 label events of work item #<n>" or "2,000 milestone events of work item #<n>"; or "unexpected answer from the tracker: page <n> follows page <m>" |
+  | R2 | "more than <bound>: not supported by this version", the bound being "10,000 work items", "1,000 labels", "100 milestones", "100 members", "2,000 label events of work item #<n>", "2,000 milestone events of work item #<n>" or "2,000 comments of work item #<n>"; or "unexpected answer from the tracker: page <n> follows page <m>" |
 
 - **R6.** When a request fails with an HTTP status or before any answer, the error also carries its description, which
   the history and the per-request badge of later slices show: for an HTTP status, the status, the URL, and the body
@@ -116,13 +117,14 @@ configured address.
 #### Capabilities
 
 - **R9.** When a caller asks a connector what it supports, it gets its capabilities, among "description writes",
-  "labels", "milestones", "assignees", "links" and "history"; reading work items, one by one or all of them, needs
-  none. The GitLab connector declares all six. When a caller asks for an operation whose capability the connector
+  "labels", "milestones", "assignees", "links", "history" and "comments"; reading work items, one by one or all of
+  them, needs none. The GitLab connector declares all seven. When a caller asks for an operation whose capability the connector
   does not declare, the connector fails with "the tracker does not support <capability>" before it reads or writes
   anything: reading labels or a label history, or a change that adds or removes labels, needs "labels"; reading
   milestones or a milestone history, or a change of milestone, needs "milestones" (a history needs "history" too);
-  reading members or a change of assignees needs "assignees"; reading, adding or removing links needs "links"; a
-  change of description needs "description writes" ([decision 0005](../decisions/0005-provider-capabilities.md)).
+  reading members or a change of assignees needs "assignees"; reading, adding or removing links needs "links";
+  reading or adding comments needs "comments"; a change of description needs "description writes"
+  ([decision 0005](../decisions/0005-provider-capabilities.md)).
 
 #### Writing
 
@@ -167,11 +169,19 @@ configured address.
   work items that carry a changed milestone follow its title and its due date. With a plan (R15), both writes are
   recorded instead of sent: a creation answers the milestone it would send, with the ID 0, and a change the
   milestone as read (BKL-06, BKL-31, BKL-32).
+- **R26.** When WALL-E's reminders read the comments of a work item (`ci-robot.md` R14), the connector answers each
+  comment with its text, empty when the tracker gives none, and whether the tracker wrote it itself, as it does to
+  record a change of label or of state; it reads every page (R2), in the order the tracker gives. When they add a
+  comment (`ci-robot.md` R16), the connector sends its text in one request, locked as any write (R14), and answers
+  nothing; with a plan (R15) the comment is recorded instead of sent. A work item the tracker does not have fails
+  with "work item #<n> was not found (HTTP 404)" (R5). Nothing else writes a comment: the application never calls
+  it (GRD-12).
 
 #### The in-memory connector
 
 - **R16.** HERMES has an in-memory delivery-tracker connector, seeded with work items, milestones and members, whose
-  capabilities differ from GitLab's: description writes, milestones and assignees, without labels, links or history.
+  capabilities differ from GitLab's: description writes, milestones and assignees, without labels, links, history
+  or comments.
   It follows R1 (order and duplicates), R8 (one work item, milestones, members), R9, R10 for what it supports, and R12
   to R14, and the same abstraction tests run on it and on the GitLab connector (plan, Phase 5; PRV-13: the in-memory
   connector of its genericity note).
@@ -313,8 +323,11 @@ configured address.
   and members (`GitLabTrackerTest.kt::stopsAfterOneHundredPages`, `GitLabTrackerTest.kt::stopsWhenNextPageGoesBack`,
   `GitLabTrackerTest.kt::boundsEveryPaginatedRead`).
 - R3: `GitLabTrackerTest.kt::sendsTheTokenHeader`, `GitLabTrackerTest.kt::refusesRedirection`.
-- R4: every write the connector can send is one of R10 and R11, none holds a weight, none deletes a work item or
-  writes a comment (`GitLabTrackerTest.kt::sendsOnlyTheWritesOfThisSpec`).
+- R4: a change and the links send only the writes of R10 and R11, none holds a weight, none deletes a work item or
+  touches a comment (`GitLabTrackerTest.kt::sendsOnlyTheWritesOfThisSpec`).
+- R26: the comments read over two pages, the system ones told apart, a comment added, planned and locked, the
+  missing work item (`GitLabTrackerTest.kt::readsAndAddsComments`); the in-memory connector refuses both
+  (`TrackerContractTest.kt::refusesWhatItsCapabilitiesLack`).
 - R5: `GitLabTrackerTest.kt::mapsEveryErrorCase`, `GitLabTrackerTest.kt::errorsNeverContainTheToken`.
 - R6: HTTP and network failures carry their description (`GitLabTrackerTest.kt::describesEveryFailure`); the fixture
   `providers/errorDescription.json` replays.
@@ -496,6 +509,7 @@ None: nothing is stored.
 | `links(number)`, `addLink(number, target, type)`, `removeLink(number, linkId)` | links; nothing (R11) | links |
 | `createMilestone(change)`, `updateMilestone(id, change)`, with `MilestoneChange(title, startDate, dueDate, description, open)`, `null` leaving a part out | the milestone (R25) | milestones |
 | `update(number, change)` | the work item after the change (R10) | per part of the change (R9) |
+| `comments(number)`, `addComment(number, body)`, with `Comment(body, system)` | the comments; nothing (R26) | comments |
 
 `WorkItemChange(description: String? = null, addLabels: List<String> = [], removeLabels: List<String> = [],
 milestoneId: Long? = null, assigneeIds: List<Long>? = null)`: `null` and an empty list leave that part out.
@@ -540,6 +554,7 @@ GitLab requests, under the API address, `<project>` URL-encoded:
 | `links`, `addLink`, `removeLink` | `GET` and `POST /projects/<project>/issues/<number>/links`, `DELETE …/links/<link ID>` |
 | `createMilestone`, `updateMilestone` | `POST /projects/<project>/milestones`, `PUT …/milestones/<ID>` with `state_event`, "close" or "activate" |
 | `labelEvents`, `milestoneEvents` | `GET /projects/<project>/issues/<number>/resource_label_events` and `…/resource_milestone_events`, `?per_page=100&page=<n>` |
+| `comments`, `addComment` | `GET /projects/<project>/issues/<number>/notes?per_page=100&page=<n>` and `POST …/notes` with `{"body": "<text>"}` |
 
 The body of `update` holds `description`, `add_labels` and `remove_labels` (names joined by ","), `milestone_id` and
 `assignee_ids`, each only when the change gives it; the body of `addLink` is `{"target_project_id": "<project>",
@@ -555,6 +570,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 | R17 to R21 | `RequestTracker.kt`, `RedmineTracker.kt`, `Http.kt` | `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt` |
 | R22 | `InMemoryRequestTracker.kt` | `RequestTrackerContractTest.kt` |
 | R25 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
+| R26 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 
