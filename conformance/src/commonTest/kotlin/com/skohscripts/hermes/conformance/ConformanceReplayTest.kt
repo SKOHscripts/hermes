@@ -12,6 +12,12 @@ import com.skohscripts.hermes.core.backlog.backlogHygiene
 import com.skohscripts.hermes.core.backlog.completeness
 import com.skohscripts.hermes.core.backlog.themeChanges
 import com.skohscripts.hermes.core.dependencies.DeclaredBlockers
+import com.skohscripts.hermes.core.categorisation.Criterion
+import com.skohscripts.hermes.core.categorisation.TriageQuery
+import com.skohscripts.hermes.core.categorisation.labelScope
+import com.skohscripts.hermes.core.categorisation.scopedLabelChange
+import com.skohscripts.hermes.core.categorisation.triageView
+import com.skohscripts.hermes.core.categorisation.unknownStateLabels
 import com.skohscripts.hermes.core.links.LinkFilters
 import com.skohscripts.hermes.core.links.LinkRow
 import com.skohscripts.hermes.core.links.RequestLink
@@ -76,6 +82,7 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -270,6 +277,67 @@ class ConformanceReplayTest {
         },
         ("links" to "workItemIds") to cases { input -> JsonArray(workItemIds(input.text("text")!!).map(::JsonPrimitive)) },
         ("links" to "solvableStatus") to cases { input -> JsonPrimitive(statusIsSolvable(input.text("status")!!, input.strings("triggerStatuses")!!)) },
+        ("categorisation" to "labelScope") to cases { input -> JsonPrimitive(labelScope(input.text("label")!!, input.strings("prefixes")!!)) },
+        ("categorisation" to "scopedLabelChange") to cases { input ->
+            val changes = scopedLabelChange(input.strings("current")!!, input.strings("wanted")!!, input.strings("prefixes")!!)
+            buildJsonObject {
+                put("add", JsonArray(changes.add.map(::JsonPrimitive)))
+                put("remove", JsonArray(changes.remove.map(::JsonPrimitive)))
+            }
+        },
+        ("categorisation" to "unknownStateLabels") to cases { input ->
+            val unknown = unknownStateLabels(triageItems(input), input.text("statePrefix"), input.strings("workflowStates")!!, input.text("blockedLabel"))
+            JsonArray(
+                unknown.map { (label, count) ->
+                    buildJsonObject {
+                        put("count", count)
+                        put("label", label)
+                    }
+                },
+            )
+        },
+        // The view without its `since`: the page says the window as a number of days (categorisation.md).
+        ("categorisation" to "triageView") to { fixture ->
+            for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
+                val input = case["input"]!!.jsonObject
+                val today = case["today"]!!.jsonPrimitive.content
+                val criteria = input["criteria"]!!.jsonArray.map { Criterion(it.jsonObject.text("name")!!, it.jsonObject.text("prefix")!!) }
+                val query = TriageQuery(
+                    input["days"]!!.jsonPrimitive.int, (input["missing"] as? JsonPrimitive)?.intOrNull,
+                    input["showComplete"]!!.jsonPrimitive.boolean, input.text("sort") == "leastFilled",
+                )
+                val themes = ThemeSettings(input.text("themePrefix")!!, ":").takeIf { input["preciseTheme"]!!.jsonPrimitive.boolean }
+                val view = triageView(triageItems(input), criteria, themes, query, today)
+                val computed = buildJsonObject {
+                    put("counts", buildJsonObject {
+                        put("complete", view.counts.complete)
+                        put("incomplete", view.counts.incomplete)
+                        put("missingByCriterion", JsonArray(view.counts.missingByCriterion.map(::JsonPrimitive)))
+                        put("percentComplete", view.counts.percentComplete)
+                        put("total", view.counts.total)
+                    })
+                    put("criteria", JsonArray(criteria.mapIndexed { index, criterion ->
+                        buildJsonObject {
+                            put("choices", JsonArray(view.choices[index].map(::JsonPrimitive)))
+                            put("index", index)
+                            put("multiple", !criterion.exclusive)
+                            put("name", criterion.name)
+                            put("prefix", criterion.prefix)
+                        }
+                    }))
+                    put("rows", JsonArray(view.rows.map { row ->
+                        buildJsonObject {
+                            put("imprecise", JsonArray(row.imprecise.map(::JsonPrimitive)))
+                            put("item", row.item.number)
+                            put("missing", JsonArray(row.missing.map(::JsonPrimitive)))
+                            put("score", row.score)
+                            put("values", JsonArray(row.values.map { JsonArray(it.map(::JsonPrimitive)) }))
+                        }
+                    }))
+                }
+                assertEquals(JsonObject(case["expected"]!!.jsonObject - "since"), computed, "triageView/${case["id"]!!.jsonPrimitive.content}")
+            }
+        },
         ("links" to "linkDrift") to cases { input ->
             val row = linkRow(input["link"]!!.jsonObject)
             buildJsonObject {
@@ -528,6 +596,13 @@ class ConformanceReplayTest {
             updatedAt = text("updatedAt") ?: "2026-03-10T09:00:00Z",
             closedAt = text("closedAt"),
             weight = (item["weight"] as? JsonPrimitive)?.contentOrNull?.toInt(),
+        )
+    }
+
+    private fun triageItems(input: JsonObject) = input["workItems"]!!.jsonArray.map { it.jsonObject }.map { item ->
+        WorkItem(
+            item["id"]!!.jsonPrimitive.long, "", if (item["open"]!!.jsonPrimitive.boolean) WorkItemState.OPEN else WorkItemState.CLOSED, "",
+            labels = item.strings("labels")!!, createdAt = item.text("createdAt"),
         )
     }
 

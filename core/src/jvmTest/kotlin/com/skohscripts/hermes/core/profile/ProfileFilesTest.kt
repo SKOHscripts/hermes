@@ -45,15 +45,15 @@ class ProfileFilesTest {
                 "maxItems", "format",
             )
             assertEquals(emptySet(), property.keys - known, "keywords of '$key' that the validation does not apply")
-            // A list holds strings, whose bounds are its items'.
+            // A list holds strings, whose bounds and pattern are its items'.
             val items = property["items"]?.jsonObject
-            if (type == ValueType.STRINGS) assertEquals(setOf("type", "minLength"), items!!.keys, "items of '$key'")
+            if (type == ValueType.STRINGS) assertEquals(setOf("type", "minLength"), items!!.keys - "pattern", "items of '$key'")
             val strings = items ?: property
             val rule = ProfileRule(
                 key = key,
                 type = type,
                 required = name in required,
-                pattern = property["pattern"]?.jsonPrimitive?.content,
+                pattern = strings["pattern"]?.jsonPrimitive?.content,
                 minLength = strings["minLength"]?.jsonPrimitive?.int,
                 maxLength = strings["maxLength"]?.jsonPrimitive?.int,
                 allowed = property["enum"]?.jsonArray?.map { it.jsonPrimitive.content },

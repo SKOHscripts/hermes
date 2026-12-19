@@ -25,7 +25,7 @@ data class ItemEdit(
     val newThemes: String = "",
 )
 
-/** Labels to add and to remove, each sorted. */
+/** Labels to add and to remove. */
 data class LabelChanges(val add: List<String>, val remove: List<String>)
 
 private fun ThemeSettings.isTheme(label: String) = label.startsWith(prefix) && !label.substring(prefix.length).startsWith(separator)

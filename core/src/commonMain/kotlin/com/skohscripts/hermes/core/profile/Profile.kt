@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.profile
 
+import com.skohscripts.hermes.core.categorisation.criteria
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -21,7 +22,12 @@ data class Profile(
     val dependencies: DependencySettings? = null,
     val workQueues: WorkQueueSettings? = null,
     val requestTracker: RequestTrackerSettings? = null,
+    val categorisation: CategorisationSettings? = null,
 )
+
+/** The criteria asked of each open work item, each "<name>=<prefix>", and the rule of the precise themes (categorisation R1, R3). */
+@Serializable
+data class CategorisationSettings(val criteria: List<String>, val preciseThemes: Boolean = true)
 
 @Serializable
 data class DeliveryTrackerSettings(val provider: String, val apiUrl: String, val project: String)
@@ -120,8 +126,8 @@ data class ImportanceSettings(val mustHave: String? = null, val optional: String
 enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STRINGS("array"), BOOLEAN("boolean") }
 
 /**
- * One key of the profile table of skeleton.md, dependencies.md, work-queues.md and providers.md; [key] is a dotted path. For a list of strings,
- * [minLength] and [maxLength] bound each item and [minItems] and [maxItems] the list; [format] "regex" asks for a
+ * One key of the profile table of skeleton.md, dependencies.md, work-queues.md, providers.md and categorisation.md; [key] is a dotted path.
+ * For a list of strings, [minLength], [maxLength] and [pattern] bound each item and [minItems] and [maxItems] the list; [format] "regex" asks for a
  * regular expression with at least one group.
  */
 data class ProfileRule(
@@ -218,6 +224,10 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     texts("requestTracker.solvableStatuses", minItems = 1, required = false),
     text("requestTracker.versionLabelPrefix", required = false),
     ProfileRule("requestTracker.relatedLinks", ValueType.BOOLEAN, required = false),
+    ProfileRule("categorisation", ValueType.OBJECT, required = false),
+    // "<name>=<prefix>": a name without "=", then a prefix without blank that ends with a colon.
+    ProfileRule("categorisation.criteria", ValueType.STRINGS, required = true, pattern = "^[^=]*\\S[^=]*=\\s*\\S+:\\s*$", minLength = 1, minItems = 0),
+    ProfileRule("categorisation.preciseThemes", ValueType.BOOLEAN, required = false),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */
@@ -236,6 +246,8 @@ fun parseProfile(text: String): Profile {
     checkObject(root, "", problems)
     if (problems.isNotEmpty()) throw ProfileException(problems)
     val profile = decoder.decodeFromJsonElement(Profile.serializer(), root)
+    val shared = profile.categorisation?.criteria().orEmpty().groupBy { it.prefix }.filterValues { it.size > 1 }.keys
+    if (shared.isNotEmpty()) throw ProfileException(shared.map { "categorisation.criteria: two criteria share the prefix $it" })
     val tracker = profile.deliveryTracker
     return profile.copy(
         deliveryTracker = tracker.copy(apiUrl = tracker.apiUrl.removeSuffix("/")),

@@ -45,6 +45,10 @@
       "fields": ["Subject", "Status", "Target version", "Batch"]
     }
   },
+  "categorisation": {
+    "criteria": ["Priority=priority::", "Theme=theme:", "State=state::"],
+    "preciseThemes": true
+  },
   "workQueues": {
     "stateQueues": {
       "controlAndMonitoring": ["state::review"],
