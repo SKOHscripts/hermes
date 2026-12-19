@@ -3,20 +3,24 @@
 _Role: the forecast: what "done" means for a projection, the team throughput, the weekly samples, the Monte Carlo
 forecast in weeks, the order of versions, the remaining effort of a work item, the working days, and the readiness
 of each release, with its projected end, its slip, its risk and its overlaps, shown on the page "Milestones", and
-the dashboard of one version, with its burn-up and its go/no-go, shown on the page of work items. The team flow
-and the roadmap are the next parts of the slice. Files covered:
+the dashboard of one version, with its burn-up and its go/no-go, and the team flow, with the delivery time, the
+bottlenecks and the stuck work items, both shown on the page of work items. The roadmap is the next part of the
+slice. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Forecast.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Readiness.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/VersionDashboard.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleasePages.kt`, and the readiness shown by
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/TeamFlow.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleasePages.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/TeamFlowPanel.kt`, and the readiness shown by
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/MilestonesPage.kt` and
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogPage.kt`. Tests: `ForecastTest.kt`,
-`ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ReadinessTest.kt`, `VersionDashboardTest.kt`,
+`ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ReadinessTest.kt`, `VersionDashboardTest.kt`, `TeamFlowTest.kt`,
 `MilestonesPageTest.kt`, `BacklogPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: the core of the forecast implemented on 2026-12-19 (#103), the working days taken from the shared module
 on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123), the dashboard of a version
-on 2026-12-19 (#126); the team flow and the roadmap are not specified yet. Tickets: #18, #38, #103, #123, #126.
+on 2026-12-19 (#126), the team flow on 2026-12-19 (#129); the roadmap is not specified yet. Tickets: #18, #38,
+#103, #123, #126, #129.
 
 ## 1. Business need
 
@@ -35,7 +39,7 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 - **The product owner**, who reads the readiness of the releases on the page "Milestones" (R16) and the
   dashboard of a version on the page of work items (R17), and will read the rest on the pages of the next parts.
-- **The later parts of the slice** (team flow, roadmap, weekly report), which call the same functions.
+- **The later parts of the slice** (roadmap, weekly report), which call the same functions.
 
 ### Requirements
 
@@ -193,6 +197,38 @@ random computation owes its reader: the number of trials, the seed, the history 
   six. A must-have item bears the label `workQueues.importance.mustHave` of the profile, without case; without
   that key no item is one.
 
+#### The team flow
+
+- **R21.** When HERMES measures the delivery time of a team, it takes the closed work items that have a creation
+  and a closing instant, the second not before the first, and counts for each the days between the two, hours
+  included. The delivery time is the value under which a target share of them falls, 85 % by default: the value
+  at the rank (n − 1) × share of the sorted days, between two of them in proportion. It comes to one decimal with
+  the median, the size of the sample, and, for a horizon in days, the whole percentage delivered within it.
+  Without such an item there is no time, no median and no percentage (FCS-25).
+- **R22.** When HERMES looks for the bottlenecks of a list of work items on a day, it gives, for each workflow
+  state of the profile, in their order, that holds open items with the day they entered it: their count, the
+  median and the largest of their ages in days, the number of the oldest, the first of them on a tie, and whether
+  the state is near-final. The states whose median is the highest, above 0, are tagged as the bottleneck. A
+  closed item, an item without state or without that day is in no row (FCS-26).
+- **R23.** When HERMES lists the stuck work items on a day, it takes the open items in a workflow state that is
+  not near-final, with their age in days since they entered it, or since their creation when that day is not
+  known; an item with neither is left out. An age above the 85th percentile of the delivery time (R21) is "beyond
+  the 85th percentile", else one above its median is "beyond the median", else the item is "within bounds";
+  without a delivery time every item is within bounds. It gives the count of each level over them all, their
+  total, and the oldest of them first, 20 by default. This is the correction of FCS-27: the reference compares
+  with statistics that carry no 85th percentile, so that level never shows there.
+- **R24.** When the page of work items is shown with a cache that is not empty, a closed panel "Team flow" stands
+  above the counts (FCS-08). It holds the sentence on the team throughput of R16; "Delivery time: 85 % of the
+  closed work items were delivered within <n> days (median <m> days, over <k> work items).", absent without a
+  sample; and, when the profile has its `dependencies`, the bottlenecks of the listed work items (R22) as a
+  table of state, a near-final one marked and the bottleneck tagged, count, median age, oldest age and oldest
+  work item, linked, or "Bottlenecks: no open work item listed below has the day it entered its state, tracking
+  has not started yet."; and the stuck work items of the whole cache (R23): their counts by level with the two
+  thresholds, "The <n> oldest of <total> are listed." when some are not, and a table of work item, linked,
+  state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". The cache
+  does not record the day an item entered its state yet (#127): until it does the bottlenecks have no row and
+  every age counts from the creation.
+
 ### Business rules and data
 
 - **Item of the flow.** What these functions read of a work item: its number, whether it is open, its closing
@@ -209,7 +245,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 - **Generator of a trial**: `kotlin.random.Random`, seeded with the SplitMix64 mix of the seed plus the trial
   number (from 1) times the 64-bit golden-ratio constant. The same algorithm on every Kotlin target.
 - **Parity.** The fixtures `weeklyThroughputSamples`, `teamThroughput`, `monteCarloForecast`, `versionOrder`,
-  `remainingEffort`, `releaseReadiness`, `versionOverlaps`, `burnReconstruction`, `burnupChart` and `goNoGo` of
+  `remainingEffort`, `releaseReadiness`, `versionOverlaps`, `burnReconstruction`, `burnupChart`, `goNoGo`,
+  `serviceLevelExpectation`, `stateBottlenecks` and `agingWork` of
   `conformance/fixtures/forecast/` are replayed
   (`ConformanceReplayTest.kt`), with the five calendar fixtures of R9: the drawn cases of the forecast within the
   week of tolerance each case gives, every other case exactly, numbers compared as numbers to 9 decimals
@@ -313,6 +350,17 @@ random computation owes its reader: the number of trials, the seed, the history 
   block nothing (`VersionDashboardTest.kt::checksTheGoNoGo`); a cached work item read with its state, its
   must-have label and every listed blocker (`VersionDashboardTest.kt::readsTheCacheForTheGoNoGo`).
 - R18 to R20: the fixtures `burnReconstruction`, `burnupChart` and `goNoGo`, replayed.
+- R21: the days with their hours, an instant with an offset, the items left out, the percentile between two
+  values, the horizon, another target, one item, the half to the even digit, no sample
+  (`TeamFlowTest.kt::measuresTheDeliveryTime`).
+- R22: the rows in the order of the workflow, a state named in another case, the items left out, the bottleneck,
+  two equal medians, ages of 0, no row (`TeamFlowTest.kt::findsTheBottlenecks`).
+- R23: the ages from the entry day and from the creation, the items left out, the three levels, an age equal to
+  a threshold, the number listed, one threshold, none (`TeamFlowTest.kt::ratesTheStuckItems`).
+- R24: the panel with its sentences and the table of stuck items, the same under a filter, no delivery time, no
+  upstream item (`BacklogPageTest.kt::showsTheTeamFlow`); a profile without `dependencies`
+  (`BacklogPageTest.kt::showsTheTeamFlowWithoutWorkflow`).
+- R21 to R23: the fixtures `serviceLevelExpectation`, `stateBottlenecks` and `agingWork`, replayed.
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
 
@@ -327,8 +375,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
   week of the throughput (R1); the daily snapshots of a release, which replace the rebuilt burn-up of R18 from
   the first one on and see the items that entered or left it (the rest of FCS-21). Until the cache records the
   transitions, the page gives the readiness neither costs nor scope growth: #127.
-- **The team flow**: its panel (FCS-08), the delivery time (FCS-25), the bottlenecks (FCS-26) and the stuck items,
-  with the correction the inventory decided (FCS-27): a part of their own.
+- **The day a work item entered its state**, for the bottlenecks and the ages of R22 to R24: recorded with the
+  history, #127. **The length of the list of stuck items as a setting**: with the forecast settings below.
 - **The roadmap** (FCS-09, FCS-28, FCS-29, FCS-30, FCS-31, FCS-32): a part of its own.
 - **The forecast settings** (FCS-35): the slice "Settings, secrets, roles, sharing, history"; until then the
   defaults of "Business rules and data" are the arguments' defaults, and the holidays are the profile's (R15).
@@ -363,6 +411,10 @@ Each feature of the inventory that this part does not cover goes to the part or 
   release, the sentences on the throughput and the texts of a row (R16); and the dashboard, `versionDashboard`,
   which computes it and renders its section, the chart as an inline SVG without script (R17). `BacklogPage.kt`
   calls it when its filter names a release.
+- **`core`** (commonMain, `forecast/TeamFlow.kt`): `deliveryTime` (R21), `stateBottlenecks` (R22), `stuckItems`
+  (R23), pure functions.
+- **`app`** (`TeamFlowPanel.kt`): `teamFlow`, which computes the panel, the bottlenecks over the listed items and
+  the rest over the cache, and renders it (R24); `BacklogPage.kt` calls it at each display.
 - Nothing in `storage` or `providers`: no migration.
 
 ### Data model and migrations
@@ -388,6 +440,9 @@ None.
 | `burnupChart(series, today, dueDate, projectedEnd, p50, p85, width = 100.0, height = 36.0)` | the series in date order; the dates optional | a `BurnupChart`, or `null` (R19) |
 | `gateItems(items, dependencies, mustHaveLabel, workItemLink)` | cached work items, the settings that read a blocked-by section | a `GateItem(id, open, workflowState, mustHave, blockedBy, requestBlockers)` each (R20) |
 | `goNoGo(release, all, nearFinalStates, dueDate, slipDays)` | the items of the release, those of the project | a `GoNoGo`: six `GateResult(check, ok, count, items)` and `go` (R20) |
+| `deliveryTime(items, target = 0.85, horizonDays = null)` | `FlowItem` with `createdAt` and `closedAt` | a `DeliveryTime(sampleSize, targetPercent, days, medianDays, horizonDays, hitRatePercent)` (R21) |
+| `stateBottlenecks(items, workflowStates, nearFinalStates, today)` | `FlowItem` with `workflowState` and `stateSince` | a `Bottleneck(state, count, medianDays, maxDays, oldest, nearFinal, bottleneck)` each (R22) |
+| `stuckItems(items, nearFinalStates, today, p50, p85, listed = 20)` | the same, with `createdAt` and `release`; the thresholds in days or `null` | a `StuckItems`: `rows` of `StuckItem(item, state, release, ageDays, level)`, `counts` by `AgeLevel`, `total` (R23) |
 
 `FlowItem(id, open, closedAt, workflowState, stateSince, release, releaseDue)`: "Business rules and data".
 `Readiness` holds the release, its milestone or `null`, the counts, the remaining effort, the two percentages, the
@@ -397,7 +452,8 @@ two projected ends, the three forecast dates, the `Risk` (`EMPTY`, `DONE`, `OVER
 as `ChartPoint(x, y)`, the projection date, the `ForecastLine(percentile, date, line)` of P50 and P85, the place
 of the due date, the largest scope, the two ends of the window and the months with their place. `GateCheck` is
 one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINAL`, `DUE_DATE_SET`,
-`NO_PROJECTED_SLIP`. Constants: `BURN_POINTS`, `BURNUP_WINDOW_DAYS`, `GATE_LISTED`, `THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`,
+`NO_PROJECTED_SLIP`. `AgeLevel` is one of `BEYOND_P85`, `BEYOND_MEDIAN`, `WITHIN_BOUNDS`. Constants:
+`DELIVERY_TARGET`, `STUCK_LISTED`, `BURN_POINTS`, `BURNUP_WINDOW_DAYS`, `GATE_LISTED`, `THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`,
 `FORECAST_TRIALS`, `FORECAST_SEED`, `HORIZON_WEEKS`, `MIN_ACTIVE_WEEKS`, `WORKING_DAYS_PER_WEEK`, `NEAR_DUE_DAYS`.
 
 ### Traceability
@@ -415,6 +471,8 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R16 | `MilestonesPage.kt`, `ReleasePages.kt` | `MilestonesPageTest.kt` |
 | R17 | `ReleasePages.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
 | R18 to R20 | `VersionDashboard.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt` |
+| R21 to R23 | `TeamFlow.kt` | `TeamFlowTest.kt`, `ConformanceReplayTest.kt` |
+| R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -483,6 +541,15 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   to the tracker, which that title carried, is on the dashboard.
 - **A release born on the day has one point** (2026-12-19, #126): the reference counts a span of one day at least
   and so adds a point for the next day; the series here ends on the day, as its rule says.
+- **The stuck items are rated against the delivery time** (2026-12-19, #129): the 85th percentile is the delivery
+  time of R21 and the median its median, which is the correction the inventory decided for FCS-27.
+- **The team flow is a closed panel of the page of work items** (2026-12-19, #129): as in the reference, where it
+  sits on the page of the backlog; closed, as the hygiene panel, so that the inventory stays near the top. The
+  bottlenecks follow the filters, the delivery time and the stuck items do not, as in the reference.
+- **The delivery time is a fact about the closed items, not a promise** (2026-12-19, #129): the sentence says
+  "were delivered within", and gives its sample, where the reference's "SLE" reads as a commitment.
+- **Pitfall: one decimal by `round(x × 10) / 10`** (2026-12-19, #129): a half goes to the even digit as in the
+  reference, except where the tenfold is not exact in binary, a difference of 0.1 day that no fixture pins.
 - **A lifted request still blocks the go** (2026-12-19, #126): the reference counts every request of the
   blocked-by section, a lifted one included, and the inventory records it (FCS-23). Kept as it is: the work
   queues already ignore a lifted request, and the go/no-go is the stricter reading before a release.
@@ -513,5 +580,6 @@ None.
 - `backlog.md` R15: the table of the page "Milestones" gains the columns of R16 and lists the releases of R10;
   the title of a release links to the filtered inventory (R17).
 - `backlog.md` R2: the inventory filtered on a release shows the dashboard of R17.
+- `backlog.md` R2: the page shows the panel "Team flow" of R24.
 - `skeleton.md`: the profile gains the `forecast` keys (R15).
 - `docs/spec/README.md` gains its index row and `docs/plan/README.md` a sentence on the slice.

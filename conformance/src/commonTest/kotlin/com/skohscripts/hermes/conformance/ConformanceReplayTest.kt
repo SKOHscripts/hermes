@@ -26,6 +26,9 @@ import com.skohscripts.hermes.core.forecast.GateCheck
 import com.skohscripts.hermes.core.forecast.GateItem
 import com.skohscripts.hermes.core.forecast.Overlap
 import com.skohscripts.hermes.core.forecast.burnupChart
+import com.skohscripts.hermes.core.forecast.deliveryTime
+import com.skohscripts.hermes.core.forecast.stateBottlenecks
+import com.skohscripts.hermes.core.forecast.stuckItems
 import com.skohscripts.hermes.core.forecast.goNoGo
 import com.skohscripts.hermes.core.forecast.reconstructBurn
 import com.skohscripts.hermes.core.forecast.ReleaseSpan
@@ -602,6 +605,60 @@ class ConformanceReplayTest {
                 },
             )
         },
+        ("forecast" to "serviceLevelExpectation") to cases { input ->
+                val time = deliveryTime(flowItems(input), input["target"]!!.jsonPrimitive.double, (input["horizonDays"] as? JsonPrimitive)?.intOrNull)
+                buildJsonObject {
+                    put("hitRatePercent", time.hitRatePercent)
+                    put("horizonDays", time.horizonDays)
+                    put("medianDays", time.medianDays)
+                    put("sampleSize", time.sampleSize)
+                    put("sleDays", time.days)
+                    put("targetPercent", time.targetPercent)
+                }
+        },
+        ("forecast" to "stateBottlenecks") to { fixture ->
+            dated(fixture) { input, today ->
+                JsonArray(
+                    stateBottlenecks(flowItems(input), input.strings("workflowStates")!!, input.strings("nearFinalStates")!!, LocalDate.parse(today)).map {
+                        buildJsonObject {
+                            put("bottleneck", it.bottleneck)
+                            put("count", it.count)
+                            put("maxDays", it.maxDays)
+                            put("medianDays", it.medianDays)
+                            put("nearFinal", it.nearFinal)
+                            put("oldest", it.oldest)
+                            put("state", it.state)
+                        }
+                    },
+                )
+            }
+        },
+        ("forecast" to "agingWork") to { fixture ->
+            dated(fixture) { input, today ->
+                fun number(key: String) = (input[key] as? JsonPrimitive)?.doubleOrNull
+                val stuck = stuckItems(flowItems(input), input.strings("nearFinalStates")!!, LocalDate.parse(today), number("p50"), number("p85"), input["topN"]!!.jsonPrimitive.int)
+                buildJsonObject {
+                    put("counts", buildJsonObject { for ((level, count) in stuck.counts) put(camel(level), count) })
+                    put("p50", input["p50"]!!)
+                    put("p85", input["p85"]!!)
+                    put(
+                        "rows",
+                        JsonArray(
+                            stuck.rows.map {
+                                buildJsonObject {
+                                    put("ageDays", it.ageDays)
+                                    put("item", it.item)
+                                    put("level", camel(it.level))
+                                    put("release", it.release)
+                                    put("state", it.state)
+                                }
+                            },
+                        ),
+                    )
+                    put("total", stuck.total)
+                }
+            }
+        },
         ("forecast" to "burnReconstruction") to { fixture ->
             dated(fixture) { input, today ->
                 val items = input["workItems"]!!.jsonArray.map { it.jsonObject }.map { FlowItem(it["id"]!!.jsonPrimitive.long, closedAt = it.text("closedAt"), createdAt = it.text("createdAt")) }
@@ -793,10 +850,9 @@ class ConformanceReplayTest {
 
     /** The work items of a forecast fixture, as the forecast reads them. */
     private fun flowItems(input: JsonObject): List<FlowItem> = input["workItems"]!!.jsonArray.map { it.jsonObject }.map { item ->
-        FlowItem(
-            item["id"]!!.jsonPrimitive.long, item["open"]!!.jsonPrimitive.boolean, item.text("closedAt"), item.text("workflowState"), item.text("stateSince"),
-            (item["release"] as? JsonPrimitive)?.contentOrNull, (item["releaseDue"] as? JsonPrimitive)?.contentOrNull,
-        )
+        // A fixture gives the keys its function reads only.
+        fun text(key: String) = (item[key] as? JsonPrimitive)?.contentOrNull
+        FlowItem(item["id"]!!.jsonPrimitive.long, item["open"]!!.jsonPrimitive.boolean, text("closedAt"), text("workflowState"), text("stateSince"), text("release"), text("releaseDue"), text("createdAt"))
     }
 
     /** The work items of a work-queues fixture, as the planner sees them. */

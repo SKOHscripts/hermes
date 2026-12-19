@@ -1,0 +1,101 @@
+package com.skohscripts.hermes.core.forecast
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlin.math.round
+import kotlin.time.DurationUnit
+import kotlin.time.Instant
+
+/** The share of the delivered work items that the delivery time covers (forecast R21). */
+const val DELIVERY_TARGET = 0.85
+
+/** The stuck work items listed, the oldest first (forecast R23). */
+const val STUCK_LISTED = 20
+
+/**
+ * The delivery time of a team (forecast R21): [targetPercent] % of its [sampleSize] delivered work items took
+ * [days] days at most, half of them [medianDays]; [hitRatePercent] is the share delivered within [horizonDays].
+ */
+data class DeliveryTime(
+    val sampleSize: Int,
+    val targetPercent: Int,
+    val days: Double? = null,
+    val medianDays: Double? = null,
+    val horizonDays: Int? = null,
+    val hitRatePercent: Int? = null,
+)
+
+private fun instant(text: String?): Instant? = text?.let { runCatching { Instant.parse(it) }.getOrNull() }
+
+/** To one decimal, a half going to the even digit. */
+private fun oneDecimal(value: Double) = round(value * 10) / 10
+
+/** The value at [share] of the sorted [values], between two of them in proportion. */
+private fun percentile(values: List<Double>, share: Double): Double {
+    val rank = (values.size - 1) * share
+    val low = rank.toInt()
+    val high = minOf(low + 1, values.size - 1)
+    return values[low] + (values[high] - values[low]) * (rank - low)
+}
+
+/** The delivery time over the closed [items] that have their two dates, in days from creation to closing (forecast R21). */
+fun deliveryTime(items: List<FlowItem>, target: Double = DELIVERY_TARGET, horizonDays: Int? = null): DeliveryTime {
+    val days = items.filter { !it.open }.mapNotNull { item ->
+        val created = instant(item.createdAt) ?: return@mapNotNull null
+        val closed = instant(item.closedAt) ?: return@mapNotNull null
+        (closed - created).takeUnless { it.isNegative() }?.toDouble(DurationUnit.DAYS)
+    }.sorted()
+    val targetPercent = round(target * 100).toInt()
+    if (days.isEmpty()) return DeliveryTime(0, targetPercent, horizonDays = horizonDays)
+    return DeliveryTime(
+        days.size, targetPercent, oneDecimal(percentile(days, target)), oneDecimal(percentile(days, 0.5)), horizonDays,
+        horizonDays?.let { horizon -> round(100.0 * days.count { it <= horizon } / days.size).toInt() },
+    )
+}
+
+/** The open work items of a workflow state by the days since they entered it (forecast R22): [oldest] is the number of the oldest. */
+data class Bottleneck(val state: String, val count: Int, val medianDays: Double, val maxDays: Int, val oldest: Long, val nearFinal: Boolean, val bottleneck: Boolean = false)
+
+/**
+ * The states of [workflowStates], in that order, that hold open [items] with the day they entered it, on [today]
+ * (forecast R22). The state of the highest median, above 0, is the bottleneck.
+ */
+fun stateBottlenecks(items: List<FlowItem>, workflowStates: List<String>, nearFinalStates: List<String>, today: LocalDate): List<Bottleneck> {
+    val aged = items.filter { it.open && it.workflowState != null }.mapNotNull { item -> day(item.stateSince)?.let { item to it.daysUntil(today) } }
+    val rows = workflowStates.mapNotNull { state ->
+        val group = aged.filter { it.first.workflowState.equals(state, ignoreCase = true) }.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val ages = group.map { it.second }.sorted()
+        val median = (ages[(ages.size - 1) / 2] + ages[ages.size / 2]) / 2.0
+        Bottleneck(state, ages.size, median, ages.last(), group.maxBy { it.second }.first.id, nearFinalStates.any { it.equals(state, ignoreCase = true) })
+    }
+    val worst = rows.maxOfOrNull { it.medianDays } ?: 0.0
+    return rows.map { it.copy(bottleneck = worst > 0 && it.medianDays == worst) }
+}
+
+/** How the age of an open work item compares with the delivery time (forecast R23). */
+enum class AgeLevel { BEYOND_P85, BEYOND_MEDIAN, WITHIN_BOUNDS }
+
+/** An open upstream work item and the days since it entered its [state] (forecast R23). */
+data class StuckItem(val item: Long, val state: String, val release: String?, val ageDays: Int, val level: AgeLevel)
+
+/** The [rows] listed of the [total] open upstream work items, and the [counts] of them all by level (forecast R23). */
+class StuckItems(val rows: List<StuckItem>, val counts: Map<AgeLevel, Int>, val total: Int)
+
+/**
+ * The open [items] in a state that is not near-final, by the days on [today] since they entered it, or since their
+ * creation when that day is unknown, the oldest [listed] first (forecast R23). An age above [p85] is beyond it,
+ * else one above [p50] is beyond the median; without a threshold its level is not reached.
+ */
+fun stuckItems(items: List<FlowItem>, nearFinalStates: List<String>, today: LocalDate, p50: Double?, p85: Double?, listed: Int = STUCK_LISTED): StuckItems {
+    val rows = items.mapNotNull { item ->
+        val state = item.workflowState?.takeIf { item.open && nearFinalStates.none { near -> near.equals(it, ignoreCase = true) } } ?: return@mapNotNull null
+        val age = (day(item.stateSince) ?: day(item.createdAt))?.daysUntil(today) ?: return@mapNotNull null
+        val level = when {
+            p85 != null && age > p85 -> AgeLevel.BEYOND_P85
+            p50 != null && age > p50 -> AgeLevel.BEYOND_MEDIAN
+            else -> AgeLevel.WITHIN_BOUNDS
+        }
+        StuckItem(item.id, state, item.release, age, level)
+    }.sortedByDescending { it.ageDays }
+    return StuckItems(rows.take(listed), AgeLevel.entries.associateWith { level -> rows.count { it.level == level } }, rows.size)
+}

@@ -66,11 +66,16 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     return Releases(throughput, rows.sortedBy { it.milestone?.open == false }, versionOverlaps(rows.map { it.span }), today, samples.count { it > 0 })
 }
 
-/** The team throughput with its measurement period, and what the cautious dates rest on when [cautious] (forecast R16). */
-internal fun FlowContent.throughputLines(releases: Releases, cautious: Boolean) {
+/** The team throughput with its measurement period (forecast R16). */
+internal fun FlowContent.throughputLine(throughput: Throughput) {
     // Two decimals under one item a week, where one would hide a slow team behind "0.0".
-    val perWeek = (if (releases.throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, releases.throughput.perWeek)
-    p { +message("readiness.throughput.${releases.throughput.basis.name.lowercase()}", perWeek, "$THROUGHPUT_WEEKS") }
+    val perWeek = (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
+    p { +message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "$THROUGHPUT_WEEKS") }
+}
+
+/** The team throughput, and what the cautious dates rest on when [cautious] (forecast R16). */
+internal fun FlowContent.throughputLines(releases: Releases, cautious: Boolean) {
+    throughputLine(releases.throughput)
     if (cautious) {
         p {
             +message("readiness.forecast", "$FORECAST_TRIALS", "$FORECAST_SEED", "$SAMPLE_WEEKS", "${releases.activeWeeks}")

@@ -47,7 +47,9 @@ against the due date; a cautious date, which 85 % of the simulated futures meet;
 version would still be running at the start of the next one. The sentence above the table says how the pace was
 measured. The title of a release opens its dashboard, above the work items of that release: the same figures, the
 open items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, and a
-go/no-go list of six checks before the release. Give your profile a country, and the days your team does not work, for the projections to skip them.
+go/no-go list of six checks before the release. The panel "Team flow" of the page of work items gives the pace of
+the team, its delivery time (the days within which 85 % of the closed work items were delivered) and the open work
+items that have been waiting longer than that. Give your profile a country, and the days your team does not work, for the projections to skip them.
 
 The "Links" page records which work items answer a request of a stakeholder: give the number of the request and
 the numbers of its work items, change them as the work is split, and delete a link recorded by mistake; neither
