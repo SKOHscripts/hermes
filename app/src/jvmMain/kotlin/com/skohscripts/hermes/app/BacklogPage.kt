@@ -119,7 +119,6 @@ internal fun address(filter: BacklogFilter, path: String = "/work-items"): Strin
 internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice: Notice, today: () -> LocalDate = LocalDate::now) {
     val delivery = profile.deliveryTracker
     routing {
-        get("/") { call.seeOther("/work-items") }
         get("/work-items") {
             val filter = call.request.queryParameters.backlogFilter()
             val day = today().toString()

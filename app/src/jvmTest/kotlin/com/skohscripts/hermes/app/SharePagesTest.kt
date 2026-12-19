@@ -53,6 +53,7 @@ class SharePagesTest {
             linkExports(example, store, LinkSync(example, store).links)
             reportPage(example, store)
             toDoPage(example, store, notice)
+            homePage()
         }
         check(createClient { followRedirects = false })
     }
@@ -150,7 +151,7 @@ class SharePagesTest {
         assertEquals(HttpStatusCode.OK, links.status)
         val html = links.bodyAsText()
         assertParts(html, "<p role=\"note\">Read-only view, shared by a link.</p>", "<style>form[method=post]:not(:has(table)), form[method=post] :is(fieldset, input), a[href*=\"/edit\"] { display: none }</style>", "<a href=\"/links\" aria-current=\"page\">Links</a>")
-        assertEquals(listOf("Work items", "Milestones", "Links", "Report", "Themes"), Regex("<nav>(.*?)</nav>", RegexOption.DOT_MATCHES_ALL).find(html)!!.groupValues[1].let { nav -> Regex(">([^<>]+)</a>").findAll(nav).map { it.groupValues[1] }.toList() })
+        assertEquals(listOf("Home", "Work items", "Milestones", "Links", "Report", "Themes"), Regex("<nav>(.*?)</nav>", RegexOption.DOT_MATCHES_ALL).find(html)!!.groupValues[1].let { nav -> Regex(">([^<>]+)</a>").findAll(nav).map { it.groupValues[1] }.toList() })
         // The view does not show its own link.
         assertFalse("Link to share this view" in html)
         for (read in listOf("/", "/work-items", "/work-items.csv", "/report", "/links/export.csv", "/links/export.html", "/links/export.pdf")) {
