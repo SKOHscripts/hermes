@@ -1,0 +1,323 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.forecast.DeliveryTime
+import com.skohscripts.hermes.core.forecast.Risk
+import com.skohscripts.hermes.core.forecast.deliveryTime
+import com.skohscripts.hermes.core.forecast.flowItems
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.queues.workflowState
+import com.skohscripts.hermes.core.report.Better
+import com.skohscripts.hermes.core.report.CLOSED_GROUP
+import com.skohscripts.hermes.core.report.Indicator
+import com.skohscripts.hermes.core.report.PeriodStats
+import com.skohscripts.hermes.core.report.REPORT_DAYS
+import com.skohscripts.hermes.core.report.REPORT_DAYS_RANGE
+import com.skohscripts.hermes.core.report.ReportWindow
+import com.skohscripts.hermes.core.report.Share
+import com.skohscripts.hermes.core.report.flaggedItems
+import com.skohscripts.hermes.core.report.reportPeriodStats
+import com.skohscripts.hermes.core.report.reportWindow
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.Url
+import io.ktor.server.application.Application
+import io.ktor.server.html.respondHtml
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.html.BODY
+import kotlinx.html.FlowContent
+import kotlinx.html.FormMethod
+import kotlinx.html.InputType
+import kotlinx.html.ThScope
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.button
+import kotlinx.html.caption
+import kotlinx.html.form
+import kotlinx.html.h1
+import kotlinx.html.h2
+import kotlinx.html.head
+import kotlinx.html.id
+import kotlinx.html.input
+import kotlinx.html.label
+import kotlinx.html.lang
+import kotlinx.html.li
+import kotlinx.html.meta
+import kotlinx.html.p
+import kotlinx.html.progress
+import kotlinx.html.table
+import kotlinx.html.tbody
+import kotlinx.html.td
+import kotlinx.html.th
+import kotlinx.html.thead
+import kotlinx.html.title
+import kotlinx.html.tr
+import kotlinx.html.ul
+import java.util.Locale
+
+/** The sliding windows the page offers, in days (weekly-report R1). */
+private val PRESETS = listOf(7, 14, 30)
+
+/** The work items a list of the report shows before "and N others" (weekly-report R7). */
+private const val LISTED = 12
+
+/** What the report shows of a period (weekly-report R1 to R10); [days] is `null` for a free range, [flagged] without a flag label. */
+internal class Report(
+    val profile: Profile,
+    val today: LocalDate,
+    val days: Int?,
+    val window: ReportWindow,
+    val stats: PeriodStats,
+    val delivery: DeliveryTime,
+    val flagged: List<WorkItem>?,
+    val releases: Releases,
+)
+
+/**
+ * The report on [today] for the period the address asks (weekly-report R1): a free range from [since], capped at
+ * today, when that day reads; else a sliding window of [days], 7 by default, from 1 to 3650.
+ */
+internal fun report(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, days: String?, since: String?, until: String?): Report {
+    fun date(text: String?) = text?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val from = date(since)?.let { minOf(it, today) }
+    val sliding = (days?.toIntOrNull() ?: REPORT_DAYS).coerceIn(REPORT_DAYS_RANGE)
+    val window = if (from == null) reportWindow(items, today, sliding) else reportWindow(items, today, since = from, until = minOf(date(until) ?: today, today))
+    val states = profile.dependencies?.workflowStates.orEmpty()
+    return Report(
+        profile, today, sliding.takeIf { from == null }, window, reportPeriodStats(items, window, states), deliveryTime(flowItems(items, states)),
+        profile.weeklyReport?.flagLabel?.let { flaggedItems(items, it) }, releases(profile, items, milestones, today),
+    )
+}
+
+/** The page of the weekly report (weekly-report R1 to R10): computed from the cache at each display, it writes nothing. */
+internal fun Application.reportPage(profile: Profile, store: LocalStore, today: () -> java.time.LocalDate = java.time.LocalDate::now) {
+    val delivery = profile.deliveryTracker
+    routing {
+        get("/report") {
+            val (items, milestones, refreshedAt) = withContext(Dispatchers.IO) {
+                Triple(store.workItems(delivery.apiUrl, delivery.project), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
+            }
+            val query = call.request.queryParameters
+            // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
+            val report = withContext(Dispatchers.Default) { report(profile, items, milestones, LocalDate.parse(today().toString()), query["days"], query["since"], query["until"]) }
+            call.respondHtml {
+                lang = message("language")
+                head {
+                    meta(charset = "utf-8")
+                    meta(name = "viewport", content = "width=device-width, initial-scale=1")
+                    title(message("report.pageTitle"))
+                }
+                body {
+                    pagesNav("/report")
+                    h1 { +message("report.heading") }
+                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p { +(refreshedAt?.let { message("refresh.last", it) } ?: message("refresh.never")) }
+                    report(report)
+                }
+            }
+        }
+    }
+}
+
+private fun FlowContent.item(item: WorkItem) {
+    linked("#${item.number}", item.webUrl.ifEmpty { null })
+    +" ${item.title}"
+}
+
+/** A list of work items, [LISTED] at most, each followed by what [detail] says of it; "None." when empty (weekly-report R7, R8). */
+private fun FlowContent.itemList(heading: String, items: List<WorkItem>, detail: (WorkItem) -> List<String?>) {
+    h2 { +message(heading, "${items.size}") }
+    if (items.isEmpty()) return p { +message("report.none") }
+    ul {
+        for (item in items.take(LISTED)) {
+            li {
+                item(item)
+                +detail(item).filterNotNull().joinToString("") { " · $it" }
+            }
+        }
+        if (items.size > LISTED) li { +message("report.others", items.size - LISTED) }
+    }
+}
+
+private fun figure(indicator: Indicator, value: Double?): String = when {
+    value == null -> message("report.unknown")
+    indicator.key == "lead" -> "%.1f".format(Locale.ROOT, value)
+    else -> "${value.toInt()}"
+}
+
+/** The change of an indicator: its direction, its signed difference, and whether that is better or worse (weekly-report R3). */
+private fun change(indicator: Indicator): String {
+    val delta = indicator.delta ?: return message("report.unknown")
+    if (delta == 0.0) return message("report.change.equal")
+    val judged = when (indicator.better) {
+        Better.NEUTRAL -> ""
+        Better.UP -> message(if (delta > 0) "report.change.better" else "report.change.worse")
+        Better.DOWN -> message(if (delta < 0) "report.change.better" else "report.change.worse")
+    }
+    return "${if (delta > 0) "↑ +" else "↓ "}${figure(indicator, delta)}$judged"
+}
+
+private fun FlowContent.shares(name: String, shares: List<Share>, value: (String?) -> String) = table {
+    thead { tr { for (column in listOf(name, "report.count", "report.share")) th(ThScope.col) { +message(column) } } }
+    tbody {
+        for (share in shares) {
+            tr {
+                td { +value(share.value) }
+                td { +"${share.count}" }
+                td { +message("readiness.percent", "${share.percent}") }
+            }
+        }
+    }
+}
+
+private fun BODY.report(report: Report) {
+    val window = report.window
+    val stats = report.stats
+    val states = report.profile.dependencies?.workflowStates.orEmpty()
+    p { +message("report.period", "${window.since}", "${window.until}", window.days) }
+    p {
+        PRESETS.forEachIndexed { index, days ->
+            if (index > 0) +" · "
+            a(href = "/report?days=$days") {
+                if (report.days == days) attributes["aria-current"] = "true"
+                +message("report.preset", "$days")
+            }
+        }
+    }
+    form(action = "/report", method = FormMethod.get) {
+        p {
+            for ((name, required) in listOf("since" to true, "until" to false)) {
+                label {
+                    +"${message("report.$name")} "
+                    input(type = InputType.date, name = name) {
+                        this.required = required
+                        max = "${report.today}"
+                        if (report.days == null) value = "${if (name == "since") window.since else window.until}"
+                    }
+                }
+                +" "
+            }
+            button { +message("report.show") }
+        }
+    }
+    p {
+        +message("report.essentials", window.created.size, window.closed.size, window.newBlockages.size, window.releaseEntries.size)
+        val delivery = report.delivery
+        if (delivery.sampleSize > 0) +" · ${message("report.delivery", "${delivery.targetPercent}", "${delivery.days}")}"
+        report.flagged?.let {
+            +" · "
+            a(href = "#to-raise") { +message("report.toRaise", it.size) }
+        }
+    }
+
+    report.flagged?.let { flagged ->
+        h2 {
+            id = "to-raise"
+            +message("report.flagged", "${flagged.size}", report.profile.weeklyReport?.flagLabel.orEmpty())
+        }
+        if (flagged.isEmpty()) {
+            p { +message("report.none") }
+        } else {
+            table {
+                thead { tr { for (column in listOf("item", "state", "workflowState", "release", "updated")) th(ThScope.col) { +message("report.column.$column") } } }
+                tbody {
+                    for (item in flagged) {
+                        tr {
+                            td { item(item) }
+                            td { +message(if (item.state == WorkItemState.OPEN) "state.open" else "state.closed") }
+                            td { +workflowState(item.labels, states).orEmpty() }
+                            td { +item.milestone.orEmpty() }
+                            td { +item.updatedAt.orEmpty().take(10) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    h2 { +message("report.statistics") }
+    table {
+        caption { +message("report.statistics.caption", "${stats.previousSince}", "${stats.previousUntil}") }
+        thead { tr { for (column in listOf("indicator", "value", "previous", "change")) th(ThScope.col) { +message("report.column.$column") } } }
+        tbody {
+            for (indicator in stats.indicators) {
+                tr {
+                    th(ThScope.row) { +message("report.indicator.${indicator.key}") }
+                    td { +figure(indicator, indicator.value) }
+                    td { +figure(indicator, indicator.previous) }
+                    td { +change(indicator) }
+                }
+            }
+        }
+    }
+    val lines = listOfNotNull(
+        stats.leadTimeP85?.let { message("report.leadTime", stats.leadTimeCount, figure(stats.indicators.last(), stats.indicators.last().value), "$it") },
+        stats.newBlockageAverageAge?.let { message("report.blockageAge", "$it") },
+    )
+    if (lines.isNotEmpty()) p { +lines.joinToString(" ") }
+
+    h2 { +message("report.throughput") }
+    table {
+        thead { tr { for (column in listOf("slice", "created", "closed")) th(ThScope.col) { +message("report.column.$column") } } }
+        tbody {
+            for (slice in stats.slices) {
+                tr {
+                    td { +if (slice.start == slice.end) "${slice.start}" else message("report.slice", "${slice.start}", "${slice.end}") }
+                    for ((name, count) in listOf("created" to slice.created, "closed" to slice.closed)) {
+                        td {
+                            progress {
+                                max = "${stats.slicePeak}"
+                                value = "$count"
+                                attributes["aria-label"] = message("report.column.$name")
+                            }
+                            +" $count"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    h2 { +message("report.active", "${stats.activeCount}") }
+    if (stats.activeCount == 0) {
+        p { +message("report.active.none") }
+    } else {
+        shares("report.byState", stats.byState) { if (it == CLOSED_GROUP) message("state.closed") else it ?: message("report.noState") }
+        shares("report.byRelease", stats.byRelease) { it ?: message("report.noRelease") }
+        shares("report.byAssignee", stats.byAssignee) { it ?: message("report.unassigned") }
+    }
+
+    itemList("report.created", window.created) { listOf(it.createdAt?.take(10), it.milestone) }
+    itemList("report.closed", window.closed) { listOf(it.closedAt?.take(10), it.milestone) }
+    itemList("report.newBlockages", window.newBlockages) { listOf(message("report.blockedSince", it.blockedSince.orEmpty())) }
+    itemList("report.releaseEntries", window.releaseEntries) { listOf(message("report.entered", it.milestone.orEmpty(), it.releaseSince.orEmpty())) }
+
+    h2 { +message("report.releases") }
+    val ongoing = report.releases.rows.filter { it.risk != Risk.DONE && it.risk != Risk.EMPTY }
+    if (ongoing.isEmpty()) return p { +message("report.releases.none") }
+    table {
+        thead {
+            tr {
+                for (column in listOf("report.column.release", "milestones.dueDate", "readiness.projectedEnd", "readiness.cautiousDate", "readiness.remaining", "readiness.risk")) th(ThScope.col) { +message(column) }
+            }
+        }
+        tbody {
+            for (row in ongoing) {
+                tr {
+                    td { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
+                    td { +dueText(row) }
+                    td { +projectedText(row, report.today) }
+                    td { +cautiousText(row) }
+                    td { +"${row.remaining}" }
+                    td { +riskText(row, null) }
+                }
+            }
+        }
+    }
+}

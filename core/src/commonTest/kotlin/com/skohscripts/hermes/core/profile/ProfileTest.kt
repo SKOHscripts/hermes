@@ -269,6 +269,19 @@ class ProfileTest {
         )
     }
 
+    /** weekly-report R9: the flag label of the report is optional, and refused empty or under another key. */
+    @Test
+    fun readsTheWeeklyReportSettings() {
+        fun with(keys: String) = valid.dropLast(1) + ", \"weeklyReport\": {$keys}}"
+        assertNull(parseProfile(valid).weeklyReport)
+        assertEquals(WeeklyReportSettings("to-raise"), parseProfile(with(""""flagLabel": "to-raise"""")).weeklyReport)
+        assertEquals(WeeklyReportSettings(), parseProfile(with("")).weeklyReport)
+        assertEquals(
+            listOf("weeklyReport.label: unknown key", "weeklyReport.flagLabel: must have at least 1 character(s)"),
+            assertFailsWith<ProfileException> { parseProfile(with(""""label": "x", "flagLabel": """"")) }.problems,
+        )
+    }
+
     /** ci-robot R8: the reminders of a profile are optional, need a marker and a start date, default the rest, and refuse a number that is not whole or below 0, a date and a comment marker of another form. */
     @Test
     fun validatesTheReminderSettings() {

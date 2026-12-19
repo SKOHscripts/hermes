@@ -123,7 +123,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   items carry the labels of the example profile, assignees, dates and blockers, so that the "To do" page of the demo
   shows several queues, a deferred item, a waiting group and inconsistencies (`work-queues.md` R22); ten of the items
   have one of two milestones and every item its last update day, so that the page of work items has filters to try
-  and a hygiene panel to read (`backlog.md` R2, R6); the project has those two milestones and three members, so that
+  and a hygiene panel to read (`backlog.md` R2, R6); one open item bears the flag label of the example profile, so
+  that the report has an item to raise (`weekly-report.md` R9); the project has those two milestones and three members, so that
   an item can be edited (`backlog.md` R8); tests add their
   own generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
   application and WALL-E are shown to read the same items.
@@ -154,6 +155,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `workQueues` | object | no | the steps of the workflow as the work queues read them, whose keys and rules are in `work-queues.md` § Interfaces (R21) |
   | `requestTracker` | object | no | the request tracker, whose keys and rules are in `providers.md` § Interfaces (R24) |
   | `forecast` | object | no | the holidays the projections skip, whose keys and rules are in `forecast.md` § Business rules and data (R15) |
+  | `weeklyReport` | object | no | the label of the work items to raise, whose key and rule are in `weekly-report.md` § Business rules and data (R9) |
 
 - **Example profile**: `name` "example", `apiUrl` "https://gitlab.example.org/api/v4", `project`
   "example-group/example-project".

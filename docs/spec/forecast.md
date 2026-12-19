@@ -40,7 +40,7 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 - **The product owner**, who reads the readiness of the releases on the page "Milestones" (R16) and the
   dashboard of a version on the page of work items (R17), and will read the rest on the pages of the next parts.
-- **The later part of the slice** (weekly report), which calls the same functions.
+- **The weekly report** (`weekly-report.md`), which calls the same functions.
 
 ### Requirements
 
