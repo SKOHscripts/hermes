@@ -34,6 +34,13 @@ previous text it keeps. To change
 several items at once, tick their rows and fill the form under the table: a milestone to set or to remove, labels
 to add or to remove, a theme to add or to remove. The page then says how many items changed and which ones failed.
 
+The "Milestones" page lists the releases of the project and lets you create one, change its dates and its
+description, close it or reopen it. For each release it shows where it stands: the progress, what is done and what
+remains, the end projected from the pace of the team, counted in working days, and how late or early that is
+against the due date; a cautious date, which 85 % of the simulated futures meet; a risk; and a warning when a
+version would still be running at the start of the next one. The sentence above the table says how the pace was
+measured. Give your profile a country, and the days your team does not work, for the projections to skip them.
+
 The "Links" page records which work items answer a request of a stakeholder: give the number of the request and
 the numbers of its work items, change them as the work is split, and delete a link recorded by mistake; neither
 tracker is touched. "Synchronise the requests" then reads each linked request from the request tracker, so that the

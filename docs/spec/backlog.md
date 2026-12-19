@@ -166,7 +166,8 @@ then the one user of the machine sees everything.
   "Milestones" follows "Work items", "To do" and "Categorise", the project line, the refresh line, whose button returns to this
   page, the notice, and the cached milestones in a table, the open ones first, then by due date, those without one
   last, then by title: the title, linked to the milestone's address when it has one, the state, "open" or "closed",
-  the start date, the due date, the description, and "Edit", which opens the form of that milestone: its title, its
+  the start date, the due date, the readiness of the release (`forecast.md` R16, which also lists the releases
+  that only work items name), the description, and "Edit", which opens the form of that milestone: its title, its
   start date and its due date as dates, its description, and its state, a list of "unchanged" and "close" for an
   open milestone, "reopen" for a closed one (BKL-06). Under the table, "New milestone" is the form of a creation:
   title, required, start date, due date and description (BKL-31). An empty cache says "No milestone in the cache."
