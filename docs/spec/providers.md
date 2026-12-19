@@ -438,10 +438,9 @@ Phase 5, named here.
 - **The sync orchestration**: "Sync everything", PRV-07, is `dependencies.md` R30, which also isolates a failed
   refresh, PRV-20, and leaves out the phase of a tracker that is not configured, PRV-27; the per-item sync error, the
   second half of PRV-12, is `links.md` R10 and R14. Its progress page, PRV-08, and its remaining-time estimate, PRV-09
-  (fixture `providers/runEstimate.json`): #113. The request-sync history entries, PRV-30: the slice "Settings,
-  secrets, roles, sharing, history".
-- **The history pages**: the sync history page, PRV-10, its grouping by run, PRV-28, and its links, PRV-29: the slice
-  "Settings, secrets, roles, sharing, history".
+  (fixture `providers/runEstimate.json`): #113. The request-sync history entries, PRV-30: `history.md` R2.
+- **The history pages**: the sync history page, PRV-10, its grouping by run, PRV-28, and its links, PRV-29:
+  `history.md` R5.
 - **Settings**: the log level, the first half of PRV-12; the proxy, the TLS settings and their diagnostics, PRV-11; the
   proxy settings applied without restart, PRV-18 (fixture `providers/proxyEnvironment.json`); the retry count as a
   setting (R7): the slice "Settings, secrets, roles, sharing, history". PRV-11 and PRV-18 are deferred rather than taken

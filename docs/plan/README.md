@@ -171,7 +171,8 @@ then shadow run with zero difference, then done.
 - Settings, secrets, roles, sharing, history. The roles, their rights, the login and the gate that every page
   passes are specified in [`roles-permissions.md`](../spec/roles-permissions.md) (#153). The settings page, with the
   form of the profile, the secrets and the keyring diagnostic, is specified in
-  [`settings.md`](../spec/settings.md) (#155). The home page and the history remain.
+  [`settings.md`](../spec/settings.md) (#155). The history of the synchronisations is
+  specified in [`history.md`](../spec/history.md) (#160). The home page remains.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:
   in [`providers.md`](../spec/providers.md) (#66), R16.
