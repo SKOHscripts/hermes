@@ -1,0 +1,246 @@
+# Themes
+
+_Role: the themes of a project: the tree of the theme labels the work items bear, the figures and the weighted
+progress of each theme, the open work items without theme, and the report of one theme, with the list of its open
+work items in the order to handle them, to copy into an answer. Files covered:
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/themes/Themes.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ThemesPage.kt`. Tests: `ThemesTest.kt`, `ThemesPageTest.kt`,
+`ConformanceReplayTest.kt`._
+
+Status: the overview and the report of a theme implemented on 2026-12-19 (#137); the writes of the theme labels are
+specified with #138. Tickets: #17, #137.
+
+## 1. Business need
+
+### Problem and goal
+
+A product is discussed by theme: a feature area, a customer subject, a technical stream. The people who ask about a
+theme want one answer: where it stands, what is left, in which order, what holds it. A tracker gives a list of
+labelled items, not that answer. HERMES reads the theme labels of the cached work items, shows every theme with its
+progress, and writes for one theme the answer to send: its figures and its open work items in the order they should
+be handled. The reference is the themes pages of the Python HERMES, inventoried in `docs/inventory/themes.md`.
+
+### Users and roles
+
+- **The product owner**, who follows the themes, finds the work items that have none, and copies the report of a
+  theme into a mail or a message. The pages of this part read only.
+
+### Requirements
+
+#### The themes and their figures
+
+- **R1.** When HERMES lists the themes of a project, it takes every theme label that a cached work item bears, open
+  or closed: a label that starts with the prefix of the profile, the rest being the name of the theme, whose levels
+  the separator of the profile divides (`dependencies.md` R16). A label whose rest starts with the separator belongs
+  to another family and is no theme, so an item that bears only such labels has no theme (SUB-05). The themes come
+  by name; each has its short name, the last level, its depth, 0 for a first level, and its parent, the name
+  without its last level. A theme has children when another theme, among those listed or those known besides,
+  starts with its name and the separator (SUB-10). A work item counts in every theme it bears, once in each.
+- **R2.** When HERMES gives the figures of a theme, it counts its work items, the closed ones, the open ones, and
+  among the open ones the must-have and the optional ones (`work-queues.md` R20); the closed share, a whole
+  percent; and the weighted progress, the mean of the way each item went, a whole percent: 1 for a closed item, for
+  an open one the rank of its workflow state, from 1, over the number of workflow states plus 1, and 0 for an open
+  item without workflow state or in the blocked state of the profile (SUB-09). It counts apart the open items
+  without state, those that have no workflow state and do not bear the blocked label (SUB-08, SUB-15).
+- **R3.** When HERMES tells the open work items of a theme by state, it gives, in the order of the workflow, each
+  state that some of them are in, with their count and whether the state is near-final (SUB-08, SUB-16).
+
+#### The overview
+
+- **R4.** When `GET /themes` is requested, HERMES answers the page "Themes · HERMES", read from the cache, which
+  writes nothing: the navigation, where "Themes" follows "Report", the project line, "Last refresh: <time>." or
+  "Never refreshed.", and "<n> themes." (SUB-07); then a table with one row per theme, in the order of R1, a row a
+  step further to the right for each level of depth (SUB-10): its short name, linked to its report (SUB-26),
+  followed by its full label in brackets; its work items, closed, open, must-have and optional counts; its progress
+  as a bar followed by "<p> % (<c> % closed)"; its open items by state, "<state>: <n>" separated by " · ", a
+  near-final state followed by "(development done)"; and its open items without state (SUB-01, SUB-08). When no
+  cached work item bears a theme, the page says "No work item of the cache bears a theme." and has no table. When
+  the profile has no `dependencies.themes`, the page says "The profile <name> names no theme labels:
+  `dependencies.themes` gives their prefix and their separator." and nothing else under its header.
+- **R5.** When the page of R4 is shown, HERMES lists under "Open work items without theme (<n>)" every open work
+  item that bears no theme, in the order of the cache: its number, linked to the tracker, its title, and the link
+  "Assign a theme" to its edit form on the page of work items (`backlog.md` R8), which holds the themes; "Every
+  open work item bears a theme." when there is none (SUB-02).
+
+#### The report of a theme
+
+- **R6.** When HERMES reports a theme, it takes the work items that bear exactly its label, so a theme holds the
+  items of its sub-themes only as far as they bear it too, which the dependency run sees to (`dependencies.md`
+  R16); it gives the figures of R2 and R3, the open items without state, the number of open items that are
+  blocked, those that still wait for a work item or for a request (`dependencies.md` R7), the open items in the
+  order of R7 and the closed ones. A theme that no work item bears gives an empty report, not an error (SUB-03,
+  SUB-15, SUB-24).
+- **R7.** When HERMES orders the open work items of a theme, it computes the order over every open work item of
+  the cache, then lists those of the theme: so a blocker outside the theme still gives its place to the items it
+  holds. The urgency of an item is its importance, must-have, then none, then optional; then its release, the
+  nearest due date first, then the lowest version number (`forecast.md` R7), a release without due date after the
+  dated ones and no release last; then its priority, an item without one last. An item takes the strongest urgency
+  among its own and those of the open items it unblocks, directly or not (`work-queues.md` R4). At equal urgency
+  come first the items that wait for nothing, then those that wait for one level of blockers, and so on; then the
+  most advanced workflow state, to finish what is started, an item without state or in the blocked state after
+  them and an item in a near-final state last; then the lowest number (SUB-22).
+- **R8.** When `GET /themes/<name>` is requested, the name being the theme without its prefix, HERMES answers the
+  page "<label> · HERMES", headed "Theme <label>", with the header of R4 and the links "All themes", to the
+  overview, and "Its work items", to the page of work items filtered on the label, where an item is edited and
+  several are changed at once (SUB-04, SUB-26). It gives the figures in one line, "<n> work items · <n> closed ·
+  <n> open · <n> must-have · <n> optional", followed by "<n> without state" and "<n> blocked" when there are
+  some, and the progress as in R4 (SUB-15); under "Progress by state", the states of R3 and "no state: <n>" with
+  the stateless items, each with its number, its title and its assignees or "unassigned", or "No open work item."
+  (SUB-16); the list of R9; and under "Closed work items (<n>)" each closed item with its number, its title and
+  its assignees or "unassigned", or "None." (SUB-23). For a theme no work item bears it says "No work item bears
+  <label>." and nothing else (SUB-24).
+- **R9.** When a theme has open work items, HERMES shows under "Open work items (<n>), in the order to handle
+  them" the button "Copy" and the block it copies, as rich text and as plain text, with the script and the
+  fallbacks of the page "To do" (`work-queues.md` R33, SUB-19): the title "<label>: <n> work items, <p> % done";
+  the bullets "Closed: <n> (<c> %)", "Open: <n>, of which <m> must-have (<must-have milestone of the profile>) and
+  <o> optional", the milestone only when the profile names one, "<n> open work items are blocked" and "<n> open
+  work items have no state" when there are some, and each state of R3, a near-final one followed by "(development
+  done, integration pending)" (SUB-17); then one numbered list of the open items in the order of R7. Each line
+  gives the number, linked to the tracker; "[P<priority> · must-have]" or "optional", with what the item has; the
+  title; then, separated by " · ", its workflow state, "blocked" when it bears the blocked label, or "no state";
+  its release with "(due <day>)" or "(no due date)", or "no release"; its assignees or "unassigned"; and, when it
+  waits for something, "blocked by" with the work items it still waits for, linked, and the requests not lifted,
+  linked when the profile gives their address (SUB-18, SUB-20, SUB-21). The closed items are not in the block.
+
+### Business rules and data
+
+- **Theme label.** `<prefix><level><separator><level>…`, the prefix and the separator being those of
+  `dependencies.themes` in the profile. The name of a theme is the label without the prefix.
+- **Weight of an item** (R2): closed 1; open in the state of rank r, from 1, among n workflow states: r / (n + 1);
+  open without state or in the blocked state: 0. Progress = round(100 × sum of the weights / items), a half going
+  to the even number; a theme without item has 0.
+- **Priority of an item without one**: after every level of the scale.
+- **Importance**: the must-have and optional labels of `workQueues.importance`; a profile without `workQueues`
+  gives none to any item.
+- **Blocked.** An open item is counted blocked when it waits for an open work item that is not in a near-final
+  state, for a work item the cache does not hold, or for a request its section does not mark lifted.
+
+### Errors and edge cases
+
+- **A profile without `dependencies` or without `dependencies.themes`**: both pages say that the profile names no
+  theme labels (R4).
+- **An unknown theme**: an empty report (R8); the address is not an error.
+- **A name with a character an address reserves**: the overview encodes it in the link; the report reads it
+  decoded.
+- **A work item that bears a theme twice** counts once in it.
+- **A cycle of blockers**: every item keeps its own urgency and a finite depth (`work-queues.md` R4).
+- **A blocker the cache does not hold** is listed in "blocked by" with the address the profile gives for a work
+  item, and counts as open.
+- **An empty cache**: no theme, no item without theme.
+
+### Non-functional requirements
+
+- **Read-only.** Both pages are `GET`, have no form, and change neither the store nor a tracker.
+- **Accessibility.** The progress is a `progress` element labelled "Progress", followed by its figures in text; a
+  near-final state is told in words.
+- **Security.** Titles and labels are escaped; only a web address becomes a link (`work-queues.md` R27).
+- **Purity.** The functions of the core read neither the clock nor the store.
+- **Parity.** The fixtures `themesOverview`, `orphanItems` and `themeReport` of `conformance/fixtures/themes/` are
+  replayed (the replay of `conformance.md`).
+
+### Success criteria
+
+- R1: the names, short names, depths and parents, a parent by a known theme, the open items by importance then
+  priority, no theme without label, another separator, a theme borne twice
+  (`ThemesTest.kt::placesTheThemesInTheirTree`).
+- R2: the counts, the closed share and the progress of a theme with a closed item, three states, a stateless and a
+  blocked item, and of a theme wholly closed (`ThemesTest.kt::weighsTheProgressOfATheme`).
+- R3: the states in workflow order, only those that have items, the near-final one marked
+  (`ThemesTest.kt::countsTheOpenItemsByState`).
+- R4: the title, the navigation, the header, the count, each column of each row, the step of a sub-theme, the link
+  of a report, no form that writes, a cache without theme, one theme, a profile without theme labels on both pages
+  (`ThemesPageTest.kt::showsTheOverviewOfTheThemes`).
+- R5: the open items without theme and none (`ThemesTest.kt::findsTheItemsWithoutTheme`); the list with its two
+  links, a label of another family, and the sentence without any (`ThemesPageTest.kt::listsTheItemsWithoutTheme`).
+- R6: the items of a theme and of a sub-theme, the stateless items, what an item still waits for, the blocked
+  count with a request, an unknown theme (`ThemesTest.kt::reportsOneTheme`).
+- R7: each key of the order in turn, a blocker inside and outside the theme, the states, a cycle
+  (`ThemesTest.kt::ordersTheOpenItemsOfATheme`).
+- R8: the title, the links, the figures with and without stateless and blocked items, the progress by state, the
+  closed items, a sub-theme, an unknown theme, a theme without open item
+  (`ThemesPageTest.kt::showsTheReportOfATheme`).
+- R9: the button, the block, its title, its bullets, each part of a line, a request and a work item waited for
+  (`ThemesPageTest.kt::showsTheListToCopy`).
+- R1 to R3, R5 to R7: the fixtures `themesOverview`, `orphanItems` and `themeReport`, replayed (the replay of
+  `conformance.md`).
+
+### Out of scope / deferred
+
+- **The writes of the theme labels**: creating a theme (SUB-12), renaming it (SUB-13) and deleting it (SUB-14),
+  which are BKL-07, BKL-34, BKL-35 and BKL-36 of the backlog, and **the themes no work item bears**, read from the
+  tracker (SUB-11): the next part of the slice, #138, which first gives the connector its label writes.
+- **Hiding and showing the descendants of a theme** (the rest of SUB-10): the tree is shown whole; a project has a
+  few dozen themes.
+- **The banner of the labels to migrate** (SUB-06): deferred with the label migration
+  (`docs/inventory/themes.md` § Decisions).
+- **The shared, read-only pages of the themes** (SUB-25): with the slice "Settings, secrets, roles, sharing,
+  history".
+- **The edit panel and the bulk bar inside the report** (the rest of SUB-04), and **the table of the open items
+  with its badges** (the rest of SUB-20 and SUB-21, a lifted blocker struck through): the report has one list,
+  R9, and links the page of work items filtered on the theme, which edits (§ Decisions).
+- **The colours of the states and of the importance** (a part of SUB-20): with the application theme, hermes#37.
+
+## 2. Technical solution
+
+### Design
+
+- `Themes.kt` (core, common) works on the `PlanItem` of the work queues, which already carries the themes, the
+  importance, the priority, the state and the blockers of an item as the profile reads them. `themesOverview`
+  groups by theme and builds the rows (R1 to R3); `itemsWithoutTheme` (R5); `themeReport` filters one theme and
+  orders its open items (R6, R7). The order reuses the graph of the planner, `Ordering` of `WorkQueues.kt`, for
+  what each item unblocks, its depth and what it still waits for, and applies its own urgency.
+- `PlanItem` gains `release` and `releaseDue`, filled by `planItems` from the milestone of the work item.
+- `ThemesPage.kt` (app): `themesPages` serves the two routes from the cache; the copy button reuses `to-do.js`
+  through the same identifiers. `ToDoView.kt`: `pagesNav` gains "Themes". `Main.kt` installs the pages.
+
+### Data model and migrations
+
+None.
+
+### Interfaces
+
+| Interface | Input | Output |
+|-----------|-------|--------|
+| `GET /themes` | none | the overview (R4, R5) |
+| `GET /themes/<name>` | the name of a theme without its prefix, encoded | the report (R8, R9) |
+| `themesOverview` | `items: List<PlanItem>`, `rules: ThemeRules`, `known: Collection<String> = emptyList()` | `List<ThemeRow>`: `name`, `shortName`, `depth`, `parent`, `hasChildren`, `figures`, `withoutState`, `openItems`, `closedItems` |
+| `itemsWithoutTheme` | `items` | the open `PlanItem`s without theme |
+| `themeReport` | `items`, `theme`, `rules` | `ThemeReport`: `name`, `figures`, `withoutState`, `blockedCount`, `openItems`, `closedItems`, `openBlockers` |
+| `ThemeRules` | `separator`, `workflowStates`, `nearFinalStates`, `blockedLabel` | what the themes read of a profile |
+| `ThemeFigures` | | `total`, `open`, `closed`, `mustHave`, `optional`, `progress`, `closedPercent`, `byState: List<StateCount(state, count, nearFinal)>` |
+
+### Traceability
+
+| Req. | Code | Tests |
+|------|------|-------|
+| R1 to R3 | `Themes.kt` (`themesOverview`) | `ThemesTest.kt`, `ConformanceReplayTest.kt` |
+| R4, R5 | `ThemesPage.kt`, `Themes.kt` (`itemsWithoutTheme`) | `ThemesPageTest.kt`, `ThemesTest.kt`, `ConformanceReplayTest.kt` |
+| R6, R7 | `Themes.kt` (`themeReport`), `WorkQueues.kt` (`Ordering`) | `ThemesTest.kt`, `ConformanceReplayTest.kt` |
+| R8, R9 | `ThemesPage.kt` | `ThemesPageTest.kt` |
+
+### Decisions and pitfalls
+
+- **A blocked item is never without state** (2026-12-19, #137): the overview of the reference counts it so, its
+  report does not. The owner ruled that reference defects are fixed (`docs/inventory/themes.md` § Decisions): both
+  count the same, and the fixture keeps blocked items out of its overview cases.
+- **An item in the blocked state counts 0 in the progress** (2026-12-19, #137): the reference weighs every state
+  by its rank, and a profile may list the blocked label among its states, as the example profile does, last. Its
+  rank says nothing of the way done; a blocked item weighs as one without state, the prudent reading.
+- **An item that waits for a request is blocked** (2026-12-19, #137): the report of the reference counts only the
+  items that wait for a work item, while its own dependency engine counts both. One rule: `dependencies.md` R7.
+- **One list, not a list and a table** (2026-12-19, #137): the reference shows the open items twice, in the block
+  to copy and in a table with edit panels. The line of R9 carries every datum of the table; editing lives on the
+  page of work items, one link away, filtered on the theme.
+- **The order of a theme is not the order of the queues** (2026-12-19, #137): the queues rank by due date and by
+  step (`work-queues.md` R5, R7); the report of a theme ranks by release, which is what its readers plan by. The
+  two share the graph of the blockers, not the urgency. The fixture `themeReport` pins it.
+- **No refresh button on these pages** (2026-12-19, #137): they say when the cache was refreshed; the pages that
+  steer the work refresh it.
+- **Pitfall: `PlanItem.themes` has no prefix**, and `planItems` has already left out the labels of another family
+  written with the same prefix: `Themes.kt` never reads a label.
+- **Pitfall: the copy script wires `copy-plan` and `plan-copy`**, the identifiers of the page "To do": the report
+  of a theme uses the same two so that one script serves both pages.
+
+### Open questions
+
+None.

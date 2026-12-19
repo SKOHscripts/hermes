@@ -156,6 +156,8 @@ then shadow run with zero difference, then done.
   and its overlaps, is on the page "Milestones" (#123), and the dashboard of a version, with its burn-up and its
   go/no-go, on the inventory filtered on it (#126), with the team flow: delivery time, bottlenecks and stuck work
   items (#129); the roadmap follows the releases on the page "Milestones" (#131); the weekly report is the page "Report", specified in [`weekly-report.md`](../spec/weekly-report.md) (#135), which ends the slice. The cache records the day a work item entered its release, its state and its blocked state, and the durations of the states left (#133); what the figures still wait for from the history is #127.
+- Themes. The overview of the themes and the report of one theme are the pages "Themes", specified in
+  [`themes.md`](../spec/themes.md) (#137); the writes of the theme labels follow (#138).
 - Release notes and exports.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.
