@@ -53,6 +53,12 @@ interface DeliveryTracker {
 
     /** Sends [change] to milestone [id] in one write (R25); answers the milestone after it. */
     suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone
+
+    /** The comments of work item [number], in the tracker's order (R26). */
+    suspend fun comments(number: Long): List<Comment>
+
+    /** Adds a comment to work item [number] (R26): the reminders of WALL-E only, never the application (GRD-12). */
+    suspend fun addComment(number: Long, body: String)
 }
 
 /**
@@ -75,6 +81,7 @@ enum class Capability(val label: String) {
     ASSIGNEES("assignees"),
     LINKS("links"),
     HISTORY("history"),
+    COMMENTS("comments"),
 }
 
 /**
