@@ -4,10 +4,17 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.links.LinkFilters
+import com.skohscripts.hermes.core.links.LinkRow
+import com.skohscripts.hermes.core.links.LinkStats
 import com.skohscripts.hermes.core.links.LinkWrites
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.afterWrites
+import com.skohscripts.hermes.core.links.dashboardRows
 import com.skohscripts.hermes.core.links.discoverSubRequests
+import com.skohscripts.hermes.core.links.groupRows
+import com.skohscripts.hermes.core.links.linkRow
+import com.skohscripts.hermes.core.links.linkStats
 import com.skohscripts.hermes.core.links.syncLinks
 import com.skohscripts.hermes.core.links.writeWorkItems
 import com.skohscripts.hermes.core.links.workItemIds
@@ -15,6 +22,9 @@ import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.formUrlEncode
+import io.ktor.http.parseQueryString
 import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.html.respondHtml
@@ -32,6 +42,7 @@ import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.ThScope
+import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
@@ -40,13 +51,16 @@ import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.head
+import kotlinx.html.hiddenInput
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.lang
 import kotlinx.html.li
 import kotlinx.html.meta
+import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
+import kotlinx.html.select
 import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
@@ -104,14 +118,15 @@ internal class LinkSync(
         relatedLinks = profile.requestTracker?.relatedLinks ?: true,
     )
 
-    /** One sync, after the one that runs; the sentence of its notice (links R8, R14). */
-    suspend fun run(requests: RequestTracker): String {
+    /** One sync, after the one that runs, of every link or of the link of [only] (links R20); the sentence of its notice (links R8, R14). */
+    suspend fun run(requests: RequestTracker, only: Long? = null): String {
         val delivery = profile.deliveryTracker
         val (result, writes) = syncing.withLock {
             val before = withContext(Dispatchers.IO) { links.all() }
             val now = Instant.now().toString()
-            val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now, failed)
-            val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed) }
+            val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now, failed, only)
+            val items = only?.let { id -> result.links.firstOrNull { it.request == id }?.workItems.orEmpty().toSet() }
+            val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed, items) }
             if (writes != null) withContext(Dispatchers.IO) { writes.written.forEach { store.saveWorkItem(delivery.apiUrl, delivery.project, it) } }
             val synced = result.links.map { if (writes == null) it else it.afterWrites(writes, now) }.associateBy { it.request }
             // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
@@ -127,7 +142,42 @@ internal class LinkSync(
     }
 }
 
-/** The page of the links between requests and work items (links R3 to R6, R10), with the button of their [sync]. */
+/** The filters and the view that `GET /links` reads from its address (links R18, R19). */
+private data class LinkQuery(val filters: LinkFilters = LinkFilters(), val byVersion: Boolean = false) {
+    /** The query string that gives this view again, empty for the whole list by batch. */
+    val query: String
+        get() = Parameters.build {
+            filters.batches.forEach { append("batch", it) }
+            filters.statuses.forEach { append("status", it) }
+            filters.versions.forEach { append("version", it) }
+            if (filters.remainingOnly) append("remaining", "1")
+            if (filters.resolvedOnly) append("resolved", "1")
+            if (filters.driftOnly) append("drift", "1")
+            if (filters.withoutWorkItem) append("unlinked", "1")
+            if (byVersion) append("view", "version")
+        }.formUrlEncode()
+    val address: String get() = if (query.isEmpty()) "/links" else "/links?$query"
+
+    fun with(filters: LinkFilters) = copy(filters = filters).address
+}
+
+private fun Parameters.linkQuery(): LinkQuery {
+    fun values(name: String) = getAll(name).orEmpty().filter(String::isNotEmpty)
+    fun flag(name: String) = !this[name].isNullOrEmpty()
+    val filters = LinkFilters(
+        values("batch"), values("status"), values("version"),
+        remainingOnly = flag("remaining"), resolvedOnly = flag("resolved"), driftOnly = flag("drift"), withoutWorkItem = flag("unlinked"),
+    )
+    return LinkQuery(filters, this["view"] == "version")
+}
+
+/** The address of the list as the form's hidden field `back` describes it: read as filters, so never another place (links R18). */
+private fun Parameters.back(): String = parseQueryString(this["back"].orEmpty()).linkQuery().address
+
+/**
+ * The page of the links between requests and work items (links R3 to R6, R10), their dashboard (links R16 to R19),
+ * and the buttons of their [sync], whole or of one link (links R20).
+ */
 internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: Notice, sync: LinkSync = LinkSync(profile, store)) {
     val delivery = profile.deliveryTracker
     val links = sync.links
@@ -151,6 +201,10 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
                 (if (configured) links.all() else emptyList()) to store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number }
             }
             val shown = notice.take()
+            val query = call.request.queryParameters.linkQuery()
+            val closed = cached.values.filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
+            val rows = recorded.map { linkRow(it, closed) }
+            val listed = dashboardRows(rows, query.filters)
             call.respondHtml {
                 lang = message("language")
                 head {
@@ -197,7 +251,24 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
                         }
                         p { +message("links.projectHint", delivery.project) }
                     }
-                    if (recorded.isEmpty()) p { +message("links.empty") } else linkTable(recorded, cached, delivery.project, profile.dependencies?.requestAddress)
+                    if (recorded.isEmpty()) {
+                        p { +message("links.empty") }
+                        return@body
+                    }
+                    counts(linkStats(rows), query)
+                    filterForm(rows, query)
+                    if (!query.filters.none) {
+                        p {
+                            +message("links.shown", "${listed.size}", "${rows.size}")
+                            +" "
+                            a(href = query.with(LinkFilters())) { +message("links.all") }
+                        }
+                    }
+                    if (listed.isEmpty()) p { +message("links.noMatch") }
+                    for ((name, group) in groupRows(listed, query.byVersion)) {
+                        val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
+                        linkTable(group, caption, cached, profile.dependencies?.requestAddress, query.query, requests != null)
+                    }
                 }
             }
         }
@@ -218,7 +289,8 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
         post("/links/{request}") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val request = call.parameters["request"]?.toLongOrNull()?.takeIf { configured }
-            val workItems = workItemIds(call.receiveParameters()["workItems"].orEmpty())
+            val form = call.receiveParameters()
+            val workItems = workItemIds(form["workItems"].orEmpty())
             var hadNone = false
             val changed = links.change { all ->
                 hadNone = all.any { it.request == request && it.workItems.isEmpty() }
@@ -226,7 +298,7 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
             }
             if (!changed) return@post call.respond(HttpStatusCode.NotFound)
             notice.set(message("links.changed", "$request") + discovered(request.takeIf { hadNone && workItems.isNotEmpty() }))
-            call.seeOther("/links")
+            call.seeOther(form.back())
         }
         post("/links/sync") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -234,15 +306,23 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
             notice.set(sync.run(requests))
             call.seeOther("/links")
         }
+        post("/links/{request}/sync") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val request = call.parameters["request"]?.toLongOrNull()
+            if (requests == null || withContext(Dispatchers.IO) { links.all() }.none { it.request == request }) return@post call.respond(HttpStatusCode.NotFound)
+            notice.set(sync.run(requests, request))
+            call.seeOther(call.receiveParameters().back())
+        }
         post("/links/{request}/delete") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val request = call.parameters["request"]?.toLongOrNull()?.takeIf { configured }
-            val confirmed = call.receiveParameters()["confirm"] != null
+            val form = call.receiveParameters()
+            val confirmed = form["confirm"] != null
             // Without the box the list is written back as it is: only the answer says whether the link exists.
             val known = links.change { all -> if (all.none { it.request == request }) null else all.filterNot { confirmed && it.request == request } }
             if (!known) return@post call.respond(HttpStatusCode.NotFound)
             notice.set(message(if (confirmed) "links.deleted" else "links.unconfirmed", "$request"))
-            call.seeOther("/links")
+            call.seeOther(form.back())
         }
     }
 }
@@ -253,15 +333,96 @@ private fun FlowContent.workItemsField(value: String) = label {
     input(type = InputType.text, name = "workItems") { if (value.isNotEmpty()) this.value = value }
 }
 
-private fun FlowContent.linkTable(links: List<RequestLink>, cached: Map<Long, WorkItem>, project: String, requestAddress: String?) = table {
-    caption { +message("links.caption", project) }
+/** The counts of every link, each a way into the list filtered to it (links R17). */
+private fun FlowContent.counts(stats: LinkStats, query: LinkQuery) {
+    fun FlowContent.count(text: String, filters: LinkFilters) {
+        +" · "
+        a(href = query.with(filters)) { +text }
+    }
+    p {
+        +message("links.count.total", stats.total)
+        count(message("links.count.resolved", "${stats.resolved}", "${stats.resolvedPercent}"), LinkFilters(resolvedOnly = true))
+        count(message("links.count.remaining", "${stats.remaining}"), LinkFilters(remainingOnly = true))
+        count(message("links.count.toClose", "${stats.toClose}"), LinkFilters(remainingOnly = true, resolvedOnly = true))
+        count(message("links.count.drifts", stats.drifted), LinkFilters(driftOnly = true))
+        count(message("links.count.unlinked", "${stats.withoutWorkItem}"), LinkFilters(withoutWorkItem = true))
+    }
+    if (stats.byVersion.isEmpty()) return
+    p {
+        for ((index, version) in stats.byVersion.withIndex()) {
+            if (index > 0) +" · "
+            a(href = query.with(LinkFilters(versions = listOf(version.version!!)))) {
+                +message("links.count.version", version.version!!, "${version.remaining}", "${version.total}")
+            }
+        }
+        stats.withoutVersion?.let { +" · ${message("links.count.version", message("links.noVersion"), "${it.remaining}", "${it.total}")}" }
+    }
+}
+
+/** The form of the filters and of the view, with the current choice (links R18, R19). */
+private fun FlowContent.filterForm(rows: List<LinkRow>, query: LinkQuery) = form(action = "/links", method = FormMethod.get) {
+    fun FlowContent.choices(name: String, chosen: List<String>, value: (RequestLink) -> String?) = label {
+        +message("links.filter.$name")
+        +" "
+        select {
+            this.name = name
+            multiple = true
+            for (known in rows.mapNotNull { value(it.link)?.takeIf(String::isNotEmpty) }.distinct().sorted()) {
+                option {
+                    selected = known in chosen
+                    +known
+                }
+            }
+        }
+        +" "
+    }
+    fun FlowContent.flag(name: String, set: Boolean) = label {
+        input(type = InputType.checkBox, name = name) {
+            value = "1"
+            checked = set
+        }
+        +" ${message("links.filter.$name")} "
+    }
+    p {
+        choices("batch", query.filters.batches) { it.batch }
+        choices("status", query.filters.statuses) { it.status }
+        choices("version", query.filters.versions) { it.version }
+    }
+    p {
+        flag("remaining", query.filters.remainingOnly)
+        flag("resolved", query.filters.resolvedOnly)
+        flag("drift", query.filters.driftOnly)
+        flag("unlinked", query.filters.withoutWorkItem)
+        label {
+            +message("links.filter.view")
+            +" "
+            select {
+                name = "view"
+                for (view in listOf("batch", "version")) {
+                    option {
+                        value = view
+                        selected = (view == "version") == query.byVersion
+                        +message("links.view.$view")
+                    }
+                }
+            }
+        }
+        +" "
+        button { +message("filter.submit") }
+    }
+}
+
+/** One table of links (links R10, R16); its forms come back to the view of [back], and [canSync] gives each row its sync (links R20). */
+private fun FlowContent.linkTable(rows: List<LinkRow>, caption: String, cached: Map<Long, WorkItem>, requestAddress: String?, back: String, canSync: Boolean) = table {
+    caption { +caption }
     thead {
         tr {
             for (column in listOf("request", "status", "batch", "version", "fields", "synced", "workItems", "edit")) th(ThScope.col) { +message("links.column.$column") }
         }
     }
     tbody {
-        for (link in links) {
+        for (row in rows) {
+            val link = row.link
             tr {
                 td {
                     linked("#${link.request}", requestAddress?.replace("{id}", "${link.request}"))
@@ -269,7 +430,10 @@ private fun FlowContent.linkTable(links: List<RequestLink>, cached: Map<Long, Wo
                     link.parent?.let { +" · ${message("links.subRequest", "$it")}" }
                     link.error?.let { +" · ${message("links.error", it)}" }
                 }
-                td { +link.status }
+                td {
+                    +link.status
+                    row.drift?.let { +" · ${message("links.drift.${it.name}")}" }
+                }
                 td { +link.batch }
                 td { +link.version.orEmpty() }
                 td {
@@ -279,7 +443,18 @@ private fun FlowContent.linkTable(links: List<RequestLink>, cached: Map<Long, Wo
                         "$name: $value$was"
                     }
                 }
-                td { +link.syncedAt?.let { localTime(Instant.parse(it)) }.orEmpty() }
+                td {
+                    +link.syncedAt?.let { localTime(Instant.parse(it)) }.orEmpty()
+                    if (canSync) {
+                        form(action = "/links/${link.request}/sync", method = FormMethod.post) {
+                            hiddenInput(name = "back") { value = back }
+                            button(type = ButtonType.submit) {
+                                attributes["aria-label"] = message("links.syncOneLabel", "${link.request}")
+                                +message("links.syncOne")
+                            }
+                        }
+                    }
+                }
                 td {
                     if (link.workItems.isEmpty()) {
                         +message("links.none")
@@ -299,6 +474,7 @@ private fun FlowContent.linkTable(links: List<RequestLink>, cached: Map<Long, Wo
                     details {
                         summary { +message("links.editOne", "${link.request}") }
                         form(action = "/links/${link.request}", method = FormMethod.post) {
+                            hiddenInput(name = "back") { value = back }
                             p {
                                 workItemsField(link.workItems.joinToString(", "))
                                 +" "
@@ -306,6 +482,7 @@ private fun FlowContent.linkTable(links: List<RequestLink>, cached: Map<Long, Wo
                             }
                         }
                         form(action = "/links/${link.request}/delete", method = FormMethod.post) {
+                            hiddenInput(name = "back") { value = back }
                             p {
                                 label {
                                     input(type = InputType.checkBox, name = "confirm") { required = true }

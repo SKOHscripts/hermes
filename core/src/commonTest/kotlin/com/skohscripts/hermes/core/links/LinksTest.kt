@@ -6,6 +6,8 @@ import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class LinksTest {
     /** links R2: commas and semicolons separate; blanks, words, zero and negatives are dropped; a duplicate keeps its first place. */
@@ -76,5 +78,71 @@ class LinksTest {
         assertEquals(WorkItemChange(), plannedLabels(item("version:1.9"), listOf(resolved, open.copy(syncedAt = null)), rules))
         assertEquals(WorkItemChange(), plannedLabels(item("version:1.9"), emptyList(), rules))
         assertEquals(WorkItemChange(), plannedLabels(item("version:1.9"), listOf(resolved), LinkWrites(solvableStatuses = listOf("Resolved"))))
+    }
+
+    /** links R16: a resolved request with open work is to close, closed work with an open request is reopened, and a link without work item never drifts; a work item the cache does not know is not closed. */
+    @Test
+    fun tellsTheDrift() {
+        fun row(workItems: List<Long>, closedAt: String?, closed: Set<Long>) = linkRow(RequestLink(101, workItems, closedAt = closedAt), closed)
+        val day = "2026-03-01T10:00:00Z"
+        assertEquals(Drift.TO_CLOSE, row(listOf(12, 13), day, setOf(12)).drift)
+        assertEquals(Drift.REOPENED, row(listOf(12, 13), null, setOf(12, 13)).drift)
+        assertEquals(null, row(listOf(12), null, emptySet()).drift)
+        assertEquals(null, row(listOf(12), day, setOf(12)).drift)
+        val alone = row(emptyList(), day, setOf(12))
+        assertTrue(alone.drift == null && alone.toClose && !alone.closed)
+        assertFalse(row(listOf(12, 99), null, setOf(12)).closed)
+    }
+
+    private val day = "2026-03-01T10:00:00Z"
+    private val dashboard = listOf(
+        LinkRow(RequestLink(101, listOf(12), status = "New", batch = "Batch B", version = "2.1.0"), closed = false, priority = 2.0, myPriority = 2),
+        LinkRow(RequestLink(102, listOf(13), status = "Resolved", batch = "Batch A", version = "2.0.0", closedAt = day), closed = false, priority = 0.0, myPriority = 0),
+        LinkRow(RequestLink(103, status = "In progress", batch = "Batch A"), closed = false),
+        LinkRow(RequestLink(104, listOf(14), status = "New", batch = "Batch A", version = "2.1.0"), closed = true, priority = 1.0),
+        LinkRow(RequestLink(105, listOf(15), status = "Resolved", batch = "Batch A", version = "2.0.0", closedAt = day), closed = true, priority = 1.0, myPriority = 1),
+        LinkRow(RequestLink(106, listOf(16), parent = 102, status = "New", batch = "Batch A", version = "2.0.0"), closed = false),
+    )
+
+    /** links R17: the links counted, the percentage rounded with a half to the even number, the versions by name and the links without version apart. */
+    @Test
+    fun countsTheLinks() {
+        assertEquals(
+            LinkStats(
+                total = 6, resolved = 2, resolvedPercent = 33, remaining = 4, toClose = 1, drifted = 2, withoutWorkItem = 1,
+                byVersion = listOf(VersionCount("2.0.0", 3, 2), VersionCount("2.1.0", 2, 1)), withoutVersion = VersionCount(null, 1, 1),
+            ),
+            linkStats(dashboard),
+        )
+        assertEquals(LinkStats(0, 0, 0, 0, 0, 0, 0, emptyList(), null), linkStats(emptyList()))
+        // 1 of 8 is 12.5 %: 12, the even one; 3 of 8 is 37.5 %: 38.
+        val eight = (1..8L).map { LinkRow(RequestLink(it, closedAt = day.takeIf { _ -> it <= 3 }), closed = false) }
+        assertEquals(38, linkStats(eight).resolvedPercent)
+        assertEquals(12, linkStats(eight.map { it.copy(link = it.link.copy(closedAt = day.takeIf { _ -> it.link.request == 1L })) }).resolvedPercent)
+    }
+
+    /** links R18, R19: the values of one filter are alternatives and the filters add up; the list goes by batch, final priority, then number, a sub-request after its parent or last without it; the groups by batch follow the list, those by version their name. */
+    @Test
+    fun filtersAndOrdersTheLinks() {
+        fun listed(filters: LinkFilters = LinkFilters()) = dashboardRows(dashboard, filters).map { it.link.request }
+        assertEquals(listOf(102L, 106, 104, 105, 103, 101), listed())
+        assertEquals(listOf(102L, 106, 104, 105, 101), listed(LinkFilters(batches = listOf("Batch A", "Batch B"), statuses = listOf("New", "Resolved"))))
+        assertEquals(listOf(104L, 101), listed(LinkFilters(versions = listOf("2.1.0"))))
+        assertEquals(listOf(102L, 106, 104, 103), listed(LinkFilters(myPriorities = listOf("0", NOT_RATED))))
+        assertEquals(listOf(102L, 106, 103, 101), listed(LinkFilters(remainingOnly = true)))
+        assertEquals(listOf(102L, 105), listed(LinkFilters(resolvedOnly = true)))
+        assertEquals(listOf(102L), listed(LinkFilters(resolvedOnly = true, remainingOnly = true)))
+        assertEquals(listOf(102L, 104), listed(LinkFilters(driftOnly = true)))
+        assertEquals(listOf(103L), listed(LinkFilters(withoutWorkItem = true)))
+        // A sub-request whose parent is filtered out goes last.
+        assertEquals(listOf(104L, 101, 106), listed(LinkFilters(statuses = listOf("New"))))
+        assertTrue(LinkFilters().none && !LinkFilters(driftOnly = true).none)
+
+        fun groups(byVersion: Boolean) = groupRows(dashboardRows(dashboard), byVersion).map { (name, rows) -> name to rows.map { it.link.request } }
+        assertEquals(listOf("Batch A" to listOf(102L, 106, 104, 105, 103), "Batch B" to listOf(101L)), groups(byVersion = false))
+        assertEquals(listOf("2.0.0" to listOf(102L, 106, 105), "2.1.0" to listOf(104L, 101), null to listOf(103L)), groups(byVersion = true))
+        // A link without batch comes first, in a group without name.
+        val loose = dashboard + LinkRow(RequestLink(200), closed = false)
+        assertEquals(listOf(null, "Batch A", "Batch B"), groupRows(dashboardRows(loose), byVersion = false).map { it.first })
     }
 }

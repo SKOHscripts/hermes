@@ -89,7 +89,7 @@ class LinksPageTest {
             for (part in listOf(
                 "<html lang=\"en\">", "<title>Links · HERMES</title>", "<h1>Links</h1>",
                 "<a href=\"/milestones\">Milestones</a> · <a href=\"/links\" aria-current=\"page\">Links</a>",
-                "<p>$PROJECT on gitlab.example.org</p>", "<caption>Links of $PROJECT</caption>",
+                "<p>$PROJECT on gitlab.example.org</p>", "<caption>No batch: 2 links</caption>",
                 "<a href=\"https://requests.example.org/issues/205\">#205</a>",
                 "<li><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a> Export &lt;the&gt; list</li>",
                 "<li><a href=\"https://gitlab.example.org/$PROJECT/-/issues/13\">#13</a> Old import (closed)</li>", "<li>#99</li>",
@@ -219,13 +219,14 @@ class LinksPageTest {
             val html = client.get("/links").bodyAsText()
             assertTrue("<p role=\"status\">Synchronised: 2 requests read, 1 failed, 1 sub-request discovered.</p>" in html, html)
             assertEquals(listOf("sync: #205: request #205 was not found (HTTP 404)"), err)
-            val table = rows(html)
+            // One table per batch: the heading once, then the rows by request.
+            val table = rows(html).let { all -> listOf(all[0]) + all.filter { it[0].startsWith("#") }.sortedBy { it[0] } }
             assertEquals(listOf("Request", "Status", "Batch", "Version", "Followed fields", "Synchronised", "Work items", "Edit"), table[0])
             assertEquals(listOf("#101 Export", "In progress", "Batch A", "2.1", "Customer: Team A"), table[1].take(5))
-            assertTrue(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}").matches(table[1][5]), table[1][5])
+            assertTrue(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} Synchronise").matches(table[1][5]), table[1][5])
             assertEquals(listOf("#102 Export as CSV · sub-request of #101", "New", "Batch A", "", "Customer:"), table[2].take(5))
             assertEquals("#12 Export <the> list", table[2][6])
-            assertEquals(listOf("#205 · Error: request #205 was not found (HTTP 404)", "", "", "", "", "", "no work item"), table[3].take(7))
+            assertEquals(listOf("#205 · Error: request #205 was not found (HTTP 404)", "", "", "", "", "Synchronise", "no work item"), table[3].take(7))
 
             // A followed field that changed says what it was; a form sent during the sync keeps its work items and its deletion.
             tracker.requests[101] = tracker.requests.getValue(101).copy(customFields = mapOf("Customer" to "Team B"))
@@ -236,7 +237,11 @@ class LinksPageTest {
             }
             client.form("/links/sync")
             val after = rows(client.get("/links").bodyAsText())
-            assertEquals(listOf("#101 Export", "In progress", "Batch A", "2.1", "Customer: Team B (was Team A)"), after[1].take(5))
+            // Its work is now #13, closed, while the request is not resolved (links R16).
+            assertEquals(
+                listOf("#101 Export", "In progress · Reopened: the work is closed, the request is not resolved.", "Batch A", "2.1", "Customer: Team B (was Team A)"),
+                after[1].take(5),
+            )
             assertEquals("#13 Old import (closed)", after[1][6])
             assertEquals(listOf(101L, 102L), links.all().map { it.request })
         }
@@ -309,6 +314,129 @@ class LinksPageTest {
             assertEquals(HttpStatusCode.SeeOther, client.form("/links", "request" to "999", "workItems" to "12").status)
             assertEquals("Link of request #999 recorded.", client.notice())
             assertEquals(listOf("sync: sub-requests of #999: request #999 was not found (HTTP 404)"), err)
+        }
+    }
+
+    private val day = "2026-03-01T10:00:00Z"
+
+    /** Five links: #101 to close with its sub-request #104, #102 reopened, #103 without work item, #105 without batch. */
+    private suspend fun dashboard() = links.change {
+        listOf(
+            RequestLink(101, listOf(12), status = "Resolved", batch = "Batch B", version = "2.1", closedAt = day),
+            RequestLink(102, listOf(13), status = "New", batch = "Batch A", version = "2.0"),
+            RequestLink(103, status = "New", batch = "Batch A"),
+            RequestLink(104, listOf(13), parent = 101, status = "Resolved", batch = "Batch B", version = "2.1", closedAt = day),
+            RequestLink(105, listOf(12)),
+        )
+    }
+
+    private fun listed(html: String) = rows(html).filter { it[0].startsWith("#") }.map { it[0].substringBefore(" ") }
+
+    /** links R16, R17, R19: the page counts every link, each count a link to its filter, says the drift of a row, and shows one table per batch, or per version, in the order of the dashboard. */
+    @Test
+    fun showsTheDashboard() = pages { client ->
+        dashboard()
+        val html = client.get("/links").bodyAsText()
+        for (part in listOf(
+            "<p>5 links · <a href=\"/links?resolved=1\">2 resolved (40 %)</a> · <a href=\"/links?remaining=1\">3 remaining</a> · " +
+                "<a href=\"/links?remaining=1&amp;resolved=1\">1 to close</a> · <a href=\"/links?drift=1\">2 drifts</a> · <a href=\"/links?unlinked=1\">1 without work item</a></p>",
+            "<p><a href=\"/links?version=2.0\">2.0: 0 of 1 remaining</a> · <a href=\"/links?version=2.1\">2.1: 1 of 2 remaining</a> · No version: 2 of 2 remaining</p>",
+        )) assertTrue(part in html, "$part\n$html")
+        assertEquals(listOf("No batch: 1 link", "Batch A: 2 links", "Batch B: 2 links"), Regex("<caption>([^<]*)</caption>").findAll(html).map { it.groupValues[1] }.toList())
+        assertEquals(listOf("#105", "#102", "#103", "#101", "#104"), listed(html))
+        val statuses = rows(html).filter { it[0].startsWith("#") }.associate { it[0].substringBefore(" ") to it[1] }
+        assertEquals("Resolved · To close: the request is resolved, the work is open.", statuses["#101"])
+        assertEquals("New · Reopened: the work is closed, the request is not resolved.", statuses["#102"])
+        assertEquals(listOf("New", "Resolved", ""), listOf("#103", "#104", "#105").map { statuses[it] })
+        assertFalse("links shown" in html || "No link matches" in html)
+
+        val byVersion = client.get("/links?view=version").bodyAsText()
+        assertEquals(listOf("2.0: 1 link", "2.1: 2 links", "No version: 2 links"), Regex("<caption>([^<]*)</caption>").findAll(byVersion).map { it.groupValues[1] }.toList())
+        assertEquals(listOf("#102", "#101", "#104", "#105", "#103"), listed(byVersion))
+        // The counts keep the view.
+        assertTrue("<a href=\"/links?drift=1&amp;view=version\">2 drifts</a>" in byVersion, byVersion)
+        // One link, one drift: the singular.
+        links.change { it.take(1) }
+        assertTrue("<p>1 link · " in client.get("/links").bodyAsText() && "\">1 drift</a>" in client.get("/links").bodyAsText())
+    }
+
+    /** links R18: the filters of the address keep the links that pass them all, several values of one being alternatives; the form shows the choice, the page says how many are shown, and the forms of a row come back to the same view. */
+    @Test
+    fun filtersTheLinks() = pages { client ->
+        dashboard()
+        suspend fun at(query: String) = client.get("/links$query").bodyAsText()
+        val html = at("?batch=Batch+A&batch=Batch+B&status=New")
+        assertEquals(listOf("#102", "#103"), listed(html))
+        for (part in listOf(
+            "<form action=\"/links\" method=\"get\">", "<select name=\"batch\" multiple=\"multiple\">", "<option selected=\"selected\">Batch A</option>",
+            "<option selected=\"selected\">Batch B</option>", "<option selected=\"selected\">New</option>", "<option>Resolved</option>", "<option>2.0</option>",
+            "<input type=\"checkbox\" name=\"drift\" value=\"1\">", "<option value=\"batch\" selected=\"selected\">batch</option>", "<button>Filter</button>",
+            "<p>2 of 5 links shown. <a href=\"/links\">Show all links</a></p>",
+            "<input type=\"hidden\" name=\"back\" value=\"batch=Batch+A&amp;batch=Batch+B&amp;status=New\">",
+        )) assertTrue(part in html, "$part\n$html")
+        // The counts are those of every link.
+        assertTrue("<p>5 links · " in html)
+        assertEquals(listOf("#102", "#101"), listed(at("?drift=1")))
+        assertEquals(listOf("#103"), listed(at("?unlinked=1")))
+        assertEquals(listOf("#101"), listed(at("?resolved=1&remaining=1")))
+        assertEquals(listOf("#105", "#103", "#101"), listed(at("?remaining=1")))
+        assertEquals(listOf("#101", "#104"), listed(at("?version=2.1&version=9.9")))
+        val flagged = at("?drift=1&view=version")
+        for (part in listOf(
+            "<input type=\"checkbox\" name=\"drift\" value=\"1\" checked=\"checked\">", "<option value=\"version\" selected=\"selected\">version</option>",
+            "<p>2 of 5 links shown. <a href=\"/links?view=version\">Show all links</a></p>",
+        )) assertTrue(part in flagged, "$part\n$flagged")
+        val none = at("?status=Nope")
+        assertTrue("<p>No link matches the filters.</p>" in none && "<table" !in none && "<p>0 of 5 links shown. " in none, none)
+        // Empty values are no filter.
+        val all = at("?batch=&status=&drift=")
+        assertTrue(listed(all).size == 5 && "links shown" !in all, all)
+
+        // The forms of a row come back to the view they were sent from, and nowhere else.
+        assertEquals("/links?status=New&view=version", client.form("/links/102", "workItems" to "12", "back" to "status=New&view=version").headers[HttpHeaders.Location])
+        assertEquals("/links?drift=1", client.form("/links/105/delete", "confirm" to "on", "back" to "drift=1").headers[HttpHeaders.Location])
+        assertEquals("/links", client.form("/links/102", "workItems" to "12", "back" to "https://elsewhere.example.org/?next=1").headers[HttpHeaders.Location])
+    }
+
+    /** links R20: the sync of one row reads its request and the sub-requests it discovers, leaves the other links, and writes its work items only, planned with every link that targets them. */
+    @Test
+    fun synchronisesOneRow() {
+        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(PROJECT, store.workItems(API, PROJECT)) }
+        val delivery = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0)
+        val profile = example.copy(workQueues = example.workQueues!!.copy(solvableState = "state::solvable"))
+        val tracker = StubRequests(
+            mutableMapOf(
+                101L to Request(101, "Export", "Resolved", "Batch A", "2.1"), 102L to Request(102, "Import", "New", "Batch A", "2.2"),
+                300L to Request(300, "Leaf", "Resolved", "Batch A", "2.1"),
+            ),
+            mapOf(101L to listOf(300L)),
+        )
+        pages(profile, tracker, tracker = delivery) { client ->
+            links.change { listOf(RequestLink(101, listOf(12, 13)), RequestLink(102, listOf(13))) }
+            val page = client.get("/links").bodyAsText()
+            assertTrue("<form action=\"/links/101/sync\" method=\"post\">" in page && "<button type=\"submit\" aria-label=\"Synchronise request #101\">Synchronise</button>" in page, page)
+
+            val answer = client.form("/links/101/sync", "back" to "view=version")
+            assertEquals(HttpStatusCode.SeeOther to "/links?view=version", answer.status to answer.headers[HttpHeaders.Location])
+            assertEquals("Synchronised: 2 requests read, 0 failed, 1 sub-request discovered. Work items: 1 changed, 0 failed; related marks added: 1.", client.notice())
+            assertEquals(listOf("Resolved", "", "Resolved"), links.all().map { it.status })
+            assertEquals(listOf(true, false, true), links.all().map { it.syncedAt != null })
+            assertEquals(Triple(300L, 101L, listOf(12L, 13L)), links.all().last().let { Triple(it.request, it.parent, it.workItems) })
+            assertEquals(listOf("state::solvable", "version:2.1"), fake.workItem(PROJECT, 12).labels)
+            // #13 is also the work of #102, which was never read: nothing is written on it yet.
+            assertEquals(emptyList(), fake.workItem(PROJECT, 13).labels)
+
+            client.form("/links/102/sync")
+            assertEquals("Synchronised: 1 request read, 0 failed, 0 sub-requests discovered. Work items: 1 changed, 0 failed; related marks added: 0.", client.notice())
+            assertEquals(listOf("version:2.1", "version:2.2"), fake.workItem(PROJECT, 13).labels)
+
+            assertEquals(HttpStatusCode.NotFound, client.form("/links/999/sync").status)
+            assertEquals(HttpStatusCode.Forbidden, client.form("/links/101/sync", origin = "https://elsewhere.example.org").status)
+        }
+        // Without the key: no button, and no route.
+        pages(profile) { client ->
+            assertFalse("/links/101/sync" in client.get("/links").bodyAsText())
+            assertEquals(HttpStatusCode.NotFound, client.form("/links/101/sync").status)
         }
     }
 }

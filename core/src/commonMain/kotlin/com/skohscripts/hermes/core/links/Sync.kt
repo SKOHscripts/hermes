@@ -55,13 +55,24 @@ suspend fun discoverSubRequests(links: List<RequestLink>, roots: List<RequestLin
 }
 
 /**
- * The sync of [links] (links R8, R9): the discovery, then the read of every request, the new links included; a read
- * that fails keeps its error on its link, is told to [failed], and does not stop the others.
+ * The sync of [links] (links R8, R9), or of the link of the request [only] among them (links R20): the discovery,
+ * then the read of every request, the new links included; a read that fails keeps its error on its link, is told
+ * to [failed], and does not stop the others.
  */
-suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followedFields: List<String>, now: String, failed: (String) -> Unit): SyncResult {
-    val discovered = discoverSubRequests(links, links, tracker, failed)
+suspend fun syncLinks(
+    links: List<RequestLink>,
+    tracker: RequestTracker,
+    followedFields: List<String>,
+    now: String,
+    failed: (String) -> Unit,
+    only: Long? = null,
+): SyncResult {
+    val discovered = discoverSubRequests(links, links.filter { only == null || it.request == only }, tracker, failed)
     var failures = 0
+    var read = 0
     val synced = (links + discovered).map { link ->
+        if (only != null && link.request != only && link !in discovered) return@map link
+        read++
         try {
             link.withRequest(tracker.request(link.request), followedFields, now)
         } catch (e: TrackerException) {
@@ -70,5 +81,5 @@ suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followe
             link.copy(error = e.message)
         }
     }
-    return SyncResult(synced, synced.size - failures, failures, discovered.size)
+    return SyncResult(synced, read - failures, failures, discovered.size)
 }

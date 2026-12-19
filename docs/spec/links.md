@@ -52,8 +52,8 @@ the machine does everything.
 #### The page
 
 - **R3.** When `GET /links` is requested, HERMES answers the page "Links · HERMES": the navigation, where "Links"
-  follows "Milestones", the project line, the notice of the last change, shown once, and the links in a table, in
-  the order of the request numbers: the request, "#<number>", linked to its address when the profile gives one
+  follows "Milestones", the project line, the notice of the last change, shown once, and the links in tables, grouped
+  and ordered as R19 says: the request, "#<number>", linked to its address when the profile gives one
   (`dependencies.requestAddress`); its work items, each "#<number>" linked to the cached item's address and followed
   by its title, and by "(closed)" when it is closed, a number the cache does not hold shown alone, and "no work item"
   for none; and "Edit", which opens the two forms of that link (R5, R6). Above the table, "New link" is the form of
@@ -149,10 +149,10 @@ the machine does everything.
   the request is resolved, the work is open." or "Reopened: the work is closed, the request is not resolved.".
 - **R17.** When the page lists links, it counts them all, whatever the filters, above the list: "<n> links", "<r>
   resolved (<p> %)", the percentage rounded to the nearest whole number, a half to the even one, "<m> remaining",
-  "<a> to close", "<d> drifts", "<u> without work item", then one count per target version, sorted by name, as
-  "<version>: <m> of <t> remaining", and "No version: <m> of <t> remaining" last when a link has none (LNK-10).
-  Each count but the first and the last links to the list filtered to it (R18), "to close" being resolved and
-  remaining.
+  "<a> to close", "<d> drifts", "<u> without work item", "link" and "drift" in the singular for one, then one count
+  per target version, sorted by name, as "<version>: <m> of <t> remaining", and "No version: <m> of <t> remaining"
+  last when a link has none (LNK-10). Each count but the number of links and that of the links without version
+  links to the list filtered to it (R18), in the current view (R19), "to close" being resolved and remaining.
 - **R18.** When `GET /links` is requested with filters, HERMES lists the links that pass them all: `batch`,
   `status` and `version`, each given once or several times, a link passing one of them when its value is one of
   those given; and the flags `remaining`, `resolved`, `drift` and `unlinked`, set by any non-empty value, which
@@ -165,7 +165,8 @@ the machine does everything.
 - **R19.** When the page lists links, it orders them by batch, a link without batch first, then by final priority,
   the lowest number first and a link without priority last, then by request number; a sub-request directly follows
   its parent, in the same order between sisters, and a sub-request whose parent is not listed goes last. It shows
-  one table per batch, in that order, captioned "<batch>: <n> links" or "No batch: <n> links"; with `view=version`
+  one table per batch, in that order, captioned "<batch>: <n> links" or "No batch: <n> links", "link" in the
+  singular for one; with `view=version`
   one table per target version, sorted by name, "No version" last, each keeping the order of the list (LNK-24).
   No link has a final priority until the priorities of the stakeholders exist (§ Out of scope).
 - **R20.** When `POST /links/<request>/sync` is requested for a recorded link and the key is known, HERMES
@@ -290,12 +291,16 @@ when it starts.
 - **`core`** (commonMain, `links/Links.kt`): `RequestLink`, serialisable, and `workItemIds` (R2). `links/Sync.kt`:
   `withRequest`, what a link keeps of a request read (R8); `discoverSubRequests`, the links to add for the leaves
   of some links (R9); `syncLinks`, the discovery then the reads, each failure kept on its link (R8, R9).
+  `links/Dashboard.kt`: `LinkRow` and its drift, `dashboardRows`, `groupRows` and `linkStats`, pure (R16 to R19).
   `links/Writes.kt`: `statusIsSolvable` and `plannedLabels`, pure (R11, R12); `writeWorkItems`, the live reads,
   the label changes and the related marks through the delivery tracker (R13, R14).
 - **`app`** (jvmMain, `LinksPage.kt`): `linksPage` adds `GET /links` and the three `POST` routes (R3 to R6), each
   `POST` after the check of `work-queues.md` R34. `LinkStore` reads and keeps the links of the project as one JSON
   text of the project's settings (`storage.md` R17), under the key `links`; a change reads the list, changes it and
-  writes it back under a mutex. The cached work items give the titles and the states. `POST /links/sync` runs
+  writes it back under a mutex. The cached work items give the titles and the states. `LinkQuery` reads the
+  filters and the view from the address and writes them back as a query string, for the links of the counts and
+  the field `back` of the forms (R17 to R19). `LinkSync` holds the sync shared with `SyncPage.kt`: `POST /links/sync`
+  and `POST /links/<request>/sync` run
   `syncLinks` then `writeWorkItems` outside that mutex, under their own, then merges the result into the list as
   it stands (R8, R14).
   `Token.kt` resolves and stores the key (R7); `Main.kt` builds the Redmine connector when the profile and the key
@@ -331,6 +336,10 @@ reads as filters and writes again before redirecting, so that it never redirects
 data class RequestLink(val request: Long, val workItems: List<Long> = emptyList(), /* then the fields of the sync */)
 
 fun workItemIds(text: String): List<Long>
+fun linkRow(link: RequestLink, closed: Set<Long>): LinkRow
+fun dashboardRows(rows: List<LinkRow>, filters: LinkFilters = LinkFilters()): List<LinkRow>
+fun groupRows(rows: List<LinkRow>, byVersion: Boolean): List<Pair<String?, List<LinkRow>>>
+fun linkStats(rows: List<LinkRow>): LinkStats
 fun RequestLink.withRequest(request: Request, followedFields: List<String>, now: String): RequestLink
 suspend fun discoverSubRequests(links: List<RequestLink>, roots: List<RequestLink>, tracker: RequestTracker, failed: (String) -> Unit): List<RequestLink>
 suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followedFields: List<String>, now: String, failed: (String) -> Unit): SyncResult
