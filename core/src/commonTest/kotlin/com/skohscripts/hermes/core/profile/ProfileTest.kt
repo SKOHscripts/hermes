@@ -186,6 +186,14 @@ class ProfileTest {
             parseProfile(withRequests(""""provider": "redmine", "apiUrl": "https://requests.example.org/tracker/"""")).requestTracker,
         )
         assertEquals(
+            listOf("Customer", "Severity"),
+            parseProfile(withRequests(""""provider": "redmine", "apiUrl": "https://requests.example.org", "followedFields": ["Customer", "Severity"]""")).requestTracker!!.followedFields,
+        )
+        assertEquals(
+            listOf("requestTracker.followedFields[0]: must have at least 1 character(s)"),
+            runCatching { parseProfile(withRequests(""""provider": "redmine", "apiUrl": "https://requests.example.org", "followedFields": [""]""")) }.exceptionOrNull().let { (it as ProfileException).problems },
+        )
+        assertEquals(
             listOf(
                 "requestTracker.token: unknown key",
                 "requestTracker.provider: must be one of: redmine",

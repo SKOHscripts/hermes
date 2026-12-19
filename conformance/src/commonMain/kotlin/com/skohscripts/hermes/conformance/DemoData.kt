@@ -2,6 +2,7 @@ package com.skohscripts.hermes.conformance
 
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 
@@ -71,5 +72,17 @@ object DemoData {
     }
 
     /** A synthetic tracker holding the demo project, answering [token]. */
+    const val REQUEST_KEY = "demo-key"
+
+    /** The requests of the demo's request tracker (skeleton R22): 4021 with two sub-requests, and 4024, resolved. */
+    val requests: List<Pair<Request, Long?>> = listOf(
+        Request(4021, "Export the work items", "In progress", "Batch A", "0.2", updatedAt = "2026-02-10T09:00:00Z", customFields = mapOf("Customer" to "Team A")) to null,
+        Request(4022, "Export the work items as CSV", "Resolved", "Batch A", "0.2", "2026-02-12T16:00:00Z", "2026-02-12T16:00:00Z", customFields = mapOf("Customer" to "Team A")) to 4021L,
+        Request(4023, "Export the work items as PDF", "New", "Batch A", "0.2", updatedAt = "2026-02-09T11:00:00Z", customFields = mapOf("Customer" to "Team A")) to 4021L,
+        Request(4024, "Say when the cache was refreshed", "Resolved", "Batch B", "0.1", "2026-02-05T10:00:00Z", "2026-02-05T10:00:00Z", customFields = mapOf("Customer" to "Team B")) to null,
+    )
+
+    fun fakeRequests(key: String = REQUEST_KEY): FakeRedmine = FakeRedmine(key).apply { for ((request, parent) in requests) addRequest(request, parent) }
+
     fun fake(token: String = TOKEN): FakeGitLab = FakeGitLab(token).apply { addProject(PROJECT, workItems, milestones, members) }
 }

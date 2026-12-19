@@ -1,5 +1,10 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Request
+import com.skohscripts.hermes.core.RequestCapability
+import com.skohscripts.hermes.core.RequestTracker
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.links.RequestLink
@@ -49,8 +54,8 @@ class LinksPageTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun pages(profile: Profile = example, check: suspend (HttpClient) -> Unit) = testApplication {
-        application { linksPage(profile, store, Notice()) }
+    private fun pages(profile: Profile = example, requests: RequestTracker? = null, err: (String) -> Unit = {}, check: suspend (HttpClient) -> Unit) = testApplication {
+        application { linksPage(profile, store, Notice(), requests, err) }
         check(createClient { followRedirects = false })
     }
 
@@ -86,7 +91,7 @@ class LinksPageTest {
             )) assertTrue(part in html, "$part\n$html")
             assertEquals(
                 listOf(listOf("Request", "Work items", "Edit"), listOf("#101", "no work item"), listOf("#205", "#13 Old import (closed) #12 Export <the> list #99")),
-                rows(html).mapIndexed { index, row -> if (index == 0) row else row.take(2) },
+                rows(html).mapIndexed { index, row -> if (index == 0) listOf(row[0], row[6], row[7]) else listOf(row[0], row[6]) },
             )
             for (name in listOf("Request number", "Work item numbers, separated by commas")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(html), name)
         }
@@ -173,4 +178,103 @@ class LinksPageTest {
         assertEquals(listOf(RequestLink(101, listOf(12))), links.all())
         assertEquals(HttpStatusCode.NotFound, client.form("/links/205/delete", "confirm" to "on").status)
     }
+
+    /** links R7, R8, R10: without the key the page says so and offers no sync; with it the sync reads each request, keeps an error on its link, discovers, and the page shows what was read; what a form changed during the sync is kept. */
+    @Test
+    fun synchronisesTheRequests() {
+        pages { client ->
+            val html = client.get("/links").bodyAsText()
+            assertTrue("<p>No key for the request tracker: run `hermes token set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY.</p>" in html, html)
+            assertFalse("/links/sync" in html)
+            assertEquals(HttpStatusCode.NotFound, client.form("/links/sync").status)
+        }
+        val tracker = StubRequests(
+            mutableMapOf(
+                101L to Request(101, "Export", "In progress", "Batch A", "2.1", customFields = mapOf("customer" to "Team A")),
+                102L to Request(102, "Export as CSV", "New", "Batch A"),
+            ),
+            mapOf(101L to listOf(102L)),
+        )
+        val err = mutableListOf<String>()
+        pages(requests = tracker, err = err::add) { client ->
+            links.change { listOf(RequestLink(101, listOf(12)), RequestLink(205)) }
+            val before = client.get("/links").bodyAsText()
+            assertTrue("<form action=\"/links/sync\" method=\"post\">" in before && "<button type=\"submit\">Synchronise the requests</button>" in before, before)
+            assertFalse("No key for the request tracker" in before)
+            assertEquals(HttpStatusCode.Forbidden, client.form("/links/sync", origin = "https://elsewhere.example.org").status)
+            assertEquals(listOf(RequestLink(101, listOf(12)), RequestLink(205)), links.all())
+
+            val answer = client.form("/links/sync")
+            assertEquals(HttpStatusCode.SeeOther to "/links", answer.status to answer.headers[HttpHeaders.Location])
+            val html = client.get("/links").bodyAsText()
+            assertTrue("<p role=\"status\">Synchronised: 2 requests read, 1 failed, 1 sub-request discovered.</p>" in html, html)
+            assertEquals(listOf("sync: #205: request #205 was not found (HTTP 404)"), err)
+            val table = rows(html)
+            assertEquals(listOf("Request", "Status", "Batch", "Version", "Followed fields", "Synchronised", "Work items", "Edit"), table[0])
+            assertEquals(listOf("#101 Export", "In progress", "Batch A", "2.1", "Customer: Team A"), table[1].take(5))
+            assertTrue(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}").matches(table[1][5]), table[1][5])
+            assertEquals(listOf("#102 Export as CSV · sub-request of #101", "New", "Batch A", "", "Customer:"), table[2].take(5))
+            assertEquals("#12 Export <the> list", table[2][6])
+            assertEquals(listOf("#205 · Error: request #205 was not found (HTTP 404)", "", "", "", "", "", "no work item"), table[3].take(7))
+
+            // A followed field that changed says what it was; a form sent during the sync keeps its work items and its deletion.
+            tracker.requests[101] = tracker.requests.getValue(101).copy(customFields = mapOf("Customer" to "Team B"))
+            tracker.requests[205] = Request(205, "Back", "New", "Batch C")
+            tracker.onRead = {
+                tracker.onRead = {}
+                links.change { all -> all.filterNot { it.request == 205L }.map { if (it.request == 101L) it.copy(workItems = listOf(13)) else it } }
+            }
+            client.form("/links/sync")
+            val after = rows(client.get("/links").bodyAsText())
+            assertEquals(listOf("#101 Export", "In progress", "Batch A", "2.1", "Customer: Team B (was Team A)"), after[1].take(5))
+            assertEquals("#13 Old import (closed)", after[1][6])
+            assertEquals(listOf(101L, 102L), links.all().map { it.request })
+        }
+    }
+
+    /** links R9: recording a link with work items, or giving work items to a link that had none, links the leaves of its request; a failure is written and is not an error of the form. */
+    @Test
+    fun discoversAfterAForm() {
+        val tracker = StubRequests(
+            (listOf(101L, 102L, 103L, 300L, 301L)).associateWith { Request(it) }.toMutableMap(),
+            mapOf(101L to listOf(102L, 103L), 300L to listOf(301L)),
+        )
+        val err = mutableListOf<String>()
+        pages(requests = tracker, err = err::add) { client ->
+            client.form("/links", "request" to "101", "workItems" to "12, 13")
+            assertEquals("Link of request #101 recorded. Sub-requests linked: #102, #103.", client.notice())
+            assertEquals(
+                listOf(RequestLink(101, listOf(12, 13)), RequestLink(102, listOf(12, 13), parent = 101), RequestLink(103, listOf(12, 13), parent = 101)),
+                links.all(),
+            )
+            // Without work item nothing is discovered; the first ones start the discovery, the next ones do not.
+            client.form("/links", "request" to "300")
+            assertEquals("Link of request #300 recorded.", client.notice())
+            client.form("/links/300", "workItems" to "13")
+            assertEquals("Link of request #300 changed. Sub-requests linked: #301.", client.notice())
+            assertEquals(RequestLink(301, listOf(13), parent = 300), links.all().last())
+            links.change { all -> all.filterNot { it.request == 301L } }
+            client.form("/links/300", "workItems" to "12")
+            assertEquals("Link of request #300 changed.", client.notice())
+            assertEquals(emptyList(), err)
+            // A request that cannot be read: the link is recorded all the same.
+            assertEquals(HttpStatusCode.SeeOther, client.form("/links", "request" to "999", "workItems" to "12").status)
+            assertEquals("Link of request #999 recorded.", client.notice())
+            assertEquals(listOf("sync: sub-requests of #999: request #999 was not found (HTTP 404)"), err)
+        }
+    }
+}
+
+/** A request tracker with sub-requests, answered from [requests] and [leaves]; [onRead] runs before each read of a request. */
+private class StubRequests(val requests: MutableMap<Long, Request>, private val leaves: Map<Long, List<Long>>) : RequestTracker {
+    var onRead: suspend () -> Unit = {}
+    override val capabilities = setOf(RequestCapability.SUB_REQUESTS)
+
+    override suspend fun request(id: Long): Request {
+        onRead()
+        return requests[id] ?: throw TrackerException(TrackerError.RequestNotFound(id))
+    }
+
+    override suspend fun leafSubRequests(id: Long): List<Long> =
+        if (id in requests) leaves[id].orEmpty() else throw TrackerException(TrackerError.RequestNotFound(id))
 }

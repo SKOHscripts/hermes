@@ -30,19 +30,39 @@ fun resolveToken(env: Map<String, String>, keyring: Keyring, profileName: String
     return stored?.takeIf { it.isNotEmpty() } ?: throw TokenException(missing)
 }
 
-/** `hermes token set`: stores [line], read without echo, in the keyring; returns the exit code (skeleton R9). */
-fun storeToken(line: String?, keyring: Keyring, profileName: String, out: (String) -> Unit, err: (String) -> Unit): Int {
+const val REQUEST_KEY_VARIABLE = "HERMES_REQUEST_TRACKER_KEY"
+
+fun requestKeyAccount(profileName: String) = "$profileName/request-tracker"
+
+/**
+ * The key of the profile's request tracker, or `null` (links R7): the environment first, then the keyring, whose
+ * failure counts as no key, since the application starts without one.
+ */
+fun resolveRequestKey(env: Map<String, String>, keyring: Keyring, profileName: String): String? {
+    env[REQUEST_KEY_VARIABLE]?.takeIf { it.isNotEmpty() }?.let { return it }
+    return try {
+        keyring.get(requestKeyAccount(profileName))?.takeIf { it.isNotEmpty() }
+    } catch (e: KeyringException) {
+        null
+    }
+}
+
+/**
+ * `hermes token set`: stores [line], read without echo, in the keyring, as the token of the delivery tracker or, with
+ * [requestTracker], as the key of the request tracker; returns the exit code (skeleton R9, links R7).
+ */
+fun storeToken(line: String?, keyring: Keyring, profileName: String, out: (String) -> Unit, err: (String) -> Unit, requestTracker: Boolean = false): Int {
     if (line.isNullOrEmpty()) {
         err("empty token: nothing stored")
         return 2
     }
     try {
-        keyring.set(tokenAccount(profileName), line)
+        keyring.set(if (requestTracker) requestKeyAccount(profileName) else tokenAccount(profileName), line)
     } catch (e: KeyringException) {
         err("cannot store the token in the keyring: ${e.message}")
         return 2
     }
-    out("Token stored in the keyring for profile $profileName.")
+    out(if (requestTracker) "Key of the request tracker stored in the keyring for profile $profileName." else "Token stored in the keyring for profile $profileName.")
     return 0
 }
 

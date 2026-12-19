@@ -22,7 +22,7 @@ class ProfileFilesTest {
         assertEquals(DeliveryTrackerSettings("gitlab", "https://gitlab.example.org/api/v4", "example-group/example-project"), profile.deliveryTracker)
         assertEquals("example", profile.name)
         assertEquals(listOf("Blocked by"), profile.dependencies!!.headings)
-        assertEquals(RequestTrackerSettings("redmine", "https://requests.example.org"), profile.requestTracker)
+        assertEquals(RequestTrackerSettings("redmine", "https://requests.example.org", listOf("Customer")), profile.requestTracker)
     }
 
     /** skeleton R7: the schema and PROFILE_RULES have the same keys, types, required keys and rules, and the schema refuses unknown keys at every level. */

@@ -5,7 +5,7 @@ local store, the page that records, changes and deletes links, and the sync that
 request tracker. What the sync writes on the work items and the dashboard are the next parts of the slice. Files
 covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Sync.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`. Tests: `LinksTest.kt`, `LinksPageTest.kt`._
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`. Tests: `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt`._
 
 Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105); the
 writes of the sync and the dashboard are not specified yet. Tickets: #11, #102, #105.
@@ -86,9 +86,10 @@ the machine does everything.
   request that cannot be read keeps its error on its link, written on the standard error after "sync: ", and does
   not stop the others; the next read that succeeds clears it (LNK-21). The date of the last sync of a link changes
   when its request's data changed, the followed fields apart, or at its first sync (LNK-22). HERMES then redirects
-  (303) to the page, which says "Synchronised: <n> requests read, <f> failed, <d> sub-requests discovered.". The
-  work items of a link changed during a sync are kept, and a link deleted during it stays deleted. Without the key
-  the route gets 404, and a form sent from another origin 403.
+  (303) to the page, which says "Synchronised: <n> requests read, <f> failed, <d> sub-requests discovered.",
+  "request" and "sub-request" in the singular for one. The work items of a link changed during a sync are kept,
+  and a link deleted during it stays deleted. Without the key the route gets 404, and a form sent from another
+  origin 403.
 - **R9.** When the request tracker has sub-requests (`providers.md` R21), HERMES discovers them: for a link that is
   not itself a discovered one and has at least one work item, the leaves of the request's tree (`providers.md`
   R18) that have no link yet are linked to the same work items and marked as sub-requests of that request. This
@@ -98,7 +99,7 @@ the machine does everything.
   After a form, the notice goes on with "Sub-requests linked: #<a>, #<b>." when some were.
 - **R10.** When the page lists links that were synchronised, each row also shows the subject after the request's
   number, "sub-request of #<parent>" for a discovered link, the status, the batch, the target version, the
-  followed fields as "<name>: <value>", followed by "(was <old>)" when the value changed at the last sync, the time
+  followed fields as "<name>: <value>", followed by "(was <old>)", or "(was empty)", when the value changed at the last sync, the time
   of the last sync in the machine's time zone, and "Error: <message>" for a link whose last read failed. When the
   key is known, "Synchronise the requests" is the button of R8.
 
@@ -149,10 +150,11 @@ the machine does everything.
 - R7: the environment, the keyring, neither, the command and its sentence (`TokenTest.kt::keepsTheRequestTrackerKey`);
   the page without the key (`LinksPageTest.kt::synchronisesTheRequests`).
 - R8: the data kept, the followed fields and their previous values, an error and its clearing, the date of the
-  last sync (`LinksTest.kt::keepsWhatARequestSays`, `LinksTest.kt::synchronisesTheLinks`); the route, its notice, a
+  last sync (`LinksTest.kt::keepsWhatARequestSays`, `LinkSyncTest.kt::synchronisesTheLinks`); the route, its notice, a
   link changed during the sync, 404 and 403 (`LinksPageTest.kt::synchronisesTheRequests`).
-- R9: the leaves linked once, a link without work item, a discovered link, a failure
-  (`LinksTest.kt::discoversSubRequests`); the discovery after the two forms
+- R9: the leaves linked once, a link without work item, a discovered link, a failure, a tracker without
+  sub-requests (`LinkSyncTest.kt::discoversSubRequests`); the discovery at a sync
+  (`LinkSyncTest.kt::synchronisesTheLinks`); the discovery after the two forms
   (`LinksPageTest.kt::discoversAfterAForm`).
 - R10: the cells of a synchronised link, of a sub-request and of a failed one
   (`LinksPageTest.kt::synchronisesTheRequests`).
@@ -221,7 +223,7 @@ suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followe
 | R2 | `Links.kt` | `LinksTest.kt`, `ConformanceReplayTest.kt` |
 | R3 to R6 | `LinksPage.kt`, `ToDoView.kt` | `LinksPageTest.kt` |
 | R7 | `Token.kt`, `Main.kt`, `LinksPage.kt` | `TokenTest.kt`, `LinksPageTest.kt` |
-| R8, R9 | `Sync.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinksPageTest.kt` |
+| R8, R9 | `Sync.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt` |
 | R10 | `LinksPage.kt` | `LinksPageTest.kt` |
 
 ### Decisions and pitfalls

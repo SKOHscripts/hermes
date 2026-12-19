@@ -131,7 +131,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   the key "demo-key", holding invented requests: 4021, with the sub-requests 4022 and 4023, and 4024, resolved, each
   with the followed field of the example profile. The profile of the demo names it, and the demo prints "Demo
   request tracker at http://127.0.0.1:<port>, requests 4021 to 4024, key demo-key." after its tracker line, so that
-  a link can be recorded and synchronised (`links.md` R8, R9). No test of this spec makes it record a write attempt.
+  a link can be recorded and synchronised (`links.md` R8, R9).
 - **R21.** When a request reaches the application with a `Host` header that names neither `127.0.0.1` nor
   `localhost`, whatever the route, HERMES answers 403 and does nothing: a page of another site whose name is made to
   resolve to the loopback address (DNS rebinding) reads no page and sends no form.
@@ -348,7 +348,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R21 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`LoopbackOnly`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
-| R22 | `FakeRedmineServer.kt`, `DemoData.kt`, `Main.kt` | `DemoTest.kt` |
+| R22 | `FakeGitLabServer.kt` (`FakeRedmineServer`), `DemoData.kt`, `Main.kt` | `DemoTest.kt` |
 
 ### Decisions and pitfalls
 

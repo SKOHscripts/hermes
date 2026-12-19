@@ -405,6 +405,14 @@
         "apiUrl": {
           "type": "string",
           "pattern": "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
+        },
+        "followedFields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
         }
       }
     }

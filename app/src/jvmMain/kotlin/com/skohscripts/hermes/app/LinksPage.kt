@@ -1,8 +1,11 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.links.discoverSubRequests
+import com.skohscripts.hermes.core.links.syncLinks
 import com.skohscripts.hermes.core.links.workItemIds
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
@@ -50,6 +53,7 @@ import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.serialization.json.Json
+import java.time.Instant
 
 /**
  * The links of a project in the local store (links R1), in the order of the request numbers.
@@ -73,11 +77,27 @@ internal class LinkStore(private val store: LocalStore, private val delivery: De
     }
 }
 
-/** The page of the links between requests and work items (links R3 to R6); neither tracker is read or written. */
-internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: Notice) {
+/**
+ * The page of the links between requests and work items (links R3 to R6, R10) and the sync that reads the requests
+ * from [requests], `null` without the tracker's key (links R7 to R9). Nothing is written to either tracker.
+ */
+internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: Notice, requests: RequestTracker? = null, err: (String) -> Unit = {}) {
     val delivery = profile.deliveryTracker
     val links = LinkStore(store, delivery)
     val configured = profile.requestTracker != null
+    val followedFields = profile.requestTracker?.followedFields.orEmpty()
+    val syncing = Mutex()
+    val failed = { message: String -> err("sync: $message") }
+
+    /** Links the leaves of [request] when it is given (links R9); the sentence that goes after the form's notice. */
+    suspend fun discovered(request: Long?): String {
+        if (requests == null || request == null) return ""
+        val all = withContext(Dispatchers.IO) { links.all() }
+        val found = discoverSubRequests(all, all.filter { it.request == request }, requests, failed)
+        if (found.isEmpty()) return ""
+        links.change { current -> current + found.filter { leaf -> current.none { it.request == leaf.request } } }
+        return " " + message("links.discovered", found.joinToString(", ") { "#${it.request}" })
+    }
 
     routing {
         get("/links") {
@@ -105,6 +125,13 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
                     if (!configured) {
                         p { +message("links.noTracker") }
                         return@body
+                    }
+                    if (requests == null) {
+                        p { +message("links.noKey") }
+                    } else {
+                        form(action = "/links/sync", method = FormMethod.post) {
+                            p { button(type = ButtonType.submit) { +message("links.sync") } }
+                        }
                     }
                     h2 { +message("links.new") }
                     form(action = "/links", method = FormMethod.post) {
@@ -136,8 +163,9 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
             if (request == null) {
                 notice.set(message("links.noRequest"))
             } else {
-                val added = links.change { all -> if (all.any { it.request == request }) null else all + RequestLink(request, workItemIds(form["workItems"].orEmpty())) }
-                notice.set(message(if (added) "links.recorded" else "links.exists", "$request"))
+                val workItems = workItemIds(form["workItems"].orEmpty())
+                val added = links.change { all -> if (all.any { it.request == request }) null else all + RequestLink(request, workItems) }
+                notice.set(message(if (added) "links.recorded" else "links.exists", "$request") + discovered(request.takeIf { added && workItems.isNotEmpty() }))
             }
             call.seeOther("/links")
         }
@@ -145,11 +173,31 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val request = call.parameters["request"]?.toLongOrNull()?.takeIf { configured }
             val workItems = workItemIds(call.receiveParameters()["workItems"].orEmpty())
+            var hadNone = false
             val changed = links.change { all ->
+                hadNone = all.any { it.request == request && it.workItems.isEmpty() }
                 if (all.none { it.request == request }) null else all.map { if (it.request == request) it.copy(workItems = workItems) else it }
             }
             if (!changed) return@post call.respond(HttpStatusCode.NotFound)
-            notice.set(message("links.changed", "$request"))
+            notice.set(message("links.changed", "$request") + discovered(request.takeIf { hadNone && workItems.isNotEmpty() }))
+            call.seeOther("/links")
+        }
+        post("/links/sync") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            if (requests == null) return@post call.respond(HttpStatusCode.NotFound)
+            val result = syncing.withLock {
+                val before = withContext(Dispatchers.IO) { links.all() }
+                val result = syncLinks(before, requests, followedFields, Instant.now().toString(), failed)
+                val synced = result.links.associateBy { it.request }
+                // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
+                links.change { current ->
+                    val kept = current.map { link -> synced[link.request]?.copy(workItems = link.workItems) ?: link }
+                    val known = before.map { it.request } + current.map { it.request }
+                    kept + result.links.filter { leaf -> leaf.request !in known && current.any { it.request == leaf.parent } }
+                }
+                result
+            }
+            notice.set(message("links.synced", result.read, result.failed, result.discovered))
             call.seeOther("/links")
         }
         post("/links/{request}/delete") {
@@ -175,13 +223,29 @@ private fun FlowContent.linkTable(links: List<RequestLink>, cached: Map<Long, Wo
     caption { +message("links.caption", project) }
     thead {
         tr {
-            for (column in listOf("request", "workItems", "edit")) th(ThScope.col) { +message("links.column.$column") }
+            for (column in listOf("request", "status", "batch", "version", "fields", "synced", "workItems", "edit")) th(ThScope.col) { +message("links.column.$column") }
         }
     }
     tbody {
         for (link in links) {
             tr {
-                td { linked("#${link.request}", requestAddress?.replace("{id}", "${link.request}")) }
+                td {
+                    linked("#${link.request}", requestAddress?.replace("{id}", "${link.request}"))
+                    if (link.subject.isNotEmpty()) +" ${link.subject}"
+                    link.parent?.let { +" · ${message("links.subRequest", "$it")}" }
+                    link.error?.let { +" · ${message("links.error", it)}" }
+                }
+                td { +link.status }
+                td { +link.batch }
+                td { +link.version.orEmpty() }
+                td {
+                    +link.followed.entries.joinToString(" · ") { (name, value) ->
+                        val before = link.followedBefore[name]
+                        val was = if (before == null || before == value) "" else " " + if (before.isEmpty()) message("links.wasEmpty") else message("links.was", before)
+                        "$name: $value$was"
+                    }
+                }
+                td { +link.syncedAt?.let { localTime(Instant.parse(it)) }.orEmpty() }
                 td {
                     if (link.workItems.isEmpty()) {
                         +message("links.none")

@@ -57,6 +57,26 @@ class TokenTest {
         assertTrue((out + err).none { TEST_TOKEN in it })
     }
 
+    /** links R7: the key of the request tracker comes from the environment, then the keyring, and may be missing; `hermes token set --request-tracker` stores it beside the token. */
+    @Test
+    fun keepsTheRequestTrackerKey() = runTest {
+        assertEquals("from-env", resolveRequestKey(mapOf("HERMES_REQUEST_TRACKER_KEY" to "from-env"), keyring, "example"))
+        assertEquals(null, resolveRequestKey(mapOf("HERMES_REQUEST_TRACKER_KEY" to ""), keyring, "example"))
+
+        val out = mutableListOf<String>()
+        val err = mutableListOf<String>()
+        val launched = launch(listOf("token", "set", "--request-tracker", "--profile", exampleProfile()), emptyMap(), keyring, out::add, err::add) { TEST_TOKEN }
+        assertEquals(Launch.Exit(0), launched)
+        assertEquals(mapOf("example/delivery-tracker" to "from-keyring", "example/request-tracker" to TEST_TOKEN), keyring.secrets.toMap())
+        assertEquals(listOf("Key of the request tracker stored in the keyring for profile example."), out)
+        assertTrue((out + err).none { TEST_TOKEN in it })
+        assertEquals(TEST_TOKEN, resolveRequestKey(emptyMap(), keyring, "example"))
+        assertEquals("from-env", resolveRequestKey(mapOf("HERMES_REQUEST_TRACKER_KEY" to "from-env"), keyring, "example"))
+        // A keyring that cannot be read is no key: the application starts without it.
+        keyring.failure = "Secret Service unavailable"
+        assertEquals(null, resolveRequestKey(emptyMap(), keyring, "example"))
+    }
+
     /** skeleton R9: an empty line (or no line) stores nothing. */
     @Test
     fun emptyLineStoresNothing() = runTest {
