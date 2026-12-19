@@ -73,6 +73,7 @@ class LaunchTest {
                     null to "GET /, GET /login, GET /shared/{token}, POST /login, POST /login/setup, POST /logout",
                     Permission.OWN_SETTINGS to "GET /settings, POST /settings/secrets",
                     Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /roles, POST /roles/delete, POST /roles/share, POST /settings/profile",
+                    Permission.HISTORY_READ to "GET /history",
                     Permission.LINKS_READ to "GET /links, GET /links/export.csv, GET /links/export.html, GET /links/export.pdf, GET /links/export.xlsx, GET /links/import",
                     Permission.LINKS_WRITE to "POST /links, POST /links/import, POST /links/sync, POST /links/{request}, POST /links/{request}/delete, POST /links/{request}/sync",
                     Permission.RELEASE_NOTES_READ to "GET /release-notes, GET /release-notes/{id}, GET /release-notes/{id}/export.pdf",

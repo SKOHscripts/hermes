@@ -87,7 +87,15 @@ internal suspend fun knownRequests(
  * "Synchronise everything" and the preview of the dependency run (dependencies R29 to R31, links R15): the request sync
  * of [sync], the refresh of the cache from [tracker], then the run.
  */
-internal fun Application.syncPage(profile: Profile, store: LocalStore, notice: Notice, sync: LinkSync, tracker: DeliveryTracker, err: (String) -> Unit) {
+internal fun Application.syncPage(
+    profile: Profile,
+    store: LocalStore,
+    notice: Notice,
+    sync: LinkSync,
+    tracker: DeliveryTracker,
+    err: (String) -> Unit,
+    journal: Journal = Journal(store, profile),
+) {
     val delivery = profile.deliveryTracker
     val running = Mutex()
 
@@ -102,23 +110,32 @@ internal fun Application.syncPage(profile: Profile, store: LocalStore, notice: N
         return DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK, requests = known, linked = linked)
     }
 
-    /** Refreshes the cache; the sentence of its notice, and whether it succeeded. */
-    suspend fun refresh(): Pair<String, Boolean> = try {
+    /** Refreshes the cache; the sentence of its notice, and whether it succeeded. Its entry goes to [entries], a success only when [said] (history R3). */
+    suspend fun refresh(entries: Journal.Run, said: Boolean = true): Pair<String, Boolean> = try {
         val counts = refreshCache(tracker, store, delivery, profile.tracking())
-        message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned) to true
+        val done = message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned)
+        if (said) entries.ok(done)
+        done to true
     } catch (e: TrackerException) {
         val failed = message("refresh.failed", e.message.orEmpty())
         err("sync: $failed")
+        entries.error(failed)
         failed to false
     }
 
-    /** Plans and applies the run; the sentence of its notice, and whether a write was sent. */
-    suspend fun apply(run: DependencyRun): Pair<String, Boolean> = try {
+    /** Plans and applies the run; the sentence of its notice, and whether a write was sent. Its notes and its writes go to [entries] (history R4). */
+    suspend fun apply(run: DependencyRun, entries: Journal.Run): Pair<String, Boolean> = try {
         val plan = run.plan()
-        plan.notes.forEach { err("sync: note: $it") }
+        plan.notes.forEach {
+            err("sync: note: $it")
+            entries.info(it)
+        }
         val results = run.apply(plan.writes)
         val failed = results.filter { it.error != null }
         failed.forEach { err("sync: #${it.write.item}: ${it.write.text}: ${it.error}") }
+        for (result in results) {
+            if (result.error == null) entries.ok(result.write.text, item = result.write.item) else entries.error("${result.write.text}: ${result.error}", item = result.write.item)
+        }
         val counts = RunStep.entries.map { step -> "${plan.writes.count { it.step == step }}" }
         val sentence = if (plan.writes.isEmpty()) {
             message("sync.runNothing")
@@ -129,6 +146,7 @@ internal fun Application.syncPage(profile: Profile, store: LocalStore, notice: N
     } catch (e: TrackerException) {
         val failed = message("sync.runFailed", e.message.orEmpty())
         err("sync: $failed")
+        entries.error(failed)
         failed to false
     }
 
@@ -160,16 +178,18 @@ internal fun Application.syncPage(profile: Profile, store: LocalStore, notice: N
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val sentences = mutableListOf<String>()
             running.withLock {
-                sync.requests?.let { sentences += sync.run(it) }
-                val (refreshed, fresh) = refresh()
-                sentences += refreshed
-                // shortcut: the run reads the project itself after the refresh did; feed it from the cache when a project is slow to read.
-                val run = if (fresh) run() else null
-                if (run != null) {
-                    val (sentence, wrote) = apply(run)
-                    sentences += sentence
-                    // The pages show the cache: read again what the run wrote.
-                    if (wrote) refresh().takeIf { !it.second }?.let { sentences += it.first }
+                journal.record("sync") { entries ->
+                    sync.requests?.let { sentences += sync.run(it, entries = entries) }
+                    val (refreshed, fresh) = refresh(entries)
+                    sentences += refreshed
+                    // shortcut: the run reads the project itself after the refresh did; feed it from the cache when a project is slow to read.
+                    val run = if (fresh) run() else null
+                    if (run != null) {
+                        val (sentence, wrote) = apply(run, entries)
+                        sentences += sentence
+                        // The pages show the cache: read again what the run wrote.
+                        if (wrote) refresh(entries, said = false).takeIf { !it.second }?.let { sentences += it.first }
+                    }
                 }
             }
             notice.set(sentences.joinToString(" "))

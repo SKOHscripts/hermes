@@ -1,0 +1,13 @@
+-- Version 7: the history of the synchronisations of a project (docs/spec/storage.md R22).
+CREATE TABLE history_entry (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    run TEXT NOT NULL,
+    at TEXT NOT NULL,
+    source TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    item INTEGER,
+    request INTEGER,
+    text TEXT NOT NULL
+);

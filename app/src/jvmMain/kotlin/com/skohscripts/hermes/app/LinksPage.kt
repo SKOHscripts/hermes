@@ -114,6 +114,7 @@ internal class LinkSync(
     val requests: RequestTracker? = null,
     err: (String) -> Unit = {},
     private val tracker: DeliveryTracker? = null,
+    private val journal: Journal? = null,
 ) {
     val links = LinkStore(store, profile.deliveryTracker)
     val failed = { message: String -> err("sync: $message") }
@@ -132,16 +133,42 @@ internal class LinkSync(
         divergenceThreshold = profile.priorities?.divergenceThreshold ?: 2,
     )
 
-    /** One sync, after the one that runs, of every link or of the link of [only] (links R20); the sentence of its notice (links R8, R14). */
-    suspend fun run(requests: RequestTracker, only: Long? = null): String {
+    /**
+     * One sync, after the one that runs, of every link or of the link of [only] (links R20); the sentence of its
+     * notice (links R8, R14). Its entries go to the run [entries], or to a run of its own (history R1, R2).
+     */
+    suspend fun run(requests: RequestTracker, only: Long? = null, entries: Journal.Run? = null): String = when {
+        entries != null || journal == null -> sync(requests, only, entries)
+        else -> journal.record("links") { sync(requests, only, it) }
+    }
+
+    private suspend fun sync(requests: RequestTracker, only: Long?, entries: Journal.Run?): String {
         val delivery = profile.deliveryTracker
+        val failed = { message: String ->
+            this.failed(message)
+            entries?.error(message)
+            Unit
+        }
         val (result, writes) = syncing.withLock {
             val before = withContext(Dispatchers.IO) { links.all() }
             val now = Instant.now().toString()
             val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now, failed, only)
+            if (entries != null) {
+                val known = before.associateBy { it.request }
+                // The time of the last sync moves when the data of the request changed, or at its first sync (links R8).
+                for (link in result.links.filter { it.syncedAt == now }) entries.ok(requestChange(known[link.request], link), request = link.request)
+            }
             val items = only?.let { id -> result.links.firstOrNull { it.request == id }?.workItems.orEmpty().toSet() }
             val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed, items, localTime(Instant.parse(now))) }
-            if (writes != null) withContext(Dispatchers.IO) { writes.written.forEach { store.saveWorkItem(delivery.apiUrl, delivery.project, it, profile.tracking()) } }
+            if (writes != null) {
+                withContext(Dispatchers.IO) {
+                    val cached = if (entries == null) emptyMap() else store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number }
+                    for (written in writes.written) {
+                        entries?.ok(itemChange(cached[written.number], written), item = written.number)
+                        store.saveWorkItem(delivery.apiUrl, delivery.project, written, profile.tracking())
+                    }
+                }
+            }
             val synced = result.links.map { if (writes == null) it else it.afterWrites(writes, now) }.associateBy { it.request }
             // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
             links.change { current ->
@@ -154,6 +181,27 @@ internal class LinkSync(
         val written = writes?.let { " " + message("links.written", "${it.written.size}", "${it.related}", "${it.errors.size}") }.orEmpty()
         return message("links.synced", result.read, result.failed, result.discovered) + written
     }
+}
+
+/** What a sync changed in a request (history R2): its first sync, its status and its version, or anything else. */
+private fun requestChange(before: RequestLink?, after: RequestLink): String {
+    if (before?.syncedAt == null) return message("history.request.first", after.status)
+    val changes = listOfNotNull(
+        message("history.request.status", before.status, after.status).takeIf { before.status != after.status },
+        message("history.request.version", before.version ?: "-", after.version ?: "-").takeIf { before.version != after.version },
+    )
+    return if (changes.isEmpty()) message("history.request.other") else changes.joinToString("; ", postfix = ".").replaceFirstChar(Char::uppercase)
+}
+
+/** What a sync wrote on a work item (history R2), against what the cache held of it. */
+private fun itemChange(before: WorkItem?, after: WorkItem): String {
+    if (before == null) return message("history.item.updated")
+    val changes = listOfNotNull(
+        (after.labels - before.labels.toSet()).takeIf { it.isNotEmpty() }?.let { message("history.item.added", it.joinToString(", ")) },
+        (before.labels - after.labels.toSet()).takeIf { it.isNotEmpty() }?.let { message("history.item.removed", it.joinToString(", ")) },
+        message("history.item.description").takeIf { before.description != after.description },
+    )
+    return if (changes.isEmpty()) message("history.item.updated") else changes.joinToString("; ", postfix = ".").replaceFirstChar(Char::uppercase)
 }
 
 /** The filters and the view that `GET /links` reads from its address (links R18, R19). */
