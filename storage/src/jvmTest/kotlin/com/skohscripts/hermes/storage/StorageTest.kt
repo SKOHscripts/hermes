@@ -290,6 +290,29 @@ class StorageTest {
         }
     }
 
+    /** storage R18: saving one work item replaces its cached row, or adds it, and leaves the other items, the milestones and the refresh time. */
+    @Test
+    fun replacesOneCachedWorkItem() {
+        val file = createTempDirectory("hermes-store").resolve("hermes.db")
+        LocalStore.open(file, Clock.fixed(Instant.parse("2026-03-18T10:00:00Z"), ZoneOffset.UTC)).use { store ->
+            val first = WorkItem(1, "First", WorkItemState.OPEN, "https://gitlab.example.org/g/p/-/issues/1", labels = listOf("bug"))
+            val second = WorkItem(2, "Second", WorkItemState.OPEN, "https://gitlab.example.org/g/p/-/issues/2")
+            store.replaceProjectCache("t", "g/p", listOf(first, second), listOf(Milestone(5, "1.0", true)))
+            val changed = WorkItem(
+                1, "First, renamed", WorkItemState.CLOSED, "https://gitlab.example.org/g/p/-/issues/1", "Text", listOf("theme:core", "docs"), "1.0", "2026-06-30",
+                listOf("ana"), "ben", "2026-01-05T09:00:00Z", "2026-03-18T09:00:00Z", "2026-03-18T09:30:00Z", "2026-04-01", 3, 2, 42,
+            )
+            store.saveWorkItem("t", "g/p", changed)
+            assertEquals(listOf(changed, second), store.workItems("t", "g/p"))
+            val added = WorkItem(9, "Ninth", WorkItemState.OPEN, "")
+            store.saveWorkItem("t", "g/p", added)
+            assertEquals(listOf(changed, second, added), store.workItems("t", "g/p"))
+            assertEquals(emptyList(), store.workItems("t", "g/other"))
+            assertEquals(listOf(Milestone(5, "1.0", true)), store.milestones("t", "g/p"))
+            assertEquals(Instant.parse("2026-03-18T10:00:00Z"), store.refreshedAt("t", "g/p"))
+        }
+    }
+
     /** storage R17: a setting is kept per tracker, project and key, replaced by the next save, and survives a refresh and a reopening. */
     @Test
     fun keepsTheSettingsOfAProject() {

@@ -210,6 +210,7 @@ private suspend fun serve(
         val notice = Notice()
         refreshRoute(profile, tracker, store, notice, err)
         backlogPage(profile, store, notice)
+        backlogEdit(profile, tracker, store, notice, err)
         toDoPage(profile, store, notice)
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")

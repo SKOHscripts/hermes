@@ -138,10 +138,10 @@ class BacklogPageTest {
             val html = client.get("/work-items").bodyAsText()
             assertEquals(
                 listOf(
-                    listOf("Item", "Title", "State", "Milestone", "Assignees", "Labels", "Completeness", "Updated"),
-                    listOf("#1", "Title 1", "closed", "", "", "", "0/4: no workflow state, no theme, no milestone, no assignee", ""),
-                    listOf("#2", "<b>Bold</b> & co", "open", "1.0", "ana, ben", "state::doing, theme:core, bug", "4/4", "2026-03-10"),
-                    listOf("#3", "Title 3", "open", "1.0", "", "state::Ready, state::doing", "2/4: no theme, no assignee", "2026-03-10"),
+                    listOf("Item", "Title", "State", "Milestone", "Assignees", "Labels", "Completeness", "Updated", "Edit"),
+                    listOf("#1", "Title 1", "closed", "", "", "", "0/4: no workflow state, no theme, no milestone, no assignee", "", ""),
+                    listOf("#2", "<b>Bold</b> & co", "open", "1.0", "ana, ben", "state::doing, theme:core, bug", "4/4", "2026-03-10", "Edit #2"),
+                    listOf("#3", "Title 3", "open", "1.0", "", "state::Ready, state::doing", "2/4: no theme, no assignee", "2026-03-10", "Edit #3"),
                 ),
                 rows(html),
             )

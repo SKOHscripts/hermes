@@ -4,7 +4,10 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.backlog.Hygiene
-import com.skohscripts.hermes.core.backlog.backlogCsv
+import com.skohscripts.hermes.core.backlog.backlogCsvRows
+import com.skohscripts.hermes.core.backlog.csv
+import com.skohscripts.hermes.core.dependencies.declaredBlockers
+import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.backlog.backlogHygiene
 import com.skohscripts.hermes.core.backlog.completeness
 import com.skohscripts.hermes.core.backlog.filterBacklog
@@ -74,7 +77,7 @@ private class BacklogModel(
 )
 
 /** The filters of an address (backlog R2): anything else filters nothing. */
-private fun Parameters.backlogFilter() = BacklogFilter(
+internal fun Parameters.backlogFilter() = BacklogFilter(
     state = when (this["state"]) {
         "open" -> WorkItemState.OPEN
         "closed" -> WorkItemState.CLOSED
@@ -87,7 +90,7 @@ private fun Parameters.backlogFilter() = BacklogFilter(
 private fun WorkItemState.word() = if (this == WorkItemState.OPEN) "open" else "closed"
 
 /** [path] with the filters of [filter] as its query. */
-private fun address(filter: BacklogFilter, path: String = "/work-items"): String {
+internal fun address(filter: BacklogFilter, path: String = "/work-items"): String {
     val query = listOfNotNull(filter.state?.let { "state" to it.word() }, filter.milestone?.let { "milestone" to it }, filter.label?.let { "label" to it }).formUrlEncode()
     return if (query.isEmpty()) path else "$path?$query"
 }
@@ -122,7 +125,9 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             val items = withContext(Dispatchers.IO) { filterBacklog(store.workItems(delivery.apiUrl, delivery.project), filter) }
             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"work-items.csv\"")
             // The byte-order mark tells a spreadsheet that the file is UTF-8.
-            call.respondText("\uFEFF" + backlogCsv(items, profile.dependencies, GitLabTracker.WORK_ITEM_LINK), ContentType.Text.CSV.withCharset(Charsets.UTF_8))
+            val format = profile.dependencies?.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
+            val rows = backlogCsvRows(items) { item -> format?.let { declaredBlockers(item.description, it) } }
+            call.respondText("\uFEFF" + csv(rows), ContentType.Text.CSV.withCharset(Charsets.UTF_8))
         }
         // Any other path, or another method: 404.
         route("{...}") {
@@ -184,14 +189,14 @@ private fun BODY.backlog(model: BacklogModel) {
         caption { +message("backlog.caption", delivery.project) }
         thead {
             tr {
-                for (column in listOf("item", "title", "state", "milestone", "assignees", "labels", "completeness", "updated")) {
+                for (column in listOf("item", "title", "state", "milestone", "assignees", "labels", "completeness", "updated", "edit")) {
                     th(ThScope.col) { +message("backlog.column.$column") }
                 }
             }
         }
         tbody {
             for (item in model.items) {
-                val score = completeness(item, model.profile.dependencies)
+                val score = completeness(item, model.profile.dependencies?.workflowStates, model.profile.dependencies?.themes)
                 tr {
                     td { linked("#${item.number}", item.webUrl) }
                     td { +item.title }
@@ -204,6 +209,9 @@ private fun BODY.backlog(model: BacklogModel) {
                         if (score.missing.isNotEmpty()) +": ${score.missing.joinToString(", ") { message("completeness.missing", message("completeness.$it")) }}"
                     }
                     td { +item.updatedAt?.take(10).orEmpty() }
+                    td {
+                        if (item.state == WorkItemState.OPEN) a(href = address(filter, "/work-items/${item.number}/edit")) { +message("backlog.edit", "${item.number}") }
+                    }
                 }
             }
         }

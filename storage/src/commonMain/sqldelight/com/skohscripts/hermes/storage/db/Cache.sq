@@ -11,6 +11,9 @@ ORDER BY number;
 deleteWorkItems:
 DELETE FROM work_item WHERE tracker = ? AND project = ?;
 
+deleteWorkItem:
+DELETE FROM work_item WHERE tracker = ? AND project = ? AND number = ?;
+
 insertWorkItem:
 INSERT INTO work_item (tracker, project, number, title, state, web_url, description, labels, milestone,
     milestone_due_date, assignees, author, created_at, updated_at, closed_at, due_date, weight, comment_count, project_id)

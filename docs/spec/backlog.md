@@ -1,14 +1,18 @@
 # Backlog steering
 
 _Role: the page of work items of the application, the inventory of the backlog read from the local cache: its
-filters, its counters, its columns, the completeness of each item, the hygiene panel and the CSV export. The edits
-(one item, several at once, milestones, theme labels) are the next parts of the slice. Files covered:
+filters, its counters, its columns, the completeness of each item, the hygiene panel and the CSV export; and the
+edit of one work item, the first write the application sends. The other edits (several items at once, the blockers
+of an item, milestones, theme labels) are the next parts of the slice. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Backlog.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Edit.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogPage.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogEdit.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/RefreshRoute.kt`. Tests: `BacklogTest.kt`,
-`BacklogPageTest.kt`._
+`BacklogPageTest.kt`, `BacklogEditTest.kt`._
 
-Status: the inventory implemented on 2026-12-19 (#90); the edits are not specified yet. Tickets: #13, #90.
+Status: the inventory implemented on 2026-12-19 (#90), the edit of one item on 2026-12-19 (#94); the other edits
+are not specified yet. Tickets: #13, #90, #94.
 
 ## 1. Business need
 
@@ -25,8 +29,8 @@ does, so that it opens at once and filters without a request to the tracker.
 
 ### Users and roles
 
-- **Product owner**: reads the inventory, filters it, exports it.
-- **Team members**: read their own items.
+- **Product owner**: reads the inventory, filters it, exports it, and corrects an item without leaving it.
+- **Team members**: read their own items, and are notified by the tracker of what HERMES changes on them.
 
 Roles and capabilities come with the slice "Settings, secrets, roles, sharing, history" (§ Out of scope): until
 then the one user of the machine sees everything.
@@ -81,6 +85,38 @@ then the one user of the machine sees everything.
   A text field that starts with "=", "+", "-" or "@" is preceded by an apostrophe, so that a spreadsheet does not
   run it as a formula. The page links to the export with its current filters.
 
+#### Editing one work item
+
+- **R8.** When the inventory lists an open item, its row ends with "Edit #<number>", linking to
+  `/work-items/<number>/edit` with the filters of the page (BKL-03). When `GET /work-items/<number>/edit` is
+  requested for an open cached item, HERMES answers 200 with a page titled "Edit #<number> · HERMES" that shows
+  "#<number> <title>" and a form with, each under its label: the workflow state and the priority, each a list of
+  the values of the profile after "unchanged", when the profile has a `dependencies` object; the milestone, a list
+  of the open cached milestones after "unchanged"; the assignee, a list of the members of the project, read from the
+  tracker, as "<name> (<username>)" after "unchanged"; the labels to add and the labels to remove, two texts; and,
+  when the profile has themes, the themes of the cached items as boxes, ticked for those the item carries, with a
+  text for new themes (BKL-04). When the members cannot be read, the page says "The members could not be read:
+  <message>." in place of that list. For an item that is closed or not cached, HERMES answers 404.
+- **R9.** When `POST /work-items/<number>` is requested for an open cached item, HERMES plans one change from the form
+  and the cached item. A state that is a workflow state of the profile is added, and the item's other workflow states
+  are removed (BKL-21); a priority that is a level of the profile's scale is added, and the item's other levels are
+  removed (BKL-22); any other value is ignored. A milestone whose title is a cached milestone is set; an empty or
+  unknown title changes nothing, and nothing removes the milestone (BKL-23). An assignee, the ID of a member, replaces
+  the item's assignees; empty changes nothing (BKL-24). The labels to add and to remove are read between commas,
+  blanks dropped (BKL-26); a theme label to add brings its ancestors. With themes, the wanted set is the ticked themes
+  and those of the text, read between commas or semicolons, the prefix optional, a doubled separator read as one;
+  their ancestors are wanted too; the wanted theme labels the item lacks are added, and the item's theme labels that
+  are not wanted are removed (BKL-28); without the field that says the form shows the themes, they are left alone. A
+  label to add is never removed; a label the item has is not added, and one it lacks is not removed. The workflow
+  states and the priority levels are compared without case.
+- **R10.** When the planned change is not empty, HERMES sends it in one write through the connector
+  (`providers.md` R10), replaces the cached item with the tracker's answer (BKL-27, PRV-22, `storage.md` R18), and
+  redirects (303) to the inventory with the filters of the request, where the notice says "#<number> changed.".
+  When the change is empty, nothing is sent and the notice says "#<number>: nothing to change.". When the write
+  fails, the cache is left as it was and the notice says "The change of #<number> failed: <message>.", which HERMES
+  also writes on its standard error after "edit: ". For an item that is closed or not cached, HERMES answers 404,
+  and for a form sent from another origin 403 (`work-queues.md` R34).
+
 ### Business rules and data
 
 - **Work item**: as cached (`storage.md` R13), with every field the connector reads (`providers.md` R1).
@@ -89,6 +125,14 @@ then the one user of the machine sees everything.
   prefix are those of the profile's `dependencies` object (`dependencies.md` R25, `work-queues.md` R20).
 - **Stale**: an open item whose last update day is 30 days or more before today. The window and the size of the list
   (20) are constants until the settings slice makes them settings.
+- **Edit**: what the form of R8 sends: `state`, `priority`, `milestone` (a title), `assignee` (a member's ID),
+  `addLabels`, `removeLabels`, `themes` (one per ticked box, without the prefix), `newThemes`, and `manageThemes`
+  when the form shows the themes.
+- **Theme label**: a label that starts with the theme prefix of the profile and does not go on with its separator
+  (`work-queues.md` R20). Its ancestors are the labels of its shorter paths: "theme:a:b" has "theme:a".
+- **Parity**: the fixtures `completenessScore`, `backlogHealth`, `backlogCsv` and `themeChanges` of
+  `conformance/fixtures/backlog/` are replayed (`conformance.md`), on what the rewrite computes (§ Decisions and
+  pitfalls).
 
 ### Errors and edge cases
 
@@ -100,12 +144,19 @@ then the one user of the machine sees everything.
   or a line break: quoted (R7).
 - An item that carries several workflow states earns one point (R5).
 - A refresh that fails: the notice of `work-queues.md` R25; the inventory shows the cache as it was.
+- An item changed in the tracker since the last refresh: the plan of R9 is computed from the cache, and the tracker
+  applies additions and removals of labels, not a whole list, so a label added by someone else stays.
+- A form that names a state, a priority or a milestone the profile or the cache does not know: that part is ignored
+  (R9). An assignee that is not a number: ignored.
+- Two edits of the same item at once: each sends its own write; the cache keeps the answer of the last one.
 
 ### Non-functional requirements
 
 - **Security.** The page and the export only read the cache. Values that come from the tracker are escaped in the
   page, and neutralised in the export when a spreadsheet would run them (R7). The requests are subject to
-  `skeleton.md` R21, and the refresh form to `work-queues.md` R34.
+  `skeleton.md` R21, and the forms to `work-queues.md` R34. An edit writes labels, a milestone and assignees only,
+  never a description, through the connector and its role write lock (`providers.md` R14); it follows no address
+  given by the form.
 - **Performance.** The page is not paginated: 10,000 cached items are filtered and listed in one answer.
 - **Accessibility.** Plain HTML with `lang`, a caption on each table, header cells with `scope="col"`, a label on
   each filter list; the completeness is text, not a colour or a drawing.
@@ -128,6 +179,14 @@ then the one user of the machine sees everything.
 - R7: the header line, each column, the quoting, the neutralised formula, the blockers
   (`BacklogTest.kt::writesTheCsv`); the answer's type, name and byte-order mark, the filters, the link of the page
   (`BacklogPageTest.kt::exportsTheFilteredListAsCsv`).
+- R8: the link of an open row and none on a closed one, the form with each list, the ticked themes, a profile
+  without `dependencies` or without themes, members that cannot be read, 404 for a closed or unknown item
+  (`BacklogEditTest.kt::showsTheEditForm`).
+- R9: each part of the plan, the ignored values, the theme rule with ancestors, the labels kept apart
+  (`BacklogTest.kt::plansAnEdit`, `BacklogTest.kt::plansThemeChanges`); the fixture `themeChanges` replays.
+- R10: one write with the planned change, the cached item replaced, the notice and the return with the filters;
+  nothing sent for an empty change; a failed write; 404 and 403 (`BacklogEditTest.kt::appliesAnEdit`,
+  `BacklogEditTest.kt::sendsNothingWhenNothingChanges`, `BacklogEditTest.kt::saysWhenTheWriteFails`).
 - **A1.** The owner opens the export of the demo in the spreadsheet they use and checks the columns, the accents and
   the dates.
 
@@ -135,9 +194,9 @@ then the one user of the machine sees everything.
 
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
-- **The edits**: the edit panel and its rules (BKL-03, BKL-04, BKL-21, BKL-22, BKL-23, BKL-24, BKL-25, BKL-26,
-  BKL-27, BKL-28), the bulk bar (BKL-05, BKL-29, BKL-30), the milestones (BKL-06, BKL-31, BKL-32, BKL-33) and the
-  theme labels (BKL-07, BKL-34, BKL-35, BKL-36): the next parts of this slice, each with its issue.
+- **The other edits**: the blockers of an item (BKL-25), the bulk bar (BKL-05, BKL-29, BKL-30), the milestones
+  (BKL-06, BKL-31, BKL-32, BKL-33) and the theme labels (BKL-07, BKL-34, BKL-35, BKL-36): the next parts of this
+  slice, each with its issue.
 - **The type of an item**, "tracked request" or "development": its badge and the split rate (the rest of BKL-01),
   its filter (the rest of BKL-12), its counters (the rest of BKL-14) and its column of the export (the rest of
   BKL-45) need the links between requests and work items: the slice "Redmine connector, links and sync".
@@ -149,8 +208,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
   with the edit panel, which shows and changes the state. The states themselves are already in the profile.
 - **Rights** (BKL-20), and the hygiene window and list size as settings (the rest of BKL-09): the slice "Settings,
   secrets, roles, sharing, history".
-- **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): deferred to after the cutover (`docs/inventory/backlog.md`,
-  "Decisions").
+- **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): deferred to after the cutover
+  (`docs/inventory/backlog.md`, "Decisions").
 
 ## 2. Technical solution
 
@@ -158,7 +217,13 @@ Each feature of the inventory that this part does not cover goes to the part or 
 
 - **`core`** (commonMain, `backlog/Backlog.kt`), pure functions: `BacklogFilter` and `filterBacklog` (R2);
   `Completeness` and `completeness` (R5); `Hygiene` and `backlogHygiene` (R6), which counts days with the planner's
-  `epochDay`; `backlogCsv` (R7), which reads the blockers with `declaredBlockers` (`dependencies.md` R1).
+  `epochDay`; `backlogCsvRows` and `csv` (R7): the cells of the export, the blockers given by the caller, which
+  reads them with `declaredBlockers` (`dependencies.md` R1), then the text.
+- **`core`** (commonMain, `backlog/Edit.kt`): `ItemEdit`, what the form says; `themeChanges` (R9, BKL-28); and
+  `planEdit`, which turns an edit into the connector's `WorkItemChange` (R9).
+- **`app`** (jvmMain): `BacklogEdit.kt` holds `GET /work-items/<number>/edit` and `POST /work-items/<number>` (R8,
+  R10): it reads the members live, the item and the milestones from the cache, and saves the tracker's answer with
+  `LocalStore.saveWorkItem`.
 - **`app`** (jvmMain): `BacklogPage.kt` holds `GET /`, `GET /work-items`, `GET /work-items.csv` and the answer to
   any other path (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue
   (`work-queues.md` R35). `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
@@ -174,19 +239,33 @@ None: the page reads the cache of `storage.md` R13.
 |---|---|
 | `GET /work-items[?state=&milestone=&label=]` | 200, the inventory (R1 to R6). |
 | `GET /work-items.csv[?state=&milestone=&label=]` | 200, the export (R7). |
+| `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). |
+| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). |
 
 ```kotlin
 data class BacklogFilter(val state: WorkItemState? = null, val milestone: String? = null, val label: String? = null)
 fun filterBacklog(items: List<WorkItem>, filter: BacklogFilter): List<WorkItem>
 
 data class Completeness(val points: Int, val possible: Int, val missing: List<String>)
-fun completeness(item: WorkItem, dependencies: DependencySettings?): Completeness
+fun completeness(item: WorkItem, workflowStates: List<String>?, themes: ThemeSettings?): Completeness
 
 data class Hygiene(val noMilestone: Int, val noAssignee: Int, val noLabel: Int, val staleCount: Int, val stale: List<WorkItem>)
 fun backlogHygiene(items: List<WorkItem>, today: String, staleDays: Int = 30, top: Int = 20): Hygiene
 
-fun backlogCsv(items: List<WorkItem>, dependencies: DependencySettings?, workItemLink: Regex): String
+fun backlogCsvRows(items: List<WorkItem>, blockers: (WorkItem) -> DeclaredBlockers?): List<List<String>>
+fun csv(rows: List<List<String>>): String
+
+data class ItemEdit(
+    val state: String? = null, val priority: String? = null, val milestone: String? = null, val assigneeId: Long? = null,
+    val addLabels: List<String> = emptyList(), val removeLabels: List<String> = emptyList(),
+    val themes: List<String>? = null, val newThemes: String = "",
+)
+data class LabelChanges(val add: List<String>, val remove: List<String>)
+fun themeChanges(labels: List<String>, checked: List<String>, free: String, themes: ThemeSettings): LabelChanges
+fun planEdit(item: WorkItem, edit: ItemEdit, dependencies: DependencySettings?, milestones: List<Milestone>): WorkItemChange
 ```
+
+`ItemEdit.themes` is `null` when the form does not show the themes.
 
 `Completeness.missing` holds the names "state", "theme", "milestone" and "assignee", which the page reads in the
 catalogue.
@@ -198,7 +277,10 @@ catalogue.
 | R1 to R4 | `BacklogPage.kt`, `Backlog.kt` (`filterBacklog`), `RefreshRoute.kt` | `BacklogPageTest.kt`, `BacklogTest.kt` |
 | R5 | `Backlog.kt` (`completeness`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R6 | `Backlog.kt` (`backlogHygiene`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
-| R7 | `Backlog.kt` (`backlogCsv`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
+| R7 | `Backlog.kt` (`backlogCsvRows`, `csv`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
+| R8 | `BacklogEdit.kt`, `BacklogPage.kt` | `BacklogEditTest.kt` |
+| R9 | `Edit.kt` | `BacklogTest.kt`, `ConformanceReplayTest.kt` |
+| R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -219,6 +301,23 @@ catalogue.
 - **The export's columns are in English and the blockers are plain numbers** (2026-12-19, #90): the reference names
   its columns in French and prefixes the numbers with the sign of each tracker; the rewrite keeps one column per
   kind of blocker, so the sign says nothing more.
+- **The edit is a page, not a panel over the table** (2026-12-19, #94): the reference opens a panel in place with a
+  script; a page needs none, keeps its address, and returns to the inventory with its filters.
+- **A failed edit is said** (2026-12-19, #94): the reference logs it and returns to the page as if it had worked
+  (BKL-27). The rewrite shows the notice; the behaviour after a success is the reference's.
+- **The priority levels are the profile's scale** (2026-12-19, #94), not three fixed labels (BKL-22, genericity
+  note of the inventory).
+- **A label to add wins over the same label to remove, and nothing is sent for what the item already has**
+  (2026-12-19, #94): the reference sends both lists as typed and lets the tracker decide; the rewrite decides, so
+  that an empty change sends no write and notifies nobody.
+- **The members are read live, the milestones from the cache** (2026-12-19, #94): the cache holds no members, and
+  an edit is rare enough for one read; the milestones are those of the last refresh, as in the reference.
+- **What the parity replays compare** (2026-12-19, #94): `completenessScore`, the points, with the theme separator
+  ":" that the fixtures do not carry; `backlogHealth`, the counts and the list of stale items, not the lists the
+  reference computes without showing them, nor "without state", which the "To do" page lists as an inconsistency
+  (`work-queues.md` R18), with today the day of the case's `now`; `backlogCsv`, every cell but `tracked`
+  (§ Out of scope), a state "opened" read as "open" and the blockers without the reference marks that the rewrite
+  drops (above); `backlogCounters` and `inventoryOrder` wait for the links and for the hierarchy.
 - **A counter links to its own filter only** (2026-12-19, #90), as in the reference: it counts the filtered list,
   and a click on "open" leaves the other filters. Kept as observed.
 
@@ -233,3 +332,6 @@ None.
 - `work-queues.md`: R25 redirects to the page the refresh was asked from, and § Design names `RefreshRoute.kt`.
 - `build.md` and the workflows: unchanged, the page still holds "12 work items" for the demo.
 - `traceability.md`: the example of a test that cites `skeleton.md` R13 names a test that exists.
+- `storage.md`: R18, one cached work item replaced after an edit.
+- `skeleton.md`: R18, the synthetic tracker answers the members of a project and applies the assignees of a
+  change; R19, the demo project has members and milestones.

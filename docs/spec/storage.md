@@ -106,6 +106,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
   reads none for a key never kept. Two projects keep their settings apart.
+- **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
+  R10), HERMES replaces the cached item of that number, or adds it, and leaves the other items, the milestones and
+  the time of the last refresh as they were.
 
 ### Business rules and data
 
@@ -198,6 +201,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`StoreTest.kt::keepsTheCacheWhenARefreshFails`).
 - R17: no text before, the text kept, replaced, apart by project and by tracker, and still there after a refresh
   and a reopening (`StorageTest.kt::keepsTheSettingsOfAProject`).
+- R18: an item replaced with every field, another one added, the rest and the refresh time untouched
+  (`StorageTest.kt::replacesOneCachedWorkItem`).
 
 ### Out of scope / deferred
 
@@ -314,6 +319,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |
 | R9 to R13 | `LocalStore.kt`, `Cache.sq`, `2.sqm` | `StorageTest.kt` |
 | R17 | `LocalStore.kt`, `Setting.sq`, `3.sqm` | `StorageTest.kt` |
+| R18 | `LocalStore.kt` (`saveWorkItem`), `Cache.sq` | `StorageTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls
