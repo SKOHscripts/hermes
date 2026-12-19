@@ -33,6 +33,11 @@ that block it: HERMES then updates the "blocked by" links of the tracker and the
 previous text it keeps. To change
 several items at once, tick their rows and fill the form under the table: a milestone to set or to remove, labels
 to add or to remove, a theme to add or to remove. The page then says how many items changed and which ones failed.
+
+The "Links" page records which work items answer a request of a stakeholder: give the number of the request and
+the numbers of its work items, change them as the work is split, and delete a link recorded by mistake; neither
+tracker is touched. The rules are in the [links specification](../spec/links.md).
+
 The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
 description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).
 
