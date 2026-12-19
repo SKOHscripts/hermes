@@ -22,6 +22,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import java.io.File
@@ -73,6 +74,9 @@ class MilestonesPageTest {
         setBody(FormDataContent(Parameters.build { fields.forEach { (name, value) -> append(name, value) } }))
     }
 
+    /** The rows of the table of the releases, the first of the page. */
+    private fun releaseRows(html: String) = rows(html.substringBefore("</table>"))
+
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/milestones").bodyAsText())?.groupValues?.get(1)
 
     /** backlog R15: the page lists the cached milestones, open first then by due date, each with its edit form, and the creation form; an empty cache says so. */
@@ -101,7 +105,7 @@ class MilestonesPageTest {
                 listOf("0.1.1", "open", "", "2026-04-15 (in 28 days)", ""), listOf("0.2", "open", "2026-04-01", "2026-06-30 (in 104 days)", "Second <b>release</b>"),
                 listOf("0.3", "open", "", "", ""), listOf("0.1", "closed", "2026-01-01", "2026-03-31 (in 13 days)", "First"),
             ),
-            rows(html).mapIndexed { index, row -> if (index == 0) row else row.take(4) + row[10] },
+            releaseRows(html).mapIndexed { index, row -> if (index == 0) row else row.take(4) + row[10] },
         )
         fun states(id: Int) = Regex("<option value=\"([^\"]*)\">([^<]*)</option>").findAll(html.substringAfter("<form action=\"/milestones/$id\"").substringBefore("</form>")).map { it.groupValues[1] to it.groupValues[2] }.toList()
         assertEquals(listOf("" to "unchanged", "close" to "close"), states(2))
@@ -154,18 +158,72 @@ class MilestonesPageTest {
                 listOf("Later", "0 %", "0 of 1", "1", "2026-04-01", cautious(1.0, LocalDate(2026, 3, 18), null), "ok"),
                 listOf("0.1", "100 %", "6 of 6", "0", "", "", "done"),
             ),
-            rows(html).drop(1).map { listOf(it[0]) + it.subList(4, 10) },
+            releaseRows(html).drop(1).map { listOf(it[0]) + it.subList(4, 10) },
         )
-        assertEquals(listOf("", "", ""), rows(html).single { it[0] == "Later" }.let { listOf(it[1], it[10], it[11]) })
+        assertEquals(listOf("", "", ""), releaseRows(html).single { it[0] == "Later" }.let { listOf(it[1], it[10], it[11]) })
 
         // Nothing done yet: the throughput is undetermined and no end is projected.
         store.replaceProjectCache(API, PROJECT, items, milestones)
         val none = client.get("/milestones").bodyAsText()
         assertTrue("<p>Team throughput: undetermined, no work item has a done day yet. No end is projected.</p>" in none && "Cautious dates:" !in none, none)
-        assertEquals(listOf("0.2", "0 %", "0 of 1", "1", "undetermined", "", "at risk"), rows(none).single { it[0] == "0.2" }.let { listOf(it[0]) + it.subList(4, 10) })
+        assertEquals(listOf("0.2", "0 %", "0 of 1", "1", "undetermined", "", "at risk"), releaseRows(none).single { it[0] == "0.2" }.let { listOf(it[0]) + it.subList(4, 10) })
         // Done long ago only: the throughput is measured since the first work item done.
         store.replaceProjectCache(API, PROJECT, items + item(2, "0.1", closed = "2025-03-19T10:00:00Z"), milestones)
         assertTrue("<p>Team throughput: 0.02 work items a week, since the first work item done: none was done in the last 12 weeks.</p>" in client.get("/milestones").bodyAsText())
+    }
+
+    /** forecast R28: the roadmap places the dated releases on one axis, with their load, their overlaps, their gaps and the rebalancing of the overloaded ones. */
+    @Test
+    fun showsTheRoadmap() = pages { client ->
+        fun item(number: Long, milestone: String?, vararg labels: String, closed: String? = null) = WorkItem(
+            number, "Title $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", labels = labels.toList(), milestone = milestone, closedAt = closed,
+        )
+        fun roadmap() = runBlocking { client.get("/milestones").bodyAsText() }.substringAfter("<h2>Roadmap</h2>").substringBefore("<h2>New milestone</h2>")
+        // 6 items closed in the last 12 weeks: 0.5 a week. 0.1.1 has no start, one near-final item and two that remain.
+        val done = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") }
+        val open = listOf(item(8, "0.1.1", "state::doing"), item(9, "0.1.1", "state::review"), item(10, "0.1.1", "state::ready"), item(11, "Later"))
+        store.replaceProjectCache(API, PROJECT, done + items + open, milestones)
+        val holidays = Workdays.holidaysFor(LocalDate(2026, 3, 18), "FR", "2026-05-15")
+        fun capacity(start: LocalDate, due: LocalDate) = Math.round(0.5 * Workdays.businessDaysBetween(start, due, holidays) / 5)
+        val html = roadmap()
+        for (part in listOf(
+            "<p>From 2026-01-01 to 2026-06-30. In each bar, the box is the plan of the release, filled as far as its progress; a dashed line runs from its due date to a later projected end; " +
+                "the vertical line is the current day, 2026-03-18.</p>",
+            "<caption>Roadmap of $PROJECT</caption>", "<td><a href=\"/work-items?milestone=0.1.1\">0.1.1</a></td>",
+            "role=\"img\" aria-label=\"0.1.1: from 2026-03-18 to 2026-04-15, 40 % done, projected end 2026-04-16\"", "aria-label=\"0.2: from 2026-04-01 to 2026-06-30, 0 % done\"",
+            "stroke-dasharray=\"6 4\"", "<h3>Overlaps</h3>", "<li>0.1 and 0.1.1 overlap by 13 days.</li>", "<li>0.1.1 and 0.2 overlap by 14 days.</li>",
+            "<h3>Gaps</h3>", "<p>No gap.</p>", "<h3>Rebalancing</h3>", "<p>No release is overloaded.</p>",
+        )) assertTrue(part in html, "$part\n$html")
+        assertEquals(
+            listOf(
+                listOf("Release", "Start", "End", "Timeline", "Progress", "Load"),
+                listOf("0.1", "2026-01-01", "2026-03-31", "", "100 %", "remaining 0, window capacity ${capacity(LocalDate(2026, 1, 1), LocalDate(2026, 3, 31))}"),
+                // 19 working days at 0.5 a week: 1.9 for 2 that remain, an excess under half a work item.
+                listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "40 %", "spills to 2026-04-16, remaining 2, window capacity 2"),
+                listOf("0.2", "2026-04-01", "2026-06-30", "", "0 %", "remaining 1, window capacity ${capacity(LocalDate(2026, 4, 1), LocalDate(2026, 6, 30))}"),
+            ),
+            rows(html),
+        )
+
+        // Three more items in 0.1.1, and 0.2 pushed after it with more than its window holds.
+        val later = milestones.map { if (it.title == "0.2") it.copy(startDate = "2026-05-04", dueDate = "2026-05-15") else it }
+        store.replaceProjectCache(API, PROJECT, done + open + (12L..14L).map { item(it, "0.1.1") } + (15L..17L).map { item(it, "0.2") }, later)
+        val overloaded = roadmap()
+        for (part in listOf(
+            "<li>Between 0.1.1 and 0.2: 19 days, from 2026-04-15 to 2026-05-04.</li>", "<li>0.1 and 0.1.1 overlap by 13 days.</li>",
+            "<td>Carry about 3 work items over to <a href=\"/work-items?milestone=0.2\">0.2</a></td>", "<td>Move the due date or add capacity: no later release is placed.</td>",
+        )) assertTrue(part in overloaded, "$part\n$overloaded")
+        assertEquals(
+            listOf(listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "20 %", "overloaded +3, remaining 5, window capacity 2"), listOf("0.1.1", "5", "2", "3", "Carry about 3 work items over to 0.2")),
+            rows(overloaded).filter { it[0] == "0.1.1" },
+        )
+        assertEquals(listOf("0.2", "3", "1", "2", "Move the due date or add capacity: no later release is placed."), rows(overloaded).last())
+
+        // No release with work items is dated: nothing to place. No release at all: no roadmap.
+        store.replaceProjectCache(API, PROJECT, listOf(item(11, "Later")), listOf(milestones[0]))
+        assertEquals("<p>No release that has work items has a start date or a due date: give one a date to place it on the roadmap.</p>", roadmap().trim())
+        store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
+        assertFalse("Roadmap" in client.get("/milestones").bodyAsText())
     }
 
     /** backlog R16: a creation sends the trimmed title and dates, refreshes the cache and says so; a blank title, a bad date and another origin send nothing; a failure is said. */

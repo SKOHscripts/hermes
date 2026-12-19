@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.forecast.BurnupChart
 import com.skohscripts.hermes.core.forecast.ChartPoint
@@ -12,6 +13,9 @@ import com.skohscripts.hermes.core.forecast.GoNoGo
 import com.skohscripts.hermes.core.forecast.MIN_ACTIVE_WEEKS
 import com.skohscripts.hermes.core.forecast.Overlap
 import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.Roadmap
+import com.skohscripts.hermes.core.forecast.WORKING_DAYS_PER_WEEK
+import com.skohscripts.hermes.core.forecast.releaseRoadmap
 import com.skohscripts.hermes.core.forecast.SAMPLE_WEEKS
 import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.forecast.Throughput
@@ -30,6 +34,7 @@ import com.skohscripts.wip.holidays.Workdays
 import kotlinx.datetime.LocalDate
 import kotlinx.html.FlowContent
 import kotlinx.html.ThScope
+import kotlinx.html.a
 import kotlinx.html.caption
 import kotlinx.html.h2
 import kotlinx.html.h3
@@ -51,7 +56,7 @@ import kotlinx.html.unsafe
 import java.util.Locale
 
 /** What the pages show of the releases on a day (forecast R16, R17). */
-internal class Releases(val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, val activeWeeks: Int)
+internal class Releases(val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, val activeWeeks: Int, val roadmap: Roadmap?)
 
 /** The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16). */
 internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate): Releases {
@@ -63,7 +68,8 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     val samples = weeklyThroughputSamples(flow, nearFinal, today.toString())
     val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples)
     // Open first: the order of the readiness, by due date then title, is kept within each.
-    return Releases(throughput, rows.sortedBy { it.milestone?.open == false }, versionOverlaps(rows.map { it.span }), today, samples.count { it > 0 })
+    val spans = rows.map { it.span }
+    return Releases(throughput, rows.sortedBy { it.milestone?.open == false }, versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays))
 }
 
 /** The team throughput with its measurement period (forecast R16). */
@@ -240,6 +246,99 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
                         else -> null
                     }
                     +"${message(if (check.ok) "gate.ok" else "gate.no")}: $name${detail?.let { " ($it)" }.orEmpty()}"
+                }
+            }
+        }
+    }
+}
+
+private fun FlowContent.inventory(release: String) = a(href = address(BacklogFilter(milestone = release))) { +release }
+
+/** The roadmap of the page "Milestones" (forecast R28): the placed releases on one axis, their overlaps, their gaps and their overloads. */
+internal fun FlowContent.roadmap(releases: Releases, project: String) {
+    h2 { +message("roadmap.heading") }
+    val roadmap = releases.roadmap ?: return p { +message("roadmap.none") }
+    val readiness = releases.rows.associateBy { it.release }
+    val today = roadmap.place(releases.today)
+    p { +message("roadmap.axis", "${roadmap.axisStart}", "${roadmap.axisEnd}", "${releases.today}") }
+    table {
+        caption { +message("roadmap.caption", project) }
+        thead { tr { for (column in listOf("release", "start", "end", "timeline", "progress", "load")) th(ThScope.col) { +message("roadmap.column.$column") } } }
+        tbody {
+            for (row in roadmap.rows) {
+                val progress = readiness.getValue(row.release).progressPercent
+                tr {
+                    td { inventory(row.release) }
+                    td { +if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}" }
+                    td { +if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}" }
+                    td {
+                        // Told by its strokes as the burn-up: a box for the plan, filled as far as the progress, dashes to a late projected end.
+                        svg {
+                            role = "img"
+                            attributes["aria-label"] = listOfNotNull(
+                                message("roadmap.bar", row.release, "${row.start}", "${row.end}", "$progress"),
+                                row.projectedEnd?.takeIf { row.late }?.let { message("roadmap.bar.late", "$it") },
+                            ).joinToString(", ")
+                            attributes["viewBox"] = "0 0 100 6"
+                            attributes["preserveAspectRatio"] = "none"
+                            attributes["style"] = "width: 100%; min-width: 24rem; height: 1.2rem; overflow: visible"
+                            unsafe {
+                                val left = roadmap.place(row.start)
+                                val width = maxOf(roadmap.place(row.end) - left, 0.8)
+                                fun mark(x: Double, more: String) = +"<line x1=\"$x\" y1=\"0\" x2=\"$x\" y2=\"6\" stroke=\"currentColor\" vector-effect=\"non-scaling-stroke\" $more/>"
+                                for (month in roadmap.months) mark(roadmap.place(month), "stroke-width=\"1\" opacity=\"0.2\"")
+                                +"<rect x=\"$left\" y=\"1\" width=\"${"%.2f".format(Locale.ROOT, width * progress / 100)}\" height=\"4\" fill=\"currentColor\" opacity=\"0.5\"/>"
+                                +"<rect x=\"$left\" y=\"1\" width=\"${"%.2f".format(Locale.ROOT, width)}\" height=\"4\" fill=\"none\" stroke=\"currentColor\" vector-effect=\"non-scaling-stroke\"/>"
+                                if (row.late) {
+                                    +"<line x1=\"${roadmap.place(row.dueDate!!)}\" y1=\"3\" x2=\"${roadmap.place(row.projectedEnd!!)}\" y2=\"3\" stroke=\"currentColor\" vector-effect=\"non-scaling-stroke\" stroke-width=\"2\" stroke-dasharray=\"6 4\"/>"
+                                }
+                                mark(today, "stroke-width=\"2\"")
+                            }
+                        }
+                    }
+                    td { +message("readiness.percent", "$progress") }
+                    td {
+                        +listOfNotNull(
+                            when {
+                                // An overload under half a work item is not one to act on.
+                                row.excess > 0 -> message("roadmap.overloaded", "${row.excess}")
+                                row.late -> message("roadmap.spills", "${row.projectedEnd}")
+                                else -> null
+                            },
+                            message("roadmap.remaining", "${row.remaining}"),
+                            row.windowCapacity?.let { message("roadmap.capacity", "$it") },
+                        ).joinToString(", ")
+                    }
+                }
+            }
+        }
+    }
+    h3 { +message("roadmap.overlaps") }
+    if (roadmap.overlaps.isEmpty()) p { +message("roadmap.overlaps.none") } else ul { for (it in roadmap.overlaps) li { +message("roadmap.overlap", it.release, it.nextRelease, it.days) } }
+    h3 { +message("roadmap.gaps") }
+    if (roadmap.gaps.isEmpty()) p { +message("roadmap.gaps.none") } else ul { for (it in roadmap.gaps) li { +message("roadmap.gap", it.release, it.nextRelease, it.days, "${it.from}", "${it.to}") } }
+    h3 { +message("roadmap.rebalancing") }
+    p { +message("roadmap.rebalancing.rule", "$WORKING_DAYS_PER_WEEK") }
+    val overloaded = roadmap.rows.filter { it.excess > 0 }
+    if (overloaded.isEmpty()) return p { +message("roadmap.rebalancing.none") }
+    table {
+        thead { tr { for (column in listOf("release", "remaining", "capacity", "excess", "suggestion")) th(ThScope.col) { +message("roadmap.column.$column") } } }
+        tbody {
+            for (row in overloaded) {
+                tr {
+                    td { inventory(row.release) }
+                    td { +"${row.remaining}" }
+                    td { +"${row.windowCapacity}" }
+                    td { +"${row.excess}" }
+                    td {
+                        val next = row.nextRelease
+                        if (next == null) {
+                            +message("roadmap.suggestion.last")
+                        } else {
+                            +"${message("roadmap.suggestion.carry", row.excess)} "
+                            inventory(next)
+                        }
+                    }
                 }
             }
         }
