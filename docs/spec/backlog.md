@@ -2,8 +2,8 @@
 
 _Role: the page of work items of the application, the inventory of the backlog read from the local cache: its
 filters, its counters, its columns, the completeness of each item, the hygiene panel and the CSV export; and the
-edit of one work item, the first write the application sends. The other edits (several items at once, the blockers
-of an item, milestones, theme labels) are the next parts of the slice. Files covered:
+edit of one work item, the first write the application sends, and the same change on several. The other edits (the
+blockers of an item, milestones, theme labels) are the next parts of the slice. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Backlog.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Edit.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogPage.kt`,
@@ -11,8 +11,8 @@ of an item, milestones, theme labels) are the next parts of the slice. Files cov
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/RefreshRoute.kt`. Tests: `BacklogTest.kt`,
 `BacklogPageTest.kt`, `BacklogEditTest.kt`._
 
-Status: the inventory implemented on 2026-12-19 (#90), the edit of one item on 2026-12-19 (#94); the other edits
-are not specified yet. Tickets: #13, #90, #94.
+Status: the inventory implemented on 2026-12-19 (#90), the edit of one item (#94) and of several (#96) on
+2026-12-19; the other edits are not specified yet. Tickets: #13, #90, #94, #96.
 
 ## 1. Business need
 
@@ -117,6 +117,25 @@ then the one user of the machine sees everything.
   also writes on its standard error after "edit: ". For an item that is closed or not cached, HERMES answers 404,
   and for a form sent from another origin 403 (`work-queues.md` R34).
 
+#### The same change on several work items
+
+- **R11.** When the inventory lists items, its table is a form: each row starts with a box that selects the item,
+  named "Select #<number>", and under the table "Change the selected work items" gives, each under its label, the
+  milestone, a list of "unchanged", "remove the milestone" and the open cached milestones; the labels to add and
+  the labels to remove, two texts; and, when the profile has themes, the theme to add and the theme to remove, two
+  lists of the themes of the cached items after "none" (BKL-05). In a browser that runs scripts, a box in the header
+  selects or clears every row, and the form says "<n> selected" as the boxes change (BKL-30).
+- **R12.** When `POST /work-items/bulk` is requested, HERMES plans for each selected cached item, open or closed, the
+  change of R9 that the form gives (BKL-29): the milestone set, or removed when the form says so, an unknown title
+  changing nothing; the labels added and removed; the theme added with its ancestors; the theme removed, that label
+  only, neither its sub-themes nor its ancestors. It sends one write for each item whose change is not empty, in the
+  order of the numbers, replaces each cached item with the tracker's answer, and goes on after a failure. It
+  redirects (303) to the inventory with the filters of the request, where the notice says "Changed: <n>. Already as
+  asked: <k>." and, when writes failed, "Failed: #<number> (<message>), …", each failure also written on the standard
+  error after "edit: ". When no cached item is selected or the form asks nothing, nothing is sent and the notice says
+  "Nothing to change: select work items and say what to change.". A form sent from another origin gets 403
+  (`work-queues.md` R34).
+
 ### Business rules and data
 
 - **Work item**: as cached (`storage.md` R13), with every field the connector reads (`providers.md` R1).
@@ -149,6 +168,8 @@ then the one user of the machine sees everything.
 - A form that names a state, a priority or a milestone the profile or the cache does not know: that part is ignored
   (R9). An assignee that is not a number: ignored.
 - Two edits of the same item at once: each sends its own write; the cache keeps the answer of the last one.
+- A bulk change that names an item the cache does not hold, or twice the same: the first is left out, the second
+  counted once (R12). A selected item that the tracker no longer has: a failure, and the others go on.
 
 ### Non-functional requirements
 
@@ -187,6 +208,13 @@ then the one user of the machine sees everything.
 - R10: one write with the planned change, the cached item replaced, the notice and the return with the filters;
   nothing sent for an empty change; a failed write; 404 and 403 (`BacklogEditTest.kt::appliesAnEdit`,
   `BacklogEditTest.kt::sendsNothingWhenNothingChanges`, `BacklogEditTest.kt::saysWhenTheWriteFails`).
+- R11: the box of each row, the fields of the form with their lists, a profile without themes, the script and its
+  hidden header box (`BacklogEditTest.kt::showsTheBulkForm`).
+- R12: the removal of a milestone, alone among the edits (`BacklogTest.kt::plansAnEdit`); one write per item that
+  changes, the items already as asked, a failure that does not stop the others, the notice, nothing selected,
+  nothing asked, 403 (`BacklogEditTest.kt::changesTheSelectedItems`).
+- **A2.** The owner selects rows with the header box in their browser and checks the count as it changes: no test
+  runs the script.
 - **A1.** The owner opens the export of the demo in the spreadsheet they use and checks the columns, the accents and
   the dates.
 
@@ -194,7 +222,7 @@ then the one user of the machine sees everything.
 
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
-- **The other edits**: the blockers of an item (BKL-25), the bulk bar (BKL-05, BKL-29, BKL-30), the milestones
+- **The other edits**: the blockers of an item (BKL-25), the milestones
   (BKL-06, BKL-31, BKL-32, BKL-33) and the theme labels (BKL-07, BKL-34, BKL-35, BKL-36): the next parts of this
   slice, each with its issue.
 - **The type of an item**, "tracked request" or "development": its badge and the split rate (the rest of BKL-01),
@@ -223,7 +251,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
   `planEdit`, which turns an edit into the connector's `WorkItemChange` (R9).
 - **`app`** (jvmMain): `BacklogEdit.kt` holds `GET /work-items/<number>/edit` and `POST /work-items/<number>` (R8,
   R10): it reads the members live, the item and the milestones from the cache, and saves the tracker's answer with
-  `LocalStore.saveWorkItem`.
+  `LocalStore.saveWorkItem`; and `POST /work-items/bulk` (R12), one `planEdit` and one write per selected item. The
+  form of R11 is written by `BacklogPage.kt` around the table; `bulk.js`, a resource the page carries inline, works
+  the header box and the count.
 - **`app`** (jvmMain): `BacklogPage.kt` holds `GET /`, `GET /work-items`, `GET /work-items.csv` and the answer to
   any other path (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue
   (`work-queues.md` R35). `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
@@ -241,6 +271,7 @@ None: the page reads the cache of `storage.md` R13.
 | `GET /work-items.csv[?state=&milestone=&label=]` | 200, the export (R7). |
 | `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). |
 | `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). |
+| `POST /work-items/bulk[?…filters]` | 303 to the inventory with the filters; 403 (R12). Fields: `item` (one per selected row), `milestone` (a title, or "-" to remove it), `addLabels`, `removeLabels`, `addTheme`, `removeTheme`. |
 
 ```kotlin
 data class BacklogFilter(val state: WorkItemState? = null, val milestone: String? = null, val label: String? = null)
@@ -256,7 +287,8 @@ fun backlogCsvRows(items: List<WorkItem>, blockers: (WorkItem) -> DeclaredBlocke
 fun csv(rows: List<List<String>>): String
 
 data class ItemEdit(
-    val state: String? = null, val priority: String? = null, val milestone: String? = null, val assigneeId: Long? = null,
+    val state: String? = null, val priority: String? = null, val milestone: String? = null, val removeMilestone: Boolean = false,
+    val assigneeId: Long? = null,
     val addLabels: List<String> = emptyList(), val removeLabels: List<String> = emptyList(),
     val themes: List<String>? = null, val newThemes: String = "",
 )
@@ -281,6 +313,8 @@ catalogue.
 | R8 | `BacklogEdit.kt`, `BacklogPage.kt` | `BacklogEditTest.kt` |
 | R9 | `Edit.kt` | `BacklogTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
+| R11 | `BacklogPage.kt`, `bulk.js` | `BacklogEditTest.kt` |
+| R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -318,6 +352,14 @@ catalogue.
   (`work-queues.md` R18), with today the day of the case's `now`; `backlogCsv`, every cell but `tracked`
   (§ Out of scope), a state "opened" read as "open" and the blockers without the reference marks that the rewrite
   drops (above); `backlogCounters` and `inventoryOrder` wait for the links and for the hierarchy.
+- **The bulk form is always shown, and each answer updates the cache** (2026-12-19, #96): the reference hides its
+  bar until a row is ticked, with a script, and refreshes the whole cache after the writes. The rewrite shows the
+  form under the table, so that it works without a script, keeps the script for the header box and the count only,
+  and saves the tracker's answer of each write, which reads nothing more.
+- **The bulk change says what it did** (2026-12-19, #96): the reference logs the count and the failures; the rewrite
+  shows them, like a failed edit.
+- **The milestone to remove is the value "-" of the list** (2026-12-19, #96): one field says the milestone to set
+  or its removal. A milestone titled "-" cannot be set by the bulk form; the edit of one item sets it.
 - **A counter links to its own filter only** (2026-12-19, #90), as in the reference: it counts the filtered list,
   and a click on "open" leaves the other filters. Kept as observed.
 
