@@ -128,6 +128,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   application and WALL-E are shown to read the same items.
 - **R20.** In every test of this spec, the synthetic tracker records zero write attempts, WALL-E's dry run on the demo
   project included.
+- **R21.** When a request reaches the application with a `Host` header that names neither `127.0.0.1` nor
+  `localhost`, whatever the route, HERMES answers 403 and does nothing: a page of another site whose name is made to
+  resolve to the loopback address (DNS rebinding) reads no page and sends no form.
 
 ### Business rules and data
 
@@ -203,6 +206,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
 - R20: `WorkItemsPageTest.kt::listsWorkItems`,
   `WallETest.kt::dryRunReadsTheDemoItems`, each ending with zero write attempts.
+- R21: on the running application, a request whose `Host` is another name answers 403 on a page, on a form and on
+  an unknown path, and `127.0.0.1` and `localhost` are served (`LaunchTest.kt::refusesAHostThatIsNotLoopback`).
 
 #### Acceptance steps (early checks of decision 0003)
 
@@ -292,6 +297,7 @@ withdrawn in the index.
   Service (R8, R9); `WorkItemsPage.kt` holds the routes and renders the page with kotlinx.html (R11 to R13). `--demo`
   reads the example profile from the image's resources, copied from `profiles/example.json` at build time. SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
+  `LoopbackOnly`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
 - **`wall-e`**: moved to `ci-robot.md` § Design.
 - **`reports`**: no main code; the test of A2 only. It parses the HTML with jsoup before OpenHTMLtoPDF (`build.md`
   § Decisions), and its test task declares `HERMES_PDF_SAMPLE` as an input, so a new sample reruns it.
@@ -315,6 +321,7 @@ None: nothing is stored.
 | `GET /work-items` | 200 list or empty state, 502 error state (R11 to R13). |
 | `GET /` | 303 to `/work-items`. |
 | Anything else | 404. |
+| Any route, `Host` not loopback | 403 (R21). |
 
 | Environment variable | Read by | Use |
 |---|---|---|
@@ -335,11 +342,15 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 to R13 | `WorkItemsPage.kt` | `WorkItemsPageTest.kt` |
+| R21 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`LoopbackOnly`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
 
 ### Decisions and pitfalls
 
+- **The `Host` is checked, not only the listening address** (2026-12-19, #88): listening on 127.0.0.1 keeps other
+  machines out, not the user's own browser, which a hostile page can point at the loopback address under its own name.
+  The names are fixed: the application has no other address until the sharing slice gives it one, which reopens this.
 - **Two specs, one durable and one transient** (2026-12-17). HERMES has one spec per functional domain: the build
   outlives the skeleton and every slice adds to it, so it has its own spec (`build.md`); the thin path belongs to
   four domains that have no spec yet, so it stays here until each moves (§ Out of scope). Rejected: one spec for #27
