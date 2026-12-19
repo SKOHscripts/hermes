@@ -167,7 +167,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R25.** When the page is shown, its refresh line says "Last refresh: <yyyy-MM-dd HH:mm>.", the time of the
   project's last refresh (`storage.md` R12) in the machine's time zone, or "Never refreshed.", next to a "Refresh"
   button. When `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, and redirects
-  (303) to `/to-do`, whose next display shows once "Refreshed: <n> work items read, <o> open, <c> closed, <p> no
+  (303) to the page whose form sent it, `/work-items` when its `back` field says so (`backlog.md` R1) and `/to-do`
+  otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open, <c> closed, <p> no
   longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed: <message>. The cache is
   as it was.", which HERMES also writes on its standard error after "refresh: ".
 - **R26.** When the plan has open items, the list starts with the title "Work to do, by step and by priority: as of
@@ -366,7 +367,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R23: a profile without `workQueues`, and one without `dependencies` (`ToDoPageTest.kt::saysWhatTheProfileLacks`).
 - R24: an empty cache, and closed items only (`ToDoPageTest.kt::asksForARefreshWhenNothingIsOpen`).
 - R25: "Never refreshed.", the time after a refresh, the notice once with its counts, a failed refresh with its
-  message on the page and on the standard error, the cache kept (`ToDoPageTest.kt::refreshesTheCacheFromThePage`).
+  message on the page and on the standard error, the cache kept, the return to the page of work items and to no
+  other address (`ToDoPageTest.kt::refreshesTheCacheFromThePage`).
 - R26: the title with today, the summary with and without optional items
   (`ToDoPageTest.kt::summarisesThePlan`).
 - R27: each column, the initiative column only with initiatives, "via", the solvable column, an overdue date, each
@@ -440,10 +442,13 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   `conformance/fixtures/work-queues/`; the domain joins the started domains with the slice that replays
   `workPlan.json` (§ Out of scope). The replay gives the theme separator ":", which the fixtures do not carry.
 
-- `ToDoPage.kt` (application): `toDoPage` adds the routes `GET /to-do`, `POST /refresh`, `POST /to-do/limit` and
-  `POST /to-do/initiatives` (R22, R25, R30, R31), each `POST` after the check of R34;
+- `RefreshRoute.kt` (application), shared with the page of work items: `refreshRoute` adds `POST /refresh` (R25),
+  `Notice` keeps the notice in memory until a page takes it, `refreshLine` writes the refresh line and its form, and
+  `fromAnotherSite` is the check of R34.
+- `ToDoPage.kt` (application): `toDoPage` adds the routes `GET /to-do`, `POST /to-do/limit` and
+  `POST /to-do/initiatives` (R22, R30, R31), each `POST` after the check of R34;
   `ToDoSettings` reads and keeps the three settings of the page through the store; `orderedRows` reads the rows of
-  the initiatives form. A refresh runs under a mutex, and its notice waits in memory for the next display.
+  the initiatives form. A refresh runs under a mutex.
 - `ToDoView.kt`: `toDoView` writes the page with kotlinx.html, which escapes every text; the list is one element,
   `#plan-copy`, whose parts carry `data-full-only` or `data-brief-only` when one copy only takes them, and inline
   styles. `to-do.js`, read from the resources and written in the page, does the two copies (R33).
@@ -501,7 +506,7 @@ least one character, and every list holds strings of at least one character:
 | R20 | `PlanItems.kt` | `WorkQueuesTest.kt` |
 | R21 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | Performance | `WorkQueues.kt`, `Initiatives.kt` | `WorkQueuesBudgetTest.kt` |
-| R22 to R34 | `ToDoPage.kt`, `ToDoView.kt`, `to-do.js` | `ToDoPageTest.kt` |
+| R22 to R34 | `ToDoPage.kt`, `ToDoView.kt`, `RefreshRoute.kt`, `to-do.js` | `ToDoPageTest.kt` |
 | R35 | `Texts.kt`, `messages.properties` | `TextsTest.kt` |
 
 ### Decisions and pitfalls
