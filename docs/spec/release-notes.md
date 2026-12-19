@@ -205,8 +205,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 
 ### Out of scope
 
-- **A font of the application in the PDF**: it comes with the application theme (hermes#37); until then the PDF
-  uses its built-in fonts.
+- **A font embedded in the PDF**: the font is a choice for the owner, #171; until then the PDF uses its built-in
+  fonts.
 - **A comparison with the reference's PDF**, page by page: parity is on content (`docs/plan/README.md`), and step
   A2 of `skeleton.md` leaves the owner's sample to the owner.
 - **The capabilities that read and write the release notes** (REL-18): they come with the roles, in the slice

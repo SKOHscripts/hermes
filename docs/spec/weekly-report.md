@@ -171,8 +171,6 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 - **The shared copy of the report** (RPT-16), read-only under the share prefix: with the slice "Settings, secrets,
   roles, sharing, history", which brings the shared pages.
-- **The colour of a change** (a part of RPT-07) and of a risk: with the application theme, hermes#37; until then
-  the word says it.
 - **The tooltip of a slice** (a part of RPT-09): the days of a slice are written in its row instead.
 - **The flag label edited in the application**: with the settings page of the same later slice; until then it is a
   key of the profile.
