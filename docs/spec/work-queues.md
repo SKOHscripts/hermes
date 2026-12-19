@@ -147,8 +147,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`dependencies.md` R12); its importance, must-have or optional, by the first of its labels that is one of the two
   importance labels; its themes, each label of the theme family (`dependencies.md` R16) without the prefix; its
   work-item blockers and its request blockers that are not lifted, declared in the blocked-by section of its description
-  (`dependencies.md` R2); its assignees, its due date and its day of creation. The day it entered its state is unknown
-  until a later slice records it (§ Out of scope).
+  (`dependencies.md` R2); its assignees, its due date, its day of creation, and the day it entered its state, as the cache recorded it
+  (`storage.md` R19).
 - **R21.** When a profile has a `workQueues` object, HERMES validates it with the rest of the profile (`skeleton.md`
   R6), by the rules of § Interfaces: the workflow states of each queue fed by a state, the solvable state, the
   acceptance prefix and its three values, the two importance labels. A profile without it is valid, and gives no plan.
@@ -182,8 +182,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   "#<number>" linking to its web address; "Title", as text; "Solvable", only in a queue that shows the solvable column
   (R19), saying "Solvable" for the lines in that state (QUE-12); "Due date", the day, in bold and followed by
   "(overdue)" when passed; "Dependencies", what explains the place of the line (the display of QUE-03), separated by " ·
-  ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock directly; and "blocked
-  by #y" for a deferred line, the work items it waits for (R17). Under the table, "+ <h> more, in the same order." when
+  ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock directly; "blocked
+  by #y" for a deferred line, the work items it waits for (R17); and "in its state for <n> days", or "in its state
+  since today", when the day it entered its state is known (R8, QUE-31). Under the table, "+ <h> more, in the same order." when
   lines are left out by the limit.
 - **R28.** When the plan has waiting groups, the page shows "Waiting (<count>): by blocker, " followed by "the first
   initiative first" when initiatives are kept and "the most penalising first" otherwise, then a table (QUE-30):
@@ -372,7 +373,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R26: the title with today, the summary with and without optional items
   (`ToDoPageTest.kt::summarisesThePlan`).
 - R27: each column, the initiative column only with initiatives, "via", the solvable column, an overdue date, each
-  part of the dependencies cell, the lines left out, markup in a title shown as text
+  part of the dependencies cell, the days in the state, the lines left out, markup in a title shown as text
   (`ToDoPageTest.kt::showsEachQueueAsATable`).
 - R28: both headings, a cached blocker, an unknown one with and without the address, a request with and without the
   address, the groups left out (`ToDoPageTest.kt::showsTheWaitingList`).
@@ -410,10 +411,6 @@ Each feature of the inventory that this slice does not cover goes to the slice n
 - **The capacity panel and the view by milestone**: QUE-27, and QUE-07 with its detail QUE-28, need the team's
   throughput: the slice "Forecasting, roadmap, weekly report". The fixture `work-queues/workPlan.json` stays pending
   until then.
-- **The day an item entered its state** (R7, R8): recorded by the transition tracking of the cache (PRV-04), which
-  `storage.md` gives to the slice "Forecasting, roadmap, weekly report". Until then R20 gives none: the day of
-  creation orders the items, and the page has nowhere to show the number of days of R8 (QUE-31), which comes with
-  that slice.
 - **The due-soon window as a setting**: the planner takes it as a parameter; the page uses the default of 30 days
   until the slice "Settings, secrets, roles, sharing, history" brings the setting, with the same queue limit shown
   among the settings (the rest of QUE-06).

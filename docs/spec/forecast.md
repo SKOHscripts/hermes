@@ -50,7 +50,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   when its workflow state is one of the profile's near-final states, compared without case. The day it became done
   is the day written in its closing date; for an open item in a near-final state, the day it entered that state. A
   closed item without a readable closing date, and an open near-final item whose entry day is unknown, are done and
-  have no done day. What remains of a set of items is every item that is not done, so it differs from what is open
+  have no done day; the entry day is the one the cache recorded (`storage.md` R19). What remains of a set of items is every item that is not done, so it differs from what is open
   (FCS-12).
 
 #### The throughput
@@ -226,9 +226,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   work item, linked, or "Bottlenecks: no open work item listed below has the day it entered its state, tracking
   has not started yet."; and the stuck work items of the whole cache (R23): their counts by level with the two
   thresholds, "The <n> oldest of <total> are listed." when some are not, and a table of work item, linked,
-  state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". The cache
-  does not record the day an item entered its state yet (#127): until it does the bottlenecks have no row and
-  every age counts from the creation.
+  state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". The day an
+  item entered its state is the one the cache recorded (`storage.md` R19).
 
 #### The roadmap
 
@@ -417,12 +416,10 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **What the readiness waits for from the history** (PRV-06): the scope growth measured from the days the items
   entered their release, and the place where the scope margin of R11 is shown (the rest of FCS-10); the costs of
   the workflow states from recorded durations, with the effort written under the remaining count (the rest of
-  FCS-02); the day an item entered its state, without which an open near-final item is done and counts in no
-  week of the throughput (R1); the daily snapshots of a release, which replace the rebuilt burn-up of R18 from
+  FCS-02); the daily snapshots of a release, which replace the rebuilt burn-up of R18 from
   the first one on and see the items that entered or left it (the rest of FCS-21). Until the cache records the
   transitions, the page gives the readiness neither costs nor scope growth: #127.
-- **The day a work item entered its state**, for the bottlenecks and the ages of R22 to R24: recorded with the
-  history, #127. **The length of the list of stuck items as a setting**: with the forecast settings below.
+- **The length of the list of stuck items as a setting**: with the forecast settings below.
 - **The colour of a bar by its risk** (a part of FCS-29): with the application theme, hermes#37; until then the
   risk is the word of the table of R16. **The roadmap in the shared view** (a part of FCS-32, FCS-36): the slice
   "Settings, secrets, roles, sharing, history".
