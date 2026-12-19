@@ -3,15 +3,15 @@
 _Role: the links between a request of a stakeholder and the work items that answer it: the link itself, kept in the
 local store, the page that records, changes and deletes links, and the sync that reads the linked requests from the
 request tracker and writes the solvable state, the version labels and the related marks on the work items. The
-steering block, the request blockers and the dashboard are the next parts of the slice. Files covered:
+steering block and the dashboard are later parts. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Sync.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Writes.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`. Tests: `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt`._
 
 Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105), its
-labels and related marks on 2026-12-19 (#108); the steering block, the request blockers and the dashboard are not
-specified yet. Tickets: #11, #102, #105, #108.
+labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112);
+the steering block and the dashboard are not specified yet. Tickets: #11, #102, #105, #108, #112.
 
 ## 1. Business need
 
@@ -132,6 +132,11 @@ the machine does everything.
   moves when one of its work items was written. The notice of R8 goes on with "Work items: <w> changed, <e> failed;
   related marks added: <p>.". A link without work item writes nothing.
 
+- **R15.** When the application plans the dependency run (`dependencies.md` R30, R31), it gives it the requests of
+  the links of each work item, so that a linked request that is not resolved is registered as a blocker of its work
+  items, is marked lifted once it is resolved, is not added when it is already resolved when first seen, and is
+  never removed by HERMES (`dependencies.md` R26, R28, R29) (LNK-11).
+
 ### Business rules and data
 
 - **Link.** A request number and an ordered list of work item numbers without duplicates. One link per request and
@@ -205,6 +210,9 @@ the machine does everything.
   (`LinkSyncTest.kt::writesTheWorkItems`); the cache, the error on the links, the time of the last sync and the
   notice (`LinksPageTest.kt::writesAtSync`).
 
+- R15: a linked request registered, lifted once resolved, a resolved one not added
+  (`SyncPageTest.kt::registersLinkedRequestsAsBlockers`).
+
 ### Out of scope / deferred
 
 Each feature of the inventory that this part does not cover goes to the part named here; each part has its issue
@@ -212,8 +220,6 @@ when it starts.
 
 - **The steering block** (LNK-05): with the priorities of the stakeholders, which are most of its content, in the
   slice of the collaborative priorities; a block without them would replace the reference's and lose them.
-- **The request registered as a blocker** (LNK-11): the dependency run adds it (`dependencies.md` R28); giving the
-  run the links comes with its trigger in the application, the next part.
 - **The "to arbitrate" label** (LNK-20, and its half of LNK-08): with the priorities of the stakeholders, in the
   slice of the collaborative priorities.
 - **The dashboard**: its KPIs, views, filters, order and drift (LNK-10, LNK-23, LNK-24, LNK-25), the sync report
@@ -284,6 +290,7 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
 | R10 | `LinksPage.kt` | `LinksPageTest.kt` |
 | R11, R12 | `Writes.kt` | `LinksTest.kt`, `LinkSyncTest.kt`, `ConformanceReplayTest.kt` |
 | R13, R14 | `Writes.kt`, `LinksPage.kt` | `LinkSyncTest.kt`, `LinksPageTest.kt` |
+| R15 | `SyncPage.kt` | `SyncPageTest.kt` |
 
 ### Decisions and pitfalls
 

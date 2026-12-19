@@ -43,6 +43,11 @@ the solvable state when every request of a work item is resolved, the labels of 
 and a "related" mark between the work items of one request. It needs the key of the request tracker, given once
 with `hermes token set --request-tracker`. The rules are in the [links specification](../spec/links.md).
 
+"Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run
+on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it
+once it is resolved. "Preview the dependency run" shows first, without writing anything, each change the run would
+make and why. The rules are in the [dependencies specification](../spec/dependencies.md).
+
 The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
 description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).
 

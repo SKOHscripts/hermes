@@ -215,8 +215,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **Running the refresh from a page**: the button, the notice with the counts and the notice of a failure (the
   rest of PRV-20's notices) are the "To do" page's (`work-queues.md` R25). The history entry of a refresh (PRV-20, PRV-10): the "Settings, secrets, roles, sharing, history" slice. The isolation
   of a failed refresh from the request sync of the same run, "Sync everything", which runs the refresh with the
-  request sync and the dependency engine (PRV-07), and its progress page (PRV-08): the "Redmine connector, links and
-  sync" slice.
+  request sync and the dependency engine (PRV-07), is `dependencies.md` R30; its progress page (PRV-08) is deferred
+  to #113.
 - **Transition tracking**: the entry dates in a milestone and in a phase, the blocked-since date and the phase
   durations maintained at each refresh (PRV-04, PRV-23, PRV-24, PRV-25), and **the daily snapshots** that feed burn-up
   and scope growth (PRV-05): the "Forecasting, roadmap, weekly report" slice, their first reader. They add columns

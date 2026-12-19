@@ -389,10 +389,11 @@ Phase 5, named here.
   query endpoint client, which this slice does not have (R14).
 - **The history of the forecast**: the daily metric snapshots, PRV-05, and the history backfill, PRV-06 and PRV-26: the
   slice "Forecasting, roadmap, weekly report", which reads the histories of R8.
-- **The sync orchestration**: "Sync everything", PRV-07; its progress page, PRV-08; its remaining-time estimate, PRV-09
-  (fixture `providers/runEstimate.json`); an isolated refresh failure, PRV-20; unconfigured trackers, PRV-27; the
-  request-sync history entries, PRV-30; the per-item sync error badge, the second half of PRV-12: the slice "Redmine
-  connector, links and sync".
+- **The sync orchestration**: "Sync everything", PRV-07, is `dependencies.md` R30, which also isolates a failed
+  refresh, PRV-20, and leaves out the phase of a tracker that is not configured, PRV-27; the per-item sync error, the
+  second half of PRV-12, is `links.md` R10 and R14. Its progress page, PRV-08, and its remaining-time estimate, PRV-09
+  (fixture `providers/runEstimate.json`): #113. The request-sync history entries, PRV-30: the slice "Settings,
+  secrets, roles, sharing, history".
 - **The history pages**: the sync history page, PRV-10, its grouping by run, PRV-28, and its links, PRV-29: the slice
   "Settings, secrets, roles, sharing, history".
 - **Settings**: the log level, the first half of PRV-12; the proxy, the TLS settings and their diagnostics, PRV-11; the
