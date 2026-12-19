@@ -123,7 +123,9 @@ then shadow run with zero difference, then done.
   queues, their order, the waiting list, the inconsistencies and the sharing between initiatives, with their
   conformance tests green. The "To do" page shows that plan from the local cache, with the refresh, the queue limit,
   the initiatives and the two copies for the team (#86).
-- Backlog steering (inventory, edit, bulk, milestones, labels).
+- Backlog steering (inventory, edit, bulk, milestones, labels). The inventory is in
+  [`backlog.md`](../spec/backlog.md) (#90): the page of work items reads the cache, with filters, counters, the
+  completeness of each item, the hygiene panel and the CSV export. The edits are the next parts of the slice.
 - Redmine connector, links and sync.
 - Categorisation and author reminders.
 - Forecasting, roadmap, weekly report.

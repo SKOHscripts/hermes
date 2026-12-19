@@ -82,8 +82,10 @@ class ToDoPageTest {
 
     private fun pages(profile: Profile = example, check: suspend (HttpClient) -> Unit) = testApplication {
         application {
-            workItemsPage(profile, tracker, errors::add)
-            toDoPage(profile, tracker, store, errors::add) { LocalDate.parse("2026-03-18") }
+            val notice = Notice()
+            refreshRoute(profile, tracker, store, notice, errors::add)
+            backlogPage(profile, store, notice)
+            toDoPage(profile, store, notice) { LocalDate.parse("2026-03-18") }
         }
         check(createClient { followRedirects = false })
     }
@@ -92,17 +94,6 @@ class ToDoPageTest {
         if (origin != null) header(HttpHeaders.Origin, origin)
         setBody(FormDataContent(Parameters.build { fields.forEach { (name, value) -> append(name, value) } }))
     }
-
-    /** What a reader sees: the page without its script and its tags, its spaces collapsed. */
-    private fun visible(html: String): String =
-        html.replace(Regex("<script>.*?</script>", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("<[^>]+>"), " ").unescaped().replace(Regex("\\s+"), " ").trim()
-
-    private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
-
-    /** The rows of every table, each as the visible text of its cells. */
-    private fun rows(html: String): List<List<String>> = Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { row ->
-        Regex("<t[dh][^>]*>(.*?)</t[dh]>", RegexOption.DOT_MATCHES_ALL).findAll(row.groupValues[1]).map { visible(it.groupValues[1]) }.toList()
-    }.toList()
 
     private fun rowOf(html: String, item: String): List<String> = rows(html).single { item in it }
 
@@ -152,7 +143,7 @@ class ToDoPageTest {
             if (items.isNotEmpty()) cache(*items.toTypedArray())
             val html = client.get("/to-do").bodyAsText()
             assertTrue("The cache holds no open work item: refresh the backlog." in html, html)
-            assertTrue("action=\"/refresh\"" in html && "action=\"/to-do/limit\"" in html && "action=\"/to-do/initiatives\"" in html)
+            assertTrue("action=\"/refresh?back=%2Fto-do\"" in html && "action=\"/to-do/limit\"" in html && "action=\"/to-do/initiatives\"" in html)
             assertFalse("plan-copy" in html)
             assertFalse("copy-brief" in html)
         }
@@ -169,6 +160,12 @@ class ToDoPageTest {
         assertTrue("<p role=\"status\">Refreshed: 12 work items read, 8 open, 4 closed, 0 no longer listed.</p>" in after, after)
         assertTrue(Regex("Last refresh: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\.").containsMatchIn(after), after)
         assertFalse("Refreshed:" in client.get("/to-do").bodyAsText())
+        // The page of work items gets its user back, and its notice; no other address is ever followed.
+        assertTrue("action=\"/refresh?back=%2Fto-do\"" in after, after)
+        assertEquals("/work-items", client.post("/refresh?back=/work-items").headers[HttpHeaders.Location])
+        assertTrue("Refreshed: 12 work items read" in client.get("/work-items").bodyAsText())
+        assertEquals("/to-do", client.post("/refresh?back=https://elsewhere.example.org/").headers[HttpHeaders.Location])
+        assertTrue("Refreshed: 12 work items read" in client.get("/to-do").bodyAsText())
         assertEquals(12, store.workItems(API, PROJECT).size)
         assertEquals(0, fake.writeAttempts)
 
