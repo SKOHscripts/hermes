@@ -1,0 +1,153 @@
+package com.skohscripts.hermes.core.forecast
+
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.queues.workflowState
+import com.skohscripts.wip.holidays.Workdays
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlin.math.round
+
+/** The working days of a week: what turns weeks of throughput into days (forecast R11). */
+const val WORKING_DAYS_PER_WEEK = 5
+
+/** Under this many days to the due date, a release with items remaining is at risk (forecast R13). */
+const val NEAR_DUE_DAYS = 7
+
+/** The risk of a release (forecast R13). */
+enum class Risk { EMPTY, DONE, OVERDUE, AT_RISK, OK }
+
+/** The open items of a release in one workflow state (forecast R10). */
+data class StateCount(val state: String, val count: Int, val nearFinal: Boolean)
+
+/** Where a release stands on a day (forecast R10 to R13); a date is `null` when there is none. */
+class Readiness(
+    val release: String,
+    /** The milestone of that title; `null` for a release that only work items name. */
+    val milestone: Milestone?,
+    val open: Int,
+    val closed: Int,
+    val done: Int,
+    val remainingEffort: Double,
+    val progressPercent: Int,
+    val breakdown: List<StateCount>,
+    val dueDate: LocalDate?,
+    val daysRemaining: Int?,
+    val projectedFrom: LocalDate,
+    val projectedEnd: LocalDate?,
+    val projectedEndWithScopeMargin: LocalDate?,
+    val forecastP50: LocalDate?,
+    val forecastP85: LocalDate?,
+    val forecastP95: LocalDate?,
+    val risk: Risk,
+) {
+    val total: Int get() = open + closed
+    val remaining: Int get() = total - done
+    val closedPercent: Int get() = percent(closed.toDouble(), total)
+    val startDate: LocalDate? get() = day(milestone?.startDate)
+
+    val span: ReleaseSpan get() = ReleaseSpan(release, startDate, projectedEnd, dueDate)
+
+    /** The days from the due date to [end], negative when early; `null` without one of them. */
+    fun slip(end: LocalDate?): Int? = if (end == null) null else dueDate?.daysUntil(end)
+}
+
+/** The day of the first ten characters of [text]; `null` when it is not a real day. */
+private fun day(text: String?): LocalDate? = text?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+
+/** [part] of [total] in whole percent, a half going to the even number; 0 of nothing. */
+private fun percent(part: Double, total: Int): Int = if (total == 0) 0 else round(100 * part / total).toInt()
+
+/** The cached [items] as the forecast reads them (forecast R1, R10): the day an item entered its state is not cached. */
+fun flowItems(items: List<WorkItem>, workflowStates: List<String>): List<FlowItem> = items.map {
+    FlowItem(it.number, it.state == WorkItemState.OPEN, it.closedAt, workflowState(it.labels, workflowStates), release = it.milestone, releaseDue = it.milestoneDueDate)
+}
+
+/**
+ * The readiness of every release of [milestones] or named by [items], by due date, those without one last, then by
+ * title (forecast R10 to R13). [throughput] is in items a week; [costs] weighs what remains of an item by its state
+ * (forecast R8), [samples] ask for the Monte Carlo dates and [scopeGrowth] inflates a second projection.
+ */
+fun releaseReadiness(
+    items: List<FlowItem>,
+    milestones: List<Milestone>,
+    workflowStates: List<String>,
+    nearFinalStates: List<String>,
+    today: LocalDate,
+    throughput: Double,
+    holidays: Set<LocalDate> = emptySet(),
+    samples: List<Int>? = null,
+    trials: Int = FORECAST_TRIALS,
+    costs: Map<String, Double>? = null,
+    scopeGrowth: Double = 0.0,
+): List<Readiness> {
+    val known = milestones.associateBy { it.title }
+    val grouped = items.filter { !it.release.isNullOrEmpty() }.groupBy { it.release!! }
+    fun rank(item: FlowItem) = workflowStates.indexOfFirst { it.equals(item.workflowState, ignoreCase = true) }
+    return (known.keys + grouped.keys).map { title ->
+        val milestone = known[title]
+        val own = grouped[title].orEmpty()
+        val opened = own.filter { it.open }
+        val left = own.filterNot { isDone(it, nearFinalStates) }
+        val effort = if (costs == null) left.size.toDouble() else left.sumOf { remainingEffort(it.workflowState, costs, workflowStates) }
+        val due = day(milestone?.dueDate) ?: own.firstNotNullOfOrNull { day(it.releaseDue) }
+        val from = maxOf(today, day(milestone?.startDate) ?: today)
+        fun after(weeks: Double) = Workdays.addBusinessDays(from, round(weeks * WORKING_DAYS_PER_WEEK).toInt(), holidays)
+        val projects = left.isNotEmpty() && throughput > 0
+        val end = if (projects) after(effort / throughput) else null
+        val forecast = if (samples != null && left.isNotEmpty()) monteCarloForecast(samples, effort, trials) else null
+        val slip = if (end == null) null else due?.daysUntil(end)
+        Readiness(
+            release = title,
+            milestone = milestone,
+            open = opened.size,
+            closed = own.size - opened.size,
+            done = own.size - left.size,
+            remainingEffort = effort,
+            // A closed item weighs 1, an open one its place in the workflow, short of 1, and 0 without a state.
+            progressPercent = percent(own.sumOf { if (!it.open) 1.0 else (rank(it) + 1.0) / (workflowStates.size + 1) }, own.size),
+            breakdown = opened.filter { rank(it) >= 0 }.groupBy(::rank).toList().sortedBy { it.first }.map { (rank, same) ->
+                StateCount(workflowStates[rank], same.size, nearFinalStates.any { it.equals(workflowStates[rank], ignoreCase = true) })
+            },
+            dueDate = due,
+            daysRemaining = due?.let(today::daysUntil),
+            projectedFrom = from,
+            projectedEnd = end,
+            projectedEndWithScopeMargin = if (projects) after(effort * (1 + scopeGrowth) / throughput) else null,
+            forecastP50 = forecast?.p50?.let { after(it.toDouble()) },
+            forecastP85 = forecast?.p85?.let { after(it.toDouble()) },
+            forecastP95 = forecast?.p95?.let { after(it.toDouble()) },
+            risk = when {
+                own.isEmpty() -> Risk.EMPTY
+                opened.isEmpty() -> Risk.DONE
+                due != null && due < today -> Risk.OVERDUE
+                due != null && today.daysUntil(due) < NEAR_DUE_DAYS && left.isNotEmpty() -> Risk.AT_RISK
+                slip != null -> if (slip > 0) Risk.AT_RISK else Risk.OK
+                left.isNotEmpty() && throughput <= 0 && due != null -> Risk.AT_RISK
+                else -> Risk.OK
+            },
+        )
+    }.sortedWith(compareBy<Readiness>({ it.dueDate == null }, { it.dueDate }, { it.release }))
+}
+
+/** What [versionOverlaps] reads of a release. */
+data class ReleaseSpan(val release: String, val startDate: LocalDate?, val projectedEnd: LocalDate?, val dueDate: LocalDate?)
+
+/** The releases a release overlaps, each with the days of the overlap (forecast R14). */
+data class Overlap(val next: String? = null, val nextDays: Int? = null, val previous: String? = null, val previousDays: Int? = null)
+
+/**
+ * The releases whose projected end passes the declared start of the next one, in the order of the versions, by
+ * title (forecast R14): no date is moved, and a release that overlaps nothing is absent.
+ */
+fun versionOverlaps(releases: List<ReleaseSpan>): Map<String, Overlap> {
+    val overlaps = mutableMapOf<String, Overlap>()
+    val ordered = releases.sortedWith(compareBy<ReleaseSpan, String>(VERSION_ORDER) { it.release }.thenBy { it.dueDate == null }.thenBy { it.dueDate })
+    for ((current, next) in ordered.zipWithNext()) {
+        val days = current.projectedEnd?.let { end -> next.startDate?.daysUntil(end) }?.takeIf { it > 0 } ?: continue
+        overlaps[current.release] = (overlaps[current.release] ?: Overlap()).copy(next = next.release, nextDays = days)
+        overlaps[next.release] = (overlaps[next.release] ?: Overlap()).copy(previous = current.release, previousDays = days)
+    }
+    return overlaps
+}

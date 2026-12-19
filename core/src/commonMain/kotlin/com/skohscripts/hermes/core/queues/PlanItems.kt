@@ -40,9 +40,7 @@ fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: W
         PlanItem(
             id = item.number,
             open = item.state == WorkItemState.OPEN,
-            // The most advanced state wins when an item carries two.
-            workflowState = item.labels.maxOfOrNull { label -> dependencies.workflowStates.indexOfFirst { it.equals(label.trim(), ignoreCase = true) } }
-                ?.takeIf { it >= 0 }?.let(dependencies.workflowStates::get),
+            workflowState = workflowState(item.labels, dependencies.workflowStates),
             blocked = !dependencies.blockedLabel.isNullOrEmpty() && item.labels.any { it.equals(dependencies.blockedLabel, ignoreCase = true) },
             acceptance = if (acceptance.isEmpty()) null else item.labels.firstOrNull { it.startsWith(acceptance, ignoreCase = true) }?.substring(acceptance.length)?.trim(),
             priority = priorityLevel(item.labels, dependencies.priorityScale),
@@ -64,3 +62,7 @@ fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: W
         )
     }
 }
+
+/** The state among [workflowStates] that [labels] name, without case; the most advanced one wins when they name two. */
+fun workflowState(labels: List<String>, workflowStates: List<String>): String? =
+    labels.maxOfOrNull { label -> workflowStates.indexOfFirst { it.equals(label.trim(), ignoreCase = true) } }?.takeIf { it >= 0 }?.let(workflowStates::get)

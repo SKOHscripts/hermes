@@ -45,6 +45,7 @@
       "fields": ["Subject", "Status", "Target version", "Batch"]
     }
   },
+  "forecast": {"holidayCountry": "FR", "extraHolidays": ["2026-05-15"]},
   "categorisation": {
     "criteria": ["Priority=priority::", "Theme=theme:", "State=state::"],
     "preciseThemes": true,

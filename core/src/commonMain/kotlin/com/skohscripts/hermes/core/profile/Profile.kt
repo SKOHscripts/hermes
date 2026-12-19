@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.core.profile
 
 import com.skohscripts.hermes.core.categorisation.criteria
+import com.skohscripts.wip.holidays.PublicHolidays
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -24,7 +25,12 @@ data class Profile(
     val workQueues: WorkQueueSettings? = null,
     val requestTracker: RequestTrackerSettings? = null,
     val categorisation: CategorisationSettings? = null,
+    val forecast: ForecastSettings? = null,
 )
+
+/** The holidays the projections skip: the national ones of a country of the shared module, and the team's own days (forecast R15). */
+@Serializable
+data class ForecastSettings(val holidayCountry: String? = null, val extraHolidays: List<String> = emptyList())
 
 /**
  * The criteria asked of each open work item, each "<name>=<prefix>", the rule of the precise themes (categorisation R1, R3),
@@ -149,7 +155,7 @@ data class ImportanceSettings(val mustHave: String? = null, val optional: String
 enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STRINGS("array"), BOOLEAN("boolean"), INTEGER("integer") }
 
 /**
- * One key of the profile table of skeleton.md, dependencies.md, work-queues.md, providers.md and categorisation.md; [key] is a dotted path.
+ * One key of the profile table of skeleton.md, dependencies.md, work-queues.md, providers.md, categorisation.md and forecast.md; [key] is a dotted path.
  * For a list of strings, [minLength], [maxLength] and [pattern] bound each item and [minItems] and [maxItems] the list; [format] "regex" asks for a
  * regular expression with at least one group; [minimum] bounds a whole number.
  */
@@ -260,6 +266,9 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
 } + listOf(
     text("categorisation.reminders.noAnswerLabel", required = false),
     text("categorisation.reminders.commentMarker", required = false, pattern = "^<!--[\\s\\S]*-->$"),
+    ProfileRule("forecast", ValueType.OBJECT, required = false),
+    ProfileRule("forecast.holidayCountry", ValueType.STRING, required = false, pattern = "^[A-Z]{2}$"),
+    ProfileRule("forecast.extraHolidays", ValueType.STRINGS, required = false, pattern = "^\\d{4}-\\d{2}-\\d{2}$", minLength = 1, minItems = 0),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */
@@ -280,6 +289,8 @@ fun parseProfile(text: String): Profile {
     val profile = decoder.decodeFromJsonElement(Profile.serializer(), root)
     val shared = profile.categorisation?.criteria().orEmpty().groupBy { it.prefix }.filterValues { it.size > 1 }.keys
     if (shared.isNotEmpty()) throw ProfileException(shared.map { "categorisation.criteria: two criteria share the prefix $it" })
+    val country = profile.forecast?.holidayCountry
+    if (country != null && !PublicHolidays.isSupported(country)) throw ProfileException(listOf("forecast.holidayCountry: no holiday calendar for $country"))
     val tracker = profile.deliveryTracker
     return profile.copy(
         deliveryTracker = tracker.copy(apiUrl = tracker.apiUrl.removeSuffix("/")),

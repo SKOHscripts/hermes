@@ -1,14 +1,18 @@
 # Forecasting
 
-_Role: the pure core of the forecast: what "done" means for a projection, the team throughput, the weekly samples,
-the Monte Carlo forecast in weeks, the order of versions and the remaining effort of a work item. No page, no date
-and no calendar yet: they are the next parts of the slice. Files covered:
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Forecast.kt`. Tests: `ForecastTest.kt`,
-`ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ConformanceReplayTest.kt`._
+_Role: the forecast: what "done" means for a projection, the team throughput, the weekly samples, the Monte Carlo
+forecast in weeks, the order of versions, the remaining effort of a work item, the working days, and the readiness
+of each release, with its projected end, its slip, its risk and its overlaps, shown on the page "Milestones". The
+version dashboard, the team flow and the roadmap are the next parts of the slice. Files covered:
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Forecast.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Readiness.kt`, and the readiness shown by
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/MilestonesPage.kt`. Tests: `ForecastTest.kt`,
+`ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ReadinessTest.kt`, `MilestonesPageTest.kt`, `ProfileTest.kt`,
+`ConformanceReplayTest.kt`._
 
 Status: the core of the forecast implemented on 2026-12-19 (#103), the working days taken from the shared module
-on 2026-12-19 (#38); the dates, the release readiness, the roadmap and the pages are not specified yet. Tickets:
-#18, #38, #103.
+on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123); the version dashboard, the
+team flow and the roadmap are not specified yet. Tickets: #18, #38, #103, #123.
 
 ## 1. Business need
 
@@ -25,9 +29,9 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 ### Users and roles
 
-- **The product owner**, who will read the forecasts on the pages of the next parts. Nothing is shown yet.
-- **The later parts of the slice** (release readiness, version dashboard, roadmap, weekly report), the only callers
-  of these functions.
+- **The product owner**, who reads the readiness of the releases on the page "Milestones" (R16), and will read
+  the rest on the pages of the next parts.
+- **The later parts of the slice** (version dashboard, roadmap, weekly report), which call the same functions.
 
 ### Requirements
 
@@ -93,6 +97,60 @@ random computation owes its reader: the number of trials, the seed, the history 
   days and 3 that follow Easter for France, with the extra dates given, an unreadable one being skipped; without
   country and without extra date there is none (FCS-34).
 
+#### The readiness of a release
+
+- **R10.** When HERMES gives the readiness of the releases on a day, it lists every milestone it is given, even
+  without a work item, and every release that only work items name, by due date, those without one last, then by
+  title (FCS-16). For each release, from the work items that name it: how many are open and closed, and the closed
+  share in whole percent; how many are done (R1) and how many remain; the open ones counted by workflow state, in
+  the order of the workflow, each state said near-final or not, an item without a state left out; and the weighted
+  progress in whole percent, the mean of 1 for a closed item, of the rank of its state, from 1, over the number of
+  states plus 1 for an open one, and of 0 for an open item without a state. A release without item has 0
+  everywhere. The due date is the milestone's, else the first one its items carry; the days remaining are the
+  calendar days from the day to the due date, below 0 once it passed (FCS-03). A cached work item is read with the
+  most advanced workflow state among its labels, its milestone and the due date it carries for it.
+- **R11.** When a release has items remaining and the throughput is above 0, HERMES projects its end: the start
+  point plus the remaining effort divided by the throughput, in weeks of 5 working days (R9), rounded to whole
+  days. The start point is the later of the day and the start date of the milestone; the remaining effort is the
+  number of items remaining, or, when costs are given for the workflow states, the sum of what remains of each
+  (R8) (FCS-13). The slip is the calendar days from the due date to the projected end, below 0 when it is early,
+  and exists only with a due date. Without item remaining or without throughput there is no projected end and no
+  slip. A second projection, "with scope margin", is the same with the remaining effort multiplied by 1 plus a
+  scope growth, 0.25 for 25 % (FCS-10). The throughput is the team's (R2), measured on every work item whatever
+  the release and whatever a page filters (FCS-18).
+- **R12.** When weekly samples are given and a release has items remaining, HERMES forecasts the weeks of its
+  remaining effort (R4) and gives P50, P85 and P95 as dates: the start point of R11 plus 5 working days for each
+  week, and the slip of the P85 date against the due date. A percentile without weeks, for want of a usable sample
+  or of a trial (R4) or beyond the horizon (R6), has no date (FCS-14).
+- **R13.** When HERMES rates the risk of a release, it takes the first rule that matches: "empty" without work
+  item; "done" without open item; "overdue" when the due date is before the day; "at risk" when the due date is
+  in under 7 days and items remain; with a slip (R11), "at risk" when it is above 0 and "ok" otherwise; "at risk"
+  when items remain, the throughput is 0 and a due date exists; "ok" in every other case (FCS-15).
+- **R14.** When HERMES looks for versions that overlap, it takes the releases in the order of their versions (R7),
+  two of the same version by due date, the one without last, and compares each with the next: when the projected
+  end of one is after the start date declared for the next, both are flagged, the first as overlapping the next
+  and the next as overlapped, with the calendar days between the two dates. A release without projected end, or
+  followed by a release without start date, is not flagged, and no date is ever moved (FCS-05).
+- **R15.** When the profile has a `forecast` object, the working days of the projections skip its holidays: the
+  national ones of `holidayCountry`, two capital letters that the shared module knows, and the days of
+  `extraHolidays`, each `YYYY-MM-DD`, from the year before the day to two years after it. Without the object, or
+  with an empty one, only the weekends are skipped. A country the shared module does not know makes the profile
+  invalid: "forecast.holidayCountry: no holiday calendar for <code>" (FCS-04).
+- **R16.** When `GET /milestones` is requested, the table of the page (`backlog.md` R15) holds one row per release
+  of R10 on the current day, a release that only work items name included, without state, description or form:
+  after the due date, followed by "(today)", "(in N days)" or "(N days ago)", come the progress, a bar named
+  "Progress" and "N %"; "Done", "N of M"; "Remaining"; "Projected end", the date of R11 followed by "(+N d)" for a slip above 0
+  and "(on time)" for another, and by ", from <date>" when the start point is after the day, or "undetermined"
+  when items remain without a projected end; "Cautious date (P85)", the date of R12 with its slip written the
+  same way; and "Risk", one of "empty", "done", "overdue", "at risk", "ok", followed by "overlaps <release> by N
+  days" and "overlapped by <release> by N days" (R14), separated by " · " (FCS-17). Above the table a sentence
+  gives the team throughput and its measurement period (FCS-01): "Team throughput: N work items a week, over the
+  last 12 weeks.", or "…, since the first work item done: none was done in the last 12 weeks.", or "Team
+  throughput: undetermined, no work item has a done day yet. No end is projected."; N has one decimal, two under
+  1. When a cautious date is shown, a second sentence says what it rests on: "Cautious dates: 10000 trials with
+  the seed 1234, drawn from the last 26 weeks, N of them with work done.", followed under 4 such weeks by "Under
+  4 such weeks, they are not to be trusted." (R6).
+
 ### Business rules and data
 
 - **Item of the flow.** What these functions read of a work item: its number, whether it is open, its closing
@@ -108,10 +166,23 @@ random computation owes its reader: the number of trials, the seed, the history 
   trials: the 5,000th, the 8,500th and the 9,500th results.
 - **Generator of a trial**: `kotlin.random.Random`, seeded with the SplitMix64 mix of the seed plus the trial
   number (from 1) times the 64-bit golden-ratio constant. The same algorithm on every Kotlin target.
-- **Parity.** The fixtures `weeklyThroughputSamples`, `teamThroughput`, `monteCarloForecast`, `versionOrder` and
-  `remainingEffort` of `conformance/fixtures/forecast/` are replayed (`ConformanceReplayTest.kt`): the drawn cases
-  of the forecast within the week of tolerance each case gives, every other case exactly, numbers compared as
-  numbers to 9 decimals (`conformance.md` R6).
+- **Parity.** The fixtures `weeklyThroughputSamples`, `teamThroughput`, `monteCarloForecast`, `versionOrder`,
+  `remainingEffort`, `releaseReadiness` and `versionOverlaps` of `conformance/fixtures/forecast/` are replayed
+  (`ConformanceReplayTest.kt`), with the five calendar fixtures of R9: the drawn cases of the forecast within the
+  week of tolerance each case gives, every other case exactly, numbers compared as numbers to 9 decimals
+  (`conformance.md` R6). The replay of `releaseReadiness` writes the throughput and the remaining effort to one
+  decimal, as the fixture does, and reads the description, the address and the state of a release back from its
+  input.
+- **Rounding**: a percentage and a number of working days are rounded to the nearest whole number, a half going to
+  the even one, as the reference does.
+- **Profile keys** (R15):
+
+  | Key | Type | Required | Meaning |
+  |---|---|---|---|
+  | `forecast` | object | no | the settings of the projections |
+  | `forecast.holidayCountry` | string, two capital letters | no | the country whose national holidays are skipped; none without it |
+  | `forecast.extraHolidays` | list of strings `YYYY-MM-DD` | no | the days the team does not work, added to them |
+
 
 ### Errors and edge cases
 
@@ -121,12 +192,21 @@ random computation owes its reader: the number of trials, the seed, the history 
 - Sparse samples and a large remainder, further than 520 weeks: beyond the horizon (R6), in bounded time.
 - A done day after the day of the measure, from a clock ahead or a tracker in another time zone: counted by the
   window of R2, ignored by the samples of R3, as in the reference.
-- A workflow state written in another case than the profile's: read as that state (R1, R8).
+- A workflow state written in another case than the profile's: read as that state (R1, R8, R10).
+- A start date or a due date that is not a real day: no date (R10, R11). An extra holiday that is written as a
+  day and is not one, such as a 31 April: skipped (R9).
+- A profile without workflow states, the `dependencies` object being optional: no item has a state, so nothing is
+  near-final, the progress counts the closed items only and the table of states is empty (R10).
+- A work item whose milestone the cache does not hold, such as the milestone of a parent group: its release is
+  listed from the item alone (R10, R16).
+- A release without due date: no slip, and its risk is "ok" unless it is empty or done (R13).
+- A milestone that is closed while items remain: rated like the others; the page lists it after the open ones.
 
 ### Non-functional requirements
 
 - **Performance**: the forecast of R4 with 10,000 trials and 500 remaining items answers in under 1 s on the JVM
-  (the budget of `CLAUDE.md`). A caller on a server runs it off the request thread, on `Dispatchers.Default`.
+  (the budget of `CLAUDE.md`). A caller on a server runs it off the request thread, on `Dispatchers.Default`: the
+  page of R16 does, once per release with items remaining.
 - **Purity**: no function reads the clock, the store, the network or the settings; the day, the seed and the
   windows are arguments. Common code: the JVM and linuxX64 give the same results (R5).
 
@@ -152,6 +232,26 @@ random computation owes its reader: the number of trials, the seed, the history 
   holidays of France for a year with an extra date (`WorkingDaysTest.kt::takesTheWorkingDaysFromTheSharedModule`);
   the five calendar fixtures, `isWorkingDay`, `addWorkingDays`, `workingDaysBetween`, `easterSunday` and
   `holidayCalendar`, replayed on the shared module (the replay of `conformance.md`).
+- R10: the releases listed and their order, the counts, the two percentages, the open items by state, the due
+  date from the milestone and from the items, the days remaining, a date that is not one
+  (`ReadinessTest.kt::listsTheReleases`); a cached work item read with its state, its milestone and its due date
+  (`ReadinessTest.kt::readsTheCacheAsFlowItems`).
+- R11: the projected end and its slip, the half rounded to the even number, a start in the future and in the past,
+  a holiday, the state costs, the scope margin, no throughput, nothing remaining
+  (`ReadinessTest.kt::projectsTheEnd`).
+- R12: the three dates from constant samples, the P85 slip, a start in the future, and no date without samples,
+  without a usable one, without trial or without item remaining (`ReadinessTest.kt::datesTheForecast`).
+- R13: each rule, in order, with the 7th day and the open items that are all near-final
+  (`ReadinessTest.kt::ratesTheRisk`).
+- R14: an overlap flagged on both releases, the order of the versions, two releases of the same version, an end on
+  the start day and the missing dates (`ReadinessTest.kt::flagsOverlaps`).
+- R15: the two keys, an empty object, an unknown country, a country and a day badly written, an unknown key
+  (`ProfileTest.kt::readsTheForecastSettings`).
+- R16: the two sentences, the row of a release at risk that overlaps the next, of one projected from its start
+  with a holiday of the profile skipped, of an empty one, of one that only an item names, of a done one; the
+  undetermined throughput and the one measured since the first work item done
+  (`MilestonesPageTest.kt::showsTheReadiness`).
+- R10 to R14: the fixtures `releaseReadiness` and `versionOverlaps`, replayed (the replay of `conformance.md`).
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
 
@@ -159,25 +259,22 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
-- **The choice of the holidays** (FCS-04): the country, on by default in the reference, and the extra days of the
-  team are settings; they come with the first figure that counts working days, the "release readiness" part.
-- **The dates**: the projected end and its slip (FCS-13), the weeks of R4 turned into dates and the P85 slip (the
-  rest of FCS-14), which need the working days; with them the readiness of each release (FCS-03), its risk
-  (FCS-15), the releases listed (FCS-16), the overlap of a version on the next (FCS-05), the scope growth, with the
-  correction the inventory decided (FCS-10), the costs of the workflow states from recorded durations (the rest of
-  FCS-02), and the rule that these figures ignore the filters (FCS-18): the "release readiness" part, after #38.
-- **The version dashboard**: the dashboard of a filtered release (FCS-07), its figures (FCS-20), the releases
-  table (FCS-17), the burn-up series and chart (FCS-21, FCS-22), the go/no-go checklist (FCS-23), the split of the
-  open items by state (FCS-24), the first access without release metadata (FCS-37), and the measurement period of
-  the throughput in words (the display of FCS-01): the part that follows the readiness.
+- **What the readiness waits for from the history** (PRV-06): the scope growth measured from the days the items
+  entered their release, and the place where the scope margin of R11 is shown (the rest of FCS-10); the costs of
+  the workflow states from recorded durations, with the effort written under the remaining count (the rest of
+  FCS-02); the day an item entered its state, without which an open near-final item is done and counts in no
+  week of the throughput (R1). Until the cache records the transitions, the page gives the readiness neither
+  costs nor scope growth.
+- **The version dashboard**: the dashboard of a filtered release (FCS-07), its figures (FCS-20), the link of a
+  release title to the inventory filtered on it (the rest of FCS-17), the burn-up series and chart (FCS-21,
+  FCS-22), the go/no-go checklist (FCS-23), the split of the open items by state as bars (FCS-24), and the first
+  access without release metadata (FCS-37): the part that follows the readiness.
 - **The team flow**: its panel (FCS-08), the delivery time (FCS-25), the bottlenecks (FCS-26) and the stuck items,
   with the correction the inventory decided (FCS-27): a part of their own.
 - **The roadmap** (FCS-09, FCS-28, FCS-29, FCS-30, FCS-31, FCS-32): a part of its own.
 - **The forecast settings** (FCS-35): the slice "Settings, secrets, roles, sharing, history"; until then the
-  defaults of "Business rules and data" are the arguments' defaults.
+  defaults of "Business rules and data" are the arguments' defaults, and the holidays are the profile's (R15).
 - **The shared view** (FCS-36): the same slice, with the share link.
-- **The items of the flow built from the cache**: no caller needs them yet; the first page writes that reading,
-  and the day an item entered its state needs the transitions the cache does not record yet (PRV-04).
 - **Sharing forecasting code with Kairos**: SKOHscripts/wip#26, decided at Phase 8 ("Decisions and pitfalls").
 
 ## 2. Technical solution
@@ -190,7 +287,19 @@ Each feature of the inventory that this part does not cover goes to the part or 
   - `monteCarloForecast` (R4 to R6): the trials fill an `IntArray`, sorted once; `percentileRank` gives the rank;
   - `versionOrder` (R7), a stable sort on the numbers of each title;
   - `remainingEffort` (R8).
-- Nothing in `app`, `storage` or `providers`: no page, no setting, no migration.
+- **`core`** (commonMain, `forecast/Readiness.kt`), on the dates of kotlinx-datetime and the `Workdays` of the
+  shared module (R9):
+  - `flowItems` reads the cached work items (R10), with `workflowState` of `queues/PlanItems.kt`, shared with the
+    planner;
+  - `releaseReadiness` (R10 to R13) groups the items by release and gives one `Readiness` each;
+  - `versionOverlaps` (R14), on `VERSION_ORDER`, the comparator of R7.
+- **`core`** (`profile/Profile.kt`): `ForecastSettings` and its rules; `parseProfile` asks `PublicHolidays` whether
+  the country is known (R15).
+- **`app`** (`MilestonesPage.kt`): the page reads the work items and the milestones of the cache, measures the
+  throughput and the samples on all of them, takes the holidays of the profile around the day
+  (`Workdays.holidaysFor`) and renders the table (R16). `milestonesPage` takes the day as a function, the system's
+  by default, so that a test fixes it.
+- Nothing in `storage` or `providers`: no migration.
 
 ### Data model and migrations
 
@@ -208,9 +317,16 @@ None.
 | `percentileRank(n, percent)` | a count of results, a whole percentage | the rank, from 1 to n; 0 for no result (R4) |
 | `versionOrder(titles)` | release titles | the titles in the order of their versions (R7) |
 | `remainingEffort(workflowState, costs, workflowStates)` | the item's state, a cost by state, the profile's states | the share that remains, from 0 to 1 (R8) |
+| `flowItems(items, workflowStates)` | cached work items, the profile's states | the `FlowItem` of each (R10) |
+| `releaseReadiness(items, milestones, workflowStates, nearFinalStates, today, throughput, holidays, samples, trials, costs, scopeGrowth)` | `today` and the holidays as `LocalDate`, the throughput in items a week; the last five optional | one `Readiness` per release, in the order of R10 (R10 to R13) |
+| `versionOverlaps(releases)` | a `ReleaseSpan(release, startDate, projectedEnd, dueDate)` each, `Readiness.span` | an `Overlap(next, nextDays, previous, previousDays)` by title, for the flagged releases only (R14) |
 
-`FlowItem(id, open, closedAt, workflowState, stateSince)`: "Business rules and data". Constants:
-`THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`, `FORECAST_TRIALS`, `FORECAST_SEED`, `HORIZON_WEEKS`, `MIN_ACTIVE_WEEKS`.
+`FlowItem(id, open, closedAt, workflowState, stateSince, release, releaseDue)`: "Business rules and data".
+`Readiness` holds the release, its milestone or `null`, the counts, the remaining effort, the two percentages, the
+`StateCount(state, count, nearFinal)` of the open items, the due date and the days remaining, the start point, the
+two projected ends, the three forecast dates, the `Risk` (`EMPTY`, `DONE`, `OVERDUE`, `AT_RISK`, `OK`), and
+`slip(end)`, the days from the due date to a date. Constants: `THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`,
+`FORECAST_TRIALS`, `FORECAST_SEED`, `HORIZON_WEEKS`, `MIN_ACTIVE_WEEKS`, `WORKING_DAYS_PER_WEEK`, `NEAR_DUE_DAYS`.
 
 ### Traceability
 
@@ -222,6 +338,9 @@ None.
 | R5, R6 | `Forecast.kt` | `ForecastTest.kt` |
 | R7, R8 | `Forecast.kt` | `ForecastTest.kt`, `ConformanceReplayTest.kt` |
 | R9 | `core/build.gradle.kts` | `WorkingDaysTest.kt`, `ConformanceReplayTest.kt` |
+| R10 to R14 | `Readiness.kt` | `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
+| R15 | `Profile.kt` | `ProfileTest.kt` |
+| R16 | `MilestonesPage.kt` | `MilestonesPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -270,6 +389,23 @@ None.
   (SKOHscripts/wip#24), whose sources `core` compiles (decision 0011). Including the shared build was tried first:
   it stops at the dependency verification (`build.md` R4) on the Android Gradle plugin, which the shared module
   applies for Kairos. HERMES calls `Workdays` and `PublicHolidays` as they are, without a layer of its own.
+- **The readiness is shown on the page "Milestones"** (2026-12-19, #123): the reference shows its releases table
+  on the backlog page, above the inventory; the rewrite already has a page that lists the milestones with their
+  forms, so the readiness is its table, one row per release, and no second list of the same releases exists.
+- **The holidays are in the profile, and off without it** (2026-12-19, #123): the reference keeps them in its
+  settings, the French ones on by default. A country is a fact of the team, like its workflow, so it is a key of
+  the profile (decision 0006), and a profile that says nothing skips weekends only: a tool for any team does not
+  assume France. The reference profile names its country. The settings slice may still offer the keys in a form.
+- **The caller measures the throughput** (2026-12-19, #123): `releaseReadiness` takes it as an argument instead
+  of computing it when absent, as the reference does: the page needs the figure and its basis for its own
+  sentence, and the function stays without a clock or a default window of its own.
+- **A percentile has a date or none, each on its own** (2026-12-19, #123): the reference gives the three dates or
+  none; here a P95 beyond the horizon (R6) leaves the P50 and the P85 their dates.
+- **The scope margin is computed and not shown yet** (2026-12-19, #123): the inventory keeps FCS-10 and asks where
+  it is shown. The second projection exists (R11) and is replayed; its factor needs the days the items entered
+  their release, which the cache does not record, so the page gives none and shows no margin ("Out of scope").
+- **Pitfall: `kotlin.math.round`, not `roundToInt`**: the first rounds a half to the even number, as the
+  reference's `round` does; the second rounds it up, and 2.5 working days would become 3.
 - **Its own item type** (2026-12-19, #103): `PlanItem` of the planner holds the same fields but is built with the
   work-queue settings, which a profile may lack; `FlowItem` holds what the forecast reads and nothing else.
 - **The tolerance of the convergence test is 0** (2026-12-19, #103): the law is discrete (weeks needed to draw one
@@ -286,4 +422,6 @@ None.
 
 ### Impacts on existing specs
 
-None: `docs/spec/README.md` gains its index row and `docs/plan/README.md` a sentence on the slice.
+- `backlog.md` R15: the table of the page "Milestones" gains the columns of R16 and lists the releases of R10.
+- `skeleton.md`: the profile gains the `forecast` keys (R15).
+- `docs/spec/README.md` gains its index row and `docs/plan/README.md` a sentence on the slice.
