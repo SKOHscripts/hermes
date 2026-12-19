@@ -291,7 +291,7 @@ then the one user of the machine sees everything.
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
 - **The theme labels**, created, renamed and deleted (BKL-07, BKL-34, BKL-35, BKL-36): the reference does it from
-  its page of themes and returns there; they come with that page, in the "Themes" slice.
+  its page of themes and returns there; they come with that page, in the "Themes" slice: #138.
 - **The type of an item**, "tracked request" or "development": its badge and the split rate (the rest of BKL-01),
   its filter (the rest of BKL-12), its counters (the rest of BKL-14) and its column of the export (the rest of
   BKL-45) need the links between requests and work items: the slice "Redmine connector, links and sync".

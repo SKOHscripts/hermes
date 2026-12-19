@@ -148,7 +148,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   importance labels; its themes, each label of the theme family (`dependencies.md` R16) without the prefix; its
   work-item blockers and its request blockers that are not lifted, declared in the blocked-by section of its description
   (`dependencies.md` R2); its assignees, its due date, its day of creation, and the day it entered its state, as the cache recorded it
-  (`storage.md` R19).
+  (`storage.md` R19); and its release with the day that release is due, which the plan does not read and the order
+  of a theme does (`themes.md` R7).
 - **R21.** When a profile has a `workQueues` object, HERMES validates it with the rest of the profile (`skeleton.md`
   R6), by the rules of § Interfaces: the workflow states of each queue fed by a state, the solvable state, the
   acceptance prefix and its three values, the two importance labels. A profile without it is valid, and gives no plan.

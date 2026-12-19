@@ -277,7 +277,7 @@ must say which features of the inventory they prove, so that the missing ones ar
     `optional` or `null`) and priority (a number); the reference's labels for them are set inside the exporter and
     never appear in a case. Translated value (R2): the theme prefix `theme:`. A blocked item is kept out of the
     overview cases: the reference counts it as without state there, against BKL-43 and SUB-15 (listed in
-    `excluded`; see § Open questions). Not exported: the copyable answer block and the report's wording
+    `excluded`; `themes.md` § Decisions). Not exported: the copyable answer block and the report's wording
     (text in the reference's language, class `none`), the theme label writes (class `writes`), the collapsible
     tree (SUB-10, a defect) and the live read of empty themes (scenario).
 
@@ -437,8 +437,8 @@ None: files only.
 
 ### Open questions
 
-- The themes overview of the reference counts a blocked item as without state, while BKL-43 and SUB-15 never do: is
-  it a defect the rewrite fixes, as the `themesOverview` fixture assumes by keeping blocked items out of its cases?
+None. The themes overview of the reference counts a blocked item as without state, while BKL-43 and SUB-15 never
+do: `themes.md` § Decisions settles it as a defect the rewrite fixes, as the `themesOverview` fixture assumed.
 
 ### Impacts on existing specs (applied)
 

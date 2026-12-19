@@ -32,6 +32,11 @@ import com.skohscripts.hermes.core.backlog.entryDays
 import com.skohscripts.hermes.core.forecast.deliveryTime
 import com.skohscripts.hermes.core.queues.workflowState
 import com.skohscripts.hermes.core.report.REPORT_DAYS
+import com.skohscripts.hermes.core.themes.ThemeFigures
+import com.skohscripts.hermes.core.themes.ThemeRules
+import com.skohscripts.hermes.core.themes.itemsWithoutTheme
+import com.skohscripts.hermes.core.themes.themeReport
+import com.skohscripts.hermes.core.themes.themesOverview
 import com.skohscripts.hermes.core.report.ReportWindow
 import com.skohscripts.hermes.core.report.Share
 import com.skohscripts.hermes.core.report.flaggedItems
@@ -649,6 +654,37 @@ class ConformanceReplayTest {
                 },
             )
         },
+        ("themes" to "themesOverview") to cases { input ->
+            val rules = themeRules(input)
+            JsonArray(
+                themesOverview(themeItems(input), rules, input.strings("knownThemes")!!).map { row ->
+                    JsonObject(
+                        figures(row.figures, input.text("themePrefix") + row.name) + mapOf(
+                            "closedItems" to JsonArray(row.closedItems.map(::JsonPrimitive)),
+                            "depth" to JsonPrimitive(row.depth),
+                            "hasChildren" to JsonPrimitive(row.hasChildren),
+                            "name" to JsonPrimitive(row.name),
+                            "openItems" to JsonArray(row.openItems.map(::JsonPrimitive)),
+                            "parent" to JsonPrimitive(row.parent),
+                            "shortName" to JsonPrimitive(row.shortName),
+                            "withoutState" to JsonPrimitive(row.withoutState),
+                        ),
+                    )
+                },
+            )
+        },
+        ("themes" to "orphanItems") to cases { input -> JsonArray(itemsWithoutTheme(themeItems(input)).map { JsonPrimitive(it.id) }) },
+        ("themes" to "themeReport") to cases { input ->
+            val report = themeReport(themeItems(input), input.text("theme")!!, themeRules(input))
+            JsonObject(
+                figures(report.figures, input.text("themePrefix") + report.name) + mapOf(
+                    "blockedCount" to JsonPrimitive(report.blockedCount),
+                    "closedItems" to JsonArray(report.closedItems.map(::JsonPrimitive)),
+                    "openItems" to JsonArray(report.openItems.map(::JsonPrimitive)),
+                    "withoutState" to JsonArray(report.withoutState.map(::JsonPrimitive)),
+                ),
+            )
+        },
         ("weekly-report" to "reportWindow") to { fixture ->
             dated(fixture) { input, today ->
                 val window = reportWindow(input, today)
@@ -1044,6 +1080,46 @@ class ConformanceReplayTest {
         val got = (actual as? JsonPrimitive)?.doubleOrNull
         assertTrue(got != null && abs(number - got) <= gap + 1e-9, "$name: expected $expected within $gap, got $actual")
     }
+
+    /** The work items of a themes fixture, which gives only what an item has. */
+    private fun themeItems(input: JsonObject): List<PlanItem> = input["items"]!!.jsonArray.map { it.jsonObject }.map { item ->
+        fun text(key: String) = (item[key] as? JsonPrimitive)?.contentOrNull
+        PlanItem(
+            id = item["id"]!!.jsonPrimitive.long,
+            open = text("open") != "false",
+            workflowState = text("workflowState"),
+            blocked = text("blocked") == "true",
+            priority = text("priority")?.toInt(),
+            importance = text("importance")?.let { name -> Importance.entries.single { camel(it) == name } },
+            themes = item.strings("themes").orEmpty(),
+            blockedBy = item.longs("blockedBy").orEmpty(),
+            release = text("release"),
+            releaseDue = text("releaseDue"),
+        )
+    }
+
+    private fun themeRules(input: JsonObject) = ThemeRules(":", input.strings("workflowStates")!!, input.strings("nearFinalStates")!!, input.text("blockedState"))
+
+    /** The figures of a theme as a themes fixture names them. */
+    private fun figures(figures: ThemeFigures, label: String): Map<String, JsonElement> = mapOf(
+        "byState" to JsonArray(
+            figures.byState.map {
+                buildJsonObject {
+                    put("count", it.count)
+                    put("nearFinal", it.nearFinal)
+                    put("state", it.state)
+                }
+            },
+        ),
+        "closed" to JsonPrimitive(figures.closed),
+        "closedPercent" to JsonPrimitive(figures.closedPercent),
+        "label" to JsonPrimitive(label),
+        "mustHave" to JsonPrimitive(figures.mustHave),
+        "open" to JsonPrimitive(figures.open),
+        "optional" to JsonPrimitive(figures.optional),
+        "progress" to JsonPrimitive(figures.progress),
+        "total" to JsonPrimitive(figures.total),
+    )
 
     /** The work items of a weekly-report fixture: the workflow state is the item's one label. */
     private fun reportItems(input: JsonObject): List<WorkItem> = input["items"]!!.jsonArray.map { it.jsonObject }.map { item ->
