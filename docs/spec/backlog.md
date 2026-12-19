@@ -11,8 +11,9 @@ blockers of an item, milestones, theme labels) are the next parts of the slice. 
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/RefreshRoute.kt`. Tests: `BacklogTest.kt`,
 `BacklogPageTest.kt`, `BacklogEditTest.kt`._
 
-Status: the inventory implemented on 2026-12-19 (#90), the edit of one item (#94) and of several (#96) on
-2026-12-19; the other edits are not specified yet. Tickets: #13, #90, #94, #96.
+Status: the inventory implemented on 2026-12-19 (#90), the edit of one item (#94), of several (#96) and of the
+blockers of one item (#98) on 2026-12-19; the milestones and the theme labels are not specified yet. Tickets: #13,
+#90, #94, #96, #98.
 
 ## 1. Business need
 
@@ -136,6 +137,29 @@ then the one user of the machine sees everything.
   "Nothing to change: select work items and say what to change.". A form sent from another origin gets 403
   (`work-queues.md` R34).
 
+#### The blockers of one work item
+
+- **R13.** When the edit page of R8 is shown, the profile has dependencies and the tracker writes descriptions, the
+  form gives "Blocked by", a list with several choices: the other cached items in the order of their numbers, each
+  as "#<number> <title>", a closed one followed by "(closed)", and the work-item blockers that the item's cached
+  description declares (`dependencies.md` R2) chosen; a declared blocker that the cache does not hold is listed as
+  "#<number>" and chosen, so that saving the form does not drop it. A hidden field says that the form manages the
+  blockers (BKL-25).
+- **R14.** When `POST /work-items/<number>` carries that field, the wanted blockers are the chosen numbers, without
+  the item itself, a number that is not positive or a second copy. When their set is not the set the cached
+  description declares, HERMES reads the item live, then, when the profile keeps native links and the tracker has
+  links, makes the links follow first: it reads the item's links to items of its project, creates an "is blocked
+  by" link to each wanted blocker that has none, after removing a "relates to" link to it, creates none to an item
+  that the item itself blocks, and removes the "is blocked by" links to the items that are not wanted. A link write
+  that fails, like a link not created, is written on the standard error after "edit: " and the edit goes on. It then
+  writes the blocked-by section of the live description with the wanted blockers (`dependencies.md` R13, R14), the
+  requests and the statuses of the rows kept, the "is blocked by" links then present recorded as synchronised, and
+  sends the description, when it is not equivalent to the live one (`dependencies.md` R4), in the one write of R10.
+  The connector guards that write and saves the previous description in the local store before it (`providers.md`
+  R12, R13, `storage.md` R5). When the set is the same, or without the field, no link is read and no description is
+  written. A change of links alone counts as a change for the notice of R10; a read that fails is a failed edit
+  (BKL-25).
+
 ### Business rules and data
 
 - **Work item**: as cached (`storage.md` R13), with every field the connector reads (`providers.md` R1).
@@ -168,6 +192,11 @@ then the one user of the machine sees everything.
 - A form that names a state, a priority or a milestone the profile or the cache does not know: that part is ignored
   (R9). An assignee that is not a number: ignored.
 - Two edits of the same item at once: each sends its own write; the cache keeps the answer of the last one.
+- A description changed outside its managed regions between the read and the write of R14: impossible to produce,
+  as the section is written from the live text. A blocker chosen that the tracker does not have: its link fails and
+  is said on the standard error, and the section names it all the same, as a section written by hand would.
+- An edit of blockers whose write of R10 fails after the links changed: the links stay, and the dependency run
+  brings the section back in line with them (`dependencies.md` R5).
 - A bulk change that names an item the cache does not hold, or twice the same: the first is left out, the second
   counted once (R12). A selected item that the tracker no longer has: a failure, and the others go on.
 
@@ -213,6 +242,11 @@ then the one user of the machine sees everything.
 - R12: the removal of a milestone, alone among the edits (`BacklogTest.kt::plansAnEdit`); one write per item that
   changes, the items already as asked, a failure that does not stop the others, the notice, nothing selected,
   nothing asked, 403 (`BacklogEditTest.kt::changesTheSelectedItems`).
+- R13: the list, its order, a closed item, the chosen blockers, one the cache does not hold, a profile without
+  dependencies (`BacklogEditTest.kt::showsTheBlockers`).
+- R14: the links to create, to replace and to remove, the mutual block (`BacklogTest.kt::plansTheBlockerLinks`);
+  the links then the section in one write, the backup, the same set that writes nothing, the form without the
+  field, a link that fails (`BacklogEditTest.kt::changesTheBlockers`).
 - **A2.** The owner selects rows with the header box in their browser and checks the count as it changes: no test
   runs the script.
 - **A1.** The owner opens the export of the demo in the spreadsheet they use and checks the columns, the accents and
@@ -222,7 +256,7 @@ then the one user of the machine sees everything.
 
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
-- **The other edits**: the blockers of an item (BKL-25), the milestones
+- **The other edits**: the milestones
   (BKL-06, BKL-31, BKL-32, BKL-33) and the theme labels (BKL-07, BKL-34, BKL-35, BKL-36): the next parts of this
   slice, each with its issue.
 - **The type of an item**, "tracked request" or "development": its badge and the split rate (the rest of BKL-01),
@@ -248,12 +282,15 @@ Each feature of the inventory that this part does not cover goes to the part or 
   `epochDay`; `backlogCsvRows` and `csv` (R7): the cells of the export, the blockers given by the caller, which
   reads them with `declaredBlockers` (`dependencies.md` R1), then the text.
 - **`core`** (commonMain, `backlog/Edit.kt`): `ItemEdit`, what the form says; `themeChanges` (R9, BKL-28); and
-  `planEdit`, which turns an edit into the connector's `WorkItemChange` (R9).
+  `planEdit`, which turns an edit into the connector's `WorkItemChange` (R9); `blockerLinks`, the link writes that
+  make the "is blocked by" links of an item the wanted ones (R14).
 - **`app`** (jvmMain): `BacklogEdit.kt` holds `GET /work-items/<number>/edit` and `POST /work-items/<number>` (R8,
   R10): it reads the members live, the item and the milestones from the cache, and saves the tracker's answer with
   `LocalStore.saveWorkItem`; and `POST /work-items/bulk` (R12), one `planEdit` and one write per selected item. The
   form of R11 is written by `BacklogPage.kt` around the table; `bulk.js`, a resource the page carries inline, works
-  the header box and the count.
+  the header box and the count. For R14 the route sends the link writes of `blockerLinks`, then writes the section
+  with `withBlockedBySection`. `Main.kt` builds the tracker with `descriptionWrites(profile, store)`: the managed
+  regions of the profile, and `LocalStore.saveDescriptionBackup` as the backup.
 - **`app`** (jvmMain): `BacklogPage.kt` holds `GET /`, `GET /work-items`, `GET /work-items.csv` and the answer to
   any other path (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue
   (`work-queues.md` R35). `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
@@ -270,7 +307,7 @@ None: the page reads the cache of `storage.md` R13.
 | `GET /work-items[?state=&milestone=&label=]` | 200, the inventory (R1 to R6). |
 | `GET /work-items.csv[?state=&milestone=&label=]` | 200, the export (R7). |
 | `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). |
-| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). |
+| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The blockers: `blockedBy` (one per chosen item) and `manageBlockers` (R14). |
 | `POST /work-items/bulk[?…filters]` | 303 to the inventory with the filters; 403 (R12). Fields: `item` (one per selected row), `milestone` (a title, or "-" to remove it), `addLabels`, `removeLabels`, `addTheme`, `removeTheme`. |
 
 ```kotlin
@@ -315,6 +352,8 @@ catalogue.
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
 | R11 | `BacklogPage.kt`, `bulk.js` | `BacklogEditTest.kt` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
+| R13 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
+| R14 | `BacklogEdit.kt`, `Edit.kt`, `Main.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -352,6 +391,12 @@ catalogue.
   (`work-queues.md` R18), with today the day of the case's `now`; `backlogCsv`, every cell but `tracked`
   (§ Out of scope), a state "opened" read as "open" and the blockers without the reference marks that the rewrite
   drops (above); `backlogCounters` and `inventoryOrder` wait for the links and for the hierarchy.
+- **The edit of blockers writes no status** (2026-12-19, #98): a new row of the section has an empty status, as in
+  the reference; the dependency run fills it (`dependencies.md` R20). The current blockers are read from the cached
+  description, so a section changed on the tracker since the last refresh is compared late: the write itself starts
+  from the live text.
+- **A link write that fails does not stop the edit** (2026-12-19, #98): as in the reference, the section is
+  written, and the dependency run retries the link.
 - **The bulk form is always shown, and each answer updates the cache** (2026-12-19, #96): the reference hides its
   bar until a row is ticked, with a script, and refreshes the whole cache after the writes. The rewrite shows the
   form under the table, so that it works without a script, keeps the script for the header box and the count only,
