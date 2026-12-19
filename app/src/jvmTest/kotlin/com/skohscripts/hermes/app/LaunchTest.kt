@@ -5,6 +5,7 @@ import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import java.io.File
+import java.net.Socket
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,6 +50,31 @@ class LaunchTest {
             err.clear()
             assertEquals(Launch.Exit(2), run("--port", port))
             assertEquals("--port must be a number from 1 to 65535", err.first())
+        }
+    }
+
+    /** skeleton R21: a request whose Host is no loopback name is refused on every route, and the loopback names are served. */
+    @Test
+    fun refusesAHostThatIsNotLoopback() = runTest {
+        val running = assertIs<Launch.Running>(run("--demo"))
+        try {
+            // A raw socket: an HTTP client would write the Host itself.
+            fun status(request: String, host: String) = Socket("127.0.0.1", running.port).use { socket ->
+                socket.getOutputStream().write("$request HTTP/1.1\r\nHost: $host\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                socket.getInputStream().bufferedReader().readLine().split(' ')[1]
+            }
+            for (request in listOf("GET /to-do", "GET /work-items", "POST /to-do/limit", "POST /refresh", "GET /other")) {
+                assertEquals("403", status(request, "rebound.example.org:${running.port}"), request)
+            }
+            assertEquals("403", status("GET /to-do", "127.0.0.1.example.org"))
+            assertEquals("200", status("GET /to-do", "127.0.0.1:${running.port}"))
+            assertEquals("200", status("GET /to-do", "localhost:${running.port}"))
+            assertEquals("200", status("GET /to-do", "LOCALHOST"))
+            assertEquals("303", status("POST /to-do/limit", "127.0.0.1:${running.port}"))
+            assertEquals("404", status("GET /other", "localhost"))
+            assertEquals(0, running.demo!!.writeAttempts)
+        } finally {
+            running.stop()
         }
     }
 
