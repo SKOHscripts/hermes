@@ -36,8 +36,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 - **The owner** runs the application on their machine against the reference tracker (read-only), WALL-E in a pipeline
   of the work tracker, and the demo.
-- **Contributors and tests** run the demo and the synthetic tracker. No role, login or permission exists yet (CFG-06
-  comes with the settings slice): whoever can reach the loopback port of the application reads the page.
+- **Contributors and tests** run the demo and the synthetic tracker. Roles, their rights and the login are in
+  `roles-permissions.md`: until an administrator has a password, whoever can reach the loopback port of the
+  application reads the page.
 
 ### Requirements
 

@@ -127,3 +127,12 @@ done to what must still be specified, then what waits for a request and the inco
 many lines each queue shows and which initiatives come first, and two buttons copy the list for a message to the team.
 Try it on invented data with `hermes --demo`; the rules are in the
 [work queues specification](../spec/work-queues.md).
+
+Until you set a password, anyone who reaches the application can do everything in it, and each page says so. The
+link "Set an administrator password" creates the role "Admin". From then on, people sign in: they choose a role
+and enter its password, and stay signed in for 14 days. On the "Roles" page, the administrator creates the other
+roles, each with its password and its rights, from a preset (reader, release notes writer, links editor, delivery
+editor, full editor, administrator) or box by box. A page that a role may not read is greyed in the navigation
+and says which right it needs; a form that a role may not send is refused with the name of the missing right. A
+role restricts HERMES only: give a person who must only read a tracker token that can only read. The rules are
+in the [roles and permissions specification](../spec/roles-permissions.md).

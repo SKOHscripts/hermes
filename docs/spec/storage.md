@@ -109,7 +109,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
-  reads none for a key never kept. Two projects keep their settings apart.
+  reads none for a key never kept. Two projects keep their settings apart. The settings of the application itself,
+  which belong to no project, are kept the same way under an empty tracker and an empty project
+  (`roles-permissions.md` § Data model and migrations).
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
   R10), HERMES replaces the cached item of that number, or adds it, and leaves the other items, the milestones and
   the time of the last refresh as they were. The item gets its entry days as at a refresh (R19, PRV-22).
