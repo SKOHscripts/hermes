@@ -1,0 +1,66 @@
+package com.skohscripts.hermes.core.queues
+
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.declaredBlockers
+import com.skohscripts.hermes.core.dependencies.priorityLevel
+import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.profile.DependencySettings
+import com.skohscripts.hermes.core.profile.WorkQueueSettings
+
+/** The queue rules of a profile (work-queues R2): its `workQueues` object, and the near-final states of `dependencies`. */
+fun queueRules(dependencies: DependencySettings, queues: WorkQueueSettings): QueueRules = QueueRules(
+    stateQueues = mapOf(
+        Queue.INTEGRATED to queues.stateQueues.integrated,
+        Queue.TO_INTEGRATE to queues.stateQueues.toIntegrate,
+        Queue.CONTROL_AND_MONITORING to queues.stateQueues.controlAndMonitoring,
+        Queue.DEVELOPMENT to queues.stateQueues.development,
+        Queue.NEXT_TO_START to queues.stateQueues.nextToStart,
+        Queue.TO_SPECIFY to queues.stateQueues.toSpecify,
+        Queue.TO_DRAFT_REQUIREMENTS to queues.stateQueues.toDraftRequirements,
+    ),
+    acceptanceValues = queues.acceptance?.let {
+        mapOf(
+            Queue.ACCEPTANCE_VALIDATED to it.validated,
+            Queue.ACCEPTANCE_IN_PROGRESS to it.inProgress,
+            Queue.ACCEPTANCE_TO_ASSIGN to it.toAssign,
+        )
+    }.orEmpty(),
+    nearFinalStates = dependencies.nearFinalStates,
+    solvableState = queues.solvableState,
+)
+
+/** The work items of a tracker as the planner sees them, read through the profile (work-queues R20). */
+fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: WorkQueueSettings, workItemLink: Regex): List<PlanItem> {
+    val format = dependencies.sectionFormat(workItemLink)
+    val themes = dependencies.themes
+    val acceptance = queues.acceptance?.prefix?.trim().orEmpty()
+    return items.map { item ->
+        val declared = declaredBlockers(item.description, format)
+        PlanItem(
+            id = item.number,
+            open = item.state == WorkItemState.OPEN,
+            // The most advanced state wins when an item carries two.
+            workflowState = item.labels.maxOfOrNull { label -> dependencies.workflowStates.indexOfFirst { it.equals(label.trim(), ignoreCase = true) } }
+                ?.takeIf { it >= 0 }?.let(dependencies.workflowStates::get),
+            blocked = !dependencies.blockedLabel.isNullOrEmpty() && item.labels.any { it.equals(dependencies.blockedLabel, ignoreCase = true) },
+            acceptance = if (acceptance.isEmpty()) null else item.labels.firstOrNull { it.startsWith(acceptance, ignoreCase = true) }?.substring(acceptance.length)?.trim(),
+            priority = priorityLevel(item.labels, dependencies.priorityScale),
+            importance = item.labels.firstNotNullOfOrNull { label ->
+                when {
+                    label.equals(queues.importance?.mustHave, ignoreCase = true) -> Importance.MUST_HAVE
+                    label.equals(queues.importance?.optional, ignoreCase = true) -> Importance.OPTIONAL
+                    else -> null
+                }
+            },
+            // A label that goes on with the separator belongs to another family written with the same prefix.
+            themes = if (themes == null) emptyList() else item.labels.filter { it.startsWith(themes.prefix) }.map { it.substring(themes.prefix.length) }
+                .filterNot { it.startsWith(themes.separator) },
+            blockedBy = declared.workItems,
+            requestBlockers = declared.requests - declared.liftedRequests.toSet(),
+            assignees = item.assignees,
+            dueDate = item.dueDate,
+            createdAt = item.createdAt,
+        )
+    }
+}

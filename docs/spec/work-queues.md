@@ -11,7 +11,8 @@ as pure functions of `core`, with the profile keys that say which workflow state
 `WorkQueuesTest.kt`, `WorkQueuesBudgetTest.kt`, `ProfileTest.kt`, `ProfileFilesTest.kt`, and the replay of
 `conformance/fixtures/work-queues/` in `ConformanceReplayTest.kt`._
 
-Status: specified on 2026-12-19, not implemented. Ticket: #80.
+Status: implemented on 2026-12-19, for the planner; the "To do" page, its settings and its copies come with their
+slice (§ Out of scope). Ticket: #80.
 
 ## 1. Business need
 
@@ -80,7 +81,8 @@ plan follows in its own issue.
   itself left out), and each request blocker that is not lifted. An item that waits for several blockers is in the
   group of each; an item of the blocked state with no such blocker is in no group. The items of a group are in the
   order of R7. The groups are ordered by the urgency of their first item, then the group holding the most items first,
-  then a work-item blocker before a request, then the blocker's number.
+  then a work-item blocker before a request, then the blocker's number. The waiting count is the number of items of
+  the blocked state, in a group or not.
 - **R10.** When HERMES lists the inconsistencies of the data, it gives, in this order and each with its items by
   number, the kinds that have at least one item (QUE-05): in progress without assignee, an item outside the waiting
   list whose queue expects an assignee (acceptance in progress, to integrate, control and monitoring, development) and
@@ -115,7 +117,8 @@ plan follows in its own issue.
   when that item's importance is optional: an optional item that unblocks a more important one is not optional here.
 - **R16.** When the sharing of R15 has put a blocker after an item that waits for it (R4), HERMES moves the blocker
   just before that item, so that no line of a queue comes before what it waits for in the same queue (QUE-10); it
-  repeats until no such pair remains. An item deferred by R17 is never the reason of such a move.
+  repeats until no such pair remains, with at most as many moves as the queue has lines. An item deferred by R17 is
+  never the reason of such a move.
 - **R17.** When an item of the blocked state waits for work items only, at least one work-item blocker of R9 and no
   request blocker of R9, HERMES takes it out of the waiting list and plans it in "next to start", marked deferred
   (QUE-13): it is shared like the others (R15), then, when it stands before one of its blockers of the same queue, it
@@ -137,7 +140,7 @@ plan follows in its own issue.
   case; the blocked state, when it has the profile's blocked label; its acceptance value, what follows the acceptance
   prefix in its first label that starts with it, in any case, trimmed; its priority level, by the priority scale
   (`dependencies.md` R12); its importance, must-have or optional, by the first of its labels that is one of the two
-  importance labels; its themes, each label of the theme family without the prefix; its work-item blockers and its
+  importance labels; its themes, each label of the theme family (`dependencies.md` R16) without the prefix; its work-item blockers and its
   request blockers that are not lifted, declared in the blocked-by section of its description (`dependencies.md` R2);
   its assignees, its due date and its day of creation. The day it entered its state is unknown until a later slice
   records it (§ Out of scope).
@@ -201,7 +204,13 @@ plan follows in its own issue.
 - No initiative: every item belongs to the other themes, and the queues keep the order of R7.
 - Every weight at 0: no share is given (R19), and the lists follow each other whole, in rank order (R13).
 - Two initiatives covering the same theme: the first one takes the item (R14).
-- A queue limit or a due-soon window below 0: the caller's error, refused with a message that names the bound.
+- A weight typed that does not fit a signed 32-bit integer: unreadable, so 1 (R12).
+- A cycle of blockers in one queue shared between initiatives: the moves of R16 stop at their bound, and those of
+  R17 after the square of the number of lines of the queue, plus one; no line is lost.
+- A profile without theme family: no item has a theme. A profile without blocked label: no item is in the blocked
+  state (R20).
+- A queue limit, a due-soon window or a weight of the other themes below 0, or a today that is not a real day: the
+  caller's error, refused with a message that names the bound.
 
 ### Non-functional requirements
 
@@ -242,7 +251,8 @@ plan follows in its own issue.
 - R14: own themes, a theme below, any case, the best rank of what it unblocks with the item named, other themes, two
   initiatives on one theme (`WorkQueuesTest.kt::attachesAnItemToItsBestInitiative`).
 - R15: places by weight, optional items after all the others, an optional blocker of a more important item
-  (`WorkQueuesTest.kt::sharesAQueueBetweenInitiatives`).
+  (`WorkQueuesTest.kt::sharesAQueueBetweenInitiatives`); the budget of § Non-functional requirements, 2,000 items
+  under 2 s (`WorkQueuesBudgetTest.kt::plansTwoThousandItemsInTime`).
 - R16: a blocker moved before the item that waits for it, chains (`WorkQueuesTest.kt::keepsBlockersFirst`).
 - R17: a deferred item after its last blocker, a chain of deferred items, an item waiting for a request left in the
   waiting list, "next to start" given for a deferred item alone (`WorkQueuesTest.kt::defersItemsBlockedByWorkItemsOnly`).
@@ -254,9 +264,8 @@ plan follows in its own issue.
 - R20: each datum read through the profile, the most advanced of two states, labels in any case, lifted requests left
   out (`WorkQueuesTest.kt::readsAWorkItemThroughTheProfile`).
 - R21: a full object, an empty one, an unknown queue, a missing acceptance value, an empty label
-  (`ProfileTest.kt::validatesTheWorkQueueSettings`); the example profile holds one, and the schema says the same rules
-  (`ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`).
-- Performance: 2,000 items under 2 s (`WorkQueuesBudgetTest.kt::plansTwoThousandItemsInTime`).
+  (`ProfileTest.kt::validatesTheWorkQueueSettings`); the example profile holds one, and the schema says the same
+  rules, which the two tests of `skeleton.md` R7 prove.
 
 ### Out of scope / deferred
 
@@ -286,12 +295,13 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   `Importance`, `PlanItem` (a work item as the planner sees it), `QueueRules` (the states of each queue, the three
   acceptance values, the near-final states, the solvable state), and the results `QueueLine`, `PlannedQueue`,
   `WaitingGroup`, `AnomalyKind`, `Anomaly`, `QueuePlan`; `planStep` (R2: the queue, or `null` for the waiting list)
-  and `workQueues` (R1 to R11). A private `Ordering` holds what both plans share: the graph of R4, the urgencies of
-  R5 and R6 and the keys of R7. The blockers of R9 are named by the dependencies' `BlockerSource`.
+  and `workQueues` (R1 to R11). An internal `Ordering` holds what both plans share: the graph of R4, the urgencies of
+  R5 and R6, the keys of R7, the lines of R8, the groups of R9 and the inconsistencies of R10; `shown` applies the
+  limit of R11. Days are counted by `epochDay`, with no date library. The blockers of R9 are named by the dependencies' `BlockerSource`.
 - `Initiatives.kt`: `Initiative`, `InitiativeRow` (a row as typed), and the results `InitiativeLine`,
   `InitiativeQueue`, `InitiativeCount`, `InitiativeWaitingGroup`, `Share`, `InitiativePlan`; `normalizeInitiatives`
-  (R12), `interleave` (R13) and `initiativePlan` (R14 to R19), which plans with `workQueues` without limit, then
-  shares each queue. In its results an initiative is its index in the list, `null` standing for the other themes.
+  (R12), `interleave` (R13) and `initiativePlan` (R14 to R19), which shares each queue of the same `Ordering`, then
+  limits it. In its results an initiative is its index in the list, `null` standing for the other themes.
 - `PlanItems.kt`: `queueRules` builds the `QueueRules` of a profile, and `planItems` reads the work items of a tracker
   (R20), with `declaredBlockers` and `priorityLevel` of the dependencies.
 - `Profile.kt`: `WorkQueueSettings`, `StateQueueSettings`, `AcceptanceSettings`, `ImportanceSettings`, and their

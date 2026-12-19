@@ -118,7 +118,9 @@ then shadow run with zero difference, then done.
   [`dependencies.md`](../spec/dependencies.md) (#70, #73), with their conformance tests green; native WALL-E, which reads a profile and runs it in a scheduled pipeline, is in
   [`ci-robot.md`](../spec/ci-robot.md) (#73). What remains is the owner's: approving the specs, and the shadow run of
   the dependency run against the reference script (`ci-robot.md` A1).
-- Work queues ("To do", planner, copies).
+- Work queues ("To do", planner, copies). The planner is in [`work-queues.md`](../spec/work-queues.md) (#80): the
+  queues, their order, the waiting list, the inconsistencies and the sharing between initiatives, with their
+  conformance tests green. The "To do" page, its settings and its two copies are the next part of the slice.
 - Backlog steering (inventory, edit, bulk, milestones, labels).
 - Redmine connector, links and sync.
 - Categorisation and author reminders.

@@ -33,5 +33,14 @@
     "themes": {"prefix": "theme:", "separator": ":"},
     "mustHave": {"label": "scope::must-have", "milestone": "Backlog"},
     "nativeLinks": true
+  },
+  "workQueues": {
+    "stateQueues": {
+      "controlAndMonitoring": ["state::review"],
+      "development": ["state::doing"],
+      "nextToStart": ["state::ready"]
+    },
+    "acceptance": {"prefix": "acceptance::", "validated": "validated", "inProgress": "in progress", "toAssign": "to assign"},
+    "importance": {"mustHave": "scope::must-have", "optional": "scope::optional"}
   }
 }

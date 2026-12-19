@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "HERMES profile",
-  "description": "The tracker a HERMES profile reads and the settings of its dependency run (docs/spec/skeleton.md, docs/spec/dependencies.md). Never a token: it lives in the keyring or the environment.",
+  "description": "The tracker a HERMES profile reads, the settings of its dependency run and those of its work queues (docs/spec/skeleton.md, docs/spec/dependencies.md, docs/spec/work-queues.md). Never a token: it lives in the keyring or the environment.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -271,6 +271,120 @@
         },
         "nativeLinks": {
           "type": "boolean"
+        }
+      }
+    },
+    "workQueues": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stateQueues": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "integrated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 0
+            },
+            "toIntegrate": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 0
+            },
+            "controlAndMonitoring": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 0
+            },
+            "development": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 0
+            },
+            "nextToStart": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 0
+            },
+            "toSpecify": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 0
+            },
+            "toDraftRequirements": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 0
+            }
+          }
+        },
+        "solvableState": {
+          "type": "string",
+          "minLength": 1
+        },
+        "acceptance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "prefix",
+            "validated",
+            "inProgress",
+            "toAssign"
+          ],
+          "properties": {
+            "prefix": {
+              "type": "string",
+              "minLength": 1
+            },
+            "validated": {
+              "type": "string",
+              "minLength": 1
+            },
+            "inProgress": {
+              "type": "string",
+              "minLength": 1
+            },
+            "toAssign": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "importance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mustHave": {
+              "type": "string",
+              "minLength": 1
+            },
+            "optional": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         }
       }
     }

@@ -132,4 +132,46 @@ class ProfileTest {
             }.problems,
         )
     }
+
+    /** work-queues R21: the workQueues object decodes with its defaults, and every problem of its keys is listed. */
+    @Test
+    fun validatesTheWorkQueueSettings() {
+        fun withQueues(keys: String) = valid.dropLast(1) + ", \"workQueues\": {$keys}}"
+        assertEquals(null, parseProfile(valid).workQueues)
+        assertEquals(WorkQueueSettings(), parseProfile(withQueues("")).workQueues)
+        val full = parseProfile(
+            withQueues(
+                """"stateQueues": {"development": ["doing", "fixing"], "integrated": []}, "solvableState": "ready",
+                "acceptance": {"prefix": "acceptance::", "validated": "ok", "inProgress": "running", "toAssign": "to assign"},
+                "importance": {"optional": "nice"}""",
+            ),
+        ).workQueues!!
+        assertEquals(StateQueueSettings(development = listOf("doing", "fixing")), full.stateQueues)
+        assertEquals("ready", full.solvableState)
+        assertEquals(AcceptanceSettings("acceptance::", "ok", "running", "to assign"), full.acceptance)
+        assertEquals(ImportanceSettings(optional = "nice"), full.importance)
+        val error = assertFailsWith<ProfileException> {
+            parseProfile(
+                withQueues(
+                    """"stateQueues": {"development": "doing", "toSpecify": [""], "done": []}, "solvableState": "",
+                    "acceptance": {"prefix": "acceptance::", "validated": 1}, "importance": {"mustHave": [], "other": "x"}, "limit": 10""",
+                ),
+            )
+        }
+        assertEquals(
+            listOf(
+                "workQueues.limit: unknown key",
+                "workQueues.stateQueues.done: unknown key",
+                "workQueues.stateQueues.development: expected a list of strings",
+                "workQueues.stateQueues.toSpecify[0]: must have at least 1 character(s)",
+                "workQueues.solvableState: must have at least 1 character(s)",
+                "workQueues.acceptance.validated: expected a string",
+                "workQueues.acceptance.inProgress: required key missing",
+                "workQueues.acceptance.toAssign: required key missing",
+                "workQueues.importance.other: unknown key",
+                "workQueues.importance.mustHave: expected a string",
+            ),
+            error.problems,
+        )
+    }
 }

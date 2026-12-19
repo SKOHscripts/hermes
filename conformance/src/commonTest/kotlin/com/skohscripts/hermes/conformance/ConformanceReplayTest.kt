@@ -29,6 +29,16 @@ import com.skohscripts.hermes.core.guards.replaceOrAppendBlock
 import com.skohscripts.hermes.core.guards.sameBlockContent
 import com.skohscripts.hermes.core.guards.textileCellText
 import com.skohscripts.hermes.core.guards.writeAllowed
+import com.skohscripts.hermes.core.queues.Importance
+import com.skohscripts.hermes.core.queues.Initiative
+import com.skohscripts.hermes.core.queues.InitiativeRow
+import com.skohscripts.hermes.core.queues.PlanItem
+import com.skohscripts.hermes.core.queues.Queue
+import com.skohscripts.hermes.core.queues.QueueRules
+import com.skohscripts.hermes.core.queues.initiativePlan
+import com.skohscripts.hermes.core.queues.interleave
+import com.skohscripts.hermes.core.queues.normalizeInitiatives
+import com.skohscripts.hermes.core.queues.workQueues
 import com.skohscripts.hermes.core.robot.dryRunMode
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import kotlinx.serialization.json.Json
@@ -46,6 +56,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -143,6 +154,109 @@ class ConformanceReplayTest {
                 put("ties", JsonArray(plan.ties.map { buildJsonObject { put("blocked", it.blocked); put("blocker", it.blocker) } }))
             }
         },
+        ("work-queues" to "workQueues") to { fixture ->
+            dated(fixture) { input, today ->
+                val plan = workQueues(planItems(input), queueRules(input), today, input["queueLimit"]!!.jsonPrimitive.int, input["dueSoonDays"]!!.jsonPrimitive.int)
+                buildJsonObject {
+                    put("anomalies", JsonArray(plan.anomalies.map { buildJsonObject { put("items", numbers(it.items)); put("kind", camel(it.kind)) } }))
+                    putJsonArray("queues") {
+                        for (queue in plan.queues) add(
+                            buildJsonObject {
+                                put("count", queue.count)
+                                put("hidden", queue.hidden)
+                                putJsonArray("items") {
+                                    for (line in queue.lines) add(
+                                        buildJsonObject {
+                                            put("daysInState", line.daysInState)
+                                            put("inheritsFrom", line.inheritsFrom)
+                                            put("item", line.item)
+                                            put("overdue", line.overdue)
+                                            put("solvable", line.solvable)
+                                            put("unblocks", numbers(line.unblocks))
+                                        },
+                                    )
+                                }
+                                put("queue", camel(queue.queue))
+                            },
+                        )
+                    }
+                    put("total", plan.total)
+                    put("waiting", JsonArray(plan.waiting.map { buildJsonObject { put("blocker", it.blocker); put("items", numbers(it.items)); put("kind", camel(it.kind)) } }))
+                    put("waitingCount", plan.waitingCount)
+                    put("waitingHidden", plan.waitingHidden)
+                }
+            }
+        },
+        ("work-queues" to "initiativePlan") to { fixture ->
+            dated(fixture) { input, today ->
+                val initiatives = input["initiatives"]!!.jsonArray.map { it.jsonObject }.map { Initiative(it.text("name")!!, it.strings("themes")!!, it["weight"]!!.jsonPrimitive.int) }
+                val plan = initiativePlan(
+                    planItems(input), queueRules(input), initiatives, today, themeSeparator = ":", otherWeight = input["otherWeight"]!!.jsonPrimitive.int,
+                    queueLimit = input["queueLimit"]!!.jsonPrimitive.int, dueSoonDays = input["dueSoonDays"]!!.jsonPrimitive.int,
+                )
+                fun name(index: Int?) = index?.let { plan.initiatives[it].name }
+                buildJsonObject {
+                    put("deferredCount", plan.deferredCount)
+                    put("initiatives", input["initiatives"]!!)
+                    put("optionalCount", plan.optionalCount)
+                    put("otherWeight", plan.otherWeight)
+                    putJsonArray("queues") {
+                        for (queue in plan.queues) add(
+                            buildJsonObject {
+                                put("byInitiative", JsonArray(queue.byInitiative.map { buildJsonObject { put("count", it.count); put("initiative", name(it.initiative)) } }))
+                                put("count", queue.count)
+                                put("hidden", queue.hidden)
+                                putJsonArray("items") {
+                                    for (line in queue.lines) add(
+                                        buildJsonObject {
+                                            put("deferred", line.deferred)
+                                            put("initiative", name(line.initiative))
+                                            put("item", line.line.item)
+                                            put("optional", line.optional)
+                                            put("via", line.via)
+                                        },
+                                    )
+                                }
+                                put("optionalCount", queue.optionalCount)
+                                put("queue", camel(queue.queue))
+                            },
+                        )
+                    }
+                    put("shares", JsonArray(plan.shares.map { buildJsonObject { put("initiative", name(it.initiative)); put("percent", it.percent); put("weight", it.weight) } }))
+                    put("total", plan.total)
+                    putJsonArray("waiting") {
+                        for (group in plan.waiting) add(
+                            buildJsonObject {
+                                put("blocker", group.group.blocker)
+                                put("initiative", name(group.initiative))
+                                put("items", numbers(group.group.items))
+                                put("kind", camel(group.group.kind))
+                            },
+                        )
+                    }
+                    put("waitingCount", plan.waitingCount)
+                    put("waitingHidden", plan.waitingHidden)
+                }
+            }
+        },
+        ("work-queues" to "interleave") to cases { input ->
+            val lists = input["lists"]!!.jsonArray.map { list -> list.jsonArray.map { it.jsonPrimitive.content } }
+            JsonArray(interleave(lists, input["weights"]!!.jsonArray.map { it.jsonPrimitive.int }).map(::JsonPrimitive))
+        },
+        ("work-queues" to "normalizeInitiatives") to cases { input ->
+            val rows = input["initiatives"]!!.jsonArray.map { it.jsonObject }.map { row ->
+                InitiativeRow(row.text("name")!!, row.strings("themes")!!, (row["weight"] as? JsonPrimitive)?.contentOrNull)
+            }
+            JsonArray(
+                normalizeInitiatives(rows, input.text("themePrefix")!!).map {
+                    buildJsonObject {
+                        put("name", it.name)
+                        put("themes", JsonArray(it.themes.map(::JsonPrimitive)))
+                        put("weight", it.weight)
+                    }
+                },
+            )
+        },
     )
 
     /** build R9: every fixture of a started domain is replayed, the others are pending, and the counts are printed. */
@@ -173,6 +287,45 @@ class ConformanceReplayTest {
             val name = "${fixture["function"]!!.jsonPrimitive.content}/${case["id"]!!.jsonPrimitive.content}"
             assertEquals(case["expected"], compute(case["input"]!!.jsonObject), name)
         }
+    }
+
+    /** A replay whose function reads the date of each case, its `today`. */
+    private fun dated(fixture: JsonObject, compute: (JsonObject, String) -> JsonElement) {
+        for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
+            val name = "${fixture["function"]!!.jsonPrimitive.content}/${case["id"]!!.jsonPrimitive.content}"
+            assertEquals(case["expected"], compute(case["input"]!!.jsonObject, case["today"]!!.jsonPrimitive.content), name)
+        }
+    }
+
+    /** The work items of a work-queues fixture, as the planner sees them. */
+    private fun planItems(input: JsonObject): List<PlanItem> = input["workItems"]!!.jsonArray.map { it.jsonObject }.map { item ->
+        PlanItem(
+            id = item["id"]!!.jsonPrimitive.long,
+            open = item["open"]!!.jsonPrimitive.boolean,
+            workflowState = item.text("workflowState"),
+            blocked = item["blocked"]!!.jsonPrimitive.boolean,
+            acceptance = item.text("acceptance"),
+            priority = item.text("priority")?.toInt(),
+            importance = item.text("importance")?.let { name -> Importance.entries.single { camel(it) == name } },
+            themes = item.strings("themes")!!,
+            blockedBy = item.longs("blockedBy")!!,
+            requestBlockers = item.longs("requestBlockers")!!,
+            assignees = item.strings("assignees")!!,
+            dueDate = item.text("dueDate"),
+            createdAt = item.text("createdAt"),
+            stateSince = item.text("stateSince"),
+        )
+    }
+
+    /** The queue rules of a work-queues fixture: its queues and acceptance values are named as [Queue] in camel case. */
+    private fun queueRules(input: JsonObject): QueueRules {
+        fun queue(name: String) = Queue.entries.single { camel(it) == name }
+        return QueueRules(
+            stateQueues = input["stateQueues"]!!.jsonObject.map { (name, states) -> queue(name) to states.jsonArray.map { it.jsonPrimitive.content } }.toMap(),
+            acceptanceValues = input["acceptanceValues"]!!.jsonObject.map { (name, value) -> queue(name) to value.jsonPrimitive.content }.toMap(),
+            nearFinalStates = input.strings("nearFinalStates")!!,
+            solvableState = input.text("solvableState"),
+        )
     }
 
     private fun JsonObject.text(key: String): String? = this[key]!!.jsonPrimitive.contentOrNull
