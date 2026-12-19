@@ -1,6 +1,11 @@
 package com.skohscripts.hermes.core.profile
 
 import com.skohscripts.hermes.core.categorisation.criteria
+import com.skohscripts.hermes.core.priorities.DEFAULT_STAKEHOLDERS
+import com.skohscripts.hermes.core.priorities.Stakeholder
+import com.skohscripts.hermes.core.priorities.WEIGHT_SUFFIX
+import com.skohscripts.hermes.core.priorities.stakeholderOf
+import com.skohscripts.hermes.core.priorities.stakeholders
 import com.skohscripts.wip.holidays.PublicHolidays
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -27,7 +32,15 @@ data class Profile(
     val categorisation: CategorisationSettings? = null,
     val forecast: ForecastSettings? = null,
     val weeklyReport: WeeklyReportSettings? = null,
-)
+    val priorities: PrioritySettings? = null,
+) {
+    /** The stakeholders who rate the requests, the owner marked (collaborative-priorities R2, R3). */
+    val stakeholders: List<Stakeholder> get() = stakeholders(priorities?.stakeholders.orEmpty().mapNotNull(::stakeholderOf), priorities?.owner)
+}
+
+/** What the priorities read of a profile: the stakeholders, each "<ID>=<name>" or "<ID>=<name>*<weight>", and their owner (collaborative-priorities R1). */
+@Serializable
+data class PrioritySettings(val stakeholders: List<String> = emptyList(), val owner: String? = null)
 
 /** What the weekly report reads of a profile: the label of the work items to raise at another meeting (weekly-report R9). */
 @Serializable
@@ -160,7 +173,7 @@ data class ImportanceSettings(val mustHave: String? = null, val optional: String
 enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STRINGS("array"), BOOLEAN("boolean"), INTEGER("integer") }
 
 /**
- * One key of the profile table of skeleton.md, dependencies.md, work-queues.md, providers.md, categorisation.md and forecast.md; [key] is a dotted path.
+ * One key of the profile table of skeleton.md and of the domain specs it names; [key] is a dotted path.
  * For a list of strings, [minLength], [maxLength] and [pattern] bound each item and [minItems] and [maxItems] the list; [format] "regex" asks for a
  * regular expression with at least one group; [minimum] bounds a whole number.
  */
@@ -276,6 +289,12 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("forecast.extraHolidays", ValueType.STRINGS, required = false, pattern = "^\\d{4}-\\d{2}-\\d{2}$", minLength = 1, minItems = 0),
     ProfileRule("weeklyReport", ValueType.OBJECT, required = false),
     ProfileRule("weeklyReport.flagLabel", ValueType.STRING, required = false, minLength = 1),
+    ProfileRule("priorities", ValueType.OBJECT, required = false),
+    ProfileRule(
+        "priorities.stakeholders", ValueType.STRINGS, required = false,
+        pattern = "^\\s*[A-Za-z0-9_]+\\s*=[^=*]*[^=*\\s][^=*]*(\\*\\s*\\d+(\\.\\d+)?\\s*)?$", minLength = 1, minItems = 0,
+    ),
+    ProfileRule("priorities.owner", ValueType.STRING, required = false, pattern = "^[A-Za-z0-9_]+$", minLength = 1),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */
@@ -296,6 +315,8 @@ fun parseProfile(text: String): Profile {
     val profile = decoder.decodeFromJsonElement(Profile.serializer(), root)
     val shared = profile.categorisation?.criteria().orEmpty().groupBy { it.prefix }.filterValues { it.size > 1 }.keys
     if (shared.isNotEmpty()) throw ProfileException(shared.map { "categorisation.criteria: two criteria share the prefix $it" })
+    profile.priorities?.let { problems += stakeholderProblems(it) }
+    if (problems.isNotEmpty()) throw ProfileException(problems)
     val country = profile.forecast?.holidayCountry
     if (country != null && !PublicHolidays.isSupported(country)) throw ProfileException(listOf("forecast.holidayCountry: no holiday calendar for $country"))
     val tracker = profile.deliveryTracker
@@ -303,6 +324,15 @@ fun parseProfile(text: String): Profile {
         deliveryTracker = tracker.copy(apiUrl = tracker.apiUrl.removeSuffix("/")),
         requestTracker = profile.requestTracker?.let { it.copy(apiUrl = it.apiUrl.removeSuffix("/")) },
     )
+}
+
+/** What the rule table cannot say of the stakeholders (collaborative-priorities R1). */
+private fun stakeholderProblems(priorities: PrioritySettings): List<String> {
+    val ids = priorities.stakeholders.map { it.substringBefore('=').trim() }
+    val known = ids.ifEmpty { DEFAULT_STAKEHOLDERS.map { it.id } }
+    return ids.mapIndexedNotNull { index, id -> "priorities.stakeholders[$index]: an ID may not end with $WEIGHT_SUFFIX".takeIf { id.endsWith(WEIGHT_SUFFIX) } } +
+        ids.groupBy { it }.filterValues { it.size > 1 }.keys.map { "priorities.stakeholders: two stakeholders share the ID $it" } +
+        listOfNotNull(priorities.owner?.takeIf { it !in known }?.let { "priorities.owner: no stakeholder has the ID $it" })
 }
 
 private fun checkObject(element: JsonElement, path: String, problems: MutableList<String>) {

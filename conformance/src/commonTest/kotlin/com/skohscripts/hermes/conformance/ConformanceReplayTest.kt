@@ -30,6 +30,14 @@ import com.skohscripts.hermes.core.categorisation.scopedLabelChange
 import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
 import com.skohscripts.hermes.core.links.LinkFilters
+import com.skohscripts.hermes.core.links.linkRow as ratedRow
+import com.skohscripts.hermes.core.priorities.Review
+import com.skohscripts.hermes.core.priorities.Stakeholder
+import com.skohscripts.hermes.core.priorities.declaredStakeholder
+import com.skohscripts.hermes.core.priorities.finalPriority
+import com.skohscripts.hermes.core.priorities.shownPriority
+import com.skohscripts.hermes.core.priorities.stakeholders
+import com.skohscripts.hermes.core.priorities.weightedMean
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.forecast.ChartPoint
@@ -141,6 +149,7 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -489,6 +498,40 @@ class ConformanceReplayTest {
                 put("drift", row.drift?.let { if (it.name == "TO_CLOSE") "actionable" else "reopened" })
                 put("hasWorkItem", row.link.workItems.isNotEmpty())
             }
+        },
+        ("collaborative-priorities" to "stakeholders") to cases { input ->
+            val declared = input["declared"]!!.jsonArray.map { it.jsonObject }
+            JsonArray(
+                stakeholders(declared.mapNotNull { declaredStakeholder(it.opt("id"), it.opt("name"), it.text("weight")) }, input.text("ownerId")).map {
+                    buildJsonObject {
+                        put("id", it.id)
+                        // The defaults are named by role only: their names are display text (the file's `excluded`).
+                        if (declared.isNotEmpty()) put("name", it.name)
+                        put("owner", it.owner)
+                        put("weight", it.weight)
+                    }
+                },
+            )
+        },
+        ("collaborative-priorities" to "finalPriority") to measured { input, _ ->
+            val rated = reviews(input["ratings"]!!.jsonObject)
+            val final = finalPriority((input["arbitration"] as? JsonPrimitive)?.intOrNull, rated, raters(input))
+            buildJsonObject {
+                put("finalPriority", final)
+                put("shown", shownPriority(final).toDoubleOrNull())
+                put("weightedMean", weightedMean(rated, raters(input)))
+            }
+        },
+        ("collaborative-priorities" to "requestOrder") to cases { input ->
+            val rows = input["requests"]!!.jsonArray.map { it.jsonObject }.map { request ->
+                val rated = reviews(JsonObject(request["reviews"]!!.jsonObject.mapValues { it.value.jsonObject["priority"] ?: JsonNull }))
+                val link = RequestLink(
+                    request["request"]!!.jsonPrimitive.long, parent = (request["parent"] as? JsonPrimitive)?.longOrNull, batch = request.text("batch").orEmpty(),
+                    reviews = rated, arbitration = (request["arbitration"] as? JsonPrimitive)?.intOrNull,
+                )
+                ratedRow(link, emptySet(), raters(input))
+            }
+            numbers(dashboardRows(rows).map { it.link.request })
         },
         ("links" to "linkFilters") to cases { input ->
             val filters = input["filters"]!!.jsonObject
@@ -1274,6 +1317,12 @@ class ConformanceReplayTest {
             labels = item.strings("labels")!!, createdAt = item.text("createdAt"),
         )
     }
+
+    /** The ratings of a priorities case, by stakeholder; `null` is no rating. */
+    private fun reviews(ratings: JsonObject) = ratings.mapValues { Review((it.value as? JsonPrimitive)?.intOrNull) }
+
+    /** The stakeholders of a priorities case, which gives their weights. */
+    private fun raters(input: JsonObject) = input["stakeholders"]!!.jsonArray.map { it.jsonObject }.map { Stakeholder(it.text("id")!!, it.text("id")!!, it["weight"]!!.jsonPrimitive.double) }
 
     /** A link of the dashboard fixtures: its final priority is the mean of its ratings, and the owner is "amy" (links.md). */
     private fun linkRow(link: JsonObject): LinkRow {
