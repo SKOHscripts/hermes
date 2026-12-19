@@ -306,6 +306,29 @@ class ProfileTest {
         )
     }
 
+    /** links R21, R23: the steering block of a profile has its own words and needs the markers of the dependencies; the label to arbitrate and its threshold are optional. */
+    @Test
+    fun readsTheSteeringSettings() {
+        fun with(keys: String) = valid.dropLast(1) + ", \"priorities\": {$keys}}"
+        assertEquals(
+            listOf("priorities.steeringBlock: needs dependencies.steeringMarkers"),
+            assertFailsWith<ProfileException> { parseProfile(with(""""steeringBlock": {}""")) }.problems,
+        )
+        val example = parseProfile(with(""""arbitrateLabel": "to arbitrate", "divergenceThreshold": 3""")).priorities!!
+        assertEquals(listOf("to arbitrate", 3, null), listOf(example.arbitrateLabel, example.divergenceThreshold, example.steeringBlock))
+        assertEquals(SteeringBlockSettings(), SteeringBlockSettings(title = "Steering (synchronised - do not edit by hand)", requestHeading = "Request #{id}", syncLine = "Last synchronised:"))
+        assertEquals(
+            listOf(
+                "priorities.arbitrateLabel: must have at least 1 character(s)", "priorities.divergenceThreshold: expected a whole number of 1 or more",
+                "priorities.steeringBlock.words: unknown key", "priorities.steeringBlock.title: must have at least 1 character(s)",
+                "priorities.steeringBlock.requestHeading: must match ^[\\s\\S]*\\{id\\}[\\s\\S]*$",
+            ),
+            assertFailsWith<ProfileException> {
+                parseProfile(with(""""arbitrateLabel": "", "divergenceThreshold": 0, "steeringBlock": {"words": "x", "title": "", "requestHeading": "Request"}"""))
+            }.problems,
+        )
+    }
+
     /** weekly-report R9: the flag label of the report is optional, and refused empty or under another key. */
     @Test
     fun readsTheWeeklyReportSettings() {

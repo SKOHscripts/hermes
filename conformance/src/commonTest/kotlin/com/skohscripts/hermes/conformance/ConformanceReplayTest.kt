@@ -30,6 +30,7 @@ import com.skohscripts.hermes.core.categorisation.scopedLabelChange
 import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
 import com.skohscripts.hermes.core.links.LinkFilters
+import com.skohscripts.hermes.core.links.opinionsDiverge
 import com.skohscripts.hermes.core.links.linkRow as ratedRow
 import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.priorities.Stakeholder
@@ -604,6 +605,10 @@ class ConformanceReplayTest {
                 ratedRow(link, emptySet(), raters(input))
             }
             numbers(dashboardRows(rows).map { it.link.request })
+        },
+        ("links" to "opinionsDiverge") to cases { input ->
+            val link = RequestLink(1, reviews = reviews(input["ratings"]!!.jsonObject), arbitration = (input["arbitration"] as? JsonPrimitive)?.intOrNull)
+            JsonPrimitive(opinionsDiverge(link, input.strings("stakeholders").orEmpty().map { Stakeholder(it, it) }, input["threshold"]!!.jsonPrimitive.int))
         },
         ("links" to "linkFilters") to cases { input ->
             val filters = input["filters"]!!.jsonObject

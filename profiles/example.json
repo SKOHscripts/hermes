@@ -47,7 +47,12 @@
   },
   "forecast": {"holidayCountry": "FR", "extraHolidays": ["2026-05-15"]},
   "weeklyReport": {"flagLabel": "to-raise"},
-  "priorities": {"stakeholders": ["amy=Amy Lind*2", "bo=Bo Chen", "cy=Cy Moreau"], "owner": "amy"},
+  "priorities": {
+    "stakeholders": ["amy=Amy Lind*2", "bo=Bo Chen", "cy=Cy Moreau"],
+    "owner": "amy",
+    "arbitrateLabel": "to-arbitrate",
+    "steeringBlock": {}
+  },
   "categorisation": {
     "criteria": ["Priority=priority::", "Theme=theme:", "State=state::"],
     "preciseThemes": true,

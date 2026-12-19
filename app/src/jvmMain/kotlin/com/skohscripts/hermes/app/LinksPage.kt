@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.links.LinkFilters
 import com.skohscripts.hermes.core.links.LinkRow
 import com.skohscripts.hermes.core.links.LinkStats
@@ -123,6 +124,12 @@ internal class LinkSync(
         workflowStates = profile.dependencies?.let { it.workflowStates + listOfNotNull(it.blockedLabel) }.orEmpty(),
         versionLabelPrefix = profile.requestTracker?.versionLabelPrefix,
         relatedLinks = profile.requestTracker?.relatedLinks ?: true,
+        stakeholders = profile.stakeholders,
+        steeringBlock = profile.priorities?.steeringBlock,
+        steeringMarkers = profile.dependencies?.steeringMarkers?.let { Markers(it.start, it.end) },
+        requestAddress = profile.dependencies?.requestAddress,
+        arbitrateLabel = profile.priorities?.arbitrateLabel,
+        divergenceThreshold = profile.priorities?.divergenceThreshold ?: 2,
     )
 
     /** One sync, after the one that runs, of every link or of the link of [only] (links R20); the sentence of its notice (links R8, R14). */
@@ -133,12 +140,12 @@ internal class LinkSync(
             val now = Instant.now().toString()
             val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now, failed, only)
             val items = only?.let { id -> result.links.firstOrNull { it.request == id }?.workItems.orEmpty().toSet() }
-            val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed, items) }
+            val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed, items, localTime(Instant.parse(now))) }
             if (writes != null) withContext(Dispatchers.IO) { writes.written.forEach { store.saveWorkItem(delivery.apiUrl, delivery.project, it, profile.tracking()) } }
             val synced = result.links.map { if (writes == null) it else it.afterWrites(writes, now) }.associateBy { it.request }
             // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
             links.change { current ->
-                val kept = current.map { link -> synced[link.request]?.copy(workItems = link.workItems) ?: link }
+                val kept = current.map { link -> synced[link.request]?.copy(workItems = link.workItems, reviews = link.reviews, arbitration = link.arbitration) ?: link }
                 val known = before.map { it.request } + current.map { it.request }
                 kept + synced.values.filter { leaf -> leaf.request !in known && current.any { it.request == leaf.parent } }
             }

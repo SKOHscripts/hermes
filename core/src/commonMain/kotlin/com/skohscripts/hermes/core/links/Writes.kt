@@ -1,5 +1,11 @@
 package com.skohscripts.hermes.core.links
 
+import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.guards.TimestampLines
+import com.skohscripts.hermes.core.guards.replaceOrAppendBlock
+import com.skohscripts.hermes.core.guards.sameBlockContent
+import com.skohscripts.hermes.core.priorities.Stakeholder
+import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.LinkType
@@ -18,6 +24,14 @@ data class LinkWrites(
     val workflowStates: List<String> = emptyList(),
     val versionLabelPrefix: String? = null,
     val relatedLinks: Boolean = true,
+    /** Who rates the requests: the block lists them, and their ratings say whether opinions diverge (links R21, R23). */
+    val stakeholders: List<Stakeholder> = emptyList(),
+    /** The words of the steering block and its markers; no block is written without both (links R22). */
+    val steeringBlock: SteeringBlockSettings? = null,
+    val steeringMarkers: Markers? = null,
+    val requestAddress: String? = null,
+    val arbitrateLabel: String? = null,
+    val divergenceThreshold: Int = 2,
 )
 
 /** What the writes of a sync did (links R14): the work items as the tracker answered them, the error of each one that failed, the pairs marked. */
@@ -47,26 +61,54 @@ fun plannedLabels(item: WorkItem, links: List<RequestLink>, rules: LinkWrites): 
         add += wanted.filter { it !in item.labels }
         remove += item.labels.filter { it.startsWith(prefix) && it !in wanted }
     }
+    rules.arbitrateLabel?.let { label ->
+        val diverge = links.any { opinionsDiverge(it, rules.stakeholders, rules.divergenceThreshold) }
+        if (diverge && label !in item.labels) add += label
+        if (!diverge && label in item.labels) remove += label
+    }
     return WorkItemChange(addLabels = add, removeLabels = remove)
+}
+
+/**
+ * The description of [item] with the steering block of the [links] that target it (links R22), or `null` when there
+ * is nothing to write: no block in the profile, a link never read, or a block that already says the same thing,
+ * its times aside. [now] is the time of the sync.
+ */
+fun plannedDescription(item: WorkItem, links: List<RequestLink>, rules: LinkWrites, now: String): String? {
+    val texts = rules.steeringBlock ?: return null
+    val markers = rules.steeringMarkers ?: return null
+    if (links.isEmpty() || links.any { it.syncedAt == null }) return null
+    val block = steeringBlock(links.sortedBy { it.request }, rules.stakeholders, texts, markers, rules.requestAddress, now)
+    val held = markers.region.find(item.description)?.value
+    if (held != null && sameBlockContent(held, block, TimestampLines("_" + texts.syncLine, texts.modified))) return null
+    return replaceOrAppendBlock(item.description, block, markers)
 }
 
 private fun versions(links: List<RequestLink>) = links.mapNotNull { link -> link.version?.takeIf { it.isNotEmpty() } }.distinct()
 
 /**
- * The writes of a sync on the work items of [links] (links R11 to R14): the labels of each work item, read live
- * and changed once, then the related marks between the work items of each link; with [only], these work items
+ * The writes of a sync on the work items of [links] (links R11 to R14, R22, R23): the labels and the steering block
+ * of each work item, read live and changed once at the time [now], then the related marks between the work items of each link; with [only], these work items
  * alone, still planned with every link that targets them (links R20). A failure is told to [failed] and does not
  * stop the others.
  */
-suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, rules: LinkWrites, failed: (String) -> Unit, only: Set<Long>? = null): WriteResult {
+suspend fun writeWorkItems(
+    links: List<RequestLink>,
+    tracker: DeliveryTracker,
+    rules: LinkWrites,
+    failed: (String) -> Unit,
+    only: Set<Long>? = null,
+    now: String = "",
+): WriteResult {
     val written = mutableListOf<WorkItem>()
     val errors = mutableMapOf<Long, String>()
-    if (rules.solvableState != null || rules.versionLabelPrefix != null) {
+    if (rules.solvableState != null || rules.versionLabelPrefix != null || rules.arbitrateLabel != null || rules.steeringBlock != null) {
         val targeting = links.flatMap { link -> link.workItems.map { it to link } }.groupBy({ it.first }, { it.second })
         for (number in targeting.keys.filter { only == null || it in only }.sorted()) {
             val requests = targeting.getValue(number)
             try {
-                val change = plannedLabels(tracker.workItem(number), requests, rules)
+                val item = tracker.workItem(number)
+                val change = plannedLabels(item, requests, rules).copy(description = plannedDescription(item, requests, rules, now))
                 val prefix = rules.versionLabelPrefix
                 if (prefix != null && prefix.endsWith("::") && versions(requests).size > 1) {
                     failed(

@@ -4,12 +4,62 @@ import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.priorities.Review
+import com.skohscripts.hermes.core.priorities.Stakeholder
+import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LinksTest {
+    /** links R21: the steering block says each request, its final priority and the rating of each stakeholder, in the words of the profile; a missing value is "-" and a cell is made safe. */
+    @Test
+    fun buildsTheSteeringBlock() {
+        val markers = Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->")
+        val stakeholders = listOf(Stakeholder("amy", "Amy Lind", 2.0, owner = true), Stakeholder("bo", "Bo Chen"))
+        val export = RequestLink(
+            101, listOf(12), subject = "Export | as CSV", status = "In progress", batch = "Batch A", version = "2.1", updatedAt = "2026-03-17T10:00:00Z",
+            reviews = mapOf("amy" to Review(1, "Before\nthe audit"), "bo" to Review(3), "dee" to Review(0, "Gone")),
+        )
+        assertEquals(
+            """
+            <!-- STEERING:START -->
+            ### Steering (synchronised - do not edit by hand)
+
+            | Field | Value |
+            | --- | --- |
+            | Request | [#101](https://requests.example.org/issues/101) |
+            | Subject | Export \| as CSV |
+            | Status | In progress |
+            | Target version | 2.1 |
+            | Batch | Batch A |
+            | **Final priority** | **1.7** |
+            | Modified in the request tracker | 2026-03-17 10:00 |
+
+            | Stakeholder | Priority | Comment |
+            | --- | --- | --- |
+            | Amy Lind | 1 | Before the audit |
+            | Bo Chen | 3 | - |
+
+            _Last synchronised: 2026-03-18 09:00_
+            <!-- STEERING:END -->
+            """.trimIndent(),
+            steeringBlock(listOf(export), stakeholders, SteeringBlockSettings(), markers, "https://requests.example.org/issues/{id}", "2026-03-18T09:00:30Z"),
+        )
+        // Two requests, in the words of a profile, without address: a notice, a heading each, and "-" for what is missing.
+        val texts = SteeringBlockSettings(title = "Pilotage", severalRequests = "{count} demandes : {ids}.", requestHeading = "Demande {id}", syncLine = "Synchronisé :")
+        val two = steeringBlock(listOf(export.copy(arbitration = 2), RequestLink(102)), stakeholders, texts, markers, null, "").lines()
+        assertEquals(listOf("<!-- STEERING:START -->", "### Pilotage", "", "> 2 demandes : #101, #102.", "", "#### Demande 101", "", "| Field | Value |"), two.take(8))
+        assertTrue("| Request | #101 |" in two && "| **Final priority** | **2** |" in two && "#### Demande 102" in two, "$two")
+        assertEquals(
+            listOf("| Subject | - |", "| Status | - |", "| Target version | - |", "| Batch | - |", "| **Final priority** | **-** |", "| Modified in the request tracker | - |"),
+            two.dropWhile { it != "#### Demande 102" }.filter { it.startsWith("| ") }.subList(3, 9),
+        )
+        assertEquals(listOf("| Bo Chen | - | - |", "", "_Synchronisé : -_", "<!-- STEERING:END -->"), two.takeLast(4))
+    }
+
     /** links R2: commas and semicolons separate; blanks, words, zero and negatives are dropped; a duplicate keeps its first place. */
     @Test
     fun readsWorkItemNumbers() {
