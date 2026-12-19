@@ -51,7 +51,9 @@ over to the next one. The title of a release opens its dashboard, above the work
 open items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, and a
 go/no-go list of six checks before the release. The panel "Team flow" of the page of work items gives the pace of
 the team, its delivery time (the days within which 85 % of the closed work items were delivered) and the open work
-items that have been waiting longer than that. HERMES notes, at each refresh, the day a work item entered its
+items that have been waiting longer than that. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates: what was created and
+closed, what got blocked, what joined a release, each figure against the previous period, then the releases still
+ahead. A label named in the profile lists the work items to raise at another meeting. HERMES notes, at each refresh, the day a work item entered its
 release, its workflow state and its blocked state: the first refresh starts from the dates of the tracker, and the
 ages get exact from then on. Give your profile a country, and the days your team does not work, for the projections to skip them.
 

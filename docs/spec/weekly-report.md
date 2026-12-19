@@ -1,0 +1,244 @@
+# Weekly report
+
+_Role: the report of a period: what was created, closed, blocked and entered in a release over a sliding window or
+a free range, the statistics of the period against the previous one, the work items to raise at another meeting,
+and the ongoing releases, on the page "Report". Files covered:
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/report/WeeklyReport.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReportPage.kt`. Tests: `WeeklyReportTest.kt`,
+`ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
+
+Status: implemented on 2026-12-19 (#135). Tickets: #19, #135.
+
+## 1. Business need
+
+### Problem and goal
+
+Once a week the owner of a product tells the people who wait for it what moved: what came in, what went out, what
+got stuck, what joined a release, and whether the releases still hold. Gathering that by hand from a tracker takes
+an hour and is never the same twice. HERMES computes it from its cache each time the page is opened, over the last
+week by default or over any past range, so that the same page serves the weekly meeting, a monthly review and a
+look back at an old period. The reference is the report of the Python HERMES, inventoried in
+`docs/inventory/weekly-report.md`.
+
+### Users and roles
+
+- **The product owner**, who opens the page before a steering meeting, picks the period and reads it aloud. The
+  page has no control that writes: there is one role, and it reads.
+
+### Requirements
+
+#### The period
+
+- **R1.** When `GET /report` is requested, HERMES answers the page "Weekly report · HERMES", computed from the
+  cache of the project at each display, which reads no tracker and writes nothing (RPT-06): the navigation, where
+  "Report" follows "Synchronise", the project line, "Last refresh: <time>." or "Never refreshed.", and the period,
+  "From <day> to <day>, <n> days.", both days included. The period is a sliding window of `days` days before today
+  and today, so `days` + 1 days: 7 by default and when `days` is not a whole number, bounded to 1 and 3,650. When
+  `since` reads as a day, the period is a free range instead: from `since` to `until`, today without a readable
+  `until`, neither after today, the two swapped when reversed; a `since` that does not read gives the sliding
+  window (RPT-04, RPT-05). Under the period the page links the windows of 7, 14 and 30 days, the one shown marked
+  as current, and has a form "From" (required) and "To", two dates not after today, filled with the free range
+  shown, which requests the page (RPT-04). The page reports what happened in the period and the releases ahead; it
+  does not repeat the current state of the backlog, which the page of work items gives (RPT-03).
+- **R2.** When HERMES gathers what happened in a period, it keeps: the work items created in it, newest first; the
+  work items closed in it, latest closing first; the new blockages, the open work items whose blocked day
+  (`storage.md` R19) falls in it; and the release entries, the open work items of a release whose release day
+  falls in it. A day that does not read is in no period (RPT-01).
+
+#### The statistics
+
+- **R3.** When the page shows a period, HERMES compares it with the previous period, of the same length, that ends
+  the day before, in a table "Period statistics" captioned "Against the previous period, from <day> to <day>", of
+  six indicators: "Created", "Closed", "Net balance (created − closed)", "New blockages", "Release entries" and
+  "Median lead time (days)", to one decimal. Each row gives the figure of the period, the one of the previous
+  period and the change: "=" when equal, else "↑ +<n>" or "↓ -<n>", followed by ", better" or ", worse" when the
+  indicator has a good direction, up for the closed items, down for the net balance, the new blockages and the
+  lead time, none for the created items and the release entries; "n/a" for a figure that is missing and for the
+  change when either is (RPT-07).
+- **R4.** When work items closed in the period have a readable creation and a closing not before it, HERMES writes
+  under the table "Lead time of the <n> work items closed in the period: median <m> days, 85th percentile <p>
+  days.", the lead time being the time from the creation to the closing, hours included, and the percentile taken
+  between two values in proportion; and, when the period has new blockages, "The new blockages are <a> days old on
+  average.", the age being the days from the blocked day to the end of the period (RPT-08).
+- **R5.** When the page shows a period, HERMES cuts it in slices of 7 days from its first day, the last one
+  possibly shorter, and shows for each, in a table "Created and closed, by slice of 7 days", its days and the work
+  items created and closed in it, each count with a bar scaled to the highest count of the period (RPT-09).
+- **R6.** When work items were created or closed in the period, the active ones, each counted once, HERMES shows
+  under "Active work items (<n>): created or closed in the period" three tables of groups with their count and
+  their share of the active items in percent: by state, "closed" for a closed item, else its workflow state
+  (`work-queues.md` R20) or "no state"; by release, or "no release"; by assignee, an item counting for each of its
+  assignees, or "unassigned". Each table keeps the 8 largest groups, largest first. Without any active item it
+  says "No work item was created or closed in the period." (RPT-10).
+
+#### What happened
+
+- **R7.** When the page shows a period, HERMES writes the essentials in one line above the statistics: "<n>
+  created · <n> closed · <n> new blockages · <n> release entries"; then "delivery time: 85 % within <d> days",
+  the delivery time of the team flow (`forecast.md` R21) over the whole cache, when closed items give one; then
+  "<n> to raise", a link to the panel of R9, when the profile has a flag label (RPT-11). Under the statistics it
+  lists "Created (<n>)" and "Closed (<n>)": each work item with its number, linked to the tracker, its title, the
+  day it was created or closed and its release; 12 at most, then "and <n> others"; "None." when empty (RPT-12).
+- **R8.** When the page shows a period, HERMES lists "New blockages (<n>)", each work item with "blocked since
+  <day>", and "Release entries (<n>)", each with "entered <release> on <day>", as the lists of R7: 12 at most,
+  then the rest counted, "None." when empty (RPT-13).
+
+#### The work items to raise
+
+- **R9.** When the profile has `weeklyReport.flagLabel`, HERMES shows, between the essentials and the statistics,
+  the panel "To raise (<n>): the work items labelled <label>": every cached work item that bears the label,
+  compared without case, whatever the period, the open ones first, then the closed ones, each group by its latest
+  update first, in a table of work item, state, workflow state, release and day of the last update; "None." when
+  no work item bears it. Without the key, the page has neither the panel nor the count of R7 (RPT-02, RPT-15).
+
+#### The ongoing releases
+
+- **R10.** When the page shows a period, HERMES ends with "Ongoing releases": the releases of the readiness
+  (`forecast.md` R16) that are neither done nor empty, each with its title, linked to its work items on the page
+  of work items, its due date with the days left, its projected end with its slip, its cautious date, what
+  remains and its risk, written as on the page "Milestones"; "No ongoing release." when there is none (RPT-14).
+
+### Business rules and data
+
+- **Days.** A period is two days, both included; its length is the days it covers. A sliding window of N days
+  covers N + 1 days. The day of an instant is the one written in it, its first ten characters, as everywhere in
+  the forecast.
+- **Previous period.** It ends the day before the period starts and covers as many days.
+- **Rounding.** The median and the 85th percentile of the lead time, the average age of the new blockages and the
+  differences are rounded to one decimal, a half going to the even digit; a share is a whole percent of the active
+  items, rounded the same way, so the shares by assignee may add up to more than 100.
+- **Groups of equal size** come in the order the items give them, newest created first, then latest closed.
+- **Profile.** `weeklyReport` is an optional object with one optional key, `flagLabel`, a text of at least one
+  character. No default: the label is the instance's own.
+- **Defaults and bounds.** Window: 7 days, 1 to 3,650. Slice: 7 days. Groups kept: 8. Items listed: 12.
+
+### Errors and edge cases
+
+- **Empty cache or empty period**: every count is 0, the lists say "None.", the lead time is "n/a", the
+  distribution says that nothing was created or closed, and the slices show empty bars.
+- **A parameter that does not read** (`days`, `since`, `until`) is ignored, as R1 says; the page never answers an
+  error for its address.
+- **A work item closed before it was created**, or without one of the two instants, counts as closed in its
+  period and gives no lead time.
+- **A profile without `dependencies`**: no workflow state, so every open active item is in "no state", and the
+  cache records no blocked day, so the new blockages stay empty.
+- **First refresh**: the blocked and release days of an item the cache sees for the first time are bounds
+  (`storage.md` R19), so the first report after it may count old blockages and entries as new.
+
+### Non-functional requirements
+
+- **Read-only.** The page is a `GET`, its only form is a `GET`, and nothing it shows can change the store or a
+  tracker.
+- **Performance.** The readiness of the releases runs the Monte Carlo forecast: the page computes off the request
+  thread, on `Dispatchers.Default` (`forecast.md` § Non-functional requirements).
+- **Accessibility.** A change is told by its arrow, its sign and its word, never by colour; each bar is a
+  `progress` element labelled "Created" or "Closed", followed by its count.
+- **Purity.** The functions of the core read neither the clock nor the store: today is an argument.
+- **Parity.** The fixtures `reportWindow`, `reportPeriodStats` and `flaggedItems` of
+  `conformance/fixtures/weekly-report/` are replayed (the replay of `conformance.md`).
+
+### Success criteria
+
+- R1: the title, the navigation, the project and refresh lines, the default window with its presets and its form,
+  `days` bounded and unreadable, a free range with and without end, reversed, capped at today, an unreadable start,
+  the form filled, no form that writes, and a store never refreshed (`ReportPageTest.kt::showsThePeriodOfTheAddress`);
+  the bounds of a window and of a range (`WeeklyReportTest.kt::boundsThePeriod`).
+- R2: the four lists and their order, a closed item in neither of the last two, an item without release, an
+  unreadable day, an empty period (`WeeklyReportTest.kt::listsWhatHappenedInThePeriod`).
+- R3: the six indicators, their previous figures and differences, a missing figure
+  (`WeeklyReportTest.kt::comparesWithThePreviousPeriod`); the table with each kind of change and "n/a"
+  (`ReportPageTest.kt::showsTheStatisticsOfThePeriod`).
+- R4: the count, the percentile and the average age, and none for an empty period
+  (`WeeklyReportTest.kt::measuresTheLeadTimeAndTheBlockages`); the line, and no line
+  (`ReportPageTest.kt::showsTheStatisticsOfThePeriod`).
+- R5: the slices, a shorter last one, the highest count and its floor of 1
+  (`WeeklyReportTest.kt::slicesTheThroughput`); the table and its bars
+  (`ReportPageTest.kt::showsTheStatisticsOfThePeriod`).
+- R6: the three distributions, an item counted once, for each assignee, the 8 largest groups, an empty period
+  (`WeeklyReportTest.kt::distributesTheActiveItems`); the three tables and the sentence without active item
+  (`ReportPageTest.kt::showsTheStatisticsOfThePeriod`).
+- R7, R8: the essentials with and without delivery time, each list with its details, "None.", 12 items then "and
+  2 others", "and 1 other" (`ReportPageTest.kt::listsWhatHappenedInThePeriod`).
+- R9: the order, the label in another case, a longer label, no label (`WeeklyReportTest.kt::ordersTheFlaggedItems`);
+  the panel, its count in the essentials, neither without the key, "None."
+  (`ReportPageTest.kt::showsTheFlaggedItems`); the key of the profile, optional, refused empty or misnamed
+  (`ProfileTest.kt::readsTheWeeklyReportSettings`).
+- R10: one ongoing release among a closed and an empty one, its link, and none
+  (`ReportPageTest.kt::showsTheOngoingReleases`).
+- R2 to R6, R9: the fixtures `reportWindow`, `reportPeriodStats` and `flaggedItems`, replayed (the replay of
+  `conformance.md`).
+
+### Out of scope / deferred
+
+- **The shared copy of the report** (RPT-16), read-only under the share prefix: with the slice "Settings, secrets,
+  roles, sharing, history", which brings the shared pages.
+- **The colour of a change** (a part of RPT-07) and of a risk: with the application theme, hermes#37; until then
+  the word says it.
+- **The tooltip of a slice** (a part of RPT-09): the days of a slice are written in its row instead.
+- **The flag label edited in the application**: with the settings page of the same later slice; until then it is a
+  key of the profile.
+
+## 2. Technical solution
+
+### Design
+
+- `WeeklyReport.kt` (core, common): `reportWindow` bounds the period and gathers the four lists (R1, R2);
+  `reportPeriodStats` builds the window of the previous period with the same function, then the indicators, the
+  lead times (`leadDays`, `percentile` and `oneDecimal` of `TeamFlow.kt`), the slices and the distributions (R3 to
+  R6); `flaggedItems` filters and orders the items to raise (R9).
+- `ReportPage.kt` (app): `report` reads the period of the address and assembles a `Report`, with the delivery time
+  (`deliveryTime` over `flowItems`) and the `releases` of `ReleasePages.kt`; `reportPage` serves `GET /report`;
+  the rendering reuses `dueText`, `projectedText`, `cautiousText` and `riskText` of the readiness for R10.
+- `Profile.kt`: `WeeklyReportSettings(flagLabel)` and its two rules; `profiles/profile.schema.json` and
+  `profiles/example.json` carry the key. `ToDoView.kt`: `pagesNav` gains "Report". `Main.kt` installs the page.
+  `DemoData.kt`: one work item of the demo bears the flag label of the example profile.
+
+### Data model and migrations
+
+None: the report reads the cache of `storage.md`, with the entry days of its R19.
+
+### Interfaces
+
+| Interface | Input | Output |
+|-----------|-------|--------|
+| `GET /report` | `days`: whole number, 7 by default, 1 to 3,650; `since`, `until`: `YYYY-MM-DD` | the page (R1) |
+| `reportWindow` | `items`, `today`, `days = 7`, `since`, `until`: `LocalDate?` | `ReportWindow(since, until, created, closed, newBlockages, releaseEntries)`, `days` the days covered |
+| `reportPeriodStats` | `items`, `window`, `workflowStates` | `PeriodStats`: `previousSince`, `previousUntil`, `indicators` (`Indicator(key, value, previous, better)`, `delta`), `leadTimeCount`, `leadTimeP85`, `newBlockageAverageAge`, `slices` (`Slice(start, end, created, closed)`), `slicePeak`, `activeCount`, `byState`, `byRelease`, `byAssignee` (`Share(value, count, percent)`) |
+| `flaggedItems` | `items`, `label: String?` | the work items to raise, ordered (R9) |
+| profile `weeklyReport.flagLabel` | text, optional, at least 1 character | the label of R9 |
+
+### Traceability
+
+| Req. | Code | Tests |
+|------|------|-------|
+| R1 | `ReportPage.kt` (`report`, `reportPage`), `WeeklyReport.kt` (`reportWindow`) | `ReportPageTest.kt`, `WeeklyReportTest.kt` |
+| R2 | `WeeklyReport.kt` (`reportWindow`) | `WeeklyReportTest.kt`, `ConformanceReplayTest.kt` |
+| R3 to R6 | `WeeklyReport.kt` (`reportPeriodStats`), `ReportPage.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ConformanceReplayTest.kt` |
+| R7, R8 | `ReportPage.kt` | `ReportPageTest.kt` |
+| R9 | `WeeklyReport.kt` (`flaggedItems`), `ReportPage.kt`, `Profile.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
+| R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`) | `ReportPageTest.kt` |
+
+### Decisions and pitfalls
+
+- **The length shown is the days covered** (2026-12-19, #135): the reference's function gives the difference of
+  the two bounds, one less, and its page adds one. `ReportWindow.days` is the days covered, the only figure a
+  reader sees; the replay subtracts one where the fixture holds the difference.
+- **The flag label is compared without case** (2026-12-19, #135): the reference compares it exactly. Every other
+  label that HERMES reads from a profile is compared without case (`work-queues.md` R20); one rule is kept.
+- **The flag label is a key of the profile, without default** (2026-12-19, #135): the reference's default names an
+  instance, which a public repository does not carry (`docs/inventory/weekly-report.md`).
+- **The current day is the machine's, not the UTC day** (2026-12-19, #135): the reference bounds the period on the
+  UTC day; the other pages of HERMES read the day of the machine, and a report read at 00:30 must end on the day
+  its reader lives.
+- **A change is told in words** (2026-12-19, #135): "better" and "worse" replace the green and red of the
+  reference until the application has a theme, and stay under it for the readers who do not see colours.
+- **`days` that does not read gives 7** (2026-12-19, #135): the reference answers a validation error; a page whose
+  address was mistyped is more useful shown than refused.
+- **One line of essentials, no pills** (2026-12-19, #135): the pages have no style sheet yet; the strip of the
+  reference is a sentence whose parts are separated by " · ".
+- **Pitfall: the delivery time of the essentials is the whole cache's**, as in the reference, not the period's:
+  the lead-time line of R4 is the period's. The two differ on purpose.
+- **Pitfall: a sliding window of 7 days has two slices**, since it covers 8 days: the second holds the last day.
+
+### Open questions
+
+None.
