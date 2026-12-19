@@ -19,7 +19,7 @@ These are the features of this domain in the reference implementation (Python, `
 | BOT-04 | Author reminders: after N days, a comment mentions the author of an item that misses criteria, with suggested themes taken from related items; follow-ups every N days up to a maximum; marker label; start date | `commentaire`, `planifier`, `sujets_suggeres` | daily |
 | BOT-05 | Per-run caps on reminders and engine writes; reminder selection order; coverage summary in the job log | `choisir`, `couverture` | daily |
 | BOT-06 | Mode: the only source is the `TRIAGE_DRY_RUN` variable (1/true/yes/y/on or local equivalents = simulate; absent, empty, 0/false/no/off = write; any other value stops with exit code 2, nothing written); the dry-run flag always forces simulation; the first log line states the mode and its origin; `--force` processes everything in one pass, ignoring caps and the alert threshold. Outside the scheduled pipeline there is no automatic simulation | `app/triage_script.py::mode_simulation`, `main` | daily |
-| BOT-07 | Output fits the host repository: no mention of the application, no return annotations, the host's code style, configurable header | `house_style`, `strip_return_annotations`, `_sans_mention` | ? |
+| BOT-07 | Output fits the host repository: no mention of the application, no return annotations, the host's code style, configurable header | `house_style`, `strip_return_annotations`, `_sans_mention` | rare |
 | BOT-08 | Generated CI job definition (job `wall-e`) | `build_ci_job` | weekly |
 | BOT-09 | Inputs: API address and project from the pipeline predefined variables (or flags), token from one dedicated variable (project token, api scope, Reporter role, masked); anything missing stops with exit code 2 | `app/triage_script.py::main` | weekly |
 | BOT-10 | Exit codes: 0 done, 1 some writes failed (retried next run), 2 bad input or tracker unreadable, 3 volume alert (nothing written) | `app/triage_script.py::main` | daily |
@@ -40,9 +40,9 @@ These are the features of this domain in the reference implementation (Python, `
 | BOT-25 | Coverage summary lines: items left to remind (split new / older), reminders and engine writes postponed, estimated number of runs, "everything reviewed", and a warning when new items arrive faster than they are reminded | `app/triage_script.py::couverture` | daily |
 | BOT-26 | Log: first a summary count line (items, engine writes, reminders, follow-ups, lifts, criteria, delay, start date), one line per action prefixed "simulation" in dry-run, errors on the error stream with a retry note, a "slice of the day" line when anything is postponed | `app/triage_script.py::main` | daily |
 | BOT-27 | Generation embeds the settings as safe literals (delays and follow-up values floored at 0, start date defaulting to today), renders each criterion as (name, rule, prefix); the script needs only the standard library | `app/triage_script.py::build_script`, `_criteria_literal` | weekly |
-| BOT-28 | Generation refuses when no criterion is configured or the marker label is empty; and when the exported text would still mention the application | `app/triage_script.py::build_script`, `_sans_mention` | ? |
+| BOT-28 | Generation refuses when no criterion is configured or the marker label is empty; and when the exported text would still mention the application | `app/triage_script.py::build_script`, `_sans_mention` | rare |
 | BOT-29 | The job runs only on a scheduled pipeline carrying a dedicated variable, in the always-present pre-stage, with no cache, on the project default image; its comments document the token and the schedule variables | `app/triage_script.py::build_ci_job` | weekly |
-| BOT-30 | The robot never deletes anything and rewrites a description only inside its managed section | `app/triage_script.py` | ? |
+| BOT-30 | The robot never deletes anything and rewrites a description only inside its managed section | `app/triage_script.py` | daily |
 
 ## Decisions
 
@@ -53,10 +53,10 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Done when
 
-- [ ] Every row confirmed and its usage filled
-- [ ] A decision recorded for every row marked `never`
-- [ ] Golden fixtures planned for the rows that compute or write (#25)
-- [ ] Spec issue opened (Phase 3)
+- [x] Every row confirmed and its usage filled
+- [x] A decision recorded for every row marked `never`
+- [x] Golden fixtures planned for the rows that compute or write (#25)
+- [x] Spec issue opened (Phase 3)
 
 ## Genericity notes
 

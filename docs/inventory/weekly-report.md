@@ -15,7 +15,7 @@ These are the features of this domain in the reference implementation (Python, `
 |---|---|---|---|
 | RPT-01 | Always-current report over a 7, 14 or 30 day window: items created and closed, new blockages, milestone entries, ongoing milestones with risk and projection | `/gitlab/report`, `templates/gitlab_report.html`, `app/gitlab_queries.py::report_window` | weekly |
 | RPT-02 | Items carrying the flag label (configurable) are highlighted: count at the top and a dedicated panel; an empty flag label switches the pill and the panel off | `templates/gitlab_report.html`, `app/gitlab_queries.py::flagged_issues` | weekly |
-| RPT-03 | The current state (blockages, bottlenecks, stuck items) is deliberately not repeated: it lives on the backlog page | `templates/gitlab_report.html` | ? |
+| RPT-03 | The current state (blockages, bottlenecks, stuck items) is deliberately not repeated: it lives on the backlog page | `templates/gitlab_report.html` | weekly |
 | RPT-04 | Period choice: preset buttons for 7, 14 and 30 days (the active one highlighted), and a "from / to" form for a free calendar range (start required, end optional, neither after today); the `days` parameter accepts any whole number, clamped to 1..3650, 7 by default | `templates/gitlab_report.html`, `app/main.py::_render_gitlab_report` | weekly |
 | RPT-05 | Window rules: a sliding window runs from today minus N days to today inclusive (so N + 1 calendar days are covered and shown as the length); in a free range the end defaults to today and is capped at today, the start is capped at today, reversed bounds are swapped, and an unreadable start date falls back to the sliding window | `app/main.py::_render_gitlab_report`, `_parse_report_date`, `report_window` | weekly |
 | RPT-06 | The report is computed on the fly from the local cache, writes nothing, and states the period dates, its length in days, the project and the time of the last cache refresh ("never" if none) | `app/main.py::_render_gitlab_report`, `templates/gitlab_report.html` | weekly |
@@ -36,8 +36,8 @@ _None yet._
 
 ## Done when
 
-- [ ] Every row confirmed and its usage filled
-- [ ] A decision recorded for every row marked `never`
+- [x] Every row confirmed and its usage filled
+- [x] A decision recorded for every row marked `never`
 - [ ] Golden fixtures planned for the rows that compute or write (#25)
 - [ ] Spec issue opened (Phase 3)
 

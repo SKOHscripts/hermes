@@ -13,7 +13,7 @@ These are the features of this domain in the reference implementation (Python, `
 
 | ID | Feature | Reference source | Usage |
 |---|---|---|---|
-| PRI-01 | Dynamic stakeholders in settings: stable ID, display name, weight (1.0 by default); an owner selected by radio button | `app/participants.py`, `app/routes_settings.py::_participants_from_form`, `templates/settings.html` | ? |
+| PRI-01 | Dynamic stakeholders in settings: stable ID, display name, weight (1.0 by default); an owner selected by radio button | `app/participants.py`, `app/routes_settings.py::_participants_from_form`, `templates/settings.html` | rare |
 | PRI-02 | Per request: a priority (whole number, 0 is the most urgent) and a comment per stakeholder; final priority = weighted mean of the filled priorities (an unrated stakeholder is skipped, never counted as 0), or an arbitration value that overrides it; no final priority when nobody rated and there is no arbitration | `app/models.py::Ticket.weighted_average`, `priority_final` | monthly |
 | PRI-03 | Inline entry on the links dashboard: the owner's own priority, comment and arbitration (other stakeholders are read-only there); a blank field clears the value, the only way to clear one since the import never erases | `app/main.py::update_ticket`, `templates/_ticket_row.html` | monthly |
 | PRI-04 | Excel export respecting the filters: one priority/comment column pair per stakeholder, plus a visible greyed technical header row with stable keys | `app/excel.py::export_workbook`, `app/main.py::export_excel` | monthly |
@@ -52,9 +52,9 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Done when
 
-- [ ] Every row confirmed and its usage filled
-- [ ] A decision recorded for every row marked `never`
-- [ ] Golden fixtures planned for the rows that compute or write (#25)
+- [x] Every row confirmed and its usage filled
+- [x] A decision recorded for every row marked `never`
+- [x] Golden fixtures planned for the rows that compute or write (#25)
 - [ ] Spec issue opened (Phase 3)
 
 ## Genericity notes

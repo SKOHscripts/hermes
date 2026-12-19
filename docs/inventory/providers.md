@@ -25,10 +25,10 @@ These are the features of this domain in the reference implementation (Python, `
 | PRV-08 | Streamed progress page with a percentage, a step label per step, a cancel link that leaves the page, and an automatic return about one second after 100 % | `app/main.py::_stream_full_sync` | daily |
 | PRV-09 | Remaining-time countdown: real run durations persisted per operation type, only for runs that complete, estimate = mean of the last 5 runs (also for backfill; none shown when no run is recorded) | `sync_duration` table, `estimated_run_seconds` | daily |
 | PRV-10 | Sync history page: grouped by run, per-item detail of what changed and why, source column, clickable references | `/history`, `templates/history.html` | daily |
-| PRV-11 | Outbound proxy, TLS settings (CA bundle, verification switch) and documented diagnostics for 401/403/404/TLS/connect errors | `app/config.py`, README | ? |
-| PRV-12 | Log level setting; per-item sync error badge on the links dashboard (message on hover) | `app/logging_config.py`, `app/sync.py`, `templates/_ticket_row.html` | ? |
-| PRV-13 | Mock server reproducing the used REST and GraphQL subset in memory, for tests and manual demo, plus a demo seed | `app/mock_server.py`, `scripts/run_mock.py`, `scripts/seed_demo.py` | ? |
-| PRV-14 | One-off maintenance scripts: default priority pass, reassign the delivery project of existing links | `scripts/default_priority.py`, `scripts/set_gitlab_project.py` | ? |
+| PRV-11 | Outbound proxy, TLS settings (CA bundle, verification switch) and documented diagnostics for 401/403/404/TLS/connect errors | `app/config.py`, README | daily |
+| PRV-12 | Log level setting; per-item sync error badge on the links dashboard (message on hover) | `app/logging_config.py`, `app/sync.py`, `templates/_ticket_row.html` | rare |
+| PRV-13 | Mock server reproducing the used REST and GraphQL subset in memory, for tests and manual demo, plus a demo seed | `app/mock_server.py`, `scripts/run_mock.py`, `scripts/seed_demo.py` | rare |
+| PRV-14 | One-off maintenance scripts: default priority pass, reassign the delivery project of existing links | `scripts/default_priority.py`, `scripts/set_gitlab_project.py` | never |
 | PRV-15 | Pagination follows the tracker's next-page header, 100 per page, capped at 100 pages for items, 10 pages for labels and 20 pages per item for history events; milestones and members are read in a single call | `app/clients/gitlab.py::list_issues`, `list_labels`, `_paginate_events` | daily |
 | PRV-16 | Transient connection errors are retried (default 3 attempts, setting) with backoff and each call times out after 20 s, for both trackers; the TLS setting is carried by the transport so it is not lost when retries are on | `app/clients/gitlab.py`, `app/clients/redmine.py`, `app/config.py` | daily |
 | PRV-17 | Errors are described usably in the history and the per-request badge: HTTP status, URL and the first 300 characters of the body; network errors name the error type and URL; certificate errors add a hint to set a CA bundle (or disable verification) | `app/sync.py::describe_error` | daily |
@@ -45,7 +45,7 @@ These are the features of this domain in the reference implementation (Python, `
 | PRV-28 | History page: the 2,000 newest entries, grouped by run (date, number of entries, count of ok and of error entries, time range), the newest run open and the others folded, "expand all" and "collapse all"; entries without a run identifier are grouped in a legacy block | `/history`, `templates/history.html` | daily |
 | PRV-29 | In history details, `!id` references become links to the work item (URL from the cache first, built URL otherwise) and `#id` references links to the request; text is escaped and unknown references stay plain | `app/main.py::_history_links` | daily |
 | PRV-30 | Request-sync history entries: one per work item (what was pushed: steering block updated, labels added or removed, or "already up to date", or "read-only, no write") and one per request when something changed (request status, work item state, labels), with ok, info or error outcome | `app/sync.py::sync_all` | daily |
-| PRV-31 | The local database is upgraded in place at start-up (missing columns added, the legacy single work-item column migrated to the multi-value column, the legacy single followed field migrated), with no data loss | `app/db.py::_ensure_columns` | ? |
+| PRV-31 | The local database is upgraded in place at start-up (missing columns added, the legacy single work-item column migrated to the multi-value column, the legacy single followed field migrated), with no data loss | `app/db.py::_ensure_columns` | rare |
 
 ## Decisions
 
@@ -56,10 +56,10 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Done when
 
-- [ ] Every row confirmed and its usage filled
-- [ ] A decision recorded for every row marked `never`
-- [ ] Golden fixtures planned for the rows that compute or write (#25)
-- [ ] Spec issue opened (Phase 3)
+- [x] Every row confirmed and its usage filled
+- [x] A decision recorded for every row marked `never`
+- [x] Golden fixtures planned for the rows that compute or write (#25)
+- [x] Spec issue opened (Phase 3)
 
 ## Genericity notes
 
