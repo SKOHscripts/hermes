@@ -2,6 +2,7 @@ package com.skohscripts.hermes.core.profile
 
 import com.skohscripts.hermes.core.categorisation.Criterion
 import com.skohscripts.hermes.core.categorisation.criteria
+import com.skohscripts.hermes.core.priorities.Stakeholder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -267,6 +268,36 @@ class ProfileTest {
             listOf("forecast.country: unknown key", "forecast.holidayCountry: must match ^[A-Z]{2}$", "forecast.extraHolidays[1]: must match ^\\d{4}-\\d{2}-\\d{2}$"),
             assertFailsWith<ProfileException> { parseProfile(with(""""country": "FR", "holidayCountry": "fr", "extraHolidays": ["2026-05-15", "15 May"]""")) }.problems,
         )
+    }
+
+    /** collaborative-priorities R1: the stakeholders of a profile are texts with an ID, a name and an optional weight, the owner is one of them, and the rest is refused. */
+    @Test
+    fun readsTheStakeholders() {
+        fun with(keys: String) = valid.dropLast(1) + ", \"priorities\": {$keys}}"
+        assertNull(parseProfile(valid).priorities)
+        assertEquals(listOf("lead", "reviewer1", "reviewer2", "reviewer3"), parseProfile(valid).stakeholders.map { it.id })
+        assertEquals("reviewer1", parseProfile(with(""""owner": "reviewer1"""")).stakeholders.single { it.owner }.id)
+        val declared = parseProfile(with(""""stakeholders": ["bo=Bo Chen", " amy = Amy Lind * 2 ", "cy_2=Cy Moreau*0.5"], "owner": "bo""""))
+        assertEquals(
+            listOf(Stakeholder("bo", "Bo Chen", owner = true), Stakeholder("amy", "Amy Lind", 2.0), Stakeholder("cy_2", "Cy Moreau", 0.5)),
+            declared.stakeholders,
+        )
+        val pattern = "must match " + PROFILE_RULES.single { it.key == "priorities.stakeholders" }.pattern
+        assertEquals(
+            listOf("bo-2=Bo Chen", "bo=", "bo", "bo=Bo*heavy", "bo=Bo*-1", "bo=Bo=Chen").indices.map { "priorities.stakeholders[$it]: $pattern" } +
+                "priorities.owner: must match ^[A-Za-z0-9_]+$",
+            assertFailsWith<ProfileException> {
+                parseProfile(with(""""stakeholders": ["bo-2=Bo Chen", "bo=", "bo", "bo=Bo*heavy", "bo=Bo*-1", "bo=Bo=Chen"], "owner": "bo 2""""))
+            }.problems,
+        )
+        assertEquals(
+            listOf(
+                "priorities.stakeholders[1]: an ID may not end with _WEIGHT", "priorities.stakeholders: two stakeholders share the ID amy",
+                "priorities.owner: no stakeholder has the ID cy",
+            ),
+            assertFailsWith<ProfileException> { parseProfile(with(""""stakeholders": ["amy=Amy Lind", "bo_WEIGHT=Bo", "amy=Amy Two"], "owner": "cy"""")) }.problems,
+        )
+        assertEquals(listOf("priorities.owner: no stakeholder has the ID amy"), assertFailsWith<ProfileException> { parseProfile(with(""""owner": "amy"""")) }.problems)
     }
 
     /** weekly-report R9: the flag label of the report is optional, and refused empty or under another key. */

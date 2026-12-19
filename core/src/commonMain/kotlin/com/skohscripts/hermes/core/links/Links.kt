@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.links
 
+import com.skohscripts.hermes.core.priorities.Review
 import kotlinx.serialization.Serializable
 
 /**
@@ -24,6 +25,9 @@ data class RequestLink(
     /** Why the last read failed; `null` after a read that succeeded. */
     val error: String? = null,
     val syncedAt: String? = null,
+    /** What each stakeholder says of the request, by ID, and the owner's arbitration (collaborative-priorities R4). */
+    val reviews: Map<String, Review> = emptyMap(),
+    val arbitration: Int? = null,
 )
 
 /** The work item numbers of [text] (links R2): split at commas and semicolons, positive whole numbers only, each once. */

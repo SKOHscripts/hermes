@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core.links
 
+import com.skohscripts.hermes.core.priorities.Stakeholder
+import com.skohscripts.hermes.core.priorities.finalPriority
 import kotlin.math.round
 
 /** How a link and its work items disagree (links R16). */
@@ -7,7 +9,7 @@ enum class Drift { TO_CLOSE, REOPENED }
 
 /**
  * A link as the dashboard sees it (links R16): [closed] when it has work items and all of them are closed; [priority]
- * is its final priority and [myPriority] the owner's own rating, both unknown until the priorities exist.
+ * is its final priority and [myPriority] the owner's own rating (collaborative-priorities R4).
  */
 data class LinkRow(val link: RequestLink, val closed: Boolean, val priority: Double? = null, val myPriority: Int? = null) {
     val resolved: Boolean get() = link.closedAt != null
@@ -21,8 +23,16 @@ data class LinkRow(val link: RequestLink, val closed: Boolean, val priority: Dou
         }
 }
 
-/** [link] as the dashboard sees it, [closed] being the closed work items that the cache holds (links R16). */
-fun linkRow(link: RequestLink, closed: Set<Long>): LinkRow = LinkRow(link, link.workItems.isNotEmpty() && closed.containsAll(link.workItems))
+/**
+ * [link] as the dashboard sees it, [closed] being the closed work items that the cache holds (links R16), with its
+ * final priority among [stakeholders] and the rating of their owner (collaborative-priorities R4).
+ */
+fun linkRow(link: RequestLink, closed: Set<Long>, stakeholders: List<Stakeholder> = emptyList()): LinkRow = LinkRow(
+    link,
+    link.workItems.isNotEmpty() && closed.containsAll(link.workItems),
+    finalPriority(link.arbitration, link.reviews, stakeholders),
+    stakeholders.firstOrNull { it.owner }?.let { link.reviews[it.id]?.priority },
+)
 
 /** The filters of the dashboard (links R18): the values of one list are alternatives, and everything else adds up. */
 data class LinkFilters(

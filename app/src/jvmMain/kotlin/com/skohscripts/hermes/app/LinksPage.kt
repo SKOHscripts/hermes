@@ -18,6 +18,12 @@ import com.skohscripts.hermes.core.links.linkStats
 import com.skohscripts.hermes.core.links.syncLinks
 import com.skohscripts.hermes.core.links.writeWorkItems
 import com.skohscripts.hermes.core.links.workItemIds
+import com.skohscripts.hermes.core.links.NOT_RATED
+import com.skohscripts.hermes.core.priorities.Review
+import com.skohscripts.hermes.core.priorities.Stakeholder
+import com.skohscripts.hermes.core.priorities.shownPriority
+import com.skohscripts.hermes.core.priorities.weightedMean
+import com.skohscripts.hermes.core.priorities.wholePriority
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.storage.LocalStore
@@ -69,6 +75,7 @@ import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.title
 import kotlinx.html.tr
+import kotlinx.html.textInput
 import kotlinx.html.ul
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -150,6 +157,7 @@ private data class LinkQuery(val filters: LinkFilters = LinkFilters(), val byVer
             filters.batches.forEach { append("batch", it) }
             filters.statuses.forEach { append("status", it) }
             filters.versions.forEach { append("version", it) }
+            filters.myPriorities.forEach { append("mine", it) }
             if (filters.remainingOnly) append("remaining", "1")
             if (filters.resolvedOnly) append("resolved", "1")
             if (filters.driftOnly) append("drift", "1")
@@ -165,7 +173,7 @@ private fun Parameters.linkQuery(): LinkQuery {
     fun values(name: String) = getAll(name).orEmpty().filter(String::isNotEmpty)
     fun flag(name: String) = !this[name].isNullOrEmpty()
     val filters = LinkFilters(
-        values("batch"), values("status"), values("version"),
+        values("batch"), values("status"), values("version"), values("mine"),
         remainingOnly = flag("remaining"), resolvedOnly = flag("resolved"), driftOnly = flag("drift"), withoutWorkItem = flag("unlinked"),
     )
     return LinkQuery(filters, this["view"] == "version")
@@ -184,6 +192,8 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
     val requests = sync.requests
     val failed = sync.failed
     val configured = profile.requestTracker != null
+    val stakeholders = profile.stakeholders
+    val owner = stakeholders.first { it.owner }.id
 
     /** Links the leaves of [request] when it is given (links R9); the sentence that goes after the form's notice. */
     suspend fun discovered(request: Long?): String {
@@ -203,7 +213,7 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
             val shown = notice.take()
             val query = call.request.queryParameters.linkQuery()
             val closed = cached.values.filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
-            val rows = recorded.map { linkRow(it, closed) }
+            val rows = recorded.map { linkRow(it, closed, stakeholders) }
             val listed = dashboardRows(rows, query.filters)
             call.respondHtml {
                 lang = message("language")
@@ -247,6 +257,7 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
                             +" "
                             workItemsField("")
                             +" "
+                            ratingFields(null)
                             button(type = ButtonType.submit) { +message("links.record") }
                         }
                         p { +message("links.projectHint", delivery.project) }
@@ -267,7 +278,7 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
                     if (listed.isEmpty()) p { +message("links.noMatch") }
                     for ((name, group) in groupRows(listed, query.byVersion)) {
                         val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
-                        linkTable(group, caption, cached, profile.dependencies?.requestAddress, query.query, requests != null)
+                        linkTable(group, caption, cached, profile.dependencies?.requestAddress, query.query, requests != null, stakeholders)
                     }
                 }
             }
@@ -277,11 +288,14 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
             if (!configured) return@post call.respond(HttpStatusCode.NotFound)
             val form = call.receiveParameters()
             val request = form["request"]?.trim()?.toLongOrNull()?.takeIf { it > 0 }
+            val rated = form.rated(RequestLink(request ?: 0), owner)
             if (request == null) {
                 notice.set(message("links.noRequest"))
+            } else if (rated == null) {
+                notice.set(message("links.badPriority"))
             } else {
                 val workItems = workItemIds(form["workItems"].orEmpty())
-                val added = links.change { all -> if (all.any { it.request == request }) null else all + RequestLink(request, workItems) }
+                val added = links.change { all -> if (all.any { it.request == request }) null else all + rated.copy(workItems = workItems) }
                 notice.set(message(if (added) "links.recorded" else "links.exists", "$request") + discovered(request.takeIf { added && workItems.isNotEmpty() }))
             }
             call.seeOther("/links")
@@ -292,9 +306,17 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
             val form = call.receiveParameters()
             val workItems = workItemIds(form["workItems"].orEmpty())
             var hadNone = false
+            var refused = false
             val changed = links.change { all ->
-                hadNone = all.any { it.request == request && it.workItems.isEmpty() }
-                if (all.none { it.request == request }) null else all.map { if (it.request == request) it.copy(workItems = workItems) else it }
+                val link = all.firstOrNull { it.request == request } ?: return@change null
+                val rated = form.rated(link, owner)
+                refused = rated == null
+                hadNone = link.workItems.isEmpty()
+                rated?.let { all.map { other -> if (other.request == request) it.copy(workItems = workItems) else other } }
+            }
+            if (refused) {
+                notice.set(message("links.badPriority"))
+                return@post call.seeOther(form.back())
             }
             if (!changed) return@post call.respond(HttpStatusCode.NotFound)
             notice.set(message("links.changed", "$request") + discovered(request.takeIf { hadNone && workItems.isNotEmpty() }))
@@ -324,6 +346,44 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
             notice.set(message(if (confirmed) "links.deleted" else "links.unconfirmed", "$request"))
             call.seeOther(form.back())
         }
+    }
+}
+
+/**
+ * [link] with the owner's rating and the arbitration that the form carries (collaborative-priorities R7, R8): a
+ * field that is absent leaves its value, a blank one clears it, and `null` says a priority is no whole number of 0
+ * or more.
+ */
+private fun Parameters.rated(link: RequestLink, owner: String): RequestLink? {
+    val mine = link.reviews[owner] ?: Review()
+    val priority = this["priority"].let { if (it == null) mine.priority else wholePriority(it).getOrElse { return null } }
+    val arbitration = this["arbitration"].let { if (it == null) link.arbitration else wholePriority(it).getOrElse { return null } }
+    val review = Review(priority, this["comment"]?.trim() ?: mine.comment)
+    return link.copy(reviews = if (review == Review()) link.reviews - owner else link.reviews + (owner to review), arbitration = arbitration)
+}
+
+/** The fields of the owner's rating of [link], and of its arbitration when the link exists (collaborative-priorities R7, R8). */
+private fun FlowContent.ratingFields(link: RequestLink?, owner: String = "") {
+    fun FlowContent.number(name: String, value: Int?) = label {
+        +message("links.$name")
+        +" "
+        input(type = InputType.number, name = name) {
+            min = "0"
+            value?.let { this.value = "$it" }
+        }
+    }
+    val mine = link?.reviews?.get(owner)
+    number("priority", mine?.priority)
+    +" "
+    label {
+        +message("links.comment")
+        +" "
+        textInput(name = "comment") { value = mine?.comment.orEmpty() }
+    }
+    +" "
+    if (link != null) {
+        number("arbitration", link.arbitration)
+        +" "
     }
 }
 
@@ -387,6 +447,22 @@ private fun FlowContent.filterForm(rows: List<LinkRow>, query: LinkQuery) = form
         choices("batch", query.filters.batches) { it.batch }
         choices("status", query.filters.statuses) { it.status }
         choices("version", query.filters.versions) { it.version }
+        label {
+            +message("links.filter.mine")
+            +" "
+            select {
+                name = "mine"
+                multiple = true
+                for (rating in rows.mapNotNull { it.myPriority }.distinct().sorted().map { "$it" } + NOT_RATED) {
+                    option {
+                        value = rating
+                        selected = rating in query.filters.myPriorities
+                        +(if (rating == NOT_RATED) message("links.notRated") else rating)
+                    }
+                }
+            }
+        }
+        +" "
     }
     p {
         flag("remaining", query.filters.remainingOnly)
@@ -412,12 +488,26 @@ private fun FlowContent.filterForm(rows: List<LinkRow>, query: LinkQuery) = form
     }
 }
 
-/** One table of links (links R10, R16); its forms come back to the view of [back], and [canSync] gives each row its sync (links R20). */
-private fun FlowContent.linkTable(rows: List<LinkRow>, caption: String, cached: Map<Long, WorkItem>, requestAddress: String?, back: String, canSync: Boolean) = table {
+/**
+ * One table of links (links R10, R16); its forms come back to the view of [back], [canSync] gives each row its sync (links R20), and
+ * [stakeholders] its ratings (collaborative-priorities R6).
+ */
+private fun FlowContent.linkTable(
+    rows: List<LinkRow>,
+    caption: String,
+    cached: Map<Long, WorkItem>,
+    requestAddress: String?,
+    back: String,
+    canSync: Boolean,
+    stakeholders: List<Stakeholder>,
+) = table {
+    val owner = stakeholders.first { it.owner }.id
     caption { +caption }
     thead {
         tr {
-            for (column in listOf("request", "status", "batch", "version", "fields", "synced", "workItems", "edit")) th(ThScope.col) { +message("links.column.$column") }
+            for (column in listOf("request", "status", "batch", "version", "fields", "synced", "workItems")) th(ThScope.col) { +message("links.column.$column") }
+            for (stakeholder in stakeholders) th(ThScope.col) { +stakeholder.name }
+            for (column in listOf("mean", "arbitration", "edit")) th(ThScope.col) { +message("links.column.$column") }
         }
     }
     tbody {
@@ -429,6 +519,8 @@ private fun FlowContent.linkTable(rows: List<LinkRow>, caption: String, cached: 
                     if (link.subject.isNotEmpty()) +" ${link.subject}"
                     link.parent?.let { +" · ${message("links.subRequest", "$it")}" }
                     link.error?.let { +" · ${message("links.error", it)}" }
+                    val comments = stakeholders.mapNotNull { stakeholder -> link.reviews[stakeholder.id]?.comment?.takeIf(String::isNotEmpty)?.let { "${stakeholder.name}: $it" } }
+                    if (comments.isNotEmpty()) ul { for (comment in comments) li { +comment } }
                 }
                 td {
                     +link.status
@@ -470,6 +562,9 @@ private fun FlowContent.linkTable(rows: List<LinkRow>, caption: String, cached: 
                         }
                     }
                 }
+                for (stakeholder in stakeholders) td { +(link.reviews[stakeholder.id]?.priority?.toString() ?: "·") }
+                td { +shownPriority(weightedMean(link.reviews, stakeholders)).ifEmpty { "–" } }
+                td { +(link.arbitration?.toString() ?: "–") }
                 td {
                     details {
                         summary { +message("links.editOne", "${link.request}") }
@@ -478,6 +573,7 @@ private fun FlowContent.linkTable(rows: List<LinkRow>, caption: String, cached: 
                             p {
                                 workItemsField(link.workItems.joinToString(", "))
                                 +" "
+                                ratingFields(link, owner)
                                 button(type = ButtonType.submit) { +message("edit.save") }
                             }
                         }

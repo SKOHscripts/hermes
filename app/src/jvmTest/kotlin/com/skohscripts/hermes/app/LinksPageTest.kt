@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -101,7 +102,7 @@ class LinksPageTest {
             )) assertTrue(part in html, "$part\n$html")
             assertEquals(
                 listOf(listOf("Request", "Work items", "Edit"), listOf("#101", "no work item"), listOf("#205", "#13 Old import (closed) #12 Export <the> list #99")),
-                rows(html).mapIndexed { index, row -> if (index == 0) listOf(row[0], row[6], row[7]) else listOf(row[0], row[6]) },
+                rows(html).mapIndexed { index, row -> if (index == 0) listOf(row[0], row[6], row.last()) else listOf(row[0], row[6]) },
             )
             for (name in listOf("Request number", "Work item numbers, separated by commas")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(html), name)
         }
@@ -173,6 +174,77 @@ class LinksPageTest {
         assertEquals(listOf(14L, 13L), links.all().last().workItems)
     }
 
+    /** collaborative-priorities R6: each table has a column per stakeholder, the mean and the arbitration, lists the comments under the request, and orders the links by final priority. */
+    @Test
+    fun showsThePrioritiesOfTheStakeholders() = pages { client ->
+        links.change {
+            listOf(
+                RequestLink(101, reviews = mapOf("amy" to Review(1, "Needs <it> first"), "bo" to Review(3), "cy" to Review(4, "After the audit"), "dee" to Review(0, "Gone"))),
+                RequestLink(102, reviews = mapOf("bo" to Review(comment = "No opinion"))),
+                RequestLink(103, reviews = mapOf("amy" to Review(2), "bo" to Review(1)), arbitration = 0),
+                RequestLink(104, reviews = mapOf("bo" to Review(2), "cy" to Review(1))),
+            )
+        }
+        val table = rows(client.get("/links").bodyAsText())
+        assertEquals(listOf("Work items", "Amy Lind", "Bo Chen", "Cy Moreau", "Mean", "Arbitration", "Edit"), table[0].drop(6))
+        // The owner first, then by ID; the rating of somebody the profile does not declare is neither shown nor counted.
+        assertEquals(
+            listOf(
+                listOf("#103", "2", "1", "·", "1.67", "0"),
+                listOf("#104", "·", "2", "1", "1.5", "–"),
+                listOf("#101 Amy Lind: Needs <it> first Cy Moreau: After the audit", "1", "3", "4", "2.25", "–"),
+                listOf("#102 Bo Chen: No opinion", "·", "·", "·", "–", "–"),
+            ),
+            table.drop(1).map { listOf(it[0]) + it.subList(7, 12) },
+        )
+        // Without stakeholders in the profile, the four defaults.
+        pages(example.copy(priorities = null)) { defaults ->
+            assertEquals(listOf("Lead", "Reviewer 1", "Reviewer 2", "Reviewer 3", "Mean"), rows(defaults.get("/links").bodyAsText())[0].subList(7, 12))
+        }
+    }
+
+    /** collaborative-priorities R7, R8: the forms record the owner's priority and comment and the arbitration, a blank clears, an absent field leaves, and a priority that is no whole number of 0 or more changes nothing. */
+    @Test
+    fun recordsTheOwnersRating() = pages { client ->
+        client.form("/links", "request" to "101", "workItems" to "12", "priority" to "2", "comment" to " Before the audit ")
+        assertEquals(listOf(RequestLink(101, listOf(12), reviews = mapOf("amy" to Review(2, "Before the audit")))), links.all())
+        client.form("/links", "request" to "102", "priority" to "", "comment" to "")
+        assertEquals(RequestLink(102), links.all().last())
+        for (bad in listOf("-1", "1.5", "high")) {
+            client.form("/links", "request" to "103", "priority" to bad)
+            assertEquals("A priority is a whole number, 0 or more: nothing was changed.", client.notice(), bad)
+        }
+        assertEquals(listOf(101L, 102L), links.all().map { it.request })
+
+        links.change { all -> all.map { if (it.request == 101L) it.copy(reviews = it.reviews + ("bo" to Review(5, "Later"))) else it } }
+        val html = client.get("/links").bodyAsText()
+        for (part in listOf(
+            "<input type=\"number\" name=\"priority\" min=\"0\">", "<input type=\"text\" name=\"comment\" value=\"\">",
+            "<input type=\"number\" name=\"priority\" min=\"0\" value=\"2\">", "<input type=\"text\" name=\"comment\" value=\"Before the audit\">",
+            "<input type=\"number\" name=\"arbitration\" min=\"0\">",
+        )) assertTrue(part in html, "$part\n$html")
+        for (name in listOf("My priority (0 is the most urgent)", "My comment", "Arbitration (replaces the mean)")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(html), name)
+        // The creation form has no arbitration: one field per link of the list.
+        assertEquals(2, Regex("name=\"arbitration\"").findAll(html).count())
+
+        client.form("/links/101", "workItems" to "12", "priority" to "0", "comment" to "Now", "arbitration" to "4")
+        assertEquals("Link of request #101 changed.", client.notice())
+        val rated = RequestLink(101, listOf(12), reviews = mapOf("amy" to Review(0, "Now"), "bo" to Review(5, "Later")), arbitration = 4)
+        assertEquals(rated, links.all().first())
+        // A form without the fields leaves them; a refused one changes nothing, work items included.
+        client.form("/links/101", "workItems" to "12, 13")
+        assertEquals(rated.copy(workItems = listOf(12, 13)), links.all().first())
+        for ((field, bad) in listOf("priority" to "-2", "arbitration" to "soon")) {
+            val answer = client.form("/links/101", "workItems" to "", field to bad, "back" to "batch=Batch+A")
+            assertEquals(HttpStatusCode.SeeOther to "/links?batch=Batch+A", answer.status to answer.headers[HttpHeaders.Location])
+            assertEquals("A priority is a whole number, 0 or more: nothing was changed.", client.notice())
+        }
+        assertEquals(rated.copy(workItems = listOf(12, 13)), links.all().first())
+        // Blank fields clear the owner's rating and the arbitration, and nobody else's.
+        client.form("/links/101", "workItems" to "12, 13", "priority" to "", "comment" to " ", "arbitration" to "")
+        assertEquals(RequestLink(101, listOf(12, 13), reviews = mapOf("bo" to Review(5, "Later"))), links.all().first())
+    }
+
     /** links R6: a link is deleted with the box ticked and only then; an unknown request is 404; the other links stay. */
     @Test
     fun deletesALink() = pages { client ->
@@ -221,7 +293,7 @@ class LinksPageTest {
             assertEquals(listOf("sync: #205: request #205 was not found (HTTP 404)"), err)
             // One table per batch: the heading once, then the rows by request.
             val table = rows(html).let { all -> listOf(all[0]) + all.filter { it[0].startsWith("#") }.sortedBy { it[0] } }
-            assertEquals(listOf("Request", "Status", "Batch", "Version", "Followed fields", "Synchronised", "Work items", "Edit"), table[0])
+            assertEquals(listOf("Request", "Status", "Batch", "Version", "Followed fields", "Synchronised", "Work items"), table[0].take(7))
             assertEquals(listOf("#101 Export", "In progress", "Batch A", "2.1", "Customer: Team A"), table[1].take(5))
             assertTrue(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} Synchronise").matches(table[1][5]), table[1][5])
             assertEquals(listOf("#102 Export as CSV · sub-request of #101", "New", "Batch A", "", "Customer:"), table[2].take(5))
@@ -376,6 +448,17 @@ class LinksPageTest {
         )) assertTrue(part in html, "$part\n$html")
         // The counts are those of every link.
         assertTrue("<p>5 links · " in html)
+        // The owner's own rating: a number, or none.
+        links.change { all -> all.map { if (it.request in listOf(102L, 105L)) it.copy(reviews = mapOf("amy" to Review(if (it.request == 102L) 0 else 3), "bo" to Review(7))) else it } }
+        assertEquals(listOf("#105"), listed(at("?mine=3")))
+        assertEquals(listOf("#105", "#102"), listed(at("?mine=3&mine=0")))
+        assertEquals(listOf("#103", "#101", "#104"), listed(at("?mine=none")))
+        val mine = at("?mine=none&mine=0")
+        for (part in listOf(
+            "<select name=\"mine\" multiple=\"multiple\">", "<option value=\"0\" selected=\"selected\">0</option>", "<option value=\"3\">3</option>",
+            "<option value=\"none\" selected=\"selected\">not rated by me</option>", "<input type=\"hidden\" name=\"back\" value=\"mine=none&amp;mine=0\">",
+        )) assertTrue(part in mine, "$part\n$mine")
+        assertTrue(Regex("<label>My priority\\s").containsMatchIn(mine))
         assertEquals(listOf("#102", "#101"), listed(at("?drift=1")))
         assertEquals(listOf("#103"), listed(at("?unlinked=1")))
         assertEquals(listOf("#101"), listed(at("?resolved=1&remaining=1")))
