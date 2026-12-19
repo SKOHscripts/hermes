@@ -1,0 +1,233 @@
+# Categorisation
+
+_Role: the categorisation of the open work items: the criteria that a profile asks of each of them, the rule that
+says when one is missing, the view that counts and lists what is left to categorise, and the page that shows it
+and fixes one work item at a time. Files covered:
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/categorisation/Categorisation.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/CategorisationPage.kt`, and the `categorisation` keys of
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt`. Tests: `CategorisationTest.kt`,
+`CategorisationPageTest.kt`, `ProfileTest.kt`, and the replay of `conformance.md`._
+
+Status: implemented on 2026-12-19 (#119); the author reminders of WALL-E, which read the same criteria, come with
+#120. Tickets: #14, #119.
+
+## 1. Business need
+
+### Problem and goal
+
+A work item is steered through its labels: a priority, a theme, a state. An item that lacks one of them is invisible
+to the queues, the forecasts and the reports that read it. The person who steers the backlog needs to see, at a
+glance, which open items miss which label, and to give it without opening each item in the tracker.
+
+### Users and roles
+
+The person who steers the delivery project, on their own machine. Roles and capabilities come with the slice
+"Settings, secrets, roles, sharing, history" (§ Out of scope): until then whoever opens the application reads the
+page and fixes a row.
+
+### Requirements
+
+#### The criteria
+
+- **R1.** When a profile holds the `categorisation` object, HERMES reads its criteria, each written
+  "<name>=<prefix>": the name, shown on the page, and the label prefix, which ends with a colon. A prefix that ends
+  with two colons is *exclusive*, one value at most per work item; any other takes several values (TRI-02). A
+  criterion without name, without prefix or whose prefix does not end with a colon, and two criteria with the same
+  prefix, make the profile invalid, the second as "categorisation.criteria: two criteria share the prefix <prefix>"
+  (TRI-16).
+- **R2.** When HERMES looks for the values of a criterion on a work item, a label is one when it starts with the
+  prefix and, for a prefix that is not exclusive, what follows the prefix does not start with a colon: "team::a",
+  the exclusive form of the same family, is not a value of "team:" (TRI-08). A criterion is *missing* on a work item
+  that has no value for it.
+- **R3.** When the profile names the theme labels (`dependencies.themes`) and `categorisation.preciseThemes` is
+  not `false`, a theme of a work item is *to specify* when a label of the project is one of its sub-themes, the
+  theme followed by the separator, and the item carries none of its sub-themes; the criterion whose prefix is the
+  themes' is then missing on that item, with its values kept (TRI-09).
+
+#### The view
+
+- **R4.** When HERMES builds the view, it takes the open work items of the cache, and with a window of `days`
+  days, from 1 to 365, those created on or after the day that many days before today, an item without creation
+  date being left out; 0 is no window (TRI-01, TRI-11). Each row holds the work item, its values for each
+  criterion in the order of its labels, the criteria missing, its themes to specify, and its score, the number of
+  criteria that are not missing (TRI-12).
+- **R5.** When HERMES counts the view, it counts the rows of the window, before any filter: all of them, the
+  complete ones, which miss no criterion, the others, the rows that miss each criterion, and the percentage of
+  complete rows, rounded to the nearest whole number, a half to the even one, 100 without any row (TRI-10).
+- **R6.** When the view is filtered, `missing` keeps the rows that miss the criterion of that rank, from 0, a rank
+  that is not one of the criteria filtering nothing; complete rows are left out unless `complete` asks for them.
+  The rows go from the most recently created to the oldest, an item without creation date last; with the order
+  "least filled", the rows that miss the most criteria come first, the others keeping that order (TRI-11).
+- **R7.** When the view offers values for a criterion, they are the labels of every cached work item, open or
+  closed, that are values of it (R2), in alphabetical order (TRI-13).
+- **R8.** When labels are wanted on a work item, HERMES plans the labels to add, those the item lacks, once each,
+  and the labels to remove: for each wanted label, the labels of the item that share its *scope*, itself apart. The
+  scope of a label is the longest of the given prefixes that starts it, else the label up to its last double colon,
+  included, else nothing, and a label without scope removes none (TRI-14).
+- **R9.** When the profile names workflow states (`dependencies.workflowStates`) that share a prefix ending with a
+  double colon, HERMES lists the labels under that prefix, whatever the case, that cached work items carry and
+  that are neither a workflow state, whatever the case, nor the blocked label, each with the number of items that
+  carry it, the most carried first, then by name (TRI-06).
+
+#### The page
+
+- **R10.** When `GET /categorisation` is requested, HERMES answers the page "Categorise · HERMES": the navigation,
+  where "Categorise" follows "To do", the project line, the notice of the last change, shown once, then the view
+  of the cache (R4 to R7): "<c> of <t> open work items complete (<p> %)."; one count per criterion, "<name>: <m>
+  to complete", which links to the page filtered to that criterion (TRI-04); the windows "7 days", "14 days", "30
+  days" and "all", "Show the complete ones" or "Hide the complete ones", and "Least filled first" or "Most recent
+  first", each a link that keeps the other choices, the current window and criterion not being links; and the
+  table of the rows: the work item, "#<number>" linked to its address and followed by its title; its author,
+  "unknown" without one; the day it was created; one column per criterion, with the values the item has,
+  "missing" without any, and "to specify" after a theme that is (R3); and its score, "<s>/<n>" (TRI-12). The
+  address reads `days` (0 by default, kept between 0 and 365), `missing`, `complete` (any non-empty value) and
+  `sort` ("least", anything else being the most recent first). Without a row the page says "Nothing to
+  categorise."; under the table it names the criteria that no label of the project fills yet, "No label yet
+  under: <prefix>, …" (TRI-13), and the state labels of R9, "State labels that the workflow of the profile does
+  not name: <label> (<n>), …" (TRI-06). When the profile has no `categorisation` object, the page says "The profile
+  has no categorisation criteria." and nothing else (TRI-18).
+- **R11.** When `POST /categorisation/<number>` is requested for an open work item of the cache, HERMES takes the
+  labels the form gives, one list per criterion on the row, which offers the values of R7 that the item lacks,
+  keeps those that are values of a criterion (R2), plans the change of R8 with the prefixes of the exclusive
+  criteria, so that an exclusive criterion replaces its value and another one gains one (TRI-05), sends it to the
+  delivery tracker, keeps the answer in the cache, and says "Work item #<number> categorised.", or "Nothing to
+  change on work item #<number>." when the plan is empty, without writing. A write that fails says "Work item
+  #<number> not changed: <error>", also written on the standard error after "categorise: ". HERMES then redirects
+  (303) to the page with the choices it was sent from, read as the parameters of R10 and written again. A work
+  item that is closed or unknown gets 404, a form sent from another origin 403 (`work-queues.md` R34), and without
+  criteria the route gets 404.
+
+### Business rules and data
+
+- **Criterion.** A name and a prefix, in the order of the profile, which is the order of the columns and of the
+  ranks of `missing`.
+- **Today** is the day of the machine, in its time zone, when the page is asked.
+- **Parity.** The fixture `triageView` is replayed on `triageView`, its `since` apart, which the page says as a
+  number of days; `labelScope` on `labelScope`; `scopedLabelChange` on `scopedLabelChange`; `unknownStateLabels`
+  on `unknownStateLabels` (`conformance.md`).
+
+### Errors and edge cases
+
+- No criterion in the list: every open work item is complete, and the page lists none.
+- A work item changed in the tracker since the refresh: the change adds and removes labels, never a whole list, so
+  what someone else added stays (`backlog.md` § Errors and edge cases).
+- A label asked that is not a value of any criterion is ignored: the form cannot be used to set any label.
+- The cache is empty: the page says "Nothing to categorise."; the refresh is on the "To do" page
+  (`work-queues.md` R25).
+
+### Non-functional requirements
+
+- **Performance.** The view is computed from the cache, without a request to the tracker; 5,000 cached items and
+  10 criteria in less than a second.
+- **Security.** The page binds to the loopback interface with the rest of the application (`skeleton.md` R21); the
+  form is refused from another origin (`work-queues.md` R34), and its return address is rebuilt from the
+  parameters it reads, never followed as given.
+- **Accessibility.** Plain HTML with `lang`, a caption on the table, header cells with `scope="col"`, and a label
+  on each list of the form that names the criterion and the work item.
+- **Texts.** Every sentence of the page comes from the catalogue (`skeleton.md` R19).
+
+### Success criteria
+
+- R1: the criteria of a profile, exclusive or not, the defaults, and each refusal
+  (`ProfileTest.kt::readsTheCategorisationSettings`).
+- R2, R3: a value, the old exclusive form, a missing criterion, a theme to specify, the rule switched off
+  (`CategorisationTest.kt::tellsWhatIsMissing`).
+- R4, R5, R6, R7: the window, the counts, each filter, both orders, the values offered
+  (`CategorisationTest.kt::buildsTheView`, and the replay of `conformance.md`).
+- R8: a value replaced in its scope, a label already there, a configured prefix, a label without scope
+  (`CategorisationTest.kt::plansScopedLabels`, and the replay).
+- R9: the labels counted and ordered, no common prefix (`CategorisationTest.kt::listsUnknownStateLabels`, and the
+  replay).
+- R10: the page, its counts, its links, its rows, its hints, and a profile without criteria
+  (`CategorisationPageTest.kt::listsWhatToCategorise`).
+- R11: an exclusive value replaced, a value added, nothing to change, a label that is no value, a failure, the
+  return address, 404 and 403 (`CategorisationPageTest.kt::fixesARow`).
+
+### Out of scope / deferred
+
+- **Leaves parity**: the criteria that the reference gives when none was ever saved, with a workflow criterion
+  added (TRI-03), and the dropped criterion of a retired family (TRI-17). The profile's list is used as it is, and
+  the example profile shows a state criterion. A prefix written without its colon is refused, not completed
+  (the other half of TRI-16). Their fixtures, `effectiveCriteria`, `savedCriteria` and `normalizeCriteria`, are not
+  replayed.
+- **Leaves parity, owner's decision of 2026-12-18** (`ci-robot.md` § Out of scope): the generated script, so the
+  panel that shows and downloads it (TRI-07, TRI-19, TRI-20). What WALL-E does and how to schedule it is on the
+  documentation site.
+- **The author reminders** of WALL-E, which read these criteria: #120, in `ci-robot.md`.
+- **The bulk bar on this page** and the capabilities (TRI-15): the inventory has the bulk change (`backlog.md`
+  R12); who may read or fix comes with the slice "Settings, secrets, roles, sharing, history".
+
+## 2. Technical solution
+
+### Design
+
+- **`core`** (commonMain, `categorisation/Categorisation.kt`), pure: `Criterion` and `criteria`, which reads the
+  profile's texts (R1); `labelFills` (R2); `impreciseThemes` (R3); `categorise`, one row, and `triageView`, the
+  window, the counts, the filters, the order and the values offered (R4 to R7); `labelScope` and
+  `scopedLabelChange` (R8); `unknownStateLabels` and `statePrefix` (R9).
+- **`core`** (`profile/Profile.kt`): `CategorisationSettings`, its two rules, and the refusal of a shared prefix
+  when the profile is parsed (R1).
+- **`app`** (jvmMain, `CategorisationPage.kt`): `categorisationPage` adds `GET /categorisation` and
+  `POST /categorisation/<number>` (R10, R11); `ToDoView.kt`: `pagesNav` gains "Categorise".
+
+### Data model and migrations
+
+No table. The profile gains:
+
+| Key | Type | Required | Meaning |
+|---|---|---|---|
+| `categorisation` | object | no | the categorisation; without it the page says so |
+| `categorisation.criteria` | list of strings "<name>=<prefix>" | yes | the criteria, in order (R1) |
+| `categorisation.preciseThemes` | boolean | no | the rule of R3; `true` by default |
+
+### Interfaces
+
+| Request | Answer |
+|---|---|
+| `GET /categorisation[?days=&missing=&complete=&sort=]` | 200, the page (R10). |
+| `POST /categorisation/<number>` | 303 to the page; 404; 403 (R11). Fields: `label` (one per list, empty for none), `back`. |
+
+```kotlin
+data class Criterion(val name: String, val prefix: String) { val exclusive: Boolean }
+fun CategorisationSettings.criteria(): List<Criterion>
+fun labelFills(label: String, prefix: String): Boolean
+fun impreciseThemes(labels: List<String>, known: Set<String>, themes: ThemeSettings): List<String>
+fun categorise(item: WorkItem, criteria: List<Criterion>, known: Set<String>, themes: ThemeSettings?): Categorised
+fun triageView(items: List<WorkItem>, criteria: List<Criterion>, themes: ThemeSettings?, query: TriageQuery, today: String): TriageView
+fun labelScope(label: String, prefixes: List<String>): String
+fun scopedLabelChange(current: List<String>, wanted: List<String>, prefixes: List<String>): LabelChanges
+fun statePrefix(workflowStates: List<String>): String?
+fun unknownStateLabels(items: List<WorkItem>, prefix: String?, workflowStates: List<String>, blockedLabel: String?): List<Pair<String, Int>>
+```
+
+### Traceability
+
+| Requirement | Code | Tests |
+|---|---|---|
+| R1 | `Categorisation.kt`, `Profile.kt` | `ProfileTest.kt` |
+| R2 to R9 | `Categorisation.kt` | `CategorisationTest.kt`, `ConformanceReplayTest.kt` |
+| R10, R11 | `CategorisationPage.kt`, `ToDoView.kt` | `CategorisationPageTest.kt` |
+
+### Decisions and pitfalls
+
+- **The criteria are in the profile, one text each** (2026-12-19, #119): "<name>=<prefix>" keeps the profile's
+  validation to strings, lists and objects, and the pair on one line; the settings page of the reference comes
+  with its slice, if it comes.
+- **The fix has its own route** (2026-12-19, #119): the reference posts to the edit route of the backlog with a
+  return address; here the edit route plans a whole form (`backlog.md` R9), and a fix is one label change that
+  must come back to the filtered page.
+- **One form per row** (2026-12-19, #119): one list per criterion and one "Save", instead of a form per cell.
+- **The state prefix is read from the workflow states** (2026-12-19, #119): what they share up to a double colon;
+  the reference has a setting for it, which a profile would repeat.
+- **Pitfall: the rank of `missing` is the rank in the profile.** Reordering the criteria changes what a kept
+  address filters.
+
+### Open questions
+
+None.
+
+### Impacts on existing specs
+
+- `skeleton.md`: the profile table gains the `categorisation` keys (R6, R7).
+- `backlog.md`: `LabelChanges` is also what `scopedLabelChange` returns.
+- `ci-robot.md`: the reminders (#120) read the criteria of R1 to R3.
