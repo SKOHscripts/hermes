@@ -162,6 +162,10 @@ session and leave it running, write a user unit of systemd whose `ExecStart` is 
 (with `--network` to share a link), and enable it with `systemctl --user enable --now hermes`. The rules are in
 the [desktop specification](../spec/desktop.md).
 
+The pages are in English, or in French when the profile says `"language": "fr"` (on the "Settings" page, under
+"General"); the choice applies at the next start. The names of your states, your sections and your themes are
+yours in both: they come from the profile and from the tracker.
+
 The pages have the look of the suite and follow the light or dark setting of your system; nothing is fetched
 from another site, fonts included. A page comes back where you left it after you send one of its forms.
 

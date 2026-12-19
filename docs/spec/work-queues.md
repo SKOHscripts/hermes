@@ -225,9 +225,11 @@ the plan, where the product owner sets the initiatives and copies the list for t
   the one it was sent to, HERMES answers 403 and does nothing, so that another site open in the user's browser cannot
   change the settings or start a refresh. A site that passes for the application's own origin by its name is
   refused before, on every route (`skeleton.md` R21).
-- **R35.** When the page shows a text of its own (headings, column names, sentences, queue and inconsistency names),
-  it takes it from one catalogue, `messages.properties`, so that another language is another file; the words of the
-  instance (the request word, the names of states and themes) come from the profile and from the tracker.
+- **R35.** When a page shows a text of its own (headings, column names, sentences, queue and inconsistency names),
+  it takes it from the catalogue of the language that the profile names (`language`, `skeleton.md` R6):
+  `messages.properties` in English, the default, and `messages_fr.properties` in French, which has the same keys
+  with the same arguments. The page says its language (`lang`). The words of the instance (the request word, the
+  names of states and themes) come from the profile and from the tracker.
 
 ### Business rules and data
 
@@ -392,7 +394,11 @@ the plan, where the product owner sets the initiatives and copies the list for t
   header, pass (`ToDoPageTest.kt::refusesAPostFromAnotherOrigin`).
 - R35: every pattern of the catalogue formats, every queue and every inconsistency has its name, one and several,
   a key that the catalogue lacks (`TextsTest.kt::everyTextOfThePageIsInTheCatalogue`); the tests of the page fail on
-  a key it uses and the catalogue lacks.
+  a key it uses and the catalogue lacks. The French catalogue has the same
+  keys in the same order, the same arguments in each pattern, an apostrophe doubled where a pattern has arguments
+  and only there, and its sentences are in French; a profile in French gives pages in French that say so, and
+  the default and the demo stay in English (`TextsTest.kt::theFrenchCatalogueSaysTheSame`,
+  `LaunchTest.kt::speaksTheLanguageOfTheProfile`).
 - **A1.** The owner copies both lists from the demo into the mail client and the chat tool the team uses, and checks
   that tables, links and bold survive.
 - R21: a full object, an empty one, an unknown queue, a missing acceptance value, an empty label
@@ -407,8 +413,9 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   QUE-25), and the capability the page needs (the rest of QUE-29): the slice "Settings, secrets, roles, sharing,
   history". Until then the one user of the machine does everything.
 - **The suite's theme** on the pages of the application: `application-theme.md`.
-- **French texts**: a second catalogue, before the cutover (the owner's answer to the register's question on the
-  language of the interface decides).
+- **What stays in English whatever the language**: the messages of the command line and of WALL-E, the problems
+  of a profile (they are also the command line's), and what a tracker answers. Dates and numbers keep their form
+  (§ Decisions).
 - **The capacity panel and the view by milestone**: QUE-27, and QUE-07 with its detail QUE-28, need the team's
   throughput: the slice "Forecasting, roadmap, weekly report". The fixture `work-queues/workPlan.json` stays pending
   until then.
@@ -505,7 +512,7 @@ least one character, and every list holds strings of at least one character:
 | R21 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | Performance | `WorkQueues.kt`, `Initiatives.kt` | `WorkQueuesBudgetTest.kt` |
 | R22 to R34 | `ToDoPage.kt`, `ToDoView.kt`, `RefreshRoute.kt`, `to-do.js` | `ToDoPageTest.kt` |
-| R35 | `Texts.kt`, `messages.properties` | `TextsTest.kt` |
+| R35 | `Texts.kt`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt`, `LaunchTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -537,8 +544,16 @@ least one character, and every list holds strings of at least one character:
 
 - **The page's texts are in a catalogue, in English** (2026-12-19, #86). Everything in the repository is in English,
   and the reference's interface is in French, which its users read; one catalogue file per language settles both
-  without a second pass on the pages. The French file waits for the owner's answer. Rejected: texts in the code, to
-  be extracted later.
+  without a second pass on the pages. Rejected: texts in the code, to be extracted later.
+- **The language is a key of the profile** (2026-12-19, #169; the owner's answer to the register's question on
+  the language of the interface): an installation serves one team, which reads one language, and the profile
+  already holds its words. It applies at start, as every key of the profile. Rejected: the language of the
+  browser (the copy for the team would change with who copies it); a choice per role.
+- **French words of the reference**: "fiche" for a work item, "sujet" for a theme, "liaison" for a link,
+  "jalon", "version", "demande", "lot", "arbitrage". A catalogue names no product: the trackers are "l'outil de
+  suivi" and "l'outil de demandes".
+- **Numbers and dates keep their form in French** (a decimal point, the year first): they reach the catalogue as
+  texts already written, and the dates are the tracker's (below).
 - **The initiative column shows only with initiatives** (2026-12-19, #86). The reference always shows it, filled with
   "other themes" on every line when no initiative is set.
 - **Dates are written as the tracker gives them**, year first (2026-12-19, #86): the reference writes them the French

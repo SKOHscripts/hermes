@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import kotlin.test.assertFalse
+import java.util.Locale
 import com.skohscripts.hermes.core.queues.AnomalyKind
 import com.skohscripts.hermes.core.queues.Queue
 import java.util.MissingResourceException
@@ -23,5 +25,50 @@ class TextsTest {
         assertEquals("Queues not started and the waiting list are limited to 10 lines.", message("limit.limited", 10))
         assertEquals("The profile example has no `workQueues` object: the plan needs it.", message("toDo.profileLacks", "example", "workQueues"))
         assertFailsWith<MissingResourceException> { message("no.such.key") }
+    }
+
+    private fun entries(file: String): List<Pair<String, String>> = TextsTest::class.java.getResource("/$file")!!.readText().lines()
+        .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('=') to it.substringAfter('=') }
+
+    /** work-queues R35: the French catalogue has the keys of the English one in the same order, the same arguments in each pattern, an apostrophe doubled where a pattern has arguments and only there, and gives its texts once chosen; a language without a catalogue reads the English one, whatever the language of the machine. */
+    @Test
+    fun theFrenchCatalogueSaysTheSame() {
+        val english = entries("messages.properties")
+        val french = entries("messages_fr.properties")
+        assertEquals(english.map { it.first }, french.map { it.first })
+        val arguments = Regex("\\{(\\d+)(,choice)?")
+        for ((one, other) in english.zip(french)) {
+            val (key, text) = other
+            assertEquals(arguments.findAll(one.second).map { it.value }.toSortedSet(), arguments.findAll(text).map { it.value }.toSortedSet(), key)
+            if ('{' in text) assertFalse(Regex("(?<!')'(?!')").containsMatchIn(text), key) else assertFalse("''" in text, key)
+            assertEquals(text.trim(), text, key)
+        }
+        // The sentences are translated: only names and short words are the same in both.
+        assertEquals(emptyList(), english.zip(french).filter { (one, other) -> one.second == other.second && one.second.count { it == ' ' } > 2 }.map { it.first.first } - "links.noKey")
+
+        val machine = Locale.getDefault()
+        try {
+            useLanguage("fr")
+            assertEquals(english.map { it.first }.toSet(), messageKeys())
+            for (key in messageKeys()) {
+                assertTrue(message(key).isNotBlank(), key)
+                assertTrue(message(key, 2, 3, 4, 5).isNotBlank(), key)
+            }
+            assertEquals(listOf("fr", "Fiches", "À faire", "Liaisons"), listOf("language", "nav.workItems", "nav.toDo", "nav.links").map { message(it) })
+            assertEquals("1 fiche ouverte", message("list.total", 1))
+            assertEquals("12 fiches ouvertes", message("list.total", 12))
+            assertEquals("Les files non démarrées et la liste d'attente sont limitées à 10 lignes.", message("limit.limited", 10))
+            assertEquals("Le profil example n'a pas d'objet `workQueues` : le plan en a besoin.", message("toDo.profileLacks", "example", "workQueues"))
+            assertEquals("Rien n'est écrit dans l'outil de suivi.", message("releaseNotes.intro").substringAfter("ici. "))
+
+            Locale.setDefault(Locale.FRANCE)
+            useLanguage("en")
+            assertEquals("en" to "Work items", message("language") to message("nav.workItems"))
+            useLanguage("de")
+            assertEquals("Work items", message("nav.workItems"))
+        } finally {
+            Locale.setDefault(machine)
+            useLanguage("en")
+        }
     }
 }

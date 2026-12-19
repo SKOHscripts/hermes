@@ -25,6 +25,8 @@ import kotlinx.serialization.json.intOrNull
 @Serializable
 data class Profile(
     val name: String,
+    /** The language of the pages (work-queues R35). */
+    val language: String = "en",
     val deliveryTracker: DeliveryTrackerSettings,
     val dependencies: DependencySettings? = null,
     val workQueues: WorkQueueSettings? = null,
@@ -244,6 +246,7 @@ private const val ADDRESS = "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
 val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("\$schema", ValueType.STRING, required = false),
     ProfileRule("name", ValueType.STRING, required = true, pattern = "^[a-z0-9][a-z0-9-]*$", minLength = 1, maxLength = 64),
+    ProfileRule("language", ValueType.STRING, required = false, allowed = listOf("en", "fr")),
     ProfileRule("deliveryTracker", ValueType.OBJECT, required = true),
     ProfileRule("deliveryTracker.provider", ValueType.STRING, required = true, allowed = listOf("gitlab")),
     ProfileRule("deliveryTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
