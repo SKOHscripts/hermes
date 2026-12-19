@@ -157,3 +157,6 @@ The "History" page keeps what each synchronisation did: the requests whose data 
 with their labels and their description, the refresh, and every write of the dependency run with its cause.
 The entries are grouped by run, the last one open; a failure stays there after its notice is gone. The rules are
 in the [history specification](../spec/history.md).
+
+HERMES opens on its home page: one tile per page, with what the page is for and what you can do there, and a link
+to this documentation. "Home", first in the navigation of every page, brings you back to it.

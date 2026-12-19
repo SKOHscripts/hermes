@@ -83,9 +83,12 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
   reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
   opens its local store (`storage.md` R14).
-- **R11.** When `GET /` is requested, HERMES redirects (303) to `/work-items`, the page of work items
-  (`backlog.md` R1, where the page moved on 2026-12-19); any path or method that no page answers gets 404. The pages
-  of the application link to each other.
+- **R11.** When `GET /` is requested, HERMES answers the home page "HERMES": one tile per page of the navigation, in
+  its order, with the name of the page, which links to it, one sentence that says what the page is for, and the list
+  of what can be done there; then a link "Documentation" to the documentation site. The tile of a page that the role
+  may not read is not a link and names the right it needs (`roles-permissions.md` R11); a shared view has the tiles
+  of its pages only (`exports-and-sharing.md` R11). The navigation of every page starts with "Home". Any path or
+  method that no page answers gets 404 (CFG-12, CFG-33).
 - **R12.** (moved to `backlog.md` R1 on 2026-12-19, where the page reads the cache)
 - **R13.** (withdrawn on 2026-12-19: the page reads the cache, and a tracker that cannot be read is the notice of a
   failed refresh, `work-queues.md` R25)
@@ -215,7 +218,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`.
 - R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
   `LaunchTest.kt::refusesUnknownOptions`.
-- R11: `BacklogPageTest.kt::rootRedirectsAndOthersAreNotFound`.
+- R11: the tiles in the order of the navigation, the tile of a page that a role may not read, the tiles of a shared
+  view, the documentation link (`HomePageTest.kt::showsTheHomePage`); the unknown paths
+  (`BacklogPageTest.kt::othersAreNotFound`).
 - R14: `DemoTest.kt::demoServesTheDemoProjectOverHttp`.
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
   proven by acceptance step A1.
@@ -316,7 +321,7 @@ withdrawn in the index.
   starts the Ktor CIO server; `main` reads the token line with `System.console().readPassword` on a terminal and as a
   plain line otherwise. `Token.kt` resolves and stores the token through a `Keyring` interface (get, set), implemented
   with java-keyring (`SystemKeyring`) in the application and in memory in `TokenTest.kt`, since CI has no Secret
-  Service (R8, R9); `BacklogPage.kt` holds the redirect of `GET /` and the answer to unknown paths (R11), with the page of `backlog.md`. `--demo`
+  Service (R8, R9); `HomePage.kt` holds the home page, and `PAGES` of `ToDoView.kt` the pages of the navigation (R11). `--demo`
   reads the example profile from the image's resources, copied from `profiles/example.json` at build time. SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
   `KnownHosts`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
@@ -343,7 +348,7 @@ None: nothing is stored.
 | Route | Answer |
 |---|---|
 | `GET /work-items` | The page of work items (`backlog.md` R1). |
-| `GET /` | 303 to `/work-items`. |
+| `GET /` | The home page (R11). |
 | Anything else | 404. |
 | Any route, `Host` not loopback | 403 (R21). |
 
@@ -365,7 +370,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
 | R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
-| R11 | `BacklogPage.kt` | `BacklogPageTest.kt` |
+| R11 | `HomePage.kt`, `ToDoView.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
 | R21 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
@@ -470,6 +475,12 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **CIO for the application's HTTP client** (decision 0003). Pitfall for the settings slice (PRV-11, `providers.md`): CIO ignores the JVM's
   proxy system properties, so the proxy setting of PRV-11 must configure it explicitly; the JVM's trust store
   properties (`javax.net.ssl.trustStore`) do apply.
+
+- **The home page links to the documentation site**, where the reference rendered the README of the project in a
+  folded section with its table of contents (CFG-34): the users of the suite read the sites (decision 0002 of
+  SKOHscripts/wip), and the README keeps one sentence and a link per section, so there is nothing to render.
+- **One tile per page of the navigation**, twelve where the reference had eight: a page that the navigation shows
+  and the home page forgets would be a page nobody explains.
 
 ### Open questions
 

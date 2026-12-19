@@ -326,7 +326,7 @@ Each feature of the inventory that this part does not cover goes to the part or 
   regions of the profile, and `LocalStore.saveDescriptionBackup` as the backup. `MilestonesPage.kt` holds the page
   of the milestones and its two writes (R15 to R17), each followed by `refreshCache`; `RefreshRoute.kt` lets a
   refresh return to it.
-- **`app`** (jvmMain): `BacklogPage.kt` holds `GET /`, `GET /work-items`, `GET /work-items.csv` and the answer to
+- **`app`** (jvmMain): `BacklogPage.kt` holds `GET /work-items`, `GET /work-items.csv` and the answer to
   any other path (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue
   (`work-queues.md` R35). `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
   the refresh line and the check of `work-queues.md` R34.
