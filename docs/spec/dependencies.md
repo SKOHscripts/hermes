@@ -393,8 +393,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   rewrite planned on the result (`DependencyRunTest.kt::addsTheRequestBlockersOfTheLinks`).
 - R29: a request known from its link, resolved by its date or its status, a link never read, a request read from
   the request tracker, one that cannot be read (`SyncPageTest.kt::gathersWhatIsKnownOfTheRequests`).
-- R30: the three phases in order and their notice, the cache after the writes, a failed refresh, a failed write, the
-  page and its button, a profile without dependency settings, 403 (`SyncPageTest.kt::synchronisesEverything`).
+- R30: the three phases in order and their notice, the cache after the writes, the notes on the standard error, a
+  failed refresh, the page and its button, a profile without dependency settings, 403
+  (`SyncPageTest.kt::synchronisesEverything`).
 - R31: the rows of the preview, the notes, nothing written, nothing to write, a failed read
   (`SyncPageTest.kt::previewsTheRun`).
 - R25: a full `dependencies` object decodes, with its defaults; every problem is listed

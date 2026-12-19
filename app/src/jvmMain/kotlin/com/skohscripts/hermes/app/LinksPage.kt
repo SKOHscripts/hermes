@@ -82,31 +82,58 @@ internal class LinkStore(private val store: LocalStore, private val delivery: De
 }
 
 /**
- * The page of the links between requests and work items (links R3 to R6, R10) and the sync that reads the requests
- * from [requests], `null` without the tracker's key (links R7 to R9), then writes the labels and the related marks
- * of their work items through [tracker] (links R11 to R14).
+ * The sync of the requests of [profile]'s project (links R8 to R14), shared by the pages that start it: it reads the
+ * requests from [requests], `null` without the tracker's key (links R7), then writes the labels and the related marks
+ * of their work items through [tracker].
  */
-internal fun Application.linksPage(
-    profile: Profile,
-    store: LocalStore,
-    notice: Notice,
-    requests: RequestTracker? = null,
+internal class LinkSync(
+    private val profile: Profile,
+    private val store: LocalStore,
+    val requests: RequestTracker? = null,
     err: (String) -> Unit = {},
-    tracker: DeliveryTracker? = null,
+    private val tracker: DeliveryTracker? = null,
 ) {
-    val delivery = profile.deliveryTracker
-    val links = LinkStore(store, delivery)
-    val configured = profile.requestTracker != null
-    val followedFields = profile.requestTracker?.followedFields.orEmpty()
-    val rules = LinkWrites(
+    val links = LinkStore(store, profile.deliveryTracker)
+    val failed = { message: String -> err("sync: $message") }
+    private val syncing = Mutex()
+    private val rules = LinkWrites(
         solvableState = profile.workQueues?.solvableState,
         solvableStatuses = profile.requestTracker?.solvableStatuses.orEmpty(),
         workflowStates = profile.dependencies?.let { it.workflowStates + listOfNotNull(it.blockedLabel) }.orEmpty(),
         versionLabelPrefix = profile.requestTracker?.versionLabelPrefix,
         relatedLinks = profile.requestTracker?.relatedLinks ?: true,
     )
-    val syncing = Mutex()
-    val failed = { message: String -> err("sync: $message") }
+
+    /** One sync, after the one that runs; the sentence of its notice (links R8, R14). */
+    suspend fun run(requests: RequestTracker): String {
+        val delivery = profile.deliveryTracker
+        val (result, writes) = syncing.withLock {
+            val before = withContext(Dispatchers.IO) { links.all() }
+            val now = Instant.now().toString()
+            val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now, failed)
+            val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed) }
+            if (writes != null) withContext(Dispatchers.IO) { writes.written.forEach { store.saveWorkItem(delivery.apiUrl, delivery.project, it) } }
+            val synced = result.links.map { if (writes == null) it else it.afterWrites(writes, now) }.associateBy { it.request }
+            // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
+            links.change { current ->
+                val kept = current.map { link -> synced[link.request]?.copy(workItems = link.workItems) ?: link }
+                val known = before.map { it.request } + current.map { it.request }
+                kept + synced.values.filter { leaf -> leaf.request !in known && current.any { it.request == leaf.parent } }
+            }
+            result to writes
+        }
+        val written = writes?.let { " " + message("links.written", "${it.written.size}", "${it.related}", "${it.errors.size}") }.orEmpty()
+        return message("links.synced", result.read, result.failed, result.discovered) + written
+    }
+}
+
+/** The page of the links between requests and work items (links R3 to R6, R10), with the button of their [sync]. */
+internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: Notice, sync: LinkSync = LinkSync(profile, store)) {
+    val delivery = profile.deliveryTracker
+    val links = sync.links
+    val requests = sync.requests
+    val failed = sync.failed
+    val configured = profile.requestTracker != null
 
     /** Links the leaves of [request] when it is given (links R9); the sentence that goes after the form's notice. */
     suspend fun discovered(request: Long?): String {
@@ -204,23 +231,7 @@ internal fun Application.linksPage(
         post("/links/sync") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (requests == null) return@post call.respond(HttpStatusCode.NotFound)
-            val (result, writes) = syncing.withLock {
-                val before = withContext(Dispatchers.IO) { links.all() }
-                val now = Instant.now().toString()
-                val result = syncLinks(before, requests, followedFields, now, failed)
-                val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed) }
-                if (writes != null) withContext(Dispatchers.IO) { writes.written.forEach { store.saveWorkItem(delivery.apiUrl, delivery.project, it) } }
-                val synced = result.links.map { if (writes == null) it else it.afterWrites(writes, now) }.associateBy { it.request }
-                // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
-                links.change { current ->
-                    val kept = current.map { link -> synced[link.request]?.copy(workItems = link.workItems) ?: link }
-                    val known = before.map { it.request } + current.map { it.request }
-                    kept + synced.values.filter { leaf -> leaf.request !in known && current.any { it.request == leaf.parent } }
-                }
-                result to writes
-            }
-            val written = writes?.let { " " + message("links.written", "${it.written.size}", "${it.related}", "${it.errors.size}") }.orEmpty()
-            notice.set(message("links.synced", result.read, result.failed, result.discovered) + written)
+            notice.set(sync.run(requests))
             call.seeOther("/links")
         }
         post("/links/{request}/delete") {

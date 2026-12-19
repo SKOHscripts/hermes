@@ -65,7 +65,7 @@ class LinksPageTest {
         tracker: DeliveryTracker? = null,
         check: suspend (HttpClient) -> Unit,
     ) = testApplication {
-        application { linksPage(profile, store, Notice(), requests, err, tracker) }
+        application { linksPage(profile, store, Notice(), LinkSync(profile, store, requests, err, tracker)) }
         check(createClient { followRedirects = false })
     }
 
@@ -314,7 +314,7 @@ class LinksPageTest {
 }
 
 /** A request tracker with sub-requests, answered from [requests] and [leaves]; [onRead] runs before each read of a request. */
-private class StubRequests(val requests: MutableMap<Long, Request>, private val leaves: Map<Long, List<Long>>) : RequestTracker {
+internal class StubRequests(val requests: MutableMap<Long, Request>, private val leaves: Map<Long, List<Long>>) : RequestTracker {
     var onRead: suspend () -> Unit = {}
     override val capabilities = setOf(RequestCapability.SUB_REQUESTS)
 

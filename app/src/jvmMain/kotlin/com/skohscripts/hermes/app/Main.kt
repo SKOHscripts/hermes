@@ -242,7 +242,9 @@ private suspend fun serve(
         milestonesPage(profile, tracker, store, notice, err)
         // Without its key the request tracker is not read (links R7).
         val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, HttpClient(ClientCIO)) } }
-        linksPage(profile, store, notice, requests, err, tracker)
+        val linkSync = LinkSync(profile, store, requests, err, tracker)
+        linksPage(profile, store, notice, linkSync)
+        syncPage(profile, store, notice, linkSync, tracker, err)
         toDoPage(profile, store, notice)
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
