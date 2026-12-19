@@ -19,19 +19,25 @@ step cites the feature IDs it exercises.
 | S6 | Collaborative prioritisation campaign: Excel export, stakeholders fill it, import, check applied divergences, sync | every 2 weeks |
 | S7 | New dependency: declare "blocked by" in the tracker, preview the propagation, sync; WALL-E applies the same rules daily in CI | every week |
 | S8 | Release notes: parent issue, draft, edit sections, resync, PDF | every 2 weeks |
-| S9 | Theme report: open a theme, copy the delivery team response | ? |
-| S10 | Read-only share link sent to reviewers | not usable yet |
-| S11 | Onboarding a colleague: give a role password, they enter their own token in "My connections" | not usable yet |
+| S9 | Theme report: open a theme, copy the delivery team response | less than once a month |
+| S10 | Read-only share link sent to reviewers | never yet: not usable |
+| S11 | Onboarding a colleague: give a role password, they enter their own token in "My connections" | never yet: not usable |
 | S12 | Author reminders: WALL-E comments on incomplete issues after N days, with follow-ups | every day |
 
-Frequencies given by the owner on 2026-12-18 (#8). S9 has no frequency yet. S10 and S11 are not usable yet in the
-reference implementation: they are replayed at cutover only once the owner has ruled on them. S8 is to be made more
-fluid and easier to use than in the reference implementation: the release-notes spec takes it up.
+Frequencies given by the owner on 2026-12-18 (#8). Those of S9, S10 and S11 are recommended on 2026-12-19 under the
+owner's delegation, to be corrected by the owner where wrong. S9 is done on request, less often than the weekly
+e-mail of S3, which took over most of its use. S10 and S11 have never been played, as they are not usable yet in the
+reference implementation. The three are kept and replayed at cutover:
+[decision 0002](../decisions/0002-ui-architecture.md) chose the architecture that keeps share links and roles. S8 is
+to be made more fluid and easier to use than in the reference implementation: the release-notes spec takes it up.
 
 The *Usage* column of each inventory takes, for a feature, the most frequent scenario that exercises it in the table
 below: `daily` for "every day", `weekly` for "every week" and "twice a week", `monthly` for "every 2 weeks" (the
-column has no value between weekly and monthly). A feature exercised only on a condition ("when the report is
-exported"), only by S9, S10 or S11, or by no scenario keeps `?` until the owner fills it.
+column has no value between weekly and monthly), and `rare` for S9. A feature exercised only on a condition ("when
+the report is exported"), only by S10 or S11, or by no scenario has no frequency to take: its usage was recommended
+row by row on 2026-12-19, under the same delegation, from the reference implementation, its documentation and its
+history. A feature that only S10 or S11 exercises is `never`, with a decision in its inventory, unless the owner
+already uses it alone (the owner's own login, setting up the roles).
 
 ## Beyond parity
 
@@ -95,7 +101,8 @@ roles exist. The mapping of S13 is a forecast: the reference cannot play it.
 
 ## Features no scenario exercises
 
-Each needs a scenario, or a `rare` or `never` usage in its inventory (a `never` asks for a decision).
+Each needs a scenario, or a `rare` or `never` usage in its inventory (a `never` asks for a decision). Each has its
+usage since 2026-12-19.
 
 | Domain | Feature IDs | What they have in common |
 |---|---|---|
