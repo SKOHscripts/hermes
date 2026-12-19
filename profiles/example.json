@@ -9,7 +9,8 @@
   "requestTracker": {
     "provider": "redmine",
     "apiUrl": "https://requests.example.org",
-    "followedFields": ["Customer"]
+    "followedFields": ["Customer"],
+    "versionLabelPrefix": "version:"
   },
   "dependencies": {
     "headings": ["Blocked by"],

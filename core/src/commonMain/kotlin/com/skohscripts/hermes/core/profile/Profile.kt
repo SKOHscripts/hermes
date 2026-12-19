@@ -33,6 +33,12 @@ data class RequestTrackerSettings(
     val apiUrl: String,
     /** The names of the custom fields that the sync of the links keeps (links R8). */
     val followedFields: List<String> = emptyList(),
+    /** The statuses of a resolved request, by prefix (links R11). */
+    val solvableStatuses: List<String> = listOf("Resolved", "Closed"),
+    /** The prefix of the version labels; none are written without it (links R12). */
+    val versionLabelPrefix: String? = null,
+    /** Whether the work items of one request are marked related (links R13). */
+    val relatedLinks: Boolean = true,
 )
 
 /** The texts, markers, states, scale, suffix and switches of the dependency run (dependencies § Interfaces). */
@@ -200,6 +206,9 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("requestTracker.provider", ValueType.STRING, required = true, allowed = listOf("redmine")),
     ProfileRule("requestTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
     texts("requestTracker.followedFields", required = false),
+    texts("requestTracker.solvableStatuses", minItems = 1, required = false),
+    text("requestTracker.versionLabelPrefix", required = false),
+    ProfileRule("requestTracker.relatedLinks", ValueType.BOOLEAN, required = false),
 )
 
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */

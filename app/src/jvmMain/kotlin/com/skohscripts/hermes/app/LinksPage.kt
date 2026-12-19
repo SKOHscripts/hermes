@@ -1,11 +1,15 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.links.LinkWrites
 import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.links.afterWrites
 import com.skohscripts.hermes.core.links.discoverSubRequests
 import com.skohscripts.hermes.core.links.syncLinks
+import com.skohscripts.hermes.core.links.writeWorkItems
 import com.skohscripts.hermes.core.links.workItemIds
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
@@ -79,13 +83,28 @@ internal class LinkStore(private val store: LocalStore, private val delivery: De
 
 /**
  * The page of the links between requests and work items (links R3 to R6, R10) and the sync that reads the requests
- * from [requests], `null` without the tracker's key (links R7 to R9). Nothing is written to either tracker.
+ * from [requests], `null` without the tracker's key (links R7 to R9), then writes the labels and the related marks
+ * of their work items through [tracker] (links R11 to R14).
  */
-internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: Notice, requests: RequestTracker? = null, err: (String) -> Unit = {}) {
+internal fun Application.linksPage(
+    profile: Profile,
+    store: LocalStore,
+    notice: Notice,
+    requests: RequestTracker? = null,
+    err: (String) -> Unit = {},
+    tracker: DeliveryTracker? = null,
+) {
     val delivery = profile.deliveryTracker
     val links = LinkStore(store, delivery)
     val configured = profile.requestTracker != null
     val followedFields = profile.requestTracker?.followedFields.orEmpty()
+    val rules = LinkWrites(
+        solvableState = profile.workQueues?.solvableState,
+        solvableStatuses = profile.requestTracker?.solvableStatuses.orEmpty(),
+        workflowStates = profile.dependencies?.let { it.workflowStates + listOfNotNull(it.blockedLabel) }.orEmpty(),
+        versionLabelPrefix = profile.requestTracker?.versionLabelPrefix,
+        relatedLinks = profile.requestTracker?.relatedLinks ?: true,
+    )
     val syncing = Mutex()
     val failed = { message: String -> err("sync: $message") }
 
@@ -185,19 +204,23 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
         post("/links/sync") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (requests == null) return@post call.respond(HttpStatusCode.NotFound)
-            val result = syncing.withLock {
+            val (result, writes) = syncing.withLock {
                 val before = withContext(Dispatchers.IO) { links.all() }
-                val result = syncLinks(before, requests, followedFields, Instant.now().toString(), failed)
-                val synced = result.links.associateBy { it.request }
+                val now = Instant.now().toString()
+                val result = syncLinks(before, requests, followedFields, now, failed)
+                val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed) }
+                if (writes != null) withContext(Dispatchers.IO) { writes.written.forEach { store.saveWorkItem(delivery.apiUrl, delivery.project, it) } }
+                val synced = result.links.map { if (writes == null) it else it.afterWrites(writes, now) }.associateBy { it.request }
                 // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
                 links.change { current ->
                     val kept = current.map { link -> synced[link.request]?.copy(workItems = link.workItems) ?: link }
                     val known = before.map { it.request } + current.map { it.request }
-                    kept + result.links.filter { leaf -> leaf.request !in known && current.any { it.request == leaf.parent } }
+                    kept + synced.values.filter { leaf -> leaf.request !in known && current.any { it.request == leaf.parent } }
                 }
-                result
+                result to writes
             }
-            notice.set(message("links.synced", result.read, result.failed, result.discovered))
+            val written = writes?.let { " " + message("links.written", "${it.written.size}", "${it.related}", "${it.errors.size}") }.orEmpty()
+            notice.set(message("links.synced", result.read, result.failed, result.discovered) + written)
             call.seeOther("/links")
         }
         post("/links/{request}/delete") {

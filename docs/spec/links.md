@@ -129,8 +129,8 @@ the machine does everything.
   in one change, only when there is one, and keeps in the cache what the tracker answers. A work item that cannot
   be read or written keeps "work item #<n>: <message>" as the error of the links that target it, written on the
   standard error after "sync: ", and does not stop the others (LNK-21). The time of the last sync of a link also
-  moves when one of its work items was written. The notice of R8 goes on with "Work items: <w> changed, <p> pairs
-  marked related, <e> failed.". A link without work item writes nothing.
+  moves when one of its work items was written. The notice of R8 goes on with "Work items: <w> changed, <e> failed;
+  related marks added: <p>.". A link without work item writes nothing.
 
 ### Business rules and data
 

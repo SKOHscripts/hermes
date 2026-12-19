@@ -1,5 +1,8 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.RequestCapability
 import com.skohscripts.hermes.core.RequestTracker
@@ -10,6 +13,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
@@ -54,8 +58,14 @@ class LinksPageTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun pages(profile: Profile = example, requests: RequestTracker? = null, err: (String) -> Unit = {}, check: suspend (HttpClient) -> Unit) = testApplication {
-        application { linksPage(profile, store, Notice(), requests, err) }
+    private fun pages(
+        profile: Profile = example,
+        requests: RequestTracker? = null,
+        err: (String) -> Unit = {},
+        tracker: DeliveryTracker? = null,
+        check: suspend (HttpClient) -> Unit,
+    ) = testApplication {
+        application { linksPage(profile, store, Notice(), requests, err, tracker) }
         check(createClient { followRedirects = false })
     }
 
@@ -229,6 +239,44 @@ class LinksPageTest {
             assertEquals(listOf("#101 Export", "In progress", "Batch A", "2.1", "Customer: Team B (was Team A)"), after[1].take(5))
             assertEquals("#13 Old import (closed)", after[1][6])
             assertEquals(listOf(101L, 102L), links.all().map { it.request })
+        }
+    }
+
+    /** links R14: the sync gives the solvable state and the version labels, marks the work items of a request related, keeps what the tracker answers in the cache, and keeps the error of a work item on its links. */
+    @Test
+    fun writesAtSync() {
+        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(PROJECT, store.workItems(API, PROJECT)) }
+        val delivery = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0)
+        val profile = example.copy(workQueues = example.workQueues!!.copy(solvableState = "state::solvable"))
+        val tracker = StubRequests(
+            mutableMapOf(101L to Request(101, "Export", "Resolved", "Batch A", "2.1"), 102L to Request(102, "Import", "New", "Batch A", "2.2")),
+            emptyMap(),
+        )
+        val err = mutableListOf<String>()
+        pages(profile, tracker, err::add, delivery) { client ->
+            links.change { listOf(RequestLink(101, listOf(12, 13)), RequestLink(102, listOf(13, 99)), RequestLink(103)) }
+            tracker.requests[103] = Request(103, "Alone", "Resolved", "Batch A", "9.9")
+            client.form("/links/sync")
+            val html = client.get("/links").bodyAsText()
+            assertTrue(
+                "<p role=\"status\">Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 2 changed, 1 failed; related marks added: 1.</p>" in html,
+                html,
+            )
+            assertEquals(listOf("state::solvable", "version:2.1"), fake.workItem(PROJECT, 12).labels)
+            assertEquals(listOf("version:2.1", "version:2.2"), fake.workItem(PROJECT, 13).labels)
+            assertEquals(listOf(12L, 13L).map { fake.workItem(PROJECT, it).labels }, store.workItems(API, PROJECT).sortedBy { it.number }.map { it.labels })
+            assertEquals(listOf(13L to LinkType.RELATES_TO), fake.links(PROJECT, 12).map { it.number to it.type })
+            val missing = "work item #99: work item #99 was not found (HTTP 404)"
+            assertEquals("sync: $missing", err[0])
+            assertTrue(err.size == 2 && err[1].startsWith("sync: related #13 and #99: "), "$err")
+            assertEquals(listOf("#101 Export", "#102 Import · Error: $missing", "#103 Alone"), rows(html).drop(1).map { it[0] })
+            assertEquals(listOf(null, missing, null), links.all().map { it.error })
+
+            // A second sync has nothing to change, and tries the failed ones again.
+            client.form("/links/sync")
+            assertEquals("Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 0 changed, 1 failed; related marks added: 0.", client.notice())
+            assertEquals(listOf("state::solvable", "version:2.1"), fake.workItem(PROJECT, 12).labels)
+            assertEquals(1, fake.links(PROJECT, 12).size)
         }
     }
 

@@ -145,7 +145,7 @@ sealed class TrackerError(val message: String) {
     class MilestoneNotFound(id: Long) : TrackerError("milestone $id was not found (HTTP 404)")
     class RequestNotFound(id: Long) : TrackerError("request #$id was not found (HTTP 404)")
     class Redirection(location: String) : TrackerError("unexpected redirection to $location")
-    class HttpStatus(status: Int) : TrackerError("the tracker answered HTTP $status")
+    class HttpStatus(val status: Int) : TrackerError("the tracker answered HTTP $status")
     class UnexpectedAnswer(detail: String) : TrackerError("unexpected answer from the tracker: $detail")
     class TooMany(bound: String) : TrackerError("more than $bound: not supported by this version")
     class NotSupported private constructor(capability: String) : TrackerError("the tracker does not support $capability") {
