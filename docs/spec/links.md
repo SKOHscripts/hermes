@@ -2,16 +2,18 @@
 
 _Role: the links between a request of a stakeholder and the work items that answer it: the link itself, kept in the
 local store, the page that records, changes and deletes links, and the sync that reads the linked requests from the
-request tracker and writes the solvable state, the version labels and the related marks on the work items. The
-steering block and the dashboard are later parts. Files covered:
+request tracker and writes the solvable state, the version labels and the related marks on the work items, and the
+dashboard that counts, filters and groups the links. The steering block is a later part. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Sync.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Writes.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Dashboard.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`. Tests: `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt`._
 
 Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105), its
-labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112);
-the steering block and the dashboard are not specified yet. Tickets: #11, #102, #105, #108, #112.
+labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112),
+the dashboard on 2026-12-19 (#116); the steering block is not specified yet. Tickets: #11, #102, #105, #108, #112,
+#116.
 
 ## 1. Business need
 
@@ -137,14 +139,52 @@ the machine does everything.
   items, is marked lifted once it is resolved, is not added when it is already resolved when first seen, and is
   never removed by HERMES (`dependencies.md` R26, R28, R29) (LNK-11).
 
+#### The dashboard
+
+- **R16.** When HERMES compares a link with its work items, the link is *resolved* when its request has a closing
+  date, its work is *closed* when it has work items and the cache holds every one of them as closed, it is
+  *remaining* when its work is not closed, and *to close* when it is resolved and remaining. A link with work
+  items drifts in two ways: "to close", and "reopened" when its work is closed while its request is not resolved;
+  a link without work item never drifts (LNK-23). The row of a link that drifts says, after its status, "To close:
+  the request is resolved, the work is open." or "Reopened: the work is closed, the request is not resolved.".
+- **R17.** When the page lists links, it counts them all, whatever the filters, above the list: "<n> links", "<r>
+  resolved (<p> %)", the percentage rounded to the nearest whole number, a half to the even one, "<m> remaining",
+  "<a> to close", "<d> drifts", "<u> without work item", then one count per target version, sorted by name, as
+  "<version>: <m> of <t> remaining", and "No version: <m> of <t> remaining" last when a link has none (LNK-10).
+  Each count but the first and the last links to the list filtered to it (R18), "to close" being resolved and
+  remaining.
+- **R18.** When `GET /links` is requested with filters, HERMES lists the links that pass them all: `batch`,
+  `status` and `version`, each given once or several times, a link passing one of them when its value is one of
+  those given; and the flags `remaining`, `resolved`, `drift` and `unlinked`, set by any non-empty value, which
+  keep the links that are remaining, resolved, drifting and without work item (R16) (LNK-25). The form "Filter"
+  above the list offers the batches, the statuses and the versions that the links hold, the four flags and the
+  view (R19), with the current choice selected; with a filter the page says "<n> of <t> links shown.", offers "Show
+  all links", and says "No link matches the filters." when none passes. The forms of the page, R5, R6 and R20, come
+  back to the same filtered view (the return of LNK-16). The filter also knows the owner's own rating of a link,
+  "none" for a link the owner did not rate, which no page gives yet (§ Out of scope).
+- **R19.** When the page lists links, it orders them by batch, a link without batch first, then by final priority,
+  the lowest number first and a link without priority last, then by request number; a sub-request directly follows
+  its parent, in the same order between sisters, and a sub-request whose parent is not listed goes last. It shows
+  one table per batch, in that order, captioned "<batch>: <n> links" or "No batch: <n> links"; with `view=version`
+  one table per target version, sorted by name, "No version" last, each keeping the order of the list (LNK-24).
+  No link has a final priority until the priorities of the stakeholders exist (§ Out of scope).
+- **R20.** When `POST /links/<request>/sync` is requested for a recorded link and the key is known, HERMES
+  synchronises that link alone: the discovery of its sub-requests (R9), the read of its request and of the
+  sub-requests just discovered (R8), then the labels and the related marks of its work items only (R11 to R14),
+  planned with every link that targets them. It says the sentence of R8, with that of R14 when the delivery
+  tracker is there, and comes back to the list (LNK-17). Each row has the button "Synchronise" for it when the key
+  is known. An unknown request, or no key, gets 404; a form sent from another origin 403.
+
 ### Business rules and data
 
 - **Link.** A request number and an ordered list of work item numbers without duplicates. One link per request and
   per project. After a sync it also holds the request's data (R8), the request it is a sub-request of (R9), the
   time of its last sync and the error of its last read.
 - **Followed fields.** Names given by the profile, in its order; none by default.
-- **Parity.** The fixture `workItemIds` is replayed on `workItemIds`, and `solvableStatus` on `statusIsSolvable`
-  (`conformance.md`).
+- **Parity.** The fixture `workItemIds` is replayed on `workItemIds`, `solvableStatus` on `statusIsSolvable`,
+  `linkDrift` on `LinkRow`, `linkStats` on `linkStats`, `linkFilters` on `dashboardRows` and `linkGroups` on
+  `groupRows` (`conformance.md`). In the replay a link's final priority is the mean of its ratings, and the owner
+  is the stakeholder "amy".
 
 ### Errors and edge cases
 
@@ -210,6 +250,18 @@ the machine does everything.
   (`LinkSyncTest.kt::writesTheWorkItems`); the cache, the error on the links, the time of the last sync and the
   notice (`LinksPageTest.kt::writesAtSync`).
 
+- R16: to close, reopened, both open, both finished, no work item, a work item the cache does not know
+  (`LinksTest.kt::tellsTheDrift`, and the replay of `conformance.md`); the sentences of a row
+  (`LinksPageTest.kt::showsTheDashboard`).
+- R17: the counts, the percentage, the versions, no link (`LinksTest.kt::countsTheLinks`, and the replay); the counts
+  of the page and their links (`LinksPageTest.kt::showsTheDashboard`).
+- R18: several values of one field, two fields together, each flag, the owner's rating
+  (`LinksTest.kt::filtersAndOrdersTheLinks`, and the replay); the form, its selected choices, the sentence of a
+  filtered list, no link matched, the return of a form to the filtered view (`LinksPageTest.kt::filtersTheLinks`).
+- R19: the order, the sub-requests, the groups by batch and by version (`LinksTest.kt::filtersAndOrdersTheLinks`,
+  and the replay); the tables of the page in both views (`LinksPageTest.kt::showsTheDashboard`).
+- R20: one request read and the others left, its work items written with every link that targets them, an unknown
+  request, no key, 403 (`LinksPageTest.kt::synchronisesOneRow`).
 - R15: a linked request registered, lifted once resolved, a resolved one not added
   (`SyncPageTest.kt::registersLinkedRequestsAsBlockers`).
 
@@ -222,10 +274,14 @@ when it starts.
   slice of the collaborative priorities; a block without them would replace the reference's and lose them.
 - **The "to arbitrate" label** (LNK-20, and its half of LNK-08): with the priorities of the stakeholders, in the
   slice of the collaborative priorities.
-- **The dashboard**: its KPIs, views, filters, order and drift (LNK-10, LNK-23, LNK-24, LNK-25), the sync report
-  (LNK-09) and the sync of one row (LNK-17).
-- **Deleting a row in place, without reloading the page** (the script of LNK-16): the form reloads the page; the
-  return to a filtered view comes with the dashboard's filters.
+- **The priorities on the dashboard**: the final priority that orders the links (R19) and the filter on the owner's
+  own rating (R18, the "my priority" of LNK-25) are known to `Dashboard.kt` and replayed, and get their values and
+  their form field with the slice of the collaborative priorities.
+- **The sync report** (LNK-09): the notice says the counts and each failure stays on its row (R10, R14); the view
+  by work item and the reminder are a decision to take, #117.
+- **Deleting or synchronising a row in place, without reloading the page** (the scripts of LNK-16 and LNK-17): the
+  forms reload the page, at the same filtered view. The chips that remove one active filter (LNK-25) are not kept:
+  the form shows what is selected and "Show all links" clears it.
 
 ## 2. Technical solution
 
@@ -264,6 +320,11 @@ No table and no migration: the links are one setting of the project (`storage.md
 | `POST /links/<request>` | 303 to the page; 404; 403 (R5). Field: `workItems`. |
 | `POST /links/<request>/delete` | 303 to the page; 404; 403 (R6). Field: `confirm`. |
 | `POST /links/sync` | 303 to the page; 404 without the key; 403 (R8). |
+| `POST /links/<request>/sync` | 303 to the page; 404 for an unknown request or without the key; 403 (R20). |
+
+`GET /links` reads `batch`, `status`, `version` (each repeatable), `remaining`, `resolved`, `drift`, `unlinked` and
+`view` (R18, R19); the three forms of a row send the same as the hidden field `back`, a query string that HERMES
+reads as filters and writes again before redirecting, so that it never redirects elsewhere.
 
 ```kotlin
 @Serializable
@@ -291,8 +352,19 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
 | R11, R12 | `Writes.kt` | `LinksTest.kt`, `LinkSyncTest.kt`, `ConformanceReplayTest.kt` |
 | R13, R14 | `Writes.kt`, `LinksPage.kt` | `LinkSyncTest.kt`, `LinksPageTest.kt` |
 | R15 | `SyncPage.kt` | `SyncPageTest.kt` |
+| R16, R17 | `Dashboard.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinksPageTest.kt`, `ConformanceReplayTest.kt` |
+| R18, R19 | `Dashboard.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinksPageTest.kt`, `ConformanceReplayTest.kt` |
+| R20 | `Sync.kt`, `Writes.kt`, `LinksPage.kt` | `LinksPageTest.kt` |
 
 ### Decisions and pitfalls
+
+- **Resolved, for the dashboard, is the closing date** (2026-12-19, #116), as in the reference and its fixtures; the
+  solvable state (R11) looks at the status instead. A request in a resolved status without closing date counts as
+  not resolved here.
+- **A work item the cache does not know is not closed** (2026-12-19, #116): the reference keeps the state on the
+  link at each sync; here the state is the cache's, and what is unknown stays to do.
+- **The counts are those of every link** (2026-12-19, #116): they are the way into the filters, and would all read
+  the same once one is applied.
 
 - **The application starts without the key of the request tracker** (2026-12-19, #105): a profile may name a
   request tracker that its user does not reach; only the sync needs the key, and the page says how to give it.
