@@ -2,13 +2,16 @@
 
 _Role: the links between a request of a stakeholder and the work items that answer it: the link itself, kept in the
 local store, the page that records, changes and deletes links, and the sync that reads the linked requests from the
-request tracker. What the sync writes on the work items and the dashboard are the next parts of the slice. Files
-covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
+request tracker and writes the solvable state, the version labels and the related marks on the work items. The
+steering block, the request blockers and the dashboard are the next parts of the slice. Files covered:
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Sync.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Writes.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`. Tests: `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt`._
 
-Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105); the
-writes of the sync and the dashboard are not specified yet. Tickets: #11, #102, #105.
+Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105), its
+labels and related marks on 2026-12-19 (#108); the steering block, the request blockers and the dashboard are not
+specified yet. Tickets: #11, #102, #105, #108.
 
 ## 1. Business need
 
@@ -99,9 +102,35 @@ the machine does everything.
   After a form, the notice goes on with "Sub-requests linked: #<a>, #<b>." when some were.
 - **R10.** When the page lists links that were synchronised, each row also shows the subject after the request's
   number, "sub-request of #<parent>" for a discovered link, the status, the batch, the target version, the
-  followed fields as "<name>: <value>", followed by "(was <old>)", or "(was empty)", when the value changed at the last sync, the time
-  of the last sync in the machine's time zone, and "Error: <message>" for a link whose last read failed. When the
-  key is known, "Synchronise the requests" is the button of R8.
+  followed fields as "<name>: <value>", followed by "(was <old>)", or "(was empty)", when the value changed at the
+  last sync, the time of the last sync in the machine's time zone, and "Error: <message>" for a link whose last
+  read or write failed. When the key is known, "Synchronise the requests" is the button of R8.
+
+#### What the sync writes on the work items
+
+- **R11.** When a sync has read the requests (R8) and the profile names a solvable state
+  (`workQueues.solvableState`), HERMES gives that state to each work item that a link targets, whose links were
+  all read at least once and all have a status that starts with one of the profile's trigger statuses
+  (`requestTracker.solvableStatuses`, "Resolved" and "Closed" by default), compared without case or accents, and
+  that has no workflow state yet: none of its labels is a workflow state of the profile, its blocked label or the
+  solvable state. The sync never removes the state (LNK-07, LNK-18).
+- **R12.** When the profile gives a prefix for the version labels (`requestTracker.versionLabelPrefix`), the sync
+  makes the version labels of each work item whose links were all read at least once follow its requests: it adds
+  the label "<prefix><version>" of each target version of its links that the item lacks, and removes the item's
+  labels that start with the prefix and name none of these versions (LNK-08, LNK-19). When a work item has several
+  versions and the prefix ends with "::", the standard error says "sync: work item #<n>: <m> versions under the
+  scoped prefix <prefix>: the tracker keeps one label per scope; use a prefix that ends with one separator.".
+- **R13.** When the profile does not switch them off (`requestTracker.relatedLinks`, true by default), the sync
+  marks the work items of each link that has several as related to each other, pair by pair: a pair that the
+  tracker already links, whatever the type, is left, and a mark that the tracker refuses with HTTP 422 counts as
+  there (LNK-06). Any other failure is written on the standard error as "sync: related #<a> and #<b>: <message>"
+  and does not stop the others.
+- **R14.** When the sync writes labels (R11, R12), it reads each work item live, sends its additions and removals
+  in one change, only when there is one, and keeps in the cache what the tracker answers. A work item that cannot
+  be read or written keeps "work item #<n>: <message>" as the error of the links that target it, written on the
+  standard error after "sync: ", and does not stop the others (LNK-21). The time of the last sync of a link also
+  moves when one of its work items was written. The notice of R8 goes on with "Work items: <w> changed, <e> failed;
+  related marks added: <p>.". A link without work item writes nothing.
 
 ### Business rules and data
 
@@ -109,7 +138,8 @@ the machine does everything.
   per project. After a sync it also holds the request's data (R8), the request it is a sub-request of (R9), the
   time of its last sync and the error of its last read.
 - **Followed fields.** Names given by the profile, in its order; none by default.
-- **Parity.** The fixture `workItemIds` is replayed on `workItemIds` (`conformance.md`).
+- **Parity.** The fixture `workItemIds` is replayed on `workItemIds`, and `solvableStatus` on `statusIsSolvable`
+  (`conformance.md`).
 
 ### Errors and edge cases
 
@@ -122,6 +152,11 @@ the machine does everything.
   with the error, until the owner deletes the link.
 - A leaf that is already linked, as a root or under another request: left as it is (R9).
 - A profile without request tracker, or a tracker without sub-requests: no discovery.
+- A work item targeted by a link that was never read (its first read failed): no label is written on it, as its
+  requests are not all known (R11, R12).
+- A work item of several requests without any target version: its labels under the prefix are removed (R12).
+- A profile without solvable state, without prefix and with the related marks off: the sync writes nothing and
+  reads no work item.
 - A stored list that cannot be read (a file edited by hand): the page fails with the error instead of showing an
   empty list, so that a later change cannot replace the links with nothing.
 
@@ -159,14 +194,26 @@ the machine does everything.
 - R10: the cells of a synchronised link, of a sub-request and of a failed one
   (`LinksPageTest.kt::synchronisesTheRequests`).
 
+- R11: a status that triggers, by prefix, without case or accents (`LinksTest.kt::tellsASolvableStatus`, and the
+  replay of `conformance.md`); the state given, an item with a workflow state,
+  a request not resolved, a link never read, no solvable state (`LinksTest.kt::plansTheLabels`).
+- R12: the labels added and removed, no version, no prefix (`LinksTest.kt::plansTheLabels`); the warning of a
+  scoped prefix (`LinkSyncTest.kt::writesTheWorkItems`).
+- R13: the pairs marked once, a pair already linked, a refusal with 422, another failure, the marks switched off
+  (`LinkSyncTest.kt::writesTheWorkItems`).
+- R14: one change per work item, none when nothing changes, a work item that fails
+  (`LinkSyncTest.kt::writesTheWorkItems`); the cache, the error on the links, the time of the last sync and the
+  notice (`LinksPageTest.kt::writesAtSync`).
+
 ### Out of scope / deferred
 
 Each feature of the inventory that this part does not cover goes to the part named here; each part has its issue
 when it starts.
 
-- **What the sync writes on the work items**: the steering block (LNK-05), the "related" links between the work
-  items of one request (LNK-06), the "solvable" state and its trigger statuses (LNK-07, LNK-18), the version labels
-  (LNK-08, LNK-19), the "to arbitrate" label (LNK-20), and the request registered as a blocker (LNK-11).
+- **What the sync writes in the descriptions**: the steering block (LNK-05) and the request registered as a
+  blocker (LNK-11).
+- **The "to arbitrate" label** (LNK-20, and its half of LNK-08): with the priorities of the stakeholders, in the
+  slice of the collaborative priorities.
 - **The dashboard**: its KPIs, views, filters, order and drift (LNK-10, LNK-23, LNK-24, LNK-25), the sync report
   (LNK-09) and the sync of one row (LNK-17).
 - **Deleting a row in place, without reloading the page** (the script of LNK-16): the form reloads the page; the
@@ -179,11 +226,14 @@ when it starts.
 - **`core`** (commonMain, `links/Links.kt`): `RequestLink`, serialisable, and `workItemIds` (R2). `links/Sync.kt`:
   `withRequest`, what a link keeps of a request read (R8); `discoverSubRequests`, the links to add for the leaves
   of some links (R9); `syncLinks`, the discovery then the reads, each failure kept on its link (R8, R9).
+  `links/Writes.kt`: `statusIsSolvable` and `plannedLabels`, pure (R11, R12); `writeWorkItems`, the live reads,
+  the label changes and the related marks through the delivery tracker (R13, R14).
 - **`app`** (jvmMain, `LinksPage.kt`): `linksPage` adds `GET /links` and the three `POST` routes (R3 to R6), each
   `POST` after the check of `work-queues.md` R34. `LinkStore` reads and keeps the links of the project as one JSON
   text of the project's settings (`storage.md` R17), under the key `links`; a change reads the list, changes it and
   writes it back under a mutex. The cached work items give the titles and the states. `POST /links/sync` runs
-  `syncLinks` outside that mutex, under its own, then merges the result into the list as it stands (R8).
+  `syncLinks` then `writeWorkItems` outside that mutex, under their own, then merges the result into the list as
+  it stands (R8, R14).
   `Token.kt` resolves and stores the key (R7); `Main.kt` builds the Redmine connector when the profile and the key
   allow it, and the demo serves a synthetic request tracker (`skeleton.md` R22).
 - `ToDoView.kt`: `pagesNav` gains "Links".
@@ -193,7 +243,9 @@ when it starts.
 No table and no migration: the links are one setting of the project (`storage.md` R17), a JSON list of
 `{"request": <number>, "workItems": [<number>, …]}`, each with the fields of the sync once it ran: `parent`,
 `subject`, `status`, `batch`, `version`, `closedAt`, `updatedAt`, `followed`, `followedBefore`, `error`,
-`syncedAt`. The profile gains `requestTracker.followedFields`, a list of names, optional.
+`syncedAt`. The profile gains `requestTracker.followedFields`, a list of names, optional, then
+`requestTracker.solvableStatuses`, `requestTracker.versionLabelPrefix` and `requestTracker.relatedLinks`
+(`providers.md` R24).
 
 ### Interfaces
 
@@ -213,6 +265,9 @@ fun workItemIds(text: String): List<Long>
 fun RequestLink.withRequest(request: Request, followedFields: List<String>, now: String): RequestLink
 suspend fun discoverSubRequests(links: List<RequestLink>, roots: List<RequestLink>, tracker: RequestTracker, failed: (String) -> Unit): List<RequestLink>
 suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followedFields: List<String>, now: String, failed: (String) -> Unit): SyncResult
+fun statusIsSolvable(status: String, triggerStatuses: List<String>): Boolean
+fun plannedLabels(item: WorkItem, links: List<RequestLink>, rules: LinkWrites): WorkItemChange
+suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, rules: LinkWrites, failed: (String) -> Unit): WriteResult
 ```
 
 ### Traceability
@@ -225,6 +280,8 @@ suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followe
 | R7 | `Token.kt`, `Main.kt`, `LinksPage.kt` | `TokenTest.kt`, `LinksPageTest.kt` |
 | R8, R9 | `Sync.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt` |
 | R10 | `LinksPage.kt` | `LinksPageTest.kt` |
+| R11, R12 | `Writes.kt` | `LinksTest.kt`, `LinkSyncTest.kt`, `ConformanceReplayTest.kt` |
+| R13, R14 | `Writes.kt`, `LinksPage.kt` | `LinkSyncTest.kt`, `LinksPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -234,6 +291,12 @@ suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followe
   not part of the steering block that the next part writes, so they must not make it change.
 - **A sync merges, it does not replace** (2026-12-19, #105): it runs outside the mutex of the list, as it waits for
   the tracker; what a form changed meanwhile wins for the work items and the deletions.
+- **The solvable state is the one of the work queues** (2026-12-19, #108): the profile names it once,
+  `workQueues.solvableState`; the reference also had one setting for the queue and for the sync.
+- **No label without every request known** (2026-12-19, #108): the reference removes the version labels of a work
+  item whose request was never read, as that request has no version yet; here such an item waits for the read.
+- **A refusal with 422 is silent** (2026-12-19, #108), as in the reference: GitLab refuses to relate a parent and
+  its child, and saying so at each sync would hide the real failures.
 - **The links are one setting, not a table** (2026-12-19, #102): the page lists them all and no query filters them
   in SQL, so the store needs no migration. The sync adds its fields to `RequestLink`; a table comes when a query
   needs one or when the list passes a few thousand links.
@@ -257,4 +320,6 @@ None.
 - `storage.md`: R17 has a second user, the links of a project.
 - `skeleton.md`: the command line gains `hermes token set --request-tracker` (R9, usage), and R22: the demo serves
   a synthetic request tracker.
-- `providers.md`: R24, the profile's `requestTracker` gains `followedFields`.
+- `providers.md`: R24, the profile's `requestTracker` gains `followedFields`, `solvableStatuses`,
+  `versionLabelPrefix` and `relatedLinks`; the error of an unexpected HTTP status carries its status.
+- `storage.md`: R18 has a second user, the work items written by the sync.

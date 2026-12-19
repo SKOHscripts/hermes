@@ -193,6 +193,10 @@ class ProfileTest {
             listOf("requestTracker.followedFields[0]: must have at least 1 character(s)"),
             runCatching { parseProfile(withRequests(""""provider": "redmine", "apiUrl": "https://requests.example.org", "followedFields": [""]""")) }.exceptionOrNull().let { (it as ProfileException).problems },
         )
+        val writes = parseProfile(withRequests(""""provider": "redmine", "apiUrl": "https://requests.example.org", "solvableStatuses": ["Done"], "versionLabelPrefix": "v:", "relatedLinks": false""")).requestTracker!!
+        assertEquals(Triple(listOf("Done"), "v:", false), Triple(writes.solvableStatuses, writes.versionLabelPrefix, writes.relatedLinks))
+        val defaults = parseProfile(withRequests(""""provider": "redmine", "apiUrl": "https://requests.example.org"""")).requestTracker!!
+        assertEquals(Triple(listOf("Resolved", "Closed"), null, true), Triple(defaults.solvableStatuses, defaults.versionLabelPrefix, defaults.relatedLinks))
         assertEquals(
             listOf(
                 "requestTracker.token: unknown key",

@@ -224,7 +224,8 @@ configured address.
 - **R24.** When a profile has a `requestTracker` object, HERMES validates it with the rest of the profile
   (`skeleton.md` R6): its `provider`, "redmine", and its `apiUrl`, the address of the tracker, whose trailing "/" is
   removed; and its optional `followedFields`, the names of the custom fields that the sync of the links keeps
-  (`links.md` R8). Any other key is refused, a key or a token first of all. A profile without the object is valid:
+  (`links.md` R8), `solvableStatuses`, at least one status, `versionLabelPrefix` and `relatedLinks`, which steer
+  what that sync writes (`links.md` R11 to R13). Any other key is refused, a key or a token first of all. A profile without the object is valid:
   it has no request tracker.
 
 ### Business rules and data
@@ -521,6 +522,10 @@ Redmine requests, under the address of the profile:
 |---|---|---|---|
 | `requestTracker.provider` | string | yes | `redmine` |
 | `requestTracker.apiUrl` | string | yes | an absolute `http` or `https` address with a host, without query or fragment, such as `https://requests.example.org`; a trailing `/` is removed |
+| `requestTracker.followedFields` | list of strings | no | the custom fields kept by the sync (`links.md` R8); none by default |
+| `requestTracker.solvableStatuses` | list of strings, at least one | no | the statuses of a resolved request (`links.md` R11); "Resolved" and "Closed" by default |
+| `requestTracker.versionLabelPrefix` | string | no | the prefix of the version labels (`links.md` R12); none written without it |
+| `requestTracker.relatedLinks` | boolean | no | the related marks (`links.md` R13); `true` by default |
 
 GitLab requests, under the API address, `<project>` URL-encoded:
 

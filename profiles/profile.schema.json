@@ -413,6 +413,21 @@
             "minLength": 1
           },
           "minItems": 0
+        },
+        "solvableStatuses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "versionLabelPrefix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relatedLinks": {
+          "type": "boolean"
         }
       }
     }

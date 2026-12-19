@@ -38,8 +38,10 @@ The "Links" page records which work items answer a request of a stakeholder: giv
 the numbers of its work items, change them as the work is split, and delete a link recorded by mistake; neither
 tracker is touched. "Synchronise the requests" then reads each linked request from the request tracker, so that the
 page shows its subject, its status, its batch, its version and the fields your profile follows, and links the
-sub-requests of a request to the same work items. It needs the key of the request tracker, given once with
-`hermes token set --request-tracker`. The rules are in the [links specification](../spec/links.md).
+sub-requests of a request to the same work items. It then writes on the work items what your profile asks for:
+the solvable state when every request of a work item is resolved, the labels of the versions its requests target,
+and a "related" mark between the work items of one request. It needs the key of the request tracker, given once
+with `hermes token set --request-tracker`. The rules are in the [links specification](../spec/links.md).
 
 The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
 description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).

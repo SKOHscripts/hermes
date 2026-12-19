@@ -2,8 +2,22 @@ package com.skohscripts.hermes.providers
 
 import com.skohscripts.hermes.conformance.FakeRedmine
 import com.skohscripts.hermes.conformance.InMemoryRequestTracker
+import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Request
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.links.writeWorkItems
+import com.skohscripts.hermes.core.links.afterWrites
+import com.skohscripts.hermes.core.links.WriteResult
+import com.skohscripts.hermes.core.links.LinkWrites
 import com.skohscripts.hermes.core.links.discoverSubRequests
 import com.skohscripts.hermes.core.links.syncLinks
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
@@ -72,5 +86,89 @@ class LinkSyncTest {
         // What did not change keeps the time of its last sync.
         assertEquals(listOf("T1", "T1", "T1"), second.links.filter { it.request != 999L }.map { it.syncedAt })
         assertEquals(0, fake.writeAttempts)
+    }
+
+    /** links R12, R13, R14: each work item is read and changed once, only when its labels change; a failure is kept per work item; the work items of a link are marked related once, a refusal with 422 counting as there. */
+    @Test
+    fun writesTheWorkItems() = runTest {
+        fun item(number: Long, vararg labels: String) = WorkItem(number, "Item $number", WorkItemState.OPEN, "", labels = labels.toList())
+        val delivery = LabelTracker(listOf(item(5), item(6, "version::2.1", "state::solvable"), item(7), item(8)))
+        val rules = LinkWrites("state::solvable", listOf("Resolved"), listOf("state::ready"), "version::")
+        val links = listOf(
+            RequestLink(101, listOf(5, 6, 7), status = "Resolved", version = "2.1", syncedAt = "T1"),
+            RequestLink(102, listOf(7, 5, 9), status = "Resolved", version = "2.2", syncedAt = "T1"),
+            RequestLink(103, status = "Resolved", version = "3.0", syncedAt = "T1"),
+        )
+        delivery.linked(5, 6)
+        delivery.refused[5L to 7L] = 422
+        delivery.refused[7L to 9L] = 500
+
+        val result = writeWorkItems(links, delivery, rules, failures::add)
+        assertEquals(
+            listOf(item(5, "state::solvable", "version::2.1", "version::2.2"), item(7, "state::solvable", "version::2.1", "version::2.2")),
+            result.written,
+        )
+        // Item 6 has its labels: read, not written; item 9 does not exist; item 8 has no link: not read.
+        assertEquals(listOf(5L, 6L, 7L, 9L), delivery.read)
+        assertEquals(listOf(5L, 7L), delivery.updated)
+        assertEquals(mapOf(9L to "work item #9: work item #9 was not found (HTTP 404)"), result.errors)
+        // 5-6 is linked, 5-7 refused with 422 and asked once though two links hold it, 7-9 fails, 6-7 and 5-9 are added.
+        assertEquals(listOf(6L to 7L, 5L to 9L), delivery.added)
+        assertEquals(2, result.related)
+        assertEquals(
+            listOf(
+                "work item #5: 2 versions under the scoped prefix version::: the tracker keeps one label per scope; use a prefix that ends with one separator.",
+                "work item #7: 2 versions under the scoped prefix version::: the tracker keeps one label per scope; use a prefix that ends with one separator.",
+                "work item #9: work item #9 was not found (HTTP 404)",
+                "related #7 and #9: the tracker answered HTTP 500",
+            ),
+            failures,
+        )
+        // The error goes to the links of the item, and the time of the sync moves for the links written.
+        assertEquals(listOf(null to "T2", "work item #9: work item #9 was not found (HTTP 404)" to "T2", null to "T1"), links.map { it.afterWrites(result, "T2") }.map { it.error to it.syncedAt })
+        assertEquals("unreachable", links[1].copy(error = "unreachable").afterWrites(result, "T2").error)
+
+        // Nothing asked of the labels: no work item is read; the marks switched off, or a tracker without links: none.
+        val quiet = LabelTracker(listOf(item(5), item(6)))
+        assertEquals(WriteResult(emptyList(), emptyMap(), 0), writeWorkItems(listOf(RequestLink(101, listOf(5, 6), syncedAt = "T1")), quiet, LinkWrites(relatedLinks = false), failures::add))
+        assertEquals(emptyList<Long>() to emptyList<Pair<Long, Long>>(), quiet.read to quiet.added)
+        assertEquals(0, writeWorkItems(links, InMemoryTracker(emptyList()), LinkWrites(), failures::add).related)
+    }
+}
+
+/** A delivery tracker in memory that writes labels and links; [refused] gives the HTTP status of a link it refuses. */
+private class LabelTracker(items: List<WorkItem>, private val inner: InMemoryTracker = InMemoryTracker(items)) : DeliveryTracker by inner {
+    private val items = items.associateBy { it.number }.toMutableMap()
+    private val links = mutableMapOf<Long, MutableSet<Long>>()
+    val refused = mutableMapOf<Pair<Long, Long>, Int>()
+    val read = mutableListOf<Long>()
+    val updated = mutableListOf<Long>()
+    val added = mutableListOf<Pair<Long, Long>>()
+
+    override val capabilities = setOf(Capability.LABELS, Capability.LINKS)
+
+    fun linked(a: Long, b: Long) {
+        links.getOrPut(a) { mutableSetOf() } += b
+        links.getOrPut(b) { mutableSetOf() } += a
+    }
+
+    override suspend fun workItem(number: Long): WorkItem {
+        read += number
+        return items[number] ?: throw TrackerException(TrackerError.WorkItemNotFound(number))
+    }
+
+    override suspend fun update(number: Long, change: WorkItemChange): WorkItem {
+        updated += number
+        val item = items.getValue(number)
+        return item.copy(labels = item.labels - change.removeLabels.toSet() + change.addLabels).also { items[number] = it }
+    }
+
+    override suspend fun links(number: Long): List<Link> = links[number].orEmpty().map { Link(1, it, null, LinkType.BLOCKS) }
+
+    override suspend fun addLink(number: Long, target: Long, type: LinkType) {
+        refused[number to target]?.let { throw TrackerException(TrackerError.HttpStatus(it)) }
+        check(type == LinkType.RELATES_TO)
+        added += number to target
+        linked(number, target)
     }
 }

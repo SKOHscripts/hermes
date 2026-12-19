@@ -1,0 +1,115 @@
+package com.skohscripts.hermes.core.links
+
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.backlog.isEmpty
+import com.skohscripts.hermes.core.guards.fold
+
+/** What steers the writes of a sync (links R11 to R13): each part is off when its setting is absent or false. */
+data class LinkWrites(
+    val solvableState: String? = null,
+    val solvableStatuses: List<String> = emptyList(),
+    /** The labels that are a workflow state: a work item that has one does not become solvable. */
+    val workflowStates: List<String> = emptyList(),
+    val versionLabelPrefix: String? = null,
+    val relatedLinks: Boolean = true,
+)
+
+/** What the writes of a sync did (links R14): the work items as the tracker answered them, the error of each one that failed, the pairs marked. */
+data class WriteResult(val written: List<WorkItem>, val errors: Map<Long, String>, val related: Int)
+
+/** True when [status] starts with one of [triggerStatuses], without case or accents (links R11). */
+fun statusIsSolvable(status: String, triggerStatuses: List<String>): Boolean {
+    val folded = fold(status).trim()
+    return folded.isNotEmpty() && triggerStatuses.any { trigger -> fold(trigger).trim().let { it.isNotEmpty() && folded.startsWith(it) } }
+}
+
+/**
+ * The labels to add to and remove from [item] for the [links] that target it (links R11, R12): the solvable state
+ * and the version labels. Nothing while one of the links was never read.
+ */
+fun plannedLabels(item: WorkItem, links: List<RequestLink>, rules: LinkWrites): WorkItemChange {
+    if (links.isEmpty() || links.any { it.syncedAt == null }) return WorkItemChange()
+    val add = mutableListOf<String>()
+    val remove = mutableListOf<String>()
+    val solvable = rules.solvableState
+    val states = rules.workflowStates + listOfNotNull(solvable)
+    if (solvable != null && links.all { statusIsSolvable(it.status, rules.solvableStatuses) } && item.labels.none { label -> states.any { it.equals(label, ignoreCase = true) } }) {
+        add += solvable
+    }
+    rules.versionLabelPrefix?.let { prefix ->
+        val wanted = versions(links).map { prefix + it }
+        add += wanted.filter { it !in item.labels }
+        remove += item.labels.filter { it.startsWith(prefix) && it !in wanted }
+    }
+    return WorkItemChange(addLabels = add, removeLabels = remove)
+}
+
+private fun versions(links: List<RequestLink>) = links.mapNotNull { link -> link.version?.takeIf { it.isNotEmpty() } }.distinct()
+
+/**
+ * The writes of a sync on the work items of [links] (links R11 to R14): the labels of each work item, read live
+ * and changed once, then the related marks between the work items of each link. A failure is told to [failed] and
+ * does not stop the others.
+ */
+suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, rules: LinkWrites, failed: (String) -> Unit): WriteResult {
+    val written = mutableListOf<WorkItem>()
+    val errors = mutableMapOf<Long, String>()
+    if (rules.solvableState != null || rules.versionLabelPrefix != null) {
+        val targeting = links.flatMap { link -> link.workItems.map { it to link } }.groupBy({ it.first }, { it.second })
+        for (number in targeting.keys.sorted()) {
+            val requests = targeting.getValue(number)
+            try {
+                val change = plannedLabels(tracker.workItem(number), requests, rules)
+                val prefix = rules.versionLabelPrefix
+                if (prefix != null && prefix.endsWith("::") && versions(requests).size > 1) {
+                    failed(
+                        "work item #$number: ${versions(requests).size} versions under the scoped prefix $prefix: " +
+                            "the tracker keeps one label per scope; use a prefix that ends with one separator.",
+                    )
+                }
+                if (!change.isEmpty()) written += tracker.update(number, change)
+            } catch (e: TrackerException) {
+                errors[number] = "work item #$number: ${e.message}"
+                failed(errors.getValue(number))
+            }
+        }
+    }
+    return WriteResult(written, errors, if (rules.relatedLinks && Capability.LINKS in tracker.capabilities) relate(links, tracker, failed) else 0)
+}
+
+/** Marks the work items of each link as related, pair by pair (links R13); the number of marks added. */
+private suspend fun relate(links: List<RequestLink>, tracker: DeliveryTracker, failed: (String) -> Unit): Int {
+    // shortcut: a link to the same number in another project counts as there; compare the project when links cross projects.
+    val linked = mutableMapOf<Long, Set<Long>>()
+    val asked = mutableSetOf<Pair<Long, Long>>()
+    var added = 0
+    for (link in links) {
+        for ((index, a) in link.workItems.withIndex()) {
+            for (b in link.workItems.drop(index + 1)) {
+                // A pair is asked once per sync, whatever the answer and the link that holds it.
+                if (!asked.add(minOf(a, b) to maxOf(a, b))) continue
+                try {
+                    if (b in linked.getOrPut(a) { tracker.links(a).map { it.number }.toSet() }) continue
+                    tracker.addLink(a, b, LinkType.RELATES_TO)
+                    added++
+                } catch (e: TrackerException) {
+                    // GitLab refuses with 422 to relate a parent and its child: the pair is linked already.
+                    if ((e.reason as? TrackerError.HttpStatus)?.status != 422) failed("related #$a and #$b: ${e.message}")
+                }
+            }
+        }
+    }
+    return added
+}
+
+/** This link after the writes of [result] (links R14): the error of one of its work items, and [now] as its last sync when one was written. */
+fun RequestLink.afterWrites(result: WriteResult, now: String): RequestLink = copy(
+    error = error ?: workItems.firstNotNullOfOrNull { result.errors[it] },
+    syncedAt = if (result.written.any { it.number in workItems }) now else syncedAt,
+)
