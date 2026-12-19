@@ -64,7 +64,7 @@ class GitLabTrackerTest {
                 answer.headers.forEach { (name, value) -> append(name, value) }
                 append("Content-Type", "application/json")
             }.build()
-            respond(answer.body, HttpStatusCode.fromValue(answer.status), headers)
+            respond(answer.bytes ?: answer.body.encodeToByteArray(), HttpStatusCode.fromValue(answer.status), headers)
         },
     )
 
@@ -528,6 +528,25 @@ class GitLabTrackerTest {
         assertEquals(family.copy(parent = family.parent.copy(number = 1)), tracker().family(1))
         assertEquals(WorkItemFamily(FamilyItem(2, "Item 2", "", WorkItemState.CLOSED)), tracker().family(2))
         assertEquals("work item #9 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker().family(9) }.message)
+        assertEquals(0, fake.writeAttempts)
+    }
+
+    /** providers R29: a file is read by its address, with the token at the tracker's address only; a failure is the error of its status. */
+    @Test
+    fun readsAnAttachment() = runTest {
+        val bytes = byteArrayOf(-119, 80, 78, 71, 0, 1, 2)
+        fake.addProject(PROJECT, items(1L..1L))
+        fake.addUpload(PROJECT, "/uploads/0123456789abcdef0123456789abcdef/screen shot.png", bytes)
+        val upload = "$API/projects/example-group%2Fexample-project/uploads/0123456789abcdef0123456789abcdef/screen%20shot.png"
+        assertEquals(bytes.toList(), tracker().attachment(upload).toList())
+        assertEquals(TOKEN, requests.last().headers["PRIVATE-TOKEN"])
+        assertEquals("the tracker answered HTTP 404", assertFailsWith<TrackerException> { tracker().attachment(upload.replace("screen", "other")) }.message)
+
+        // Another host, another port or another scheme is not the tracker: no token goes there.
+        for (elsewhere in listOf("https://cdn.example.org/logo.png", "https://gitlab.example.org:8443/logo.png", "http://gitlab.example.org/logo.png")) {
+            assertEquals("the tracker answered HTTP 401", assertFailsWith<TrackerException> { tracker().attachment(elsewhere) }.message)
+            assertEquals(elsewhere to null, requests.last().let { "${it.url}" to it.headers["PRIVATE-TOKEN"] })
+        }
         assertEquals(0, fake.writeAttempts)
     }
 

@@ -21,7 +21,7 @@ fun mockClient(fake: FakeGitLab) = HttpClient(
             answer.headers.forEach { (name, value) -> append(name, value) }
             append("Content-Type", "application/json")
         }.build()
-        respond(answer.body, HttpStatusCode.fromValue(answer.status), headers)
+        respond(answer.bytes ?: answer.body.encodeToByteArray(), HttpStatusCode.fromValue(answer.status), headers)
     },
 )
 

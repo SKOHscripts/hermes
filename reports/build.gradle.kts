@@ -1,5 +1,5 @@
-// reports: PDF, Excel, CSV and inline-styled HTML (decision 0003). The walking skeleton has no report yet, only the
-// early check of OpenHTMLtoPDF in its tests (docs/spec/skeleton.md A2).
+// reports: PDF, Excel, CSV and inline-styled HTML (decision 0003). Its first report is the PDF of a release note
+// (docs/spec/release-notes.md R11 to R14); its tests keep the early check of OpenHTMLtoPDF (docs/spec/skeleton.md A2).
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
@@ -9,11 +9,17 @@ kotlin {
     jvm()
 
     sourceSets {
+        jvmMain.dependencies {
+            implementation(project(":core"))
+            implementation(libs.openhtmltopdf.pdfbox)
+            implementation(libs.jsoup)
+            implementation(libs.commonmark)
+            implementation(libs.commonmark.ext.gfm.tables)
+        }
         jvmTest.dependencies {
             implementation(kotlin("test"))
-            implementation(libs.openhtmltopdf.pdfbox)
+            implementation(libs.kotlinx.coroutines.test)
             implementation(libs.pdfbox)
-            implementation(libs.jsoup)
         }
     }
 }

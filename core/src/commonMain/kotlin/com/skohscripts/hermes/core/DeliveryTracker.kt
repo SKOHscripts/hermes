@@ -71,6 +71,9 @@ interface DeliveryTracker {
 
     /** Work item [number] and its child work items, each with the comments people wrote (R28). */
     suspend fun family(number: Long): WorkItemFamily
+
+    /** The bytes of the file at the web address [url] (R29), read with the token only when the address is the tracker's. */
+    suspend fun attachment(url: String): ByteArray
 }
 
 /**
@@ -95,6 +98,7 @@ enum class Capability(val label: String) {
     HISTORY("history"),
     COMMENTS("comments"),
     HIERARCHY("hierarchy"),
+    ATTACHMENTS("attachments"),
 }
 
 /**

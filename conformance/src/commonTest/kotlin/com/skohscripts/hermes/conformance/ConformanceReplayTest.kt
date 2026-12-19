@@ -13,6 +13,7 @@ import com.skohscripts.hermes.core.releasenotes.NoteSection
 import com.skohscripts.hermes.core.releasenotes.componentTable
 import com.skohscripts.hermes.core.releasenotes.defaultTitle
 import com.skohscripts.hermes.core.releasenotes.draftSections
+import com.skohscripts.hermes.core.releasenotes.imageSources
 import com.skohscripts.hermes.core.releasenotes.parentNumbers
 import com.skohscripts.hermes.core.releasenotes.releaseParent
 import com.skohscripts.hermes.core.releasenotes.resyncMerge
@@ -731,6 +732,7 @@ class ConformanceReplayTest {
             }
             JsonObject(item(read.parent, false) + ("children" to JsonArray(read.children.map { item(it, true) })))
         },
+        ("release-notes" to "imageSources") to cases { input -> JsonArray(imageSources(input.text("url")!!, input.text("trackerUrl")!!, input.text("project")!!).map(::JsonPrimitive)) },
         ("release-notes" to "resyncMerge") to cases { input ->
             val draft = input["draft"]!!.jsonObject
             val tracker = input["tracker"]!!.jsonObject

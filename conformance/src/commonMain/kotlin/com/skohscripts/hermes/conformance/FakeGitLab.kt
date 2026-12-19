@@ -28,7 +28,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /** An answer of [FakeGitLab] or [FakeRedmine]: status, headers other than the content type (always JSON), and body. */
-class FakeResponse(val status: Int, val headers: Map<String, String> = emptyMap(), val body: String = "")
+class FakeResponse(val status: Int, val headers: Map<String, String> = emptyMap(), val body: String = "", val bytes: ByteArray? = null)
 
 /** A way to make [FakeGitLab] or [FakeRedmine] answer wrong, for the error cases of the connectors (skeleton R18, providers R23). */
 sealed interface Fault {
@@ -57,6 +57,7 @@ class FakeGitLab(private val token: String) {
     private val links = mutableMapOf<Pair<String, Long>, MutableList<Link>>()
     private val comments = mutableMapOf<Pair<String, Long>, MutableList<Comment>>()
     private val families = mutableMapOf<Pair<String, Long>, WorkItemFamily>()
+    private val uploads = mutableMapOf<Pair<String, String>, ByteArray>()
 
     /** The labels of each project, in the order they came: those its work items bore when it was added, then those created. */
     private val labels = mutableMapOf<String, MutableList<Label>>()
@@ -92,6 +93,11 @@ class FakeGitLab(private val token: String) {
     /** Adds [link] to work item [number] of [project], as GitLab answers it, without its other side. */
     fun addLink(project: String, number: Long, link: Link) {
         links.getOrPut(project to number) { mutableListOf() } += link
+    }
+
+    /** Gives [project] the file [bytes] at the upload reference [path], `/uploads/<32 hexadecimal digits>/<name>`. */
+    fun addUpload(project: String, path: String, bytes: ByteArray) {
+        uploads[project to path] = bytes
     }
 
     /** Gives work item [family]'s parent of [project] its children and its comments, for the query endpoint. */
@@ -200,6 +206,7 @@ class FakeGitLab(private val token: String) {
         if (route == null) return error(404, "404 Not Found")
         val project = route.second[1].decodeURLPart()
         val items = projects[project] ?: return error(404, "404 Project Not Found")
+        if (route.first == "upload") return uploads[project to "/uploads/${route.second[2].decodeURLPart()}"]?.let { FakeResponse(200, bytes = it) } ?: error(404, "404 Not Found")
         if (route.first == "issues") return page(items.values.filter { query["state"] == null || query["state"] == "all" || state(it) == query["state"] }, query) { issue(it) }
         if (route.first == "milestones" && method == "GET") return page(milestones.getValue(project), query) { milestone(it) }
         if (route.first == "milestones" || route.first == "milestone") {
@@ -389,6 +396,7 @@ class FakeGitLab(private val token: String) {
             "item" to Regex("/projects/([^/]+)/issues/(\\d+)$"),
             "links" to Regex("/projects/([^/]+)/issues/(\\d+)/links$"),
             "link" to Regex("/projects/([^/]+)/issues/(\\d+)/links/(\\d+)$"),
+            "upload" to Regex("/projects/([^/]+)/uploads/([0-9a-f]{32}/.+)$"),
             "notes" to Regex("/projects/([^/]+)/issues/(\\d+)/notes$"),
             "milestones" to Regex("/projects/([^/]+)/milestones$"),
             "milestone" to Regex("/projects/([^/]+)/milestones/(\\d+)$"),

@@ -88,9 +88,12 @@ object DemoData {
 
     fun fakeRequests(key: String = REQUEST_KEY): FakeRedmine = FakeRedmine(key).apply { for ((request, parent) in requests) addRequest(request, parent) }
 
-    /** Work item 1 as a release note reads it: a comment, and two tasks that are not in the backlog. */
+    /** Work item 1 as a release note reads it: an image, a comment, and two tasks that are not in the backlog. */
     val family = WorkItemFamily(
-        FamilyItem(1, workItems[0].title, "What the first version delivers.", WorkItemState.CLOSED, listOf(HumanComment("Ana Example", "Checked on the demo.", "2026-02-05T10:00:00Z"))),
+        FamilyItem(
+            1, workItems[0].title, "What the first version delivers.\n\n<img src=\"$UPLOAD\" alt=\"A blue band\" width=\"240\" height=\"24\">", WorkItemState.CLOSED,
+            listOf(HumanComment("Ana Example", "Checked on the demo.", "2026-02-05T10:00:00Z")),
+        ),
         listOf(
             FamilyItem(101, "Describe the installation", "The steps to install the application.", WorkItemState.CLOSED),
             FamilyItem(102, "List the known limits", "", WorkItemState.OPEN, listOf(HumanComment("Ben Example", "Two limits so far.", "2026-02-06T15:30:00Z"))),
@@ -100,5 +103,14 @@ object DemoData {
     fun fake(token: String = TOKEN): FakeGitLab = FakeGitLab(token).apply {
         addProject(PROJECT, workItems, milestones, members)
         setFamily(PROJECT, family)
+        addUpload(PROJECT, UPLOAD, PIXEL.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
     }
+
+    /** The upload reference of the image of work item 1, for the PDF of a release note. */
+    const val UPLOAD = "/uploads/0123456789abcdef0123456789abcdef/band.png"
+
+    /** A PNG of one blue pixel, in hexadecimal. */
+    private const val PIXEL =
+        "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000" +
+            "000c49444154789c6390f7ab0400017600e7b68f53560000000049454e44ae426082"
 }

@@ -91,3 +91,29 @@ fun resyncMerge(sections: List<NoteSection>, fresh: List<NoteSection>, keepMissi
     val next = (kept.maxOfOrNull { it.order } ?: -1) + 1
     return (kept + fresh.filter { it.item !in known }.mapIndexed { index, section -> section.copy(order = next + index) }).sortedBy { it.order }
 }
+
+/** An upload reference of the tracker in the address of an image: `/uploads/<32 hexadecimal digits>/<file>`. */
+private val UPLOAD = Regex("/uploads/[0-9a-f]{32}/[^\\s)\"'>\\]]+")
+
+/**
+ * The addresses to try for the image reference [url] of a release note (release-notes R14), in order: an upload of
+ * the tracker through the API of [project] at [trackerUrl], then its own address when it is a web one; another web
+ * address as it is; none for anything else, or for an upload without tracker address.
+ */
+fun imageSources(url: String, trackerUrl: String, project: String): List<String> {
+    val reference = url.trim()
+    val web = reference.startsWith("http://") || reference.startsWith("https://")
+    val upload = UPLOAD.find(reference)?.value
+    return when {
+        upload != null && trackerUrl.isNotEmpty() && project.isNotEmpty() ->
+            listOfNotNull("${trackerUrl.trimEnd('/')}/api/v4/projects/${percentEncoded(project)}$upload", reference.takeIf { web })
+        web -> listOf(reference)
+        else -> emptyList()
+    }
+}
+
+/** [text] with every byte but the unreserved characters of a URL percent-encoded. */
+private fun percentEncoded(text: String): String = text.encodeToByteArray().joinToString("") { byte ->
+    val char = byte.toInt().toChar()
+    if (byte >= 0 && (char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' || char in "-._~")) "$char" else "%" + (byte.toInt() and 0xff).toString(16).uppercase().padStart(2, '0')
+}

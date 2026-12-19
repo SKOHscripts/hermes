@@ -82,6 +82,8 @@ class InMemoryTracker(
 
     override suspend fun family(number: Long): WorkItemFamily = unsupported(Capability.HIERARCHY)
 
+    override suspend fun attachment(url: String): ByteArray = unsupported(Capability.ATTACHMENTS)
+
     override suspend fun createMilestone(milestone: MilestoneChange): Milestone {
         checkWriteLock("POST", "/milestones", DELIVERY_TRACKER_WRITE, emptyList())
         fun given(text: String?) = text?.takeIf { it.isNotEmpty() }

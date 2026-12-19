@@ -19,6 +19,7 @@ kotlin {
             dependencies {
                 implementation(project(":providers"))
                 implementation(project(":storage"))
+                implementation(project(":reports"))
                 implementation(project(":conformance"))
                 implementation(libs.ktor.client.cio)
                 implementation(libs.ktor.server.cio)
@@ -54,8 +55,8 @@ val collectJars = tasks.register<Sync>("collectJars") {
 // jdk.crypto.ec, which jdeps does not report and without which a TLS handshake with an elliptic-curve certificate
 // fails in the image only (docs/spec/build.md § Decisions). Run jdeps again when a library is added.
 val runtimeModules = listOf(
-    "java.base", "java.desktop", "java.instrument", "java.logging", "java.management", "java.sql", "jdk.net",
-    "jdk.security.auth", "jdk.unsupported", "jdk.crypto.ec",
+    "java.base", "java.desktop", "java.instrument", "java.logging", "java.management", "java.net.http", "java.sql",
+    "jdk.net", "jdk.security.auth", "jdk.unsupported", "jdk.crypto.ec",
 )
 
 val jlinkRuntime = tasks.register<Exec>("jlinkRuntime") {
