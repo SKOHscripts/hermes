@@ -318,7 +318,8 @@ withdrawn in the index.
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
   `LoopbackOnly`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
 - **`wall-e`**: moved to `ci-robot.md` § Design.
-- **`reports`**: the PDF of a release note (`release-notes.md` § Design) and the test of A2, which parses the HTML
+- **`reports`**: the PDF of a release note (`release-notes.md` § Design), the workbook of the priorities
+  (`collaborative-priorities.md` § Design) and the test of A2, which parses the HTML
   with jsoup before OpenHTMLtoPDF (`build.md` § Decisions); its test task declares `HERMES_PDF_SAMPLE` as an input,
   so a new sample reruns it.
 
