@@ -167,8 +167,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R25.** When the page is shown, its refresh line says "Last refresh: <yyyy-MM-dd HH:mm>.", the time of the
   project's last refresh (`storage.md` R12) in the machine's time zone, or "Never refreshed.", next to a "Refresh"
   button. When `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, and redirects
-  (303) to the page whose form sent it, `/work-items` when its `back` parameter says so (`backlog.md` R1) and `/to-do`
-  otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open, <c> closed, <p> no
+  (303) to the page whose form sent it, `/work-items` or `/milestones` when its `back` parameter says so (`backlog.md`
+  R1, R15) and `/to-do` otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open, <c> closed, <p> no
   longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed: <message>. The cache is
   as it was.", which HERMES also writes on its standard error after "refresh: ".
 - **R26.** When the plan has open items, the list starts with the title "Work to do, by step and by priority: as of

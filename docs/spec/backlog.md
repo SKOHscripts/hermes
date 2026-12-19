@@ -2,18 +2,18 @@
 
 _Role: the page of work items of the application, the inventory of the backlog read from the local cache: its
 filters, its counters, its columns, the completeness of each item, the hygiene panel and the CSV export; and the
-edit of one work item, the first write the application sends, and the same change on several. The other edits (the
-blockers of an item, milestones, theme labels) are the next parts of the slice. Files covered:
+edit of one work item, the first write the application sends, of several and of its blockers; and the page of the
+milestones, which creates and changes them. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Backlog.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Edit.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogPage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogEdit.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/MilestonesPage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/RefreshRoute.kt`. Tests: `BacklogTest.kt`,
-`BacklogPageTest.kt`, `BacklogEditTest.kt`._
+`BacklogPageTest.kt`, `BacklogEditTest.kt`, `MilestonesPageTest.kt`._
 
 Status: the inventory implemented on 2026-12-19 (#90), the edit of one item (#94), of several (#96) and of the
-blockers of one item (#98) on 2026-12-19; the milestones and the theme labels are not specified yet. Tickets: #13,
-#90, #94, #96, #98.
+blockers of one item (#98) and the milestones (#100) on 2026-12-19. Tickets: #13, #90, #94, #96, #98, #100.
 
 ## 1. Business need
 
@@ -160,6 +160,32 @@ then the one user of the machine sees everything.
   written. A change of links alone counts as a change for the notice of R10; a read that fails is a failed edit
   (BKL-25).
 
+#### The milestones
+
+- **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES": the navigation, where
+  "Milestones" follows "Work items" and "To do", the project line, the refresh line, whose button returns to this
+  page, the notice, and the cached milestones in a table, the open ones first, then by due date, those without one
+  last, then by title: the title, linked to the milestone's address when it has one, the state, "open" or "closed",
+  the start date, the due date, the description, and "Edit", which opens the form of that milestone: its title, its
+  start date and its due date as dates, its description, and its state, a list of "unchanged" and "close" for an
+  open milestone, "reopen" for a closed one (BKL-06). Under the table, "New milestone" is the form of a creation:
+  title, required, start date, due date and description (BKL-31). An empty cache says "No milestone in the cache."
+  above the creation form: the refresh line fills it, and nothing is read from the tracker to show the page
+  (BKL-33).
+- **R16.** When `POST /milestones` is requested, HERMES creates the milestone through the connector (`providers.md`
+  R25) with the title, the dates and the description of the form, the title and the dates trimmed, then refreshes
+  the cache (`storage.md` R16) and redirects (303) to the page, whose notice says "Milestone <title> created.". A
+  blank title sends nothing and says "A milestone needs a title."; a date that is not written `YYYY-MM-DD` sends
+  nothing and says "A date is written YYYY-MM-DD."; a failure of the write or of the refresh says "The milestone
+  could not be saved: <message>.", also written on the standard error after "milestones: ". A form sent from
+  another origin gets 403 (`work-queues.md` R34) (BKL-31).
+- **R17.** When `POST /milestones/<id>` is requested for a cached milestone, HERMES changes it through the connector
+  in one write: the title when it is not blank, a blank title keeping the old one; the start date, the due date and
+  the description always, an empty one clearing it; and its closing or its reopening when the form asks it. It then
+  refreshes the whole cache, as the work items carry the title and the due date of their milestone, redirects (303)
+  to the page and says "Milestone <title> changed.", with the title the tracker answers. The dates, the failures
+  and the other origin are those of R16; an ID that is not a cached milestone gets 404 (BKL-32).
+
 ### Business rules and data
 
 - **Work item**: as cached (`storage.md` R13), with every field the connector reads (`providers.md` R1).
@@ -247,6 +273,12 @@ then the one user of the machine sees everything.
 - R14: the links to create, to replace and to remove, the mutual block (`BacklogTest.kt::plansTheBlockerLinks`);
   the links then the section in one write, the backup, the same set that writes nothing, the form without the
   field, a link that fails (`BacklogEditTest.kt::changesTheBlockers`).
+- R15: the navigation, the order of the rows, their cells, the form of an open milestone and of a closed one, the
+  creation form, the empty cache (`MilestonesPageTest.kt::listsTheMilestones`).
+- R16: a creation and its notice, the cache refreshed, a blank title, a bad date, a failure, 403
+  (`MilestonesPageTest.kt::createsAMilestone`).
+- R17: a change of every part, a blank title, dates cleared, closing and reopening, the items of the cache that
+  follow, 404, a failure (`MilestonesPageTest.kt::changesAMilestone`).
 - **A2.** The owner selects rows with the header box in their browser and checks the count as it changes: no test
   runs the script.
 - **A1.** The owner opens the export of the demo in the spreadsheet they use and checks the columns, the accents and
@@ -256,9 +288,8 @@ then the one user of the machine sees everything.
 
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
-- **The other edits**: the milestones
-  (BKL-06, BKL-31, BKL-32, BKL-33) and the theme labels (BKL-07, BKL-34, BKL-35, BKL-36): the next parts of this
-  slice, each with its issue.
+- **The theme labels**, created, renamed and deleted (BKL-07, BKL-34, BKL-35, BKL-36): the reference does it from
+  its page of themes and returns there; they come with that page, in the "Themes" slice.
 - **The type of an item**, "tracked request" or "development": its badge and the split rate (the rest of BKL-01),
   its filter (the rest of BKL-12), its counters (the rest of BKL-14) and its column of the export (the rest of
   BKL-45) need the links between requests and work items: the slice "Redmine connector, links and sync".
@@ -290,7 +321,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
   form of R11 is written by `BacklogPage.kt` around the table; `bulk.js`, a resource the page carries inline, works
   the header box and the count. For R14 the route sends the link writes of `blockerLinks`, then writes the section
   with `withBlockedBySection`. `Main.kt` builds the tracker with `descriptionWrites(profile, store)`: the managed
-  regions of the profile, and `LocalStore.saveDescriptionBackup` as the backup.
+  regions of the profile, and `LocalStore.saveDescriptionBackup` as the backup. `MilestonesPage.kt` holds the page
+  of the milestones and its two writes (R15 to R17), each followed by `refreshCache`; `RefreshRoute.kt` lets a
+  refresh return to it.
 - **`app`** (jvmMain): `BacklogPage.kt` holds `GET /`, `GET /work-items`, `GET /work-items.csv` and the answer to
   any other path (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue
   (`work-queues.md` R35). `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
@@ -308,6 +341,9 @@ None: the page reads the cache of `storage.md` R13.
 | `GET /work-items.csv[?state=&milestone=&label=]` | 200, the export (R7). |
 | `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). |
 | `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The blockers: `blockedBy` (one per chosen item) and `manageBlockers` (R14). |
+| `GET /milestones` | 200, the page of the milestones (R15). |
+| `POST /milestones` | 303 to the page; 403 (R16). Fields: `title`, `startDate`, `dueDate`, `description`. |
+| `POST /milestones/<id>` | 303 to the page; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |
 | `POST /work-items/bulk[?…filters]` | 303 to the inventory with the filters; 403 (R12). Fields: `item` (one per selected row), `milestone` (a title, or "-" to remove it), `addLabels`, `removeLabels`, `addTheme`, `removeTheme`. |
 
 ```kotlin
@@ -353,6 +389,7 @@ catalogue.
 | R11 | `BacklogPage.kt`, `bulk.js` | `BacklogEditTest.kt` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R13 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
+| R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt` | `MilestonesPageTest.kt` |
 | R14 | `BacklogEdit.kt`, `Edit.kt`, `Main.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 
 ### Decisions and pitfalls
@@ -391,6 +428,13 @@ catalogue.
   (`work-queues.md` R18), with today the day of the case's `now`; `backlogCsv`, every cell but `tracked`
   (§ Out of scope), a state "opened" read as "open" and the blockers without the reference marks that the rewrite
   drops (above); `backlogCounters` and `inventoryOrder` wait for the links and for the hierarchy.
+- **A milestone write refreshes the whole cache** (2026-12-19, #100): the reference refreshes the milestones after
+  a creation and everything after a change. The rewrite has one refresh, the one of the "Refresh" button, and uses
+  it for both: no second way to write the cache, at the price of reading the items again after a creation.
+- **The milestones have their own page** (2026-12-19, #100), not a panel of the inventory: the forms work without a
+  script, and the inventory stays a table.
+- **A date is checked before it is sent** (2026-12-19, #100): the reference sends what the form holds and logs the
+  tracker's refusal; the rewrite says what is wrong.
 - **The edit of blockers writes no status** (2026-12-19, #98): a new row of the section has an empty status, as in
   the reference; the dependency run fills it (`dependencies.md` R19). The current blockers are read from the cached
   description, so a section changed on the tracker since the last refresh is compared late: the write itself starts
