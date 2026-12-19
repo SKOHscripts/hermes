@@ -277,6 +277,7 @@ internal fun Application.linksPage(
                         p { +message("links.projectHint", delivery.project) }
                     }
                     workbookSection(profile, importedAt, query.query, now())
+                    exportsSection(query.query)
                     if (recorded.isEmpty()) {
                         p { +message("links.empty") }
                         return@body

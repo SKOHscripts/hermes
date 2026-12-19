@@ -31,6 +31,10 @@ import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
 import com.skohscripts.hermes.core.links.LinkFilters
 import com.skohscripts.hermes.core.links.opinionsDiverge
+import com.skohscripts.hermes.core.links.csvSafe
+import com.skohscripts.hermes.core.links.filterRecall
+import com.skohscripts.hermes.core.links.linkCsvRows
+import com.skohscripts.hermes.core.priorities.WorkbookTexts
 import com.skohscripts.hermes.core.links.linkRow as ratedRow
 import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.priorities.Stakeholder
@@ -609,6 +613,54 @@ class ConformanceReplayTest {
         ("links" to "opinionsDiverge") to cases { input ->
             val link = RequestLink(1, reviews = reviews(input["ratings"]!!.jsonObject), arbitration = (input["arbitration"] as? JsonPrimitive)?.intOrNull)
             JsonPrimitive(opinionsDiverge(link, input.strings("stakeholders").orEmpty().map { Stakeholder(it, it) }, input["threshold"]!!.jsonPrimitive.int))
+        },
+        ("exports-and-sharing" to "csvCellSafe") to cases { input -> input["value"]!!.jsonPrimitive.let { if (it.isString) JsonPrimitive(csvSafe(it.content)) else it } },
+        // The cells as texts: the reference writes "2.0" where the file says "2", and the columns have the application's words (exports-and-sharing.md).
+        ("exports-and-sharing" to "csvExport") to { fixture ->
+            for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
+                val input = case["input"]!!.jsonObject
+                val expected = case["expected"]!!.jsonObject
+                val raters = raters(input)
+                val rows = input["links"]!!.jsonArray.map { it.jsonObject }.map { link ->
+                    val comments = (link["comments"] as? JsonObject).orEmpty().mapValues { it.value.jsonPrimitive.content }
+                    val ratings = (link["ratings"] as? JsonObject).orEmpty().mapValues { it.value.jsonPrimitive.int }
+                    val items = workItemIds(link.text("workItems").orEmpty())
+                    ratedRow(
+                        RequestLink(
+                            link["request"]!!.jsonPrimitive.long, items,
+                            parent = (link["parent"] as? JsonPrimitive)?.longOrNull, subject = link.text("subject").orEmpty(), status = link.text("status").orEmpty(),
+                            batch = link.text("batch").orEmpty(), version = link.text("version"),
+                            followed = (link["followed"] as? JsonObject).orEmpty().mapValues { it.value.jsonPrimitive.content },
+                            reviews = (ratings.keys + comments.keys).associateWith { Review(ratings[it], comments[it].orEmpty()) },
+                        ),
+                        if (link.text("workItemState") == "closed") items.toSet() else emptySet(),
+                        raters,
+                    )
+                }
+                val texts = WorkbookTexts({ it }, { it }, { it }, { _, _ -> "" }, "opened", "closed")
+                val lines = linkCsvRows(dashboardRows(rows), raters, input.strings("followedFields").orEmpty(), texts)
+                val wanted = expected["rows"]!!.jsonArray.map { row ->
+                    row.jsonArray.map { cell -> (cell as? JsonPrimitive)?.let { if (it.isString) it.content else shownPriority(it.doubleOrNull) }.orEmpty() }
+                }
+                assertEquals(expected.strings("columns")!!.size, lines.first().size, "csvExport/columns")
+                assertEquals(wanted, lines.drop(1), "csvExport/${case["id"]!!.jsonPrimitive.content}")
+            }
+        },
+        ("exports-and-sharing" to "filterRecall") to cases { input ->
+            val filters = input["filters"]!!.jsonObject
+            fun flag(name: String) = filters[name]?.jsonPrimitive?.boolean ?: false
+            val wanted = LinkFilters(
+                filters.strings("batches").orEmpty(), filters.strings("statuses").orEmpty(), filters.strings("versions").orEmpty(), filters.strings("myPriorities").orEmpty(),
+                flag("remainingOnly"), flag("resolvedOnly"), flag("driftOnly"), flag("withoutWorkItem"),
+            )
+            JsonArray(
+                filterRecall(wanted).map { (kind, values) ->
+                    buildJsonObject {
+                        put("kind", kind)
+                        if (!kind.endsWith("Only") && kind != "withoutWorkItem") put("values", JsonArray(values.map { JsonPrimitive(it) }))
+                    }
+                },
+            )
         },
         ("links" to "linkFilters") to cases { input ->
             val filters = input["filters"]!!.jsonObject
