@@ -52,7 +52,8 @@ then the one user of the machine sees everything.
   three filters as lists: the two states, the milestones and the labels that the cached items carry, in alphabetical
   order (the correction of BKL-13), each with "all" first and the active value selected. When a filter is active,
   the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear all" linking to the
-  page without filters. When no item passes, the page shows "No work item passes these filters." in place of the
+  page without filters. When the milestone filter names a release, its dashboard comes above the counts
+  (`forecast.md` R17). When no item passes, the page shows "No work item passes these filters." in place of the
   table.
 - **R3.** When the inventory is shown, three counters count the filtered list (BKL-14): "<n> work items" ("1 work
   item"), linking to the page without filters; "<o> open" and "<c> closed", each linking to the page with that state
@@ -165,7 +166,7 @@ then the one user of the machine sees everything.
 - **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES": the navigation, where
   "Milestones" follows "Work items", "To do" and "Categorise", the project line, the refresh line, whose button returns to this
   page, the notice, and the cached milestones in a table, the open ones first, then by due date, those without one
-  last, then by title: the title, linked to the milestone's address when it has one, the state, "open" or "closed",
+  last, then by title: the title, linked to the inventory filtered on that milestone, the state, "open" or "closed",
   the start date, the due date, the readiness of the release (`forecast.md` R16, which also lists the releases
   that only work items name), the description, and "Edit", which opens the form of that milestone: its title, its
   start date and its due date as dates, its description, and its state, a list of "unchanged" and "close" for an

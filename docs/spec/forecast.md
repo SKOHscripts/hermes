@@ -2,17 +2,21 @@
 
 _Role: the forecast: what "done" means for a projection, the team throughput, the weekly samples, the Monte Carlo
 forecast in weeks, the order of versions, the remaining effort of a work item, the working days, and the readiness
-of each release, with its projected end, its slip, its risk and its overlaps, shown on the page "Milestones". The
-version dashboard, the team flow and the roadmap are the next parts of the slice. Files covered:
+of each release, with its projected end, its slip, its risk and its overlaps, shown on the page "Milestones", and
+the dashboard of one version, with its burn-up and its go/no-go, shown on the page of work items. The team flow
+and the roadmap are the next parts of the slice. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Forecast.kt`,
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Readiness.kt`, and the readiness shown by
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/MilestonesPage.kt`. Tests: `ForecastTest.kt`,
-`ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ReadinessTest.kt`, `MilestonesPageTest.kt`, `ProfileTest.kt`,
-`ConformanceReplayTest.kt`._
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Readiness.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/VersionDashboard.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleasePages.kt`, and the readiness shown by
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/MilestonesPage.kt` and
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogPage.kt`. Tests: `ForecastTest.kt`,
+`ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ReadinessTest.kt`, `VersionDashboardTest.kt`,
+`MilestonesPageTest.kt`, `BacklogPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: the core of the forecast implemented on 2026-12-19 (#103), the working days taken from the shared module
-on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123); the version dashboard, the
-team flow and the roadmap are not specified yet. Tickets: #18, #38, #103, #123.
+on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123), the dashboard of a version
+on 2026-12-19 (#126); the team flow and the roadmap are not specified yet. Tickets: #18, #38, #103, #123, #126.
 
 ## 1. Business need
 
@@ -29,9 +33,9 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 ### Users and roles
 
-- **The product owner**, who reads the readiness of the releases on the page "Milestones" (R16), and will read
-  the rest on the pages of the next parts.
-- **The later parts of the slice** (version dashboard, roadmap, weekly report), which call the same functions.
+- **The product owner**, who reads the readiness of the releases on the page "Milestones" (R16) and the
+  dashboard of a version on the page of work items (R17), and will read the rest on the pages of the next parts.
+- **The later parts of the slice** (team flow, roadmap, weekly report), which call the same functions.
 
 ### Requirements
 
@@ -149,7 +153,45 @@ random computation owes its reader: the number of trials, the seed, the history 
   throughput: undetermined, no work item has a done day yet. No end is projected."; N has one decimal, two under
   1. When a cautious date is shown, a second sentence says what it rests on: "Cautious dates: 10000 trials with
   the seed 1234, drawn from the last 26 weeks, N of them with work done.", followed under 4 such weeks by "Under
-  4 such weeks, they are not to be trusted." (R6).
+  4 such weeks, they are not to be trusted." (R6). The title of a release leads to the page of work items
+  filtered on it, where its dashboard is (R17).
+
+#### The dashboard of a version
+
+- **R17.** When the page of work items is filtered on a release (`backlog.md` R2) that a milestone or a work item
+  names, HERMES shows the dashboard of that version above the inventory, whatever the other filters (FCS-07):
+  "Version <title>", the description of the milestone, "Open in the tracker" linked to its address, the two
+  sentences of R16, and a table of its figures on the current day, written as in R16: progress, done, remaining,
+  start date, due date, projected end, cautious date and risk (FCS-20). Then "Open work items by state", one row
+  per workflow state that has open items (R10), a near-final one marked "(near-final)", with its count and its
+  share of the open items as a bar and a whole percentage, or "No open work item has a workflow state."
+  (FCS-24); "Burn-up", the chart of R19 drawn from the series of R18, or "No work item of this version has a
+  creation date: no burn-up."; and, when the profile has its `dependencies`, "Go / no-go" (R20). The milestone
+  comes from the cache, which a refresh fills with the work items: nothing is read from the tracker to show the
+  dashboard (FCS-37). A title that names no release shows no dashboard.
+- **R18.** When HERMES rebuilds the burn-up of a release on a day, it gives one point a day from the earliest
+  creation day of its work items to that day: the items created by that day, counted as delivered from the day
+  they were closed and as open before, the scope being their sum. A work item without creation date is in no
+  point, and without any there is no series. Over more than a given number of points, 120 by default, it keeps
+  one day in every span ÷ points, rounded down, and always ends on the day (FCS-21).
+- **R19.** When HERMES draws the burn-up of a series, the chart spans 365 days that end on the latest of the day,
+  the due date, the projected end and the P50 and P85 dates. A point of the series before the window is cut, and
+  the lines start at the left edge from the last of them. The chart holds the scope line and the delivered line,
+  scaled to the largest scope, at least 1; the first day of each month of the window; the place of the due date;
+  and, while open items remain at the last point, a projection line from the last delivered point to the scope
+  at the projected end, and one such line to the P50 date and one to the P85 date. Every place is given to one
+  decimal, from the left and from the top, on a width of 100 and a height of 36 by default. An empty series has
+  no chart (FCS-22). On the page the lines differ by their stroke, thin for the scope, thick for what is
+  delivered, dashed for the projection, dotted for the forecast, and a sentence under the chart says the window,
+  the last scope and delivered counts, and each date drawn.
+- **R20.** When HERMES gives the go/no-go of a release, it runs six checks, in this order, and says "GO" when all
+  pass and "NO GO" otherwise (FCS-23): every work item of the release is closed, else the number still open;
+  every open must-have item is closed, else their numbers; no open item is blocked, by a work item of its
+  blocked-by section that is open in the project or by any request the section lists, a lifted one included,
+  else their numbers; the open items are all in a near-final state, else the number upstream; the release has a
+  due date; the projected end does not slip (R11), else the days of the slip. A list of numbers holds the first
+  six. A must-have item bears the label `workQueues.importance.mustHave` of the profile, without case; without
+  that key no item is one.
 
 ### Business rules and data
 
@@ -167,7 +209,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 - **Generator of a trial**: `kotlin.random.Random`, seeded with the SplitMix64 mix of the seed plus the trial
   number (from 1) times the 64-bit golden-ratio constant. The same algorithm on every Kotlin target.
 - **Parity.** The fixtures `weeklyThroughputSamples`, `teamThroughput`, `monteCarloForecast`, `versionOrder`,
-  `remainingEffort`, `releaseReadiness` and `versionOverlaps` of `conformance/fixtures/forecast/` are replayed
+  `remainingEffort`, `releaseReadiness`, `versionOverlaps`, `burnReconstruction`, `burnupChart` and `goNoGo` of
+  `conformance/fixtures/forecast/` are replayed
   (`ConformanceReplayTest.kt`), with the five calendar fixtures of R9: the drawn cases of the forecast within the
   week of tolerance each case gives, every other case exactly, numbers compared as numbers to 9 decimals
   (`conformance.md` R6). The replay of `releaseReadiness` writes the throughput and the remaining effort to one
@@ -201,6 +244,11 @@ random computation owes its reader: the number of trials, the seed, the history 
   listed from the item alone (R10, R16).
 - A release without due date: no slip, and its risk is "ok" unless it is empty or done (R13).
 - A milestone that is closed while items remain: rated like the others; the page lists it after the open ones.
+- A work item closed without a closing date: open in every point of the burn-up (R18). A creation date after the
+  day, from a clock ahead: one point, on the earliest creation day.
+- A blocker that the project does not hold, or that is closed: it blocks nothing (R20).
+- A profile without `dependencies`: the dashboard has no go/no-go, as nothing says what a state or a blocked-by
+  section is (R17).
 
 ### Non-functional requirements
 
@@ -252,6 +300,19 @@ random computation owes its reader: the number of trials, the seed, the history 
   undetermined throughput and the one measured since the first work item done
   (`MilestonesPageTest.kt::showsTheReadiness`).
 - R10 to R14: the fixtures `releaseReadiness` and `versionOverlaps`, replayed (the replay of `conformance.md`).
+- R17: the dashboard of a release with its sentences, its figures, its states, its chart and its failed checks;
+  the same figures under another filter; a release without work item; no dashboard without a release in the
+  filter or for an unknown title (`BacklogPageTest.kt::showsTheDashboardOfAVersion`); a profile without
+  `dependencies` (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`).
+- R18: a point a day, an item without creation date, a long history sampled, a release born on the day, no
+  series (`VersionDashboardTest.kt::rebuildsTheBurnUp`).
+- R19: the window and its right edge, the two lines, the projection, the forecast lines, the months and the due
+  date, the history cut, nothing remaining, no series, a release without scope
+  (`VersionDashboardTest.kt::drawsTheBurnUp`).
+- R20: every check passing, an early end, each failed check with its count or its six numbers, the blockers that
+  block nothing (`VersionDashboardTest.kt::checksTheGoNoGo`); a cached work item read with its state, its
+  must-have label and every listed blocker (`VersionDashboardTest.kt::readsTheCacheForTheGoNoGo`).
+- R18 to R20: the fixtures `burnReconstruction`, `burnupChart` and `goNoGo`, replayed.
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
 
@@ -263,12 +324,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
   entered their release, and the place where the scope margin of R11 is shown (the rest of FCS-10); the costs of
   the workflow states from recorded durations, with the effort written under the remaining count (the rest of
   FCS-02); the day an item entered its state, without which an open near-final item is done and counts in no
-  week of the throughput (R1). Until the cache records the transitions, the page gives the readiness neither
-  costs nor scope growth.
-- **The version dashboard**: the dashboard of a filtered release (FCS-07), its figures (FCS-20), the link of a
-  release title to the inventory filtered on it (the rest of FCS-17), the burn-up series and chart (FCS-21,
-  FCS-22), the go/no-go checklist (FCS-23), the split of the open items by state as bars (FCS-24), and the first
-  access without release metadata (FCS-37): the part that follows the readiness.
+  week of the throughput (R1); the daily snapshots of a release, which replace the rebuilt burn-up of R18 from
+  the first one on and see the items that entered or left it (the rest of FCS-21). Until the cache records the
+  transitions, the page gives the readiness neither costs nor scope growth: #127.
 - **The team flow**: its panel (FCS-08), the delivery time (FCS-25), the bottlenecks (FCS-26) and the stuck items,
   with the correction the inventory decided (FCS-27): a part of their own.
 - **The roadmap** (FCS-09, FCS-28, FCS-29, FCS-30, FCS-31, FCS-32): a part of its own.
@@ -299,6 +357,12 @@ Each feature of the inventory that this part does not cover goes to the part or 
   throughput and the samples on all of them, takes the holidays of the profile around the day
   (`Workdays.holidaysFor`) and renders the table (R16). `milestonesPage` takes the day as a function, the system's
   by default, so that a test fixes it.
+- **`core`** (commonMain, `forecast/VersionDashboard.kt`): `reconstructBurn` (R18), `burnupChart` (R19),
+  `gateItems` and `goNoGo` (R20), pure functions.
+- **`app`** (`ReleasePages.kt`): what the two pages share, `releases`, which computes the readiness of every
+  release, the sentences on the throughput and the texts of a row (R16); and the dashboard, `versionDashboard`,
+  which computes it and renders its section, the chart as an inline SVG without script (R17). `BacklogPage.kt`
+  calls it when its filter names a release.
 - Nothing in `storage` or `providers`: no migration.
 
 ### Data model and migrations
@@ -320,12 +384,20 @@ None.
 | `flowItems(items, workflowStates)` | cached work items, the profile's states | the `FlowItem` of each (R10) |
 | `releaseReadiness(items, milestones, workflowStates, nearFinalStates, today, throughput, holidays, samples, trials, costs, scopeGrowth)` | `today` and the holidays as `LocalDate`, the throughput in items a week; the last five optional | one `Readiness` per release, in the order of R10 (R10 to R13) |
 | `versionOverlaps(releases)` | a `ReleaseSpan(release, startDate, projectedEnd, dueDate)` each, `Readiness.span` | an `Overlap(next, nextDays, previous, previousDays)` by title, for the flagged releases only (R14) |
+| `reconstructBurn(items, today, maxPoints = 120)` | the `FlowItem` of a release, with `createdAt` | a `BurnPoint(date, open, delivered)` each, with `scope` (R18) |
+| `burnupChart(series, today, dueDate, projectedEnd, p50, p85, width = 100.0, height = 36.0)` | the series in date order; the dates optional | a `BurnupChart`, or `null` (R19) |
+| `gateItems(items, dependencies, mustHaveLabel, workItemLink)` | cached work items, the settings that read a blocked-by section | a `GateItem(id, open, workflowState, mustHave, blockedBy, requestBlockers)` each (R20) |
+| `goNoGo(release, all, nearFinalStates, dueDate, slipDays)` | the items of the release, those of the project | a `GoNoGo`: six `GateResult(check, ok, count, items)` and `go` (R20) |
 
 `FlowItem(id, open, closedAt, workflowState, stateSince, release, releaseDue)`: "Business rules and data".
 `Readiness` holds the release, its milestone or `null`, the counts, the remaining effort, the two percentages, the
 `StateCount(state, count, nearFinal)` of the open items, the due date and the days remaining, the start point, the
 two projected ends, the three forecast dates, the `Risk` (`EMPTY`, `DONE`, `OVERDUE`, `AT_RISK`, `OK`), and
-`slip(end)`, the days from the due date to a date. Constants: `THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`,
+`slip(end)`, the days from the due date to a date. `BurnupChart` holds the scope, delivered and projection lines
+as `ChartPoint(x, y)`, the projection date, the `ForecastLine(percentile, date, line)` of P50 and P85, the place
+of the due date, the largest scope, the two ends of the window and the months with their place. `GateCheck` is
+one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINAL`, `DUE_DATE_SET`,
+`NO_PROJECTED_SLIP`. Constants: `BURN_POINTS`, `BURNUP_WINDOW_DAYS`, `GATE_LISTED`, `THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`,
 `FORECAST_TRIALS`, `FORECAST_SEED`, `HORIZON_WEEKS`, `MIN_ACTIVE_WEEKS`, `WORKING_DAYS_PER_WEEK`, `NEAR_DUE_DAYS`.
 
 ### Traceability
@@ -340,7 +412,9 @@ two projected ends, the three forecast dates, the `Risk` (`EMPTY`, `DONE`, `OVER
 | R9 | `core/build.gradle.kts` | `WorkingDaysTest.kt`, `ConformanceReplayTest.kt` |
 | R10 to R14 | `Readiness.kt` | `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
 | R15 | `Profile.kt` | `ProfileTest.kt` |
-| R16 | `MilestonesPage.kt` | `MilestonesPageTest.kt` |
+| R16 | `MilestonesPage.kt`, `ReleasePages.kt` | `MilestonesPageTest.kt` |
+| R17 | `ReleasePages.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
+| R18 to R20 | `VersionDashboard.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -404,6 +478,20 @@ two projected ends, the three forecast dates, the `Risk` (`EMPTY`, `DONE`, `OVER
 - **The scope margin is computed and not shown yet** (2026-12-19, #123): the inventory keeps FCS-10 and asks where
   it is shown. The second projection exists (R11) and is replayed; its factor needs the days the items entered
   their release, which the cache does not record, so the page gives none and shows no margin ("Out of scope").
+- **The dashboard is on the page of work items** (2026-12-19, #126): as in the reference, it appears when the
+  inventory is filtered on a release, and the title of a release on the page "Milestones" leads there; the link
+  to the tracker, which that title carried, is on the dashboard.
+- **A release born on the day has one point** (2026-12-19, #126): the reference counts a span of one day at least
+  and so adds a point for the next day; the series here ends on the day, as its rule says.
+- **A lifted request still blocks the go** (2026-12-19, #126): the reference counts every request of the
+  blocked-by section, a lifted one included, and the inventory records it (FCS-23). Kept as it is: the work
+  queues already ignore a lifted request, and the go/no-go is the stricter reading before a release.
+- **The chart is told by its strokes and a sentence** (2026-12-19, #126): no colour carries a meaning, so the
+  chart reads the same in both themes and in print, and the sentence under it gives every date drawn to a reader
+  who cannot see it.
+- **The dashboard computes the readiness of every release** (2026-12-19, #126): the overlaps of a version need
+  its neighbours, so `releases` runs whole at each display of a filtered inventory, the forecast included.
+  shortcut: nothing is kept between two displays, to revisit if a project with many releases shows a slow page.
 - **Pitfall: `kotlin.math.round`, not `roundToInt`**: the first rounds a half to the even number, as the
   reference's `round` does; the second rounds it up, and 2.5 working days would become 3.
 - **Its own item type** (2026-12-19, #103): `PlanItem` of the planner holds the same fields but is built with the
@@ -422,6 +510,8 @@ None.
 
 ### Impacts on existing specs
 
-- `backlog.md` R15: the table of the page "Milestones" gains the columns of R16 and lists the releases of R10.
+- `backlog.md` R15: the table of the page "Milestones" gains the columns of R16 and lists the releases of R10;
+  the title of a release links to the filtered inventory (R17).
+- `backlog.md` R2: the inventory filtered on a release shows the dashboard of R17.
 - `skeleton.md`: the profile gains the `forecast` keys (R15).
 - `docs/spec/README.md` gains its index row and `docs/plan/README.md` a sentence on the slice.
