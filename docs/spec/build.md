@@ -158,6 +158,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`), with PDFBox 3, which the tests of `reports` also use to read a PDF | `reports` | LGPL-2.1-or-later; Apache-2.0 |
 | jsoup 1.24.1 (reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
 | commonmark 0.33.0 with its tables extension (`org.commonmark`: the Markdown of a release note) | `reports` | BSD-2-Clause |
+| fastexcel 0.20.4, writer and reader (`org.dhatim`: the workbook of the priorities), with opczip, aalto-xml, stax2-api and Apache Commons Compress, IO, Codec, Lang and Logging | `reports` | Apache-2.0; stax2-api BSD-2-Clause |
 | SQLDelight 2.4.0 (`app.cash.sqldelight`): its Gradle plugin, which generates the database code at build time, and its SQLite driver, with the SQLDelight runtime and JDBC driver and sqlite-jdbc 3.53.4.0 (`org.xerial`), which bundles the SQLite library (`storage.md`) | `storage` | Apache-2.0; the bundled SQLite is in the public domain (the licence list below); the plugin's own build-time dependencies, not distributed: KotlinPoet, sql-psi, jheaps (Apache-2.0), apfloat (MIT), JGraphT (EPL-2.0 or LGPL-2.1-or-later), the JUnit BOM (EPL-2.0) |
 
 - **Licences.** A dependency's licence must let HERMES be distributed under AGPL-3.0-or-later: Apache-2.0, MIT,
@@ -271,7 +272,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   --main-jar <app jar> --main-class com.skohscripts.hermes.app.MainKt --runtime-image <jlinkRuntime output> --dest
   app/build/jpackage`). The jar directory, `app/build/jpackage-input`, written by the `Sync` task `collectJars`, holds
   the `jvmJar` of `app` and its `jvmRuntimeClasspath`. The module list is what `jdeps --multi-release 21
-  --ignore-missing-deps --print-module-deps` reports for those jars, plus `jdk.crypto.ec`, written in the build file
+  --ignore-missing-deps --print-module-deps --module-path <the jar directory>` reports for those jars, the module
+  path letting it find the libraries that name their modules, plus `jdk.crypto.ec`, written in the build file
   with a comment.
 - **Native binary.** `wall-e/build.gradle.kts`: `linuxX64 { binaries.executable { baseName = "wall-e"; entryPoint =
   "com.skohscripts.hermes.walle.main" } }`.

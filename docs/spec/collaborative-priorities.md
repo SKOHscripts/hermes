@@ -1,12 +1,18 @@
 # Collaborative priorities
 
 _Role: the stakeholders of a product, the priority and the comment each gives to a request, the arbitration, and
-the final priority that orders the links dashboard. Files covered:
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/priorities/Priorities.kt`. Tests: `PrioritiesTest.kt`,
-`ProfileTest.kt`, `LinksPageTest.kt`, `ConformanceReplayTest.kt`._
+the final priority that orders the links dashboard, and the workbook that carries the ratings between the
+stakeholders. Files covered:
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/priorities/Priorities.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/priorities/Workbook.kt`,
+`reports/src/jvmMain/kotlin/com/skohscripts/hermes/reports/WorkbookFile.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/WorkbookPages.kt`. Tests: `PrioritiesTest.kt`,
+`WorkbookTest.kt`, `WorkbookFileTest.kt`, `WorkbookPagesTest.kt`, `ProfileTest.kt`, `LinksPageTest.kt`,
+`ConformanceReplayTest.kt`._
 
-Status: the stakeholders, the ratings and the final priority implemented on 2026-12-19 (#145); the steering block,
-the "to arbitrate" label and the workbook are not specified yet (§ Out of scope). Tickets: #21, #145.
+Status: the stakeholders, the ratings and the final priority implemented on 2026-12-19 (#145), the workbook on
+2026-12-19 (#147); the steering block and the "to arbitrate" label are not specified yet (§ Out of scope).
+Tickets: #21, #145, #147.
 
 ## 1. Business need
 
@@ -23,8 +29,8 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
 
 - **The owner of the product**, the stakeholder the profile names: rates the requests in the application, reads
   the ratings of the others, and arbitrates.
-- **The other stakeholders**: their ratings are read here, and written by the import of the workbook, which is not
-  specified yet (§ Out of scope).
+- **The other stakeholders**: each fills their own columns of the workbook that the owner sends them (R9), and
+  the owner imports the files back, one after the other (R11).
 
 ### Requirements
 
@@ -74,10 +80,65 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
   form gives, both optional and empty in the form; a priority that is not a whole number of 0 or more records
   nothing and says the sentence of R7 (PRI-29).
 
+#### The workbook
+
+- **R9.** When `GET /links/export.xlsx` is requested, HERMES answers the links as a workbook to download under the
+  name `priorities.xlsx`, with the filters of the address and in the order of the dashboard (`links.md` R18, R19).
+  Its one sheet, "prioritisation", has a row of keys, a row of labels, then one row per link. The columns, by key
+  and label: `requestId` "Request", `batch` "Batch", `subject` "Subject", `status` "Status", `version` "Version",
+  `followed:<name>` and the name for each followed field of the profile, `workItems` "Work items", the numbers as
+  "<project>#<n>" separated by commas, `workItemState` "Work item state", "closed" when every work item of the
+  link is closed in the cache, "open" when it has work items, else nothing; then `priority:<ID>` "<name>:
+  priority" and `comment:<ID>` "<name>: comment" for each stakeholder of the profile, `arbitration`
+  "Arbitration", and `mean` "Weighted mean", the mean of R4 rounded to two decimals, empty when there is none
+  (PRI-04, PRI-16, PRI-17).
+- **R10.** When HERMES writes the workbook, the request of a row is its number; for a sub-request it
+  is the text "↳ #<number> (sub-request of #<parent>)". The request links to its address when the profile gives one
+  (`dependencies.requestAddress`), and the work items to the address of the first one the cache holds. A text is
+  written as a text whatever it starts with: a comment "=1+1" comes back as it was. The two first rows stay in
+  place when the sheet scrolls, the keys in small grey italics, the labels in bold white on a dark fill; the
+  columns have fixed widths, the subject and the comments wider (PRI-18, PRI-19, PRI-20).
+- **R11.** When HERMES imports a sheet, it finds the columns by the keys of row 1 and nothing else: `requestId`,
+  `arbitration`, and `priority:<ID>` and `comment:<ID>` for every ID the row holds, declared in the profile or
+  not; the other columns are not read, the followed fields included. Row 2 is skipped as the labels, unless its
+  request holds a number. For each following row whose request is not blank, the request is the cell when it is
+  a number, else the first number of its text, so that a sub-request is itself and never its parent. A request
+  without link gets one, with no work item; the import removes no link and touches no work item. A filled
+  priority, comment or arbitration replaces the stored one; an empty cell never erases: the stored value stays. A
+  priority is a whole number of 0 or more, written "3" or "3.0" (PRI-05, PRI-08, PRI-17, PRI-18, PRI-21, PRI-25).
+- **R12.** When the import ends, its report says: how many requests that had a link were read; the requests it
+  created; the IDs of the file that the profile does not declare, sorted; the divergences, one for each filled
+  value that replaced a different stored one on a request that had a link, with the request, the field, the name
+  of the stakeholder, or the ID when the profile does not declare it, the old value, none when there was none,
+  and the new one; and the errors by row. A request that is neither blank nor a number is the error "invalid
+  request" of its row, and a priority or an arbitration that is no whole number of 0 or more the error "invalid
+  value": the row is skipped whole, nothing of it is applied or counted, and the other rows are. A sheet whose
+  row 1 has no `requestId` is refused with the one error "no request key" on row 1 and changes nothing; an empty
+  sheet gives an empty report (PRI-06, PRI-22, PRI-23, PRI-24).
+- **R13.** When `POST /links/import` is requested with a workbook in the field `workbook`, HERMES imports its
+  first sheet (R11), keeps the links, records the time as the last import, and redirects (303) to
+  `/links/import`, which shows the report of R12 once: "Import of the workbook · HERMES", the counts, then "Links
+  created", saying that a sync reads their request, "Stakeholders the profile does not declare", saying that
+  their ratings are kept and neither shown nor counted, "Values replaced", a table of the divergences, and
+  "Rows skipped", each with its row and its reason, a part without content being left out; then the link "Back
+  to the links". Requested again, `/links/import` redirects to `/links`. A refused sheet (R12) shows its report
+  and records no time. A file that is not a workbook changes nothing and says, on the links page, "The file is
+  not a workbook HERMES can read.". A form sent from another origin gets 403, and without a request tracker in
+  the profile both routes of the workbook get 404 (`links.md` R4) (PRI-05, PRI-06, PRI-26, PRI-27).
+- **R14.** When the links page is shown with a request tracker in the profile, "Workbook of the priorities"
+  holds the link "Export the links as a workbook", which keeps the filters of the view, the form of R13, and the
+  last import: "Last import: <local time>, <n> days ago." with "day" in the singular for one, followed by "Import
+  the workbooks again." from `priorities.reimportAfterDays` days, 5 when the profile does not say; or "No workbook
+  was imported yet." (PRI-07).
+
 ### Business rules and data
 
-- **Profile.** `priorities` is an optional object: `stakeholders`, an optional list of texts (R1), and `owner`, an
-  optional ID. Both are in the profile table of `skeleton.md`.
+- **Profile.** `priorities` is an optional object: `stakeholders`, an optional list of texts (R1), `owner`, an
+  optional ID, and `reimportAfterDays`, an optional whole number of 1 or more (R14). They are in the profile
+  table of `skeleton.md`.
+- **Several files, one after the other.** Each stakeholder sends back a file where only their columns are filled:
+  as an empty cell erases nothing, importing them in any order gives the same ratings (R11). Clearing a value is
+  done on the links page (R7).
 - **Whose rating.** The application has one user until the roles exist: what the form writes is the rating of the
   owner (R3). The ratings of the others come from the workbook.
 - **Kept with the link.** The ratings and the arbitration are part of the link, in the local store (`links.md`
@@ -91,11 +152,18 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
 - A rating of 0 is a rating: it is the most urgent, and it is not the absence of a rating (R4).
 - An arbitration alone gives a final priority to a link nobody rated (R4).
 - A link without final priority comes after the rated ones of its batch (`links.md` R19).
+- A workbook whose rows were sorted, filtered or partly deleted is imported as it is: the rows are found by their
+  request, and a request that is absent is left alone (R11).
+- A column whose key was renamed or removed is not read; the stakeholders may be renamed, added or removed in the
+  profile between the export and the import (R11).
+- A row that names the same request twice is applied twice, in the order of the sheet (R11).
 
 ### Non-functional requirements
 
 - **Computed at each display** from the links of the store: nothing derived is kept.
 - **No tracker is read or written**: this part changes the local store only.
+- **The import is one change of the store**: the links are read, merged and kept under the lock of the links
+  (`links.md`), so a form sent during an import is not lost.
 
 ### Success criteria
 
@@ -117,6 +185,21 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
   field, blank or not (`PrioritiesTest.kt::showsAPriority`).
 - R8: a link recorded with its rating, and one refused (`LinksPageTest.kt::recordsTheOwnersRating`).
 
+- R9: the keys, the labels and the rows of a filtered view, with a sub-request, a followed field, the work items,
+  their state and the mean (`WorkbookTest.kt::laysOutTheWorkbook`); the answer, its file name and its rows read
+  back (`WorkbookPagesTest.kt::exportsTheLinksAsAWorkbook`).
+- R10: a number, a text that starts with "=", the links, the frozen rows and the widths, read back from the file
+  (`WorkbookFileTest.kt::writesAndReadsAWorkbook`); the cells of a sub-request and of a linked work item
+  (`WorkbookTest.kt::laysOutTheWorkbook`).
+- R11, R12: the fixture `collaborative-priorities/excelImport.json`, replayed; a divergence of arbitration, a
+  priority that is not whole or below 0, a row applied twice, and a row in error that changes nothing
+  (`WorkbookTest.kt::importsASheet`).
+- R13: the import of an exported and edited workbook, its report shown once, the refused sheet, the file that is
+  no workbook, and the refusals (`WorkbookPagesTest.kt::importsAWorkbook`).
+- R14: the section, its link with the filters, and the three states of the last import
+  (`WorkbookPagesTest.kt::saysWhenTheLastImportWas`); the key of the profile
+  (`ProfileTest.kt::readsTheStakeholders`).
+
 ### Out of scope
 
 Each feature of the inventory that this part does not cover goes to the part named here; each part has its issue
@@ -127,15 +210,16 @@ when it starts.
   replayed with it.
 - **Stakeholders declared through environment variables** (PRI-13): not rewritten. The profile is the one place
   that declares them (§ Decisions and pitfalls).
-- **The workbook**: its export (PRI-04, PRI-16, PRI-17, PRI-18, PRI-19, PRI-20), its import (PRI-05, PRI-08,
-  PRI-21, PRI-22, PRI-23, PRI-24, PRI-25, PRI-26, PRI-27), the import report (PRI-06) and the staleness indicator
-  (PRI-07): the next part of the slice, with the fixture `excelImport`.
+- **The sync after an import** (the rest of PRI-06): the reference runs it to write the new priorities in the
+  steering blocks; it comes with them. Until then the report tells to synchronise the links it created.
+- **The progress of an import, step by step** (the streamed steps of PRI-27): the pages have no script, and an
+  import reads no tracker; its report is the page that follows.
 - **The rights** (PRI-28): the entry needs the right to write links once the roles exist, in the slice "Settings,
   secrets, roles, sharing, history".
 - **Saving a row in place** (PRI-31): the pages have no script; the form comes back to the same filtered view
   (`links.md` R18).
 - **The steering block and the "to arbitrate" label** (`links.md` § Out of scope): they write the priorities to the
-  delivery tracker, in the part after the workbook.
+  delivery tracker, in the next part.
 
 ## 2. Technical solution
 
@@ -150,6 +234,14 @@ when it starts.
   and filters on.
 - `core`, `Profile.kt`: `PrioritySettings`, and the three checks of R1 that the rule table cannot say.
 - `app`, `LinksPage.kt`: the columns, the comments, the fields of the two forms and the filter (R6 to R8).
+- `core`, package `priorities`, `Workbook.kt`: `workbookRows`, the sheet of R9 as rows of `SheetCell`, a text or
+  a number with an optional address; `importSheet`, the merge of R11 on rows of texts, which answers the links
+  and an `ImportReport` (R12). Both are pure, so that the fixture replays the merge without a file.
+- `reports`, `WorkbookFile.kt`, on the JVM: `writeWorkbook`, the file of R10 with fastexcel, and `readWorkbook`,
+  the first sheet of a file as rows of texts, a number without its useless zeros, with fastexcel-reader.
+- `app`, `WorkbookPages.kt`: the three routes (R9, R13) and the section of the links page (R14). The last report
+  waits in memory for its one display; the time of the last import is the setting `linksImportedAt` of the
+  project.
 
 ### Data model and migrations
 
@@ -165,6 +257,10 @@ when it starts.
 | `POST /links/<request>` fields `priority`, `comment`, `arbitration` | form fields, optional | the owner's rating and the arbitration (R7) |
 | `POST /links` fields `priority`, `comment` | form fields, optional | the owner's first rating (R8) |
 | `GET /links?mine=<n>` or `mine=none` | query, repeatable | the filter on the owner's rating (`links.md` R18) |
+| profile `priorities.reimportAfterDays` | whole number, optional, 1 or more, default 5 | the age that asks for a new import (R14) |
+| `GET /links/export.xlsx` | query: the filters of `/links` | the workbook (R9) |
+| `POST /links/import` | multipart form, file field `workbook` | 303 to the report (R13) |
+| `GET /links/import` | none | the report once, then 303 to `/links` (R13) |
 
 ### Traceability
 
@@ -175,6 +271,10 @@ when it starts.
 | R4, R5 | `Priorities.kt` | `PrioritiesTest.kt`, `ConformanceReplayTest.kt` |
 | R6 | `LinksPage.kt`, `Dashboard.kt` | `LinksPageTest.kt`, `ConformanceReplayTest.kt` |
 | R7, R8 | `LinksPage.kt` | `LinksPageTest.kt` |
+| R9 | `Workbook.kt`, `WorkbookPages.kt` | `WorkbookTest.kt`, `WorkbookPagesTest.kt` |
+| R10 | `WorkbookFile.kt`, `Workbook.kt` | `WorkbookFileTest.kt`, `WorkbookTest.kt` |
+| R11, R12 | `Workbook.kt` | `WorkbookTest.kt`, `ConformanceReplayTest.kt` |
+| R13, R14 | `WorkbookPages.kt`, `WorkbookFile.kt` | `WorkbookPagesTest.kt`, `ProfileTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -192,6 +292,23 @@ when it starts.
   recorded in a hurry goes to the top of its batch. An empty field records no rating, and the link goes last.
 - **The comments are listed under the request, not in a hover text**: a hover text is out of reach of a keyboard
   and of a touch screen, and the line under the request already says them all (PRI-30).
+- **The keys of the workbook are the rewrite's own** (2026-12-19, #147): `requestId`, `priority:<ID>`,
+  `comment:<ID>`, `arbitration`, the neutral names of the fixture. A workbook exported by the reference is not
+  imported: export again after the cutover.
+- **A row in error is skipped whole** (owner, 2026-12-18, `docs/inventory/collaborative-priorities.md`): the
+  reference applies the cells read before the bad one and miscounts (PRI-23). Each row is read first, then applied.
+- **A priority that is not a whole number of 0 or more is an error** (2026-12-19, #147): the reference cuts 3.7 to
+  3 and takes a negative number. Both are typing mistakes, and the row says so.
+- **One message for a sheet without the request key** (2026-12-19, #147): the reference has a second one for a
+  file that starts with the labels row, which it recognises by its labels (PRI-22). The one message says what to
+  do in both cases: export again and keep the first row.
+- **fastexcel for the file** (2026-12-19, #147), writer and reader, Apache-2.0: a workbook comes back from
+  spreadsheet programs with shared texts, styles and typed cells, which a reader of our own would get wrong.
+  Rejected: Apache POI, ten times the size for the same two functions.
+- **Pitfall: a cell that links is a text**: the library writes a link with its text, so the request of a row is
+  the text "101" when the profile gives the requests an address, and the import reads both.
+- **Pitfall: the first sheet is imported, whatever its name**, as the reference imports the active one: a
+  stakeholder who renames the sheet loses nothing.
 - **Pitfall: the ratings of a stakeholder who left the profile are kept**, so that a profile edited by mistake
   loses nothing; they do not count while it is away.
 

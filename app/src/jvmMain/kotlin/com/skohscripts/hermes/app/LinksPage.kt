@@ -150,7 +150,7 @@ internal class LinkSync(
 }
 
 /** The filters and the view that `GET /links` reads from its address (links R18, R19). */
-private data class LinkQuery(val filters: LinkFilters = LinkFilters(), val byVersion: Boolean = false) {
+internal data class LinkQuery(val filters: LinkFilters = LinkFilters(), val byVersion: Boolean = false) {
     /** The query string that gives this view again, empty for the whole list by batch. */
     val query: String
         get() = Parameters.build {
@@ -169,7 +169,7 @@ private data class LinkQuery(val filters: LinkFilters = LinkFilters(), val byVer
     fun with(filters: LinkFilters) = copy(filters = filters).address
 }
 
-private fun Parameters.linkQuery(): LinkQuery {
+internal fun Parameters.linkQuery(): LinkQuery {
     fun values(name: String) = getAll(name).orEmpty().filter(String::isNotEmpty)
     fun flag(name: String) = !this[name].isNullOrEmpty()
     val filters = LinkFilters(
@@ -186,7 +186,13 @@ private fun Parameters.back(): String = parseQueryString(this["back"].orEmpty())
  * The page of the links between requests and work items (links R3 to R6, R10), their dashboard (links R16 to R19),
  * and the buttons of their [sync], whole or of one link (links R20).
  */
-internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: Notice, sync: LinkSync = LinkSync(profile, store)) {
+internal fun Application.linksPage(
+    profile: Profile,
+    store: LocalStore,
+    notice: Notice,
+    sync: LinkSync = LinkSync(profile, store),
+    now: () -> Instant = Instant::now,
+) {
     val delivery = profile.deliveryTracker
     val links = sync.links
     val requests = sync.requests
@@ -210,6 +216,7 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
             val (recorded, cached) = withContext(Dispatchers.IO) {
                 (if (configured) links.all() else emptyList()) to store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number }
             }
+            val importedAt = withContext(Dispatchers.IO) { store.importedAt(profile) }
             val shown = notice.take()
             val query = call.request.queryParameters.linkQuery()
             val closed = cached.values.filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
@@ -262,6 +269,7 @@ internal fun Application.linksPage(profile: Profile, store: LocalStore, notice: 
                         }
                         p { +message("links.projectHint", delivery.project) }
                     }
+                    workbookSection(profile, importedAt, query.query, now())
                     if (recorded.isEmpty()) {
                         p { +message("links.empty") }
                         return@body

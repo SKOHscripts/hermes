@@ -163,8 +163,8 @@ then shadow run with zero difference, then done.
   links come with the collaborative priorities, whose columns they print.
 - Collaborative priorities. The stakeholders of the profile, their ratings of a request, the arbitration and the
   final priority that orders the links dashboard are specified in
-  [`collaborative-priorities.md`](../spec/collaborative-priorities.md) (#145); the workbook that carries the
-  ratings of the others, then the steering block and the "to arbitrate" label, follow.
+  [`collaborative-priorities.md`](../spec/collaborative-priorities.md) (#145), with the workbook that carries the
+  ratings of the others (#147); the steering block and the "to arbitrate" label follow.
 - Settings, secrets, roles, sharing, history.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:

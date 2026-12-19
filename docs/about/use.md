@@ -84,7 +84,14 @@ weight (`"priorities": {"stakeholders": ["amy=Amy Lind*2", "bo=Bo Chen"], "owner
 starts with a lead and three reviewers. "Edit" on a row takes your priority, 0 for the most urgent, your comment,
 and an arbitration when you settle the request yourself. Each table shows the rating of everyone, the weighted mean
 and the arbitration, and orders the requests of a batch by the result, the ones nobody rated last; "My priority"
-in the filter finds those you have not rated yet. The rules are in the
+in the filter finds those you have not rated yet.
+
+The others rate in a workbook. "Export the links as a workbook" gives the view you filtered as a spreadsheet, with a
+pair of columns per person; send it, and import each file that comes back with "Import the workbook". An import
+only adds: a filled cell replaces the value HERMES holds, an empty one keeps it, so the files of several people
+can be imported one after the other. The report that follows lists the links it created, the values it replaced
+and the rows it skipped, and the page reminds you when the last import is getting old. Keep the first row of the
+workbook, in grey: HERMES finds the columns by it. The rules are in the
 [collaborative priorities specification](../spec/collaborative-priorities.md).
 
 "Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run
