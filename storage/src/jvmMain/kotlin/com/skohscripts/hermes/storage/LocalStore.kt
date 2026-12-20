@@ -45,11 +45,17 @@ class LocalStore private constructor(
     private val clock: Clock,
 ) : AutoCloseable {
 
-    /** Saves [previous] before a rewrite and keeps the item's [BACKUPS_KEPT] newest backups (storage R5, R6, R8). */
-    fun saveDescriptionBackup(tracker: String, project: String, item: String, previous: String) {
+    /** Runs the writes of [block] as one: all of them are kept, or none when one fails (storage R27). */
+    fun <T> transaction(block: () -> T): T = database.transactionWithResult { block() }
+
+    /**
+     * Saves [previous] before a rewrite and keeps the item's [BACKUPS_KEPT] newest backups, by order of saving
+     * (storage R5, R6, R8); [savedAt] is given for a backup that another application saved (storage R27).
+     */
+    fun saveDescriptionBackup(tracker: String, project: String, item: String, previous: String, savedAt: Instant = clock.instant()) {
         val q = database.descriptionBackupQueries
         database.transaction {
-            q.insert(tracker, project, item, previous, clock.instant().toEpochMilli())
+            q.insert(tracker, project, item, previous, savedAt.toEpochMilli())
             q.deleteBeyond(tracker, project, item, BACKUPS_KEPT.toLong())
         }
     }
@@ -105,13 +111,26 @@ class LocalStore private constructor(
      * days kept, oldest first, and the time of the reading.
      */
     fun replaceHistory(tracker: String, project: String, days: Map<Long, EntryDays>, stays: List<Stay>) = database.transaction {
-        val q = database.cacheQueries
-        for ((number, entry) in days) q.setEntryDays(entry.release, entry.state, entry.blocked, tracker, project, number)
-        q.deleteStateDurations(tracker, project)
-        val oldest = today().minusDays(DURATION_KEPT_DAYS.toLong()).toString()
-        for (stay in stays.filter { it.leftOn >= oldest }.sortedBy { it.leftOn }) q.insertStateDuration(tracker, project, stay.state, stay.days.toLong(), stay.leftOn)
+        setEntryDays(tracker, project, days)
+        database.cacheQueries.deleteStateDurations(tracker, project)
+        addStateDurations(tracker, project, stays)
         saveSetting(tracker, project, HISTORY_READ_AT, clock.instant().toString())
     }
+
+    /** Gives the cached work items named by [days] these entry days (storage R25, R27). */
+    fun setEntryDays(tracker: String, project: String, days: Map<Long, EntryDays>) = database.transaction {
+        for ((number, entry) in days) database.cacheQueries.setEntryDays(entry.release, entry.state, entry.blocked, tracker, project, number)
+    }
+
+    /** Adds [stays] to the state durations, each recorded on the day it was left, those older than the days kept left out (storage R25, R27). */
+    fun addStateDurations(tracker: String, project: String, stays: List<Stay>) = database.transaction {
+        val oldest = today().minusDays(DURATION_KEPT_DAYS.toLong()).toString()
+        for (stay in stays.filter { it.leftOn >= oldest }.sortedBy { it.leftOn }) database.cacheQueries.insertStateDuration(tracker, project, stay.state, stay.days.toLong(), stay.leftOn)
+    }
+
+    /** Records what [release] counted on [day], `YYYY-MM-DD`; fails when the store has a snapshot of that release and day (storage R27). */
+    fun addSnapshot(tracker: String, project: String, day: String, release: String, open: Int, closed: Int) =
+        database.snapshotQueries.insert(tracker, project, day, release, open.toLong(), closed.toLong())
 
     /** When the history of the tracker was last read for a project, `null` when it never was (storage R25). */
     fun historyReadAt(tracker: String, project: String): Instant? = setting(tracker, project, HISTORY_READ_AT)?.let(Instant::parse)
@@ -169,10 +188,12 @@ class LocalStore private constructor(
         database.settingQueries.save(tracker, project, key, value)
     }
 
-    /** Keeps [note] as a new draft of a project and returns its number, from 1 and never given twice (storage R21). */
-    fun createReleaseNote(tracker: String, project: String, note: ReleaseNote): Long = database.transactionWithResult {
-        val now = clock.millis()
-        database.releaseNoteQueries.insert(tracker, project, Json.encodeToString(ReleaseNote.serializer(), note), now, now)
+    /**
+     * Keeps [note] as a new draft of a project and returns its number, from 1 and never given twice (storage R21);
+     * the two times, in milliseconds, are given for a draft that another application kept (storage R27).
+     */
+    fun createReleaseNote(tracker: String, project: String, note: ReleaseNote, createdAt: Long = clock.millis(), updatedAt: Long = createdAt): Long = database.transactionWithResult {
+        database.releaseNoteQueries.insert(tracker, project, Json.encodeToString(ReleaseNote.serializer(), note), createdAt, updatedAt)
         database.releaseNoteQueries.lastId().executeAsOne()
     }
 

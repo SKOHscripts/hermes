@@ -41,6 +41,7 @@ const val USAGE = """usage: hermes [--profile PATH] [--port N] [--network] [--wi
        hermes --demo [--port N] [--network] [--window]
        hermes --check-keyring [--profile PATH]
        hermes token set [--request-tracker] [--profile PATH]
+       hermes import FILE [--profile PATH] [--write]
        hermes --version"""
 
 private const val HOST = "127.0.0.1"
@@ -96,7 +97,7 @@ sealed interface Launch {
 fun main(args: Array<String>) {
     val env = System.getenv()
     // The launcher hermes-desktop of the image asks for the window by a property (desktop R1).
-    val arguments = args.toList() + if (System.getProperty("hermes.window") != null && "--window" !in args && args.firstOrNull() != "token") listOf("--window") else emptyList()
+    val arguments = args.toList() + if (System.getProperty("hermes.window") != null && "--window" !in args && args.firstOrNull() !in setOf("token", "import")) listOf("--window") else emptyList()
     val window = "--window" in arguments
     val errors = mutableListOf<String>()
     val launch = try {
@@ -139,6 +140,7 @@ suspend fun launch(
     machine: Machine = Machine(),
     readToken: () -> String?,
 ): Launch {
+    if (args.firstOrNull() == "import") return Launch.Exit(withContext(Dispatchers.IO) { importCommand(args.drop(1), env, out, err) })
     val tokenSet = args.take(2) == listOf("token", "set")
     var profilePath: String? = null
     var port: Int? = null
@@ -207,12 +209,12 @@ private fun usageError(err: (String) -> Unit, message: String): Launch {
     return Launch.Exit(2)
 }
 
-private fun defaultProfilePath(env: Map<String, String>): String {
+internal fun defaultProfilePath(env: Map<String, String>): String {
     val config = env["XDG_CONFIG_HOME"]?.takeIf { it.isNotEmpty() } ?: "${env["HOME"] ?: System.getProperty("user.home")}/.config"
     return "$config/hermes/profile.json"
 }
 
-private fun loadProfile(path: String, err: (String) -> Unit): Profile? {
+internal fun loadProfile(path: String, err: (String) -> Unit): Profile? {
     val file = File(path)
     if (!file.exists()) {
         err("no profile at $path: copy profiles/example.json there and edit it, or run hermes --demo")

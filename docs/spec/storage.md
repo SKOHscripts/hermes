@@ -179,6 +179,14 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   or "The history could not be read: <error>. Nothing was changed.", which is also logged. A form sent from
   another site is refused (403, `work-queues.md` R34).
 
+#### What another application kept
+
+- **R27.** For the import of `cutover-import.md`, the store runs several writes as one, all kept or none when one
+  fails; saves a description backup and keeps a release note draft with the times it is given; gives the cached
+  work items named the entry days it is given; adds state durations to those recorded, each on the day it is
+  given, those older than the 550 days of R20 left out; and records the snapshot of a release on a given day,
+  which fails when the store has one for that release and day.
+
 ### Business rules and data
 
 - **The file.** One SQLite file, whose path the application gives when it opens the store. The parent directory must
@@ -256,6 +264,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - R26: the three sentences of the line, the button, the notice of a reading, of a failure and of an empty cache,
   the error logged, the form of another site (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the right,
   by the test of `roles-permissions.md` that lists the right of every address.
+- R27: a write that fails keeps nothing of the others; the times given, the entry days, the durations beside
+  those recorded and within the days kept, the snapshot beside the one of the refresh
+  (`StorageTest.kt::writesWhatAnotherApplicationKept`).
 - R3: a file at version 9 is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAFileOfANewerHermes`).
 - R4: a SQLite file with another application's table is refused with the message, and its bytes are unchanged
@@ -364,7 +375,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   `saveDescriptionBackup` to the connector's `suspend (itemId: String, previous: String) -> Unit`, with the tracker
   and project of that connector (`descriptionWrites` in `Main.kt`, `backlog.md` R14).
 - `Store.kt`, package `com.skohscripts.hermes.app`:
-  - `dataDirectory(env)` and `openStore(env, err)` (R14): the directory, created with `rwx------` where the default
+  - `dataDirectory(env)` and `openStore(env, err, clock)` (R14), the clock being the machine's but for the import
+    (`cutover-import.md`): the directory, created with `rwx------` where the default
     file system has the POSIX attribute view, then `LocalStore.open` on `hermes.db`; any failure is printed and gives
     `null`, on which `launch` exits with code 2.
   - `openDemoStore()` (R15): `LocalStore.open` on a temporary file, deleted by `Launch.Running.stop()` and, failing
@@ -400,7 +412,11 @@ The version is SQLite's `PRAGMA user_version`.
 | Function | Parameters | Result |
 |---|---|---|
 | `LocalStore.open` | `file: Path`, `clock: Clock = Clock.systemUTC()` | the open store; throws `StoreOpenException` (R3, R4) or SQLite's error |
-| `saveDescriptionBackup` | `tracker`, `project`, `item`, `previous`: texts | nothing; throws on failure (R8) |
+| `saveDescriptionBackup` | `tracker`, `project`, `item`, `previous`: texts; `savedAt: Instant`, now without it (R27) | nothing; throws on failure (R8) |
+| `transaction` | `block: () -> T` | what `block` returns; every write of `block` is kept, or none when it throws (R27) |
+| `setEntryDays` | `tracker`, `project`, `days: Map<Long, EntryDays>` | nothing (R25, R27) |
+| `addStateDurations` | `tracker`, `project`, `stays: List<Stay>` | nothing; those left more than 550 days ago are left out (R25, R27) |
+| `addSnapshot` | `tracker`, `project`, `day`, `release`, `open`, `closed` | nothing; throws when the release has a snapshot of that day (R27) |
 | `descriptionBackups` | `tracker`, `project`, `item` | `List<DescriptionBackup>`, newest first |
 | `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING` | the pruned count; throws on failure (R11) |
 | `saveWorkItem` | `tracker`, `project`, `item: WorkItem`, `track: EntryTracking = NO_TRACKING` | nothing; throws on failure (R18) |
@@ -442,6 +458,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R24 | `EntryDays.kt` | `EntryDaysTest.kt` |
 | R25 | `Store.kt`, `LocalStore.kt`, `Cache.sq` | `StoreTest.kt`, `StorageTest.kt` |
 | R26 | `RefreshRoute.kt`, `MilestonesPage.kt`, `RoleGate.kt` | `MilestonesPageTest.kt`, `LaunchTest.kt` |
+| R27 | `LocalStore.kt` | `StorageTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls

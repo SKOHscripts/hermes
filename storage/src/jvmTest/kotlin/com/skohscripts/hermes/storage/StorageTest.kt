@@ -387,6 +387,48 @@ class StorageTest {
         assertEquals(8, userVersion(old))
     }
 
+    /**
+     * storage R27: writes of several kinds are kept together or not at all; a backup and a draft keep the times they are given, the
+     * entry days of the items named are set, the durations join those recorded, and a snapshot is added unless the store has it.
+     */
+    @Test
+    fun writesWhatAnotherApplicationKept() {
+        val clock = MovingClock(Instant.parse("2026-03-18T09:00:00Z"))
+        LocalStore.open(file(), clock).use { store ->
+            val recorded: EntryTracking = { _, item, _ -> TrackedItem(item.copy(releaseSince = "2026-01-05"), StateDuration("doing", 99)) }
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1).copy(milestone = "1.0"), item(2)), emptyList(), recorded)
+            val note = ReleaseNote(listOf(7), "Version 1.0", emptyList())
+            fun write(day: String) = store.transaction {
+                store.saveSetting(tracker, "group/app", "import.at", "now")
+                store.saveDescriptionBackup(tracker, "group/app", "1", "Older", Instant.parse("2026-01-05T10:00:00Z"))
+                store.createReleaseNote(tracker, "group/app", note, 1_000, 2_000)
+                store.setEntryDays(tracker, "group/app", mapOf(1L to EntryDays("2026-02-01", "2026-02-24", null)))
+                store.addStateDurations(tracker, "group/app", listOf(Stay("review", 3, "2026-03-01"), Stay("ready", 5, "2024-09-13")))
+                store.addSnapshot(tracker, "group/app", day, "1.0", 4, 2)
+                "done"
+            }
+            // The store has the snapshot of the day of its refresh: the write fails, and nothing of the others is kept.
+            assertFailsWith<Exception> { write("2026-03-18") }
+            assertEquals(null, store.setting(tracker, "group/app", "import.at"))
+            assertEquals(emptyList(), store.descriptionBackups(tracker, "group/app", "1"))
+            assertEquals(emptyList(), store.releaseNotes(tracker, "group/app"))
+            assertEquals("2026-01-05", store.workItems(tracker, "group/app").first().releaseSince)
+            assertEquals(2, store.stateDurations(tracker, "group/app").size)
+
+            assertEquals("done", write("2026-03-10"))
+            assertEquals("now", store.setting(tracker, "group/app", "import.at"))
+            assertEquals(listOf(DescriptionBackup("Older", Instant.parse("2026-01-05T10:00:00Z"))), store.descriptionBackups(tracker, "group/app", "1"))
+            assertEquals(listOf(note.copy(id = 1, createdAt = 1_000, updatedAt = 2_000)), store.releaseNotes(tracker, "group/app"))
+            assertEquals(
+                listOf(EntryDays("2026-02-01", "2026-02-24", null), EntryDays("2026-01-05")),
+                store.workItems(tracker, "group/app").map { EntryDays(it.releaseSince, it.stateSince, it.blockedSince) },
+            )
+            // The duration left 551 days before is not kept; those the refresh recorded stay, after it by their day.
+            assertEquals(listOf(StateDuration("review", 3), StateDuration("doing", 99), StateDuration("doing", 99)), store.stateDurations(tracker, "group/app"))
+            assertEquals(listOf("2026-03-10" to 4, "2026-03-18" to 1), store.releaseSnapshots(tracker, "group/app", "1.0").map { "${it.date}" to it.open })
+        }
+    }
+
     /** storage R25: the history of the tracker replaces the entry days of the items named and the durations of the project, within the days kept, and dates the reading. */
     @Test
     fun replacesTheRecordedHistory() {

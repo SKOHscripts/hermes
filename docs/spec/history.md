@@ -32,7 +32,9 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   synchronisation"), or the synchronisation of the links, of one link, or the one that follows the import of a
   workbook (source "links"). Each run keeps its entries with its start, its source, and for each entry its time,
   its outcome ("done", "note" or "failed"), the work item or the request it is about when there is one, and its
-  text. The entries are saved when the run ends, failed or not (PRV-10).
+  text. The entries are saved when the run ends, failed or not (PRV-10). The entries that the import of
+  `cutover-import.md` R12 brought bear the source "the Python version (import)", "la version Python (import)" in
+  French.
 - **R2.** The synchronisation of the requests writes: one entry "done" for each request whose last-synchronised
   time changed (`links.md` R8), with "First synchronisation: status <status>." or what changed among the status
   and the version, as "status <before> → <after>", or "The data of the request changed." for anything else; one

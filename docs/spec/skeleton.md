@@ -346,6 +346,7 @@ None: nothing is stored.
 | `hermes --demo [--port N] [--network] [--window]` | Demo on the synthetic tracker (R14). |
 | `hermes --check-keyring [--profile PATH]` | The keyring diagnostic (`settings.md` R6). |
 | `hermes token set [--request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
+| `hermes import FILE [--profile PATH] [--write]` | Imports the export of the reference implementation (`cutover-import.md` R3). |
 | `hermes --version` | `HERMES <version>` (`build.md` R5). |
 | `wall-e ...` | In `ci-robot.md` § Interfaces. |
 
@@ -452,7 +453,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **The writable-repository list of decision 0010 is not a key yet**: the skeleton writes nothing; the key arrives
   in Phase 7 (`providers.md` § Out of scope), with its guard in the connector's request layer.
 - **Texts the spec left open** (2026-12-18, at implementation), all on the standard error with exit 2 unless said:
-  `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the five lines
+  `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the six lines
   of § Interfaces, after "usage: "), "--port must be a number from 1 to 65535", "--demo reads the example profile:
   leave out --profile", "profile <path>: cannot be read: <cause>", and "cannot store the token in the keyring:
   <cause>"; `hermes token set` prompts "Token: " on a terminal. The table's caption is "Work items of <project>". The
