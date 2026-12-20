@@ -263,6 +263,22 @@ Inside a list, every key of an entry is required too, null where the table says 
   its start. The export is taken from a reference that has started at least once on its current version.
 - **Pitfall**: the settings file of the reference may still hold older names when it was read and never saved;
   the script applies the reference's own renames before it writes `settings`.
+- **The profile is written by the reference** (2026-12-20, #28): a profile has 93 keys, most of them the words
+  the reference writes in descriptions and has no setting for: the heading, markers and words of the blocked-by
+  section, the steering block, the context of a request. Its script therefore gives `settings` every profile key it
+  determines, and writes on request the profile made of them (`--profile <file>`); the import still writes no
+  profile, and R15 lists what the profile in use says otherwise. A trial on a backup of real data, against local
+  fake trackers filled from its cache, measured why: with a profile written by hand from `profiles/example.json`,
+  the first synchronisation rewrote the steering block of every linked work item and set the example's label to
+  arbitrate; with the profile of the script it rewrote 8 descriptions of 782 and no label.
+- **Pitfall: what a first synchronisation rewrites once**, with the profile of the script: the steering block of a
+  work item of several requests, which lists them by number (`links.md` R21) where the reference listed them in
+  the order their links were created; and a subject that ends with a space, which HERMES trims.
+- **Pitfall**: reading the history of the tracker after the import (`storage.md` R25) replaces the state durations
+  the import brought by the stays the tracker's events give; the entry days stay where the events settle none.
+- **Pitfall**: the settings file of the reference holds the path of its database. An export taken from a copy of
+  the data folder, on another machine or in another place, needs that path corrected first: the script says
+  that the database is not found.
 
 ### Open questions
 
