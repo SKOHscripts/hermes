@@ -42,12 +42,12 @@ internal fun createDataDirectory(directory: Path) {
 }
 
 /** Opens the store of the data directory, created for the user only; `null` after printing why it did not open (storage R14). */
-internal fun openStore(env: Map<String, String>, err: (String) -> Unit): LocalStore? {
+internal fun openStore(env: Map<String, String>, err: (String) -> Unit, clock: java.time.Clock = java.time.Clock.systemUTC()): LocalStore? {
     val directory = dataDirectory(env)
     val file = directory.resolve("hermes.db")
     return try {
         createDataDirectory(directory)
-        LocalStore.open(file)
+        LocalStore.open(file, clock)
     } catch (e: Exception) {
         err("local database $file: ${e.message}")
         null

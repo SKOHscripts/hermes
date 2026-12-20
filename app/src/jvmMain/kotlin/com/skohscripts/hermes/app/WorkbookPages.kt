@@ -57,7 +57,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
-private const val IMPORTED_AT = "linksImportedAt"
+internal const val IMPORTED_AT = "linksImportedAt"
 private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 /** The words of the workbook and of the CSV file of the links (collaborative-priorities R9, exports-and-sharing R2). */
