@@ -14,9 +14,10 @@ covered:
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/Http.kt`,
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/redmine/RedmineTracker.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/FakeRedmine.kt`,
-`conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/InMemoryRequestTracker.kt`. Tests:
+`conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/InMemoryRequestTracker.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Network.kt`. Tests:
 `GitLabTrackerTest.kt`, `TrackerContractTest.kt`, `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt`,
-`FakeRedmineTest.kt`, and the replay of `conformance/fixtures/providers/errorDescription.json` in
+`FakeRedmineTest.kt`, `NetworkTest.kt`, and the replay of `conformance/fixtures/providers/errorDescription.json` in
 `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and on 2026-12-19 for the reads of the
@@ -263,6 +264,27 @@ configured address.
   what that sync writes (`links.md` R11 to R13). Any other key is refused, a key or a token first of all. A profile without the object is valid:
   it has no request tracker.
 
+#### The network of the application
+
+- **R30.** When the application starts on a profile, it reaches each tracker, the delivery tracker and the request
+  tracker, by the variables of its environment, as WALL-E does (`ci-robot.md` R7):
+  - through the proxy given by `https_proxy`, else `HTTPS_PROXY`, for an `https` address, and by `http_proxy` for
+    an `http` address, a blank variable being none. A proxy is `http://host:port`, the scheme being optional. No
+    proxy is used for a tracker on this machine (`localhost`, `127.0.0.1`, `::1`), nor when its host is one of
+    `no_proxy`, else `NO_PROXY`: a list separated by commas, where an entry names a host and its subdomains, a
+    leading `.` or `*.` being left out, and `*` every host;
+  - verifying the certificate of the tracker against the PEM certificates of the file at the path in
+    `SSL_CERT_FILE` when that variable names a file, else against those of
+    `/etc/ssl/certs/ca-certificates.crt` when the machine has that file and it holds certificates, else against
+    those of its Java runtime. The verification is never switched off.
+  When a proxy variable that applies holds anything else, or a user name, or when the file of `SSL_CERT_FILE`
+  holds no certificate that can be read, HERMES starts nothing, prints "<variable>: the address of a proxy is
+  expected, as http://host:port", "<variable>: a proxy that asks for a user name and a password is not supported"
+  or "SSL_CERT_FILE: no certificate can be read from <path>", never the value of a proxy variable, and exits 2.
+  Once started it prints "<host of the tracker> is reached through the proxy <host>:<port> (<variable>)." for
+  each tracker that has one, and "The certificates of the trackers are those of <path> (SSL_CERT_FILE)." when
+  that variable gave them. The demo reaches its synthetic trackers directly (PRV-11).
+
 ### Business rules and data
 
 - **Work item**, the neutral model ([decision 0004](../decisions/0004-domain-glossary.md)): a number, unique in its
@@ -395,6 +417,11 @@ configured address.
 - R22: `RequestTrackerContractTest.kt::readsARequest`,
   `RequestTrackerContractTest.kt::refusesSubRequestsWithoutTheCapability`.
 - R23: `FakeRedmineTest.kt::answersTheReadsTheWayRedmineDoes`.
+- R30: the proxy by scheme and variable, the hosts left out, the addresses refused without their value
+  (`NetworkTest.kt::choosesTheProxy`); the certificates of the variable, of the machine and of the runtime, a
+  bundle with comments, a file without certificate, the lines of the start
+  (`NetworkTest.kt::choosesTheCertificates`); a request sent to a proxy as it is, another through a tunnel, one
+  without proxy, and a start refused (`NetworkTest.kt::reachesATrackerThroughTheProxy`).
 - R24: a valid object, its trailing "/" removed, an unknown provider, an address that is not one, a `token` key
   (`ProfileTest.kt::validatesTheRequestTrackerSettings`); the example profile holds one, and the schema says the same
   rules, which the two tests of `skeleton.md` R7 prove.
@@ -441,15 +468,11 @@ Phase 5, named here.
   (fixture `providers/runEstimate.json`): #113. The request-sync history entries, PRV-30: `history.md` R2.
 - **The history pages**: the sync history page, PRV-10, its grouping by run, PRV-28, and its links, PRV-29:
   `history.md` R5.
-- **Settings**: the log level, the first half of PRV-12; the proxy, the TLS settings and their diagnostics, PRV-11; the
-  proxy settings applied without restart, PRV-18 (fixture `providers/proxyEnvironment.json`); the retry count as a
-  setting (R7): the slice "Settings, secrets, roles, sharing, history", which was closed without PRV-11 and PRV-18:
-  #179. PRV-11 and PRV-18 are deferred rather than taken
-  here because the connector does not build its HTTP engine: the caller does (CIO in the application, Curl in WALL-E),
-  and the proxy and the trust store are that engine's configuration; WALL-E already follows the proxy variables and
-  its CA bundle (`ci-robot.md` R7), and the application's JVM honours `javax.net.ssl.trustStore`. The reference sets
-  the process environment after each settings save, which a JVM cannot do: the settings slice rebuilds the engine
-  instead, with the settings file and page it brings.
+- **Settings**: the log level, the first half of PRV-12; the retry count as a setting (R7). The proxy and the
+  certificates are R30; the switch that turns the verification off and the proxy settings applied without a
+  restart (PRV-11, PRV-18, fixture `providers/proxyEnvironment.json`) are dropped (§ Decisions).
+- **A proxy that asks for a user name and a password**, a proxy reached by TLS or SOCKS, and an entry of
+  `no_proxy` that is a range of addresses: refused or not matched (R30), until an instance needs one.
 - **The synthetic tracker beyond the reads of work items**, the rest of PRV-13: the synthetic GitLab of `skeleton.md`
   R18 serves the reads of R1 only, and grows with the slice whose pages the demo shows next ("Backlog steering"); the
   demo seed stays the skeleton's.
@@ -613,6 +636,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 | R29 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
+| R30 | `Network.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `NetworkTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -667,6 +691,20 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 - **The in-memory connector's details** (2026-12-18): a milestone ID that it does not hold removes the milestone, as
   0 does, and an assignee ID that it does not hold is left out; a change of a work item it does not hold fails with
   R5's "work item #<n> was not found (HTTP 404)".
+- **The proxy and the certificates come from the environment, not from the profile** (2026-12-20, #179). WALL-E
+  already follows these variables (`ci-robot.md` R7), a company machine already sets them for every other tool,
+  and one rule for both binaries needs no key, no page and no diagnostic of its own. They are read at the start:
+  the reference's "applied without a restart" (PRV-18) is dropped with its settings page, and the fixture
+  `providers/proxyEnvironment.json`, which checks the environment the reference writes, is not replayed. Rejected:
+  keys of the profile, which would hold the address of a company's proxy in a file meant to be shared.
+- **No switch turns the verification of certificates off** (2026-12-20, #179): the reference has one (PRV-11); a
+  company authority goes into `SSL_CERT_FILE` or the certificates of the machine instead.
+- **A proxy that asks for a password is refused, not half supported** (2026-12-20, #179): the engine sends the
+  `Proxy-Authorization` header to the proxy when it opens the tunnel, then again to the tracker inside it, which
+  would hand the password of the proxy to the tracker. A `shortcut:` comment in `Network.kt` says what to change:
+  the engine. A local relay that holds the password is the way meanwhile.
+- **Pitfall: the image carries its own Java runtime**, whose certificates know no company authority: this is why
+  the certificates of the machine come before those of the runtime.
 - **The `providers` domain is not listed as started in the replay** (2026-12-18): its fixtures of later slices
   (`runEstimate`, `transitionDates`, `proxyEnvironment`) would fail the test; the replay of `errorDescription` is
   registered, so it runs anyway, and the domain joins the list with its last slice (`build.md` R9).
@@ -708,7 +746,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
      one-time migration.
   4. *The proxy for acceptance step A4 of `skeleton.md`*: with PRV-11 deferred to the settings slice, A4 on a network
      that needs a proxy for the application waits for that slice. Answer: wait; reading the standard proxy variables
-     into the application's engine is a few lines if A4 is needed sooner.
+     into the application's engine is a few lines if A4 is needed sooner. Done on 2026-12-20: R30 (#179).
 
 ### Open questions
 

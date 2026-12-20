@@ -131,8 +131,8 @@ must say which features of the inventory they prove, so that the missing ones ar
   the tree: the exporter writes the whole tree (R9), and a deferred feature is replayed with its issue. On
   2026-12-20, 23 files are left out: the label migration (three files, #177), the type of an item (#175), the
   hierarchy (#176), the panels of the dependencies (three files, #114), the capacity panel (#178), the time left
-  of a run (#113), the proxy (#179), the scoped labels (#180), and what the specs drop: the legacy settings (five
-  files), the environment of the reference's packager, the criteria of the reference when none is saved (three
+  of a run (#113), the scoped labels (#180), and what the specs drop: the proxy settings written to the
+  environment, the legacy settings (five files), the environment of the reference's packager, the criteria of the reference when none is saved (three
   files), the list of states typed in a field, and the stakeholder form.
 - **Exclusions**: a reference defect recorded by the inventory audit is never a fixture; it is listed in the file's
   `excluded` with its features and reason. So is a behaviour blocked by a hard-coded instance value that cannot be
