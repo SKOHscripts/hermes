@@ -1,0 +1,10 @@
+-- Version 8: what each release of a project held on a day (docs/spec/storage.md R23).
+CREATE TABLE release_snapshot (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    day TEXT NOT NULL,
+    release TEXT NOT NULL,
+    open INTEGER NOT NULL,
+    closed INTEGER NOT NULL,
+    PRIMARY KEY (tracker, project, day, release)
+);

@@ -16,6 +16,17 @@ class VersionDashboardTest {
     private fun point(date: String, open: Int, delivered: Int) = BurnPoint(LocalDate.parse(date), open, delivered)
 
     /** Four points of a release whose scope grows from 6 to 10 while 7 are delivered. */
+    /** forecast R31: the series is the rebuilt points before the first snapshot, then the snapshots; without snapshot, the rebuilt points. */
+    @Test
+    fun joinsTheSnapshots() {
+        val rebuilt = listOf(point("2026-03-01", 2, 0), point("2026-03-02", 2, 1), point("2026-03-03", 1, 2), point("2026-03-04", 1, 2))
+        val snapshots = listOf(point("2026-03-02", 4, 1), point("2026-03-04", 3, 3))
+        assertEquals(listOf(point("2026-03-01", 2, 0)) + snapshots, burnSeries(rebuilt, snapshots))
+        assertEquals(rebuilt, burnSeries(rebuilt, emptyList()))
+        assertEquals(snapshots, burnSeries(emptyList(), snapshots))
+        assertEquals(snapshots, burnSeries(rebuilt, listOf(point("2026-02-01", 9, 9)) + snapshots).drop(1))
+    }
+
     private val series = listOf(point("2026-01-05", 6, 0), point("2026-02-02", 5, 3), point("2026-03-02", 4, 5), point("2026-03-18", 3, 7))
 
     /** forecast R18: one point a day from the first creation to the day, an item counted from its creation and delivered from its closing; a long history is sampled and ends on the day. */

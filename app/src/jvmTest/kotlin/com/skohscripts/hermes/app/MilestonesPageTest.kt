@@ -139,6 +139,9 @@ class MilestonesPageTest {
         assertTrue("<p>Team throughput: 0.50 work items a week, over the last 12 weeks.</p>" in html, html)
         assertTrue("<p>Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, 1 of them with work done. Under 4 such weeks, they are not to be trusted.</p>" in html, html)
         assertTrue("<progress max=\"100\" value=\"40\" aria-label=\"Progress\"></progress> 40 %" in html, html)
+        // No duration is recorded and no item has an entry day: every state costs the same, and no scope growth is said.
+        assertTrue("<p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>" in html, html)
+        assertTrue("Scope growth" !in html && "with scope margin" !in html, html)
 
         // The cautious dates are the forecast's own, from the one week that delivered.
         val samples = List(26) { if (it == 2) 6 else 0 }
@@ -149,10 +152,10 @@ class MilestonesPageTest {
         }
         assertEquals(
             listOf(
-                // 2 items at 0.5 a week: 20 working days, Easter Monday skipped, a day after the due date and 15 after the start of 0.2.
-                listOf("0.1.1", "40 %", "1 of 3", "2", "2026-04-16 (+1 d)", cautious(2.0, LocalDate(2026, 3, 18), LocalDate(2026, 4, 15)), "at risk · overlaps 0.2 by 15 days"),
+                // 2 items, the one in the second of four states weighing 0.75, at 0.5 a week: 18 working days, Easter Monday skipped, 13 days after the start of 0.2.
+                listOf("0.1.1", "40 %", "1 of 3", "2 (≈ 1.8 units)", "2026-04-14 (on time)", cautious(1.75, LocalDate(2026, 3, 18), LocalDate(2026, 4, 15)), "ok · overlaps 0.2 by 13 days"),
                 // Projected from its start, in the future.
-                listOf("0.2", "0 %", "0 of 1", "1", "2026-04-16 (on time), from 2026-04-01", cautious(1.0, LocalDate(2026, 4, 1), LocalDate(2026, 6, 30)), "ok · overlapped by 0.1.1 by 15 days"),
+                listOf("0.2", "0 %", "0 of 1", "1", "2026-04-16 (on time), from 2026-04-01", cautious(1.0, LocalDate(2026, 4, 1), LocalDate(2026, 6, 30)), "ok · overlapped by 0.1.1 by 13 days"),
                 listOf("0.3", "0 %", "0 of 0", "0", "", "", "empty"),
                 // A release that only a work item names: no state, no form.
                 listOf("Later", "0 %", "0 of 1", "1", "2026-04-01", cautious(1.0, LocalDate(2026, 3, 18), null), "ok"),
@@ -202,9 +205,9 @@ class MilestonesPageTest {
             number, "Title $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", labels = labels.toList(), milestone = milestone, closedAt = closed,
         )
         fun roadmap() = runBlocking { client.get("/milestones").bodyAsText() }.substringAfter("<h2>Roadmap</h2>").substringBefore("<h2>New milestone</h2>")
-        // 6 items closed in the last 12 weeks: 0.5 a week. 0.1.1 has no start, one near-final item and two that remain.
+        // 6 items closed in the last 12 weeks: 0.5 a week. 0.1.1 has no start, one near-final item and two that remain, in the first state: each weighs 1.
         val done = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") }
-        val open = listOf(item(8, "0.1.1", "state::doing"), item(9, "0.1.1", "state::review"), item(10, "0.1.1", "state::ready"), item(11, "Later"))
+        val open = listOf(item(8, "0.1.1", "state::ready"), item(9, "0.1.1", "state::review"), item(10, "0.1.1", "state::ready"), item(11, "Later"))
         store.replaceProjectCache(API, PROJECT, done + items + open, milestones)
         val holidays = Workdays.holidaysFor(LocalDate(2026, 3, 18), "FR", "2026-05-15")
         fun capacity(start: LocalDate, due: LocalDate) = Math.round(0.5 * Workdays.businessDaysBetween(start, due, holidays) / 5)
@@ -213,7 +216,7 @@ class MilestonesPageTest {
             "<p>From 2026-01-01 to 2026-06-30. In each bar, the box is the plan of the release, filled as far as its progress; a dashed line runs from its due date to a later projected end; " +
                 "the vertical line is the current day, 2026-03-18.</p>",
             "<caption>Roadmap of $PROJECT</caption>", "<td><a href=\"/work-items?milestone=0.1.1\">0.1.1</a></td>",
-            "role=\"img\" aria-label=\"0.1.1: from 2026-03-18 to 2026-04-15, 40 % done, projected end 2026-04-16\"", "aria-label=\"0.2: from 2026-04-01 to 2026-06-30, 0 % done\"",
+            "role=\"img\" aria-label=\"0.1.1: from 2026-03-18 to 2026-04-15, 33 % done, projected end 2026-04-16\"", "aria-label=\"0.2: from 2026-04-01 to 2026-06-30, 0 % done\"",
             "stroke-dasharray=\"6 4\"", "<h3>Overlaps</h3>", "<li>0.1 and 0.1.1 overlap by 13 days.</li>", "<li>0.1.1 and 0.2 overlap by 14 days.</li>",
             "<h3>Gaps</h3>", "<p>No gap.</p>", "<h3>Rebalancing</h3>", "<p>No release is overloaded.</p>",
         )) assertTrue(part in html, "$part\n$html")
@@ -222,7 +225,7 @@ class MilestonesPageTest {
                 listOf("Release", "Start", "End", "Timeline", "Progress", "Load"),
                 listOf("0.1", "2026-01-01", "2026-03-31", "", "100 %", "remaining 0, window capacity ${capacity(LocalDate(2026, 1, 1), LocalDate(2026, 3, 31))}"),
                 // 19 working days at 0.5 a week: 1.9 for 2 that remain, an excess under half a work item.
-                listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "40 %", "spills to 2026-04-16 remaining 2, window capacity 2"),
+                listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "33 %", "spills to 2026-04-16 remaining 2, window capacity 2"),
                 listOf("0.2", "2026-04-01", "2026-06-30", "", "0 %", "remaining 1, window capacity ${capacity(LocalDate(2026, 4, 1), LocalDate(2026, 6, 30))}"),
             ),
             rows(html),
@@ -237,7 +240,7 @@ class MilestonesPageTest {
             "<td>Carry about 3 work items over to <a href=\"/work-items?milestone=0.2\">0.2</a></td>", "<td>Move the due date or add capacity: no later release is placed.</td>",
         )) assertTrue(part in overloaded, "$part\n$overloaded")
         assertEquals(
-            listOf(listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "20 %", "overloaded +3 remaining 5, window capacity 2"), listOf("0.1.1", "5", "2", "3", "Carry about 3 work items over to 0.2")),
+            listOf(listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "17 %", "overloaded +3 remaining 5, window capacity 2"), listOf("0.1.1", "5", "2", "3", "Carry about 3 work items over to 0.2")),
             rows(overloaded).filter { it[0] == "0.1.1" },
         )
         assertEquals(listOf("0.2", "3", "1", "2", "Move the due date or add capacity: no later release is placed."), rows(overloaded).last())

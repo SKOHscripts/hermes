@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.forecast
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.StateDuration
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,6 +35,55 @@ class ReadinessTest {
         costs: Map<String, Double>? = null,
         scopeGrowth: Double = 0.0,
     ) = releaseReadiness(items, milestones, states, nearFinal, today, throughput, holidays, samples, trials, costs, scopeGrowth)
+
+    /** forecast R29: a state costs the median of its recorded durations from three, else the median age of its open items, else the mean of the others, and the source says which. */
+    @Test
+    fun costsTheStates() {
+        fun durations(vararg days: Pair<String, Int>) = days.map { StateDuration(it.first, it.second) }
+        val flow = listOf("a", "b", "c")
+        val open = listOf(
+            FlowItem(1, workflowState = "B", stateSince = "2026-03-10"),
+            FlowItem(2, workflowState = "b", stateSince = "2026-03-14T08:00:00Z"),
+            // Left out of the ages: closed, without entry day, in a state the profile does not list.
+            FlowItem(3, open = false, workflowState = "b", stateSince = "2026-01-01"),
+            FlowItem(4, workflowState = "b"),
+            FlowItem(5, workflowState = "z", stateSince = "2026-01-01"),
+        )
+        // "a": the median of four durations, between the two middle ones; "b": the ages 8 and 4; "c": the mean of 5 and 6.
+        assertEquals(
+            StateCosts(mapOf("a" to 5.0, "b" to 6.0, "c" to 5.5), CostSource.MIXED),
+            stateCosts(durations("A" to 9, "a" to 2, "a" to 4, "a" to 6, "c" to 30, "c" to 40, "z" to 1), open, flow, today),
+        )
+        assertEquals(StateCosts(mapOf("a" to 4.0), CostSource.RECORDED), stateCosts(durations("a" to 9, "a" to 2, "a" to 4), open, listOf("a"), today))
+        // Two durations are not enough, and an entry day after the day is an age of 0.
+        assertEquals(
+            StateCosts(mapOf("b" to 0.0), CostSource.AGES),
+            stateCosts(durations("b" to 9, "b" to 2), listOf(FlowItem(1, workflowState = "b", stateSince = "2026-03-20")), listOf("b"), today),
+        )
+        assertEquals(StateCosts(mapOf("a" to 1.0, "b" to 1.0, "c" to 1.0), CostSource.UNIFORM), stateCosts(emptyList(), emptyList(), flow, today))
+        assertEquals(StateCosts(emptyMap(), CostSource.UNIFORM), stateCosts(durations("a" to 1), open, emptyList(), today))
+    }
+
+    /** forecast R30: the scope growth is the items entered after the start of their release over those that were there, all releases together. */
+    @Test
+    fun measuresTheScopeGrowth() {
+        fun entered(id: Long, release: String?, since: String?) = FlowItem(id, release = release, releaseSince = since)
+        val milestones = listOf(Milestone(1, "1.0", true, "2026-03-02", null), Milestone(2, "2.0", true, null, null), Milestone(3, "3.0", true, "not a day", null))
+        val own = listOf(
+            // 1.0 starts on its start date: two items there, the one of the start day included, and two added.
+            entered(1, "1.0", "2026-02-20"), entered(2, "1.0", "2026-03-02"), entered(3, "1.0", "2026-03-03"), entered(4, "1.0", "2026-03-18T10:00:00Z"),
+            // 2.0 and 3.0 have no start date: they start on their earliest entry; "Later" has no milestone at all.
+            entered(5, "2.0", "2026-03-05"), entered(6, "2.0", "2026-03-05"), entered(7, "2.0", "2026-03-09"),
+            entered(8, "3.0", "2026-03-01"), entered(9, "Later", "2026-03-01"), entered(10, "Later", "2026-03-02"),
+            // Left out: no release, no entry day, an entry that is not a day.
+            entered(11, null, "2026-03-10"), entered(12, "", "2026-03-10"), entered(13, "1.0", null), entered(14, "1.0", "soon"),
+        )
+        assertEquals(4.0 / 6, scopeGrowth(own, milestones))
+        // Nothing was there at a start: no growth, and none without entry days or without items.
+        assertEquals(0.0, scopeGrowth(listOf(entered(1, "1.0", "2026-03-03")), milestones))
+        assertEquals(0.0, scopeGrowth(listOf(entered(1, "1.0", null)), milestones))
+        assertEquals(0.0, scopeGrowth(emptyList(), milestones))
+    }
 
     /** forecast R10: every milestone and every release only items name, by due date then title, with its counts, its progress and its open items by state. */
     @Test

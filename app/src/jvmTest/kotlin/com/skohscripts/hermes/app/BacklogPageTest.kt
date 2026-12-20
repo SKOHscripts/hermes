@@ -2,6 +2,8 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.backlog.StateDuration
+import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.Profile
@@ -33,7 +35,14 @@ private const val PROJECT = "example-group/example-project"
 
 class BacklogPageTest {
     private val example = parseProfile(File("../profiles/example.json").readText())
-    private val store = LocalStore.open(createTempDirectory("backlog-test").resolve("hermes.db"))
+    /** The clock of the store, on the day of the pages: the snapshot of a refresh is the one of that day (storage R23). */
+    private val clock = object : java.time.Clock() {
+        var now: java.time.Instant = java.time.Instant.parse("2026-03-18T09:00:00Z")
+        override fun getZone() = java.time.ZoneOffset.UTC
+        override fun withZone(zone: java.time.ZoneId) = this
+        override fun instant() = now
+    }
+    private val store = LocalStore.open(createTempDirectory("backlog-test").resolve("hermes.db"), clock)
 
     @AfterTest
     fun close() = store.close()
@@ -53,6 +62,49 @@ class BacklogPageTest {
     private fun numbers(html: String) = rows(html).mapNotNull { it.getOrNull(1)?.takeIf { cell -> cell.startsWith("#") } }
 
     /**
+     * forecast R31, R32: the dashboard draws the snapshots of the refreshes, and says the effort that remains by the costs of the
+     * states, what the costs rest on, the scope growth and the end with its margin.
+     */
+    @Test
+    fun showsWhatTheRefreshesRecorded() = pages { client ->
+        fun of(number: Long, state: String?, entered: String, since: String? = null, created: String? = "2026-02-02T09:00:00Z", closed: String? = null) =
+            item(number, *listOfNotNull(state).toTypedArray(), open = closed == null, milestone = "0.2")
+                .copy(createdAt = created, closedAt = closed, releaseSince = entered, stateSince = since)
+        val milestone = Milestone(2, "0.2", true, "2026-03-02", "2026-04-15", "")
+        val third = of(3, "state::ready", "2026-03-02", since = "2026-03-10", created = null)
+        // A first refresh, eight days before: one item delivered and two open, one of them without creation date.
+        clock.now = java.time.Instant.parse("2026-03-10T09:00:00Z")
+        store.replaceProjectCache(API, PROJECT, listOf(of(1, null, "2026-03-01", closed = "2026-03-09T10:00:00Z"), of(2, "state::doing", "2026-03-01"), third), listOf(milestone))
+        // The refresh of the day: a second item delivered, a fourth one entered after the start, and three stays in "doing" recorded.
+        clock.now = java.time.Instant.parse("2026-03-18T09:00:00Z")
+        val items = listOf(
+            of(1, null, "2026-03-01", closed = "2026-03-09T10:00:00Z"), of(2, null, "2026-03-01", closed = "2026-03-11T10:00:00Z"), third,
+            of(4, "state::doing", "2026-03-10", since = "2026-03-16"),
+        )
+        val stays = mapOf(1L to 2, 2L to 4, 3L to 9)
+        store.replaceProjectCache(API, PROJECT, items, listOf(milestone)) { _, item, _ -> TrackedItem(item, stays[item.number]?.let { StateDuration("state::doing", it) }) }
+
+        // "ready" costs the age of its open item, 8; "doing" the median of its stays, 4; the two other states their mean, 6: the item in
+        // "doing" weighs 16 of 24. 2 items done in 12 weeks: 1.67 at 0.17 a week is 50 working days, and 67 with a third more.
+        val today = kotlinx.datetime.LocalDate(2026, 3, 18)
+        val holidays = Workdays.holidaysFor(today, "FR", "2026-05-15")
+        val due = kotlinx.datetime.LocalDate(2026, 4, 15)
+        val end = Workdays.addBusinessDays(today, 50, holidays)
+        val section = client.get("/work-items?milestone=0.2").bodyAsText().substringAfter("<section>").substringBefore("</section>")
+        for (part in listOf(
+            "<p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, each state costing the median of its recorded durations " +
+                "from 3 of them, else the median age of its open work items, else the mean of the other states.</p>",
+            "<p>Scope growth: 33 %, the work items that entered a release after its start over those that were there. The ends &quot;with scope margin&quot; count it.</p>",
+            // The item without creation date is in the snapshots, and in no rebuilt point.
+            "role=\"img\" aria-label=\"Burn-up of 0.2: scope 4, delivered 2 on 2026-03-18\"",
+        )) assertTrue(part in section, "$part\n$section")
+        assertEquals(
+            listOf(listOf("Remaining", "2 (≈ 1.7 units)"), listOf("Projected end", "$end (+${due.daysUntil(end)} d); with scope margin: ${Workdays.addBusinessDays(today, 67, holidays)}")),
+            rows(section).filter { it[0] == "Remaining" || it[0] == "Projected end" },
+        )
+    }
+
+    /**
      * forecast R17: the inventory filtered on a release shows its dashboard: the figures of the readiness, the open items by state,
      * the burn-up and the go/no-go, whatever the other filters; a title that names no release shows none.
      */
@@ -70,11 +122,12 @@ class BacklogPageTest {
         val milestone = Milestone(2, "0.2", true, "2026-03-02", "2026-04-15", "Second <b>release</b>", "https://gitlab.example.org/$PROJECT/-/milestones/2")
         store.replaceProjectCache(API, PROJECT, items, listOf(milestone, Milestone(3, "0.3", true)))
         val today = kotlinx.datetime.LocalDate(2026, 3, 18)
-        // 2 items done in the last 12 weeks, 2 remaining: 60 working days, the holidays of the profile skipped.
+        // 2 items done in the last 12 weeks; 2 remain, one without state and one in the second of four states, 1.75 together:
+        // 52.5 working days, the half going to the even number, the holidays of the profile skipped.
         val holidays = Workdays.holidaysFor(today, "FR", "2026-05-15")
         val due = kotlinx.datetime.LocalDate(2026, 4, 15)
-        val end = Workdays.addBusinessDays(today, 60, holidays)
-        val cautious = Workdays.addBusinessDays(today, monteCarloForecast(listOf(0, 1, 1) + List(23) { 0 }, 2.0).p85!! * 5, holidays)
+        val end = Workdays.addBusinessDays(today, 52, holidays)
+        val cautious = Workdays.addBusinessDays(today, monteCarloForecast(listOf(0, 1, 1) + List(23) { 0 }, 1.75).p85!! * 5, holidays)
 
         val html = client.get("/work-items?milestone=0.2").bodyAsText()
         val section = html.substringAfter("<section>").substringBefore("</section>")
@@ -82,6 +135,7 @@ class BacklogPageTest {
             "<h2>Version 0.2</h2>", "<p>Second &lt;b&gt;release&lt;/b&gt;</p>",
             "<p><a href=\"https://gitlab.example.org/$PROJECT/-/milestones/2\">Open in the tracker</a></p>",
             "<p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
+            "<p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>",
             "drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>",
             "<caption>Figures of 0.2</caption>", "<progress max=\"100\" value=\"60\" aria-label=\"Progress\"></progress> 60 %",
             "<h3>Open work items by state</h3>", "<progress max=\"3\" value=\"1\" aria-label=\"Share\"></progress> 33 %",
@@ -95,7 +149,7 @@ class BacklogPageTest {
         )) assertTrue(part in section, "$part\n$section")
         assertEquals(
             listOf(
-                listOf("Progress", "60 %"), listOf("Done", "3 of 5"), listOf("Remaining", "2"), listOf("Start date", "2026-03-02"), listOf("Due date", "2026-04-15 (in 28 days)"),
+                listOf("Progress", "60 %"), listOf("Done", "3 of 5"), listOf("Remaining", "2 (≈ 1.8 units)"), listOf("Start date", "2026-03-02"), listOf("Due date", "2026-04-15 (in 28 days)"),
                 listOf("Projected end", "$end (+${due.daysUntil(end)} d)"), listOf("Cautious date (P85)", "$cautious (+${due.daysUntil(cautious)} d)"), listOf("Risk", "at risk"),
                 listOf("State", "Open", "Share"), listOf("state::doing", "1", "33 %"), listOf("state::review (near-final)", "1", "33 %"),
             ),

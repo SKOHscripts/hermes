@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.backlog.NO_TRACKING
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.history.HistoryEntry
 import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
@@ -58,9 +59,9 @@ class LocalStore private constructor(
         }.executeAsList()
 
     /**
-     * Replaces the cache of a project with what a refresh read, in one transaction, records the time of the refresh,
-     * and returns the number of cached items that are no longer listed (storage R9 to R12). A number or identifier
-     * listed twice fails the table's key, which rolls the whole replacement back.
+     * Replaces the cache of a project with what a refresh read, in one transaction, records the time of the refresh
+     * and the snapshot of the day, and returns the number of cached items that are no longer listed (storage R9 to
+     * R12, R23). A number or identifier listed twice fails the table's key, which rolls the whole replacement back.
      */
     fun replaceProjectCache(tracker: String, project: String, items: List<WorkItem>, milestones: List<Milestone>, track: EntryTracking = NO_TRACKING): Int {
         val q = database.cacheQueries
@@ -73,6 +74,12 @@ class LocalStore private constructor(
                 q.insertMilestone(tracker, project, m.id, m.title, if (m.open) 1 else 0, m.startDate, m.dueDate, m.description, m.webUrl)
             }
             q.setRefreshedAt(tracker, project, clock.instant().toEpochMilli())
+            val day = today().toString()
+            database.snapshotQueries.deleteDay(tracker, project, day)
+            for ((release, own) in items.filter { !it.milestone.isNullOrEmpty() }.groupBy { it.milestone!! }) {
+                val open = own.count { it.state == WorkItemState.OPEN }
+                database.snapshotQueries.insert(tracker, project, day, release, open.toLong(), (own.size - open).toLong())
+            }
             (before.keys - items.map { it.number }.toSet()).size
         }
     }
@@ -89,6 +96,10 @@ class LocalStore private constructor(
     /** The durations of the workflow states that the items of a project left, oldest record first (storage R20). */
     fun stateDurations(tracker: String, project: String): List<StateDuration> =
         database.cacheQueries.stateDurations(tracker, project) { state, days -> StateDuration(state, days.toInt()) }.executeAsList()
+
+    /** What the refreshes saw of [release], one point for each day that had one, oldest first (storage R23). */
+    fun releaseSnapshots(tracker: String, project: String, release: String): List<BurnPoint> =
+        database.snapshotQueries.ofRelease(tracker, project, release) { day, open, closed -> BurnPoint(kotlinx.datetime.LocalDate.parse(day), open.toInt(), closed.toInt()) }.executeAsList()
 
     /** The day of the machine, on which an entry is recorded (storage R19). */
     private fun today(): LocalDate = LocalDate.now(clock.withZone(ZoneId.systemDefault()))

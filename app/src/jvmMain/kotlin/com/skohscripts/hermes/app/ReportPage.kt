@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.forecast.DeliveryTime
 import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.forecast.deliveryTime
@@ -79,7 +80,7 @@ internal class Report(
  * The report on [today] for the period the address asks (weekly-report R1): a free range from [since], capped at
  * today, when that day reads; else a sliding window of [days], 7 by default, from 1 to 3650.
  */
-internal fun report(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, days: String?, since: String?, until: String?): Report {
+internal fun report(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, durations: List<StateDuration>, today: LocalDate, days: String?, since: String?, until: String?): Report {
     fun date(text: String?) = text?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val from = date(since)?.let { minOf(it, today) }
     val sliding = (days?.toIntOrNull() ?: REPORT_DAYS).coerceIn(REPORT_DAYS_RANGE)
@@ -87,7 +88,7 @@ internal fun report(profile: Profile, items: List<WorkItem>, milestones: List<Mi
     val states = profile.dependencies?.workflowStates.orEmpty()
     return Report(
         profile, today, sliding.takeIf { from == null }, window, reportPeriodStats(items, window, states), deliveryTime(flowItems(items, states)),
-        profile.weeklyReport?.flagLabel?.let { flaggedItems(items, it) }, releases(profile, items, milestones, today),
+        profile.weeklyReport?.flagLabel?.let { flaggedItems(items, it) }, releases(profile, items, milestones, today, durations),
     )
 }
 
@@ -99,9 +100,10 @@ internal fun Application.reportPage(profile: Profile, store: LocalStore, today: 
             val (items, milestones, refreshedAt) = withContext(Dispatchers.IO) {
                 Triple(store.workItems(delivery.apiUrl, delivery.project), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
             }
+            val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
             val query = call.request.queryParameters
             // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
-            val report = withContext(Dispatchers.Default) { report(profile, items, milestones, LocalDate.parse(today().toString()), query["days"], query["since"], query["until"]) }
+            val report = withContext(Dispatchers.Default) { report(profile, items, milestones, durations, LocalDate.parse(today().toString()), query["days"], query["since"], query["until"]) }
             call.respondHtml {
                 pageHead(message("report.pageTitle"))
                 body {

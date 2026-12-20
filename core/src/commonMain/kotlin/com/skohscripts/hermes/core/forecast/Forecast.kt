@@ -25,7 +25,7 @@ const val MIN_ACTIVE_WEEKS = 4
  * What the forecast reads of a work item (forecast R1): [workflowState] is its state as the profile names it,
  * [closedAt] and [stateSince] are the tracker's ISO 8601 texts, read by their first ten characters; [release] is
  * the title of its release and [releaseDue] the due date the item carries for it (forecast R10); [createdAt] is read
- * by the burn-up (forecast R18).
+ * by the burn-up (forecast R18), and [releaseSince], the day it entered its release, by the scope growth (forecast R30).
  */
 data class FlowItem(
     val id: Long,
@@ -36,6 +36,7 @@ data class FlowItem(
     val release: String? = null,
     val releaseDue: String? = null,
     val createdAt: String? = null,
+    val releaseSince: String? = null,
 )
 
 /** How a throughput was measured (forecast R2). */

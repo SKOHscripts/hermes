@@ -93,7 +93,8 @@ internal fun Application.milestonesPage(
             val (cached, refreshedAt) = withContext(Dispatchers.IO) {
                 (store.workItems(delivery.apiUrl, delivery.project) to store.milestones(delivery.apiUrl, delivery.project)) to store.refreshTime(delivery)
             }
-            val releases = withContext(Dispatchers.Default) { releases(profile, cached.first, cached.second, LocalDate.parse(today())) }
+            val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
+            val releases = withContext(Dispatchers.Default) { releases(profile, cached.first, cached.second, LocalDate.parse(today()), durations) }
             val shown = notice.take()
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))
@@ -166,8 +167,8 @@ private fun FlowContent.releaseTable(releases: Releases, project: String) = tabl
                 td { +dueText(row) }
                 td { progressBar(row) }
                 td { +message("readiness.doneOf", "${row.done}", "${row.total}") }
-                td { +"${row.remaining}" }
-                td { +projectedText(row, releases.today) }
+                td { +remainingText(row) }
+                td { +projectedWithMargin(row, releases.today) }
                 td { +cautiousText(row) }
                 td { risk(row, releases.overlaps[row.release]) }
                 td { +milestone?.description.orEmpty() }
