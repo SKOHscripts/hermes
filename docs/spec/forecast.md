@@ -99,6 +99,18 @@ random computation owes its reader: the number of trials, the seed, the history 
   state to the last state, both included, between 0 and 1. It is 1, everything remains, for an item without a
   workflow state or in a state the profile does not list, and when the costs total 0 or less. A state without a
   given cost costs 0, and a cost given for a state the profile does not list is not counted (FCS-02).
+- **R29.** When HERMES costs the workflow states of the profile on a day, the cost of a state, in days, is the
+  median of the durations recorded for it (`storage.md` R20) when there are 3 or more; else the median age of
+  the open work items in that state, the days since each entered it (`storage.md` R19), an entry after the day
+  counting 0 and an item without entry day not counting; else the mean of the costs known in one of these two
+  ways, 1 when no state has one. A state is matched without case. The median of an even number of values is the
+  middle of the two central ones. The costs come with their source: "recorded", "ages" or "uniform" when every
+  state got its cost the same way, "mixed" otherwise; a profile without workflow state has no cost (FCS-02).
+- **R30.** When HERMES measures the scope growth, it takes the work items that bear a release and have the day
+  they entered it (`storage.md` R19). A release starts on the start date of its milestone, else on the earliest
+  of these days among its items. An item that entered after the start was added; the others were there. The
+  growth is the items added over the items that were there, all releases together: 0.5 when one was added for
+  two that were there, and 0 when none was there (FCS-10).
 - **R9.** When HERMES counts in working days, it asks the shared holidays module of the suite, compiled into
   `core` (`build.md`, decision 0011): a Saturday, a Sunday and a holiday are not working days; adding working days
   to a day gives the day itself for none or fewer; the working days between two days count those after the first
@@ -159,7 +171,21 @@ random computation owes its reader: the number of trials, the seed, the history 
   1. When a cautious date is shown, a second sentence says what it rests on: "Cautious dates: 10000 trials with
   the seed 1234, drawn from the last 26 weeks, N of them with work done.", followed under 4 such weeks by "Under
   4 such weeks, they are not to be trusted." (R6). The title of a release leads to the page of work items
-  filtered on it, where its dashboard is (R17).
+  filtered on it, where its dashboard is (R17). The remaining count, the projected end and the sentences are
+  completed as R32 says.
+- **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
+  durations the store recorded, and with the scope growth of R30, both over the whole cache. After the remaining
+  count comes "(≈ N units)", the remaining effort of R11 to one decimal, when it is not the count. After the
+  projected end comes "; with scope margin: <date>", the second projection of R11, when it is another day. After
+  the throughput sentence, when the profile has workflow states, a sentence says what the effort rests on:
+  "Remaining effort: an open work item weighs the share of the workflow still ahead of it, " followed, by the
+  source of R29, by "each state costing the median of the durations recorded for it.", "each state costing the
+  median age of its open work items, for want of 3 recorded durations a state.", "every state costing the same,
+  for want of recorded durations." or "each state costing the median of its recorded durations from 3 of them,
+  else the median age of its open work items, else the mean of the other states."; and, when the growth is above
+  0, "Scope growth: N %, the work items that entered a release after its start over those that were there. The
+  ends "with scope margin" count it.", N a whole number. The weekly report (`weekly-report.md`) projects with the
+  same costs and writes neither the units nor the margin.
 
 #### The dashboard of a version
 
@@ -170,8 +196,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   start date, due date, projected end, cautious date and risk (FCS-20). Then "Open work items by state", one row
   per workflow state that has open items (R10), a near-final one marked "(near-final)", with its count and its
   share of the open items as a bar and a whole percentage, or "No open work item has a workflow state."
-  (FCS-24); "Burn-up", the chart of R19 drawn from the series of R18, or "No work item of this version has a
-  creation date: no burn-up."; and, when the profile has its `dependencies`, "Go / no-go" (R20). The milestone
+  (FCS-24); "Burn-up", the chart of R19 drawn from the series of R31, or "No work item of this version has a
+  creation date: no burn-up." when the series is empty; and, when the profile has its `dependencies`, "Go / no-go" (R20). The milestone
   comes from the cache, which a refresh fills with the work items: nothing is read from the tracker to show the
   dashboard (FCS-37). A title that names no release shows no dashboard.
 - **R18.** When HERMES rebuilds the burn-up of a release on a day, it gives one point a day from the earliest
@@ -189,6 +215,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   no chart (FCS-22). On the page the lines differ by their stroke, thin for the scope, thick for what is
   delivered, dashed for the projection, dotted for the forecast, and a sentence under the chart says the window,
   the last scope and delivered counts, and each date drawn.
+- **R31.** When HERMES gives the burn-up series of a release, it takes the snapshots the refreshes recorded for it
+  (`storage.md` R23), the closed items of a snapshot being what is delivered: the series is the rebuilt points of
+  R18 before the day of the first snapshot, then the snapshots, which also see the items that entered or left the
+  release. Without snapshot it is the rebuilt points (FCS-21).
 - **R20.** When HERMES gives the go/no-go of a release, it runs six checks, in this order, and says "GO" when all
   pass and "NO GO" otherwise (FCS-23): every work item of the release is closed, else the number still open;
   every open must-have item is closed, else their numbers; no open item is blocked, by a work item of its
@@ -407,6 +437,17 @@ random computation owes its reader: the number of trials, the seed, the history 
   suggestions; an excess under half a work item; no dated release; no release
   (`MilestonesPageTest.kt::showsTheRoadmap`).
 - R25 to R27: the fixture `releaseRoadmap`, replayed.
+- R29: the three ways a state gets its cost, the median between two values, the items left out of the ages, an
+  entry after the day, two durations only, every source, a profile without state
+  (`ReadinessTest.kt::costsTheStates`).
+- R30: a release with a start date and its start day, releases without one, a release without milestone, the
+  items left out, nothing there at a start, no entry day, no item (`ReadinessTest.kt::measuresTheScopeGrowth`).
+- R31: the rebuilt points cut at the first snapshot, no snapshot, no rebuilt point
+  (`VersionDashboardTest.kt::joinsTheSnapshots`); the dashboard after two refreshes counts an item that has no
+  creation date (`BacklogPageTest.kt::showsWhatTheRefreshesRecorded`).
+- R32: the dashboard with recorded durations, ages and means, its units, its sentence, the scope growth and the
+  end with its margin (`BacklogPageTest.kt::showsWhatTheRefreshesRecorded`); the units and the sentence of equal
+  costs on the page "Milestones", by the test of R16.
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
 
@@ -414,12 +455,10 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
-- **What the readiness waits for from the history** (PRV-06): the scope growth measured from the days the items
-  entered their release, and the place where the scope margin of R11 is shown (the rest of FCS-10); the costs of
-  the workflow states from recorded durations, with the effort written under the remaining count (the rest of
-  FCS-02); the daily snapshots of a release, which replace the rebuilt burn-up of R18 from
-  the first one on and see the items that entered or left it (the rest of FCS-21). Until the cache records the
-  transitions, the page gives the readiness neither costs nor scope growth: #127.
+- **The backfill of the history** (PRV-06, PRV-26): the replay of the tracker's events that corrects the days the
+  items entered their release and their state, and rebuilds the durations. Until then the entry days are those
+  the refreshes saw, the creation day at first sight (`storage.md` R19), so the scope growth of R30 counts an
+  item created after the start of its release as added: #127.
 - **The length of the list of stuck items as a setting**: with the forecast settings below.
 - **The roadmap in the shared view** (a part of FCS-32, FCS-36): the slice
   "Settings, secrets, roles, sharing, history".
@@ -443,6 +482,7 @@ Each feature of the inventory that this part does not cover goes to the part or 
   - `flowItems` reads the cached work items (R10), with `workflowState` of `queues/PlanItems.kt`, shared with the
     planner;
   - `releaseReadiness` (R10 to R13) groups the items by release and gives one `Readiness` each;
+  - `stateCosts` (R29), with the `percentile` of `TeamFlow.kt` for its medians, and `scopeGrowth` (R30);
   - `versionOverlaps` (R14), on `VERSION_ORDER`, the comparator of R7.
 - **`core`** (`profile/Profile.kt`): `ForecastSettings` and its rules; `parseProfile` asks `PublicHolidays` whether
   the country is known (R15).
@@ -450,10 +490,12 @@ Each feature of the inventory that this part does not cover goes to the part or 
   throughput and the samples on all of them, takes the holidays of the profile around the day
   (`Workdays.holidaysFor`) and renders the table (R16). `milestonesPage` takes the day as a function, the system's
   by default, so that a test fixes it.
-- **`core`** (commonMain, `forecast/VersionDashboard.kt`): `reconstructBurn` (R18), `burnupChart` (R19),
-  `gateItems` and `goNoGo` (R20), pure functions.
+- **`core`** (commonMain, `forecast/VersionDashboard.kt`): `reconstructBurn` (R18), `burnSeries` (R31),
+  `burnupChart` (R19), `gateItems` and `goNoGo` (R20), pure functions.
 - **`app`** (`ReleasePages.kt`): what the two pages share, `releases`, which computes the readiness of every
-  release, the sentences on the throughput and the texts of a row (R16); and the dashboard, `versionDashboard`,
+  release with the costs and the scope growth, from the durations the page read in the store (R32), the
+  sentences on the throughput, the effort and the growth, and the texts of a row, `remainingText` and
+  `projectedWithMargin` among them (R16, R32); and the dashboard, `versionDashboard`,
   which computes it and renders its section, the chart as an inline SVG without script (R17). `BacklogPage.kt`
   calls it when its filter names a release.
 - **`core`** (commonMain, `forecast/TeamFlow.kt`): `deliveryTime` (R21), `stateBottlenecks` (R22), `stuckItems`
@@ -486,6 +528,9 @@ None.
 | `flowItems(items, workflowStates)` | cached work items, the profile's states | the `FlowItem` of each (R10) |
 | `releaseReadiness(items, milestones, workflowStates, nearFinalStates, today, throughput, holidays, samples, trials, costs, scopeGrowth)` | `today` and the holidays as `LocalDate`, the throughput in items a week; the last five optional | one `Readiness` per release, in the order of R10 (R10 to R13) |
 | `versionOverlaps(releases)` | a `ReleaseSpan(release, startDate, projectedEnd, dueDate)` each, `Readiness.span` | an `Overlap(next, nextDays, previous, previousDays)` by title, for the flagged releases only (R14) |
+| `stateCosts(durations, items, workflowStates, today)` | the recorded `StateDuration`, the `FlowItem` with `stateSince`, the profile's states | `StateCosts(costs, source)`, the source one of `CostSource` (R29) |
+| `scopeGrowth(items, milestones)` | the `FlowItem` with `release` and `releaseSince`, the milestones | the growth, 0 or more (R30) |
+| `burnSeries(rebuilt, snapshots)` | two lists of `BurnPoint` in date order | the series (R31) |
 | `reconstructBurn(items, today, maxPoints = 120)` | the `FlowItem` of a release, with `createdAt` | a `BurnPoint(date, open, delivered)` each, with `scope` (R18) |
 | `burnupChart(series, today, dueDate, projectedEnd, p50, p85, width = 100.0, height = 36.0)` | the series in date order; the dates optional | a `BurnupChart`, or `null` (R19) |
 | `gateItems(items, dependencies, mustHaveLabel, workItemLink)` | cached work items, the settings that read a blocked-by section | a `GateItem(id, open, workflowState, mustHave, blockedBy, requestBlockers)` each (R20) |
@@ -528,6 +573,9 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
 | R25 to R27 | `Roadmap.kt`, `Readiness.kt` | `RoadmapTest.kt`, `ConformanceReplayTest.kt` |
 | R28 | `ReleasePages.kt`, `MilestonesPage.kt` | `MilestonesPageTest.kt` |
+| R29, R30 | `Readiness.kt` | `ReadinessTest.kt` |
+| R31 | `VersionDashboard.kt`, `ReleasePages.kt`, `BacklogPage.kt` | `VersionDashboardTest.kt`, `BacklogPageTest.kt` |
+| R32 | `ReleasePages.kt`, `MilestonesPage.kt`, `BacklogPage.kt`, `ReportPage.kt` | `BacklogPageTest.kt`, `MilestonesPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -588,9 +636,18 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   sentence, and the function stays without a clock or a default window of its own.
 - **A percentile has a date or none, each on its own** (2026-12-19, #123): the reference gives the three dates or
   none; here a P95 beyond the horizon (R6) leaves the P50 and the P85 their dates.
-- **The scope margin is computed and not shown yet** (2026-12-19, #123): the inventory keeps FCS-10 and asks where
-  it is shown. The second projection exists (R11) and is replayed; its factor needs the days the items entered
-  their release, which the cache does not record, so the page gives none and shows no margin ("Out of scope").
+- **The scope margin is shown after the projected end** (2026-12-20, #127): the inventory keeps FCS-10, which the
+  reference computes and shows nowhere, and asks where it is shown. It follows the projected end of a release, on
+  the page "Milestones" and on the dashboard, only when it is another day, and one sentence gives the growth it
+  counts (R32). The growth is one figure for the project, as in the reference: a release that has just started
+  has no history of its own.
+- **Every page projects with the costs** (2026-12-20, #127): as the reference, which always weighs what remains
+  once it has a workflow, with equal costs for want of anything recorded. An item far in the workflow counts for
+  less than 1, so the ends come earlier than a count would give; the units are written next to the count where
+  they differ, and the sentence says what they rest on. The roadmap keeps the count for its load (R27).
+- **An entry day after the day is an age of 0** (2026-12-20, #127): the reference takes the negative age, which a
+  median would carry into a cost.
+- **The source "ages"**, not the reference's "proxy" (2026-12-20, #127): it says what is measured.
 - **The dashboard is on the page of work items** (2026-12-19, #126): as in the reference, it appears when the
   inventory is filtered on a release, and the title of a release on the page "Milestones" leads there; the link
   to the tracker, which that title carried, is on the dashboard.

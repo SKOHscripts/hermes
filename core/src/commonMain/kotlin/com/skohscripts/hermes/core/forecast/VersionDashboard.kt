@@ -27,6 +27,10 @@ data class BurnPoint(val date: LocalDate, val open: Int, val delivered: Int) {
     val scope: Int get() = open + delivered
 }
 
+/** The burn-up of a release (forecast R31): the [rebuilt] points before the first of the [snapshots], then the snapshots. */
+fun burnSeries(rebuilt: List<BurnPoint>, snapshots: List<BurnPoint>): List<BurnPoint> =
+    if (snapshots.isEmpty()) rebuilt else rebuilt.filter { it.date < snapshots.first().date } + snapshots
+
 /**
  * The burn-up of [items] rebuilt from their creation and closing dates, from the first creation to [today]
  * (forecast R18): an item counts from the day it was created, and as delivered from the day it was closed.

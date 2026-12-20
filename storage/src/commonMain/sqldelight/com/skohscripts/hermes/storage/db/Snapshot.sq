@@ -1,0 +1,11 @@
+deleteDay:
+DELETE FROM release_snapshot WHERE tracker = ? AND project = ? AND day = ?;
+
+insert:
+INSERT INTO release_snapshot (tracker, project, day, release, open, closed) VALUES (?, ?, ?, ?, ?, ?);
+
+-- The snapshots of a release, oldest day first (storage R23).
+ofRelease:
+SELECT day, open, closed FROM release_snapshot
+WHERE tracker = ? AND project = ? AND release = ?
+ORDER BY day;

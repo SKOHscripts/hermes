@@ -45,11 +45,14 @@ description, close it or reopen it. For each release it shows where it stands: t
 remains, the end projected from the pace of the team, counted in working days, and how late or early that is
 against the due date; a cautious date, which 85 % of the simulated futures meet; a risk; and a warning when a
 version would still be running at the start of the next one. The sentence above the table says how the pace was
-measured. Under the table, the roadmap places the dated releases on one time axis and tells which ones overlap,
+measured. What remains is weighed: a work item far in the workflow counts for less than one that has not started,
+by the days the team spends in each state, which HERMES records at each refresh; the weighed figure follows the
+count when it differs, and a second sentence says what it rests on. When work items entered releases after their
+start, the projected end is followed by a second one, with a scope margin that counts on as much growth again. Under the table, the roadmap places the dated releases on one time axis and tells which ones overlap,
 where the plan has a gap, and which release holds more than the team delivers in its window, with what to carry
 over to the next one. The title of a release opens its dashboard, above the work items of that release: the same figures, the
-open items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, and a
-go/no-go list of six checks before the release. The panel "Team flow" of the page of work items gives the pace of
+open items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, drawn
+from what each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel "Team flow" of the page of work items gives the pace of
 the team, its delivery time (the days within which 85 % of the closed work items were delivered) and the open work
 items that have been waiting longer than that. The page "Themes" lists every theme of the project with its progress and the open work items that have none; the
 report of a theme gives the list of its open work items in the order to handle them, with a button that copies it

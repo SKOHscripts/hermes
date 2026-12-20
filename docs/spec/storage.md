@@ -44,7 +44,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 #### Opening and schema versions
 
 - **R1.** When the application opens the store on a file that does not exist or is empty, HERMES creates the file and
-  writes the current schema in it, at version 7; when the file already holds version 7, HERMES opens it as it is, with
+  writes the current schema in it, at version 8; when the file already holds version 8, HERMES opens it as it is, with
   its data.
 - **R2.** When the file holds an older version of the schema, HERMES upgrades it to the current version in one
   transaction, keeping every row; if a step fails, the file keeps its old version and its data, and the opening fails
@@ -140,6 +140,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   the project path, in the order they are given: the start of the run, the time, the source, the outcome, the
   work item or the request, and the text. It gives the newest entries of a project, the last stored first, up to
   a number asked, and the number of entries the project has (PRV-10).
+- **R23.** When a refresh replaces the cache of a project, HERMES records in the same transaction the snapshot of
+  the day (R19's day): for each release that a work item of the new list bears, the number of its open items and
+  the number of its closed ones. The snapshot of a day replaces the one an earlier refresh of that day recorded, a
+  release that no longer has an item included; the save of one work item (R18) records none. HERMES gives the
+  snapshots of a release of a project, oldest day first, and never deletes one (PRV-05).
 
 ### Business rules and data
 
@@ -147,7 +152,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   exist: the store creates the file, the application its directory (R14).
 - **Schema version.** An integer written in the file, from 1. Version 1 holds the description backups; version 2 adds
   the work-item and milestone cache; version 3 adds the other fields of a work item and of a milestone, and the time
-  of the last refresh; version 4 adds the settings of a project; version 6 adds the release note drafts; version 7 adds the history of the synchronisations; version 5 adds the entry days of a work item and
+  of the last refresh; version 4 adds the settings of a project; version 6 adds the release note drafts; version 7 adds the history of the synchronisations; version 8 adds the daily snapshots of the releases; version 5 adds the entry days of a work item and
   the durations of the states left. A file without a version (version 0) and without tables is a new file.
 - **Item key.** A tracker, a project and an item reference, three texts, compared exactly:
   - the tracker is the address of its API as the profile gives it (`deliveryTracker.apiUrl`, for example
@@ -194,18 +199,21 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 
 ### Success criteria
 
-- R1: a missing file and an empty file get version 7 and the tables of the backups and of the cache; a reopened file
+- R1: a missing file and an empty file get version 8 and the tables of the backups and of the cache; a reopened file
   keeps its data (`StorageTest.kt::createsTheSchemaInANewFile`).
-- R2: a file at version 1 with backups opens at version 7 with its backups and an empty cache
+- R2: a file at version 1 with backups opens at version 8 with its backups and an empty cache
   (`StorageTest.kt::upgradesAVersionOneFileKeepingItsBackups`); a file at version 2 with a cached item and a cached
-  milestone opens at version 7 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`); a file at
-  version 5 with a cached item opens at version 7 with it and without draft
+  milestone opens at version 8 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`); a file at
+  version 5 with a cached item opens at version 8 with it and without draft
   (`StorageTest.kt::upgradesAVersionFiveFileKeepingItsCache`); a file at
-  version 4 with a cached item opens at version 7 with it, without entry days and without durations
+  version 4 with a cached item opens at version 8 with it, without entry days and without durations
   (`StorageTest.kt::upgradesAVersionFourFileKeepingItsCache`).
 - R22: the entries of two runs stored and read newest first, limited, counted, kept apart by project; a file at
-  version 6 with a setting opens at version 7 with it and without entry (`StorageTest.kt::keepsTheHistory`).
-- R3: a file at version 8 is refused with the message, and its bytes are unchanged
+  version 6 with a setting opens at version 8 with it and without entry (`StorageTest.kt::keepsTheHistory`).
+- R23: the snapshot of a refresh by release, the items without release left out, a second refresh of the day that
+  replaces it, the save of one item that records none, the next day, two projects kept apart; a file at version 7
+  with a setting opens at version 8 with it and without snapshot (`StorageTest.kt::keepsTheSnapshotOfEachDay`).
+- R3: a file at version 9 is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAFileOfANewerHermes`).
 - R4: a SQLite file with another application's table is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAnotherApplicationsDatabase`).
@@ -271,8 +279,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   of a failed refresh from the request sync of the same run, "Sync everything", which runs the refresh with the
   request sync and the dependency engine (PRV-07), is `dependencies.md` R30; its progress page (PRV-08) is deferred
   to #113.
-- **The daily snapshots** that feed the burn-up and the scope growth (PRV-05), the reading of the state durations
-  as costs, and the backfill of the entry days from the history of the tracker (PRV-06, PRV-26): #127.
+- **The backfill** of the entry days and of the state durations from the history of the tracker (PRV-06,
+  PRV-26): #127. The state durations are read as costs by `forecast.md` R29, the entry days of the releases by its
+  R30, and the snapshots by its R31.
 - **The run durations** of the remaining-time countdown (PRV-09): the "Redmine connector, links and sync" slice, with
   the progress page.
 - **The page of the sync history** (PRV-28, PRV-29, PRV-30): `history.md`; its table is R22.
@@ -340,6 +349,7 @@ version is the number of migration files.
 | 5 | `4.sqm` | `work_item` gains `release_since`, `state_since`, `blocked_since` (ISO dates or null); `state_duration` (`tracker`, `project`, `state` texts; `days` integer; `recorded_on` ISO date) |
 | 6 | `5.sqm` | `release_note` (`id` integer, the key, never given twice; `tracker`, `project` texts; `document`, the draft as JSON; `created_at`, `updated_at` in milliseconds) |
 | 7 | `6.sqm` | `history_entry` (`id` integer, the key, in the order stored; `tracker`, `project` texts; `run`, `at`, ISO instants; `source`, `outcome`, `text` texts; `item`, `request` integers or null) |
+| 8 | `7.sqm` | `release_snapshot` (`tracker`, `project`, `day`, `release` texts, the key; `open`, `closed` integers) |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -353,6 +363,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING` | the pruned count; throws on failure (R11) |
 | `saveWorkItem` | `tracker`, `project`, `item: WorkItem`, `track: EntryTracking = NO_TRACKING` | nothing; throws on failure (R18) |
 | `stateDurations` | `tracker`, `project` | `List<StateDuration>`, oldest record first (R20) |
+| `releaseSnapshots` | `tracker`, `project`, `release` | `List<BurnPoint>`, one for each day that has a snapshot, oldest first (R23) |
 | `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
 | `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
@@ -364,7 +375,7 @@ The version is SQLite's `PRAGMA user_version`.
 | Constant | Value |
 |---|---|
 | `LocalStore.BACKUPS_KEPT` | 20 |
-| schema version | 4 (`HermesDatabase.Schema.version`, generated) |
+| schema version | 8 (`HermesDatabase.Schema.version`, generated) |
 | data directory | `$XDG_DATA_HOME/hermes`, else `~/.local/share/hermes`; file `hermes.db` |
 
 ### Traceability
@@ -379,6 +390,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R19, R20 | `EntryDays.kt`, `LocalStore.kt`, `Cache.sq`, `4.sqm`, `Store.kt` | `EntryDaysTest.kt`, `StorageTest.kt`, `StoreTest.kt`, `ConformanceReplayTest.kt` |
 | R21 | `LocalStore.kt`, `ReleaseNote.sq`, `5.sqm` | `StorageTest.kt` |
 | R22 | `LocalStore.kt`, `History.sq`, `6.sqm` | `StorageTest.kt` |
+| R23 | `LocalStore.kt`, `Snapshot.sq`, `7.sqm` | `StorageTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls
@@ -396,9 +408,14 @@ The version is SQLite's `PRAGMA user_version`.
   an item whose only blocker is lifted has no blocked day.
 - **The day is the machine's** (2026-12-19, #133): the store's clock read in the zone of the machine, the day its
   user sees on the pages, not the UTC day of the refresh time of R12.
-- **The durations are recorded before they are read** (2026-12-19, #133): nothing reads `stateDurations` yet but
-  the tests; the costs of the workflow states will (#127). They are recorded from now on so that the history
-  exists when its reader comes.
+- **The durations were recorded before they were read** (2026-12-19, #133), so that the history existed when its
+  reader came: the costs of the workflow states (`forecast.md` R29, 2026-12-20, #127).
+- **A snapshot is one row per release and day, with two counts** (2026-12-20, #127). The reference keeps one row a
+  day with the counts of the whole project, and for each release its counts and its due date; nothing reads the
+  project counts or the due date, so they are not kept. Nothing is deleted: a row a day for each release is small,
+  and the burn-up of a release that ended is still read.
+- **The snapshot is the day's of the store's clock** (2026-12-20, #127), as the entry days: a page that is given
+  another day, in a test, sees a snapshot of the machine's day.
 
 - **The version is read and written by HERMES, not by the driver** (2026-12-18): the JDBC driver's constructor that
   takes a schema creates or migrates by itself, but opens a file of a newer version without a word, and does not run

@@ -5,6 +5,7 @@ import kotlinx.html.FlowOrPhrasingContent
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.forecast.BurnupChart
 import com.skohscripts.hermes.core.forecast.ChartPoint
@@ -13,20 +14,25 @@ import com.skohscripts.hermes.core.forecast.FORECAST_TRIALS
 import com.skohscripts.hermes.core.forecast.GateCheck
 import com.skohscripts.hermes.core.forecast.GoNoGo
 import com.skohscripts.hermes.core.forecast.MIN_ACTIVE_WEEKS
+import com.skohscripts.hermes.core.forecast.MIN_COST_SAMPLES
 import com.skohscripts.hermes.core.forecast.Overlap
 import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.Roadmap
+import com.skohscripts.hermes.core.forecast.StateCosts
 import com.skohscripts.hermes.core.forecast.WORKING_DAYS_PER_WEEK
 import com.skohscripts.hermes.core.forecast.releaseRoadmap
 import com.skohscripts.hermes.core.forecast.SAMPLE_WEEKS
 import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.forecast.Throughput
+import com.skohscripts.hermes.core.forecast.burnSeries
 import com.skohscripts.hermes.core.forecast.burnupChart
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.gateItems
 import com.skohscripts.hermes.core.forecast.goNoGo
 import com.skohscripts.hermes.core.forecast.reconstructBurn
 import com.skohscripts.hermes.core.forecast.releaseReadiness
+import com.skohscripts.hermes.core.forecast.scopeGrowth
+import com.skohscripts.hermes.core.forecast.stateCosts
 import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
@@ -57,21 +63,29 @@ import kotlinx.html.ul
 import kotlinx.html.unsafe
 import java.util.Locale
 
-/** What the pages show of the releases on a day (forecast R16, R17). */
-internal class Releases(val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, val activeWeeks: Int, val roadmap: Roadmap?)
+/** What the pages show of the releases on a day (forecast R16, R17), with the costs of the states, `null` without workflow, and the scope growth (forecast R32). */
+internal class Releases(
+    val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, val activeWeeks: Int, val roadmap: Roadmap?,
+    val costs: StateCosts?, val scopeGrowth: Double,
+)
 
-/** The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16). */
-internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate): Releases {
+/**
+ * The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16), the
+ * remaining effort weighed by the recorded [durations] of the states (forecast R29).
+ */
+internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>): Releases {
     val states = profile.dependencies?.workflowStates.orEmpty()
     val nearFinal = profile.dependencies?.nearFinalStates.orEmpty()
     val flow = flowItems(items, states)
     val throughput = teamThroughput(flow, nearFinal, today.toString())
     val holidays = Workdays.holidaysFor(today, profile.forecast?.holidayCountry, profile.forecast?.extraHolidays.orEmpty().joinToString(","))
     val samples = weeklyThroughputSamples(flow, nearFinal, today.toString())
-    val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples)
+    val costs = if (states.isEmpty()) null else stateCosts(durations, flow, states, today)
+    val growth = scopeGrowth(flow, milestones)
+    val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
     // Open first: the order of the readiness, by due date then title, is kept within each.
     val spans = rows.map { it.span }
-    return Releases(throughput, rows.sortedBy { it.milestone?.open == false }, versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays))
+    return Releases(throughput, rows.sortedBy { it.milestone?.open == false }, versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth)
 }
 
 /** The team throughput with its measurement period (forecast R16). */
@@ -81,9 +95,11 @@ internal fun FlowContent.throughputLine(throughput: Throughput) {
     p { +message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "$THROUGHPUT_WEEKS") }
 }
 
-/** The team throughput, and what the cautious dates rest on when [cautious] (forecast R16). */
+/** The team throughput, what the remaining effort and the scope margin rest on (forecast R32), and what the cautious dates rest on when [cautious] (forecast R16). */
 internal fun FlowContent.throughputLines(releases: Releases, cautious: Boolean) {
     throughputLine(releases.throughput)
+    releases.costs?.let { p { +message("readiness.costs.${it.source.name.lowercase()}", "$MIN_COST_SAMPLES") } }
+    if (releases.scopeGrowth > 0) p { +message("readiness.scopeGrowth", "${Math.round(releases.scopeGrowth * 100)}") }
     if (cautious) {
         p {
             +message("readiness.forecast", "$FORECAST_TRIALS", "$FORECAST_SEED", "$SAMPLE_WEEKS", "${releases.activeWeeks}")
@@ -108,6 +124,16 @@ internal fun projectedText(row: Readiness, today: LocalDate): String = when {
     row.remaining > 0 -> message("readiness.undetermined")
     else -> ""
 }
+
+/** The remaining count, followed by the effort it weighs when the two differ (forecast R32). */
+internal fun remainingText(row: Readiness): String {
+    val units = "%.1f".format(Locale.ROOT, row.remainingEffort)
+    return "${row.remaining}" + if (units == "${row.remaining}.0") "" else " (${message("readiness.effort", units)})"
+}
+
+/** The projected end of [projectedText], followed by the end with the scope margin when it is another day (forecast R32). */
+internal fun projectedWithMargin(row: Readiness, today: LocalDate): String =
+    projectedText(row, today) + (row.projectedEndWithScopeMargin?.takeIf { it != row.projectedEnd }?.let { "; ${message("readiness.margin", "$it")}" } ?: "")
 
 internal fun cautiousText(row: Readiness): String = row.forecastP85?.let { "$it${slipText(row.slip(it))}" }.orEmpty()
 
@@ -138,11 +164,13 @@ internal fun FlowContent.progressBar(row: Readiness) {
 internal class VersionDashboard(val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?)
 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
-internal fun versionDashboard(profile: Profile, release: String, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate): VersionDashboard? {
-    val releases = releases(profile, items, milestones, today)
+internal fun versionDashboard(
+    profile: Profile, release: String, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>, snapshots: List<BurnPoint>,
+): VersionDashboard? {
+    val releases = releases(profile, items, milestones, today, durations)
     val row = releases.rows.firstOrNull { it.release == release } ?: return null
     val own = items.filter { it.milestone == release }
-    val series = reconstructBurn(flowItems(own, emptyList()), today)
+    val series = burnSeries(reconstructBurn(flowItems(own, emptyList()), today), snapshots)
     val gate = profile.dependencies?.let { dependencies ->
         val all = gateItems(items, dependencies, profile.workQueues?.importance?.mustHave, GitLabTracker.WORK_ITEM_LINK)
         val numbers = own.map { it.number }.toSet()
@@ -170,10 +198,10 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
             }
             figure("readiness.progress") { progressBar(row) }
             figure("readiness.done") { +message("readiness.doneOf", "${row.done}", "${row.total}") }
-            figure("readiness.remaining") { +"${row.remaining}" }
+            figure("readiness.remaining") { +remainingText(row) }
             figure("milestones.startDate") { +milestone?.startDate.orEmpty() }
             figure("milestones.dueDate") { +dueText(row) }
-            figure("readiness.projectedEnd") { +projectedText(row, dashboard.releases.today) }
+            figure("readiness.projectedEnd") { +projectedWithMargin(row, dashboard.releases.today) }
             figure("readiness.cautiousDate") { +cautiousText(row) }
             figure("readiness.risk") { risk(row, dashboard.releases.overlaps[row.release]) }
         }

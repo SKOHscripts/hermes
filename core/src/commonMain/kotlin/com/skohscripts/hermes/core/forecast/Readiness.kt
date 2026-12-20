@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.forecast
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.queues.workflowState
 import com.skohscripts.wip.holidays.Workdays
 import kotlinx.datetime.LocalDate
@@ -61,7 +62,55 @@ private fun percent(part: Double, total: Int): Int = if (total == 0) 0 else roun
 
 /** The cached [items] as the forecast reads them (forecast R1, R10), with the day the cache saw them enter their state (storage R19). */
 fun flowItems(items: List<WorkItem>, workflowStates: List<String>): List<FlowItem> = items.map {
-    FlowItem(it.number, it.state == WorkItemState.OPEN, it.closedAt, workflowState(it.labels, workflowStates), it.stateSince, it.milestone, it.milestoneDueDate, it.createdAt)
+    FlowItem(it.number, it.state == WorkItemState.OPEN, it.closedAt, workflowState(it.labels, workflowStates), it.stateSince, it.milestone, it.milestoneDueDate, it.createdAt, it.releaseSince)
+}
+
+/** Where the cost of the workflow states comes from (forecast R29). */
+enum class CostSource { RECORDED, AGES, UNIFORM, MIXED }
+
+/** The cost in days of each workflow state of the profile, and what the costs rest on (forecast R29). */
+data class StateCosts(val costs: Map<String, Double>, val source: CostSource)
+
+/** The recorded durations a state needs for its median to be its cost (forecast R29). */
+const val MIN_COST_SAMPLES = 3
+
+/**
+ * The cost of each of [workflowStates] on [today] (forecast R29): the median of its recorded [durations] from
+ * [MIN_COST_SAMPLES], else the median age of the open [items] in it, else the mean of the costs known, 1 without any.
+ */
+fun stateCosts(durations: List<StateDuration>, items: List<FlowItem>, workflowStates: List<String>, today: LocalDate): StateCosts {
+    fun median(days: List<Int>) = percentile(days.map(Int::toDouble).sorted(), 0.5)
+    val sources = mutableSetOf<CostSource>()
+    val known = workflowStates.associateWith { state ->
+        val recorded = durations.filter { it.state.equals(state, ignoreCase = true) }.map { it.days }
+        val ages = items.filter { it.open && it.workflowState.equals(state, ignoreCase = true) }.mapNotNull { day(it.stateSince)?.daysUntil(today)?.coerceAtLeast(0) }
+        when {
+            recorded.size >= MIN_COST_SAMPLES -> median(recorded).also { sources += CostSource.RECORDED }
+            ages.isNotEmpty() -> median(ages).also { sources += CostSource.AGES }
+            else -> null
+        }
+    }
+    val fill = known.values.filterNotNull().average().takeUnless(Double::isNaN) ?: 1.0
+    if (known.values.any { it == null }) sources += CostSource.UNIFORM
+    return StateCosts(known.mapValues { it.value ?: fill }, sources.singleOrNull() ?: if (sources.isEmpty()) CostSource.UNIFORM else CostSource.MIXED)
+}
+
+/**
+ * How much the releases grow after they start (forecast R30): the [items] that entered their release after its
+ * start, over those that were there, all releases together; 0 when none was there. A release starts on the start
+ * date of its milestone, else on the earliest day one of its items entered it.
+ */
+fun scopeGrowth(items: List<FlowItem>, milestones: List<Milestone>): Double {
+    val starts = milestones.associate { it.title to day(it.startDate) }
+    var added = 0
+    var initial = 0
+    for ((release, own) in items.filter { !it.release.isNullOrEmpty() }.groupBy { it.release!! }) {
+        val entries = own.mapNotNull { day(it.releaseSince) }
+        val start = starts[release] ?: entries.minOrNull() ?: continue
+        added += entries.count { it > start }
+        initial += entries.count { it <= start }
+    }
+    return if (initial > 0) added.toDouble() / initial else 0.0
 }
 
 /**

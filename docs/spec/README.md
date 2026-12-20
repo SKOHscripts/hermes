@@ -39,7 +39,7 @@ One spec per functional domain. Add a row when you add a spec, and update the st
 | [`settings.md`](settings.md) | Settings: the settings page, the form that changes the profile and checks it, the secrets kept in the keyring, and the keyring diagnostic. | implemented |
 | [`storage.md`](storage.md) | Local store: the SQLite file, its schema versions and migrations, the description backups, the work-item and milestone cache, and the entry days of the work items. | implemented |
 | [`skeleton.md`](skeleton.md) | Walking skeleton: the work items of a GitLab project read by the connector, listed by the application and read by native WALL-E, on a synthetic tracker shared by tests and the demo; early checks. Transient: moves to the domain specs of Phase 5. | implemented |
-| [`cutover-import.md`](cutover-import.md) | Cutover import: the export file of the reference implementation, the command that reads it, the checks before it writes, what it takes (links and ratings, release-note drafts, entry days, description backups, history, the settings of the "To do" page and the share link), what it leaves, and its report | specified on 2026-12-20, not implemented |
+| [`cutover-import.md`](cutover-import.md) | Cutover import: the export file of the reference implementation, the command that reads it, the checks before it writes, what it takes (links and ratings, release-note drafts, entry days, description backups, history, the settings of the "To do" page and the share link), what it leaves, and its report | specified on 2026-12-20, approved, not implemented |
 
 ## Template
 

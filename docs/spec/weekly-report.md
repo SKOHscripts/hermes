@@ -184,7 +184,8 @@ look back at an old period. The reference is the report of the Python HERMES, in
   lead times (`leadDays`, `percentile` and `oneDecimal` of `TeamFlow.kt`), the slices and the distributions (R3 to
   R6); `flaggedItems` filters and orders the items to raise (R9).
 - `ReportPage.kt` (app): `report` reads the period of the address and assembles a `Report`, with the delivery time
-  (`deliveryTime` over `flowItems`) and the `releases` of `ReleasePages.kt`; `reportPage` serves `GET /report`;
+  (`deliveryTime` over `flowItems`) and the `releases` of `ReleasePages.kt`, given the recorded durations of the
+  states (`forecast.md` R32); `reportPage` serves `GET /report`;
   the rendering reuses `dueText`, `projectedText`, `cautiousText` and `riskText` of the readiness for R10.
 - `Profile.kt`: `WeeklyReportSettings(flagLabel)` and its two rules; `profiles/profile.schema.json` and
   `profiles/example.json` carry the key. `ToDoView.kt`: `pagesNav` gains "Report". `Main.kt` installs the page.
