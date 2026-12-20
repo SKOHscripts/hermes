@@ -185,6 +185,14 @@ suspend fun launch(
         e.message!!.lines().forEach(err)
         return Launch.Exit(2)
     }
+    val trackers = listOfNotNull(profile.deliveryTracker.apiUrl, profile.requestTracker?.apiUrl)
+    // The proxy and the certificates of the environment (providers R30), refused before anything starts.
+    val outbound = try {
+        Outbound.of(env).also { it.lines(trackers) }
+    } catch (e: NetworkException) {
+        err(e.message!!)
+        return Launch.Exit(2)
+    }
     val folder = dataDirectory(env)
     // One instance per data folder (desktop R3); a folder that cannot be written is said by the store.
     val lock = try {
@@ -200,7 +208,7 @@ suspend fun launch(
     val store = openStore(env, err) ?: return Launch.Exit(2).also { lock?.release() }
     // The roles of the data folder, or else those handed with the image (desktop R7).
     val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
-    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock)
+    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock, outbound)
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -296,10 +304,12 @@ private suspend fun serve(
     network: Boolean = false,
     desktop: Desktop = Desktop(false, emptyMap(), Machine()),
     lock: InstanceLock? = null,
+    /** The way to the trackers (providers R30); the demo reaches its own directly. */
+    outbound: Outbound = Outbound.DIRECT,
 ): Launch {
     useLanguage(profile.language)
     val settings = profile.deliveryTracker
-    val tracker = GitLabTracker(settings.apiUrl, settings.project, token, HttpClient(ClientCIO), descriptionWrites(profile, store))
+    val tracker = GitLabTracker(settings.apiUrl, settings.project, token, outbound.client(settings.apiUrl), descriptionWrites(profile, store))
     if (demo != null) {
         // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.
         try {
@@ -336,7 +346,7 @@ private suspend fun serve(
         categorisationPage(profile, tracker, store, notice, err)
         milestonesPage(profile, tracker, store, notice, err)
         // Without its key the request tracker is not read (links R7).
-        val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, HttpClient(ClientCIO)) } }
+        val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, outbound.client(tracker.apiUrl)) } }
         val journal = Journal(store, profile)
         val linkSync = LinkSync(profile, store, requests, err, tracker, journal)
         linksPage(profile, store, notice, linkSync, share = share)
@@ -350,6 +360,7 @@ private suspend fun serve(
         releaseNotesPages(profile, tracker, store, notice, err)
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
+    outbound.lines(listOfNotNull(settings.apiUrl, profile.requestTracker?.apiUrl)).forEach(out)
     if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
     val running = Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile) { lock?.release() }
     lock?.port(port)
