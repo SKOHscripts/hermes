@@ -6,7 +6,8 @@ leaves, and its report. Files covered: `core/src/commonMain/kotlin/com/skohscrip
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ImportCommand.kt`. Tests: `ExportTest.kt`,
 `ImportCommandTest.kt`._
 
-Status: specified on 2026-12-20, approved by the owner on 2026-12-20, not implemented. Ticket: #28.
+Status: specified and approved by the owner on 2026-12-20, implemented on 2026-12-20; the import of the owner's
+data is acceptance step A1. Ticket: #28.
 
 ## 1. Business need
 
@@ -34,9 +35,11 @@ links, the same drafts and the same dates as the reference, and the reference ca
   whose names are those of this repository. A script kept with the reference writes it from the reference's
   database and settings file; HERMES never opens the files of the reference. The export holds no token of a
   tracker, no password and no hash of one.
-- **R2.** When the export is not a JSON object, has another `format` than 1, lacks a required key or holds a value
-  of another type than § Interfaces gives, the import stops before any check of the store, names the first key at
-  fault by its path, and exits 2.
+- **R2.** When the export is not a JSON object, has another `format` than 1, lacks a required key, holds a key the
+  format does not have or a value of another type than § Interfaces gives, a time that is not ISO 8601, a day of a
+  state duration or of a snapshot that is no calendar day, an outcome that is none of the three, or the same
+  request twice, the import stops before any check, names the first key at fault by its path, as
+  `$.links[0].request`, with what is wrong and without any value of the file, and exits 2.
 
 #### The command
 
@@ -82,30 +85,29 @@ links, the same drafts and the same dates as the reference, and the reference ca
   keeps none (§ Out of scope).
 - **R12.** History. Each entry of the export becomes an entry of the history (`storage.md` R22) with its time, its
   outcome, its request when it has one and its text as it was written, under the source "reference". Entries of
-  the same run stay one run; an entry without run is a run of its own.
+  the same run stay one run, which starts at the time of its first entry; an entry without run is a run of its
+  own.
 - **R13.** Settings of the "To do" page and of the share link. The queue limit, the initiatives with their themes
   and weights and the weight of the other themes become those of the project (`work-queues.md` R30, R31). The
   token and the address of the share link become those of the application (`exports-and-sharing.md` R8, R9), so
-  that a link already given keeps working.
+  that a link already given keeps working; an export without token leaves the application's as they are.
 
 - **R17.** Snapshots. Each release of each daily snapshot of the export, with its open and closed counts, becomes
   the snapshot of that release on that day (`storage.md` R23), unless the store has one for that release and day,
-  which a refresh of the new application recorded and which stays.
+  which a refresh of the new application recorded and which stays. A release without title is left out.
 
 #### The report
 
 - **R14.** The import prints, for each kind of R7 to R13 and of R17, how many entries the export holds, how many it
-  writes and how many it leaves out, each count of left-out entries with its reason; then what it does not import
-  (R15, R16); then "Nothing was written: run again with --write." or "Imported on <day and time>.". It names work items
+  writes and how many it leaves out, each count of left-out entries with its reason; then the differences of R15;
+  then what it does not import: the roles and their passwords, the tokens of the trackers, the profile; then "Nothing was written: run again with --write." or "Imported on <day and time>.". It names work items
   and requests by their numbers only: no title, description or comment of the export is printed.
 - **R15.** Profile. For each key of the profile that the export gives a value for (`settings`), the import prints
   nothing when the profile holds the same value, and otherwise the key with both values, the profile's first. A
   list is compared in its order. This check stops nothing: the profile is the owner's, and a difference may be
   wanted. A stakeholder that a rating of the export names and the profile does not declare is listed: its ratings
   are imported, and are neither shown nor counted until the profile declares it (`collaborative-priorities.md`).
-- **R16.** Roles. The import prints the name of each role of the export with its rights, in the reference's
-  names, and writes none: a password of the reference cannot be checked here, and the rights have other keys
-  (`roles-permissions.md` § Decisions), so each role is created again on the "Roles" page.
+- **R16.** Withdrawn on 2026-12-20: the roles are not exported (§ Decisions).
 
 ### Business rules and data
 
@@ -145,20 +147,23 @@ links, the same drafts and the same dates as the reference, and the reference ca
 - R1, R2: an export of every kind is read; a wrong format, a missing key and a value of the wrong type are each
   named by their path, and an export with a key the format does not have is refused
   (`ExportTest.kt::readsTheExport`).
-- R3, R4: without `--write` the store is unchanged; with it and a failing write, unchanged too
-  (`ImportCommandTest.kt::writesOnlyWhenAsked`).
+- R3, R4: without `--write` the store is unchanged; with it and a failing write, unchanged too; the usage of the
+  command line (`ImportCommandTest.kt::writesOnlyWhenAsked`).
 - R5, R6: each of the five checks with its sentence, in order, and the trace that refuses a second import
   (`ImportCommandTest.kt::checksBeforeItWrites`).
 - R7, R8: the links and the drafts read back from the store as the pages read them, with their times
   (`ImportCommandTest.kt::importsLinksAndDrafts`).
-- R9, R10, R17: a day taken for the same release, state and blocking, kept from the store otherwise, a day after
-  the import and an unknown item left out; the samples within the days kept; the snapshots, the one of the store
-  kept (`ExportTest.kt::plansTheEntryDays`, `ImportCommandTest.kt::importsTheDays`).
+- R9: a day taken for the same release, state and blocking, kept from the store otherwise, a day after the import
+  and an unknown item left out (`ExportTest.kt::plansTheEntryDays`, `ImportCommandTest.kt::importsTheDays`).
+- R10, R17: the samples within the days kept; the snapshots, the one of the store kept, a release without title
+  left out (`ImportCommandTest.kt::importsTheDays`).
 - R11, R12, R13: the backups with their times and the 20 newest, the history by run under its source, the
-  settings of the "To do" page and the share link that answers (`ImportCommandTest.kt::importsTheRest`).
-- R14, R15, R16: the report of an export of every kind, with its counts and reasons, the differences with the
-  profile, the undeclared stakeholder, the roles and their rights, and no text of the instance
+  settings of the "To do" page and the token and address of the share link
+  (`ImportCommandTest.kt::importsTheRest`).
+- R14, R15: the report of an export of every kind, written or not, with its counts and reasons, the differences
+  with the profile, the undeclared stakeholder, what is not imported, and no text of the instance
   (`ImportCommandTest.kt::reportsWhatItDid`).
+- R16: withdrawn.
 - **A1.** The owner runs the script on the reference, then the import without `--write` on a refreshed
   application, reads the report, runs it with `--write`, and compares the links dashboard, one draft and the
   history with the reference's pages.
@@ -171,7 +176,8 @@ links, the same drafts and the same dates as the reference, and the reference ca
   (`storage.md` § Out of scope); those of the reference stay in its archived database.
 - **The tokens of the trackers**: `hermes token set` asks for them (`skeleton.md` R9); nothing reads the
   reference's keyring entries.
-- **The roles and their passwords**: R16.
+- **The roles and their passwords**: not exported. The owner works with one role, and creates the others again
+  on the "Roles" page (owner, 2026-12-20).
 - **The profile**: written by the owner (`skeleton.md` R6); R15 compares, it does not write.
 - **The script that writes the export**: it lives with the reference, in SKOHscripts/dotfiles, knows the
   reference's tables, and is removed with it (#28). This spec gives its output.
@@ -182,10 +188,13 @@ links, the same drafts and the same dates as the reference, and the reference ca
 ### Design
 
 - `core`, `Export.kt`: the export as data classes read with kotlinx.serialization, strict (a key the
-  format does not have is refused, so that a token cannot ride along); `entryDayPlan`, the pure choice of R9 from the
-  exported days and the cache.
-- `app`, `ImportCommand.kt`: `import` in `Main.kt`'s command line; the checks of R5, the writes of R7 to R13 and of R17 in
-  one transaction of the store, the report of R14 to R16.
+  format does not have is refused, so that a token cannot ride along); `parseExport` checks the format first, then
+  the times, the days, the outcomes and the requests, and raises an `ExportException` whose text is the path and
+  the kind of the fault; `entryDayPlan` is the pure choice of R9 from the exported days and the cache.
+- `app`, `ImportCommand.kt`: `importCommand`, called by `launch` of `Main.kt` when the first argument is `import`.
+  It reads the export, loads the profile, takes the lock of the data folder, opens the store, runs the checks 3 to
+  5 of R5, computes what it takes by reads only, so that a run without `--write` counts what a write would do,
+  writes it in one `transaction` of the store (`storage.md` R27), and prints the report of R14 and R15.
 
 ### Data model and migrations
 
@@ -202,16 +211,18 @@ The export, one JSON object:
 | `project` | string | yes | the project of the delivery tracker |
 | `links` | list | yes | `request`, `workItems` (text, as typed), `parent`, `subject`, `status`, `batch`, `version`, `closedAt`, `updatedAt`, `followed`, `followedBefore`, `error`, `syncedAt`, `reviews` (stakeholder ID → `priority`, `comment`), `arbitration` |
 | `workbookImportedAt` | string or null | yes | the last workbook import |
-| `releaseNotes` | list | yes | `parents`, `title`, `intro`, `sections` (`id`, `heading`, `text`, `order`, `included`), `components` (the seven texts of `release-notes.md` § Business rules), `extra`, `createdAt`, `updatedAt` |
+| `releaseNotes` | list | yes | `parents`, `title`, `intro`, `sections` (`item`, `heading`, `body`, `order`, `included`), `components` (the seven texts of `release-notes.md` § Business rules), `extra`, `createdAt`, `updatedAt` |
 | `entryDays` | list | yes | `item`, `release`, `releaseSince`, `state`, `stateSince`, `blocked`, `blockedSince` |
 | `stateDurations` | list | yes | `state`, `days`, `recordedOn` |
 | `descriptionBackups` | object | yes | `workItems` and `requests`, each a list of `item`, `description`, `savedAt` |
-| `history` | list | yes | `at`, `run`, `outcome` (`ok`, `info`, `error`), `request` or null, `text` |
+| `history` | list | yes | `at`, `run` (what the entries of a run share) or null, `outcome` (`ok`, `info`, `error`), `request` or null, `text` |
 | `toDo` | object | yes | `queueLimit`, `initiatives` (`name`, `themes`, `weight`), `otherWeight` |
 | `share` | object | yes | `token`, `base`; both blank when nothing is shared |
 | `snapshots` | list | yes | `day`, `releases` (title → `open`, `closed`) |
-| `roles` | object | yes | role name → list of rights, in the reference's names |
 | `settings` | object | yes | profile key, as a dotted path → the value the reference's settings give it, in the profile's form |
+
+Inside a list, every key of an entry is required too, null where the table says "or null"; `priority` and
+`comment` of a review, and `included` of a section, may be left out.
 
 `hermes import <file> [--profile PATH] [--write]`: exit 0 when the report was printed, 2 otherwise.
 
@@ -219,8 +230,9 @@ The export, one JSON object:
 
 | Requirement | Code | Tests |
 |---|---|---|
-| R1, R2, R9 | `Export.kt` | `ExportTest.kt` |
-| R3 to R8, R10 to R17 | `ImportCommand.kt` | `ImportCommandTest.kt` |
+| R1, R2 | `Export.kt` | `ExportTest.kt` |
+| R9 | `Export.kt`, `ImportCommand.kt` | `ExportTest.kt`, `ImportCommandTest.kt` |
+| R3 to R8, R10 to R15, R17 | `ImportCommand.kt` | `ImportCommandTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -238,7 +250,14 @@ The export, one JSON object:
 - **The snapshots are imported** (2026-12-20, #127): the store has their table since `storage.md` R23. The
   reference's counts of the whole project and the due date of a release in a snapshot are not exported: nothing
   reads them.
-- **Roles are listed, not written**: see `roles-permissions.md`, "PBKDF2, not scrypt".
+- **Roles are not exported** (owner, 2026-12-20): the owner works with the administrator role only, and the
+  new application is where the roles will be set up. The first version of this spec listed them in the report
+  (R16); the export now holds no role name, and an export that has a `roles` key is refused as any unknown key.
+- **The reader never quotes the file** (2026-12-20): the decoder's own messages carry a piece of the input, so
+  `parseExport` keeps their path and their kind only. A failing write is said in the store's words, which name a
+  table and never a value.
+- **What is taken is computed before anything is written** (2026-12-20), by reads only: the report of a run
+  without `--write` is the report of the write, with "to write" for "written".
 - **Pitfall**: the reference keeps two older columns for the work items of a link and for the followed fields in
   databases that an old SQLite could not alter; the script reads the current ones, which the reference fills at
   its start. The export is taken from a reference that has started at least once on its current version.
@@ -251,9 +270,5 @@ None.
 
 ### Impacts on existing specs
 
-- `storage.md`: a transaction that spans several writes; the entry days of one item set from outside a refresh;
-  a state duration, a description backup, a draft, a history entry and a snapshot written with a given time.
-- `history.md` and the catalogues: the source "reference" and its name on the page.
-- `skeleton.md`: the usage line of `import`.
-- `desktop.md` R3: the import takes the lock of the data folder.
-- `docs/about/`: a page "Moving from the Python version", with the order of the cutover.
+None left: applied with the implementation, in `storage.md` R27, `history.md` R1, `skeleton.md` § Interfaces,
+`desktop.md` R3 and `docs/about/use.md`.

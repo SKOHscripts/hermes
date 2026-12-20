@@ -44,7 +44,8 @@ once, and stops from its window.
 - **R3.** HERMES runs once per data folder. A second launch on the same data folder starts nothing: it prints
   "HERMES already runs at http://127.0.0.1:<port>/ (data folder <folder>)." and exits 0; with `--window` it
   opens the window of R1 on the instance that runs. The demo, which has data of its own, is not counted
-  (DSK-02, DSK-09).
+  (DSK-02, DSK-09). `hermes import` holds the same lock while it works, and is refused while HERMES runs
+  (`cutover-import.md` R5).
 
 #### Quitting
 
@@ -167,7 +168,7 @@ Files of the data folder: `instance.lock`, `browser/` (the profile of the window
   everywhere. The replay of `desktop/desktopEntry` compares the other fields.
 - **A failed start opens a text file**, not a dialog: no toolkit to start, and the file is the one R6 writes.
 - **The second launcher sets the system property `hermes.window`**, which `main` reads as `--window` (but for
-  `hermes token set`): the default arguments of a jpackage launcher are dropped as soon as the command line gives
+  `hermes token set` and `hermes import`): the default arguments of a jpackage launcher are dropped as soon as the command line gives
   one, so `hermes-desktop --demo` would open no window.
 - **No delay before the window** (DSK-08): the server listens when the launch returns.
 - **Pitfall**: a browser of the family already running under the same profile takes the new window in its

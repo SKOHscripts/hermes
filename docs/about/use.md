@@ -182,3 +182,19 @@ in the [history specification](../spec/history.md).
 
 HERMES opens on its home page: one tile per page, with what the page is for and what you can do there, and a link
 to this documentation. "Home", first in the navigation of every page, brings you back to it.
+
+## Move from the Python version
+
+What the Python version of HERMES kept, and that no tracker can give back, moves in one file. In the Python
+version, `python -m scripts.export_for_kotlin export.json` writes it, readable by you only: the links with their
+ratings and arbitrations, the drafts of release notes, the days the work items entered their release and their
+states, the durations by state, the daily snapshots, the saved descriptions of work items, the history of the
+synchronisations, the settings of the "To do" page and the share link. It holds no token of a tracker, no
+password and no role.
+
+In the new HERMES, write your profile, give the token with `hermes token set`, start it, refresh, and quit. Then
+`hermes import export.json` reads the file and prints what it would write, kind by kind, with what it leaves out
+and why, and the settings your profile gives another value; it writes nothing. Run it again with `--write` to
+import. The import is done once, into an application that has no link and no draft yet: to start over, remove the
+data folder. Roles are created again on the "Roles" page, and the file is to delete once imported. The rules are
+in the [cutover import specification](../spec/cutover-import.md).
