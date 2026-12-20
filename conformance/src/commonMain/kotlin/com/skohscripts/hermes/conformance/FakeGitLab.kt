@@ -2,6 +2,7 @@ package com.skohscripts.hermes.conformance
 
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
@@ -56,6 +57,7 @@ class FakeGitLab(private val token: String) {
     private val members = mutableMapOf<String, List<Member>>()
     private val links = mutableMapOf<Pair<String, Long>, MutableList<Link>>()
     private val comments = mutableMapOf<Pair<String, Long>, MutableList<Comment>>()
+    private val events = mutableMapOf<Triple<String, Long, String>, List<HistoryEvent>>()
     private val families = mutableMapOf<Pair<String, Long>, WorkItemFamily>()
     private val uploads = mutableMapOf<Pair<String, String>, ByteArray>()
 
@@ -158,6 +160,12 @@ class FakeGitLab(private val token: String) {
         comments.getOrPut(project to number) { mutableListOf() } += comment
     }
 
+    /** Gives work item [number] of [project] its history: the events of its labels and of its milestones, as the tracker keeps them. */
+    fun addHistory(project: String, number: Long, labels: List<HistoryEvent> = emptyList(), milestones: List<HistoryEvent> = emptyList()) {
+        events[Triple(project, number, "label")] = labels
+        events[Triple(project, number, "milestone")] = milestones
+    }
+
     /** The comments of work item [number] of [project] as they stand, oldest first. */
     fun comments(project: String, number: Long): List<Comment> = comments[project to number].orEmpty()
 
@@ -196,6 +204,7 @@ class FakeGitLab(private val token: String) {
         val allowed = when (route?.first) {
             "item" -> setOf("GET", "PUT")
             "links", "notes" -> setOf("GET", "POST")
+            "label events", "milestone events" -> setOf("GET")
             "link" -> setOf("DELETE")
             "milestones", "labels" -> setOf("GET", "POST")
             "milestone" -> setOf("PUT")
@@ -265,6 +274,17 @@ class FakeGitLab(private val token: String) {
         val item = items[number] ?: return error(404, "404 Not found")
         val json = body?.let { Json.parseToJsonElement(it).jsonObject }
         if (route.first == "notes" && method == "GET") return page(comments(project, number), query, ::note)
+        if (route.first.endsWith(" events")) {
+            val kind = route.first.substringBefore(' ')
+            return page(events[Triple(project, number, kind)].orEmpty(), query) { event ->
+                buildJsonObject {
+                    put("id", event.id)
+                    put("action", if (event.added) "add" else "remove")
+                    put("created_at", event.createdAt)
+                    putJsonObject(kind) { put(if (kind == "label") "name" else "title", event.name) }
+                }
+            }
+        }
         val response = when (route.first) {
             "notes" -> {
                 val added = Comment(json!!["body"]!!.jsonPrimitive.content)
@@ -398,6 +418,8 @@ class FakeGitLab(private val token: String) {
             "link" to Regex("/projects/([^/]+)/issues/(\\d+)/links/(\\d+)$"),
             "upload" to Regex("/projects/([^/]+)/uploads/([0-9a-f]{32}/.+)$"),
             "notes" to Regex("/projects/([^/]+)/issues/(\\d+)/notes$"),
+            "label events" to Regex("/projects/([^/]+)/issues/(\\d+)/resource_label_events$"),
+            "milestone events" to Regex("/projects/([^/]+)/issues/(\\d+)/resource_milestone_events$"),
             "milestones" to Regex("/projects/([^/]+)/milestones$"),
             "milestone" to Regex("/projects/([^/]+)/milestones/(\\d+)$"),
             "labels" to Regex("/projects/([^/]+)/labels$"),

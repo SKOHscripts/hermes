@@ -23,6 +23,12 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 insertStateDuration:
 INSERT INTO state_duration (tracker, project, state, days, recorded_on) VALUES (?, ?, ?, ?, ?);
 
+deleteStateDurations:
+DELETE FROM state_duration WHERE tracker = ? AND project = ?;
+
+setEntryDays:
+UPDATE work_item SET release_since = ?, state_since = ?, blocked_since = ? WHERE tracker = ? AND project = ? AND number = ?;
+
 deleteStateDurationsBefore:
 DELETE FROM state_duration WHERE tracker = ? AND project = ? AND recorded_on < ?;
 

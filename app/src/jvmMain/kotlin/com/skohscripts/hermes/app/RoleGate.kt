@@ -127,7 +127,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         under("/roles") -> Permission.ADMIN_SETTINGS
         under("/links") -> if (read) Permission.LINKS_READ else Permission.LINKS_WRITE
         under("/release-notes") -> if (read) Permission.RELEASE_NOTES_READ else Permission.RELEASE_NOTES_WRITE
-        path == "/refresh" && !read -> Permission.DELIVERY_READ
+        (path == "/refresh" || path == "/refresh/history") && !read -> Permission.DELIVERY_READ
         under("/milestones", "/themes", "/sync") -> if (read) Permission.DELIVERY_READ else Permission.PROJECT_MANAGE
         under("/work-items", "/categorisation", "/to-do", "/report") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
         path == "/settings" || path == "/settings/secrets" -> Permission.OWN_SETTINGS

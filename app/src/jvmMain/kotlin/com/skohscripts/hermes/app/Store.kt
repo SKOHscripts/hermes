@@ -2,9 +2,15 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.EntryDays
 import com.skohscripts.hermes.core.backlog.EntryTracking
 import com.skohscripts.hermes.core.backlog.entryTracking
+import com.skohscripts.hermes.core.backlog.holding
+import com.skohscripts.hermes.core.backlog.itemHistory
+import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -57,6 +63,40 @@ internal fun openDemoStore(): Pair<LocalStore, Path> {
 
 /** How the cache follows the entry days of the work items of this profile (storage R19). */
 internal fun Profile.tracking(): EntryTracking = entryTracking(dependencies, GitLabTracker.WORK_ITEM_LINK)
+
+/** What a reading of the history did (storage R25): the items read, the release entry days it settled, the stays it found, the items skipped. */
+data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val skipped: Int)
+
+/**
+ * Reads the label and milestone events of every cached work item of [settings]'s project from [tracker], by reads
+ * only, and replaces the entry days and the state durations of [store] with what they settle (storage R25). An
+ * item whose events cannot be read is skipped; an error of the whole project is thrown, and nothing is written.
+ */
+suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, dependencies: DependencySettings?): BackfillCounts {
+    val items = withContext(Dispatchers.IO) { store.workItems(settings.apiUrl, settings.project) }
+    val held = holding(dependencies, GitLabTracker.WORK_ITEM_LINK)
+    val states = dependencies?.workflowStates.orEmpty()
+    val blockedLabel = dependencies?.blockedLabel?.ifEmpty { null }
+    var skipped = 0
+    // shortcut: two reads an item, one item at a time, while the page waits; read several at once and show the progress with #113.
+    val read = items.mapNotNull { item ->
+        try {
+            item to itemHistory(held(item), tracker.milestoneEvents(item.number), tracker.labelEvents(item.number), states, blockedLabel)
+        } catch (e: TrackerException) {
+            if (e.reason is TrackerError.Unreachable || e.reason is TrackerError.TokenRefused || e.reason is TrackerError.AccessDenied || e.reason is TrackerError.ProjectNotFound) throw e
+            skipped++
+            null
+        }
+    }
+    val days = read.associate { (item, history) ->
+        // With a blocked label, an item that does not bear it is not blocked, whatever was recorded.
+        val blocked = if (blockedLabel == null) item.blockedSince else if (held(item).blocked) history.blocked ?: item.blockedSince else null
+        item.number to EntryDays(history.release ?: item.releaseSince, history.state ?: item.stateSince, blocked)
+    }
+    val stays = read.flatMap { it.second.stays }
+    if (read.isNotEmpty()) withContext(Dispatchers.IO) { store.replaceHistory(settings.apiUrl, settings.project, days, stays) }
+    return BackfillCounts(read.size, read.count { it.second.release != null }, stays.size, skipped)
+}
 
 /**
  * Reads the project of [settings] from [tracker], by reads only, and replaces its cache in [store], where [track]

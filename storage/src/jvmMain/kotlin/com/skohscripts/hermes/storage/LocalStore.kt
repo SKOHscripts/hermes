@@ -4,9 +4,11 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.backlog.DURATION_KEPT_DAYS
+import com.skohscripts.hermes.core.backlog.EntryDays
 import com.skohscripts.hermes.core.backlog.EntryTracking
 import com.skohscripts.hermes.core.backlog.NO_TRACKING
 import com.skohscripts.hermes.core.backlog.StateDuration
+import com.skohscripts.hermes.core.backlog.Stay
 import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.BurnPoint
@@ -96,6 +98,23 @@ class LocalStore private constructor(
     /** The durations of the workflow states that the items of a project left, oldest record first (storage R20). */
     fun stateDurations(tracker: String, project: String): List<StateDuration> =
         database.cacheQueries.stateDurations(tracker, project) { state, days -> StateDuration(state, days.toInt()) }.executeAsList()
+
+    /**
+     * Replaces what the refreshes recorded with what the history of the tracker says, in one transaction (storage
+     * R25): the entry [days] of each work item named, the durations of the project by the [stays] left within the
+     * days kept, oldest first, and the time of the reading.
+     */
+    fun replaceHistory(tracker: String, project: String, days: Map<Long, EntryDays>, stays: List<Stay>) = database.transaction {
+        val q = database.cacheQueries
+        for ((number, entry) in days) q.setEntryDays(entry.release, entry.state, entry.blocked, tracker, project, number)
+        q.deleteStateDurations(tracker, project)
+        val oldest = today().minusDays(DURATION_KEPT_DAYS.toLong()).toString()
+        for (stay in stays.filter { it.leftOn >= oldest }.sortedBy { it.leftOn }) q.insertStateDuration(tracker, project, stay.state, stay.days.toLong(), stay.leftOn)
+        saveSetting(tracker, project, HISTORY_READ_AT, clock.instant().toString())
+    }
+
+    /** When the history of the tracker was last read for a project, `null` when it never was (storage R25). */
+    fun historyReadAt(tracker: String, project: String): Instant? = setting(tracker, project, HISTORY_READ_AT)?.let(Instant::parse)
 
     /** What the refreshes saw of [release], one point for each day that had one, oldest first (storage R23). */
     fun releaseSnapshots(tracker: String, project: String, release: String): List<BurnPoint> =
@@ -201,6 +220,9 @@ class LocalStore private constructor(
     companion object {
         /** Backups kept per item, as in the reference (GRD-07, GRD-14). */
         const val BACKUPS_KEPT = 20
+
+        /** The setting of a project that keeps when the history of the tracker was read (storage R25). */
+        private const val HISTORY_READ_AT = "historyReadAt"
 
         /**
          * Opens [file], creating it or upgrading its schema in one transaction (storage R1, R2), or refuses it

@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.backlog
 
+import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -12,6 +13,49 @@ class EntryDaysTest {
     private val held = Held("1.2", "review", true)
 
     private fun days(now: Held, previous: Held?, since: EntryDays = this.since) = entryDays(now, previous, since, "2026-01-05T09:00:00Z", "2026-03-10T15:00:00Z", today)
+
+    /**
+     * storage R24: the events of the tracker settle the day an item entered its release, its state and its blocked state, by the last
+     * addition that no removal followed, and show its stays in the workflow states.
+     */
+    @Test
+    fun readsTheHistoryOfAnItem() {
+        var id = 0L
+        fun added(name: String, at: String) = HistoryEvent(++id, true, at, name)
+        fun removed(name: String, at: String) = HistoryEvent(++id, false, at, name)
+        val states = listOf("ready", "doing", "review")
+        val milestones = listOf(added("1.1", "2026-01-10T09:00:00Z"), removed("1.1", "2026-02-01T09:00:00Z"), added("1.2", "2026-02-01T09:00:01Z"))
+        val labels = listOf(
+            // Given out of order, and read in the order of their time; a state is read without case.
+            removed("Ready", "2026-02-10T08:00:00Z"), added("ready", "2026-02-03T08:00:00Z"),
+            added("doing", "2026-02-10T08:00:01Z"), removed("doing", "2026-02-24T08:00:00Z"),
+            added("review", "2026-02-24T08:00:01Z"), added("Blocked", "2026-03-05T10:00:00Z"),
+            // Left out: a label that is no state, a removal without addition, an event without a day.
+            added("bug", "2026-02-04T08:00:00Z"), removed("review", "2026-01-01T08:00:00Z"), added("review", "soon"),
+        )
+        assertEquals(
+            ItemHistory("2026-02-01", "2026-02-24", "2026-03-05", listOf(Stay("ready", 7, "2026-02-10"), Stay("doing", 14, "2026-02-24"))),
+            itemHistory(held, milestones, labels, states, "blocked"),
+        )
+        // What the item does not hold has no day, and no blocked label is no blocked day.
+        assertEquals(ItemHistory(stays = listOf(Stay("ready", 7, "2026-02-10"), Stay("doing", 14, "2026-02-24"))), itemHistory(Held(null, null, false), milestones, labels, states, "blocked"))
+        assertEquals(null, itemHistory(held, milestones, labels, states, null).blocked)
+        // Nothing conclusive: the release was removed last, the state was never added, the blocked label was removed.
+        assertEquals(
+            ItemHistory(),
+            itemHistory(Held("1.1", "doing", true), milestones, listOf(added("blocked", "2026-03-01T08:00:00Z"), removed("blocked", "2026-03-02T08:00:00Z")), states, "blocked"),
+        )
+        // A state added twice is entered at the last addition; a stay ends on the day it began.
+        assertEquals(
+            ItemHistory(state = "2026-03-02", stays = listOf(Stay("doing", 0, "2026-03-01"))),
+            itemHistory(
+                Held(null, "ready", false), emptyList(),
+                listOf(added("ready", "2026-02-01T08:00:00Z"), added("ready", "2026-03-02T08:00:00Z"), added("doing", "2026-03-01T08:00:00Z"), removed("doing", "2026-03-01T18:00:00Z")),
+                states, null,
+            ),
+        )
+        assertEquals(ItemHistory(), itemHistory(held, emptyList(), emptyList(), states, "blocked"))
+    }
 
     /** storage R19: at first sight the release is entered at the creation, the state and the blocked state at the last update; what an item does not hold has no day. */
     @Test

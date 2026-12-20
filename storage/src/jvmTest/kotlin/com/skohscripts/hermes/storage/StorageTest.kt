@@ -4,7 +4,9 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.EntryDays
 import com.skohscripts.hermes.core.backlog.EntryTracking
+import com.skohscripts.hermes.core.backlog.Stay
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.releasenotes.NoteSection
@@ -383,6 +385,32 @@ class StorageTest {
             assertEquals(listOf(BurnPoint(day("2026-03-18"), 2, 1), BurnPoint(day("2026-03-19"), 0, 2)), store.releaseSnapshots(tracker, "group/app", "1.0"))
         }
         assertEquals(8, userVersion(old))
+    }
+
+    /** storage R25: the history of the tracker replaces the entry days of the items named and the durations of the project, within the days kept, and dates the reading. */
+    @Test
+    fun replacesTheRecordedHistory() {
+        val clock = MovingClock(Instant.parse("2026-03-18T09:00:00Z"))
+        LocalStore.open(file(), clock).use { store ->
+            val recorded: EntryTracking = { _, item, _ -> TrackedItem(item.copy(releaseSince = "2026-01-05", stateSince = "2026-03-10", blockedSince = "2026-03-10"), StateDuration("doing", 99)) }
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1), item(2), item(3)), emptyList(), recorded)
+            store.replaceProjectCache(tracker, "group/other", listOf(item(1)), emptyList(), recorded)
+            assertEquals(null, store.historyReadAt(tracker, "group/app"))
+            store.replaceHistory(
+                tracker, "group/app",
+                mapOf(1L to EntryDays("2026-02-01", "2026-02-24", null), 2L to EntryDays(), 9L to EntryDays("2026-01-01")),
+                // Given newest first, read oldest first; the stay left 551 days before is not kept, the one left 550 days before is.
+                listOf(Stay("review", 3, "2026-03-01"), Stay("doing", 14, "2026-02-24"), Stay("ready", 5, "2024-09-13"), Stay("ready", 6, "2024-09-14")),
+            )
+            val days = store.workItems(tracker, "group/app").associate { it.number to EntryDays(it.releaseSince, it.stateSince, it.blockedSince) }
+            assertEquals(mapOf(1L to EntryDays("2026-02-01", "2026-02-24", null), 2L to EntryDays(), 3L to EntryDays("2026-01-05", "2026-03-10", "2026-03-10")), days)
+            assertEquals(listOf(StateDuration("ready", 6), StateDuration("doing", 14), StateDuration("review", 3)), store.stateDurations(tracker, "group/app"))
+            assertEquals(Instant.parse("2026-03-18T09:00:00Z"), store.historyReadAt(tracker, "group/app"))
+            // The other project keeps what its refreshes recorded.
+            assertEquals(listOf(StateDuration("doing", 99)), store.stateDurations(tracker, "group/other"))
+            assertEquals("2026-01-05", store.workItems(tracker, "group/other").single().releaseSince)
+            assertEquals(null, store.historyReadAt(tracker, "group/other"))
+        }
     }
 
     /** storage R21: a draft is kept per project under a number never given twice in the file, read newest save first, replaced and deleted. */
