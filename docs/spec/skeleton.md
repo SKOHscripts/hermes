@@ -124,7 +124,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   attempt, and another document is answered with an error), the uploads of a project
   (`GET .../uploads/<32 hexadecimal digits>/<file>`, answered as bytes, `providers.md` R29), and the comments of a work
   item that the reminders read and add (`providers.md` R26: `GET .../issues/<n>/notes`, paged as the items, each
-  with its `body` and whether it is a `system` one, and `POST` of a `body`, answered 201). It answers only to the token
+  with its `body` and whether it is a `system` one, and `POST` of a `body`, answered 201), and the history of a
+  work item (`providers.md` R8: `GET .../issues/<n>/resource_label_events` and `.../resource_milestone_events`,
+  paged as the items, each event with its `id`, its `action`, `add` or `remove`, its `created_at` and its label
+  or milestone; empty until a test gives some). It answers only to the token
   it was given (401 otherwise), with 404 for an unknown project, work item or link, and 405 for a method a path does
   not take; it counts every request with a method other than GET as a write attempt, and records each write it
   applies (method, path, body), as the connector's plan mode does (`providers.md` R15). Tests use it in memory, without a socket; the demo (R14) and the native tests of WALL-E use it over HTTP on
@@ -228,7 +231,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`, `FakeGitLabTest.kt::writesMilestones`,
   `FakeGitLabTest.kt::writesLabels`, `FakeGitLabTest.kt::answersTheQueryEndpoint`, `FakeGitLabTest.kt::servesTheUploadsOfAProject`,
   `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`,
-  `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`.
+  `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`, `FakeGitLabTest.kt::keepsTheHistoryOfAWorkItem`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
 - R22: `DemoTest.kt::demoSynchronisesALink`.
 - R20: `DemoTest.kt::demoServesTheDemoProjectOverHttp`,

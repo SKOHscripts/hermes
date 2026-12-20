@@ -455,10 +455,10 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 Each feature of the inventory that this part does not cover goes to the part or the slice named here.
 
-- **The backfill of the history** (PRV-06, PRV-26): the replay of the tracker's events that corrects the days the
-  items entered their release and their state, and rebuilds the durations. Until then the entry days are those
-  the refreshes saw, the creation day at first sight (`storage.md` R19), so the scope growth of R30 counts an
-  item created after the start of its release as added: #127.
+- **Reading the history of the tracker**, which corrects the days the items entered their release and their
+  state and rebuilds the durations: `storage.md` R24 to R26. Until it is read, the entry days are those the
+  refreshes saw, the creation day at first sight (`storage.md` R19), so the scope growth of R30 counts an item
+  created after the start of its release as added; the line of `storage.md` R26 says so on the page.
 - **The length of the list of stuck items as a setting**: with the forecast settings below.
 - **The roadmap in the shared view** (a part of FCS-32, FCS-36): the slice
   "Settings, secrets, roles, sharing, history".

@@ -446,7 +446,8 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   `conformance/fixtures/work-queues/`; the domain joins the started domains with the slice that replays
   `workPlan.json` (§ Out of scope). The replay gives the theme separator ":", which the fixtures do not carry.
 
-- `RefreshRoute.kt` (application), shared with the page of work items: `refreshRoute` adds `POST /refresh` (R25),
+- `RefreshRoute.kt` (application), shared with the page of work items: `refreshRoute` adds `POST /refresh` (R25)
+  and `POST /refresh/history` with `historyLine` (`storage.md` R26),
   `Notice` keeps the notice in memory until a page takes it, `refreshLine` writes the refresh line and its form, and
   `fromAnotherSite` is the check of R34.
 - `ToDoPage.kt` (application): `toDoPage` adds the routes `GET /to-do`, `POST /to-do/limit` and

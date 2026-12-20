@@ -48,7 +48,10 @@ version would still be running at the start of the next one. The sentence above 
 measured. What remains is weighed: a work item far in the workflow counts for less than one that has not started,
 by the days the team spends in each state, which HERMES records at each refresh; the weighed figure follows the
 count when it differs, and a second sentence says what it rests on. When work items entered releases after their
-start, the projected end is followed by a second one, with a scope margin that counts on as much growth again. Under the table, the roadmap places the dated releases on one time axis and tells which ones overlap,
+start, the projected end is followed by a second one, with a scope margin that counts on as much growth again.
+A refresh only sees what changed since the one before: "Read the history", under the refresh line, asks the tracker
+when each work item entered its release and its states, and corrects these figures; the page says when it was last
+done and asks for it again after 30 days. Under the table, the roadmap places the dated releases on one time axis and tells which ones overlap,
 where the plan has a gap, and which release holds more than the team delivers in its window, with what to carry
 over to the next one. The title of a release opens its dashboard, above the work items of that release: the same figures, the
 open items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, drawn
