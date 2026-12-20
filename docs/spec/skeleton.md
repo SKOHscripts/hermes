@@ -269,8 +269,7 @@ names and item titles of the work environment are never committed or posted.
 - **A4. The thin path on the real tracker.** On the owner's machine, `hermes token set` with a read-only token, then
   `hermes` on the reference profile's project (a profile holding only the keys above): the page lists the project's
   work items, and their count equals the reference implementation's for the same project. If the work network needs a
-  proxy or a company CA for the application, A4 waits for the settings slice, which brings those settings
-  (PRV-11, deferred there by `providers.md`); #27 says so instead of working around it.
+  proxy or a company CA for the application, the variables of `providers.md` R30 give them.
 - **A5. The versions of Kairos.** The keys of `gradle/libs.versions.toml` shared with Kairos's
   `kmp/gradle/libs.versions.toml`, the Gradle wrapper and the Java version are compared with Kairos's `main` on the day
   of the implementing pull request. **Pass**: equal, or the difference is a Kairos change of the same week, then
@@ -477,9 +476,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **No browser window without `--window`** (2026-12-17): the plain command prints its address; the window is
   `desktop.md` R1 (DSK-03).
 - **Page read live, no cache** (2026-12-17): storage is the next slice; a cache now would be specified twice.
-- **CIO for the application's HTTP client** (decision 0003). Pitfall for the settings slice (PRV-11, `providers.md`): CIO ignores the JVM's
-  proxy system properties, so the proxy setting of PRV-11 must configure it explicitly; the JVM's trust store
-  properties (`javax.net.ssl.trustStore`) do apply.
+- **CIO for the application's HTTP client** (decision 0003). Pitfall: CIO ignores the JVM's
+  proxy system properties, so `providers.md` R30 configures its proxy and its certificates explicitly.
 
 - **The home page links to the documentation site**, where the reference rendered the README of the project in a
   folded section with its table of contents (CFG-34): the users of the suite read the sites (decision 0002 of

@@ -183,6 +183,14 @@ in the [history specification](../spec/history.md).
 HERMES opens on its home page: one tile per page, with what the page is for and what you can do there, and a link
 to this documentation. "Home", first in the navigation of every page, brings you back to it.
 
+## On a company network
+
+HERMES follows the variables your machine already sets for other tools: `https_proxy` (or `HTTPS_PROXY`) and
+`http_proxy` give the proxy, as `http://host:port`, and `no_proxy` (or `NO_PROXY`) the hosts reached without it.
+The certificates of your company are read from the file named by `SSL_CERT_FILE`, else from those of the machine
+(`/etc/ssl/certs/ca-certificates.crt`). When a proxy is used, HERMES says so when it starts. A proxy that asks for
+a user name and a password is not supported; WALL-E follows the same variables.
+
 ## Move from the Python version
 
 What the Python version of HERMES kept, and that no tracker can give back, moves in one file. In the Python

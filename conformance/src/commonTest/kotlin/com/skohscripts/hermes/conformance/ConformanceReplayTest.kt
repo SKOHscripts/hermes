@@ -198,7 +198,7 @@ class ConformanceReplayTest {
         ("dependencies" to "themeDependencyOrder") to "deferred, #114: the dependencies panel",
         ("dependencies" to "versionInversions") to "deferred, #114: the version inversion alert",
         ("desktop" to "externalProcessEnvironment") to "dropped, desktop.md: a need of the reference's packager",
-        ("providers" to "proxyEnvironment") to "deferred, #179: the proxy of a company network",
+        ("providers" to "proxyEnvironment") to "dropped, providers.md: the application follows the proxy variables, it does not write them",
         ("providers" to "runEstimate") to "deferred, #113: the time left of a run",
         ("settings" to "legacyEnvLines") to "dropped, settings.md: the .env file",
         ("settings" to "legacyStakeholders") to "dropped, settings.md: older setting names",
