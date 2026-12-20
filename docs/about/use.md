@@ -200,7 +200,12 @@ states, the durations by state, the daily snapshots, the saved descriptions of w
 synchronisations, the settings of the "To do" page and the share link. It holds no token of a tracker, no
 password and no role.
 
-In the new HERMES, write your profile, give the token with `hermes token set`, start it, refresh, and quit. Then
+Ask the same script for your profile, `python -m scripts.export_for_kotlin export.json --profile profile.json`,
+and copy it to `~/.config/hermes/profile.json`: it carries the settings of the Python version and the words it
+wrote in the descriptions. A profile written by hand that says otherwise makes the first synchronisation rewrite
+descriptions and set labels.
+
+In the new HERMES, with that profile, give the token with `hermes token set`, start it, refresh, and quit. Then
 `hermes import export.json` reads the file and prints what it would write, kind by kind, with what it leaves out
 and why, and the settings your profile gives another value; it writes nothing. Run it again with `--write` to
 import. The import is done once, into an application that has no link and no draft yet: to start over, remove the
