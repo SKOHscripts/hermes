@@ -85,7 +85,7 @@ class LaunchTest {
                     Permission.RELEASE_NOTES_READ to "GET /release-notes, GET /release-notes/{id}, GET /release-notes/{id}/export.pdf",
                     Permission.RELEASE_NOTES_WRITE to "POST /release-notes, POST /release-notes/{id}, POST /release-notes/{id}/delete, POST /release-notes/{id}/refresh",
                     Permission.DELIVERY_READ to "GET /categorisation, GET /milestones, GET /report, GET /sync, GET /sync/preview, GET /themes, GET /themes/{name}, GET /to-do, GET /work-items, " +
-                        "GET /work-items.csv, GET /work-items/{number}/edit, POST /refresh",
+                        "GET /work-items.csv, GET /work-items/{number}/edit, POST /refresh, POST /refresh/history",
                     Permission.PROJECT_MANAGE to "POST /milestones, POST /milestones/{id}, POST /sync, POST /themes, POST /themes/delete, POST /themes/rename",
                     Permission.WORK_ITEMS_WRITE to "POST /categorisation/{number}, POST /to-do/initiatives, POST /to-do/limit, POST /work-items/bulk, POST /work-items/{number}",
                 ),

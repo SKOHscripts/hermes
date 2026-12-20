@@ -146,6 +146,39 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   release that no longer has an item included; the save of one work item (R18) records none. HERMES gives the
   snapshots of a release of a project, oldest day first, and never deletes one (PRV-05).
 
+#### The history of the tracker
+
+- **R24.** When HERMES reads what the tracker's history settles of a work item, from its milestone events and its
+  label events (`providers.md` R8) taken in the order of their time, an event without a day being left out:
+  - the day it entered its release is the day of the last addition of that milestone that no removal of it
+    followed;
+  - each workflow state of the profile, read without case, added then removed gives a stay: the state, the whole
+    days from the addition to the removal, and the day it was left; a removal without addition gives none;
+  - the day it entered its state is the day of the addition of that state that no removal followed;
+  - with a blocked label in the profile, the day an item that bears it was blocked is the day of the last
+    addition of that label that no removal followed.
+  What the events do not settle has no day here: the release was removed last, the state was never added, the
+  item holds no release or no state (PRV-06).
+- **R25.** When the application reads the history of the profile's project, HERMES reads the two lists of events
+  of every cached work item, by reads only, and then, in one transaction: gives each item read the days R24
+  settles, the days recorded staying for the others; with a blocked label in the profile, clears the blocked day
+  of an item that does not bear it; replaces the state durations of the project by the stays found, each
+  recorded on the day it was left, those left more than 550 days ago left out (R20); and records the time of the
+  reading. An item whose events cannot be read is skipped and counted. When the tracker cannot be reached,
+  refuses the token, denies the access or does not know the project, the reading fails with that error and
+  nothing is written; nothing is written either when no item was read. A second reading gives the same store
+  (PRV-06, PRV-26).
+- **R26.** When the page "Milestones" is shown and the tracker has a history, a line under the refresh line says
+  "The history of the tracker was never read: the days a work item entered its release and its state are those
+  the refreshes saw, its creation at first sight.", or "History of the tracker read on <local time>.", or, from
+  30 days after the reading, "History of the tracker read on <local time>, N days ago: read it again.", followed
+  by the button "Read the history". When `POST /refresh/history` is requested, for the right of the refresh,
+  HERMES runs the reading of R25, never at the same time as a refresh or as another reading, and redirects (303)
+  to `/milestones`, whose notice says "History read for N work items: N release entry days settled, N stays in a
+  state found, N skipped.", with "no" for 0 and the singular for 1; "No work item is cached: refresh first.";
+  or "The history could not be read: <error>. Nothing was changed.", which is also logged. A form sent from
+  another site is refused (403, `work-queues.md` R34).
+
 ### Business rules and data
 
 - **The file.** One SQLite file, whose path the application gives when it opens the store. The parent directory must
@@ -213,6 +246,16 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - R23: the snapshot of a refresh by release, the items without release left out, a second refresh of the day that
   replaces it, the save of one item that records none, the next day, two projects kept apart; a file at version 7
   with a setting opens at version 8 with it and without snapshot (`StorageTest.kt::keepsTheSnapshotOfEachDay`).
+- R24: the three days and the stays of an item, events out of order and in another case, what is left out, what
+  the item does not hold, nothing conclusive, a state added twice, a stay of 0 day, no event
+  (`EntryDaysTest.kt::readsTheHistoryOfAnItem`).
+- R25: the days of the items named and the durations replaced, the bound of 550 days, the time of the reading,
+  another project untouched (`StorageTest.kt::replacesTheRecordedHistory`); an empty cache, a refused token that
+  writes nothing, the days settled and those that stay, the blocked day cleared, an item skipped, a second
+  reading (`StoreTest.kt::readsTheHistoryOfTheTracker`).
+- R26: the three sentences of the line, the button, the notice of a reading, of a failure and of an empty cache,
+  the error logged, the form of another site (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the right,
+  by the test of `roles-permissions.md` that lists the right of every address.
 - R3: a file at version 9 is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAFileOfANewerHermes`).
 - R4: a SQLite file with another application's table is refused with the message, and its bytes are unchanged
@@ -279,9 +322,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   of a failed refresh from the request sync of the same run, "Sync everything", which runs the refresh with the
   request sync and the dependency engine (PRV-07), is `dependencies.md` R30; its progress page (PRV-08) is deferred
   to #113.
-- **The backfill** of the entry days and of the state durations from the history of the tracker (PRV-06,
-  PRV-26): #127. The state durations are read as costs by `forecast.md` R29, the entry days of the releases by its
-  R30, and the snapshots by its R31.
+- **The progress of a reading of the history** (the progress bar of PRV-06, PRV-26): the page waits for the
+  answer, two reads for each work item; the progress page is #113's.
 - **The run durations** of the remaining-time countdown (PRV-09): the "Redmine connector, links and sync" slice, with
   the progress page.
 - **The page of the sync history** (PRV-28, PRV-29, PRV-30): `history.md`; its table is R22.
@@ -364,6 +406,12 @@ The version is SQLite's `PRAGMA user_version`.
 | `saveWorkItem` | `tracker`, `project`, `item: WorkItem`, `track: EntryTracking = NO_TRACKING` | nothing; throws on failure (R18) |
 | `stateDurations` | `tracker`, `project` | `List<StateDuration>`, oldest record first (R20) |
 | `releaseSnapshots` | `tracker`, `project`, `release` | `List<BurnPoint>`, one for each day that has a snapshot, oldest first (R23) |
+| `itemHistory` (core) | `now: Held`, `milestoneEvents`, `labelEvents`, `workflowStates`, `blockedLabel` | an `ItemHistory(release, state, blocked, stays)`, each `Stay(state, days, leftOn)` (R24) |
+| `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
+| `replaceHistory` | `tracker`, `project`, `days: Map<Long, EntryDays>`, `stays: List<Stay>` | nothing; one transaction (R25) |
+| `historyReadAt` | `tracker`, `project` | `Instant?`, kept as the setting `historyReadAt` of the project (R25) |
+| `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?` | `BackfillCounts(items, releases, stays, skipped)`; throws `TrackerException` for an error of the project (R25) |
+| `POST /refresh/history` | none | 303 to `/milestones` (R26) |
 | `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
 | `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
@@ -391,6 +439,9 @@ The version is SQLite's `PRAGMA user_version`.
 | R21 | `LocalStore.kt`, `ReleaseNote.sq`, `5.sqm` | `StorageTest.kt` |
 | R22 | `LocalStore.kt`, `History.sq`, `6.sqm` | `StorageTest.kt` |
 | R23 | `LocalStore.kt`, `Snapshot.sq`, `7.sqm` | `StorageTest.kt` |
+| R24 | `EntryDays.kt` | `EntryDaysTest.kt` |
+| R25 | `Store.kt`, `LocalStore.kt`, `Cache.sq` | `StoreTest.kt`, `StorageTest.kt` |
+| R26 | `RefreshRoute.kt`, `MilestonesPage.kt`, `RoleGate.kt` | `MilestonesPageTest.kt`, `LaunchTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls
@@ -410,6 +461,16 @@ The version is SQLite's `PRAGMA user_version`.
   user sees on the pages, not the UTC day of the refresh time of R12.
 - **The durations were recorded before they were read** (2026-12-19, #133), so that the history existed when its
   reader came: the costs of the workflow states (`forecast.md` R29, 2026-12-20, #127).
+- **An error of the project stops the reading of the history; another one skips the item** (2026-12-20, #127).
+  The reference skips an item whatever the error, after it has deleted the durations of the project: a network
+  cut then leaves no duration at all. Here nothing is deleted before everything is read, and an unreachable
+  tracker, a refused token, a denied access or an unknown project writes nothing.
+- **A stay is recorded on the day it was left** (2026-12-20, #127), not on the day of the reading as in the
+  reference, so that the 550 days of R20 mean the same for a duration the refreshes recorded and for one the
+  history gave, and a second reading gives the same store.
+- **The reading is a button of the page "Milestones"** (2026-12-20, #127): the figures it corrects, the scope
+  growth and the costs, are said there. It waits for the answer instead of showing a progress: a `shortcut:`
+  comment in `Store.kt` names #113.
 - **A snapshot is one row per release and day, with two counts** (2026-12-20, #127). The reference keeps one row a
   day with the counts of the whole project, and for each release its counts and its due date; nothing reads the
   project counts or the due date, so they are not kept. Nothing is deleted: a row a day for each release is small,

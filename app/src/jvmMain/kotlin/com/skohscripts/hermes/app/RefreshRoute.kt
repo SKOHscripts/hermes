@@ -62,6 +62,23 @@ internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker
             }
             call.seeOther(call.request.queryParameters["back"].takeIf { it in REFRESH_PAGES } ?: "/to-do")
         }
+        // The same lock as the refresh: the entry days it reads are those it corrects.
+        post("/refresh/history") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            refreshing.withLock {
+                try {
+                    val counts = backfillHistory(tracker, store, profile.deliveryTracker, profile.dependencies)
+                    notice.set(
+                        if (counts.items + counts.skipped == 0) message("backfill.empty") else message("backfill.done", counts.items, counts.releases, counts.stays, counts.skipped),
+                    )
+                } catch (e: TrackerException) {
+                    val failed = message("backfill.failed", e.message.orEmpty())
+                    err("history: $failed")
+                    notice.set(failed)
+                }
+            }
+            call.seeOther("/milestones")
+        }
     }
 }
 
@@ -78,6 +95,23 @@ internal fun FlowContent.refreshLine(refreshedAt: String?, back: String) = form(
         +(refreshedAt?.let { message("refresh.last", it) } ?: message("refresh.never"))
         +" "
         button(type = ButtonType.submit) { +message("refresh.button") }
+    }
+}
+
+/** The days after which the history of the tracker is to read again (storage R26). */
+internal const val HISTORY_STALE_DAYS = 30
+
+/** The line of the history of the tracker (storage R26): when it was read, whether it is to read again on [today], and the button. */
+internal fun FlowContent.historyLine(readAt: Instant?, today: java.time.LocalDate) = form(action = "/refresh/history", method = FormMethod.post) {
+    p {
+        val days = readAt?.let { java.time.temporal.ChronoUnit.DAYS.between(it.atZone(ZoneId.systemDefault()).toLocalDate(), today) }
+        +when {
+            readAt == null || days == null -> message("backfill.never")
+            days >= HISTORY_STALE_DAYS -> message("backfill.stale", localTime(readAt), days)
+            else -> message("backfill.last", localTime(readAt))
+        }
+        +" "
+        button(type = ButtonType.submit) { +message("backfill.button") }
     }
 }
 

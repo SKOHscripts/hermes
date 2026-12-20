@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.conformance
 
 import com.skohscripts.hermes.core.Comment
+import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Link
@@ -218,6 +219,29 @@ class FakeGitLabTest {
         assertEquals(405, ask("group/app", 1, method = "GET").status)
         assertEquals("""{"errors":[{"message":"only queries are answered"}]}""", ask("group/app", 1, "mutation { x }").body)
         assertEquals(2, fake.writeAttempts)
+        assertEquals(emptyList(), fake.writes)
+    }
+
+    /** skeleton R18: the label events and the milestone events of a work item are paged as the tracker gives them, empty until a test gives some. */
+    @Test
+    fun keepsTheHistoryOfAWorkItem() {
+        val fake = FakeGitLab("test-token")
+        val path = "/api/v4/projects/group%2Fapp/issues"
+        fake.addProject("group/app", listOf(WorkItem(1, "One", WorkItemState.OPEN, "")))
+        fun send(at: String, method: String = "GET", query: Map<String, String> = emptyMap()) = fake.handle(method, "$path$at", query, "test-token", null)
+        assertEquals("[]", send("/1/resource_label_events").body)
+        assertEquals("[]", send("/1/resource_milestone_events").body)
+        fake.addHistory(
+            "group/app", 1,
+            labels = listOf(HistoryEvent(1, true, "2026-02-03T08:00:00Z", "state::ready"), HistoryEvent(2, false, "2026-02-10T08:00:00Z", "state::ready")),
+            milestones = listOf(HistoryEvent(3, true, "2026-02-01T08:00:00Z", "0.2")),
+        )
+        val page = send("/1/resource_label_events", query = mapOf("per_page" to "1", "page" to "2"))
+        assertEquals("""[{"id":2,"action":"remove","created_at":"2026-02-10T08:00:00Z","label":{"name":"state::ready"}}]""", page.body)
+        assertEquals("", page.headers["X-Next-Page"])
+        assertEquals("""[{"id":3,"action":"add","created_at":"2026-02-01T08:00:00Z","milestone":{"title":"0.2"}}]""", send("/1/resource_milestone_events").body)
+        assertEquals(404, send("/9/resource_label_events").status)
+        assertEquals(405, send("/1/resource_label_events", method = "POST").status)
         assertEquals(emptyList(), fake.writes)
     }
 

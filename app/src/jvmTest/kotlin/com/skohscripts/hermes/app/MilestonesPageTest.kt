@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
@@ -196,6 +197,49 @@ class MilestonesPageTest {
         store.replaceProjectCache(API, PROJECT, done + (8L..13L).map { item(it, "0.1.1") }, milestones)
         val overloaded = client.get("/milestones").bodyAsText()
         assertTrue(Regex("<span class=\"chip chip-error\">overloaded \\+\\d+</span> remaining 6").containsMatchIn(overloaded), overloaded)
+    }
+
+    /**
+     * storage R26: the page says when the history of the tracker was read and when it is to read again; the button reads it and the
+     * page says what was settled, or why nothing was.
+     */
+    @Test
+    fun readsTheHistoryOfTheTracker() = pages { client ->
+        suspend fun line() = client.get("/milestones").bodyAsText().substringAfter("<form action=\"/refresh/history\" method=\"post\">").substringBefore("</form>").replace(Regex("\\s+"), " ")
+        suspend fun notice() = Regex("<p role=\"status\">([^<]*)</p>").find(client.get("/milestones").bodyAsText())?.groupValues?.get(1)
+        assertTrue(
+            "The history of the tracker was never read: the days a work item entered its release and its state are those the refreshes saw, its creation at first sight. " +
+                "<button type=\"submit\">Read the history</button>" in line(),
+            line(),
+        )
+        fake.addHistory(
+            PROJECT, 1,
+            labels = listOf(HistoryEvent(1, true, "2026-02-03T08:00:00Z", "state::ready"), HistoryEvent(2, false, "2026-02-10T08:00:00Z", "state::ready")),
+            milestones = listOf(HistoryEvent(3, true, "2026-02-01T08:00:00Z", "0.2")),
+        )
+        assertEquals(HttpStatusCode.Forbidden, client.form("/refresh/history", origin = "https://elsewhere.example").status)
+        assertEquals("/milestones", client.form("/refresh/history").headers[HttpHeaders.Location])
+        assertEquals("History read for 1 work item: 1 release entry day settled, 1 stay in a state found, 0 skipped.", notice())
+        assertEquals("2026-02-01", store.workItems(API, PROJECT).single().releaseSince)
+        assertTrue(Regex("<p>History of the tracker read on \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\. <button").containsMatchIn(line()), line())
+
+        // Read 36 days before the day of the page: to read again; 29 days before: not yet.
+        for ((at, said) in listOf("2026-02-10T12:00:00Z" to ", 36 days ago: read it again.", "2026-02-17T12:00:00Z" to ".")) {
+            store.saveSetting(API, PROJECT, "historyReadAt", at)
+            assertTrue("<p>History of the tracker read on ${localTime(java.time.Instant.parse(at))}$said <button" in line(), line())
+        }
+
+        // The tracker refuses the token: nothing is changed, and the error is logged.
+        fake.fault = Fault.Status(401)
+        client.form("/refresh/history")
+        fake.fault = null
+        assertEquals("The history could not be read: the token was refused (HTTP 401). Nothing was changed.", notice())
+        assertEquals(listOf("history: The history could not be read: the token was refused (HTTP 401). Nothing was changed."), errors)
+        assertEquals("2026-02-17T12:00:00Z", store.setting(API, PROJECT, "historyReadAt"))
+
+        store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
+        client.form("/refresh/history")
+        assertTrue("<p role=\"status\">No work item is cached: refresh first.</p>" in client.get("/milestones").bodyAsText())
     }
 
     /** forecast R28: the roadmap places the dated releases on one axis, with their load, their overlaps, their gaps and the rebalancing of the overloaded ones. */

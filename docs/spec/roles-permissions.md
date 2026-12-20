@@ -130,7 +130,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/settings/secrets` | | `settings.own` |
   | `/links` and under | `links.read` | `links.write` |
   | `/release-notes` and under | `releaseNotes.read` | `releaseNotes.write` |
-  | `/refresh` | | `delivery.read` |
+  | `/refresh`, `/refresh/history` | | `delivery.read` |
   | `/milestones`, `/themes` and under, `/sync` | `delivery.read` | `project.manage` |
   | `/work-items` and under, `/work-items.csv`, `/categorisation` and under, `/to-do` and under, `/report` | `delivery.read` | `workItems.write` |
   | anything else | `settings.admin` | `settings.admin` |

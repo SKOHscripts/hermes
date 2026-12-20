@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
@@ -93,7 +94,9 @@ internal fun Application.milestonesPage(
             val (cached, refreshedAt) = withContext(Dispatchers.IO) {
                 (store.workItems(delivery.apiUrl, delivery.project) to store.milestones(delivery.apiUrl, delivery.project)) to store.refreshTime(delivery)
             }
-            val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
+            val (durations, historyReadAt) = withContext(Dispatchers.IO) {
+                store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project)
+            }
             val releases = withContext(Dispatchers.Default) { releases(profile, cached.first, cached.second, LocalDate.parse(today()), durations) }
             val shown = notice.take()
             call.respondHtml {
@@ -109,6 +112,7 @@ internal fun Application.milestonesPage(
                         }
                     }
                     refreshLine(refreshedAt, "/milestones")
+                    if (Capability.HISTORY in tracker.capabilities) historyLine(historyReadAt, java.time.LocalDate.parse(today()))
                     if (releases.rows.isEmpty()) {
                         p { +message("milestones.empty") }
                     } else {

@@ -5,11 +5,14 @@ import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.EntryDays
 import com.skohscripts.hermes.core.backlog.NO_TRACKING
+import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
@@ -151,6 +154,65 @@ class StoreTest {
             refreshCache(InMemoryTracker(listOf(moved)), store, settings, profile.tracking())
             assertEquals(moved.copy(releaseSince = "2026-01-05", stateSince = "2026-03-18", blockedSince = "2026-03-18"), cached())
             assertEquals(listOf(StateDuration("state::doing", 8)), store.stateDurations(settings.apiUrl, settings.project))
+        }
+    }
+
+    /**
+     * storage R25: the reading of the history corrects the entry days that the events settle, clears the blocked day of an item that
+     * does not bear the blocked label, rebuilds the durations, skips an item the tracker no longer has, and writes nothing when the
+     * project cannot be read or the cache is empty.
+     */
+    @Test
+    fun readsTheHistoryOfTheTracker() = runTest {
+        val profile = parseProfile(java.io.File("../profiles/example.json").readText())
+        val one = WorkItem(1, "One", WorkItemState.OPEN, "", labels = listOf("state::doing", "scope::must-have"), milestone = "0.2")
+        val two = WorkItem(2, "Two", WorkItemState.OPEN, "", labels = listOf("state::ready"), milestone = "0.2")
+        val fake = com.skohscripts.hermes.conformance.FakeGitLab(TEST_TOKEN).apply {
+            addProject(settings.project, listOf(one, two))
+            addHistory(
+                settings.project, 1,
+                labels = listOf(
+                    HistoryEvent(1, true, "2026-02-03T08:00:00Z", "state::ready"), HistoryEvent(2, false, "2026-02-10T08:00:00Z", "state::ready"),
+                    HistoryEvent(3, true, "2026-02-10T08:00:01Z", "state::doing"), HistoryEvent(4, true, "2026-02-11T08:00:00Z", "scope::must-have"),
+                ),
+                milestones = listOf(HistoryEvent(5, true, "2026-02-01T08:00:00Z", "0.2")),
+            )
+        }
+        fun tracker(token: String) = GitLabTracker(settings.apiUrl, settings.project, token, mockClient(fake), retries = 0)
+        val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-03-18T10:00:00Z"), java.time.ZoneOffset.UTC)
+        LocalStore.open(dir.resolve("history.db"), clock).use { store ->
+            fun days() = store.workItems(settings.apiUrl, settings.project).associate { it.number to EntryDays(it.releaseSince, it.stateSince, it.blockedSince) }
+            // Nothing cached: nothing read, nothing dated.
+            assertEquals(BackfillCounts(0, 0, 0, 0), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies))
+            assertNull(store.historyReadAt(settings.apiUrl, settings.project))
+
+            // What the refreshes recorded: the same days for the three items, the third one gone from the tracker since.
+            val recorded = EntryDays("2026-01-05", "2026-03-10", "2026-03-10")
+            store.replaceProjectCache(settings.apiUrl, settings.project, listOf(one, two, WorkItem(3, "Three", WorkItemState.OPEN, "", milestone = "0.2")), emptyList()) { _, item, _ ->
+                TrackedItem(item.copy(releaseSince = recorded.release, stateSince = recorded.state, blockedSince = recorded.blocked), StateDuration("state::doing", 99))
+            }
+            // A token that is refused is an error of the project: nothing is written.
+            assertFailsWith<TrackerException> { backfillHistory(tracker("another-token"), store, settings, profile.dependencies) }
+            assertEquals(mapOf(1L to recorded, 2L to recorded, 3L to recorded), days())
+            assertEquals(3, store.stateDurations(settings.apiUrl, settings.project).size)
+            assertNull(store.historyReadAt(settings.apiUrl, settings.project))
+
+            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies))
+            assertEquals(
+                mapOf(
+                    // The events settle the release and the state; no item bears the blocked label of the profile.
+                    1L to EntryDays("2026-02-01", "2026-02-10", null),
+                    // No event: the days recorded stay, but the blocked one.
+                    2L to recorded.copy(blocked = null),
+                    3L to recorded,
+                ),
+                days(),
+            )
+            assertEquals(listOf(StateDuration("state::ready", 7)), store.stateDurations(settings.apiUrl, settings.project))
+            assertEquals(clock.instant(), store.historyReadAt(settings.apiUrl, settings.project))
+            // Read again: the same.
+            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies))
+            assertEquals(listOf(StateDuration("state::ready", 7)), store.stateDurations(settings.apiUrl, settings.project))
         }
     }
 
