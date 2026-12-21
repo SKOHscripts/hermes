@@ -116,8 +116,10 @@ it in your message, where it keeps its layout. Each export says which filters it
 
 "Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run
 on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it
-once it is resolved. "Preview the dependency run" shows first, without writing anything, each change the run would
-make and why. The rules are in the [dependencies specification](../spec/dependencies.md).
+once it is resolved. "Preview the synchronisation" shows first, without writing anything, what the whole operation
+would write: the labels, the steering block and the related marks that the requests would change on each linked work
+item, then each change the dependency run would make and why. Look at it before the first synchronisation of a
+project: a profile whose words differ from the descriptions shows there as one rewrite per work item. The rules are in the [dependencies specification](../spec/dependencies.md).
 
 The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
 description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).

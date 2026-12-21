@@ -251,15 +251,18 @@ reference's order and applies them, so that native WALL-E replaces the generated
   "Dependency run: <w> writes sent, <f> failed (<a> request blockers, <b> ancestor labels and must-have milestone, <c>
   native links, <d> propagation, <e> blocked-by sections, <g> derived states)." or "Dependency run: nothing to write."
   (the summary of DEP-28). A form sent from another origin gets 403. `GET /sync` is the page of the operation: what
-  it does, the button "Synchronise everything", the link "Preview the dependency run", and the sentence "The profile
+  it does, the button "Synchronise everything", the link "Preview the synchronisation" when the profile has dependency
+  settings or a request tracker, and the sentence "The profile
   has no dependency settings: the dependency run is left out." when it has none; the navigation of every page gains
   "Synchronise".
-- **R31.** When `GET /sync/preview` is requested, HERMES plans the run (R15, R29) and writes nothing: the page says
+- **R31.** When `GET /sync/preview` is requested, HERMES plans the run (R15, R29) and writes nothing; with a request
+  tracker, it first plans the sync of the links, and the run on what that sync would leave, under the heading
+  "Dependency run" (`links.md` R24). The page, "Preview of the synchronisation", says
   "<n> work items read, <w> writes planned.", lists the notes, and shows the planned writes in order, one row each:
   the work item, "#<n>" linking to its web address and followed by its title when the cache knows it, the step, and
   what would change with its cause, the journal text of R16 to R20 and R28 (DEP-14, DEP-29). Nothing planned shows
   "Nothing to write."; a read that fails shows "Dependency run impossible: <error>"; a profile without the
-  `dependencies` object shows the sentence of R30 alone.
+  `dependencies` object shows the sentence of R30 in place of the run.
 - **R32.** When the application shows a note of the run, in the preview (R31) or in the history (`history.md` R4), it
   words it in the language of the profile (`work-queues.md` R35), from the kind of the note and its values. The
   standard error (R30) and WALL-E (`ci-robot.md`) keep the English sentence.

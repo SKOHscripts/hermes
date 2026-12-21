@@ -9,7 +9,9 @@ request tracker and writes the solvable state, the version labels, the related m
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Writes.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/SteeringBlock.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Dashboard.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`. Tests: `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt`._
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/PlanningTracker.kt` (the preview). Tests: `LinksTest.kt`,
+`LinkSyncTest.kt`, `LinksPageTest.kt`, `PlanningTrackerTest.kt`._
 
 Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105), its
 labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112),
@@ -205,6 +207,15 @@ the machine does everything.
   request diverge when it has no arbitration, at least two stakeholders of the profile rated it, and the highest
   rating minus the lowest reaches `priorities.divergenceThreshold`, 2 when the profile does not say (LNK-08,
   LNK-20).
+- **R24.** When `GET /sync/preview` is requested and the profile has a request tracker, HERMES reads the requests
+  as a sync of every link does (R8, R9) and plans its writes on the work items (R11 to R14, R22, R23) without
+  sending one and without saving the links: under "Requests and their work items", the page gives the sentence of
+  the sync (R8), each failure, "<w> writes planned on the work items of the links.", and one row per planned write,
+  in order: the work item, as in the preview of the run, and what would change, in the words of the history
+  (`history.md` R2) for its labels and its description, or "marked as related to #<m>" (R13). The dependency run
+  that follows on the page is planned on what these writes would leave: the descriptions, the labels and the related
+  marks as planned, and the links as just read (`dependencies.md` R31). A description write that the description
+  guard would refuse (`providers.md` R12) is listed as planned.
 
 ### Business rules and data
 
@@ -304,6 +315,12 @@ the machine does everything.
   (`LinkSyncTest.kt::writesTheSteeringBlock`); its keys (`ProfileTest.kt::readsTheSteeringSettings`).
 - R15: a linked request registered, lifted once resolved, a resolved one not added
   (`SyncPageTest.kt::registersLinkedRequestsAsBlockers`).
+- R24: the rows of the links, their count, nothing sent, nothing saved; the sync that follows writes as many work
+  items, related marks and writes of the run as the preview listed, and the preview after it lists none; under a
+  profile whose steering block has another title, one write per linked work item
+  (`SyncPageTest.kt::previewsTheWritesOfTheLinks`). A change kept and read back, the links kept and read from both
+  ends, the other writes refused (`PlanningTrackerTest.kt::keepsAChangeAndReadsItsResult`,
+  `PlanningTrackerTest.kt::keepsTheLinksAndReadsThem`, `PlanningTrackerTest.kt::refusesTheOtherWrites`).
 
 ### Out of scope / deferred
 
@@ -398,6 +415,7 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
 | R20 | `Sync.kt`, `Writes.kt`, `LinksPage.kt` | `LinksPageTest.kt` |
 | R21 | `SteeringBlock.kt` | `LinksTest.kt` |
 | R22, R23 | `Writes.kt`, `SteeringBlock.kt`, `LinksPage.kt` | `LinkSyncTest.kt`, `LinksPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
+| R24 | `PlanningTracker.kt`, `LinksPage.kt` (`LinkSync.plan`), `SyncPage.kt` | `SyncPageTest.kt::previewsTheWritesOfTheLinks`, `PlanningTrackerTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -433,6 +451,16 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
   fill.
 - **A stored list that cannot be read is an error** (2026-12-19, #102), unlike the settings of the "To do" page,
   which fall back to their defaults: links are the owner's data.
+- **The preview keeps the writes in a planning tracker, not in the connector's plan** (2026-12-22, #189):
+  `PlanningTracker` wraps the tracker, keeps every change of a work item and every link instead of sending it, and
+  answers the reads that follow as these writes would leave the tracker, so the dependency run can be planned on the
+  result, as the real operation runs it after the writes. The connector's plan (`providers.md` R15) keeps HTTP
+  requests and answers a change with the work item as read: unreadable on a page, and the run would be planned on
+  the state before. The price: the guards of a description write do not run in a preview. The class delegates
+  nothing with `by`, so a write added to the tracker interface cannot reach the tracker through it unnoticed; the
+  writes no preview plans (milestones, labels, comments) are refused.
+- **The preview reads the request tracker each time** (2026-12-22, #189): as slow as a sync of every link, and
+  nothing of it is kept, the time of the last sync included.
 
 ### Open questions
 

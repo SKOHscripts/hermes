@@ -88,7 +88,7 @@ class SyncPageTest {
             for (part in listOf(
                 "<title>Synchronise · HERMES</title>", "<h1>Synchronise everything</h1>", "<a href=\"/sync\" aria-current=\"page\">Synchronise</a>",
                 "<form action=\"/sync\" method=\"post\">", "<button type=\"submit\">Synchronise everything</button>",
-                "<a href=\"/sync/preview\">Preview the dependency run</a>",
+                "<a href=\"/sync/preview\">Preview the synchronisation</a>",
             )) assertTrue(part in page, "$part\n$page")
             assertEquals(HttpStatusCode.Forbidden, client.post("/sync") { header(HttpHeaders.Origin, "https://elsewhere.example.org") }.status)
             assertEquals(0, fake.writeAttempts)
@@ -122,7 +122,7 @@ class SyncPageTest {
         pages(example.copy(dependencies = null, workQueues = null)) { client, _ ->
             fake.fault = null
             val page = client.get("/sync").bodyAsText()
-            assertTrue("<p>The profile has no dependency settings: the dependency run is left out.</p>" in page && "/sync/preview" !in page, page)
+            assertTrue("<p>The profile has no dependency settings: the dependency run is left out.</p>" in page && "/sync/preview" in page, page)
             client.post("/sync")
             assertTrue(client.notice()!!.endsWith("Refreshed: 2 work items read, 2 open, 0 closed, 0 no longer listed."))
             assertTrue("<p>The profile has no dependency settings: the dependency run is left out.</p>" in client.get("/sync/preview").bodyAsText())
@@ -136,10 +136,10 @@ class SyncPageTest {
         sync.links.change { listOf(RequestLink(101, listOf(12), status = "New", version = "0.2", syncedAt = "T1")) }
         val html = client.get("/sync/preview").bodyAsText()
         for (part in listOf(
-            "<title>Preview of the dependency run · HERMES</title>", "<h1>Preview of the dependency run</h1>", "<caption>Planned writes of $PROJECT</caption>",
+            "<title>Preview of the synchronisation · HERMES</title>", "<h1>Preview of the synchronisation</h1>", "<h2>Dependency run</h2>", "<caption>Planned writes of $PROJECT</caption>",
             "<a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a> Export &lt;all&gt;", "<a href=\"/sync\">Back to &quot;Synchronise everything&quot;</a>",
         )) assertTrue(part in html, "$part\n$html")
-        val table = rows(html)
+        val table = rows(html.substringAfter("<caption>Planned writes of $PROJECT</caption>"))
         assertEquals(listOf("Work item", "Step", "Change"), table[0])
         assertEquals(listOf("#12 Export <all>", "request blockers", "request blockers from the links: +#101"), table[1])
         assertTrue(table.drop(2).all { it[0] == "#12 Export <all>" }, "$table")
@@ -155,6 +155,46 @@ class SyncPageTest {
         fake.fault = Fault.Status(500)
         val failed = client.get("/sync/preview").bodyAsText()
         assertTrue("<p>Dependency run impossible: the tracker answered HTTP 500</p>" in failed && "<table" !in failed, failed)
+    }
+
+    /**
+     * links R24: the preview reads the requests and lists what their sync would write on each linked work item, then plans the run on the result, as the
+     * sync that follows shows; nothing is sent and the links are not saved. A profile whose steering block words differ from the descriptions shows one write per linked work item.
+     */
+    @Test
+    fun previewsTheWritesOfTheLinks() {
+        fun linkRows(html: String) = rows(html.substringAfter("<caption>Planned writes of the links on $PROJECT</caption>", "").substringBefore("</table>")).drop(1)
+        pages { client, sync ->
+            store.replaceProjectCache(API, PROJECT, listOf(item(12, "Export"), item(13, "Import")), emptyList())
+            sync.links.change { listOf(RequestLink(101, listOf(12, 13))) }
+            val html = client.get("/sync/preview").bodyAsText()
+            assertTrue("<h2>Requests and their work items</h2>" in html && "<p>Synchronised: 1 request read, 0 failed, 0 sub-requests discovered.</p>" in html, html)
+            val links = linkRows(html)
+            assertEquals(listOf("#12 Export", "#13 Import", "#12 Export"), links.map { it[0] }, html)
+            assertTrue(links.take(2).all { "description updated" in it[1] }, "$links")
+            assertEquals("marked as related to #13", links[2][1])
+            assertTrue("<p>3 writes planned on the work items of the links.</p>" in html, html)
+            val planned = Regex("<p>2 work items read, (\\d+) writes planned.</p>").find(html)!!.groupValues[1]
+            // Nothing was sent, and the links are as they were: never synchronised.
+            assertEquals(0, fake.writeAttempts)
+            assertEquals(listOf("Goal", "Goal"), listOf(12L, 13L).map { fake.workItem(PROJECT, it).description })
+            assertEquals(listOf<String?>(null), sync.links.all().map { it.syncedAt })
+
+            // The sync that follows writes what the preview listed: two work items, one related mark, and as many writes of the run.
+            client.post("/sync")
+            val notice = client.notice()!!
+            assertTrue("Work items: 2 changed, 0 failed; related marks added: 1." in notice && "Dependency run: $planned writes sent, 0 failed" in notice, "$planned\n$notice")
+            val after = client.get("/sync/preview").bodyAsText()
+            assertTrue("<p>0 writes planned on the work items of the links.</p>" in after && linkRows(after).isEmpty(), after)
+        }
+        // The same links under a profile whose steering block has another title: every linked work item would be rewritten.
+        val other = example.copy(priorities = example.priorities!!.copy(steeringBlock = example.priorities!!.steeringBlock!!.copy(title = "Pilotage")))
+        pages(other) { client, _ ->
+            val writes = fake.writeAttempts
+            val links = linkRows(client.get("/sync/preview").bodyAsText())
+            assertEquals(listOf("#12 Export" to "Description updated.", "#13 Import" to "Description updated."), links.map { it[0] to it[1] })
+            assertEquals(writes, fake.writeAttempts)
+        }
     }
 
     /** links R15: a linked request that is not resolved is registered as a blocker of its work item and lifted once resolved; a request already resolved is not added. */

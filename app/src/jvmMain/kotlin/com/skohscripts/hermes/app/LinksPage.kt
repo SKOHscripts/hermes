@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
@@ -10,6 +11,7 @@ import com.skohscripts.hermes.core.links.LinkRow
 import com.skohscripts.hermes.core.links.LinkStats
 import com.skohscripts.hermes.core.links.LinkWrites
 import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.links.SyncResult
 import com.skohscripts.hermes.core.links.afterWrites
 import com.skohscripts.hermes.core.links.dashboardRows
 import com.skohscripts.hermes.core.links.discoverSubRequests
@@ -138,6 +140,18 @@ internal class LinkSync(
         else -> journal.record("links") { sync(requests, only, it) }
     }
 
+    /**
+     * What a sync of every link would do, with nothing sent and nothing saved (links R24): the requests are read, the
+     * writes on the work items are kept by [planning], and the links are answered as read. A failure is told to [failed].
+     */
+    suspend fun plan(requests: RequestTracker, planning: PlanningTracker, failed: (String) -> Unit): SyncResult {
+        val now = Instant.now()
+        val before = withContext(Dispatchers.IO) { links.all() }
+        val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now.toString(), failed)
+        writeWorkItems(result.links, planning, rules, failed, null, localTime(now))
+        return result
+    }
+
     private suspend fun sync(requests: RequestTracker, only: Long?, entries: Journal.Run?): String {
         val delivery = profile.deliveryTracker
         val failed = { message: String ->
@@ -190,7 +204,7 @@ private fun requestChange(before: RequestLink?, after: RequestLink): String {
 }
 
 /** What a sync wrote on a work item (history R2), against what the cache held of it. */
-private fun itemChange(before: WorkItem?, after: WorkItem): String {
+internal fun itemChange(before: WorkItem?, after: WorkItem): String {
     if (before == null) return message("history.item.updated")
     val changes = listOfNotNull(
         (after.labels - before.labels.toSet()).takeIf { it.isNotEmpty() }?.let { message("history.item.added", it.joinToString(", ")) },
