@@ -118,7 +118,7 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
         } catch (e: TrackerException) {
             return@use fail(err, "${e.message}")
         }
-        plan.notes.forEach { out("Note: $it") }
+        plan.notes.forEach { out("Note: ${it.text}") }
         // The robot is given no link, so the step of the request blockers plans nothing (dependencies R28).
         val counts = (RunStep.entries - RunStep.REQUESTS).map { step -> plan.writes.count { it.step == step } }
         out(
