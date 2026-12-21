@@ -270,7 +270,7 @@ Inside a list, every key of an entry is required too, null where the table says 
   profile, and R15 lists what the profile in use says otherwise. A trial on a backup of real data, against local
   fake trackers filled from its cache, measured why: with a profile written by hand from `profiles/example.json`,
   the first synchronisation rewrote the steering block of every linked work item and set the example's label to
-  arbitrate; with the profile of the script it rewrote 8 descriptions of 782 and no label.
+  arbitrate; with the profile of the script it rewrote only the few descriptions of the next pitfall, and no label.
 - **Pitfall: what a first synchronisation rewrites once**, with the profile of the script: the steering block of a
   work item of several requests, which lists them by number (`links.md` R21) where the reference listed them in
   the order their links were created; and a subject that ends with a space, which HERMES trims.
