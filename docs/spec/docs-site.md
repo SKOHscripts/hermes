@@ -156,6 +156,11 @@ python3 wip/tools/make_site.py --out _site && python3 -m http.server -d _site   
 
 ### Decisions and pitfalls
 
+- **Pitfall: the warning about the search index is expected** (2026-12-21, SKOHscripts/wip#60). The site's text
+  passes the budget of the search index that the three sites share, so `make_site.py --check` warns that the text of
+  each entry is cut to a length, and still passes. Every title, heading, requirement and feature ID is found; only
+  the tail of the longest sections is not. The choice and what would reopen it are in the generator's spec
+  (SKOHscripts/wip, `docs/spec/docs-site.md`, § Decisions and pitfalls).
 - **In-house generator on `markdown-it-py`, rather than MkDocs Material** (2026-12-04). Recorded in the wip spec, which
   carries the generator. Rejected: a standard-library-only Markdown subset (fragile), MkDocs Material (theme and plugin
   coupling).
