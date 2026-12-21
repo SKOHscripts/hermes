@@ -1,6 +1,9 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.PlannedChange
+import com.skohscripts.hermes.core.PlanningTracker
+import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.dependencies.DependencyRun
@@ -96,15 +99,19 @@ internal fun Application.syncPage(
     val delivery = profile.deliveryTracker
     val running = Mutex()
 
-    /** The run with what is known of the requests and the requests of the links; `null` without dependency settings. */
-    suspend fun run(): DependencyRun? {
+    /**
+     * The run with what is known of the requests and the requests of the links; `null` without dependency settings.
+     * A preview plans it [on] its planning tracker, with the links as just [read] and the work items its link writes [changed] (links R24).
+     */
+    suspend fun run(on: DeliveryTracker = tracker, read: List<RequestLink>? = null, changed: Map<Long, WorkItem> = emptyMap()): DependencyRun? {
         val settings = profile.dependencies ?: return null
         val (links, descriptions) = withContext(Dispatchers.IO) {
-            (if (profile.requestTracker != null) sync.links.all() else emptyList()) to store.workItems(delivery.apiUrl, delivery.project).map { it.description }
+            (read ?: if (profile.requestTracker != null) sync.links.all() else emptyList()) to
+                store.workItems(delivery.apiUrl, delivery.project).map { (changed[it.number] ?: it).description }
         }
         val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests)
         val linked = links.flatMap { link -> link.workItems.map { it to link.request } }.groupBy({ it.first }, { it.second })
-        return DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK, requests = known, linked = linked)
+        return DependencyRun(on, settings, GitLabTracker.WORK_ITEM_LINK, requests = known, linked = linked)
     }
 
     /** Refreshes the cache; the sentence of its notice, and whether it succeeded. Its entry goes to [entries], a success only when [said] (history R3). */
@@ -167,7 +174,7 @@ internal fun Application.syncPage(
                     form(action = "/sync", method = FormMethod.post) {
                         p { button(type = ButtonType.submit) { +message("sync.button") } }
                     }
-                    if (profile.dependencies != null) p { a(href = "/sync/preview") { +message("sync.preview") } }
+                    if (profile.dependencies != null || sync.requests != null) p { a(href = "/sync/preview") { +message("sync.preview") } }
                 }
             }
         }
@@ -193,7 +200,12 @@ internal fun Application.syncPage(
             call.seeOther("/sync")
         }
         get("/sync/preview") {
-            val run = run()
+            // Nothing is sent: the writes of the links are kept by the planning tracker, and the run is planned on what they would leave (links R24).
+            val planning = PlanningTracker(tracker)
+            val failures = mutableListOf<String>()
+            val synced = sync.requests?.let { requests -> sync.plan(requests, planning) { failures += it } }
+            val linkWrites = planning.writes.toList()
+            val run = run(planning, synced?.links, linkWrites.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after })
             val (plan, failure) = try {
                 run?.plan() to null
             } catch (e: TrackerException) {
@@ -206,10 +218,18 @@ internal fun Application.syncPage(
                     pagesNav("/sync/preview", call.viewer)
                     h1 { +message("preview.heading") }
                     p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    val item = { number: Long -> titles[number]?.let { it.webUrl to it.title } }
+                    if (synced != null) {
+                        h2 { +message("preview.links.heading") }
+                        p { +message("links.synced", synced.read, synced.failed, synced.discovered) }
+                        if (failures.isNotEmpty()) ul { for (said in failures) li { +said } }
+                        linkWrites(linkWrites, delivery.project, item)
+                        h2 { +message("preview.run.heading") }
+                    }
                     when {
                         run == null -> p { +message("sync.noRun") }
                         plan == null -> p { +failure.orEmpty() }
-                        else -> preview(plan, delivery.project) { number -> titles[number]?.let { it.webUrl to it.title } }
+                        else -> preview(plan, delivery.project, item)
                     }
                     p { a(href = "/sync") { +message("preview.back") } }
                 }
@@ -220,6 +240,37 @@ internal fun Application.syncPage(
 
 private fun HTML.syncHead(titleKey: String) {
     pageHead(message(titleKey))
+}
+
+/** The writes that the sync of the links would send, in order (links R24): the work item and what would change; [item] as for [preview]. */
+private fun FlowContent.linkWrites(writes: List<PlannedChange>, project: String, item: (Long) -> Pair<String, String>?) {
+    p { +message("preview.links.counts", "${writes.size}") }
+    if (writes.isEmpty()) return
+    table {
+        caption { +message("preview.links.caption", project) }
+        thead {
+            tr {
+                for (column in listOf("item", "change")) th(ThScope.col) { +message("preview.column.$column") }
+            }
+        }
+        tbody {
+            for (write in writes) {
+                val (number, change) = when (write) {
+                    is PlannedChange.Update -> write.after.number to itemChange(write.before, write.after)
+                    is PlannedChange.AddLink -> write.number to message("preview.links.related", "${write.target}")
+                    is PlannedChange.RemoveLink -> error("the sync of the links removes no link")
+                }
+                tr {
+                    td {
+                        val cached = item(number)
+                        linked("#$number", cached?.first)
+                        if (cached != null) +" ${cached.second}"
+                    }
+                    td { +change }
+                }
+            }
+        }
+    }
 }
 
 /** The note in the language of the profile (dependencies R32): the sentence of its kind in the catalogue, with its arguments. */
