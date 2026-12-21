@@ -2,6 +2,8 @@ package com.skohscripts.hermes.app
 
 import kotlin.test.assertFalse
 import java.util.Locale
+import com.skohscripts.hermes.core.dependencies.RunNote
+import com.skohscripts.hermes.core.dependencies.RunNoteKind
 import com.skohscripts.hermes.core.queues.AnomalyKind
 import com.skohscripts.hermes.core.queues.Queue
 import java.util.MissingResourceException
@@ -68,6 +70,21 @@ class TextsTest {
             assertEquals("Work items", message("nav.workItems"))
         } finally {
             Locale.setDefault(machine)
+            useLanguage("en")
+        }
+    }
+
+    /** dependencies R32: every kind of note has its sentence in the catalogue, the English one being the run's own, and a note is worded in the language of the profile. */
+    @Test
+    fun wordsTheNotesOfTheRun() {
+        for (kind in RunNoteKind.entries) assertEquals(kind.english, message("run.note.${kind.name}"), kind.name)
+        val tie = RunNote(RunNoteKind.TOP_PRIORITY_TIE, 12, 10)
+        assertEquals(tie.text, tie.worded())
+        try {
+            useLanguage("fr")
+            assertEquals("#12 et sa bloquante #10 sont toutes deux à la priorité la plus haute", tie.worded())
+            assertEquals("jalon « v1 » introuvable : le jalon des indispensables n'est pas posé", RunNote(RunNoteKind.MUST_HAVE_MILESTONE_MISSING, "v1").worded())
+        } finally {
             useLanguage("en")
         }
     }

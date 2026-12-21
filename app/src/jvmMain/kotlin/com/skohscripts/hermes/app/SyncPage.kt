@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.dependencies.DependencyRun
 import com.skohscripts.hermes.core.dependencies.RequestInfo
+import com.skohscripts.hermes.core.dependencies.RunNote
 import com.skohscripts.hermes.core.dependencies.RunPlan
 import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
@@ -123,8 +124,8 @@ internal fun Application.syncPage(
     suspend fun apply(run: DependencyRun, entries: Journal.Run): Pair<String, Boolean> = try {
         val plan = run.plan()
         plan.notes.forEach {
-            err("sync: note: $it")
-            entries.info(it)
+            err("sync: note: ${it.text}")
+            entries.info(it.worded())
         }
         val results = run.apply(plan.writes)
         val failed = results.filter { it.error != null }
@@ -221,12 +222,15 @@ private fun HTML.syncHead(titleKey: String) {
     pageHead(message(titleKey))
 }
 
+/** The note in the language of the profile (dependencies R32): the sentence of its kind in the catalogue, with its arguments. */
+internal fun RunNote.worded(): String = message("run.note.${kind.name}", *arguments.toTypedArray())
+
 /** The planned writes of [plan], in order, with its notes (dependencies R31); [item] gives the address and the title of a cached work item. */
 private fun FlowContent.preview(plan: RunPlan, project: String, item: (Long) -> Pair<String, String>?) {
     p { +message("preview.counts", "${plan.items}", "${plan.writes.size}") }
     if (plan.notes.isNotEmpty()) {
         h2 { +message("preview.notes") }
-        ul { for (note in plan.notes) li { +note } }
+        ul { for (note in plan.notes) li { +note.worded() } }
     }
     if (plan.writes.isEmpty()) {
         p { +message("preview.nothing") }

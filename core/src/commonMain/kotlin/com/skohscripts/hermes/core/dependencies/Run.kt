@@ -30,11 +30,32 @@ data class RunWrite(
     val replaces: Long? = null,
 )
 
+/** What a note of the run says (dependencies R23), with its sentence in [english]: `{n}` is the argument n of the note. */
+enum class RunNoteKind(val english: String) {
+    MUST_HAVE_MILESTONE_MISSING("milestone \"{0}\" not found: the must-have milestone is not set"),
+    LINKS_UNREADABLE("links of #{0} unreadable ({1}): synchronisation deferred"),
+    MUTUAL_BLOCK("#{0} and #{1} block each other: the native link is not created"),
+    CYCLE("cycle: {0} keep their values"),
+    TOP_PRIORITY_TIE("#{0} and its blocker #{1} are both at the top priority"),
+    RELEASE_MILESTONE_MISSING("milestone \"{0}\" not found: not set on #{1}"),
+}
+
+/**
+ * A note of the run (dependencies R23): what it found and did not write, as a [kind] and the [arguments] of its sentence,
+ * so that a caller with a catalogue words it in its language (R32); [text] is the sentence in English.
+ */
+data class RunNote(val kind: RunNoteKind, val arguments: List<String>) {
+    constructor(kind: RunNoteKind, vararg arguments: Any) : this(kind, arguments.map { it.toString() })
+
+    // One pass over the sentence: an argument that holds "{1}" (a tracker's error) is not filled again.
+    val text: String get() = Regex("\\{(\\d)\\}").replace(kind.english) { arguments[it.groupValues[1].toInt()] }
+}
+
 /**
  * The journal of a planned run (dependencies R23): the number of [items] read, the [notes] in order, the [writes], and the
  * items read as the plan leaves them ([planned]), with their planned labels, milestone and description.
  */
-data class RunPlan(val items: Int, val notes: List<String>, val writes: List<RunWrite>, val planned: List<WorkItem> = emptyList())
+data class RunPlan(val items: Int, val notes: List<RunNote>, val writes: List<RunWrite>, val planned: List<WorkItem> = emptyList())
 
 /** A write once applied, with the [error] it failed with, `null` when it was sent (dependencies R22, R23). */
 data class RunResult(val write: RunWrite, val error: String?)
@@ -96,7 +117,7 @@ class DependencyRun(
     }
 
     private class Planning(val items: List<Copy>, val milestoneIds: Map<String, Long>) {
-        val notes = mutableListOf<String>()
+        val notes = mutableListOf<RunNote>()
         val writes = mutableListOf<RunWrite>()
 
         /** The index in [writes] of each item's rewrite planned by the mirror (R19). */
@@ -151,7 +172,7 @@ class DependencyRun(
     private fun Planning.themes() {
         val mustHave = settings.mustHave?.takeIf { milestones }
         val mustHaveId = mustHave?.let { milestoneIds[it.milestone] }
-        if (mustHave != null && mustHaveId == null) notes += "milestone \"${mustHave.milestone}\" not found: the must-have milestone is not set"
+        if (mustHave != null && mustHaveId == null) notes += RunNote(RunNoteKind.MUST_HAVE_MILESTONE_MISSING, mustHave.milestone)
         val themes = settings.themes?.takeIf { labels }
         for (copy in items) {
             val missing = themes?.let { ancestors(copy.labels, it) }.orEmpty()
@@ -174,7 +195,7 @@ class DependencyRun(
             val linked = try {
                 tracker.links(copy.number).filter { it.projectId == copy.item.projectId && it.number != copy.number }
             } catch (e: TrackerException) {
-                notes += "links of #${copy.number} unreadable (${e.message}): synchronisation deferred"
+                notes += RunNote(RunNoteKind.LINKS_UNREADABLE, copy.number, e.message.toString())
                 continue
             }
             // R5 keeps every native link, so the mirror never removes an "is blocked by" link.
@@ -187,7 +208,7 @@ class DependencyRun(
             for (blocker in wanted) {
                 if (blocker in native) continue
                 if (blocker in blocks) {
-                    notes += "#${copy.number} and #$blocker block each other: the native link is not created"
+                    notes += RunNote(RunNoteKind.MUTUAL_BLOCK, copy.number, blocker)
                     continue
                 }
                 val replaced = relates[blocker]
@@ -210,13 +231,13 @@ class DependencyRun(
     private fun Planning.propagation() {
         val versions = requestVersions + requests.filterValues { it.version.isNotEmpty() }.mapValues { it.value.version }
         val plan = propagationPlan(items.map { it.dependencyItem() }, versions, scale.size, settings.releaseSuffix)
-        if (plan.cycles.isNotEmpty()) notes += "cycle: " + plan.cycles.joinToString(", ") { "#$it" } + " keep their values"
-        for (tie in plan.ties) notes += "#${tie.blocked} and its blocker #${tie.blocker} are both at the top priority"
+        if (plan.cycles.isNotEmpty()) notes += RunNote(RunNoteKind.CYCLE, plan.cycles.joinToString(", ") { "#$it" })
+        for (tie in plan.ties) notes += RunNote(RunNoteKind.TOP_PRIORITY_TIE, tie.blocked, tie.blocker)
         val byNumber = items.associateBy { it.number }
         for (change in plan.changes) {
             val copy = byNumber.getValue(change.item)
             val release = change.release?.takeIf { milestones && it != copy.milestone }
-            if (release != null && release !in milestoneIds) notes += "milestone \"$release\" not found: not set on #${copy.number}"
+            if (release != null && release !in milestoneIds) notes += RunNote(RunNoteKind.RELEASE_MILESTONE_MISSING, release, copy.number)
             val current = priorityLevel(copy.labels, scale)
             val write = change.copy(priority = change.priority.takeIf { labels }, release = release)
                 .toWorkItemChange(current, scale, milestoneIds) ?: continue
