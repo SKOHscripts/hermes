@@ -93,6 +93,10 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--accent); }
 label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
 label:has(textarea) { flex-direction: column; align-items: flex-start; }
 p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); max-width: none; }
+/* A setting of the profile: its name, what it changes, then its field, one under the other (settings R7). */
+.setting { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-1); margin-top: var(--space-5); max-width: none; overflow-wrap: anywhere; }
+.setting code { min-width: 0; }
+.setting > small { max-width: var(--measure); color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s); }
 ::placeholder { color: var(--text-2); opacity: 1; }
 fieldset { min-width: 0; border: 0; padding: var(--space-4) var(--space-5); background: var(--card); border-radius: var(--radius-card); }
 /* A legend drawn inside its card, not on its edge. */

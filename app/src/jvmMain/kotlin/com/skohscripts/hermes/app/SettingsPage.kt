@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
+import kotlinx.html.CommonAttributeGroupFacade
 import kotlinx.html.HTML
 import kotlinx.html.InputType
 import kotlinx.html.a
@@ -31,6 +32,7 @@ import kotlinx.html.details
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
+import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.option
@@ -38,6 +40,8 @@ import kotlinx.html.p
 import kotlinx.html.passwordInput
 import kotlinx.html.role
 import kotlinx.html.select
+import kotlinx.html.small
+import kotlinx.html.span
 import kotlinx.html.summary
 import kotlinx.html.textArea
 import kotlinx.html.textInput
@@ -130,41 +134,65 @@ internal fun checkKeyring(path: String, profile: Profile, env: Map<String, Strin
     }
 }
 
-/** The field of one key (settings R2), with its [problems] under it (R3). */
+/** The sentence that says what the setting [key] changes, and what applies without it (settings R7). */
+internal fun settingHelp(key: String): String {
+    val name = "settings.help.$key"
+    // The names that a value of the profile holds between braces are arguments: braces mean something in a pattern.
+    return if ('{' in message(name)) message(name, "{id}", "{ids}", "{count}", "{link}") else message(name)
+}
+
+/** The sentence of [rule] under its name, which the field reads as its description (settings R7). */
+private fun FlowContent.help(rule: ProfileRule) = small {
+    id = "help:${rule.key}"
+    +settingHelp(rule.key)
+}
+
+private fun CommonAttributeGroupFacade.describedByHelp(rule: ProfileRule) {
+    attributes["aria-describedby"] = "help:${rule.key}"
+}
+
+/** The field of one key (settings R2), its sentence under its name (R7) and its [problems] under it (R3). */
 private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<String>) {
-    p {
+    val name = "v:${rule.key}"
+    p("setting") {
         label {
+            htmlFor = name
             code { +rule.key }
             if (rule.required) +" ${message("settings.required")}"
-            +" "
-            val name = "v:${rule.key}"
-            when {
-                rule.type == ValueType.BOOLEAN || rule.allowed != null -> select {
-                    this.name = name
-                    val choices = rule.allowed?.map { it to it } ?: listOf("true" to message("settings.yes"), "false" to message("settings.no"))
-                    if (!rule.required || rule.type == ValueType.BOOLEAN) {
-                        option {
-                            this.value = ""
-                            selected = value.isEmpty()
-                            +message("settings.default")
-                        }
-                    }
-                    for ((choice, text) in choices) {
-                        option {
-                            this.value = choice
-                            selected = choice == value
-                            +text
-                        }
+        }
+        help(rule)
+        when {
+            rule.type == ValueType.BOOLEAN || rule.allowed != null -> select {
+                id = name
+                this.name = name
+                describedByHelp(rule)
+                val choices = rule.allowed?.map { it to it } ?: listOf("true" to message("settings.yes"), "false" to message("settings.no"))
+                if (!rule.required || rule.type == ValueType.BOOLEAN) {
+                    option {
+                        this.value = ""
+                        selected = value.isEmpty()
+                        +message("settings.default")
                     }
                 }
-                rule.type == ValueType.STRINGS -> textArea(rows = "${maxOf(2, value.lines().size + 1)}", cols = "70") {
-                    this.name = name
-                    +value
+                for ((choice, text) in choices) {
+                    option {
+                        this.value = choice
+                        selected = choice == value
+                        +text
+                    }
                 }
-                else -> textInput(name = name) {
-                    this.value = value
-                    size = if (rule.type == ValueType.INTEGER) "8" else "70"
-                }
+            }
+            rule.type == ValueType.STRINGS -> textArea(rows = "${maxOf(2, value.lines().size + 1)}", cols = "70") {
+                id = name
+                this.name = name
+                describedByHelp(rule)
+                +value
+            }
+            else -> textInput(name = name) {
+                this.value = value
+                size = if (rule.type == ValueType.INTEGER) "8" else "70"
+                id = name
+                describedByHelp(rule)
             }
         }
     }
@@ -247,18 +275,24 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                             if (rule.type != ValueType.OBJECT) {
                                 field(rule, fieldValue(json, rule), byKey[rule.key].orEmpty())
                             } else {
-                                p {
+                                p("setting") {
                                     if (rule.required) {
-                                        code { +rule.key }
-                                        +" ${message("settings.required")}"
+                                        span {
+                                            code { +rule.key }
+                                            +" ${message("settings.required")}"
+                                        }
                                     } else {
                                         label {
-                                            input(type = InputType.checkBox, name = "has:${rule.key}") { checked = ticked(rule.key) }
+                                            input(type = InputType.checkBox, name = "has:${rule.key}") {
+                                                checked = ticked(rule.key)
+                                                describedByHelp(rule)
+                                            }
                                             +" "
                                             code { +rule.key }
                                             +" ${message("settings.present")}"
                                         }
                                     }
+                                    help(rule)
                                 }
                                 for (problem in byKey[rule.key].orEmpty()) {
                                     p {

@@ -182,7 +182,8 @@ role restricts HERMES only: give a person who must only read a tracker token tha
 in the [roles and permissions specification](../spec/roles-permissions.md).
 
 The "Settings" page changes your profile without an editor: one field per key, by sections, a box for each part
-that a profile may leave out. Saving checks the whole profile as a start does; with a problem nothing is saved and
+that a profile may leave out, and under each name a sentence that says what it changes and what applies when you
+leave it blank. Saving checks the whole profile as a start does; with a problem nothing is saved and
 each problem is written under its field. The file as it was is kept next to it, with ".bak" after its name. The
 same page stores the token of each tracker in the keyring of your session, or clears it, and never shows it. What
 you save applies at the next start of HERMES. When a start says that a token is missing, `hermes --check-keyring`

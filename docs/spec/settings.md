@@ -5,10 +5,10 @@ secrets kept in the keyring, and the command that says what the keyring holds. F
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SettingsPage.kt`. Tests: `SettingsPageTest.kt`,
 `LaunchTest.kt`._
 
-Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155). The home page is
-`skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it names; the
+Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155), the sentence of each
+setting on 2026-12-22 (#203). The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it names; the
 roles are in `roles-permissions.md`.
-Tickets: #23, #155.
+Tickets: #23, #155, #203.
 
 ## 1. Business need
 
@@ -18,7 +18,8 @@ A profile describes an instance: its trackers, its labels, its milestones, its s
 its owner edits by hand, and a wrong key is found at the next start, with the application stopped. The tokens
 are stored from a terminal. The administrator wants to change a setting from the application, be told at once
 what is wrong, and never lose the profile that worked. Each person wants to store their token without a
-terminal, and to know what the keyring holds when a start fails.
+terminal, and to know what the keyring holds when a start fails. Whoever reads a setting wants to know what it
+changes without opening a specification.
 
 ### Users and roles
 
@@ -49,6 +50,10 @@ terminal, and to know what the keyring holds when a start fails.
   field, as any other (CFG-25, CFG-28).
 - **R4.** A setting saved applies at the next start of the application: the page says so under its heading
   (CFG-26).
+- **R7.** Under the name of each key, before its field, the form says in one or two sentences what the key changes
+  and what applies when it is left blank, on "default", or, for an object, left out. The sentences follow the
+  language of the profile (`work-queues.md` R35), and a screen reader reads the sentence of a key as the
+  description of its field or of its box.
 
 #### The secrets
 
@@ -88,6 +93,7 @@ terminal, and to know what the keyring holds when a start fails.
 - **Security.** No page, no message and no line of the diagnostic shows a secret or its beginning; a secret
   typed travels in the body of a form only. The profile file keeps the rights it had.
 - The form asks nothing of a tracker.
+- **Accessibility.** Each field has its key as its label and its sentence as its description (`aria-describedby`).
 
 ### Success criteria
 
@@ -98,6 +104,9 @@ terminal, and to know what the keyring holds when a start fails.
   (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`).
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals with their fields,
   the file untouched; a file that cannot be written (`SettingsPageTest.kt::savesTheProfile`).
+- R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box;
+  the text that applies to each blank word of the steering block is the code's own
+  (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
 - R5: the three states, a secret stored, cleared and left, the keyring that refuses, and no secret in any page
   (`SettingsPageTest.kt::keepsTheSecrets`).
 - R6: the lines of the diagnostic for each state, without any secret (`LaunchTest.kt::checksTheKeyring`).
@@ -123,6 +132,8 @@ terminal, and to know what the keyring holds when a start fails.
 `app`, `SettingsPage.kt`: `fieldValue`, what a field shows for a key of a profile; `profileOf`, the profile that
 a form describes, as JSON; `settingsPage`, the page and its two forms; `checkKeyring`, the lines of R6. The form
 and its reading both walk `PROFILE_RULES`, so they cannot differ on a key. `Keyring` (`Token.kt`) gains `delete`.
+`settingHelp` gives the sentence of a key, `settings.help.<key>` in the two catalogues (R7); the names that a value
+holds between braces, such as `{id}`, are arguments of the sentence, as braces mean something in a pattern.
 
 ### Data model and migrations
 
@@ -142,13 +153,19 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt` |
+| R7 | `SettingsPage.kt::settingHelp`, `messages.properties`, `messages_fr.properties`, `app.css` | `SettingsPageTest.kt::saysWhatEachSettingIsFor` |
 | R6 | `SettingsPage.kt`, `Main.kt` | `LaunchTest.kt` |
 
 ### Decisions and pitfalls
 
 - **A form drawn from the rule table**, not a page written key by key: the profile has some ninety keys, and
-  each domain adds its own. The price is fields labelled by their keys, without a sentence of help; the
-  documentation of each key is in the spec of its domain.
+  each domain adds its own. A key added comes with its field, and a test fails until it has its sentence (R7).
+- **A sentence under each key, and the names of the keys kept** (owner, 2026-12-22, #203): this reopens the choice
+  of 2026-12-19, fields labelled by their keys without a word of help. After the first real use, nothing said what a
+  setting was for; the names stay, as they are those of the file and of the specs.
+- **The schema of the profile does not carry the sentences** (2026-12-22, #203): it would be a third copy of each, in
+  one language only, to keep equal to the catalogues. Who edits the file by hand reads them on the page, and the full
+  rules in the spec of each domain. To revisit if the file is again edited by hand more often than the form.
 - **A setting applies at the next start**, where the reference applied it at once: the pages are built from the
   profile read at start, and rebuilding them while requests run is not worth a setting changed once a month.
   To revisit with the desktop application, which can restart itself.

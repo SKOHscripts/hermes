@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
+import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import com.skohscripts.hermes.core.profile.ValueType
 import com.skohscripts.hermes.core.profile.parseProfile
 import io.ktor.client.HttpClient
@@ -18,6 +19,7 @@ import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -71,16 +73,17 @@ class SettingsPageTest {
             assertParts(
                 html, "<h1>Settings</h1>", "<p>A setting saved here applies at the next start of HERMES.</p>", "<p>The profile is the file $file; the data folder is $folder.</p>",
                 "<form action=\"/settings/profile\" method=\"post\">", "<details open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
-                "<code>name</code> (required) <input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\">",
-                "<select name=\"v:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option></select>",
-                "<textarea rows=\"4\" cols=\"70\" name=\"v:priorities.stakeholders\">amy=Amy Lind*2\nbo=Bo Chen\ncy=Cy Moreau</textarea>",
-                "<input type=\"checkbox\" name=\"has:priorities.steeringBlock\" checked=\"checked\"> <code>priorities.steeringBlock</code> present",
+                "<label for=\"v:name\"><code>name</code> (required)</label>",
+                "<input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\" id=\"v:name\" aria-describedby=\"help:name\">",
+                "<select id=\"v:deliveryTracker.provider\" name=\"v:deliveryTracker.provider\" aria-describedby=\"help:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option></select>",
+                "<textarea rows=\"4\" cols=\"70\" id=\"v:priorities.stakeholders\" name=\"v:priorities.stakeholders\" aria-describedby=\"help:priorities.stakeholders\">amy=Amy Lind*2\nbo=Bo Chen\ncy=Cy Moreau</textarea>",
+                "<input type=\"checkbox\" name=\"has:priorities.steeringBlock\" checked=\"checked\" aria-describedby=\"help:priorities.steeringBlock\"> <code>priorities.steeringBlock</code> present",
                 "<input type=\"checkbox\" name=\"has:forecast\"", "<a href=\"/roles\">Roles</a>",
             )
             assertEquals(1, Regex("<details open").findAll(html).count())
             assertEquals(PROFILE_RULES.count { it.type != ValueType.OBJECT }, Regex("name=\"v:").findAll(html).count())
             // A key that is true or false has three choices.
-            assertTrue(Regex("<select name=\"v:requestTracker.relatedLinks\"><option value=\"\"( selected=\"selected\")?>default</option><option value=\"true\"( selected=\"selected\")?>yes</option><option value=\"false\"( selected=\"selected\")?>no</option></select>").containsMatchIn(html), html)
+            assertTrue(Regex("<select id=\"v:requestTracker.relatedLinks\" name=\"v:requestTracker.relatedLinks\" aria-describedby=\"help:requestTracker.relatedLinks\"><option value=\"\"( selected=\"selected\")?>default</option><option value=\"true\"( selected=\"selected\")?>yes</option><option value=\"false\"( selected=\"selected\")?>no</option></select>").containsMatchIn(html), html)
         }
         pages(file = null) { client ->
             val html = client.get("/settings").bodyAsText()
@@ -88,6 +91,34 @@ class SettingsPageTest {
             assertFalse("<form" in html)
             assertEquals(HttpStatusCode.NotFound, client.form("/settings/profile", emptyList()).status)
             assertEquals(HttpStatusCode.NotFound, client.form("/settings/secrets", emptyList()).status)
+        }
+    }
+
+    /** settings R7: every key of the profile, and no other, has a sentence in both languages, which its field or its box names as its description; the words of the steering block say the text that applies when they are blank. */
+    @Test
+    fun saysWhatEachSettingIsFor() {
+        assertEquals(PROFILE_RULES.map { "settings.help.${it.key}" }.toSet(), messageKeys().filter { it.startsWith("settings.help.") }.toSet())
+        val words = Json { encodeDefaults = true }.encodeToJsonElement(SteeringBlockSettings.serializer(), SteeringBlockSettings()).jsonObject
+        pages { client ->
+            for ((language, address) in listOf(
+                "en" to "Address of a work item, its number in place of {id}, for the links written in the descriptions. Blank: the number alone.",
+                "fr" to "Adresse d'une fiche, son numéro à la place de {id}, pour les liens écrits dans les descriptions. Vide : le numéro seul.",
+            )) {
+                try {
+                    useLanguage(language)
+                    val html = client.get("/settings").bodyAsText()
+                    assertParts(html, "<small id=\"help:dependencies.workItemAddress\">$address</small>")
+                    for (rule in PROFILE_RULES) {
+                        assertEquals(1, Regex(Regex.escape("<small id=\"help:${rule.key}\">")).findAll(html).count(), rule.key)
+                        // An object that a profile must hold has neither field nor box.
+                        val fields = if (rule.type == ValueType.OBJECT && rule.required) 0 else 1
+                        assertEquals(fields, Regex(Regex.escape("aria-describedby=\"help:${rule.key}\"")).findAll(html).count(), rule.key)
+                    }
+                    for ((word, text) in words) assertTrue(text.jsonPrimitive.content in settingHelp("priorities.steeringBlock.$word"), "$language $word")
+                } finally {
+                    useLanguage("en")
+                }
+            }
         }
     }
 
