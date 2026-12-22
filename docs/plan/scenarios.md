@@ -5,7 +5,7 @@ Issue: #8.
 "The same usage" is defined by these scenarios. Each one is replayed on the new application at cutover (#28), and each
 step cites the feature IDs it exercises.
 
-**To complete and correct.** Add the scenarios that are missing and the real frequency of each.
+The scenarios and their frequencies are confirmed by the owner (2026-12-22); a missing one is added here.
 
 ## Scenarios
 
@@ -24,8 +24,8 @@ step cites the feature IDs it exercises.
 | S11 | Onboarding a colleague: give a role password, they enter their own token in "My connections" | never yet: not usable |
 | S12 | Author reminders: WALL-E comments on incomplete issues after N days, with follow-ups | every day |
 
-Frequencies given by the owner on 2026-12-18 (#8). Those of S9, S10 and S11 are recommended on 2026-12-19 under the
-owner's delegation, to be corrected by the owner where wrong. S9 is done on request, less often than the weekly
+Frequencies given by the owner on 2026-12-18 (#8). Those of S9, S10 and S11 were recommended on 2026-12-19 under the
+owner's delegation, and confirmed on 2026-12-22 with the usages of the inventories. S9 is done on request, less often than the weekly
 e-mail of S3, which took over most of its use. S10 and S11 have never been played, as they are not usable yet in the
 reference implementation. The three are kept and replayed at cutover:
 [decision 0002](../decisions/0002-ui-architecture.md) chose the architecture that keeps share links and roles. S8 is
@@ -123,5 +123,5 @@ usage since 2026-12-19.
 
 ## Done when
 
-- [ ] Every scenario confirmed or removed, and its frequency filled.
+- [x] Every scenario confirmed or removed, and its frequency filled.
 - [x] Each step mapped to feature IDs once the inventory is done.
