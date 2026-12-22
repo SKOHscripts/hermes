@@ -88,7 +88,7 @@ internal fun report(profile: Profile, items: List<WorkItem>, milestones: List<Mi
     val states = profile.dependencies?.workflowStates.orEmpty()
     return Report(
         profile, today, sliding.takeIf { from == null }, window, reportPeriodStats(items, window, states), deliveryTime(flowItems(items, states)),
-        profile.weeklyReport?.flagLabel?.let { flaggedItems(items, it) }, releases(profile, items, milestones, today, durations),
+        profile.weeklyReport?.flagLabel?.let { flaggedItems(items, it) }, releases(profile, items, milestones, today, durations, historyRead = false),
     )
 }
 
