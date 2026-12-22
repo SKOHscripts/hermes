@@ -71,9 +71,10 @@ internal class Releases(
 
 /**
  * The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16), the
- * remaining effort weighed by the recorded [durations] of the states (forecast R29).
+ * remaining effort weighed by the recorded [durations] of the states (forecast R29). The scope grows only once the
+ * history was read ([historyRead], forecast R32): before, the entry days are too often a creation day.
  */
-internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>): Releases {
+internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>, historyRead: Boolean): Releases {
     val states = profile.dependencies?.workflowStates.orEmpty()
     val nearFinal = profile.dependencies?.nearFinalStates.orEmpty()
     val flow = flowItems(items, states)
@@ -81,7 +82,7 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     val holidays = Workdays.holidaysFor(today, profile.forecast?.holidayCountry, profile.forecast?.extraHolidays.orEmpty().joinToString(","))
     val samples = weeklyThroughputSamples(flow, nearFinal, today.toString())
     val costs = if (states.isEmpty()) null else stateCosts(durations, flow, states, today)
-    val growth = scopeGrowth(flow, milestones)
+    val growth = if (historyRead) scopeGrowth(flow, milestones) else 0.0
     val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
     // Open first: the order of the readiness, by due date then title, is kept within each.
     val spans = rows.map { it.span }
@@ -165,9 +166,9 @@ internal class VersionDashboard(val releases: Releases, val row: Readiness, val 
 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
 internal fun versionDashboard(
-    profile: Profile, release: String, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>, snapshots: List<BurnPoint>,
+    profile: Profile, release: String, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>, historyRead: Boolean, snapshots: List<BurnPoint>,
 ): VersionDashboard? {
-    val releases = releases(profile, items, milestones, today, durations)
+    val releases = releases(profile, items, milestones, today, durations, historyRead)
     val row = releases.rows.firstOrNull { it.release == release } ?: return null
     val own = items.filter { it.milestone == release }
     val series = burnSeries(reconstructBurn(flowItems(own, emptyList()), today), snapshots)

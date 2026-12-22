@@ -99,7 +99,7 @@ internal fun Application.milestonesPage(
             val (durations, historyReadAt) = withContext(Dispatchers.IO) {
                 store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project)
             }
-            val releases = withContext(Dispatchers.Default) { releases(profile, cached.first, cached.second, LocalDate.parse(today()), durations) }
+            val releases = withContext(Dispatchers.Default) { releases(profile, cached.first, cached.second, LocalDate.parse(today()), durations, historyRead = historyReadAt != null) }
             val shown = notice.take()
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))

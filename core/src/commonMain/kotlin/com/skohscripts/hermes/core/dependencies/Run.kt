@@ -14,48 +14,82 @@ import com.skohscripts.hermes.core.profile.ThemeSettings
 /** The steps of the run, in the reference's order (dependencies R15, R28). */
 enum class RunStep { REQUESTS, THEMES, LINKS, PROPAGATION, SECTIONS, DERIVED_STATES }
 
-/**
- * One write the run plans (dependencies R16 to R20), journaled by its [text]: a link creation ([link], the blocker,
- * after the removal of the "relates to" link [replaces]), or a [change] of one item; a description change carries the
- * description [read] at the start, and [syncLinks] sets its sync marker when it is sent.
- */
-data class RunWrite(
-    val item: Long,
-    val step: RunStep,
-    val text: String,
-    val change: WorkItemChange? = null,
-    val read: String? = null,
-    val syncLinks: Boolean = false,
-    val link: Long? = null,
-    val replaces: Long? = null,
-)
-
-/** What a note of the run says (dependencies R23), with its sentence in [english]: `{n}` is the argument n of the note. */
-enum class RunNoteKind(val english: String) {
+/** What a note or a write of the run says (dependencies R23), with its sentence in [english]: `{n}` is the argument n of the text. */
+enum class RunTextKind(val english: String) {
+    // The notes: what the run found and did not write.
     MUST_HAVE_MILESTONE_MISSING("milestone \"{0}\" not found: the must-have milestone is not set"),
     LINKS_UNREADABLE("links of #{0} unreadable ({1}): synchronisation deferred"),
     MUTUAL_BLOCK("#{0} and #{1} block each other: the native link is not created"),
     CYCLE("cycle: {0} keep their values"),
     TOP_PRIORITY_TIE("#{0} and its blocker #{1} are both at the top priority"),
     RELEASE_MILESTONE_MISSING("milestone \"{0}\" not found: not set on #{1}"),
+
+    // The writes, by step.
+    REQUEST_BLOCKERS("request blockers from the links: {0}"),
+    ANCESTOR_LABELS("ancestor labels {0}"),
+    LINK("\"blocked by\" link to #{0}"),
+    LINK_REPLACING("\"blocked by\" link to #{0} (replaces \"relates to\")"),
+    SECTION_BLOCKERS("blocked-by section: {0}"),
+    SECTION_SYNCHRONISED("blocked-by section synchronised with the native links"),
+    SECTION_NORMALISED("blocked-by section normalised"),
+    ALSO_NORMALISED("{0}, normalised"),
+    PROPAGATION("propagation: {0}"),
+    BLOCKED_SET("\"{0}\" set"),
+    BLOCKED_LIFTED("\"{0}\" lifted"),
+    BLOCKED_LIFTED_TO("\"{0}\" lifted, moved to \"{1}\""),
+
+    // What a write is composed of: its values, two of them, and the cause of one.
+    MILESTONE("milestone \"{0}\""),
+    PRIORITY("priority {0}"),
+    BOTH("{0}; {1}"),
+    CAUSED("{0} ({1})"),
+    ONE_LEVEL_ABOVE_BLOCKED("one level above {0} that it blocks"),
+    DEFAULT_PRIORITY("default priority of an item in a dependency"),
+    BLOCKER_RELEASE("release of its blocker #{0}"),
+    REQUEST_BLOCKER_VERSION("release required by a request blocker"),
+    VERSION_PREFIX_ADDED("version prefix added"),
 }
 
 /**
- * A note of the run (dependencies R23): what it found and did not write, as a [kind] and the [arguments] of its sentence,
- * so that a caller with a catalogue words it in its language (R32); [text] is the sentence in English.
+ * What a note or a write of the run says (dependencies R23), as a [kind] and the [arguments] of its sentence, each a value
+ * or a text of its own, so that a caller with a catalogue words it in its language (R32).
  */
-data class RunNote(val kind: RunNoteKind, val arguments: List<String>) {
-    constructor(kind: RunNoteKind, vararg arguments: Any) : this(kind, arguments.map { it.toString() })
+data class RunText(val kind: RunTextKind, val arguments: List<Any>) {
+    constructor(kind: RunTextKind, vararg arguments: Any) : this(kind, arguments.toList())
 
-    // One pass over the sentence: an argument that holds "{1}" (a tracker's error) is not filled again.
-    val text: String get() = Regex("\\{(\\d)\\}").replace(kind.english) { arguments[it.groupValues[1].toInt()] }
+    /** The whole text, each part worded by [sentence] from its kind and its arguments, the innermost first. */
+    fun worded(sentence: (RunTextKind, List<String>) -> String): String =
+        sentence(kind, arguments.map { if (it is RunText) it.worded(sentence) else it.toString() })
+
+    /** The text in English, for the standard error and WALL-E. */
+    // One pass over each sentence: an argument that holds "{1}" (a tracker's error) is not filled again.
+    val english: String get() = worded { kind, values -> Regex("\\{(\\d)\\}").replace(kind.english) { values[it.groupValues[1].toInt()] } }
+}
+
+/**
+ * One write the run plans (dependencies R16 to R20), journaled by what it [says]: a link creation ([link], the blocker,
+ * after the removal of the "relates to" link [replaces]), or a [change] of one item; a description change carries the
+ * description [read] at the start, and [syncLinks] sets its sync marker when it is sent.
+ */
+data class RunWrite(
+    val item: Long,
+    val step: RunStep,
+    val says: RunText,
+    val change: WorkItemChange? = null,
+    val read: String? = null,
+    val syncLinks: Boolean = false,
+    val link: Long? = null,
+    val replaces: Long? = null,
+) {
+    /** What it says, in English. */
+    val text: String get() = says.english
 }
 
 /**
  * The journal of a planned run (dependencies R23): the number of [items] read, the [notes] in order, the [writes], and the
  * items read as the plan leaves them ([planned]), with their planned labels, milestone and description.
  */
-data class RunPlan(val items: Int, val notes: List<RunNote>, val writes: List<RunWrite>, val planned: List<WorkItem> = emptyList())
+data class RunPlan(val items: Int, val notes: List<RunText>, val writes: List<RunWrite>, val planned: List<WorkItem> = emptyList())
 
 /** A write once applied, with the [error] it failed with, `null` when it was sent (dependencies R22, R23). */
 data class RunResult(val write: RunWrite, val error: String?)
@@ -117,7 +151,7 @@ class DependencyRun(
     }
 
     private class Planning(val items: List<Copy>, val milestoneIds: Map<String, Long>) {
-        val notes = mutableListOf<RunNote>()
+        val notes = mutableListOf<RunText>()
         val writes = mutableListOf<RunWrite>()
 
         /** The index in [writes] of each item's rewrite planned by the mirror (R19). */
@@ -164,8 +198,8 @@ class DependencyRun(
             val added = linked[copy.number].orEmpty().distinct().filter { requests[it]?.done == false && it !in declared.requests }
             if (added.isEmpty()) continue
             val new = withBlockedBySection(copy.description, declared.workItems, emptyMap(), null, format, steering, SectionRequests(added = added))
-            val text = "request blockers from the links: " + added.joinToString(", ") { "+#$it" }
-            writes += RunWrite(copy.number, RunStep.REQUESTS, text, WorkItemChange(description = new), read = copy.read)
+            val says = RunText(RunTextKind.REQUEST_BLOCKERS, added.joinToString(", ") { "+#$it" })
+            writes += RunWrite(copy.number, RunStep.REQUESTS, says, WorkItemChange(description = new), read = copy.read)
             copy.description = new
             copy.read = new
         }
@@ -175,17 +209,17 @@ class DependencyRun(
     private fun Planning.themes() {
         val mustHave = settings.mustHave?.takeIf { milestones }
         val mustHaveId = mustHave?.let { milestoneIds[it.milestone] }
-        if (mustHave != null && mustHaveId == null) notes += RunNote(RunNoteKind.MUST_HAVE_MILESTONE_MISSING, mustHave.milestone)
+        if (mustHave != null && mustHaveId == null) notes += RunText(RunTextKind.MUST_HAVE_MILESTONE_MISSING, mustHave.milestone)
         val themes = settings.themes?.takeIf { labels }
         for (copy in items) {
             val missing = themes?.let { ancestors(copy.labels, it) }.orEmpty()
             val setMilestone = mustHaveId != null && mustHave.label in copy.labels && copy.milestone.isNullOrEmpty()
             if (missing.isEmpty() && !setMilestone) continue
-            val text = listOfNotNull(
-                missing.takeIf { it.isNotEmpty() }?.let { "ancestor labels " + it.joinToString(", ") },
-                "milestone \"${mustHave?.milestone}\"".takeIf { setMilestone },
-            ).joinToString("; ")
-            writes += RunWrite(copy.number, RunStep.THEMES, text, WorkItemChange(addLabels = missing, milestoneId = mustHaveId.takeIf { setMilestone }))
+            val says = both(
+                missing.takeIf { it.isNotEmpty() }?.let { RunText(RunTextKind.ANCESTOR_LABELS, it.joinToString(", ")) },
+                if (setMilestone) RunText(RunTextKind.MILESTONE, mustHave.milestone) else null,
+            )
+            writes += RunWrite(copy.number, RunStep.THEMES, says, WorkItemChange(addLabels = missing, milestoneId = mustHaveId.takeIf { setMilestone }))
             copy.labels += missing
             if (setMilestone) copy.milestone = mustHave.milestone
         }
@@ -198,7 +232,7 @@ class DependencyRun(
             val linked = try {
                 tracker.links(copy.number).filter { it.projectId == copy.item.projectId && it.number != copy.number }
             } catch (e: TrackerException) {
-                notes += RunNote(RunNoteKind.LINKS_UNREADABLE, copy.number, e.message.toString())
+                notes += RunText(RunTextKind.LINKS_UNREADABLE, copy.number, e.message.toString())
                 continue
             }
             // R5 keeps every native link, so the mirror never removes an "is blocked by" link.
@@ -211,21 +245,21 @@ class DependencyRun(
             for (blocker in wanted) {
                 if (blocker in native) continue
                 if (blocker in blocks) {
-                    notes += RunNote(RunNoteKind.MUTUAL_BLOCK, copy.number, blocker)
+                    notes += RunText(RunTextKind.MUTUAL_BLOCK, copy.number, blocker)
                     continue
                 }
                 val replaced = relates[blocker]
-                val text = "\"blocked by\" link to #$blocker" + if (replaced != null) " (replaces \"relates to\")" else ""
-                writes += RunWrite(copy.number, RunStep.LINKS, text, link = blocker, replaces = replaced)
+                val says = RunText(if (replaced != null) RunTextKind.LINK_REPLACING else RunTextKind.LINK, blocker)
+                writes += RunWrite(copy.number, RunStep.LINKS, says, link = blocker, replaces = replaced)
                 expected += blocker
             }
             if (!descriptions) continue
             val new = withBlockedBySection(copy.description, wanted, emptyMap(), expected.sorted(), format, steering)
             if (descriptionsEquivalent(new, copy.description)) continue
             val changed = wanted.filter { it !in section }.map { "+#$it" } + section.filter { it !in wanted }.map { "-#$it" }
-            val text = if (changed.isEmpty()) "blocked-by section synchronised with the native links" else "blocked-by section: " + changed.joinToString(", ")
+            val says = if (changed.isEmpty()) RunText(RunTextKind.SECTION_SYNCHRONISED) else RunText(RunTextKind.SECTION_BLOCKERS, changed.joinToString(", "))
             rewrites[copy.number] = writes.size
-            writes += RunWrite(copy.number, RunStep.LINKS, text, WorkItemChange(description = new), read = copy.read, syncLinks = true)
+            writes += RunWrite(copy.number, RunStep.LINKS, says, WorkItemChange(description = new), read = copy.read, syncLinks = true)
             copy.description = new
         }
     }
@@ -234,21 +268,21 @@ class DependencyRun(
     private fun Planning.propagation() {
         val versions = requestVersions + requests.filterValues { it.version.isNotEmpty() }.mapValues { it.value.version }
         val plan = propagationPlan(items.map { it.dependencyItem() }, versions, scale.size, settings.releaseSuffix)
-        if (plan.cycles.isNotEmpty()) notes += RunNote(RunNoteKind.CYCLE, plan.cycles.joinToString(", ") { "#$it" })
-        for (tie in plan.ties) notes += RunNote(RunNoteKind.TOP_PRIORITY_TIE, tie.blocked, tie.blocker)
+        if (plan.cycles.isNotEmpty()) notes += RunText(RunTextKind.CYCLE, plan.cycles.joinToString(", ") { "#$it" })
+        for (tie in plan.ties) notes += RunText(RunTextKind.TOP_PRIORITY_TIE, tie.blocked, tie.blocker)
         val byNumber = items.associateBy { it.number }
         for (change in plan.changes) {
             val copy = byNumber.getValue(change.item)
             val release = change.release?.takeIf { milestones && it != copy.milestone }
-            if (release != null && release !in milestoneIds) notes += RunNote(RunNoteKind.RELEASE_MILESTONE_MISSING, release, copy.number)
+            if (release != null && release !in milestoneIds) notes += RunText(RunTextKind.RELEASE_MILESTONE_MISSING, release, copy.number)
             val current = priorityLevel(copy.labels, scale)
             val write = change.copy(priority = change.priority.takeIf { labels }, release = release)
                 .toWorkItemChange(current, scale, milestoneIds) ?: continue
-            val text = listOfNotNull(
-                "milestone \"$release\"${cause(change.releaseCause)}".takeIf { write.milestoneId != null },
-                "priority ${write.addLabels.firstOrNull()}${cause(change.priorityCause)}".takeIf { write.addLabels.isNotEmpty() },
-            ).joinToString("; ")
-            writes += RunWrite(copy.number, RunStep.PROPAGATION, "propagation: $text", write)
+            val says = both(
+                release?.takeIf { write.milestoneId != null }?.let { caused(RunText(RunTextKind.MILESTONE, it), change.releaseCause) },
+                write.addLabels.firstOrNull()?.let { caused(RunText(RunTextKind.PRIORITY, it), change.priorityCause) },
+            )
+            writes += RunWrite(copy.number, RunStep.PROPAGATION, RunText(RunTextKind.PROPAGATION, says), write)
             copy.labels = copy.labels - write.removeLabels.toSet() + write.addLabels
             if (write.milestoneId != null) copy.milestone = release
         }
@@ -265,10 +299,10 @@ class DependencyRun(
             if (descriptionsEquivalent(new, copy.description)) continue
             val index = rewrites[copy.number]
             if (index == null) {
-                writes += RunWrite(copy.number, RunStep.SECTIONS, "blocked-by section normalised", WorkItemChange(description = new), read = copy.read)
+                writes += RunWrite(copy.number, RunStep.SECTIONS, RunText(RunTextKind.SECTION_NORMALISED), WorkItemChange(description = new), read = copy.read)
             } else {
                 val rewrite = writes[index]
-                writes[index] = rewrite.copy(text = rewrite.text + ", normalised", change = WorkItemChange(description = new))
+                writes[index] = rewrite.copy(says = RunText(RunTextKind.ALSO_NORMALISED, rewrite.says), change = WorkItemChange(description = new))
             }
             copy.description = new
         }
@@ -282,12 +316,13 @@ class DependencyRun(
             val blocked = isBlocked(read.getValue(copy.number), read, settings.nearFinalStates)
             val change = derivedStateChange(copy.labels, blocked, settings.blockedLabel, settings.fallbackState, settings.workflowStates)
             if (change == WorkItemChange()) continue
-            val text = when {
-                blocked -> "\"${settings.blockedLabel}\" set"
-                change.addLabels.isEmpty() -> "\"${settings.blockedLabel}\" lifted"
-                else -> "\"${settings.blockedLabel}\" lifted, moved to \"${change.addLabels.single()}\""
+            val label = settings.blockedLabel.orEmpty()
+            val says = when {
+                blocked -> RunText(RunTextKind.BLOCKED_SET, label)
+                change.addLabels.isEmpty() -> RunText(RunTextKind.BLOCKED_LIFTED, label)
+                else -> RunText(RunTextKind.BLOCKED_LIFTED_TO, label, change.addLabels.single())
             }
-            writes += RunWrite(copy.number, RunStep.DERIVED_STATES, text, change)
+            writes += RunWrite(copy.number, RunStep.DERIVED_STATES, says, change)
             copy.labels = copy.labels - change.removeLabels.toSet() + change.addLabels
         }
     }
@@ -351,11 +386,15 @@ private fun ancestors(labels: List<String>, themes: ThemeSettings): List<String>
     return missing
 }
 
-private fun cause(cause: Cause?): String = when (cause?.kind) {
-    null -> ""
-    CauseKind.ONE_LEVEL_ABOVE_BLOCKED -> " (one level above ${cause.items.joinToString(", ") { "#$it" }} that it blocks)"
-    CauseKind.DEFAULT_PRIORITY -> " (default priority of an item in a dependency)"
-    CauseKind.BLOCKER_RELEASE -> " (release of its blocker #${cause.items.single()})"
-    CauseKind.REQUEST_BLOCKER_VERSION -> " (release required by a request blocker)"
-    CauseKind.VERSION_PREFIX_ADDED -> " (version prefix added)"
-}
+/** [one] and [other] in one text, or the only one there is: a write is planned for one of them at least. */
+private fun both(one: RunText?, other: RunText?): RunText = if (one != null && other != null) RunText(RunTextKind.BOTH, one, other) else (one ?: other)!!
+
+/** [text] followed by its [cause], when it has one. */
+private fun caused(text: RunText, cause: Cause?): RunText = when (cause?.kind) {
+    null -> null
+    CauseKind.ONE_LEVEL_ABOVE_BLOCKED -> RunText(RunTextKind.ONE_LEVEL_ABOVE_BLOCKED, cause.items.joinToString(", ") { "#$it" })
+    CauseKind.DEFAULT_PRIORITY -> RunText(RunTextKind.DEFAULT_PRIORITY)
+    CauseKind.BLOCKER_RELEASE -> RunText(RunTextKind.BLOCKER_RELEASE, cause.items.single())
+    CauseKind.REQUEST_BLOCKER_VERSION -> RunText(RunTextKind.REQUEST_BLOCKER_VERSION)
+    CauseKind.VERSION_PREFIX_ADDED -> RunText(RunTextKind.VERSION_PREFIX_ADDED)
+}?.let { RunText(RunTextKind.CAUSED, text, it) } ?: text

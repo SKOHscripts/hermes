@@ -51,7 +51,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   writes an entry only when it fails.
 - **R4.** The dependency run writes one entry "note" for each of its notes, worded in the language of the profile
   (`dependencies.md` R32), then one entry for each write, about
-  its work item, with the text of the write, which says its cause: "done", or "failed" followed by the error
+  its work item, with the text of the write, which says its cause, worded the same way: "done", or "failed" followed
+  by the error
   (DEP-13). A run that cannot be planned writes one entry "failed". A run whose writes are held back writes neither
   its notes nor its writes: the page of `dry-run.md` R8 shows them.
 

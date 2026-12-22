@@ -124,10 +124,13 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             val items = filterBacklog(cached, filter)
             // The forecast of the dashboard is computed off the request thread (forecast § Non-functional requirements).
             val dashboard = filter.milestone?.let { release ->
-                val (durations, snapshots) = withContext(Dispatchers.IO) {
-                    store.stateDurations(delivery.apiUrl, delivery.project) to store.releaseSnapshots(delivery.apiUrl, delivery.project, release)
+                val (durations, snapshots, historyReadAt) = withContext(Dispatchers.IO) {
+                    Triple(
+                        store.stateDurations(delivery.apiUrl, delivery.project), store.releaseSnapshots(delivery.apiUrl, delivery.project, release),
+                        store.historyReadAt(delivery.apiUrl, delivery.project),
+                    )
                 }
-                withContext(Dispatchers.Default) { versionDashboard(profile, release, cached, milestones, kotlinx.datetime.LocalDate.parse(day), durations, snapshots) }
+                withContext(Dispatchers.Default) { versionDashboard(profile, release, cached, milestones, kotlinx.datetime.LocalDate.parse(day), durations, historyReadAt != null, snapshots) }
             }
             val model = BacklogModel(
                 profile, notice.take(), refreshedAt, cached, filter, items, backlogHygiene(items, day, STALE_DAYS), milestones.filter { it.open }.map { it.title }, dashboard,

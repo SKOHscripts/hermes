@@ -63,7 +63,7 @@ class BacklogPageTest {
 
     /**
      * forecast R31, R32: the dashboard draws the snapshots of the refreshes, and says the effort that remains by the costs of the
-     * states, what the costs rest on, the scope growth and the end with its margin.
+     * states, what the costs rest on and, once the history of the tracker was read, the scope growth and the end with its margin.
      */
     @Test
     fun showsWhatTheRefreshesRecorded() = pages { client ->
@@ -90,7 +90,14 @@ class BacklogPageTest {
         val holidays = Workdays.holidaysFor(today, "FR", "2026-05-15")
         val due = kotlinx.datetime.LocalDate(2026, 4, 15)
         val end = Workdays.addBusinessDays(today, 50, holidays)
-        val section = client.get("/work-items?milestone=0.2").bodyAsText().substringAfter("<section>").substringBefore("</section>")
+        suspend fun section() = client.get("/work-items?milestone=0.2").bodyAsText().substringAfter("<section>").substringBefore("</section>")
+        // The history was never read: the end alone, although an item entered the release after its start.
+        val before = section()
+        assertFalse("cope growth" in before || "scope margin" in before, before)
+        assertEquals(listOf(listOf("Projected end", "$end (+${due.daysUntil(end)} d)")), rows(before).filter { it[0] == "Projected end" })
+
+        store.saveSetting(API, PROJECT, "historyReadAt", "2026-03-18T09:00:00Z")
+        val section = section()
         for (part in listOf(
             "<p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, each state costing the median of its recorded durations " +
                 "from 3 of them, else the median age of its open work items, else the mean of the other states.</p>",

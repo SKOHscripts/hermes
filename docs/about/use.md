@@ -73,8 +73,9 @@ against the due date; a cautious date, which 85 % of the simulated futures meet;
 version would still be running at the start of the next one. The sentence above the table says how the pace was
 measured. What remains is weighed: a work item far in the workflow counts for less than one that has not started,
 by the days the team spends in each state, which HERMES records at each refresh; the weighed figure follows the
-count when it differs, and a second sentence says what it rests on. When work items entered releases after their
-start, the projected end is followed by a second one, with a scope margin that counts on as much growth again.
+count when it differs, and a second sentence says what it rests on. Once the history of the tracker has been read,
+and when work items entered releases after their start, the projected end is followed by a second one, with a scope
+margin that counts on as much growth again.
 A refresh only sees what changed since the one before: "Read the history", under the refresh line, asks the tracker
 when each work item entered its release and its states, and corrects these figures; the page says when it was last
 done and asks for it again after 30 days. Under the table, the roadmap places the dated releases on one time axis and tells which ones overlap,
@@ -181,7 +182,8 @@ role restricts HERMES only: give a person who must only read a tracker token tha
 in the [roles and permissions specification](../spec/roles-permissions.md).
 
 The "Settings" page changes your profile without an editor: one field per key, by sections, a box for each part
-that a profile may leave out. Saving checks the whole profile as a start does; with a problem nothing is saved and
+that a profile may leave out, and under each name a sentence that says what it changes and what applies when you
+leave it blank. Saving checks the whole profile as a start does; with a problem nothing is saved and
 each problem is written under its field. The file as it was is kept next to it, with ".bak" after its name. The
 same page stores the token of each tracker in the keyring of your session, or clears it, and never shows it. What
 you save applies at the next start of HERMES. When a start says that a token is missing, `hermes --check-keyring`

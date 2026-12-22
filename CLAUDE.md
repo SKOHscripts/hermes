@@ -106,7 +106,8 @@ CI runs the same commands on every PR (`docs/spec/continuous-integration.md`).
 
 ## Planning
 
-- Milestones are the phases of `docs/plan/README.md`. The `domain: …` and `inventory` labels are local; the common
+- Milestones are the phases of `docs/plan/README.md`, and "Backlog" for what waits for something outside the plan or
+  for 1.0.0; every open issue but the epic has one. The `domain: …` and `inventory` labels are local; the common
   families come from SKOHscripts/wip and are applied every week by "HERMES labels" (`.github/workflows/labels.yml`).
 
 ## Versions of the suite

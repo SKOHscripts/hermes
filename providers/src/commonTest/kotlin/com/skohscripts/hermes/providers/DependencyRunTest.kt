@@ -16,8 +16,8 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.RequestContextSettings
 import com.skohscripts.hermes.core.dependencies.RequestInfo
 import com.skohscripts.hermes.core.dependencies.DependencyRun
-import com.skohscripts.hermes.core.dependencies.RunNote
-import com.skohscripts.hermes.core.dependencies.RunNoteKind
+import com.skohscripts.hermes.core.dependencies.RunText
+import com.skohscripts.hermes.core.dependencies.RunTextKind
 import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.dependencies.RunWrite
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
@@ -166,7 +166,7 @@ class DependencyRunTest {
         )
         assertEquals(WorkItemChange(addLabels = listOf("theme:q"), milestoneId = 40), plan.writes.last().change)
         val missing = run(gitlab(stub(*items)), settings.copy(mustHave = MustHaveSettings("scope::must-have", "Later"))).plan()
-        assertEquals(listOf("milestone \"Later\" not found: the must-have milestone is not set"), missing.notes.map { it.text })
+        assertEquals(listOf("milestone \"Later\" not found: the must-have milestone is not set"), missing.notes.map { it.english })
         assertEquals(3, missing.writes.size)
     }
 
@@ -194,7 +194,7 @@ class DependencyRunTest {
         val plan = run(flaky, quiet).plan()
         assertEquals(
             listOf("#10 and #12 block each other: the native link is not created", "links of #20 unreadable (the tracker answered HTTP 502): synchronisation deferred"),
-            plan.notes.map { it.text },
+            plan.notes.map { it.english },
         )
         assertEquals(
             listOf(
@@ -251,7 +251,7 @@ class DependencyRunTest {
                 "#35 and its blocker #36 are both at the top priority",
                 "milestone \"v1.5 - maintenance\" not found: not set on #32",
             ),
-            plan.notes.map { it.text },
+            plan.notes.map { it.english },
         )
         assertEquals(
             listOf(
@@ -472,6 +472,6 @@ class DependencyRunTest {
     /** dependencies R32: a note fills its sentence in one pass, so a value that looks like a placeholder is kept as written. */
     @Test
     fun fillsTheSentenceOfANoteOnce() {
-        assertEquals("links of #20 unreadable (unexpected {0} in {1}): synchronisation deferred", RunNote(RunNoteKind.LINKS_UNREADABLE, 20, "unexpected {0} in {1}").text)
+        assertEquals("links of #20 unreadable (unexpected {0} in {1}): synchronisation deferred", RunText(RunTextKind.LINKS_UNREADABLE, 20, "unexpected {0} in {1}").english)
     }
 }

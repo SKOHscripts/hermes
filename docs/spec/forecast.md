@@ -174,7 +174,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   filtered on it, where its dashboard is (R17). The remaining count, the projected end and the sentences are
   completed as R32 says.
 - **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
-  durations the store recorded, and with the scope growth of R30, both over the whole cache. After the remaining
+  durations the store recorded, and with the scope growth of R30, both over the whole cache. The scope growth is 0
+  until the history of the tracker has been read once (`storage.md` R25), so neither the margin nor its sentence is
+  shown before, nor ever for a tracker that gives no history. After the remaining
   count comes "(≈ N units)", the remaining effort of R11 to one decimal, when it is not the count. After the
   projected end comes "; with scope margin: <date>", the second projection of R11, when it is another day. After
   the throughput sentence, when the profile has workflow states, a sentence says what the effort rests on:
@@ -445,8 +447,9 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R31: the rebuilt points cut at the first snapshot, no snapshot, no rebuilt point
   (`VersionDashboardTest.kt::joinsTheSnapshots`); the dashboard after two refreshes counts an item that has no
   creation date (`BacklogPageTest.kt::showsWhatTheRefreshesRecorded`).
-- R32: the dashboard with recorded durations, ages and means, its units, its sentence, the scope growth and the
-  end with its margin (`BacklogPageTest.kt::showsWhatTheRefreshesRecorded`); the units and the sentence of equal
+- R32: the dashboard with recorded durations, ages and means, its units, its sentence, and the scope growth and the
+  end with its margin, absent before a first reading of the history and shown after it
+  (`BacklogPageTest.kt::showsWhatTheRefreshesRecorded`); the units and the sentence of equal
   costs on the page "Milestones", by the test of R16.
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
@@ -641,6 +644,10 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   the page "Milestones" and on the dashboard, only when it is another day, and one sentence gives the growth it
   counts (R32). The growth is one figure for the project, as in the reference: a release that has just started
   has no history of its own.
+- **The scope margin waits for a first reading of the history** (owner, 2026-12-22, #199): until then, an item
+  created after the start of its release counts as added to it, and the growth can be several times the scope. Set
+  aside: showing it as soon as the growth is above 0, as before; keeping a plain count of the items until a
+  duration is recorded.
 - **Every page projects with the costs** (2026-12-20, #127): as the reference, which always weighs what remains
   once it has a workflow, with equal costs for want of anything recorded. An item far in the workflow counts for
   less than 1, so the ends come earlier than a count would give; the units are written next to the count where
