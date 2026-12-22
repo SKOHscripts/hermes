@@ -84,6 +84,7 @@ page of the documentation site (`docs/spec/code-map.md`). A module marked "no sp
   `build`, `app`, `forecast`, `license`, `claude`, `templates`, `labels`, and the domain names as they come
   (`sync`, `queues`…).
 - Specs, inventory and site pages ship in the same commit as the code they describe.
+- `.claude/settings.json` turns off the AI attribution that Claude Code adds to commits, as the `commit` skill asks.
 
 ## Checks before pushing
 
