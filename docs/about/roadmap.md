@@ -1,7 +1,7 @@
 # Roadmap
 
-HERMES is rebuilt in phases. Each phase is a milestone on GitHub; the first usable version comes with the walking
-skeleton, and daily use with the cutover.
+HERMES is rebuilt in phases. Each phase is a milestone on GitHub. The first versions, numbered `0.y.z`, are there
+[to be tried](use.md); daily use comes with the cutover, and version 1.0.0.
 
 ## The phases in plain words
 
