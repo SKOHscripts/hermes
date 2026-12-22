@@ -129,6 +129,23 @@ class SyncPageTest {
         }
     }
 
+    /** dependencies R32: with a profile in French, the preview and the history say each write of the run in French. */
+    @Test
+    fun wordsTheWritesInTheLanguageOfTheProfile() = pages { client, sync ->
+        sync.links.change { listOf(RequestLink(101, listOf(12))) }
+        val said = listOf("bloquants de demande venus des liaisons : +#101", "« state::blocked » posé")
+        try {
+            useLanguage("fr")
+            val preview = client.get("/sync/preview").bodyAsText()
+            for (text in said) assertTrue(text in preview, "$text\n$preview")
+            client.post("/sync")
+            val history = store.history(API, PROJECT, 100).map { it.text }
+            for (text in said) assertTrue(text in history, "$text\n$history")
+        } finally {
+            useLanguage("en")
+        }
+    }
+
     /** dependencies R31: the preview plans the run and writes nothing: its counts, its notes and one row per write, with the work item, the step and what would change. */
     @Test
     fun previewsTheRun() = pages { client, sync ->

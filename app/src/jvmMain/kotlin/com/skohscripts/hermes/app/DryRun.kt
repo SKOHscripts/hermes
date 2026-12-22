@@ -5,8 +5,8 @@ import com.skohscripts.hermes.core.HeldTracker
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.PlannedChange
 import com.skohscripts.hermes.core.PlanningTracker
-import com.skohscripts.hermes.core.dependencies.RunNote
 import com.skohscripts.hermes.core.dependencies.RunPlan
+import com.skohscripts.hermes.core.dependencies.RunText
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.storage.LocalStore
@@ -257,7 +257,7 @@ private fun FlowContent.runTable(plan: RunPlan, project: String, item: (Long) ->
                     td { workItem(write.item, item) }
                     td { +message("preview.step.${write.step.name}") }
                     td {
-                        +write.text
+                        +write.says.worded()
                         write.change?.description?.let { descriptionLines(write.read.orEmpty(), it) }
                     }
                 }
@@ -272,8 +272,8 @@ private fun FlowContent.workItem(number: Long, item: (Long) -> Pair<String, Stri
     if (cached != null) +" ${cached.second}"
 }
 
-/** The note in the language of the profile (dependencies R32): the sentence of its kind in the catalogue, with its arguments. */
-internal fun RunNote.worded(): String = message("run.note.${kind.name}", *arguments.toTypedArray())
+/** The text of a note or of a write in the language of the profile (dependencies R32): the sentence of each kind in the catalogue, with its arguments. */
+internal fun RunText.worded(): String = worded { kind, values -> message("run.${kind.name}", *values.toTypedArray()) }
 
 /** The lines of a description that a write would change, folded (dry-run R10). */
 private fun FlowContent.descriptionLines(before: String, after: String) = details {

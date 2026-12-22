@@ -2,8 +2,8 @@ package com.skohscripts.hermes.app
 
 import kotlin.test.assertFalse
 import java.util.Locale
-import com.skohscripts.hermes.core.dependencies.RunNote
-import com.skohscripts.hermes.core.dependencies.RunNoteKind
+import com.skohscripts.hermes.core.dependencies.RunText
+import com.skohscripts.hermes.core.dependencies.RunTextKind
 import com.skohscripts.hermes.core.queues.AnomalyKind
 import com.skohscripts.hermes.core.queues.Queue
 import java.util.MissingResourceException
@@ -74,16 +74,32 @@ class TextsTest {
         }
     }
 
-    /** dependencies R32: every kind of note has its sentence in the catalogue, the English one being the run's own, and a note is worded in the language of the profile. */
+    /**
+     * dependencies R32: every kind of text of the run has its sentence in the catalogue, the English one being the run's own, and a
+     * note or a write is worded in the language of the profile, a composed write with its causes.
+     */
     @Test
-    fun wordsTheNotesOfTheRun() {
-        for (kind in RunNoteKind.entries) assertEquals(kind.english, message("run.note.${kind.name}"), kind.name)
-        val tie = RunNote(RunNoteKind.TOP_PRIORITY_TIE, 12, 10)
-        assertEquals(tie.text, tie.worded())
+    fun wordsTheTextsOfTheRun() {
+        for (kind in RunTextKind.entries) assertEquals(kind.english, message("run.${kind.name}"), kind.name)
+        val tie = RunText(RunTextKind.TOP_PRIORITY_TIE, 12, 10)
+        fun caused(text: RunText, cause: RunText) = RunText(RunTextKind.CAUSED, text, cause)
+        val propagation = RunText(
+            RunTextKind.PROPAGATION,
+            RunText(
+                RunTextKind.BOTH,
+                caused(RunText(RunTextKind.MILESTONE, "v1.2 - maintenance"), RunText(RunTextKind.BLOCKER_RELEASE, 10)),
+                caused(RunText(RunTextKind.PRIORITY, "priority::1"), RunText(RunTextKind.ONE_LEVEL_ABOVE_BLOCKED, "#3, #4")),
+            ),
+        )
+        for (text in listOf(tie, propagation)) assertEquals(text.english, text.worded())
         try {
             useLanguage("fr")
             assertEquals("#12 et sa bloquante #10 sont toutes deux à la priorité la plus haute", tie.worded())
-            assertEquals("jalon « v1 » introuvable : le jalon des indispensables n'est pas posé", RunNote(RunNoteKind.MUST_HAVE_MILESTONE_MISSING, "v1").worded())
+            assertEquals("jalon « v1 » introuvable : le jalon des indispensables n'est pas posé", RunText(RunTextKind.MUST_HAVE_MILESTONE_MISSING, "v1").worded())
+            assertEquals(
+                "propagation : jalon « v1.2 - maintenance » (version de sa bloquante #10) ; priorité priority::1 (un niveau au-dessus de #3, #4 qu'elle bloque)",
+                propagation.worded(),
+            )
         } finally {
             useLanguage("en")
         }

@@ -134,14 +134,15 @@ internal fun Application.syncPage(
     /** Sends the writes of the [plan] of [run]; the sentence of its notice, and whether one was sent. Its notes and its writes go to [entries] (history R4). */
     suspend fun apply(run: DependencyRun, plan: RunPlan, entries: Journal.Run): Pair<String, Boolean> {
         plan.notes.forEach {
-            err("sync: note: ${it.text}")
+            err("sync: note: ${it.english}")
             entries.info(it.worded())
         }
         val results = run.apply(plan.writes, to = tracker)
         val failed = results.filter { it.error != null }
         failed.forEach { err("sync: #${it.write.item}: ${it.write.text}: ${it.error}") }
         for (result in results) {
-            if (result.error == null) entries.ok(result.write.text, item = result.write.item) else entries.error("${result.write.text}: ${result.error}", item = result.write.item)
+            val said = result.write.says.worded()
+            if (result.error == null) entries.ok(said, item = result.write.item) else entries.error("$said: ${result.error}", item = result.write.item)
         }
         val counts = RunStep.entries.map { step -> "${plan.writes.count { it.step == step }}" }
         val sentence = if (plan.writes.isEmpty()) {

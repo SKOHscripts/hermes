@@ -208,9 +208,10 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (`providers.md` R12) and may refuse it. A write that fails, for any error the connector gives, keeps that error,
   and the next writes are sent, those of the same item included; a cancellation stops the run.
 - **R23.** When the run has planned, it gives its caller the journal (DEP-13): the number of items read, the notes in
-  the order found, each with its kind, the values of its sentence and that sentence in English, and each planned write with its item, its step and its text from R16 to R20, which says what
-  changes and why; the caller counts the writes of each step for its summary (DEP-28). The journal also holds the
-  work items read, each with the labels, the milestone and the description the plan leaves it, which the
+  the order found, and each planned write with its item, its step and its text from R16 to R20 and R28, which says what
+  changes and why; the text of a note or of a write is given as its kind and the values of its sentence, a value
+  being a text of its own in a composed one (a milestone and its cause), with the whole sentence in English; the
+  caller counts the writes of each step for its summary (DEP-28). The journal also holds the work items read, each with the labels, the milestone and the description the plan leaves it, which the
   reminders of WALL-E read (`ci-robot.md` R8). Once applied, each write carries its error, or none when it was
   sent. The synchronisation page keeps the journal as history (`history.md` R4).
 - **R24.** When the run is given the versions of request blockers, by request number, the propagation uses them (R11).
@@ -267,9 +268,10 @@ reference's order and applies them, so that native WALL-E replaces the generated
   description that would change being folded in the row (`dry-run.md` R10). Nothing planned shows
   "Nothing to write."; a read that fails shows "Dependency run impossible: <error>"; a profile without the
   `dependencies` object shows the sentence of R30 in place of the run.
-- **R32.** When the application shows a note of the run, in the preview (R31) or in the history (`history.md` R4), it
-  words it in the language of the profile (`work-queues.md` R35), from the kind of the note and its values. The
-  standard error (R30) and WALL-E (`ci-robot.md`) keep the English sentence.
+- **R32.** When the application shows a note or a write of the run, in the preview (R31), on the page of what was held
+  back (`dry-run.md` R8) or in the history (`history.md` R4), it words it in the language of the profile
+  (`work-queues.md` R35), from its kind and its values, with its causes. The standard error (R30) and WALL-E
+  (`ci-robot.md`) keep the English sentence.
 - **R25.** When a profile holds the `dependencies` object, HERMES validates its keys as it validates the others
   (`skeleton.md` R6), every problem listed: every text and marker of § Interfaces is non-empty, the sync marker holds
   `{ids}`, the start marker of a context table and each address hold `{id}`, the request link is a regular expression
@@ -410,9 +412,11 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (`SyncPageTest.kt::synchronisesEverything`).
 - R31: the rows of the preview, the notes, nothing written, nothing to write, a failed read
   (`SyncPageTest.kt::previewsTheRun`).
-- R32: every kind of note has its sentence in both catalogues, the English one being the run's own, and a note is
-  worded in French once the profile says so (`TextsTest.kt::wordsTheNotesOfTheRun`); a value that looks like a
-  placeholder is kept as written (`DependencyRunTest.kt::fillsTheSentenceOfANoteOnce`).
+- R32: every kind of text has its sentence in both catalogues, the English one being the run's own, and a note and a
+  composed write with its causes are worded in French once the profile says so
+  (`TextsTest.kt::wordsTheTextsOfTheRun`); the preview and the history of a profile in French show the writes in
+  French (`SyncPageTest.kt::wordsTheWritesInTheLanguageOfTheProfile`); a value that looks like a placeholder is
+  kept as written (`DependencyRunTest.kt::fillsTheSentenceOfANoteOnce`).
 - R25: a full `dependencies` object decodes, with its defaults; every problem is listed
   (`ProfileTest.kt::readsTheDependencySettings`, `ProfileTest.kt::listsEveryProblemOfTheDependencySettings`).
 
@@ -468,7 +472,9 @@ Phase 5, named here.
   mutable copy of each item (`Copy`: labels, milestone, description, and the description a rewrite expects):
   `requestBlockers` (R28), `themes` (R16), `links` (R17), `propagation` (R18), `sections` (R19, R26, R27),
   `derivedStates` (R20), each gated by the
-  tracker's capabilities (R21), and answers a `RunPlan` of the count, the notes (`RunNote`: a `RunNoteKind`, its arguments and its English `text`), the `RunWrite`s and the items as planned. `apply(writes)`
+  tracker's capabilities (R21), and answers a `RunPlan` of the count, the notes (each a `RunText`: a `RunTextKind`, its
+  arguments, texts themselves in a composed one, and its `english` sentence), the `RunWrite`s, each with what it `says`,
+  a `RunText` too, and the items as planned. `apply(writes)`
   sends them one by one (R22) and answers a `RunResult` per write, with its error or `null`. `sectionFormat` builds
   the `SectionFormat` of the profile and the connector.
 - `Profile.kt`: `DependencySettings`, `MarkerSettings`, `ThemeSettings`, `MustHaveSettings`, and their rules in
@@ -548,7 +554,7 @@ string has at least one character, and every list holds strings of at least one 
 | R26, R27 | `Section.kt`, `Run.kt` | `DependenciesTest.kt`, `DependencyRunTest.kt` |
 | R28 | `Run.kt` | `DependencyRunTest.kt` |
 | R29 to R31 | `SyncPage.kt` | `SyncPageTest.kt` |
-| R32 | `Run.kt` (`RunNote`, `RunNoteKind`), `DryRun.kt::worded`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt::wordsTheNotesOfTheRun`, `DependencyRunTest.kt::fillsTheSentenceOfANoteOnce` |
+| R32 | `Run.kt` (`RunText`, `RunTextKind`), `DryRun.kt::worded`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt::wordsTheTextsOfTheRun`, `SyncPageTest.kt::wordsTheWritesInTheLanguageOfTheProfile`, `DependencyRunTest.kt::fillsTheSentenceOfANoteOnce` |
 | R25 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 
 ### Decisions and pitfalls
@@ -651,11 +657,13 @@ string has at least one character, and every list holds strings of at least one 
   8. *A project with more than 100 milestones stops the run* (R15): the connector reads one page of 100 milestones
      (`providers.md` R8), while the reference looks a milestone up by its title. Answer: before the shadow run, count
      the reference project's milestones; past 100, add a lookup by title to the connector.
-- **The run's notes are a kind and its values; its write texts stay English sentences** (2026-12-22, #188): the
-  core has no catalogue and WALL-E prints English, so a note carries what it found and the application words it
-  (`run.note.<KIND>` in the catalogues). The English sentence lives once in the core (`RunNoteKind.english`) and the
-  English catalogue repeats it, which a test compares. Rejected: a catalogue in the core, for six sentences. The texts
-  of the writes (R16 to R20, with their causes) and of WALL-E's reminders are still built in English: #194.
+- **The run's notes and writes are a kind and its values** (2026-12-22, #188, #194): the core has no catalogue and
+  WALL-E prints English, so a text carries what it says and the application words it (`run.<KIND>` in the catalogues).
+  The English sentence lives once in the core (`RunTextKind.english`) and the English catalogue repeats it, which a
+  test compares. A composed text nests its parts instead of being cut into a list, so that each language also chooses
+  how two parts and a cause are joined. Rejected: a catalogue in the core, for some thirty sentences.
+- **The texts of WALL-E's reminders stay English sentences** (2026-12-22, #194): only WALL-E shows them, and it prints
+  English. They take the same form the day a page shows them.
 
 ### Open questions
 
