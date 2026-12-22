@@ -16,8 +16,8 @@ project, the application lists them on a page, and native WALL-E reads the same 
 `profiles/example.json`, `app/src/jvmMain/resources/simplelogger.properties`. Tests: `ProfileTest.kt`, `ProfileFilesTest.kt`, `GitLabTrackerTest.kt`, `FakeGitLabTest.kt`,
 `LaunchTest.kt`, `TokenTest.kt`, `DemoTest.kt`, `WallETest.kt`, `PdfEarlyCheckTest.kt`._
 
-Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, steps A1 to A4 are the owner's, before
-#27 closes. Ticket: #27.
+Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, steps A1 to A4 are the owner's, in #28.
+Ticket: #27.
 
 ## 1. Business need
 
@@ -241,8 +241,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 #### Acceptance steps (early checks of decision 0003)
 
-Each step is run once, after the implementation is merged and before #27 is closed. Only its verdict and the facts
-that are not private (versions, pass or fail, which library was missing) are written in #27; logs, addresses, image
+Each step is run once, after the implementation is merged and before the cutover (#28). Only its verdict and the facts
+that are not private (versions, pass or fail, which library was missing) are written in #28; logs, addresses, image
 names and item titles of the work environment are never committed or posted.
 
 - **A1. Native WALL-E in the target pipeline image.** The owner takes `wall-e-linux-x64` from a green run (the
@@ -264,7 +264,7 @@ names and item titles of the work environment are never committed or posted.
   the same content.
 - **A3. The Gradle build on a work machine.** The owner runs `./gradlew check` in a clone on a work machine.
   **Pass**: green. When Maven Central is reachable only through a proxy or a mirror, the setting goes into the owner's
-  `~/.gradle/gradle.properties` or `~/.gradle/init.d/`, never into the repository, and #27 records which one was
+  `~/.gradle/gradle.properties` or `~/.gradle/init.d/`, never into the repository, and #28 records which one was
   needed.
 - **A4. The thin path on the real tracker.** On the owner's machine, `hermes token set` with a read-only token, then
   `hermes` on the reference profile's project (a profile holding only the keys above): the page lists the project's
