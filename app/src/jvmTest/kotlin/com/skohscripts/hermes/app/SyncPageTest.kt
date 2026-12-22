@@ -49,8 +49,8 @@ class SyncPageTest {
         WorkItem(number, title, WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/$number", description, projectId = 1)
 
     private fun pages(profile: Profile = example, check: suspend (HttpClient, LinkSync) -> Unit) = testApplication {
-        val sync = LinkSync(profile, store, requests, err::add, tracker)
-        application { syncPage(profile, store, Notice(), sync, tracker, err::add) }
+        val sync = LinkSync(profile, store, writing(profile, store), requests, err::add, tracker)
+        application { syncPage(profile, store, Notice(), sync, tracker, err::add, writing(profile, store)) }
         check(createClient { followRedirects = false }, sync)
     }
 
@@ -141,7 +141,8 @@ class SyncPageTest {
         )) assertTrue(part in html, "$part\n$html")
         val table = rows(html.substringAfter("<caption>Planned writes of $PROJECT</caption>"))
         assertEquals(listOf("Work item", "Step", "Change"), table[0])
-        assertEquals(listOf("#12 Export <all>", "request blockers", "request blockers from the links: +#101"), table[1])
+        // The description that a write changes is folded in its row (dry-run R10).
+        assertEquals(listOf("#12 Export <all>", "request blockers", "request blockers from the links: +#101"), table[1].map { it.substringBefore(" Description Before nothing After ## Blocked by") })
         assertTrue(table.drop(2).all { it[0] == "#12 Export <all>" }, "$table")
         assertTrue("<p>2 work items read, ${table.size - 1} writes planned.</p>" in html, html)
         assertEquals(0, fake.writeAttempts)
@@ -192,7 +193,9 @@ class SyncPageTest {
         pages(other) { client, _ ->
             val writes = fake.writeAttempts
             val links = linkRows(client.get("/sync/preview").bodyAsText())
-            assertEquals(listOf("#12 Export" to "Description updated.", "#13 Import" to "Description updated."), links.map { it[0] to it[1] })
+            // Each row shows the lines that would change (dry-run R10): here the title of the block tells the words of the profile from those of the project.
+            val lines = " Description Before ### Steering (synchronised - do not edit by hand) After ### Pilotage"
+            assertEquals(listOf("#12 Export" to "Description updated.$lines", "#13 Import" to "Description updated.$lines"), links.map { it[0] to it[1] })
             assertEquals(writes, fake.writeAttempts)
         }
     }

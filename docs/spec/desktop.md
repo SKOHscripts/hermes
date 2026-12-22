@@ -43,7 +43,8 @@ once, and stops from its window.
 
 - **R3.** HERMES runs once per data folder. A second launch on the same data folder starts nothing: it prints
   "HERMES already runs at http://127.0.0.1:<port>/ (data folder <folder>)." and exits 0; with `--window` it
-  opens the window of R1 on the instance that runs. The demo, which has data of its own, is not counted
+  opens the window of R1 on the instance that runs, and with `--dry-run` it adds that the dry run of that instance is
+  unchanged (`dry-run.md` R3). The demo, which has data of its own, is not counted
   (DSK-02, DSK-09). `hermes import` holds the same lock while it works, and is refused while HERMES runs
   (`cutover-import.md` R5).
 

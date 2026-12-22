@@ -95,7 +95,8 @@ page and fixes a row.
   criteria, so that an exclusive criterion replaces its value and another one gains one (TRI-05), sends it to the
   delivery tracker, keeps the answer in the cache, and says "Work item #<number> categorised.", or "Nothing to
   change on work item #<number>." when the plan is empty, without writing. A write that fails says "Work item
-  #<number> not changed: <error>", also written on the standard error after "categorise: ". HERMES then redirects
+  #<number> not changed: <error>", also written on the standard error after "categorise: ". While the dry run is on,
+  nothing is sent and the sentence says what would change (`dry-run.md` R11). HERMES then redirects
   (303) to the page with the choices it was sent from, read as the parameters of R10 and written again. A work
   item that is closed or unknown gets 404, a form sent from another origin 403 (`work-queues.md` R34), and without
   criteria the route gets 404.

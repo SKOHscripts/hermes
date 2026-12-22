@@ -98,9 +98,10 @@ internal fun themeName(text: String?, themes: ThemeSettings): String? {
 
 /**
  * The pages of the themes (themes R1 to R14), read from the cache of [profile]'s project in [store]; the forms of the
- * overview create, rename and delete theme labels in [tracker].
+ * overview create, rename and delete theme labels in [tracker], or say what they would have written while [dryRun] is
+ * on (dry-run R13).
  */
-internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun) {
     val delivery = profile.deliveryTracker
 
     suspend fun themes(live: Boolean = false): Themes {
@@ -130,22 +131,24 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
      * Applies [write] to the label of [theme] and to those of its sub-themes, as the tracker lists them, then
      * refreshes the cache and says in a notice of [done] how many were written and what failed (themes R13, R14).
      */
-    suspend fun writeFamily(theme: String, done: String, write: suspend (label: String) -> Unit) {
+    suspend fun writeFamily(theme: String, done: String, write: suspend DeliveryTracker.(label: String) -> Unit) {
         val themes = profile.dependencies!!.themes!!
         val label = themes.prefix + theme
         val failures = mutableListOf<String>()
         var written = 0
+        val planning = dryRun.planning(tracker)
         try {
             val family = tracker.labels().map { it.name }.filter { it == label || it.startsWith(label + themes.separator) }
             if (family.isEmpty()) return notice.set(message("themes.unknown", label))
             for (one in family) {
                 try {
-                    write(one)
+                    (planning ?: tracker).write(one)
                     written++
                 } catch (e: TrackerException) {
                     failures += "$one: ${e.message.orEmpty()}"
                 }
             }
+            if (planning != null) return notice.set(planning.projectNotice())
             // The work items of the cache bear the labels as the tracker now has them.
             if (written > 0) refreshCache(tracker, store, delivery, profile.tracking())
         } catch (e: TrackerException) {
@@ -184,8 +187,9 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
                 notice.set(message("themes.badName", settings.separator))
             } else {
                 try {
-                    val created = tracker.createLabel(settings.prefix + name, form["color"]?.takeIf(COLOR::matches) ?: THEME_COLOR)
-                    notice.set(message("themes.created", created.name))
+                    val planning = dryRun.planning(tracker)
+                    val created = (planning ?: tracker).createLabel(settings.prefix + name, form["color"]?.takeIf(COLOR::matches) ?: THEME_COLOR)
+                    notice.set(planning?.projectNotice() ?: message("themes.created", created.name))
                 } catch (e: TrackerException) {
                     val failed = message("themes.failed", 1, e.message.orEmpty())
                     err("themes: $failed")
@@ -204,7 +208,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
                 null -> notice.set(message("themes.badName", settings.separator))
                 old -> notice.set(message("themes.unchanged", settings.prefix + old))
                 // A sub-theme keeps what follows the name of the theme renamed.
-                else -> writeFamily(old, "themes.renamed") { tracker.renameLabel(it, settings.prefix + name + it.substring(settings.prefix.length + old.length)) }
+                else -> writeFamily(old, "themes.renamed") { renameLabel(it, settings.prefix + name + it.substring(settings.prefix.length + old.length)) }
             }
             call.seeOther("/themes")
         }
@@ -213,7 +217,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             val settings = profile.dependencies?.themes ?: return@post call.respond(HttpStatusCode.NotFound)
             val form = call.receiveParameters()
             val old = themeName(form["theme"], settings) ?: return@post call.respond(HttpStatusCode.NotFound)
-            if (form["confirm"] == "yes") writeFamily(old, "themes.deleted") { tracker.deleteLabel(it) } else notice.set(message("themes.notConfirmed", settings.prefix + old))
+            if (form["confirm"] == "yes") writeFamily(old, "themes.deleted") { deleteLabel(it) } else notice.set(message("themes.notConfirmed", settings.prefix + old))
             call.seeOther("/themes")
         }
         get("/themes") {

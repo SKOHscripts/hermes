@@ -41,8 +41,8 @@ section to the site, in English, content first: its look follows the current sit
 - **R4.** The build fails (wip `docs-site.md` R16) when an "About" page links to a file that does not exist, like any page.
 - **R5.** "Using HERMES" says how to install a released version on Linux, from its releases page: the files to
   download, under the names the release workflow gives them (`build.md` R10), the check of the download, where to
-  extract, how to update; then the first start: the shortest valid profile, the token, the first refresh, and the
-  preview to read before the first synchronisation.
+  extract, how to update; then the first start: the shortest valid profile, the token, the first refresh, and the dry
+  run (`dry-run.md`) to leave on until the list of a synchronisation is right.
 
 ### Business rules and data
 

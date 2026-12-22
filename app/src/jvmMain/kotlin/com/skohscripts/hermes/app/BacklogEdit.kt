@@ -69,9 +69,10 @@ private fun Parameters.itemEdit() = ItemEdit(
 
 /**
  * The edit of one open work item (backlog R8 to R10): its form, and the write of what the form asks, sent to
- * [tracker], whose answer replaces the cached item in [store].
+ * [tracker], whose answer replaces the cached item in [store]; while [dryRun] is on, the forms say what they would
+ * have written (dry-run R11, R12).
  */
-internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun) {
     val delivery = profile.deliveryTracker
 
     /** The open cached item of that number, or `null`: a closed item is not edited. */
@@ -83,25 +84,25 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
     val format = dependencies?.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
 
     /**
-     * [change] with the description that the blockers chosen in [form] ask, after the link writes, and the count of
-     * these (backlog R14). Throws [TrackerException] when a read fails.
+     * [change] with the description that the blockers chosen in [form] ask, after the link writes sent [to] the
+     * tracker, and the count of these (backlog R14). Throws [TrackerException] when a read fails.
      */
-    suspend fun withBlockers(item: WorkItem, change: WorkItemChange, form: Parameters): Pair<WorkItemChange, Int> {
+    suspend fun withBlockers(to: DeliveryTracker, item: WorkItem, change: WorkItemChange, form: Parameters): Pair<WorkItemChange, Int> {
         if (dependencies == null || format == null || form["manageBlockers"] == null) return change to 0
         val wanted = form.getAll("blockedBy").orEmpty().mapNotNull(String::toLongOrNull).filter { it > 0 && it != item.number }.distinct()
         if (wanted.toSet() == declaredBlockers(item.description, format).workItems.toSet()) return change to 0
-        val live = tracker.workItem(item.number)
+        val live = to.workItem(item.number)
         var written = 0
         var synced: List<Long>? = null
         if (dependencies.nativeLinks && Capability.LINKS in tracker.capabilities) {
             // The links first: a blocker removed from the section alone would come back at the next run (dependencies R5).
-            val links = blockerLinks(live, tracker.links(item.number), wanted)
+            val links = blockerLinks(live, to.links(item.number), wanted)
             val present = links.present.toMutableList()
             for (blocker in links.mutual) err("edit: " + message("edit.mutual", "${item.number}", "$blocker"))
             for ((blocker, relatesTo) in links.add) {
                 try {
-                    relatesTo?.let { tracker.removeLink(item.number, it) }
-                    tracker.addLink(item.number, blocker, LinkType.IS_BLOCKED_BY)
+                    relatesTo?.let { to.removeLink(item.number, it) }
+                    to.addLink(item.number, blocker, LinkType.IS_BLOCKED_BY)
                     present += blocker
                     written++
                 } catch (e: TrackerException) {
@@ -110,7 +111,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
             }
             for ((blocker, linkId) in links.remove) {
                 try {
-                    tracker.removeLink(item.number, linkId)
+                    to.removeLink(item.number, linkId)
                     written++
                 } catch (e: TrackerException) {
                     present += blocker
@@ -180,15 +181,21 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                 return@post call.seeOther(back)
             }
             val failures = mutableListOf<String>()
+            val planning = dryRun.planning(tracker)
             for ((item, change) in changes) {
                 // A failure on one item does not stop the others (BKL-29).
                 try {
-                    val changed = tracker.update(item.number, change)
-                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
+                    val changed = (planning ?: tracker).update(item.number, change)
+                    if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
                 } catch (e: TrackerException) {
                     err("edit: #${item.number}: ${e.message}")
                     failures += "#${item.number} (${e.message})"
                 }
+            }
+            if (planning != null) {
+                val held = Planned(message("held.already", "${planned.size - changes.size}"), failures.map { message("bulk.failed", it) }, planning.writes)
+                dryRun.hold(Operation(message("bulk.heading"), back), held, dry = true)
+                return@post call.seeOther(HELD_PAGE)
             }
             val result = message("bulk.result", changes.size - failures.size, planned.size - changes.size)
             notice.set(if (failures.isEmpty()) result else "$result ${message("bulk.failed", failures.joinToString(", "))}")
@@ -202,13 +209,16 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                 openItem(call.parameters["number"])?.let { it to planEdit(it, form.itemEdit(), profile.dependencies, store.milestones(delivery.apiUrl, delivery.project)) }
             } ?: return@post call.respond(HttpStatusCode.NotFound)
             val item = planned.first
+            val planning = dryRun.planning(tracker)
+            val to = planning ?: tracker
             try {
-                val (change, linkWrites) = withBlockers(item, planned.second, form)
+                val (change, linkWrites) = withBlockers(to, item, planned.second, form)
                 if (!change.isEmpty()) {
-                    val changed = tracker.update(item.number, change)
-                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
+                    val changed = to.update(item.number, change)
+                    if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
                 }
-                notice.set(message(if (change.isEmpty() && linkWrites == 0) "edit.nothing" else "edit.done", "${item.number}"))
+                val nothing = change.isEmpty() && linkWrites == 0
+                notice.set(if (planning != null && !nothing) planning.itemNotice(item.number) else message(if (nothing) "edit.nothing" else "edit.done", "${item.number}"))
             } catch (e: TrackerException) {
                 val failed = message("edit.failed", "${item.number}", e.message.orEmpty())
                 err("edit: $failed")

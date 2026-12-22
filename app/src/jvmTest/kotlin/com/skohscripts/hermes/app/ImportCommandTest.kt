@@ -204,6 +204,17 @@ class ImportCommandTest {
         }
     }
 
+    /** dry-run R2: an import that writes turns the dry run on, whatever was chosen before; one that only says what it would do leaves the choice. */
+    @Test
+    fun turnsTheDryRunOn() {
+        refreshed()
+        store { it.saveSetting(api, project, DRY_RUN, "off") }
+        assertEquals(0, run(export()))
+        assertEquals("off", store { it.setting(api, project, DRY_RUN) })
+        assertEquals(0, run(export(), "--write"))
+        assertEquals("on", store { it.setting(api, project, DRY_RUN) })
+    }
+
     /**
      * cutover-import R7, R8: the links are read back as the pages read them, with their work items, what the last sync
      * read, the ratings that say something and the arbitration, and the time of the last workbook import; the drafts

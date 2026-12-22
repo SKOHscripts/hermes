@@ -103,14 +103,18 @@ internal class RoleStore(private val store: LocalStore, private val rounds: Int 
 
 /**
  * Who a page is shown to (roles-permissions R4, R8, R11): the [role] signed in, what it may do, whether the
- * application is [open], and whether this is a view [shared] by a link (exports-and-sharing R11).
+ * application is [open], whether this is a view [shared] by a link (exports-and-sharing R11), and whether the page says
+ * that the [dryRun] is on (dry-run R5).
  */
-internal class Viewer(val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false, val window: Boolean = false)
+internal class Viewer(val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false, val window: Boolean = false, val dryRun: Boolean = false)
 
 private val VIEWER = AttributeKey<Viewer>("viewer")
 
 /** Who the call is for, or `null` in an application without gate. */
 internal val ApplicationCall.viewer: Viewer? get() = attributes.getOrNull(VIEWER)
+
+/** Whether the page at [address] opens for this viewer (roles-permissions R10); an application without gate opens all of them. */
+internal fun Viewer?.mayRead(address: String): Boolean = permissionFor(HttpMethod.Get, address).let { it == null || this == null || it in permissions }
 
 /** The addresses of signing in and out, which ask for nothing (roles-permissions R9). */
 private val SIGN_IN = setOf("/login", "/login/setup", "/logout")
@@ -147,6 +151,9 @@ internal class RoleGateSettings {
     /** Whether the application was started with a window, which shows "Quit" (desktop R4). */
     var window = false
 
+    /** Whether the dry run is on, which every page says (dry-run R5). */
+    var dryRun: () -> Boolean = { false }
+
     /** Whether a call comes from another machine, which the network mode asks (exports-and-sharing R14). */
     var fromAnotherMachine: (ApplicationCall) -> Boolean = { false }
 }
@@ -160,6 +167,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
     val share = pluginConfig.share
     val fromAnotherMachine = pluginConfig.fromAnotherMachine
     val window = pluginConfig.window
+    val dryRun = pluginConfig.dryRun
 
     suspend fun refuse(call: ApplicationCall, viewer: Viewer, why: String) = call.respondHtml(HttpStatusCode.Forbidden) {
         pageHead(message("roles.refused.title"))
@@ -178,14 +186,14 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
         val viewer = withContext(Dispatchers.IO) {
             val roles = store.roles()
             if (!adminConfigured(roles)) {
-                Viewer(null, Permission.entries.toSet(), open = true, window = window)
+                Viewer(null, Permission.entries.toSet(), open = true, window = window, dryRun = dryRun())
             } else {
                 // A cookie that cannot be decoded is no cookie.
                 val name = store.signedIn(runCatching { call.request.cookies[SESSION_COOKIE] }.getOrNull(), roles)
                 if (name == null && share?.accepts(runCatching { call.request.cookies[SHARED_COOKIE] }.getOrNull()) == true) {
                     Viewer(null, SHARED_RIGHTS, open = false, shared = true)
                 } else {
-                    Viewer(name, permissionsOf(name, roles), open = false, window = window)
+                    Viewer(name, permissionsOf(name, roles), open = false, window = window, dryRun = dryRun())
                 }
             }
         }

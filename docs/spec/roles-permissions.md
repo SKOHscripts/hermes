@@ -131,7 +131,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/links` and under | `links.read` | `links.write` |
   | `/release-notes` and under | `releaseNotes.read` | `releaseNotes.write` |
   | `/refresh`, `/refresh/history` | | `delivery.read` |
-  | `/milestones`, `/themes` and under, `/sync` | `delivery.read` | `project.manage` |
+  | `/milestones`, `/themes` and under, `/sync` and under | `delivery.read` | `project.manage` |
   | `/work-items` and under, `/work-items.csv`, `/categorisation` and under, `/to-do` and under, `/report` | `delivery.read` | `workItems.write` |
   | anything else | `settings.admin` | `settings.admin` |
 
@@ -139,7 +139,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   categorisation, the milestones, the themes, the report and the sync page. Refreshing the cache changes
   nothing in the tracker: it asks for the right to read.
 - **The management of the project** is what changes many work items or the project itself: the milestones, the
-  themes and the sync with its dependency run.
+  themes, the sync with its dependency run, and the switch of the dry run (`dry-run.md` R4).
 - **The roles, the secret of the cookies and the trace of an import** are kept in the local database, as
   settings of the application (`storage.md` R17).
 

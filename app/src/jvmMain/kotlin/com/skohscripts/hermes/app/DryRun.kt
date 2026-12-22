@@ -1,0 +1,356 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.HeldTracker
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.PlannedChange
+import com.skohscripts.hermes.core.PlanningTracker
+import com.skohscripts.hermes.core.dependencies.RunNote
+import com.skohscripts.hermes.core.dependencies.RunPlan
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.Url
+import io.ktor.server.application.Application
+import io.ktor.server.html.respondHtml
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.FormMethod
+import kotlinx.html.ThScope
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.button
+import kotlinx.html.caption
+import kotlinx.html.details
+import kotlinx.html.form
+import kotlinx.html.h1
+import kotlinx.html.h2
+import kotlinx.html.hiddenInput
+import kotlinx.html.li
+import kotlinx.html.p
+import kotlinx.html.pre
+import kotlinx.html.summary
+import kotlinx.html.table
+import kotlinx.html.tbody
+import kotlinx.html.td
+import kotlinx.html.th
+import kotlinx.html.thead
+import kotlinx.html.tr
+import kotlinx.html.ul
+import java.time.Instant
+
+/** The key of the mode among the settings of a project (dry-run R2). */
+internal const val DRY_RUN = "dryRun"
+
+/** The page of what was held back (dry-run R8). */
+internal const val HELD_PAGE = "/sync/held"
+
+/** The writes that a synchronisation sends without asking (dry-run R9): the default cap of WALL-E. */
+private const val WRITES_WITHOUT_ASKING = 50
+
+/** The labels that the notice of a theme names (dry-run R13). */
+private const val LABELS_NAMED = 20
+
+/**
+ * The dry run of the project of [delivery] (dry-run R1 to R3): while it is on, nothing is written to its tracker,
+ * whatever the connector. It is [forced] by the option of the command line, else kept in [store], and [byDefault] until
+ * somebody chose. [last] is the last operation held back, in memory only.
+ */
+internal class DryRun(private val store: LocalStore, private val delivery: DeliveryTrackerSettings, val forced: Boolean = false, private val byDefault: Boolean = true) {
+    /** Read at each use, from the disk: the mode may be changed while an operation runs. */
+    val on: Boolean
+        get() = forced || when (store.setting(delivery.apiUrl, delivery.project, DRY_RUN)) {
+            null -> byDefault
+            "off" -> false
+            // A value that is not understood never lets a write leave.
+            else -> true
+        }
+
+    @Volatile
+    var last: HeldBack? = null
+        private set
+
+    suspend fun isOn(): Boolean = withContext(Dispatchers.IO) { on }
+
+    suspend fun turn(on: Boolean) = withContext(Dispatchers.IO) { store.saveSetting(delivery.apiUrl, delivery.project, DRY_RUN, if (on) "on" else "off") }
+
+    /** The [connector] as the application uses it: whatever a page forgot to hold back is refused here (dry-run R1). */
+    fun lock(connector: DeliveryTracker): DeliveryTracker = HeldTracker(connector, ::isOn)
+
+    /** Where a form writes while the mode is on, `null` while it is off: asked once, at its start (dry-run R11 to R13). */
+    suspend fun planning(tracker: DeliveryTracker): PlanningTracker? = if (isOn()) PlanningTracker(tracker) else null
+
+    /**
+     * Keeps [planned] for the page of what was held back when nothing of [operation] is to be sent: it was asked in a
+     * [dry] run (dry-run R7), or it plans more writes than are sent without asking, and than were [confirmed] (R9).
+     * Answers the sentence of the history, or `null` when the writes may be sent.
+     */
+    fun hold(operation: Operation, planned: Planned, dry: Boolean, confirmed: Int? = null): String? {
+        val writes = planned.size
+        if (!dry && (writes <= WRITES_WITHOUT_ASKING || (confirmed != null && writes <= confirmed))) return null
+        last = HeldBack(operation, planned, toConfirm = !dry)
+        return message(if (dry) "held.note" else "held.note.toConfirm", writes)
+    }
+}
+
+/**
+ * What asked for writes (dry-run R8): its [name], the page to go [back] to, and, for a synchronisation, the address its
+ * confirmation is sent to, [action], with the [filters] of the page (R9).
+ */
+internal class Operation(val name: String, val back: String, val action: String? = null) {
+    val filters: String get() = back.substringAfter('?', "")
+}
+
+/** What an operation read and would write, as the preview and the page of what was held back show it (links R24, dependencies R31, dry-run R8). */
+internal class Planned(
+    /** What was said of the work read, such as the counts of the requests; `null` when it reads none. */
+    val read: String? = null,
+    val failures: List<String> = emptyList(),
+    val changes: List<PlannedChange> = emptyList(),
+    val run: RunPlan? = null,
+    /** Why there is no run, when there should be one. */
+    val noRun: String? = null,
+) {
+    /** A write is one row of the list (dry-run § Business rules). */
+    val size: Int get() = changes.size + (run?.writes?.size ?: 0)
+}
+
+/** An operation whose writes were not sent (dry-run R7, R9). */
+internal class HeldBack(val operation: Operation, val planned: Planned, val toConfirm: Boolean, val at: Instant = Instant.now())
+
+/** The number of writes that a form confirms (dry-run R9); a text that is no such number confirms nothing. */
+internal fun Parameters.confirmed(): Int? = this["confirmed"]?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+
+/** The page of what was held back and the switch of the mode (dry-run R4, R8). */
+internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice: Notice, dryRun: DryRun) {
+    val delivery = profile.deliveryTracker
+    routing {
+        post("/sync/dry-run") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val on = when (call.form()["state"]) {
+                "on" -> true
+                "off" -> false
+                else -> return@post call.respond(HttpStatusCode.BadRequest)
+            }
+            if (dryRun.forced) {
+                notice.set(message("dryRun.forced"))
+            } else {
+                dryRun.turn(on)
+                notice.set(message(if (on) "dryRun.nowOn" else "dryRun.nowOff"))
+            }
+            call.seeOther("/sync")
+        }
+        get(HELD_PAGE) {
+            val held = dryRun.last
+            val titles = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number } }
+            call.respondHtml {
+                pageHead(message("held.pageTitle"))
+                body {
+                    pagesNav(HELD_PAGE, call.viewer)
+                    h1 { +message("held.heading") }
+                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    if (held == null) {
+                        p { +message("held.none") }
+                        p { a(href = "/sync") { +message("preview.back") } }
+                        return@body
+                    }
+                    p { +message("held.operation", held.operation.name, localTime(held.at)) }
+                    p { +message(if (held.toConfirm) "held.toConfirm" else "held.dryRun") }
+                    p { +message("held.count", held.planned.size) }
+                    plannedWrites(held.planned, delivery.project) { number -> titles[number]?.let { it.webUrl to it.title } }
+                    held.operation.action?.takeIf { held.toConfirm }?.let { action ->
+                        form(action = action, method = FormMethod.post) {
+                            hiddenInput(name = "confirmed") { value = "${held.planned.size}" }
+                            if (held.operation.filters.isNotEmpty()) hiddenInput(name = "back") { value = held.operation.filters }
+                            p { button(type = ButtonType.submit) { +message("held.confirm", "${held.planned.size}") } }
+                        }
+                    }
+                    p { a(href = held.operation.back) { +message("held.back") } }
+                }
+            }
+        }
+    }
+}
+
+/** The state of the mode and its button, on the page "Synchronise" (dry-run R4). */
+internal fun FlowContent.dryRunState(forced: Boolean, on: Boolean, delivery: DeliveryTrackerSettings) {
+    if (forced) {
+        p { +message("dryRun.forced") }
+        return
+    }
+    p { +message(if (on) "dryRun.on" else "dryRun.off") }
+    if (on) p { +message("dryRun.on.hint", delivery.project, Url(delivery.apiUrl).host) }
+    form(action = "/sync/dry-run", method = FormMethod.post) {
+        hiddenInput(name = "state") { value = if (on) "off" else "on" }
+        p { button(type = ButtonType.submit) { +message(if (on) "dryRun.turnOff" else "dryRun.turnOn") } }
+    }
+}
+
+/**
+ * What an operation read and would write (links R24, dependencies R31, dry-run R8): its failures, its notes, and one
+ * row for each write; [item] gives the address and the title of a cached work item.
+ */
+internal fun FlowContent.plannedWrites(planned: Planned, project: String, item: (Long) -> Pair<String, String>?) {
+    val hasRun = planned.run != null || planned.noRun != null
+    if (planned.read != null) {
+        if (hasRun) h2 { +message("preview.links.heading") }
+        p { +planned.read }
+    }
+    if (planned.failures.isNotEmpty()) ul { for (failure in planned.failures) li { +failure } }
+    if (planned.read != null) changesTable(planned.changes, project, hasRun, item)
+    if (!hasRun) return
+    if (planned.read != null) h2 { +message("preview.run.heading") }
+    if (planned.run == null) p { +planned.noRun.orEmpty() } else runTable(planned.run, project, item)
+}
+
+/** The [changes] in order: the work item, and what would change (links R24, dry-run R12). */
+private fun FlowContent.changesTable(changes: List<PlannedChange>, project: String, withRun: Boolean, item: (Long) -> Pair<String, String>?) {
+    if (withRun) p { +message("preview.links.counts", "${changes.size}") }
+    if (changes.isEmpty()) return
+    table {
+        caption { +message(if (withRun) "preview.links.caption" else "preview.caption", project) }
+        thead { tr { for (column in listOf("item", "change")) th(ThScope.col) { +message("preview.column.$column") } } }
+        tbody {
+            for (change in changes) {
+                tr {
+                    td { workItem(change.item, item) }
+                    td {
+                        val words = wouldChange(change)
+                        if (change is PlannedChange.Update) {
+                            +asSentence(words)
+                            if (change.before.description != change.after.description) descriptionLines(change.before.description, change.after.description)
+                        } else {
+                            +words
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The planned writes of the dependency run, in order, with its notes (dependencies R31). */
+private fun FlowContent.runTable(plan: RunPlan, project: String, item: (Long) -> Pair<String, String>?) {
+    p { +message("preview.counts", "${plan.items}", "${plan.writes.size}") }
+    if (plan.notes.isNotEmpty()) {
+        h2 { +message("preview.notes") }
+        ul { for (note in plan.notes) li { +note.worded() } }
+    }
+    if (plan.writes.isEmpty()) {
+        p { +message("preview.nothing") }
+        return
+    }
+    table {
+        caption { +message("preview.caption", project) }
+        thead { tr { for (column in listOf("item", "step", "change")) th(ThScope.col) { +message("preview.column.$column") } } }
+        tbody {
+            for (write in plan.writes) {
+                tr {
+                    td { workItem(write.item, item) }
+                    td { +message("preview.step.${write.step.name}") }
+                    td {
+                        +write.text
+                        write.change?.description?.let { descriptionLines(write.read.orEmpty(), it) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun FlowContent.workItem(number: Long, item: (Long) -> Pair<String, String>?) {
+    val cached = item(number)
+    linked("#$number", cached?.first)
+    if (cached != null) +" ${cached.second}"
+}
+
+/** The note in the language of the profile (dependencies R32): the sentence of its kind in the catalogue, with its arguments. */
+internal fun RunNote.worded(): String = message("run.note.${kind.name}", *arguments.toTypedArray())
+
+/** The lines of a description that a write would change, folded (dry-run R10). */
+private fun FlowContent.descriptionLines(before: String, after: String) = details {
+    val (old, new) = differingLines(before, after)
+    summary { +message("held.description") }
+    for ((name, lines) in listOf("before" to old, "after" to new)) {
+        p { +message("held.description.$name") }
+        if (lines.isEmpty()) p { +message("held.description.nothing") } else pre { +lines }
+    }
+}
+
+/** Both texts from the first line that differs to the last one that differs (dry-run R10); a side without such a line is empty. */
+internal fun differingLines(before: String, after: String): Pair<String, String> {
+    val old = before.lines()
+    val new = after.lines()
+    val start = old.zip(new).takeWhile { (one, other) -> one == other }.size
+    val end = old.drop(start).asReversed().zip(new.drop(start).asReversed()).takeWhile { (one, other) -> one == other }.size
+    fun part(lines: List<String>) = lines.subList(start, lines.size - end).joinToString("\n")
+    return part(old) to part(new)
+}
+
+/** The work item that a planned write changes. */
+private val PlannedChange.item: Long
+    get() = when (this) {
+        is PlannedChange.Update -> after.number
+        is PlannedChange.AddLink -> number
+        is PlannedChange.RemoveLink -> number
+        else -> error("not a write on a work item: $this")
+    }
+
+/** What [write] would change, in words (dry-run § Business rules), empty when nothing would. */
+private fun wouldChange(write: PlannedChange): String {
+    fun moved(key: String, old: String?, new: String?) = if (old.orEmpty() == new.orEmpty()) null else message(key, old.orEmpty().ifEmpty { "-" }, new.orEmpty().ifEmpty { "-" })
+    return when (write) {
+        is PlannedChange.Update -> labelChanges(write.before, write.after) + listOfNotNull(
+            moved("held.change.milestone", write.before.milestone, write.after.milestone),
+            moved("held.change.assignees", write.before.assignees.joinToString(", "), write.after.assignees.joinToString(", ")),
+            message("history.item.description").takeIf { write.before.description != write.after.description },
+        )
+        is PlannedChange.AddLink -> listOf(message(if (write.type == LinkType.RELATES_TO) "preview.links.related" else "held.change.blockedBy", "${write.target}"))
+        is PlannedChange.RemoveLink -> listOf(message("held.change.unlinked", write.target?.toString() ?: "-"))
+        is PlannedChange.UpdateMilestone -> listOfNotNull(
+            moved("held.change.title", write.before.title, write.after.title),
+            moved("held.change.startDate", write.before.startDate, write.after.startDate),
+            moved("held.change.dueDate", write.before.dueDate, write.after.dueDate),
+            message("history.item.description").takeIf { write.before.description != write.after.description },
+            message(if (write.after.open) "held.change.reopened" else "held.change.closed").takeIf { write.before.open != write.after.open },
+        )
+        else -> error("said by its own notice: $write")
+    }.joinToString("; ")
+}
+
+private fun asSentence(words: String) = words.ifEmpty { message("held.change.nothing") }.replaceFirstChar(Char::uppercase) + "."
+
+/** The notice of a form that would have written on work item [number] (dry-run R11): its own change first, then its links. */
+internal fun PlanningTracker.itemNotice(number: Long): String {
+    val blockers = writes.filterIsInstance<PlannedChange.AddLink>().map { it.target }
+    val said = writes.filterIsInstance<PlannedChange.Update>() + writes.filterIsInstance<PlannedChange.AddLink>() +
+        // The "relates to" link that a blocking link replaces is part of the same write.
+        writes.filterIsInstance<PlannedChange.RemoveLink>().filter { it.target !in blockers }
+    val words = said.map(::wouldChange).filter { it.isNotEmpty() }.joinToString("; ")
+    return message("held.notice", message("held.item", "$number", words.ifEmpty { message("held.change.nothing") }))
+}
+
+/** The notice of a form that would have created or changed a milestone or theme labels (dry-run R13). */
+internal fun PlanningTracker.projectNotice(): String {
+    fun named(key: String, names: List<String>): String {
+        val more = names.size - LABELS_NAMED
+        return message(key, names.take(LABELS_NAMED).joinToString(", ") + if (more > 0) " " + message("held.more", "$more") else "")
+    }
+    val said = when (val first = writes.first()) {
+        is PlannedChange.CreateMilestone -> message("held.milestone.created", first.milestone.title)
+        is PlannedChange.UpdateMilestone -> message("held.milestone.changed", first.before.title, wouldChange(first).ifEmpty { message("held.change.nothing") })
+        is PlannedChange.CreateLabel -> message("held.label.created", first.label.name)
+        is PlannedChange.RenameLabel -> named("held.labels.renamed", writes.filterIsInstance<PlannedChange.RenameLabel>().map { "${it.name} → ${it.newName}" })
+        is PlannedChange.DeleteLabel -> named("held.labels.deleted", writes.filterIsInstance<PlannedChange.DeleteLabel>().map { it.name })
+        else -> error("a write on a work item: $first")
+    }
+    return message("held.notice", said)
+}

@@ -1,6 +1,9 @@
 package com.skohscripts.hermes.providers
 
+import com.skohscripts.hermes.core.PlannedChange
+import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.links.sendWorkItems
 import com.skohscripts.hermes.core.links.steeringBlock
 import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.priorities.Stakeholder
@@ -183,6 +186,38 @@ class LinkSyncTest {
         assertEquals(emptyList<Long>() to emptyList<Pair<Long, Long>>(), quiet.read to quiet.added)
         assertEquals(0, writeWorkItems(links, InMemoryTracker(emptyList()), LinkWrites(), failures::add).related)
     }
+
+    /** dry-run R6: what a planning tracker kept is sent in the order planned, with the result of a sync that writes at once: a failure is kept per work item and does not stop the others, a refusal with 422 counts as there. */
+    @Test
+    fun sendsWhatWasPlanned() = runTest {
+        fun item(number: Long, vararg labels: String) = WorkItem(number, "Item $number", WorkItemState.OPEN, "", labels = labels.toList())
+        val rules = LinkWrites("state::solvable", listOf("Resolved"), listOf("state::ready"))
+        val links = listOf(RequestLink(101, listOf(5, 6, 7, 8), status = "Resolved", syncedAt = "T1"))
+        fun tracker() = LabelTracker(listOf(item(5), item(6, "state::solvable"), item(7), item(8))).apply {
+            refused[5L to 7L] = 422
+            refused[5L to 8L] = 500
+        }
+        val atOnce = tracker().let { writeWorkItems(links, it, rules, failures::add) to it }
+        val said = failures.toList()
+        failures.clear()
+
+        val delivery = tracker()
+        val planning = PlanningTracker(delivery)
+        writeWorkItems(links, planning, rules, failures::add)
+        assertEquals(emptyList<Long>() to emptyList<Pair<Long, Long>>(), delivery.updated to delivery.added)
+        assertEquals(emptyList(), failures)
+        assertEquals(atOnce.first, sendWorkItems(planning.writes, delivery, failures::add))
+        assertEquals(atOnce.second.updated to atOnce.second.added, delivery.updated to delivery.added)
+        assertEquals(atOnce.second.read, delivery.read)
+        assertEquals(said, failures)
+
+        // A work item that disappeared since the plan is an error of its own.
+        failures.clear()
+        val change = WorkItemChange(addLabels = listOf("a"))
+        val result = sendWorkItems(listOf(PlannedChange.Update(item(9), item(9, "a"), change), PlannedChange.Update(item(5), item(5, "a"), change)), delivery, failures::add)
+        assertEquals(mapOf(9L to "work item #9: work item #9 was not found (HTTP 404)") to listOf(5L), result.errors to result.written.map { it.number })
+        assertEquals(listOf("work item #9: work item #9 was not found (HTTP 404)"), failures)
+    }
 }
 
 /** A delivery tracker in memory that writes labels and links; [refused] gives the HTTP status of a link it refuses. */
@@ -207,8 +242,8 @@ private class LabelTracker(items: List<WorkItem>, private val inner: InMemoryTra
     }
 
     override suspend fun update(number: Long, change: WorkItemChange): WorkItem {
+        val item = items[number] ?: throw TrackerException(TrackerError.WorkItemNotFound(number))
         updated += number
-        val item = items.getValue(number)
         return item.copy(labels = item.labels - change.removeLabels.toSet() + change.addLabels, description = change.description ?: item.description).also { items[number] = it }
     }
 

@@ -116,8 +116,9 @@ then the one user of the machine sees everything.
   redirects (303) to the inventory with the filters of the request, where the notice says "#<number> changed.".
   When the change is empty, nothing is sent and the notice says "#<number>: nothing to change.". When the write
   fails, the cache is left as it was and the notice says "The change of #<number> failed: <message>.", which HERMES
-  also writes on its standard error after "edit: ". For an item that is closed or not cached, HERMES answers 404,
-  and for a form sent from another origin 403 (`work-queues.md` R34).
+  also writes on its standard error after "edit: ". While the dry run is on, nothing is sent and the notice says what
+  would change (`dry-run.md` R11). For an item that is closed or not cached, HERMES answers 404, and for a form sent
+  from another origin 403 (`work-queues.md` R34).
 
 #### The same change on several work items
 
@@ -135,7 +136,8 @@ then the one user of the machine sees everything.
   redirects (303) to the inventory with the filters of the request, where the notice says "Changed: <n>. Already as
   asked: <k>." and, when writes failed, "Failed: #<number> (<message>), …", each failure also written on the standard
   error after "edit: ". When no cached item is selected or the form asks nothing, nothing is sent and the notice says
-  "Nothing to change: select work items and say what to change.". A form sent from another origin gets 403
+  "Nothing to change: select work items and say what to change.". While the dry run is on, nothing is sent and the
+  redirect goes to the page of what was held back (`dry-run.md` R12). A form sent from another origin gets 403
   (`work-queues.md` R34).
 
 #### The blockers of one work item
@@ -159,7 +161,8 @@ then the one user of the machine sees everything.
   The connector guards that write and saves the previous description in the local store before it (`providers.md`
   R12, R13, `storage.md` R5). When the set is the same, or without the field, no link is read and no description is
   written. A change of links alone counts as a change for the notice of R10; a read that fails is a failed edit
-  (BKL-25).
+  (BKL-25). While the dry run is on, the links are planned with the change, and the notice says them (`dry-run.md`
+  R11).
 
 #### The milestones
 
@@ -179,14 +182,15 @@ then the one user of the machine sees everything.
   the cache (`storage.md` R16) and redirects (303) to the page, whose notice says "Milestone <title> created.". A
   blank title sends nothing and says "A milestone needs a title."; a date that is not written `YYYY-MM-DD` sends
   nothing and says "A date is written YYYY-MM-DD."; a failure of the write or of the refresh says "The milestone
-  could not be saved: <message>.", also written on the standard error after "milestones: ". A form sent from
-  another origin gets 403 (`work-queues.md` R34) (BKL-31).
+  could not be saved: <message>.", also written on the standard error after "milestones: ". While the dry run is on,
+  nothing is sent, the cache is not refreshed, and the notice says what would be created (`dry-run.md` R13). A form
+  sent from another origin gets 403 (`work-queues.md` R34) (BKL-31).
 - **R17.** When `POST /milestones/<id>` is requested for a cached milestone, HERMES changes it through the connector
   in one write: the title when it is not blank, a blank title keeping the old one; the start date, the due date and
   the description always, an empty one clearing it; and its closing or its reopening when the form asks it. It then
   refreshes the whole cache, as the work items carry the title and the due date of their milestone, redirects (303)
-  to the page and says "Milestone <title> changed.", with the title the tracker answers. The dates, the failures
-  and the other origin are those of R16; an ID that is not a cached milestone gets 404 (BKL-32).
+  to the page and says "Milestone <title> changed.", with the title the tracker answers. The dates, the failures,
+  the dry run and the other origin are those of R16; an ID that is not a cached milestone gets 404 (BKL-32).
 
 ### Business rules and data
 

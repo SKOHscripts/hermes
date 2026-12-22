@@ -59,7 +59,7 @@ class CategorisationPageTest {
     )
 
     private fun pages(profile: Profile = example, check: suspend (HttpClient) -> Unit) = testApplication {
-        application { categorisationPage(profile, tracker, store, Notice(), err::add) { "2026-03-18" } }
+        application { categorisationPage(profile, tracker, store, Notice(), err::add, writing(profile, store)) { "2026-03-18" } }
         check(createClient { followRedirects = false })
     }
 

@@ -64,7 +64,7 @@ class MilestonesPageTest {
         application {
             val notice = Notice()
             refreshRoute(profile, tracker, store, notice, errors::add)
-            milestonesPage(profile, tracker, store, notice, errors::add) { "2026-03-18" }
+            milestonesPage(profile, tracker, store, notice, errors::add, writing(profile, store)) { "2026-03-18" }
             backlogPage(profile, store, notice)
         }
         check(createClient { followRedirects = false })

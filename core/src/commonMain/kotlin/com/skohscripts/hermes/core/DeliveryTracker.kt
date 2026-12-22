@@ -183,6 +183,7 @@ sealed class TrackerError(val message: String) {
         "the current role may not write to the delivery tracker: it has none of the capabilities " +
             required.sorted().joinToString(", ") + ". The personal token does not change this: the role is at fault.",
     )
+    class DryRun : TrackerError("the dry run is on: nothing is written to the delivery tracker")
 }
 
 /** A failed tracker operation; [description] is set for a failure of the request itself (providers R6). */

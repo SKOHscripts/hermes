@@ -39,16 +39,21 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   time changed (`links.md` R8), with "First synchronisation: status <status>." or what changed among the status
   and the version, as "status <before> → <after>", or "The data of the request changed." for anything else; one
   entry "done" for each work item written, with the labels added, the labels removed and "description updated",
-  whichever apply; and one entry "failed" for each failure that the synchronisation reports: a request that
+  whichever apply, none when the writes are held back; and one entry "failed" for each failure that the
+  synchronisation reports: a request that
   cannot be read, a write that the tracker or the guard refuses, each isolated to its item (PRV-30, LNK-22,
-  GRD-22, GRD-23, PRV-17).
+  GRD-22, GRD-23, PRV-17). A synchronisation that held writes back ends with one entry "note" in place of theirs:
+  "Dry run: <n> writes held back, nothing was sent." or "<n> writes to confirm, nothing was sent." (`dry-run.md` R7,
+  R9).
 - **R3.** In a whole synchronisation, the refresh writes one entry: "done" with the sentence of its counts, or
-  "failed" with the sentence of its failure (PRV-20). The second refresh, which reads again what the run wrote,
+  "failed" with the sentence of its failure (PRV-20). It comes after the entries of the requests and before those of
+  the work items written, as every write waits for the whole plan (`dry-run.md` R6). The second refresh, which reads again what the run wrote,
   writes an entry only when it fails.
 - **R4.** The dependency run writes one entry "note" for each of its notes, worded in the language of the profile
   (`dependencies.md` R32), then one entry for each write, about
   its work item, with the text of the write, which says its cause: "done", or "failed" followed by the error
-  (DEP-13). A run that cannot be planned writes one entry "failed".
+  (DEP-13). A run that cannot be planned writes one entry "failed". A run whose writes are held back writes neither
+  its notes nor its writes: the page of `dry-run.md` R8 shows them.
 
 #### The page
 

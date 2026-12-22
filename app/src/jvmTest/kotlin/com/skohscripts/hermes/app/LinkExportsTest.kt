@@ -49,7 +49,7 @@ class LinkExportsTest {
 
     private fun pages(profile: Profile = example, check: suspend (HttpClient) -> Unit) = testApplication {
         application {
-            linksPage(profile, store, Notice(), LinkSync(profile, store), now = { now })
+            linksPage(profile, store, Notice(), LinkSync(profile, store, writing(profile, store)), now = { now })
             linkExports(profile, store, links, now = { now })
         }
         check(createClient { followRedirects = false })

@@ -55,7 +55,7 @@ private val DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
 /**
  * The page of the milestones (backlog R15 to R17, forecast R16): the readiness of each release on [today], and the
- * forms that create and change a milestone.
+ * forms that create and change a milestone, or say what they would have written while [dryRun] is on (dry-run R13).
  */
 internal fun Application.milestonesPage(
     profile: Profile,
@@ -63,6 +63,7 @@ internal fun Application.milestonesPage(
     store: LocalStore,
     notice: Notice,
     err: (String) -> Unit,
+    dryRun: DryRun,
     today: () -> String = { java.time.LocalDate.now().toString() },
 ) {
     val delivery = profile.deliveryTracker
@@ -71,15 +72,16 @@ internal fun Application.milestonesPage(
      * Sends what [write] makes of the checked [form], then refreshes the cache: the work items carry the title and
      * the due date of their milestone (backlog R16, R17). The notice of [done] takes the title the tracker answers.
      */
-    suspend fun save(call: ApplicationCall, form: Parameters, done: String, write: suspend (MilestoneChange) -> Milestone) {
+    suspend fun save(call: ApplicationCall, form: Parameters, done: String, write: suspend DeliveryTracker.(MilestoneChange) -> Milestone) {
         val dates = listOf(form["startDate"], form["dueDate"]).map { it.orEmpty().trim() }
         if (dates.any { it.isNotEmpty() && !DATE.matches(it) }) {
             notice.set(message("milestones.badDate"))
         } else {
             try {
-                val saved = write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty()))
-                refreshCache(tracker, store, delivery, profile.tracking())
-                notice.set(message(done, saved.title))
+                val planning = dryRun.planning(tracker)
+                val saved = (planning ?: tracker).write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty()))
+                if (planning == null) refreshCache(tracker, store, delivery, profile.tracking())
+                notice.set(planning?.projectNotice() ?: message(done, saved.title))
             } catch (e: TrackerException) {
                 val failed = message("milestones.failed", e.message.orEmpty())
                 err("milestones: $failed")
@@ -133,7 +135,7 @@ internal fun Application.milestonesPage(
                 notice.set(message("milestones.noTitle"))
                 return@post call.seeOther("/milestones")
             }
-            save(call, form, "milestones.created") { tracker.createMilestone(it) }
+            save(call, form, "milestones.created") { createMilestone(it) }
         }
         post("/milestones/{id}") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -147,7 +149,7 @@ internal fun Application.milestonesPage(
                 else -> null
             }
             // A blank title keeps the old one; the dates and the description are always sent, empty clearing them (BKL-32).
-            save(call, form, "milestones.changed") { tracker.updateMilestone(id, it.copy(title = it.title?.ifEmpty { null }, open = open)) }
+            save(call, form, "milestones.changed") { updateMilestone(id, it.copy(title = it.title?.ifEmpty { null }, open = open)) }
         }
     }
 }

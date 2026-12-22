@@ -37,7 +37,8 @@ no value of its own and nothing fetched from elsewhere.
 - **R4.** Every page starts with a header: the name "HERMES", the navigation as a list of the pages, the page
   shown marked as current, a page that the role may not read greyed with the right it needs
   (`roles-permissions.md` R8), and the session: who is signed in with "Sign out", or that the application is open
-  (`roles-permissions.md` R11), and "Quit" (`desktop.md` R4). The banner of a shared view follows the header
+  (`roles-permissions.md` R11), and "Quit" (`desktop.md` R4). While the dry run is on, the header says so, in a
+  sentence of its own (`dry-run.md` R5). The banner of a shared view follows the header
   (`exports-and-sharing.md` R11).
 - **R5.** The application's stylesheet gives the elements of the pages the look of the theme's components: the
   page frame, headings, tables as data tables (on a card, a separator between rows, the header kept in view, the

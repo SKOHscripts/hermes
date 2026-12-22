@@ -83,7 +83,7 @@ class BacklogEditTest {
         application {
             val notice = Notice()
             backlogPage(profile, store, notice)
-            backlogEdit(profile, tracker, store, notice, errors::add)
+            backlogEdit(profile, tracker, store, notice, errors::add, writing(profile, store))
         }
         check(createClient { followRedirects = false })
     }

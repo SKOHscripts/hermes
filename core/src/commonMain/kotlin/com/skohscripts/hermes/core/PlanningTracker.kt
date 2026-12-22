@@ -11,34 +11,64 @@ sealed interface PlannedChange {
     /** A link of [type] from [number] to [target]. */
     data class AddLink(val number: Long, val target: Long, val type: LinkType) : PlannedChange
 
-    /** The removal of the link [linkId] of [number]. */
-    data class RemoveLink(val number: Long, val linkId: Long) : PlannedChange
+    /** The removal of the link [linkId] of [number], to [target] when the tracker lists it. */
+    data class RemoveLink(val number: Long, val linkId: Long, val target: Long? = null) : PlannedChange
+
+    /** A milestone, as it would be created. */
+    data class CreateMilestone(val milestone: Milestone) : PlannedChange
+
+    /** The change of a milestone: what it holds [before], and [after] the change. */
+    data class UpdateMilestone(val before: Milestone, val after: Milestone) : PlannedChange
+
+    /** A label, as it would be created. */
+    data class CreateLabel(val label: Label) : PlannedChange
+
+    /** The label [name] renamed to [newName]. */
+    data class RenameLabel(val name: String, val newName: String) : PlannedChange
+
+    /** The deletion of the label [name]. */
+    data class DeleteLabel(val name: String) : PlannedChange
 }
 
 /**
- * The tracker [inner] with every write kept in [writes] instead of sent (links R24), for a preview. A read answers what
- * the tracker holds as the writes kept so far would leave it: the description, the labels, the milestone and the
- * assignees of a changed work item, the links added and removed. The guards of a real description write do not run:
- * the connector's plan (providers R15) runs them, and answers a change with the work item as read, which a run planned
- * on the result cannot use.
+ * The tracker [inner] with every write kept in [writes] instead of sent (links R24, dry-run R6), for a preview, a dry
+ * run, or a synchronisation that sends them afterwards. A read answers what the tracker holds as the writes kept so far
+ * would leave it: the description, the labels, the milestone and the assignees of a changed work item, the links added
+ * and removed, the milestones and the labels; the work items do not follow a milestone or a label renamed. The guards
+ * of a real description write do not run: the connector's plan (providers R15) runs them, and answers a change with the
+ * work item as read, which a run planned on the result cannot use.
+ *
+ * What was read once is not read again (dry-run § Non-functional requirements), the list of the work items apart: a
+ * plan holds one picture of the tracker, and planning first costs no more reads than writing at once.
  *
  * Every member is written out and none is delegated with `by`: a write added to [DeliveryTracker] does not compile
  * here until it is kept or refused, so it can never reach the tracker through a preview.
  */
 class PlanningTracker(private val inner: DeliveryTracker) : DeliveryTracker {
     val writes = mutableListOf<PlannedChange>()
-    private val changed = mutableMapOf<Long, WorkItem>()
+
+    /** The work items read, as the writes kept so far would leave them. */
+    private val items = mutableMapOf<Long, WorkItem>()
+    private val changed = mutableSetOf<Long>()
+    private val read = mutableMapOf<Long, List<Link>>()
     private val added = mutableMapOf<Long, List<Link>>()
     private val removed = mutableSetOf<Long>()
+    private var milestones: List<Milestone>? = null
+    private var labels: List<Label>? = null
 
     override val capabilities: Set<Capability> get() = inner.capabilities
 
-    override suspend fun workItems(): List<WorkItem> = inner.workItems().map { changed[it.number] ?: it }
-    override suspend fun workItem(number: Long): WorkItem = changed[number] ?: inner.workItem(number)
-    override suspend fun labels(): List<Label> = inner.labels()
-    override suspend fun milestones(): List<Milestone> = inner.milestones()
+    override suspend fun workItems(): List<WorkItem> = inner.workItems().map { item ->
+        if (item.number in changed) items.getValue(item.number) else item.also { items[it.number] = it }
+    }
+    override suspend fun workItem(number: Long): WorkItem = items.getOrPut(number) { inner.workItem(number) }
+    override suspend fun labels(): List<Label> = labels ?: inner.labels().also { labels = it }
+    override suspend fun milestones(): List<Milestone> = milestones ?: inner.milestones().also { milestones = it }
     override suspend fun members(): List<Member> = inner.members()
-    override suspend fun links(number: Long): List<Link> = inner.links(number).filter { it.linkId !in removed } + added[number].orEmpty()
+
+    // A link kept is in the project of its work item, as the dependency run compares them (dependencies R17).
+    override suspend fun links(number: Long): List<Link> =
+        read.getOrPut(number) { inner.links(number) }.filter { it.linkId !in removed } + added[number].orEmpty().map { it.copy(projectId = items[number]?.projectId) }
     override suspend fun labelEvents(number: Long): List<HistoryEvent> = inner.labelEvents(number)
     override suspend fun milestoneEvents(number: Long): List<HistoryEvent> = inner.milestoneEvents(number)
     override suspend fun comments(number: Long): List<Comment> = inner.comments(number)
@@ -55,10 +85,11 @@ class PlanningTracker(private val inner: DeliveryTracker) : DeliveryTracker {
         when (val id = change.milestoneId) {
             null -> Unit
             0L -> after = after.copy(milestone = null, milestoneDueDate = null)
-            else -> inner.milestones().first { it.id == id }.let { after = after.copy(milestone = it.title, milestoneDueDate = it.dueDate) }
+            else -> milestones().first { it.id == id }.let { after = after.copy(milestone = it.title, milestoneDueDate = it.dueDate) }
         }
         change.assigneeIds?.let { ids -> after = after.copy(assignees = inner.members().filter { it.id in ids }.map { it.username }) }
-        changed[number] = after
+        items[number] = after
+        changed += number
         writes += PlannedChange.Update(before, after, change)
         return after
     }
@@ -77,18 +108,56 @@ class PlanningTracker(private val inner: DeliveryTracker) : DeliveryTracker {
     }
 
     override suspend fun removeLink(number: Long, linkId: Long) {
-        writes += PlannedChange.RemoveLink(number, linkId)
+        writes += PlannedChange.RemoveLink(number, linkId, links(number).firstOrNull { it.linkId == linkId }?.number)
         removed += linkId
         for ((item, links) in added.toMap()) added[item] = links.filter { it.linkId != linkId }
     }
 
-    // What no preview plans is refused, never sent.
-    override suspend fun createMilestone(milestone: MilestoneChange): Milestone = refused("a milestone is created")
-    override suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone = refused("a milestone is changed")
-    override suspend fun createLabel(name: String, color: String): Label = refused("a label is created")
-    override suspend fun renameLabel(name: String, newName: String): Unit = refused("a label is renamed")
-    override suspend fun deleteLabel(name: String): Unit = refused("a label is deleted")
-    override suspend fun addComment(number: Long, body: String): Unit = refused("a comment is added")
+    override suspend fun createMilestone(milestone: MilestoneChange): Milestone {
+        val known = milestones()
+        // As for a link: a negative identifier, which no tracker gives.
+        val created = Milestone(-writes.size - 1L, "", open = true).with(milestone)
+        milestones = known + created
+        writes += PlannedChange.CreateMilestone(created)
+        return created
+    }
 
-    private fun refused(what: String): Nothing = throw UnsupportedOperationException("a preview writes nothing: $what")
+    override suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone {
+        val known = milestones()
+        val before = known.firstOrNull { it.id == id } ?: throw TrackerException(TrackerError.MilestoneNotFound(id))
+        val after = before.with(change)
+        milestones = known.map { if (it.id == id) after else it }
+        writes += PlannedChange.UpdateMilestone(before, after)
+        return after
+    }
+
+    override suspend fun createLabel(name: String, color: String): Label {
+        val known = labels()
+        val created = Label(-writes.size - 1L, name, color, projectLabel = true)
+        labels = known + created
+        writes += PlannedChange.CreateLabel(created)
+        return created
+    }
+
+    override suspend fun renameLabel(name: String, newName: String) {
+        labels = labels().map { if (it.name == name) it.copy(name = newName) else it }
+        writes += PlannedChange.RenameLabel(name, newName)
+    }
+
+    override suspend fun deleteLabel(name: String) {
+        labels = labels().filter { it.name != name }
+        writes += PlannedChange.DeleteLabel(name)
+    }
+
+    // The application adds no comment (GRD-12): what no plan holds is refused, never sent.
+    override suspend fun addComment(number: Long, body: String): Unit = throw UnsupportedOperationException("a plan holds no comment")
+
+    /** This milestone after [change] (providers R25): `null` leaves a part as it is, an empty date clears it. */
+    private fun Milestone.with(change: MilestoneChange) = copy(
+        title = change.title ?: title,
+        startDate = if (change.startDate == null) startDate else change.startDate.ifEmpty { null },
+        dueDate = if (change.dueDate == null) dueDate else change.dueDate.ifEmpty { null },
+        description = change.description ?: description,
+        open = change.open ?: open,
+    )
 }

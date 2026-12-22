@@ -1,11 +1,14 @@
 # Dry run
 
-_Role: the dry-run mode of the application, which holds back every write to the delivery tracker and shows what it
-would have been, and the confirmation of a large synchronisation. Files covered:
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/DryRun.kt`. Tests: `DryRunTest.kt`, `PlanningTrackerTest.kt`,
-`LinkSyncTest.kt`, `TrackerContractTest.kt`._
+_Role: the dry-run mode of the application, which holds back every write to the delivery tracker, whatever its
+connector, and shows what it would have been, and the confirmation of a large synchronisation. Files covered:
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/DryRun.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/HeldTracker.kt`. Tests: `DryRunTest.kt`,
+`PlanningTrackerTest.kt`, `LinkSyncTest.kt`, `DependencyRunTest.kt`, `TrackerContractTest.kt`,
+`ImportCommandTest.kt`._
 
-Status: specified on 2026-12-22, not implemented. Ticket: #201.
+Status: specified, approved by the owner and implemented on 2026-12-22; acceptance step A1 is the owner's. Ticket:
+#201.
 
 ## 1. Business need
 
@@ -35,11 +38,12 @@ still asks first.
 
 #### The mode
 
-- **R1.** While the mode is on, HERMES sends no write to a tracker, whatever the page, the form, the role and the
-  token. The connector itself refuses each write, after the role write lock and before anything leaves, with "the dry
-  run is on: nothing is written to the delivery tracker". What HERMES reads, and what it keeps on its own machine, is
-  not held back: the refresh, the links and their ratings, the drafts of release notes, the settings and the roles
-  work as usual.
+- **R1.** While the mode is on, HERMES sends no write to a tracker, whatever the connector, the page, the form, the
+  role and the token. A lock stands in front of the connector, the same one for every connector that HERMES has or
+  will have: it refuses each write before the connector does anything, with "the dry run is on: nothing is written to
+  the delivery tracker", and it asks for the state of the mode at each write. What HERMES reads, and what it keeps on
+  its own machine, is not held back: the refresh, the links and their ratings, the drafts of release notes, the
+  settings and the roles work as usual.
 - **R2.** The mode is kept for each project, across restarts. It is on until somebody turns it off, for a project that
   HERMES opens for the first time as after the update from a version without the mode, and `hermes import --write`
   (`cutover-import.md` R3) turns it on again. A kept value that is neither "on" nor "off" counts as on. The demo, whose
@@ -67,25 +71,31 @@ still asks first.
 
 #### The synchronisations
 
-- **R6.** Each of the three synchronisations ("Synchronise everything", "Synchronise the requests", and "Synchronise"
-  on the row of a link) plans all its writes before it sends the first one. It reads the requests and discovers their
-  sub-requests (`links.md` R8, R9), and plans the writes on their work items (`links.md` R11 to R14, R22, R23).
-  "Synchronise everything" then refreshes the cache and plans the dependency run on what these writes would leave
-  (`links.md` R24, `dependencies.md` R29). Only then does it send, in the planned order: the writes of the links, then
-  those of the run. A refresh or a plan of the run that fails leaves the run out, and the writes of the links are
-  still sent. The notices, the history, and the refresh after the writes stay those of `links.md` R8 and R14 and of
-  `dependencies.md` R30.
+- **R6.** Each of the three synchronisations ("Synchronise everything", "Synchronise the requests", which the import of
+  a workbook starts too, and "Synchronise" on the row of a link) plans all its writes before it sends the first one. It
+  reads the requests and discovers their sub-requests (`links.md` R8, R9), and plans the writes on their work items
+  (`links.md` R11 to R14, R22, R23). "Synchronise everything" then refreshes the cache and plans the dependency run on
+  what these writes would leave (`links.md` R24, `dependencies.md` R29). Only then does it send, in the planned order:
+  the writes of the links, then those of the run. A refresh or a plan of the run that fails leaves the run out, and the
+  writes of the links are still sent. A mark "related" planned with the links and replaced by a blocking link of the run
+  is looked up when the run is sent, as the tracker gave it its identifier meanwhile. The notices, and the refresh after
+  the writes, stay those of `links.md` R8 and R14 and of `dependencies.md` R30; the history tells the refresh before the
+  writes of the links, in the order things happen.
 - **R7.** When a synchronisation is asked while the mode is on, HERMES does everything of R6 but send, then shows the
   page of R8 (303). What it read is kept: the data of the requests, their errors, the sub-requests discovered, and
   the refreshed cache. What only a write changes stays as it was: the work items of the cache as the tracker has them,
   and the time of the last sync of a link, which moves only when its request changed or was read for the first time.
-  The history gets the entries of the requests and of the refresh (`history.md` R2, R3), then one note: "Dry run: <n>
-  writes held back, nothing was sent." It gets none for each write held back.
+  The history gets the entries of the requests and of the refresh (`history.md` R2, R3), then, when there is a write
+  to hold back, one note: "Dry run: <n> writes held back, nothing was sent." It gets none for each write held back,
+  nor the notes of the run, which the page shows. The report of the import of a workbook
+  (`collaborative-priorities.md` R15), which starts such a synchronisation, says the note in place of the sentence of
+  the sync, with a link to the page of R8, "Read what would be written", for who may read it.
 - **R8.** `GET /sync/held`, the page "Writes held back", shows the last operation that HERMES held back since it
   started: its name, its time, "Dry run: nothing was sent.", "<n> writes held back." or "Nothing to write.", then what
-  the preview shows (`links.md` R24, `dependencies.md` R31): the sentence of the requests, each failure, the notes,
-  and one row for each write, with its work item, its step and what would change. It ends with a link back to the page
-  that asked, with its filters. Without such an operation it says "Nothing was held back since HERMES started."
+  the preview shows (`links.md` R24, `dependencies.md` R31): the sentence of the requests, each failure, the notes, and
+  one row for each write, with its work item, what would change, and its step for a write of the run. It ends with a
+  link back to the page that asked, with its filters. Without such an operation it says "Nothing was held back since
+  HERMES started."
 - **R9.** When a synchronisation plans more than 50 writes while the mode is off, HERMES sends none and does as in
   R7, but the page of R8 says "Nothing was sent yet: more than 50 writes are planned. Read the list, then confirm; the
   tracker notifies the people concerned." in place of the sentence of the dry run, and ends with the button "Write
@@ -133,8 +143,8 @@ still asks first.
   fails with the sentence of R1, and the notice and the history list them as failed. The button is thus also a way to
   stop.
 - **The mode is turned off during a dry run**: that operation goes on without sending.
-- **A write that a page does not hold back by itself**: the connector refuses it (R1), and the page says the failure
-  as any other.
+- **A write that a page does not hold back by itself**: the lock refuses it (R1), and the page says the failure as any
+  other.
 - **The team changes a work item between the plan and the sending**: a description that lost a team line is refused by
   the guard (`providers.md` R12), and one that changed since the run read it is put off (`dependencies.md` R22).
   The write is said as failed, and the next synchronisation plans it again.
@@ -161,12 +171,15 @@ still asks first.
 
 - R1: with the mode on, every address of the running application that takes a `POST` is called with a form that would
   write, and the synthetic tracker counts no write; the test fails when the application has a `POST` address it does
-  not know (`DryRunTest.kt::noAddressWritesWhileOn`). The connector refuses a change, a link, a milestone and a label
-  after the role lock, and answers the reads, its query by `POST` included
-  (`TrackerContractTest.kt::holdsEveryWriteBack`). A link, a rating and a draft are kept while the mode is on
-  (`DryRunTest.kt::keepsWhatStaysOnTheMachine`).
-- R2: on for a new project, for an unknown value, and after an import when it was off before; kept across a restart,
-  apart for two projects, off in the demo (`DryRunTest.kt::isOnUntilTurnedOff`).
+  not know; the same forms, with the mode off, do write (`DryRunTest.kt::noAddressWritesWhileOn`). In front of each
+  connector of the contract tests, which have different capabilities, the lock refuses a change, a link, a milestone,
+  a label and a comment, answers the reads, and lets the writes pass once the mode is off
+  (`TrackerContractTest.kt::holdsEveryWriteBack`). A link, a draft and the refreshed cache are kept while the mode is
+  on (`DryRunTest.kt::keepsWhatStaysOnTheMachine`). The mode turned on while a synchronisation sends stops it
+  (`DryRunTest.kt::turningItOnStopsASynchronisation`).
+- R2: on for a new project and for an unknown value; kept across a restart, apart for two projects, off in the demo
+  (`DryRunTest.kt::isOnUntilTurnedOff`); on after an import when it was off before
+  (`ImportCommandTest.kt::turnsTheDryRunOn`).
 - R3: the option forces the mode and leaves the kept choice; each option it goes with; the line of the start; the
   message of a second launch (`DryRunTest.kt::theOptionForcesTheMode`).
 - R4: the three states of the page, the notices, 400 and 403 (`DryRunTest.kt::theSyncPageTurnsItOnAndOff`).
@@ -174,10 +187,13 @@ still asks first.
   (`DryRunTest.kt::everyPageSaysTheDryRun`).
 - R6: nothing is sent before the last read of the plan, and the work items end as with the order of version 0.1.0
   (`DryRunTest.kt::plansEverythingBeforeItSends`); the planned writes of the links are sent in order, a failure apart
-  from the others (`LinkSyncTest.kt::sendsWhatWasPlanned`); a failed refresh leaves the run out
-  (`DryRunTest.kt::sendsTheLinksWithoutTheRun`).
+  from the others (`LinkSyncTest.kt::sendsWhatWasPlanned`); a mark planned with the run is replaced
+  (`DependencyRunTest.kt::replacesAMarkPlannedWithIt`); a failed refresh leaves the run out
+  (`DryRunTest.kt::sendsTheLinksWithoutTheRun`); nothing is read twice, in front of the synthetic trackers
+  (`DryRunTest.kt::readsOnce`) and within one plan (`PlanningTrackerTest.kt::readsOnce`).
 - R7: for the three synchronisations, no write, the data of the requests kept, the time of the last sync and the
-  cached work items unchanged, the entries of the history (`DryRunTest.kt::keepsWhatItReadAndSendsNothing`).
+  cached work items unchanged, the entries of the history (`DryRunTest.kt::keepsWhatItReadAndSendsNothing`); the
+  report of an import (`WorkbookPagesTest.kt::saysWhatTheSyncOfAnImportHeldBack`).
 - R8: the page after each of the three, its rows equal to those of the preview on the same data, the way back with its
   filters, and the page without operation (`DryRunTest.kt::showsWhatWasHeldBack`).
 - R9: 50 writes are sent and 51 are not; the confirmation sends them; a plan that grew past the number asks again; one
@@ -190,7 +206,6 @@ still asks first.
 - R13: the notices of a milestone and of a theme, 21 labels, the checks of the forms
   (`DryRunTest.kt::milestonesAndThemesSayWhatTheyWouldWrite`); the planned milestones and labels
   (`PlanningTrackerTest.kt::keepsMilestonesAndLabels`).
-- No reading twice: the reads counted by the synthetic trackers (`DryRunTest.kt::readsOnce`).
 - **A1.** (the owner's, on the real tracker, before the mode is first turned off) With the mode on, run the three
   synchronisations and edit one work item. **Pass**: the activity of the project on the tracker shows nothing from
   HERMES since the start, and the list of R8 holds no write that the owner cannot explain.
@@ -213,26 +228,34 @@ still asks first.
 ### Design
 
 - `app`, `DryRun.kt` (new):
-  - `DryRun(store, delivery, forced, default)`: `on`, read from the store at each use, `forced` first; `turn(on)`;
-    `planning(tracker)`, a `PlanningTracker` when the mode is on, else `null`, which each form asks for once, at its
-    start; `last`, the last `HeldBack`;
-  - `HeldBack`: the operation, its time, its way back, the number to confirm or `null`, the sentence and the failures
-    of the requests, the planned writes of the links, the plan of the run or its failure;
-  - `dryRunPages`: `GET /sync/held` and `POST /sync/dry-run`;
+  - `DryRun(store, delivery, forced, byDefault)`: `on`, read from the store at each use, `forced` first; `turn(on)`;
+    `lock(connector)`, the connector behind the lock of R1; `planning(tracker)`, a `PlanningTracker` when the mode is
+    on, else `null`, which each form asks for once, at its start; `hold(operation, planned, dry, confirmed)`, which
+    decides whether the writes are sent, held back or to confirm (R7, R9), and `last`, the last `HeldBack`;
+  - `Operation`, its name, its way back and the address of its confirmation; `Planned`, the sentence and the failures
+    of what was read, the planned writes of the links, the plan of the run or why there is none; `HeldBack`, both with
+    their time;
+  - `dryRunPages`: `GET /sync/held` and `POST /sync/dry-run`; `plannedWrites`, the list that this page and the preview
+    share;
   - `differingLines(before, after)`: both texts without their common first lines, then without their common last lines.
-- `providers`, `GitLabTracker.kt`: the parameter `held: () -> Boolean`, asked in `send` after `checkWriteLock` and
-  before the plan of `providers.md` R15, for every request that is not a read. The Redmine connector has no write.
-- `core`, `DeliveryTracker.kt`: `TrackerError.DryRun`. `PlanningTracker.kt`: `PlannedChange` gains the creation and the
-  change of a milestone, and the creation, the renaming and the deletion of a label; only the comment stays refused.
+- `core`, `HeldTracker.kt`: `HeldTracker(inner, held)`, a `DeliveryTracker` in front of another one: it asks `held` at
+  each write and fails with `TrackerError.DryRun`, before the connector asks the role lock, takes a backup or sends
+  anything. It knows the interface alone, so it holds for any connector. No member is delegated with `by`: a write
+  added to `DeliveryTracker` does not compile there until it is held back.
+- `core`, `PlanningTracker.kt`: `PlannedChange` gains the creation and the change of a milestone, and the creation, the
+  renaming and the deletion of a label; only the comment stays refused. What it read once is not read again, the list
+  of the work items apart.
 - `core`, `links/Writes.kt`: `sendWorkItems(planned, tracker, failed)` sends the changes that `writeWorkItems` left in a
-  `PlanningTracker`, and answers the same `WriteResult`.
-- `app`, `SyncPage.kt` and `LinksPage.kt`: one function plans the synchronisation, for the three addresses and for the
-  preview; it then ends in one of three ways: sent, held back (R7), or to confirm (R9). The preview still keeps
-  nothing of what it reads.
+  `PlanningTracker`, and answers the same `WriteResult`. `dependencies/Run.kt`: `apply` takes the tracker to send to, as
+  the run was planned on a planning tracker.
+- `app`, `LinksPage.kt`: `LinkSync` has the three steps of a synchronisation, `plan`, `keep` and `send`, and `run` that
+  chains them for the links; `SyncPage.kt` chains the same steps with the refresh and the run, and its preview uses
+  `plan` alone, which keeps nothing of what it reads.
 - `app`, `BacklogEdit.kt`, `CategorisationPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`: they write to
   `planning(tracker) ?: tracker`, and word what the planning tracker kept.
 - `app`, `RoleGate.kt`: `Viewer` says whether the mode is on, and `pagesNav` (`ToDoView.kt`) shows R5 from it.
-- `app`, `Main.kt`: the option, the line of the start, and the message of a second launch. `ImportCommand.kt`: the mode
+- `app`, `Main.kt`: the option, the line of the start, the message of a second launch, and the lock, put in front of the
+  connector at the one place that builds it: the pages know no other tracker. `ImportCommand.kt`: the mode
   turned on in the transaction of the import.
 
 ### Data model and migrations
@@ -253,13 +276,13 @@ the key is on (R2).
 
 | Requirement | Code | Tests |
 |---|---|---|
-| R1 | `GitLabTracker.kt`, `DryRun.kt` | `TrackerContractTest.kt`, `DryRunTest.kt` |
-| R2 | `DryRun.kt`, `Main.kt`, `ImportCommand.kt` | `DryRunTest.kt` |
+| R1 | `HeldTracker.kt`, `DryRun.kt`, `Main.kt` | `TrackerContractTest.kt`, `DryRunTest.kt` |
+| R2 | `DryRun.kt`, `Main.kt`, `ImportCommand.kt` | `DryRunTest.kt`, `ImportCommandTest.kt` |
 | R3 | `Main.kt` | `DryRunTest.kt` |
 | R4 | `SyncPage.kt`, `DryRun.kt` | `DryRunTest.kt` |
 | R5 | `RoleGate.kt`, `ToDoView.kt` | `DryRunTest.kt` |
-| R6 | `SyncPage.kt`, `LinksPage.kt`, `Writes.kt` | `DryRunTest.kt`, `LinkSyncTest.kt` |
-| R7, R8, R9 | `DryRun.kt`, `SyncPage.kt`, `LinksPage.kt` | `DryRunTest.kt` |
+| R6 | `SyncPage.kt`, `LinksPage.kt`, `Writes.kt`, `Run.kt`, `PlanningTracker.kt` | `DryRunTest.kt`, `LinkSyncTest.kt`, `DependencyRunTest.kt`, `PlanningTrackerTest.kt` |
+| R7, R8, R9 | `DryRun.kt`, `SyncPage.kt`, `LinksPage.kt`, `WorkbookPages.kt` | `DryRunTest.kt`, `WorkbookPagesTest.kt` |
 | R10 | `DryRun.kt` | `DryRunTest.kt` |
 | R11, R12 | `BacklogEdit.kt`, `CategorisationPage.kt` | `DryRunTest.kt` |
 | R13 | `MilestonesPage.kt`, `ThemesPage.kt`, `PlanningTracker.kt` | `DryRunTest.kt`, `PlanningTrackerTest.kt` |
@@ -273,13 +296,18 @@ the key is on (R2).
   default, as in 0.1.0.
 - **A confirmation above 50 writes** (2026-12-22, the owner), the default cap of WALL-E. Not a setting: no second value
   is known to be needed. Rejected: no confirmation.
-- **What is read is kept** (2026-12-22, proposed): the mode holds back what leaves the machine, and nothing else. The
+- **The lock is in front of the connectors, not in one of them** (2026-12-22, the owner): the mode is about every
+  delivery tracker that HERMES can write to, and the second provider (decision 0010) must not have to think of it. The
+  first version of this spec put the lock in the GitLab connector, after the role lock. The price: the role lock is not
+  asked in a dry run, so a write that the role may not do is refused by the rights of the page alone. Rejected: a
+  parameter of each connector, which the next one could forget.
+- **What is read is kept** (2026-12-22, the owner): the mode holds back what leaves the machine, and nothing else. The
   first wording of #201 left the links, the history and the time of the last sync as they were. During the weeks when
   both versions run, the links would then keep the data of the day of the import, and the dashboard, the priorities
   and the drifts could not be compared with those of the Python version. Rejected: keeping nothing, as the preview does.
-- **Two locks** (2026-12-22): the pages plan and say what they held back, and the connector refuses whatever a page
-  forgot. The pages alone would let a form added later write; the connector alone would show one failure per write in
-  place of a list.
+- **Two locks** (2026-12-22): the pages plan and say what they held back, and the lock of R1 refuses whatever a page
+  forgot. The pages alone would let a form added later write; the lock alone would show one failure per write in place
+  of a list.
 - **A synchronisation plans, then sends** (2026-12-22): the list of a dry run is what would be sent, as both come from
   one plan, and the number of writes is known before the first one. The price: a write of the links waits for the plan
   of the run, so a change made meanwhile on the tracker is met by the guards of § Errors and edge cases. Rejected:
@@ -295,17 +323,21 @@ the key is on (R2).
 
 ### Open questions
 
-- Is "What is read is kept" (R7) approved? It departs from the wording of #201 (§ Decisions and pitfalls).
+None.
 
 ### Impacts on existing specs
 
-- `providers.md`: R14 and R15, the refusal of R1 between the role lock and the plan.
-- `links.md`: R8, R14 and R20, planned before they are sent; R24, the lines of a description, the milestones and labels
-  planned too; § Decisions, "the writes no preview plans are refused" is left with the comments alone.
+Reported on 2026-12-22, with the code:
+
+- `providers.md`: R14, the lock of R1 before the role lock.
+- `links.md`: R8, R14 and R20, planned before they are sent; R24, the lines of a description; § Decisions, "the writes
+  no preview plans are refused" is left with the comments alone.
 - `dependencies.md`: R30, the order of R6, the confirmation, and the page "Synchronise" of R4; R31, the lines of a
   description.
-- `history.md`: R2 to R4, the notes of R7 and R9, and the entries that a run held back does not get.
+- `history.md`: R2 to R4, the notes of R7 and R9, the entries that a run held back does not get, and the refresh told
+  before the writes.
 - `backlog.md`: R10, R12, R14, R16 and R17; `categorisation.md`: R11; `themes.md`: R12 to R14: the notices of the mode.
+- `collaborative-priorities.md`: R15, the report of an import whose sync was held back.
 - `application-theme.md`: R4, the sentence of the header. `exports-and-sharing.md`: R11, its absence from a shared view.
 - `skeleton.md`: R10, R14 and § Interfaces, the option and the line of the start. `desktop.md`: R3, the message.
 - `storage.md`: R17, the key `dryRun`. `roles-permissions.md`: the two addresses in the table of the rights.

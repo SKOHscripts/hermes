@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.PlannedChange
 import com.skohscripts.hermes.core.PlanningTracker
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
@@ -64,18 +65,54 @@ class PlanningTrackerTest {
         planning.removeLink(1, 50)
         planning.removeLink(1, planning.links(1).single().linkId)
         assertEquals(emptyList(), planning.links(1) + planning.links(2))
-        assertEquals<List<PlannedChange>>(listOf(PlannedChange.AddLink(1, 2, LinkType.IS_BLOCKED_BY), PlannedChange.RemoveLink(1, 50), PlannedChange.RemoveLink(1, -1)), planning.writes)
+        assertEquals<List<PlannedChange>>(listOf(PlannedChange.AddLink(1, 2, LinkType.IS_BLOCKED_BY), PlannedChange.RemoveLink(1, 50, 2), PlannedChange.RemoveLink(1, -1, 2)), planning.writes)
     }
 
-    /** links R24: what no preview plans is refused, never sent. */
+    /** dry-run R13: a milestone and a label are kept as they would be, and the reads that follow answer them so; an empty date clears one; an unknown milestone is refused as the tracker would. */
     @Test
-    fun refusesTheOtherWrites() = runTest {
+    fun keepsMilestonesAndLabels() = runTest {
+        val planning = PlanningTracker(object : DeliveryTracker by inner {
+            override suspend fun labels() = listOf(Label(1, "a", null, true), Label(2, "b", null, true))
+        })
+        val created = planning.createMilestone(MilestoneChange("v2", startDate = "", dueDate = "2027-03-31", description = "Second"))
+        assertEquals(Milestone(-1, "v2", open = true, dueDate = "2027-03-31", description = "Second"), created)
+        val v1 = Milestone(7, "v1", open = true, dueDate = "2027-01-31")
+        val changed = planning.updateMilestone(7, MilestoneChange(startDate = "2027-01-01", dueDate = "", open = false))
+        assertEquals(Milestone(7, "v1", open = false, startDate = "2027-01-01"), changed)
+        assertEquals(listOf(changed, created), planning.milestones())
+        assertEquals("milestone 9 was not found (HTTP 404)", assertFailsWith<TrackerException> { planning.updateMilestone(9, MilestoneChange(title = "v9")) }.message)
+        val label = planning.createLabel("c", "#6699cc")
+        planning.renameLabel("a", "d")
+        planning.deleteLabel("b")
+        assertEquals(listOf("d", "c"), planning.labels().map { it.name })
+        assertEquals<List<PlannedChange>>(
+            listOf(PlannedChange.CreateMilestone(created), PlannedChange.UpdateMilestone(v1, changed), PlannedChange.CreateLabel(label), PlannedChange.RenameLabel("a", "d"), PlannedChange.DeleteLabel("b")),
+            planning.writes,
+        )
+    }
+
+    /** dry-run R6: a plan reads each work item, its links and the milestones once, so that planning first costs no more reads than writing at once. */
+    @Test
+    fun readsOnce() = runTest {
+        val reads = mutableListOf<String>()
+        val planning = PlanningTracker(object : DeliveryTracker by inner {
+            override suspend fun workItem(number: Long) = inner.workItem(number).also { reads += "item $number" }
+            override suspend fun links(number: Long) = inner.links(number).also { reads += "links $number" }
+            override suspend fun milestones() = inner.milestones().also { reads += "milestones" }
+        })
+        planning.workItem(1)
+        planning.update(1, WorkItemChange(milestoneId = 7))
+        planning.update(1, WorkItemChange(milestoneId = 7, addLabels = listOf("c")))
+        planning.links(1)
+        planning.removeLink(1, 50)
+        planning.links(1)
+        assertEquals(listOf("item 1", "milestones", "links 1"), reads)
+    }
+
+    /** links R24: a comment, which no preview plans, is refused, never sent. */
+    @Test
+    fun refusesAComment() = runTest {
         val planning = PlanningTracker(inner)
-        assertFailsWith<UnsupportedOperationException> { planning.createMilestone(MilestoneChange(title = "v2")) }
-        assertFailsWith<UnsupportedOperationException> { planning.updateMilestone(7, MilestoneChange(title = "v2")) }
-        assertFailsWith<UnsupportedOperationException> { planning.createLabel("c", "#000000") }
-        assertFailsWith<UnsupportedOperationException> { planning.renameLabel("a", "c") }
-        assertFailsWith<UnsupportedOperationException> { planning.deleteLabel("a") }
         assertFailsWith<UnsupportedOperationException> { planning.addComment(1, "Hello") }
         assertEquals(emptyList(), planning.writes)
     }

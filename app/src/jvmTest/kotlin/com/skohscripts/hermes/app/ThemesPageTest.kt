@@ -64,7 +64,7 @@ class ThemesPageTest {
     fun close() = store.close()
 
     private fun pages(profile: Profile = this.profile, check: suspend (HttpClient) -> Unit) = testApplication {
-        application { themesPages(profile, tracker, store, Notice(), errors::add) }
+        application { themesPages(profile, tracker, store, Notice(), errors::add, writing(profile, store)) }
         check(createClient { followRedirects = false })
     }
 

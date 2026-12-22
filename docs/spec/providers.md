@@ -155,7 +155,9 @@ configured address.
   fails with "the current role may not write to the delivery tracker: it has none of the capabilities issues.write,
   repository.manage. The personal token does not change this: the role is at fault." The GitLab connector declares
   one read-only path, `/api/graphql`, the query endpoint, where it sends queries only (R28): every other request it
-  sends with a method other than GET, HEAD or OPTIONS is a write for the lock (GRD-09, GRD-17).
+  sends with a method other than GET, HEAD or OPTIONS is a write for the lock (GRD-09, GRD-17). While the dry run of
+  the application is on, a write does not reach the connector, whichever it is: the lock of `dry-run.md` R1 stands in
+  front of it.
 - **R15.** When the connector is built with a plan, for the shadow run (A1), it reads, re-reads, guards and asks the
   lock as it otherwise would, but records each write in the plan instead of sending it, as its method, its path
   without host, and its JSON body; it takes no backup, as nothing is rewritten, and a change answers with the work

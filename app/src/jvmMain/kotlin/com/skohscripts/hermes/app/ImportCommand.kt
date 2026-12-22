@@ -175,6 +175,8 @@ private fun import(
                     store.saveSetting("", "", "shareBase", export.share.base)
                 }
                 for ((day, release, count) in newSnapshots) store.addSnapshot(tracker, project, day, release, count.open, count.closed)
+                // The first write after an import is a deliberate act (dry-run R2).
+                store.saveSetting(tracker, project, DRY_RUN, "on")
                 store.saveSetting(tracker, project, IMPORT_AT, "$now")
                 store.saveSetting(tracker, project, IMPORT_EXPORTED_AT, time(export.exportedAt).toString())
             }

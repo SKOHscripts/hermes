@@ -1,7 +1,9 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -24,6 +26,9 @@ fun mockClient(fake: FakeGitLab) = HttpClient(
         respond(answer.bytes ?: answer.body.encodeToByteArray(), HttpStatusCode.fromValue(answer.status), headers)
     },
 )
+
+/** The dry run of a store where nobody chose yet, off: the pages write, as after a person turned it off (dry-run R2). */
+internal fun writing(profile: Profile, store: LocalStore) = DryRun(store, profile.deliveryTracker, byDefault = false)
 
 private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
 

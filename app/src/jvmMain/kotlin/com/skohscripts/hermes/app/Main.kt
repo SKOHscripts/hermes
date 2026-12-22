@@ -37,8 +37,8 @@ import java.nio.file.Path
 import kotlin.system.exitProcess
 import io.ktor.client.engine.cio.CIO as ClientCIO
 
-const val USAGE = """usage: hermes [--profile PATH] [--port N] [--network] [--window]
-       hermes --demo [--port N] [--network] [--window]
+const val USAGE = """usage: hermes [--profile PATH] [--port N] [--network] [--window] [--dry-run]
+       hermes --demo [--port N] [--network] [--window] [--dry-run]
        hermes --check-keyring [--profile PATH]
        hermes token set [--request-tracker] [--profile PATH]
        hermes import FILE [--profile PATH] [--write]
@@ -150,7 +150,8 @@ suspend fun launch(
     var checkKeyring = false
     var network = false
     var window = false
-    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring", "--network", "--window")
+    var dryRun = false
+    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring", "--network", "--window", "--dry-run")
     while (rest.isNotEmpty()) {
         val option = rest.removeFirst()
         if (option !in known) return usageError(err, "unknown option $option")
@@ -168,13 +169,14 @@ suspend fun launch(
             "--check-keyring" -> checkKeyring = true
             "--network" -> network = true
             "--window" -> window = true
+            "--dry-run" -> dryRun = true
             "--request-tracker" -> requestKey = true
         }
     }
     if (demo && profilePath != null) return usageError(err, "--demo reads the example profile: leave out --profile")
 
     val desktop = Desktop(window, env, machine)
-    if (demo) return startDemo(port, out, err, network, desktop)
+    if (demo) return startDemo(port, out, err, network, desktop, dryRun)
     val path = profilePath ?: defaultProfilePath(env)
     val profile = loadProfile(path, err) ?: return Launch.Exit(2)
     if (tokenSet) return Launch.Exit(storeToken(readToken(), keyring, profile.name, out, err, requestKey))
@@ -198,7 +200,8 @@ suspend fun launch(
     val lock = try {
         InstanceLock.take(folder) ?: return Launch.Exit(0).also {
             val port = withContext(Dispatchers.IO) { InstanceLock.port(folder) }
-            out(if (port == null) "HERMES already runs (data folder $folder)." else "HERMES already runs at http://$HOST:$port/ (data folder $folder).")
+            val ignored = if (dryRun) " Its dry run is unchanged: --dry-run is ignored." else ""
+            out((if (port == null) "HERMES already runs (data folder $folder)." else "HERMES already runs at http://$HOST:$port/ (data folder $folder).") + ignored)
             if (window && port != null) openWindow("http://$HOST:$port/", env, folder, machine)
         }
     } catch (e: IOException) {
@@ -208,7 +211,7 @@ suspend fun launch(
     val store = openStore(env, err) ?: return Launch.Exit(2).also { lock?.release() }
     // The roles of the data folder, or else those handed with the image (desktop R7).
     val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
-    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock, outbound)
+    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock, outbound, dryRun)
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -254,7 +257,7 @@ private fun isFree(port: Int): Boolean = try {
     false
 }
 
-private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -> Unit, network: Boolean, desktop: Desktop): Launch {
+private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -> Unit, network: Boolean, desktop: Desktop, dryRun: Boolean): Launch {
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
     val fake = DemoData.fake()
     val demoServer = FakeGitLabServer.start(fake)
@@ -267,7 +270,7 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
     out("Demo request tracker at ${demoRequests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.")
     val (store, file) = openDemoStore()
-    return serve(profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, store, fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop)
+    return serve(profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, store, fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop, forceDryRun = dryRun)
 }
 
 /**
@@ -306,10 +309,15 @@ private suspend fun serve(
     lock: InstanceLock? = null,
     /** The way to the trackers (providers R30); the demo reaches its own directly. */
     outbound: Outbound = Outbound.DIRECT,
+    /** Whether the command line keeps the dry run on (dry-run R3). */
+    forceDryRun: Boolean = false,
 ): Launch {
     useLanguage(profile.language)
     val settings = profile.deliveryTracker
-    val tracker = GitLabTracker(settings.apiUrl, settings.project, token, outbound.client(settings.apiUrl), descriptionWrites(profile, store))
+    // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
+    val dryRun = DryRun(store, settings, forceDryRun, byDefault = demo == null)
+    // The one place that builds a connector: the pages know it behind the lock of the dry run only, whichever it is (dry-run R1).
+    val tracker = dryRun.lock(GitLabTracker(settings.apiUrl, settings.project, token, outbound.client(settings.apiUrl), descriptionWrites(profile, store)))
     if (demo != null) {
         // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.
         try {
@@ -334,6 +342,7 @@ private suspend fun serve(
             this.share = share
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
+            this.dryRun = { dryRun.on }
         }
         themeAssets()
         homePage()
@@ -342,24 +351,26 @@ private suspend fun serve(
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice)
         refreshRoute(profile, tracker, store, notice, err)
         backlogPage(profile, store, notice)
-        backlogEdit(profile, tracker, store, notice, err)
-        categorisationPage(profile, tracker, store, notice, err)
-        milestonesPage(profile, tracker, store, notice, err)
+        backlogEdit(profile, tracker, store, notice, err, dryRun)
+        categorisationPage(profile, tracker, store, notice, err, dryRun)
+        milestonesPage(profile, tracker, store, notice, err, dryRun)
         // Without its key the request tracker is not read (links R7).
         val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, outbound.client(tracker.apiUrl)) } }
         val journal = Journal(store, profile)
-        val linkSync = LinkSync(profile, store, requests, err, tracker, journal)
+        val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)
         linksPage(profile, store, notice, linkSync, share = share)
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
-        syncPage(profile, store, notice, linkSync, tracker, err, journal)
+        syncPage(profile, store, notice, linkSync, tracker, err, dryRun, journal)
+        dryRunPages(profile, store, notice, dryRun)
         historyPage(profile, store)
         toDoPage(profile, store, notice)
         reportPage(profile, store)
-        themesPages(profile, tracker, store, notice, err)
+        themesPages(profile, tracker, store, notice, err, dryRun)
         releaseNotesPages(profile, tracker, store, notice, err)
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
+    if (withContext(Dispatchers.IO) { dryRun.on }) out("Dry run: nothing is written to the tracker.")
     outbound.lines(listOfNotNull(settings.apiUrl, profile.requestTracker?.apiUrl)).forEach(out)
     if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
     val running = Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile) { lock?.release() }
