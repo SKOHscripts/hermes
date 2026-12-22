@@ -16,7 +16,7 @@ body {
   font-family: var(--font-mono); font-size: var(--type-title-l); line-height: var(--line-title-l);
   font-weight: var(--weight-bold);
 }
-.app-bar nav { flex: 1 1 0; min-width: var(--card-min); }
+.app-bar nav { flex: 1 1 0; min-width: min(var(--card-min), 100%); }
 .app-bar ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); list-style: none; margin: 0; padding: 0; }
 .app-bar li > * { display: inline-flex; align-items: center; min-height: var(--button-height); }
 .app-bar nav a { color: var(--text-2); text-decoration: none; font-weight: var(--weight-medium); }
