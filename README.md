@@ -6,7 +6,7 @@
 
 > [!WARNING]
 > **Under active development.** HERMES is being rebuilt here, specification first, from a tool used in production
-> elsewhere. There is nothing to install yet.
+> elsewhere. Its first versions run on Linux, and do not replace that tool yet.
 
 HERMES will help teams steer their IT products. It keeps the backlog in sync across issue trackers, shares
 prioritisation between stakeholders, resolves dependencies between tickets, and forecasts delivery dates
@@ -29,7 +29,7 @@ The phases of the rebuild and where the work stands: [Roadmap](https://skohscrip
 
 ## Using HERMES
 
-What can be used today and what the first version will offer:
+How to install HERMES, start it, and what each page does:
 [Using HERMES](https://skohscripts.github.io/hermes/about/use/).
 
 ## Follow the work

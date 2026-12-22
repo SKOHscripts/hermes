@@ -32,13 +32,17 @@ section to the site, in English, content first: its look follows the current sit
     the [wip] suite, each step linking to its decision.
   - **Roadmap** (`/about/roadmap/`): the phases of the plan in plain words, what each one delivers to a user, and where
     the work stands, with a link to the plan and to the [wip] progress page.
-  - **Using HERMES** (`/about/use/`): what can be used today (nothing to install yet), how to follow the work, and what
-    the first usable version will offer.
+  - **Using HERMES** (`/about/use/`): how to install a version and start it for the first time (R5), what each page
+    does, WALL-E, the use on a company network, the move from the Python version, and how to follow the work.
 - **R2.** The home page links to the four pages under its description.
 - **R3.** The README keeps its header, its warning, its two-paragraph description and its licence; its user sections
   become a heading, one sentence and a link each ("What HERMES does", "Story", "Roadmap", "Using HERMES"); "Follow the
   work", which is for contributors, stays as it is.
 - **R4.** The build fails (wip `docs-site.md` R16) when an "About" page links to a file that does not exist, like any page.
+- **R5.** "Using HERMES" says how to install a released version on Linux, from its releases page: the files to
+  download, under the names the release workflow gives them (`build.md` R10), the check of the download, where to
+  extract, how to update; then the first start: the shortest valid profile, the token, the first refresh, and the
+  preview to read before the first synchronisation.
 
 ### Business rules and data
 
@@ -63,11 +67,15 @@ section to the site, in English, content first: its look follows the current sit
 - R1, R2: the built site has the four pages in the sidebar after "Overview", the roadmap shows the phases table, and the home page links to them under its description (the generator's `test_about_section`, in SKOHscripts/wip, tools/test_make_site.py).
 - R3: the README links to the four pages (`tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about`).
 - R4: a broken link in an "About" page, or a missing page, fails the build (the generator's `test_about_broken_link`, in SKOHscripts/wip, tools/test_make_site.py).
+- R5: the page names the files that the release workflow publishes, and its profile holds the keys that
+  `profiles/profile.schema.json` requires and no other
+  (`tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install`).
 
 ### Out of scope / deferred
 
 - **Design**: no visual change (wip decision 0002, point 4).
-- **A user guide**: written when the first usable version exists (Phase 4 onwards).
+- **A guide with captures**, one page per screen: "Using HERMES" describes each page in a paragraph, and the home page
+  of the application says what each one is for (`skeleton.md` R11).
 
 ## 2. Technical solution
 
@@ -87,6 +95,7 @@ the phases (wip `docs-site.md` R3, R4).
 | R2 | `docs-site.json` | the generator's tests, in wip |
 | R3 | `README.md` | `tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about` |
 | R4 | `docs-site.json` | the generator's tests, in wip |
+| R5 | `docs/about/use.md` | `tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install` |
 
 ### Decisions and pitfalls
 
@@ -96,6 +105,9 @@ the phases (wip `docs-site.md` R3, R4).
   "What HERMES does" page summarises each domain and links to it rather than copying the tables.
 - **A marker for the phases** (2026-12-06): the roadmap's status comes from the plan's table, never written twice.
   Rejected: a status written by hand on the roadmap page, which drifts from the plan.
+- **The install page is tested against the release workflow** (2026-12-22): the page went on saying "nothing to
+  install" for four days after the application had an archive to release. A test cannot tell when a text is out of
+  date, but it keeps the names of the files and the shortest profile true.
 - **Pitfall**: the phases table replaces one line of the roadmap source, so an error reported after the marker names a
   line number of the expanded text. Keep the marker near the end of the page.
 

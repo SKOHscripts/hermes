@@ -83,6 +83,8 @@ jobs:
         run: ./gradlew --no-daemon check -x linuxX64Test
       - name: Application image
         run: ./gradlew --no-daemon :app:packageAppImage
+      - name: Example profile of the image
+        run: diff -r profiles app/build/jpackage/hermes/profiles
       - name: Start the packaged application
         run: |
           app/build/jpackage/hermes/bin/hermes --demo --port 8000 > "$RUNNER_TEMP/hermes.log" 2>&1 &

@@ -94,9 +94,14 @@ tasks.register<Exec>("packageAppImage") {
     inputs.dir(runtimeImage)
     val desktopLauncher = layout.projectDirectory.file("packaging/hermes-desktop.properties")
     inputs.file(desktopLauncher)
+    // The example profile and its schema, to copy from (docs/spec/build.md R6). Not `--app-content`, which puts them in
+    // lib/: the message of a missing profile says profiles/example.json.
+    val exampleProfiles = rootProject.layout.projectDirectory.dir("profiles").asFile
+    inputs.dir(exampleProfiles)
     inputs.property("version", version)
     outputs.dir(appImage)
     doFirst { appImage.get().asFile.deleteRecursively() } // jpackage refuses an existing image
+    doLast { exampleProfiles.copyRecursively(appImage.get().asFile.resolve("hermes/profiles")) }
     executable = "${jdkHome.get()}/bin/jpackage"
     args(
         "--type", "app-image", "--name", "hermes", "--app-version", version.get(),

@@ -1,35 +1,59 @@
 # Using HERMES
 
-## Today
+## Install
 
-There is nothing to install yet: HERMES is being specified and rebuilt (see the [roadmap](roadmap.md)). What you can
-use today is this site, which shows the work as it happens.
+HERMES runs on Linux, on x86-64 machines. It comes as one archive that holds everything it needs, Java included; you
+need no administrator right.
 
-## Follow the work
+1. From the latest version of the [releases page](https://github.com/SKOHscripts/hermes/releases), download
+   `hermes-X.Y.Z-linux-x64.tar.gz` and `SHA256SUMS`, where `X.Y.Z` is the version.
+2. In the folder of the download, check the archive, then extract it:
 
-- The [plan](../plan/README.md) gives the phases, their deliverables and their exit criteria.
-- The [inventory](../inventory/guards.md) lists every feature the new HERMES must keep, domain by domain.
-- The [specifications](../spec/README.md) say what each part does, before it is built.
-- The [decisions](../decisions/0001-kotlin-multiplatform-rewrite.md) record each choice and the options it set aside.
-- [Issues](https://github.com/SKOHscripts/hermes/issues) on GitHub are where questions and ideas go.
+   ```bash
+   sha256sum --check --ignore-missing SHA256SUMS
+   mkdir -p ~/.local/opt ~/.local/bin
+   tar -xzf hermes-X.Y.Z-linux-x64.tar.gz -C ~/.local/opt
+   ```
 
-## The first usable version
+3. Put its two commands in your path, when `~/.local/bin` is in it; otherwise, call them from
+   `~/.local/opt/hermes/bin`:
 
-The walking skeleton (phase 4) is the first version you can run: a desktop application that connects to a delivery
-tracker, reads its issues and shows them, and the CI robot WALL-E running in the tracker's pipeline. Each following
-slice adds a domain from [what HERMES does](index.md): backlog, dependencies, queues, forecasts and the rest. A user
-guide will come with that version.
+   ```bash
+   ln -s ~/.local/opt/hermes/bin/hermes ~/.local/opt/hermes/bin/hermes-desktop ~/.local/bin/
+   ```
 
-The first slice that writes is the dependency engine: WALL-E, run by a scheduled job of the tracker's pipeline with a
-profile file, keeps the blocked-by sections, native links, priorities, releases and blocked label of a project in order,
-and can try it first in dry run. Its options, variables and the job to copy are in the
-[CI robot specification](../spec/ci-robot.md).
+4. Look around on invented data, with nothing to configure: `hermes-desktop --demo`.
 
-In the same job, WALL-E can chase the categorisation. When the profile asks for reminders, it posts a comment on
-each open item that has missed a criterion for two days, naming the author and what is missing, with the themes of
-the linked items as suggestions; it sets a marker label, follows up after a week without change, three times at
-most, then leaves a "no answer" label and stops. Once the item is complete the labels go away by themselves. The
-delays, the labels and the number of reminders per run are settings of the profile and options of the command.
+To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the new archive in its place. Your profile
+(`~/.config/hermes`) and your data (`~/.local/share/hermes`) are elsewhere, and stay.
+
+## First start
+
+1. Write your profile, the file that tells HERMES your tracker and your words. `name` and `deliveryTracker` are enough
+   to start:
+
+   ```json
+   {
+     "name": "my-product",
+     "deliveryTracker": {
+       "provider": "gitlab",
+       "apiUrl": "https://gitlab.example.org/api/v4",
+       "project": "example-group/example-project"
+     }
+   }
+   ```
+
+   Save it as `~/.config/hermes/profile.json`. The archive holds an example with every section, `profiles/example.json`,
+   to copy from: take only the sections you use, with your own labels. If you come from the Python version, do not
+   write it: see [Move from the Python version](#move-from-the-python-version).
+2. Give the token of your tracker, a personal access token of GitLab with the scope `api`: `hermes token set` asks for
+   it and stores it in the keyring of your session. On a machine without keyring, set the variable
+   `HERMES_DELIVERY_TRACKER_TOKEN` instead.
+3. Start `hermes-desktop`, open "Work items" and press "Refresh": HERMES reads your project. Reading writes nothing to
+   the tracker.
+4. Before the first "Synchronise", look at "Preview the synchronisation": it lists every change that would be sent.
+
+## What each page does
 
 The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone
 or label, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody has
@@ -130,7 +154,7 @@ one of them or to the items created in the last days, and gives the missing labe
 time. A theme that has sub-themes counts as missing until the item carries one of them. The rules are in the
 [categorisation specification](../spec/categorisation.md).
 
-The application also has a "To do" page: the open work of a project sorted into queues, one per step, from what is nearly
+The "To do" page shows the open work of a project sorted into queues, one per step, from what is nearly
 done to what must still be specified, then what waits for a request and the inconsistencies to fix. You choose how
 many lines each queue shows and which initiatives come first, and two buttons copy the list for a message to the team.
 Try it on invented data with `hermes --demo`; the rules are in the
@@ -185,6 +209,19 @@ in the [history specification](../spec/history.md).
 HERMES opens on its home page: one tile per page, with what the page is for and what you can do there, and a link
 to this documentation. "Home", first in the navigation of every page, brings you back to it.
 
+## The CI robot
+
+WALL-E is the second program of each release, `wall-e-X.Y.Z-linux-x64`. Run by a scheduled job of the tracker's pipeline
+with a profile file, it keeps the blocked-by sections, native links, priorities, releases and blocked label of a project
+in order, and can try it first in dry run. Its options, variables and the job to copy are in the
+[CI robot specification](../spec/ci-robot.md).
+
+In the same job, WALL-E can chase the categorisation. When the profile asks for reminders, it posts a comment on
+each open item that has missed a criterion for two days, naming the author and what is missing, with the themes of
+the linked items as suggestions; it sets a marker label, follows up after a week without change, three times at
+most, then leaves a "no answer" label and stops. Once the item is complete the labels go away by themselves. The
+delays, the labels and the number of reminders per run are settings of the profile and options of the command.
+
 ## On a company network
 
 HERMES follows the variables your machine already sets for other tools: `https_proxy` (or `HTTPS_PROXY`) and
@@ -213,3 +250,13 @@ and why, and the settings your profile gives another value; it writes nothing. R
 import. The import is done once, into an application that has no link and no draft yet: to start over, remove the
 data folder. Roles are created again on the "Roles" page, and the file is to delete once imported. The rules are
 in the [cutover import specification](../spec/cutover-import.md).
+
+## Follow the work
+
+HERMES does not replace the Python version yet: the [roadmap](roadmap.md) says what is left before version 1.0.0.
+
+- The [plan](../plan/README.md) gives the phases, their deliverables and their exit criteria.
+- The [inventory](../inventory/guards.md) lists every feature the new HERMES must keep, domain by domain.
+- The [specifications](../spec/README.md) say what each part does.
+- The [decisions](../decisions/0001-kotlin-multiplatform-rewrite.md) record each choice and the options it set aside.
+- [Issues](https://github.com/SKOHscripts/hermes/issues) on GitHub are where questions and ideas go.

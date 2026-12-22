@@ -67,7 +67,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `app/build/jpackage/hermes/`: `bin/hermes` starts the application with the Java 21 runtime bundled in the image,
   never a Java of the host, so the host needs no JDK (DSK-01, as a directory instead of a single file: see
   § Decisions). The image has a second launcher, `bin/hermes-desktop`, which starts `hermes --window`
-  (`desktop.md` R1).
+  (`desktop.md` R1), and the example profile with its schema in `profiles/`, next to `bin`: whoever has only the
+  archive copies `profiles/example.json` as the message of a missing profile says (`skeleton.md` R7).
 - **R7.** When a contributor runs `./gradlew :wall-e:linkReleaseExecutableLinuxX64`, HERMES writes the native WALL-E
   to `wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe`. It needs no JVM, no libcurl and no OpenSSL on the host:
   `ldd` lists none of `libcurl`, `libssl` or `libcrypto`.
@@ -76,8 +77,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **R8.** On every pull request and every push to `main`, the "HERMES checks" workflow proves, in two jobs that run in
   parallel with the `tools` job:
-  - `jvm`: every check of R1 except the linuxX64 tests, R3 included; then the application image of R6, started with
-    `--demo`, answers `GET /work-items` with the demo work items (`skeleton.md`) within 60 s;
+  - `jvm`: every check of R1 except the linuxX64 tests, R3 included; then the application image of R6, whose
+    `profiles/` is the repository's and which, started with `--demo`, answers `GET /work-items` with the demo work
+    items (`skeleton.md`) within 60 s;
   - `native`: the linuxX64 tests of every module, then the release binary of R7, whose `--version` runs and whose
     `ldd` output names no libcurl, OpenSSL or libcrypto. The binary is kept as the run's artefact `wall-e-linux-x64`
     for 7 days.
@@ -173,8 +175,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   minor, and `1.0.0` is the cutover release (Phase 6). `main` carries the next version to release: after a release,
   a pull request raises `hermes.version`.
 - **Release files.** `hermes-X.Y.Z-linux-x64.tar.gz` holds the directory `hermes/` of R6, run as
-  `hermes/bin/hermes`. `wall-e-X.Y.Z-linux-x64` is the binary of R7, renamed. `SHA256SUMS` holds one line per file,
-  in the format of `sha256sum`.
+  `hermes/bin/hermes`; the user page says how to install it (`user-pages.md` R5). `wall-e-X.Y.Z-linux-x64` is the
+  binary of R7, renamed. `SHA256SUMS` holds one line per file, in the format of `sha256sum`.
 
 ### Errors and edge cases
 
@@ -388,6 +390,10 @@ None.
 - **A portable application image, not a single file** (2026-12-17). jpackage makes an installer or a directory, never
   one executable file; the `.tar.gz` of the directory is the closest to the reference's single executable (DSK-01),
   and runs on any Linux distribution, which a `.deb` does not. The size accepted in decision 0003 holds.
+- **The example profile next to `bin`** (2026-12-22): it was only in the application's jar, for the demo, so the
+  message that says to copy `profiles/example.json` named a file the archive did not have. The task copies the folder
+  once jpackage is done. Rejected: jpackage's `--app-content`, which puts it in `lib/`, away from the path the message
+  gives; a command that writes a first profile, one more behaviour for a copy.
 - **The runtime compressed** (2026-12-18, at implementation): without `--compress zip-6`, the image weighs 108 MB, above
   the 80 MB of decision 0003; with it, 77 MB (54 MB as `.tar.gz`), measured with the JDK 21 of an Arch Linux machine.
   Rejected: dropping `java.desktop`, which `jdeps` reports for the libraries of the keyring (a class missing at run
