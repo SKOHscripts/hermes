@@ -63,10 +63,10 @@ These are the features of this domain in the reference implementation (Python, `
 
 - **Reference defects are fixed, not reproduced** (owner, 2026-12-18): the rewrite corrects BKL-13 and BKL-17. The corrected behaviour is written in the
   domain's spec, and the parity oracle does not pin the defect ([conformance spec](../spec/conformance.md)).
-- **The label migration is deferred** (recommended, owner's delegation of 2026-12-19): BKL-08 and BKL-37 to BKL-42 are `never` used
-  any more, they served one past change of label scheme (genericity notes). Defer to after cutover, as an improvement
-  for the generic version (rename or merge any label family): it is costly, and the cutover (#28) only has to check
-  that no label of the reference profile is still in the old form.
+- **The label migration leaves parity** (owner, 2026-12-22, #177): BKL-08 and BKL-37 to BKL-42 are `never` used any
+  more, they served one past change of label scheme (genericity notes), and they are costly. The cutover (#28) only has
+  to check that no label of the reference profile is still in the old form. This replaces the choice of 2026-12-19,
+  which deferred it to after the cutover.
 - **BKL-13 stays under the defect decision** (recommended, owner's delegation of 2026-12-19): `never` used, since the page cannot reach
   the filter; kept and corrected as decided above.
 

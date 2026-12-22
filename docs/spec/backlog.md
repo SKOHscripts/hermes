@@ -308,8 +308,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
   (BKL-43) is the "blocked" mark of the lines (`work-queues.md`).
 - **Rights** (BKL-20), and the hygiene window and list size as settings (the rest of BKL-09): the slice "Settings,
   secrets, roles, sharing, history".
-- **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): deferred to after the cutover
-  (`docs/inventory/backlog.md`, "Decisions"), #177.
+- **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): dropped, as
+  it is never used any more in the reference (`docs/inventory/backlog.md`, "Decisions", #177). A label is renamed in
+  the tracker, then in the profile.
 
 ## 2. Technical solution
 
