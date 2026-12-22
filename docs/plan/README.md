@@ -51,7 +51,9 @@ We start from clean foundations: no code is copied as is. Each feature is invent
 
 ## Phases
 
-Each phase is a GitHub milestone. The status column is updated when a phase starts or ends.
+Each phase is a GitHub milestone. The status column is updated when a phase starts or ends. Every open issue is in the
+milestone of its phase; one that waits for something outside the plan, such as a library or a failure that comes back,
+or for the release 1.0.0, is in the milestone "Backlog".
 
 | Phase | Deliverable | Exit criterion | Status |
 |---|---|---|---|
@@ -61,7 +63,7 @@ Each phase is a GitHub milestone. The status column is updated when a phase star
 | 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | in progress |
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | in progress |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | in progress |
-| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | not started |
+| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | in progress |
 | 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | not started |
 | 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | not started |
 
@@ -182,6 +184,9 @@ then shadow run with zero difference, then done.
 - Import the reference data and retire the Python version (#28).
 - The dry run of the application, for the weeks when both versions run side by side and only one of them writes, is
   specified in [`dry-run.md`](../spec/dry-run.md) (#201).
+- What the daily use of the new application asks for before the Python version stops: a softer look, on the screen
+  approved for the suite (#204), then the exported documents and the copied lists in the same colours (#172),
+  and the messages that the packaged application prints when it stops (#84, #166).
 
 ### Phase 7: Second provider
 
