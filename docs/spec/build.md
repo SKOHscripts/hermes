@@ -9,8 +9,8 @@ suite. Files covered: `settings.gradle.kts`, `build.gradle.kts`, `gradle.propert
 `.github/workflows/release.yml`, `conformance/fixtures/`. Tests: the Gradle task `checkModuleDependencies`, the
 workflow runs, `ConformanceReplayTest.kt`, and the tests of `skeleton.md` that print the version._
 
-Status: implemented on 2026-12-18; the release workflow (R10, R11) has not run yet: its first run is the release
-`v0.1.0`. Ticket: #27.
+Status: implemented on 2026-12-18; the release workflow (R10, R11) published `v0.1.0`, its first run, on 2026-12-22;
+no run has been refused by the gate yet (§ Success criteria). Ticket: #27.
 
 ## 1. Business need
 
