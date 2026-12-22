@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.WorkItem
@@ -50,10 +52,16 @@ class WorkbookPagesTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun pages(profile: Profile = example, requests: RequestTracker? = null, check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(
+        profile: Profile = example,
+        requests: RequestTracker? = null,
+        tracker: DeliveryTracker? = null,
+        dryRun: DryRun = writing(profile, store),
+        check: suspend (HttpClient) -> Unit,
+    ) = testApplication {
         application {
             val notice = Notice()
-            val sync = LinkSync(profile, store, requests)
+            val sync = LinkSync(profile, store, dryRun, requests, tracker = tracker)
             linksPage(profile, store, notice, sync, now = { now })
             workbookPages(profile, store, notice, sync, now = { now })
         }
@@ -194,6 +202,24 @@ class WorkbookPagesTest {
         pages { client ->
             client.upload(sheet(101.0))
             assertParts(client.get("/links/import").bodyAsText(), "<p>No sync ran: the key of the request tracker is not known.</p>")
+        }
+    }
+
+    /** dry-run R7: while the dry run is on, the sync that follows an import sends nothing: the report says how many writes were held back, with a link to their list. */
+    @Test
+    fun saysWhatTheSyncOfAnImportHeldBack() {
+        val item = WorkItem(13, "Old import", WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/13", "Goal")
+        val tracker = InMemoryTracker(listOf(item))
+        val dryRun = DryRun(store, example.deliveryTracker)
+        pages(requests = StubRequests(mutableMapOf(101L to Request(101, "Export", "New", "Batch A")), emptyMap()), tracker = tracker, dryRun = dryRun) { client ->
+            links.change { listOf(RequestLink(101, listOf(13))) }
+            client.upload(writeWorkbook("prioritisation", listOf(listOf(SheetCell("requestId"), SheetCell("priority:bo")), listOf(SheetCell(number = 101.0), SheetCell(number = 1.0)))))
+            assertParts(
+                client.get("/links/import").bodyAsText(),
+                "1 value replaced", "<p>Dry run: 1 write held back, nothing was sent. <a href=\"/sync/held\">Read what would be written</a></p>",
+            )
+            assertEquals(item, tracker.workItem(13))
+            assertEquals("/links", dryRun.last!!.operation.back)
         }
     }
 

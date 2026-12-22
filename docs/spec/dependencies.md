@@ -240,19 +240,22 @@ reference's order and applies them, so that native WALL-E replaces the generated
   request tracker is known, for each other request that a cached description declares, what the request tracker
   answers, a request that cannot be read staying unknown (the reading of DEP-23). It also gives it the requests of
   the links of each work item (`links.md` R15).
-- **R30.** When `POST /sync` is requested, HERMES does in order, one such operation at a time: the sync of the
-  requests (`links.md` R8 to R14), when the key of the request tracker is known; the refresh of the cache
-  (`storage.md` R16); then, when the refresh succeeded and the profile holds the `dependencies` object, the run,
-  planned (R15, R29) and applied in the planned order (R22), and the refresh again when a write was sent, so that the
-  pages show what was written (PRV-07). A refresh or a plan that fails is said in the notice, as "Dependency run
+- **R30.** When `POST /sync` is requested, HERMES does in order, one such operation at a time: the reads of the sync of
+  the requests (`links.md` R8 to R14), when the key of the request tracker is known, and the plan of its writes; the
+  refresh of the cache (`storage.md` R16); then, when the refresh succeeded and the profile holds the `dependencies`
+  object, the plan of the run (R15, R29) on what these writes would leave; then it sends the writes of the links and
+  those of the run, in the planned order (R22), and refreshes again when the run sent one, so that the pages show what
+  was written (PRV-07). While the dry run is on, or above 50 writes, it sends none and shows them (`dry-run.md` R6 to
+  R9). A refresh or a plan that fails is said in the notice, as "Dependency run
   impossible: <error>" for the plan, and written on the standard error after "sync: "; the notes of the run are
   written there as "sync: note: <note>", and each write that failed as "sync: #<n>: <text>: <error>". HERMES then
   redirects (303) to `/sync`, whose notice holds the sentence of the request sync, the sentence of the refresh, then
   "Dependency run: <w> writes sent, <f> failed (<a> request blockers, <b> ancestor labels and must-have milestone, <c>
   native links, <d> propagation, <e> blocked-by sections, <g> derived states)." or "Dependency run: nothing to write."
   (the summary of DEP-28). A form sent from another origin gets 403. `GET /sync` is the page of the operation: what
-  it does, the button "Synchronise everything", the link "Preview the synchronisation" when the profile has dependency
-  settings or a request tracker, and the sentence "The profile
+  it does, the state of the dry run and its button (`dry-run.md` R4), the button "Synchronise everything", the link
+  "Preview the synchronisation" when the dry run is off and the profile has dependency settings or a request tracker,
+  and the sentence "The profile
   has no dependency settings: the dependency run is left out." when it has none; the navigation of every page gains
   "Synchronise".
 - **R31.** When `GET /sync/preview` is requested, HERMES plans the run (R15, R29) and writes nothing; with a request
@@ -260,7 +263,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   "Dependency run" (`links.md` R24). The page, "Preview of the synchronisation", says
   "<n> work items read, <w> writes planned.", lists the notes, and shows the planned writes in order, one row each:
   the work item, "#<n>" linking to its web address and followed by its title when the cache knows it, the step, and
-  what would change with its cause, the journal text of R16 to R20 and R28 (DEP-14, DEP-29). Nothing planned shows
+  what would change with its cause, the journal text of R16 to R20 and R28 (DEP-14, DEP-29), the lines of a
+  description that would change being folded in the row (`dry-run.md` R10). Nothing planned shows
   "Nothing to write."; a read that fails shows "Dependency run impossible: <error>"; a profile without the
   `dependencies` object shows the sentence of R30 in place of the run.
 - **R32.** When the application shows a note of the run, in the preview (R31) or in the history (`history.md` R4), it
@@ -430,7 +434,8 @@ Phase 5, named here.
   the version inversion alert, DEP-17 (fixture `dependencies/versionInversions.json`): #114, the slice "Backlog
   steering" having been closed without them. The three fixtures stay pending until then. Editing the blockers from
   the item edit form, DEP-22, is `backlog.md` R13 and R14. The preview shows each write with its cause, not the
-  current and target values side by side as the reference's page does (DEP-29): the journal text names the target.
+  current and target values side by side as the reference's page does (DEP-29), the lines of a description apart
+  (`dry-run.md` R10): the journal text names the target.
 - **The labels after a label write** (fixture `dependencies/applyLabelChange.json`): the reference predicts them, a
   scoped label replacing the labels of its scope, when the tracker does not answer them; the connector answers the
   work item after each change (`providers.md` R10), and exclusive scoped labels are a capability to declare
@@ -493,7 +498,7 @@ None: nothing is stored.
 | `toWorkItemChange` | the item's current level or `null`, priority scale, milestone IDs by title | `WorkItemChange` or `null` |
 
 | `DependencyRun.plan` | none (the tracker, settings, work-item link and request versions are the run's) | `RunPlan(items, notes, writes, planned)` |
-| `DependencyRun.apply` | the writes to send, in order | one `RunResult(write, error)` per write |
+| `DependencyRun.apply` | the writes to send, in order; the tracker they go to, the run's by default | one `RunResult(write, error)` per write |
 | `DependencySettings.sectionFormat` | the connector's work-item link | `SectionFormat` |
 
 The fixtures' inputs map to these parameters: `section.heading` and `section.liftedWord` to one-spelling lists,
@@ -501,7 +506,7 @@ The fixtures' inputs map to these parameters: `section.heading` and `section.lif
 
 A `RunWrite` holds its item, its `RunStep` (`THEMES`, `LINKS`, `PROPAGATION`, `SECTIONS`, `DERIVED_STATES`), its
 text (R16 to R20), and what it sends: a blocker to link (`link`, with the `replaces` link ID of a "relates to"
-link), or a `WorkItemChange`, with the description read by R15 (`read`) and whether the sync marker is set when it
+link, negative for a mark planned with the run, which is looked up when it is sent, `dry-run.md` R6), or a `WorkItemChange`, with the description read by R15 (`read`) and whether the sync marker is set when it
 is sent (`syncLinks`).
 
 **Profile keys** (R25), in the optional `dependencies` object of a profile; every key is required unless said, every
@@ -543,13 +548,13 @@ string has at least one character, and every list holds strings of at least one 
 | R26, R27 | `Section.kt`, `Run.kt` | `DependenciesTest.kt`, `DependencyRunTest.kt` |
 | R28 | `Run.kt` | `DependencyRunTest.kt` |
 | R29 to R31 | `SyncPage.kt` | `SyncPageTest.kt` |
-| R32 | `Run.kt` (`RunNote`, `RunNoteKind`), `SyncPage.kt::worded`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt::wordsTheNotesOfTheRun`, `DependencyRunTest.kt::fillsTheSentenceOfANoteOnce` |
+| R32 | `Run.kt` (`RunNote`, `RunNoteKind`), `DryRun.kt::worded`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt::wordsTheNotesOfTheRun`, `DependencyRunTest.kt::fillsTheSentenceOfANoteOnce` |
 | R25 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 
 ### Decisions and pitfalls
 
 - **"Synchronise everything" has its page** (2026-12-19, #112): the reference puts the button on every tab; here
-  every page links to the page of the operation, which says what it writes and offers the preview first. An
+  every page links to the page of the operation, which says what it writes and offers the preview or the dry run. An
   operation that rewrites descriptions deserves one more click.
 - **The run reads the project again** (2026-12-19, #112): the refresh fills the cache and the run reads the tracker
   itself (R15), so a full sync reads the work items twice, three times when it wrote. The run stays the one WALL-E

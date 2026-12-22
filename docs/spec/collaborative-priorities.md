@@ -134,7 +134,8 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
 
 - **R15.** When an import read at least one request that had a link and created none, and the key of the request
   tracker is known, HERMES then synchronises the links (`links.md` R8 to R14), so that the steering blocks say
-  the new priorities, and the report says the sentence of that sync. Else the report says why no sync ran: "No
+  the new priorities, and the report says the sentence of that sync, or, when its writes were held back, how many,
+  with a link to their list (`dry-run.md` R7, R9). Else the report says why no sync ran: "No
   sync ran: the import changed no request that had a link.", "No sync ran: synchronise the links the import
   created, once their work items are given.", or "No sync ran: the key of the request tracker is not known."
   (PRI-06).

@@ -180,6 +180,8 @@ then shadow run with zero difference, then done.
 ### Phase 6: Cutover
 
 - Import the reference data and retire the Python version (#28).
+- The dry run of the application, for the weeks when both versions run side by side and only one of them writes, is
+  specified in [`dry-run.md`](../spec/dry-run.md) (#201).
 
 ### Phase 7: Second provider
 

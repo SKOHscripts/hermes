@@ -5,14 +5,18 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
 import io.ktor.http.encodeURLParameter
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.contentType
 import io.ktor.server.request.header
 import io.ktor.server.request.host
 import io.ktor.server.request.port
+import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.post
@@ -114,6 +118,10 @@ internal fun FlowContent.historyLine(readAt: Instant?, today: java.time.LocalDat
         button(type = ButtonType.submit) { +message("backfill.button") }
     }
 }
+
+/** The fields of the form sent, none when the call carries no form: a button without a field may be sent without one. */
+internal suspend fun ApplicationCall.form(): Parameters =
+    if (request.contentType().match(ContentType.Application.FormUrlEncoded)) receiveParameters() else Parameters.Empty
 
 internal suspend fun ApplicationCall.seeOther(address: String) {
     response.header(HttpHeaders.Location, address)

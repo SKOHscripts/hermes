@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.PlannedWrite
+import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -210,6 +211,24 @@ class DependencyRunTest {
         assertEquals(listOf(13L, 12L, 14L, 15L, 10L, 11L), stub.links.getValue(10).map { it.number })
         assertEquals(listOf(10L, 11L, 13L, 14L), syncedBlockers(stub.items.getValue(10).description, format))
         assertEquals(emptyList(), run(gitlab(stub(item(10, description), links = links)), quiet.copy(nativeLinks = false)).plan().writes.journal(RunStep.LINKS))
+    }
+
+    /** dry-run R6: a run planned after a related mark that is not sent yet replaces that mark once it is, and goes without it when it was refused. */
+    @Test
+    fun replacesAMarkPlannedWithIt() = runTest {
+        for (sent in listOf(true, false)) {
+            val stub = stub(item(10, section("#11")), item(11))
+            val tracker = gitlab(stub)
+            val planning = PlanningTracker(tracker)
+            planning.addLink(10, 11, LinkType.RELATES_TO)
+            val plan = run(planning, quiet).plan()
+            assertEquals("#10 LINKS: \"blocked by\" link to #11 (replaces \"relates to\")", plan.writes.journal(RunStep.LINKS).first())
+            assertEquals(0, stub.writes.size)
+
+            if (sent) tracker.addLink(10, 11, LinkType.RELATES_TO)
+            assertEquals(emptyList(), run(planning, quiet).apply(plan.writes, to = tracker).mapNotNull { it.error }, "$sent")
+            assertEquals(listOf(11L to LinkType.IS_BLOCKED_BY), stub.links.getValue(10).map { it.number to it.type }, "$sent")
+        }
     }
 
     /** dependencies R18, R24: priorities and releases with their causes, a cycle and a tie noted, a missing milestone noted. */

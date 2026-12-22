@@ -2,9 +2,12 @@ package com.skohscripts.hermes.providers
 
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.CurrentRole
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
+import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HeldTracker
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
@@ -15,6 +18,7 @@ import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.providers.gitlab.GitLabStub
@@ -124,6 +128,43 @@ class TrackerContractTest {
             }
             assertEquals(seed[1], tracker.workItem(1), name)
             assertTrue(backups.isEmpty(), name)
+        }
+    }
+
+    /** dry-run R1: in front of any connector, the lock refuses every write before the connector does anything, answers the reads, and is asked again at each write. */
+    @Test
+    fun holdsEveryWriteBack() = runTest {
+        val refusal = "the dry run is on: nothing is written to the delivery tracker"
+        for ((name, tracker) in connectors()) {
+            var on = true
+            val held = HeldTracker(tracker) { on }
+            val writes = listOf<suspend () -> Unit>(
+                { held.update(1, WorkItemChange(description = "x", milestoneId = 4)) },
+                { held.addLink(1, 2, LinkType.RELATES_TO) }, { held.removeLink(1, 21) },
+                { held.createMilestone(MilestoneChange(title = "v2")) }, { held.updateMilestone(4, MilestoneChange(title = "v2")) },
+                { held.createLabel("a", "#000000") }, { held.renameLabel("shared", "b") }, { held.deleteLabel("shared") }, { held.addComment(1, "x") },
+            )
+            for (write in writes) assertEquals(refusal, failure(write), name)
+            assertEquals(tracker.capabilities, held.capabilities, name)
+            assertEquals(seed.sortedBy { it.number } to seed[1], held.workItems() to held.workItem(1), name)
+            assertEquals(milestones to members, held.milestones() to held.members(), name)
+            if (Capability.LABELS in held.capabilities) assertEquals(labels to links[1], held.labels() to held.links(1), name)
+            if (Capability.HISTORY in held.capabilities) assertEquals(events[1] to events[1], held.labelEvents(1) to held.milestoneEvents(1), name)
+            // The reads that the stub does not answer: the family, which GitLab reads with a POST, the comments and a file.
+            val family = WorkItemFamily(FamilyItem(1, "First", "", WorkItemState.OPEN))
+            val others = HeldTracker(object : DeliveryTracker by tracker {
+                override suspend fun family(number: Long) = family
+                override suspend fun comments(number: Long) = emptyList<Comment>()
+                override suspend fun attachment(url: String) = byteArrayOf(1)
+            }) { on }
+            assertEquals(Triple(family, emptyList<Comment>(), 1), Triple(others.family(1), others.comments(1), others.attachment("https://example.org/a.png").size), name)
+            assertTrue(backups.isEmpty(), name)
+
+            on = false
+            assertEquals("Release 1", held.update(1, WorkItemChange(milestoneId = 4)).milestone, name)
+            on = true
+            assertEquals(refusal, failure { held.update(1, WorkItemChange(milestoneId = 0)) }, name)
+            assertEquals("Release 1", held.workItem(1).milestone, name)
         }
     }
 

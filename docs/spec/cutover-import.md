@@ -44,7 +44,8 @@ links, the same drafts and the same dates as the reference, and the reference ca
 #### The command
 
 - **R3.** `hermes import <file> [--profile PATH]` reads the export, runs the checks of R5, and prints the report of
-  R14 for what it would write. It writes nothing. `--write` makes it write.
+  R14 for what it would write. It writes nothing. `--write` makes it write, and turns the dry run of the project on
+  (`dry-run.md` R2), so that the first write to the tracker after an import is asked on purpose.
 - **R4.** When `--write` is given and a check of R5 fails, nothing is written. When a write fails, nothing is kept:
   every write of the import is one transaction of the store.
 - **R5.** Before it writes, the import checks, in this order, and stops at the first that fails, with exit code 2

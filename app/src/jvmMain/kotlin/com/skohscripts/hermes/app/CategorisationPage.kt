@@ -75,7 +75,7 @@ private val TriageQuery.address: String get() = if (query.isEmpty()) "/categoris
 
 /**
  * The page of the categorisation and the fix of one row (categorisation R10, R11): the view of the cache in [store],
- * and one label change sent to [tracker]; [today] gives the day, `YYYY-MM-DD`.
+ * and one label change sent to [tracker], or said while [dryRun] is on (dry-run R11); [today] gives the day, `YYYY-MM-DD`.
  */
 internal fun Application.categorisationPage(
     profile: Profile,
@@ -83,6 +83,7 @@ internal fun Application.categorisationPage(
     store: LocalStore,
     notice: Notice,
     err: (String) -> Unit,
+    dryRun: DryRun,
     today: () -> String = { LocalDate.now().toString() },
 ) {
     val delivery = profile.deliveryTracker
@@ -134,9 +135,10 @@ internal fun Application.categorisationPage(
                 if (change.add.isEmpty() && change.remove.isEmpty()) {
                     notice.set(message("categorise.nothing", "${item.number}"))
                 } else {
-                    val changed = tracker.update(item.number, WorkItemChange(addLabels = change.add, removeLabels = change.remove))
-                    withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
-                    notice.set(message("categorise.done", "${item.number}"))
+                    val planning = dryRun.planning(tracker)
+                    val changed = (planning ?: tracker).update(item.number, WorkItemChange(addLabels = change.add, removeLabels = change.remove))
+                    if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
+                    notice.set(planning?.itemNotice(item.number) ?: message("categorise.done", "${item.number}"))
                 }
             } catch (e: TrackerException) {
                 val failed = message("categorise.failed", "${item.number}", e.message.orEmpty())

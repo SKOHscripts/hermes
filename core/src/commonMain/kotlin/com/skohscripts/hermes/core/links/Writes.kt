@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.PlannedChange
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -127,6 +128,40 @@ suspend fun writeWorkItems(
     return WriteResult(written, errors, if (rules.relatedLinks && Capability.LINKS in tracker.capabilities) relate(pairs, tracker, failed) else 0)
 }
 
+/**
+ * Sends to [tracker] the [planned] writes that [writeWorkItems] left in a [PlanningTracker], in order (dry-run R6), and
+ * answers what they did as it would; a failure is told to [failed] and does not stop the others.
+ */
+suspend fun sendWorkItems(planned: List<PlannedChange>, tracker: DeliveryTracker, failed: (String) -> Unit): WriteResult {
+    val written = mutableListOf<WorkItem>()
+    val errors = mutableMapOf<Long, String>()
+    var related = 0
+    for (write in planned) {
+        when (write) {
+            is PlannedChange.Update -> {
+                val number = write.after.number
+                try {
+                    written += tracker.update(number, write.change)
+                } catch (e: TrackerException) {
+                    errors[number] = "work item #$number: ${e.message}"
+                    failed(errors.getValue(number))
+                }
+            }
+            is PlannedChange.AddLink -> try {
+                tracker.addLink(write.number, write.target, write.type)
+                related++
+            } catch (e: TrackerException) {
+                if (!e.linkedAlready) failed("related #${write.number} and #${write.target}: ${e.message}")
+            }
+            else -> error("the sync of the links plans no such write: $write")
+        }
+    }
+    return WriteResult(written, errors, related)
+}
+
+/** GitLab refuses with 422 to relate a parent and its child: the pair is linked already (links R13). */
+private val TrackerException.linkedAlready: Boolean get() = (reason as? TrackerError.HttpStatus)?.status == 422
+
 /** Marks the work items of each link as related, pair by pair (links R13); the number of marks added. */
 private suspend fun relate(links: List<RequestLink>, tracker: DeliveryTracker, failed: (String) -> Unit): Int {
     // shortcut: a link to the same number in another project counts as there; compare the project when links cross projects.
@@ -143,8 +178,7 @@ private suspend fun relate(links: List<RequestLink>, tracker: DeliveryTracker, f
                     tracker.addLink(a, b, LinkType.RELATES_TO)
                     added++
                 } catch (e: TrackerException) {
-                    // GitLab refuses with 422 to relate a parent and its child: the pair is linked already.
-                    if ((e.reason as? TrackerError.HttpStatus)?.status != 422) failed("related #$a and #$b: ${e.message}")
+                    if (!e.linkedAlready) failed("related #$a and #$b: ${e.message}")
                 }
             }
         }

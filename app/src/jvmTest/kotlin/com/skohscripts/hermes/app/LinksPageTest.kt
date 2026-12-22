@@ -66,7 +66,7 @@ class LinksPageTest {
         tracker: DeliveryTracker? = null,
         check: suspend (HttpClient) -> Unit,
     ) = testApplication {
-        application { linksPage(profile, store, Notice(), LinkSync(profile, store, requests, err, tracker)) }
+        application { linksPage(profile, store, Notice(), LinkSync(profile, store, writing(profile, store), requests, err, tracker)) }
         check(createClient { followRedirects = false })
     }
 

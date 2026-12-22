@@ -85,7 +85,8 @@ internal fun pagesFor(viewer: Viewer?) = PAGES.filter { viewer?.shared != true |
 /**
  * The links between the pages of the application; [current] is the address of the page shown. With a [viewer], an
  * entry the role may not read is greyed and says the right it needs, and a line under the navigation says who is
- * signed in, or that the application is open (roles-permissions R4, R8, R11).
+ * signed in, or that the application is open (roles-permissions R4, R8, R11), and another that the dry run is on
+ * (dry-run R5).
  */
 internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
     // The header of every page (application-theme R4): the name, the navigation, the session.
@@ -110,6 +111,16 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                             +message(key)
                         }
                     }
+                }
+            }
+        }
+        if (viewer?.dryRun == true) {
+            p("dry-run") {
+                role = "note"
+                +message("dryRun.banner")
+                if (viewer.mayRead("/sync")) {
+                    +" "
+                    a(href = "/sync") { +message("dryRun.banner.change") }
                 }
             }
         }

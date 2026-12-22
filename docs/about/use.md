@@ -51,7 +51,9 @@ To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the 
    `HERMES_DELIVERY_TRACKER_TOKEN` instead.
 3. Start `hermes-desktop`, open "Work items" and press "Refresh": HERMES reads your project. Reading writes nothing to
    the tracker.
-4. Before the first "Synchronise", look at "Preview the synchronisation": it lists every change that would be sent.
+4. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
+   everything, writes nothing to your tracker, and lists what it would have written. Read the list, correct the profile
+   and start again until it is right, then press "Turn the dry run off" on the same page.
 
 ## What each page does
 
@@ -140,10 +142,19 @@ it in your message, where it keeps its layout. Each export says which filters it
 
 "Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run
 on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it
-once it is resolved. "Preview the synchronisation" shows first, without writing anything, what the whole operation
+once it is resolved. "Preview the synchronisation" shows, without writing anything, what the whole operation
 would write: the labels, the steering block and the related marks that the requests would change on each linked work
-item, then each change the dependency run would make and why. Look at it before the first synchronisation of a
-project: a profile whose words differ from the descriptions shows there as one rewrite per work item. The rules are in the [dependencies specification](../spec/dependencies.md).
+item, then each change the dependency run would make and why, with the lines of the description that would change. The
+rules are in the [dependencies specification](../spec/dependencies.md).
+
+While the **dry run** is on, HERMES writes nothing to the tracker, so nobody is notified: the synchronisations read as
+usual and lead to the list of what they would have written, and an edit answers with what it would have changed. The
+top of every page says so. It holds for whatever tracker your profile names, and it is on for a new project and after an
+import from the Python version, until you turn it off on the page "Synchronise". A profile whose words differ from your
+descriptions shows in the list as one rewrite per work item: correct it before you turn the dry run off. `hermes
+--dry-run` keeps it on whatever was chosen. Once it is off, a synchronisation that would write more than 50 changes
+shows them first and waits for your confirmation. The rules are in the
+[dry-run specification](../spec/dry-run.md).
 
 The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
 description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).

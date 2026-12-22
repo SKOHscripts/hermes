@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.PlannedChange
 import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.WorkItem
@@ -12,12 +13,14 @@ import com.skohscripts.hermes.core.links.LinkStats
 import com.skohscripts.hermes.core.links.LinkWrites
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.SyncResult
+import com.skohscripts.hermes.core.links.WriteResult
 import com.skohscripts.hermes.core.links.afterWrites
 import com.skohscripts.hermes.core.links.dashboardRows
 import com.skohscripts.hermes.core.links.discoverSubRequests
 import com.skohscripts.hermes.core.links.groupRows
 import com.skohscripts.hermes.core.links.linkRow
 import com.skohscripts.hermes.core.links.linkStats
+import com.skohscripts.hermes.core.links.sendWorkItems
 import com.skohscripts.hermes.core.links.syncLinks
 import com.skohscripts.hermes.core.links.writeWorkItems
 import com.skohscripts.hermes.core.links.workItemIds
@@ -36,6 +39,7 @@ import io.ktor.http.formUrlEncode
 import io.ktor.http.parseQueryString
 import io.ktor.http.Url
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
@@ -101,14 +105,18 @@ internal class LinkStore(private val store: LocalStore, private val delivery: De
     }
 }
 
+/** How a synchronisation ended: what it says, and whether its writes were [held] back, to be read on their page (dry-run R7, R9). */
+internal class SyncEnd(val text: String, val held: Boolean)
+
 /**
  * The sync of the requests of [profile]'s project (links R8 to R14), shared by the pages that start it: it reads the
- * requests from [requests], `null` without the tracker's key (links R7), then writes the labels and the related marks
- * of their work items through [tracker].
+ * requests from [requests], `null` without the tracker's key (links R7), and plans what they change on their work
+ * items; then it sends it to [tracker], unless [dryRun] holds it back (dry-run R6 to R9).
  */
 internal class LinkSync(
     private val profile: Profile,
     private val store: LocalStore,
+    private val dryRun: DryRun,
     val requests: RequestTracker? = null,
     err: (String) -> Unit = {},
     private val tracker: DeliveryTracker? = null,
@@ -116,7 +124,9 @@ internal class LinkSync(
 ) {
     val links = LinkStore(store, profile.deliveryTracker)
     val failed = { message: String -> err("sync: $message") }
-    private val syncing = Mutex()
+
+    /** One synchronisation at a time, whole or of the links, from its first read to its last write. */
+    val syncing = Mutex()
     private val rules = LinkWrites(
         solvableState = profile.workQueues?.solvableState,
         solvableStatuses = profile.requestTracker?.solvableStatuses.orEmpty(),
@@ -131,66 +141,96 @@ internal class LinkSync(
         divergenceThreshold = profile.priorities?.divergenceThreshold ?: 2,
     )
 
-    /**
-     * One sync, after the one that runs, of every link or of the link of [only] (links R20); the sentence of its
-     * notice (links R8, R14). Its entries go to the run [entries], or to a run of its own (history R1, R2).
-     */
-    suspend fun run(requests: RequestTracker, only: Long? = null, entries: Journal.Run? = null): String = when {
-        entries != null || journal == null -> sync(requests, only, entries)
-        else -> journal.record("links") { sync(requests, only, it) }
+    /** What a sync read, [now], and what it would write on the work items (dry-run R6); [planned] is `null` without a delivery tracker. */
+    class Reading(val before: List<RequestLink>, val result: SyncResult, val planned: WriteResult?, val changes: List<PlannedChange>, val failures: List<String>, val now: Instant) {
+        /** What the sync says of the requests (links R8). */
+        val sentence: String get() = message("links.synced", result.read, result.failed, result.discovered)
+    }
+
+    /** Tells a failure to the error output, and to the run [entries] of the history. */
+    fun failures(entries: Journal.Run?): (String) -> Unit = {
+        failed(it)
+        entries?.error(it)
     }
 
     /**
-     * What a sync of every link would do, with nothing sent and nothing saved (links R24): the requests are read, the
-     * writes on the work items are kept by [planning], and the links are answered as read. A failure is told to [failed].
+     * One sync, after the one that runs, of every link or of the link of [only] (links R20), which goes back to [back];
+     * [confirmed] is the number of writes a person agreed to (dry-run R9). Its entries are a run of the history (history R1, R2).
      */
-    suspend fun plan(requests: RequestTracker, planning: PlanningTracker, failed: (String) -> Unit): SyncResult {
+    suspend fun run(requests: RequestTracker, only: Long? = null, confirmed: Int? = null, back: String = "/links"): SyncEnd = syncing.withLock {
+        if (journal == null) sync(requests, only, confirmed, back, null) else journal.record("links") { sync(requests, only, confirmed, back, it) }
+    }
+
+    /**
+     * Reads the requests of every link, or of the link of [only], and leaves the writes on the work items in [planning]
+     * (dry-run R6, links R24): nothing is sent, and nothing kept until [keep]. A failure is told to [failed].
+     */
+    suspend fun plan(requests: RequestTracker, planning: PlanningTracker?, only: Long? = null, failed: (String) -> Unit): Reading {
         val now = Instant.now()
         val before = withContext(Dispatchers.IO) { links.all() }
-        val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now.toString(), failed)
-        writeWorkItems(result.links, planning, rules, failed, null, localTime(now))
-        return result
+        val failures = mutableListOf<String>()
+        val said = { failure: String ->
+            failures += failure
+            failed(failure)
+        }
+        val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now.toString(), said, only)
+        val items = only?.let { id -> result.links.firstOrNull { it.request == id }?.workItems.orEmpty().toSet() }
+        val planned = planning?.let { writeWorkItems(result.links, it, rules, said, items, localTime(now)) }
+        return Reading(before, result, planned, planning?.writes?.toList().orEmpty(), failures, now)
     }
 
-    private suspend fun sync(requests: RequestTracker, only: Long?, entries: Journal.Run?): String {
-        val delivery = profile.deliveryTracker
-        val failed = { message: String ->
-            this.failed(message)
-            entries?.error(message)
-            Unit
+    /** Keeps what [reading] read, sent or not (dry-run R7): the data of the requests, their errors and those of the work items that could not be read. */
+    suspend fun keep(reading: Reading, entries: Journal.Run?) {
+        val now = reading.now.toString()
+        if (entries != null) {
+            val known = reading.before.associateBy { it.request }
+            // The time of the last sync moves when the data of the request changed, or at its first sync (links R8).
+            for (link in reading.result.links.filter { it.syncedAt == now }) entries.ok(requestChange(known[link.request], link), request = link.request)
         }
-        val (result, writes) = syncing.withLock {
-            val before = withContext(Dispatchers.IO) { links.all() }
-            val now = Instant.now().toString()
-            val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now, failed, only)
-            if (entries != null) {
-                val known = before.associateBy { it.request }
-                // The time of the last sync moves when the data of the request changed, or at its first sync (links R8).
-                for (link in result.links.filter { it.syncedAt == now }) entries.ok(requestChange(known[link.request], link), request = link.request)
-            }
-            val items = only?.let { id -> result.links.firstOrNull { it.request == id }?.workItems.orEmpty().toSet() }
-            val writes = tracker?.let { writeWorkItems(result.links, it, rules, failed, items, localTime(Instant.parse(now))) }
-            if (writes != null) {
-                withContext(Dispatchers.IO) {
-                    val cached = if (entries == null) emptyMap() else store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number }
-                    for (written in writes.written) {
-                        entries?.ok(itemChange(cached[written.number], written), item = written.number)
-                        store.saveWorkItem(delivery.apiUrl, delivery.project, written, profile.tracking())
-                    }
-                }
-            }
-            val synced = result.links.map { if (writes == null) it else it.afterWrites(writes, now) }.associateBy { it.request }
-            // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
-            links.change { current ->
-                val kept = current.map { link -> synced[link.request]?.copy(workItems = link.workItems, reviews = link.reviews, arbitration = link.arbitration) ?: link }
-                val known = before.map { it.request } + current.map { it.request }
-                kept + synced.values.filter { leaf -> leaf.request !in known && current.any { it.request == leaf.parent } }
-            }
-            result to writes
+        val unread = WriteResult(emptyList(), reading.planned?.errors.orEmpty(), 0)
+        val synced = reading.result.links.map { it.afterWrites(unread, now) }.associateBy { it.request }
+        // The sync waited for the tracker outside the list's mutex: what a form did meanwhile wins (links R8).
+        links.change { current ->
+            val kept = current.map { link -> synced[link.request]?.copy(workItems = link.workItems, reviews = link.reviews, arbitration = link.arbitration) ?: link }
+            val known = reading.before.map { it.request } + current.map { it.request }
+            kept + synced.values.filter { leaf -> leaf.request !in known && current.any { it.request == leaf.parent } }
         }
-        val written = writes?.let { " " + message("links.written", "${it.written.size}", "${it.related}", "${it.errors.size}") }.orEmpty()
-        return message("links.synced", result.read, result.failed, result.discovered) + written
     }
+
+    /** Sends the writes of [reading] (links R14, dry-run R6), and keeps what the tracker answered; the sentence of the notice. */
+    suspend fun send(reading: Reading, entries: Journal.Run?): String {
+        if (tracker == null || reading.planned == null) return reading.sentence
+        val delivery = profile.deliveryTracker
+        val sent = sendWorkItems(reading.changes, tracker, failures(entries))
+        withContext(Dispatchers.IO) {
+            val cached = if (entries == null) emptyMap() else store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number }
+            for (written in sent.written) {
+                entries?.ok(itemChange(cached[written.number], written), item = written.number)
+                store.saveWorkItem(delivery.apiUrl, delivery.project, written, profile.tracking())
+            }
+        }
+        // A link recorded meanwhile was not read: it does not take the time of this sync.
+        val synced = reading.result.links.map { it.request }.toSet()
+        links.change { current -> current.map { if (it.request in synced) it.afterWrites(sent, reading.now.toString()) else it } }
+        return reading.sentence + " " + message("links.written", "${sent.written.size}", "${sent.related}", "${reading.planned.errors.size + sent.errors.size}")
+    }
+
+    private suspend fun sync(requests: RequestTracker, only: Long?, confirmed: Int?, back: String, entries: Journal.Run?): SyncEnd {
+        val dry = dryRun.isOn()
+        val reading = plan(requests, tracker?.let(::PlanningTracker), only, failures(entries))
+        keep(reading, entries)
+        val operation = if (only == null) Operation(message("links.sync"), back, "/links/sync") else Operation(message("links.syncOneLabel", "$only"), back, "/links/$only/sync")
+        val planned = Planned(reading.sentence, reading.failures, reading.changes)
+        val note = dryRun.hold(operation, planned, dry, confirmed) ?: return SyncEnd(send(reading, entries), held = false)
+        if (planned.size > 0) entries?.info(note)
+        return SyncEnd(note, held = true)
+    }
+}
+
+/** After a synchronisation: the page of what was held back, or [back] with its [notice] (dry-run R7, R9). */
+internal suspend fun ApplicationCall.afterSync(end: SyncEnd, notice: Notice, back: String) {
+    if (!end.held) notice.set(end.text)
+    seeOther(if (end.held) HELD_PAGE else back)
 }
 
 /** What a sync changed in a request (history R2): its first sync, its status and its version, or anything else. */
@@ -206,13 +246,15 @@ private fun requestChange(before: RequestLink?, after: RequestLink): String {
 /** What a sync wrote on a work item (history R2), against what the cache held of it. */
 internal fun itemChange(before: WorkItem?, after: WorkItem): String {
     if (before == null) return message("history.item.updated")
-    val changes = listOfNotNull(
-        (after.labels - before.labels.toSet()).takeIf { it.isNotEmpty() }?.let { message("history.item.added", it.joinToString(", ")) },
-        (before.labels - after.labels.toSet()).takeIf { it.isNotEmpty() }?.let { message("history.item.removed", it.joinToString(", ")) },
-        message("history.item.description").takeIf { before.description != after.description },
-    )
+    val changes = labelChanges(before, after) + listOfNotNull(message("history.item.description").takeIf { before.description != after.description })
     return if (changes.isEmpty()) message("history.item.updated") else changes.joinToString("; ", postfix = ".").replaceFirstChar(Char::uppercase)
 }
+
+/** The labels that [after] has more and less than [before], in words. */
+internal fun labelChanges(before: WorkItem, after: WorkItem): List<String> = listOfNotNull(
+    (after.labels - before.labels.toSet()).takeIf { it.isNotEmpty() }?.let { message("history.item.added", it.joinToString(", ")) },
+    (before.labels - after.labels.toSet()).takeIf { it.isNotEmpty() }?.let { message("history.item.removed", it.joinToString(", ")) },
+)
 
 /** The filters and the view that `GET /links` reads from its address (links R18, R19). */
 internal data class LinkQuery(val filters: LinkFilters = LinkFilters(), val byVersion: Boolean = false) {
@@ -255,7 +297,7 @@ internal fun Application.linksPage(
     profile: Profile,
     store: LocalStore,
     notice: Notice,
-    sync: LinkSync = LinkSync(profile, store),
+    sync: LinkSync,
     now: () -> Instant = Instant::now,
     share: ShareLink? = null,
 ) {
@@ -398,15 +440,14 @@ internal fun Application.linksPage(
         post("/links/sync") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (requests == null) return@post call.respond(HttpStatusCode.NotFound)
-            notice.set(sync.run(requests))
-            call.seeOther("/links")
+            call.afterSync(sync.run(requests, confirmed = call.form().confirmed()), notice, "/links")
         }
         post("/links/{request}/sync") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val request = call.parameters["request"]?.toLongOrNull()
             if (requests == null || withContext(Dispatchers.IO) { links.all() }.none { it.request == request }) return@post call.respond(HttpStatusCode.NotFound)
-            notice.set(sync.run(requests, request))
-            call.seeOther(call.receiveParameters().back())
+            val form = call.form()
+            call.afterSync(sync.run(requests, request, form.confirmed(), form.back()), notice, form.back())
         }
         post("/links/{request}/delete") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)

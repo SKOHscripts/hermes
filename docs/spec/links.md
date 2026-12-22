@@ -96,8 +96,9 @@ the machine does everything.
   when its request's data changed, the followed fields apart, or at its first sync (LNK-22). HERMES then redirects
   (303) to the page, which says "Synchronised: <n> requests read, <f> failed, <d> sub-requests discovered.",
   "request" and "sub-request" in the singular for one. The work items of a link changed during a sync are kept,
-  and a link deleted during it stays deleted. Without the key the route gets 404, and a form sent from another
-  origin 403.
+  and a link deleted during it stays deleted. The writes on the work items (R11 to R14) are planned with this read
+  and sent after it, or held back (`dry-run.md` R6 to R9): the redirect then goes to `/sync/held`. Without the key the
+  route gets 404, and a form sent from another origin 403.
 - **R9.** When the request tracker has sub-requests (`providers.md` R21), HERMES discovers them: for a link that is
   not itself a discovered one and has at least one work item, the leaves of the request's tree (`providers.md`
   R18) that have no link yet are linked to the same work items and marked as sub-requests of that request. This
@@ -130,8 +131,9 @@ the machine does everything.
   tracker already links, whatever the type, is left, and a mark that the tracker refuses with HTTP 422 counts as
   there (LNK-06). Any other failure is written on the standard error as "sync: related #<a> and #<b>: <message>"
   and does not stop the others.
-- **R14.** When the sync writes labels (R11, R12), it reads each work item live, sends its additions and removals
-  in one change, only when there is one, and keeps in the cache what the tracker answers. A work item that cannot
+- **R14.** When the sync writes labels (R11, R12), it reads each work item live, plans its additions and removals
+  in one change, only when there is one, sends the changes once they are all planned (`dry-run.md` R6), and keeps in
+  the cache what the tracker answers. A work item that cannot
   be read or written keeps "work item #<n>: <message>" as the error of the links that target it, written on the
   standard error after "sync: ", and does not stop the others (LNK-21). The time of the last sync of a link also
   moves when one of its work items was written. The notice of R8 goes on with "Work items: <w> changed, <e> failed;
@@ -177,7 +179,8 @@ the machine does everything.
   synchronises that link alone: the discovery of its sub-requests (R9), the read of its request and of the
   sub-requests just discovered (R8), then the labels and the related marks of its work items only (R11 to R14),
   planned with every link that targets them. It says the sentence of R8, with that of R14 when the delivery
-  tracker is there, and comes back to the list (LNK-17). Each row has the button "Synchronise" for it when the key
+  tracker is there, and comes back to the list (LNK-17), or goes to `/sync/held` when its writes are held back
+  (`dry-run.md` R7, R9). Each row has the button "Synchronise" for it when the key
   is known. An unknown request, or no key, gets 404; a form sent from another origin 403.
 
 #### The steering block and the "to arbitrate" label
@@ -212,7 +215,8 @@ the machine does everything.
   sending one and without saving the links: under "Requests and their work items", the page gives the sentence of
   the sync (R8), each failure, "<w> writes planned on the work items of the links.", and one row per planned write,
   in order: the work item, as in the preview of the run, and what would change, in the words of the history
-  (`history.md` R2) for its labels and its description, or "marked as related to #<m>" (R13). The dependency run
+  (`history.md` R2) for its labels and its description, whose lines that would change are folded in the row
+  (`dry-run.md` R10), or "marked as related to #<m>" (R13). The dependency run
   that follows on the page is planned on what these writes would leave: the descriptions, the labels and the related
   marks as planned, and the links as just read (`dependencies.md` R31). A description write that the description
   guard would refuse (`providers.md` R12) is listed as planned.
@@ -319,8 +323,8 @@ the machine does everything.
   items, related marks and writes of the run as the preview listed, and the preview after it lists none; under a
   profile whose steering block has another title, one write per linked work item
   (`SyncPageTest.kt::previewsTheWritesOfTheLinks`). A change kept and read back, the links kept and read from both
-  ends, the other writes refused (`PlanningTrackerTest.kt::keepsAChangeAndReadsItsResult`,
-  `PlanningTrackerTest.kt::keepsTheLinksAndReadsThem`, `PlanningTrackerTest.kt::refusesTheOtherWrites`).
+  ends, a comment refused (`PlanningTrackerTest.kt::keepsAChangeAndReadsItsResult`,
+  `PlanningTrackerTest.kt::keepsTheLinksAndReadsThem`, `PlanningTrackerTest.kt::refusesAComment`).
 
 ### Out of scope / deferred
 
@@ -342,16 +346,17 @@ when it starts.
   of some links (R9); `syncLinks`, the discovery then the reads, each failure kept on its link (R8, R9).
   `links/Dashboard.kt`: `LinkRow` and its drift, `dashboardRows`, `groupRows` and `linkStats`, pure (R16 to R19).
   `links/Writes.kt`: `statusIsSolvable` and `plannedLabels`, pure (R11, R12); `writeWorkItems`, the live reads,
-  the label changes and the related marks through the delivery tracker (R13, R14).
+  the label changes and the related marks through the delivery tracker, which is a `PlanningTracker` in the application
+  (R13, R14); `sendWorkItems`, which sends what it left there (`dry-run.md` R6).
 - **`app`** (jvmMain, `LinksPage.kt`): `linksPage` adds `GET /links` and the three `POST` routes (R3 to R6), each
   `POST` after the check of `work-queues.md` R34. `LinkStore` reads and keeps the links of the project as one JSON
   text of the project's settings (`storage.md` R17), under the key `links`; a change reads the list, changes it and
   writes it back under a mutex. The cached work items give the titles and the states. `LinkQuery` reads the
   filters and the view from the address and writes them back as a query string, for the links of the counts and
   the field `back` of the forms (R17 to R19). `LinkSync` holds the sync shared with `SyncPage.kt`: `POST /links/sync`
-  and `POST /links/<request>/sync` run
-  `syncLinks` then `writeWorkItems` outside that mutex, under their own, then merges the result into the list as
-  it stands (R8, R14).
+  and `POST /links/<request>/sync` run `syncLinks` then `writeWorkItems` outside that mutex, under their own
+  (`plan`), then merge the result into the list as it stands (`keep`), then send the writes (`send`) unless they are
+  held back (R8, R14, `dry-run.md` R6 to R9).
   `Token.kt` resolves and stores the key (R7); `Main.kt` builds the Redmine connector when the profile and the key
   allow it, and the demo serves a synthetic request tracker (`skeleton.md` R22).
 - `ToDoView.kt`: `pagesNav` gains "Links".
@@ -457,8 +462,9 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
   result, as the real operation runs it after the writes. The connector's plan (`providers.md` R15) keeps HTTP
   requests and answers a change with the work item as read: unreadable on a page, and the run would be planned on
   the state before. The price: the guards of a description write do not run in a preview. The class delegates
-  nothing with `by`, so a write added to the tracker interface cannot reach the tracker through it unnoticed; the
-  writes no preview plans (milestones, labels, comments) are refused.
+  nothing with `by`, so a write added to the tracker interface cannot reach the tracker through it unnoticed; a
+  comment, the one write nothing plans, is refused. Since #201 every synchronisation goes through it, and the
+  milestones and the labels are planned too (`dry-run.md`).
 - **The preview reads the request tracker each time** (2026-12-22, #189): as slow as a sync of every link, and
   nothing of it is kept, the time of the last sync included.
 

@@ -82,8 +82,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   port N, or else on the first free port from 8000 to 8019, and prints
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
   reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
-  opens its local store (`storage.md` R14). A second launch on the same data folder starts nothing (`desktop.md`
-  R3).
+  opens its local store (`storage.md` R14). While the dry run is on, by the choice kept or by `--dry-run`, a second line
+  says so (`dry-run.md` R2, R3). A second launch on the same data folder starts nothing (`desktop.md` R3).
 - **R11.** When `GET /` is requested, HERMES answers the home page "HERMES": one tile per page of the navigation, in
   its order, with the name of the page, which links to it, one sentence that says what the page is for, and the list
   of what can be done there; then a link "Documentation" to the documentation site. The tile of a page that the role
@@ -97,7 +97,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   loopback port, loads the example profile with its API address replaced by the synthetic tracker's and the token
   "demo-token", then starts as in R10, and also prints "Demo tracker at <api address>, project
   example-group/example-project, token demo-token." Its local store is a temporary file, refreshed once
-  (`storage.md` R15).
+  (`storage.md` R15). Its dry run starts off, unless `--dry-run` is given (`dry-run.md` R2, R3).
 
 #### WALL-E
 
@@ -341,8 +341,8 @@ None: nothing is stored.
 
 | Command | Effect |
 |---|---|
-| `hermes [--profile PATH] [--port N] [--network] [--window]` | Serves the pages (R10), for other machines too (`exports-and-sharing.md` R13), in a window (`desktop.md` R1). |
-| `hermes --demo [--port N] [--network] [--window]` | Demo on the synthetic tracker (R14). |
+| `hermes [--profile PATH] [--port N] [--network] [--window] [--dry-run]` | Serves the pages (R10), for other machines too (`exports-and-sharing.md` R13), in a window (`desktop.md` R1), writing nothing to the tracker (`dry-run.md` R3). |
+| `hermes --demo [--port N] [--network] [--window] [--dry-run]` | Demo on the synthetic tracker (R14). |
 | `hermes --check-keyring [--profile PATH]` | The keyring diagnostic (`settings.md` R6). |
 | `hermes token set [--request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
 | `hermes import FILE [--profile PATH] [--write]` | Imports the export of the reference implementation (`cutover-import.md` R3). |

@@ -48,7 +48,7 @@ class RolesPagesTest {
             rolesPages(roles, notice)
             homePage()
             backlogPage(example, store, notice)
-            linksPage(example, store, notice, LinkSync(example, store))
+            linksPage(example, store, notice, LinkSync(example, store, writing(example, store)))
         }
         check(createClient { followRedirects = false })
     }

@@ -79,7 +79,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
     val delivery = profile.deliveryTracker
     val requests = profile.requestTracker ?: return
     val stakeholders = profile.stakeholders
-    val report = AtomicReference<Pair<ImportReport, String?>?>()
+    val report = AtomicReference<Pair<ImportReport, SyncEnd?>?>()
     val texts = workbookTexts()
 
     routing {
@@ -117,9 +117,9 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
             // The steering blocks say the priorities: a sync rewrites those the import changed (collaborative-priorities R15).
             val synced = when {
                 done.refused -> null
-                done.updated == 0 -> message("workbook.report.noSync.nothing")
-                done.created.isNotEmpty() -> message("workbook.report.noSync.created")
-                else -> sync.requests?.let { sync.run(it) } ?: message("workbook.report.noSync.noKey")
+                done.updated == 0 -> SyncEnd(message("workbook.report.noSync.nothing"), held = false)
+                done.created.isNotEmpty() -> SyncEnd(message("workbook.report.noSync.created"), held = false)
+                else -> sync.requests?.let { sync.run(it) } ?: SyncEnd(message("workbook.report.noSync.noKey"), held = false)
             }
             report.set(done to synced)
             call.seeOther("/links/import")
@@ -132,7 +132,16 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
                     pagesNav("/links", call.viewer)
                     h1 { +message("workbook.report.heading") }
                     p { +message("workbook.report.counts", done.updated, done.created.size, done.divergences.size, done.errors.size) }
-                    synced?.let { p { +it } }
+                    synced?.let { end ->
+                        p {
+                            +end.text
+                            // What the sync of the import would write waits on its page (dry-run R7, R9).
+                            if (end.held && call.viewer.mayRead(HELD_PAGE)) {
+                                +" "
+                                a(href = HELD_PAGE) { +message("held.list") }
+                            }
+                        }
+                    }
                     if (done.created.isNotEmpty()) {
                         h2 { +message("workbook.report.created") }
                         p { +message("workbook.report.created.hint", done.created.joinToString(", ") { "#$it" }) }

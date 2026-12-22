@@ -140,10 +140,13 @@ class DependencyRun(
         return RunPlan(items.size, planning.notes, planning.writes, planned)
     }
 
-    /** Sends each write on its own (R22): a failure is kept with its write, and the next ones are sent. */
-    suspend fun apply(writes: List<RunWrite>): List<RunResult> = writes.map { write ->
+    /**
+     * Sends each write on its own (R22): a failure is kept with its write, and the next ones are sent. They go [to] the
+     * tracker the run was planned on, or to the one behind it when a planning tracker held the plan (dry-run R6).
+     */
+    suspend fun apply(writes: List<RunWrite>, to: DeliveryTracker = tracker): List<RunResult> = writes.map { write ->
         val error = try {
-            send(write)
+            send(write, to)
             null
         } catch (e: TrackerException) {
             e.message
@@ -295,11 +298,15 @@ class DependencyRun(
     }
 
     /** One write (R22): a description is read again, kept when it changed, and its sync marker set from the links present. */
-    private suspend fun send(write: RunWrite) {
+    private suspend fun send(write: RunWrite, tracker: DeliveryTracker) {
         val number = write.item
         when {
             write.link != null -> {
-                write.replaces?.let { tracker.removeLink(number, it) }
+                write.replaces?.let { planned ->
+                    // A mark planned with the run was given its identifier when it was sent; it may have failed.
+                    val id = if (planned > 0) planned else tracker.links(number).firstOrNull { it.number == write.link && it.type == LinkType.RELATES_TO }?.linkId
+                    id?.let { tracker.removeLink(number, it) }
+                }
                 tracker.addLink(number, write.link, LinkType.IS_BLOCKED_BY)
             }
             else -> {

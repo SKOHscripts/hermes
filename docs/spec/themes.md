@@ -134,8 +134,9 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 - **R14.** When a form "Delete" is sent (`POST /themes/delete`), HERMES deletes nothing unless its box is ticked,
   and says "Tick the box to delete <label>."; ticked, it deletes the label of the theme and those of its
   sub-themes as R13 renames them, refreshes the cache, and says "Deleted: <n> labels of <label>." with the same
-  sentences for what failed. No work item is deleted: each stays, without the labels (SUB-14, BKL-36). The three
-  forms answer 403 to a form of another site (`work-queues.md` R34), and 404 when the profile names no theme
+  sentences for what failed. No work item is deleted: each stays, without the labels (SUB-14, BKL-36). While the dry
+  run is on, the forms of R12 to R14 send nothing, do not refresh the cache, and name the labels that would be created,
+  renamed or deleted (`dry-run.md` R13). The three forms answer 403 to a form of another site (`work-queues.md` R34), and 404 when the profile names no theme
   labels or a form names no theme.
 
 ### Business rules and data

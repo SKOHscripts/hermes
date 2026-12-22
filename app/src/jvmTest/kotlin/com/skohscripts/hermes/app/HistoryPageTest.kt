@@ -40,7 +40,7 @@ class HistoryPageTest {
     private val tracker = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), descriptionWrites(example, store), retries = 0)
     private val requests = StubRequests(mutableMapOf(101L to Request(101, "Export for all", "New", "Batch A", "0.2")), emptyMap())
     private val journal = Journal(store, example)
-    private val sync = LinkSync(example, store, requests, {}, tracker, journal)
+    private val sync = LinkSync(example, store, writing(example, store), requests, {}, tracker, journal)
 
     @AfterTest
     fun close() = store.close()
@@ -49,7 +49,7 @@ class HistoryPageTest {
 
     private fun pages(check: suspend (HttpClient) -> Unit) = testApplication {
         application {
-            syncPage(example, store, Notice(), sync, tracker, {}, journal)
+            syncPage(example, store, Notice(), sync, tracker, {}, writing(example, store), journal)
             historyPage(example, store)
         }
         check(createClient { followRedirects = false })
@@ -106,7 +106,9 @@ class HistoryPageTest {
             val refresh = entries.indexOfFirst { it.third.startsWith("Refreshed: 2 work items read, 2 open, 0 closed") }
             assertTrue(refresh > 0 && entries[refresh].first == Outcome.OK && entries[refresh].second == null, "$entries")
             assertEquals(1, entries.count { it.third.startsWith("Refreshed") })
-            val run = entries.drop(refresh + 1)
+            // The refresh comes before the first write (dry-run R6): the writes of the links, then the run.
+            assertEquals(Triple(Outcome.OK, "item 12", "Labels added: version:0.2; description updated."), entries[refresh + 1])
+            val run = entries.drop(refresh + 2)
             assertTrue(run.isNotEmpty() && run.takeWhile { it.first == Outcome.INFO }.all { it.second == null }, "$run")
             val writes = run.dropWhile { it.first == Outcome.INFO }
             assertTrue(writes.isNotEmpty() && writes.all { it.first == Outcome.OK && it.second == "item 12" || it.second == "item 13" }, "$writes")
