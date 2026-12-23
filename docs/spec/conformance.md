@@ -129,7 +129,7 @@ must say which features of the inventory they prove, so that the missing ones ar
 - **Fixtures left out**: every fixture file is replayed, or listed in the replay test with its reason, one line
   each (`build.md` R9): "dropped" with the spec that says so, or "deferred" with its issue. A file left out stays in
   the tree: the exporter writes the whole tree (R9), and a deferred feature is replayed with its issue. On
-  2026-12-23, 20 files are left out: the type of an item (#175), the
+  2026-12-23, 19 files are left out: the
   hierarchy (#176), the capacity panel (#178), the time left
   of a run (#113), the scoped labels (#180), and what the specs drop: the label migration (three files), the proxy
   settings written to the environment, the legacy settings (five files), the environment of the reference's

@@ -5,18 +5,38 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.DeclaredBlockers
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.queues.epochDay
+import kotlin.math.round
+
+/** The type of a work item (backlog R18): it answers a request that a link names, or it is a development. */
+enum class ItemType { TRACKED_REQUEST, DEVELOPMENT }
+
+/** The type of the item of this [number], given the numbers that the links name (backlog R18). */
+fun itemType(number: Long, tracked: Set<Long>): ItemType = if (number in tracked) ItemType.TRACKED_REQUEST else ItemType.DEVELOPMENT
 
 /** The filters of the inventory (backlog R2); `null` filters nothing. */
-data class BacklogFilter(val state: WorkItemState? = null, val milestone: String? = null, val label: String? = null)
+data class BacklogFilter(val state: WorkItemState? = null, val milestone: String? = null, val label: String? = null, val type: ItemType? = null)
 
-/** The items that pass every filter, by number (backlog R2, R4). */
-fun filterBacklog(items: List<WorkItem>, filter: BacklogFilter): List<WorkItem> = items
+/** The items that pass every filter, by number (backlog R2, R4); [tracked] holds the numbers that the links name (R18). */
+fun filterBacklog(items: List<WorkItem>, filter: BacklogFilter, tracked: Set<Long> = emptySet()): List<WorkItem> = items
     .filter { item ->
         (filter.state == null || item.state == filter.state) &&
             (filter.milestone == null || item.milestone == filter.milestone) &&
-            (filter.label == null || filter.label in item.labels)
+            (filter.label == null || filter.label in item.labels) &&
+            (filter.type == null || itemType(item.number, tracked) == filter.type)
     }
     .sortedBy { it.number }
+
+/** The counters of a list (backlog R3): [trackedPercent] is the rounded share of the tracked requests, 0 for an empty list. */
+data class BacklogCounters(val total: Int, val open: Int, val closed: Int, val tracked: Int, val development: Int, val trackedPercent: Int)
+
+/** Counts [items] by state and by type (backlog R3), [tracked] holding the numbers that the links name (R18). */
+fun backlogCounters(items: List<WorkItem>, tracked: Set<Long>): BacklogCounters {
+    val open = items.count { it.state == WorkItemState.OPEN }
+    val answering = items.count { it.number in tracked }
+    // A half goes to the even number, as in the reference and in the other shares of the application.
+    val percent = if (items.isEmpty()) 0 else round(100.0 * answering / items.size).toInt()
+    return BacklogCounters(items.size, open, items.size - open, answering, items.size - answering, percent)
+}
 
 /** What an item has among what the profile can tell (backlog R5); [missing] names the rest: "state", "theme", "milestone", "assignee". */
 data class Completeness(val points: Int, val possible: Int, val missing: List<String>)
@@ -44,14 +64,15 @@ fun backlogHygiene(items: List<WorkItem>, today: String, staleDays: Int = 30, to
 
 private val CSV_COLUMNS = listOf(
     "number", "title", "state", "labels", "milestone", "milestone_due", "assignees", "author", "created", "closed", "updated", "weight",
-    "blocked_by_work_items", "blocked_by_requests", "link",
+    "tracked_request", "blocked_by_work_items", "blocked_by_requests", "link",
 )
 
 /**
- * The lines of the CSV export (backlog R7), the column names first, each line as its cells; [blockers] gives what an
- * item's description declares, `null` when the profile cannot tell.
+ * The lines of the CSV export (backlog R7), the column names first, each line as its cells; [tracked] holds the
+ * numbers that the links name (R18), and [blockers] gives what an item's description declares, `null` when the profile
+ * cannot tell.
  */
-fun backlogCsvRows(items: List<WorkItem>, blockers: (WorkItem) -> DeclaredBlockers?): List<List<String>> = listOf(CSV_COLUMNS) + items.map { item ->
+fun backlogCsvRows(items: List<WorkItem>, tracked: Set<Long>, blockers: (WorkItem) -> DeclaredBlockers?): List<List<String>> = listOf(CSV_COLUMNS) + items.map { item ->
     val declared = blockers(item)
     listOf(
         "${item.number}",
@@ -66,6 +87,7 @@ fun backlogCsvRows(items: List<WorkItem>, blockers: (WorkItem) -> DeclaredBlocke
         item.closedAt.orEmpty(),
         item.updatedAt.orEmpty(),
         item.weight?.toString().orEmpty(),
+        if (item.number in tracked) "yes" else "no",
         declared?.workItems.orEmpty().joinToString(" "),
         declared?.let { it.requests - it.liftedRequests.toSet() }.orEmpty().joinToString(" "),
         text(item.webUrl),

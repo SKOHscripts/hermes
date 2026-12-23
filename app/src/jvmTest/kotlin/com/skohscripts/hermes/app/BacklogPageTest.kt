@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.StateDuration
@@ -29,6 +30,8 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 private const val API = "https://gitlab.example.org/api/v4"
 private const val PROJECT = "example-group/example-project"
@@ -52,6 +55,12 @@ class BacklogPageTest {
 
     private fun cache(vararg items: WorkItem) {
         store.replaceProjectCache(API, PROJECT, items.toList(), emptyList())
+    }
+
+    /** Links of the project that name these work items (links R1), two requests sharing the first one. */
+    private fun linked(vararg numbers: Long) {
+        val links = listOf(RequestLink(request = 500, workItems = numbers.toList()), RequestLink(request = 501, workItems = numbers.take(1)))
+        store.saveSetting(API, PROJECT, "links", Json.encodeToString(links))
     }
 
     private fun pages(profile: Profile = example, check: suspend (HttpClient) -> Unit) = testApplication {
@@ -274,7 +283,7 @@ class BacklogPageTest {
         assertTrue(Regex("Last refresh: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\.").containsMatchIn(html), html)
     }
 
-    /** backlog R2: the address filters by state, milestone and label, together; the form lists what the cache carries, and each active filter can be removed. */
+    /** backlog R2: the address filters by state, milestone, label and type, together; the form lists what the cache carries, and each active filter can be removed. */
     @Test
     fun filtersByTheAddress() = pages { client ->
         cache(
@@ -291,6 +300,11 @@ class BacklogPageTest {
         assertEquals(listOf("#3"), shown("?milestone=Next+%26+%3Clater%3E"))
         assertEquals(listOf("#1", "#3"), shown("?label=theme:core"))
         assertEquals(listOf("#1"), shown("?state=open&milestone=1.0&label=bug"))
+        // The type, by the links of the project: they name #2, #3 and an item that the cache does not hold.
+        linked(2, 3, 9)
+        assertEquals(listOf("#2", "#3"), shown("?type=tracked"))
+        assertEquals(listOf("#1", "#4"), shown("?type=development"))
+        assertEquals(listOf("#3"), shown("?state=open&type=tracked"))
         // Ignored: an empty value, another state, another parameter.
         assertEquals(listOf("#1", "#2", "#3", "#4"), shown("?state=&milestone=&label=&type=dev"))
         assertEquals(listOf("#1", "#2", "#3", "#4"), shown("?state=opened"))
@@ -302,7 +316,12 @@ class BacklogPageTest {
         assertEquals(listOf("", "open*", "closed"), options("state"))
         assertEquals(listOf("", "1.0*", "Next &amp; &lt;later&gt;"), options("milestone"))
         assertEquals(listOf("", "bug", "theme:core"), options("label"))
+        assertEquals(listOf("", "development", "tracked"), options("type"))
         assertTrue(Regex("<label>State\\s").containsMatchIn(html) && Regex("<label>Milestone\\s").containsMatchIn(html) && Regex("<label>Label\\s").containsMatchIn(html), html)
+        assertTrue(Regex("<label>Type\\s").containsMatchIn(html), html)
+        val typed = client.get("/work-items?state=open&type=tracked").bodyAsText()
+        assertTrue("<a href=\"/work-items?state=open\">Type: tracked request</a>" in typed, typed)
+        assertTrue("<option value=\"tracked\" selected=\"selected\">tracked request</option>" in typed, typed)
         assertTrue("<a href=\"/work-items?milestone=1.0\">State: open</a>" in html, html)
         assertTrue("<a href=\"/work-items?state=open\">Milestone: 1.0</a>" in html, html)
         assertTrue("<a href=\"/work-items\">Clear all</a>" in html, html)
@@ -317,16 +336,37 @@ class BacklogPageTest {
         assertFalse("Backlog hygiene" in none)
     }
 
-    /** backlog R3: the counters count the filtered list, and each links to its own filter only. */
+    /** backlog R3: the counters count the filtered list by state and by type, and each links to its own filter only. */
     @Test
     fun countsTheFilteredList() = pages { client ->
         cache(item(1, milestone = "1.0"), item(2, open = false, milestone = "1.0"), item(3, open = false, milestone = "1.0"), item(4))
+        linked(2)
+        fun counters(total: String, open: Int, closed: Int, development: String, tracked: String) =
+            "<a href=\"/work-items\">$total</a> · <a href=\"/work-items?state=open\">$open open</a> · <a href=\"/work-items?state=closed\">$closed closed</a> · " +
+                "<a href=\"/work-items?type=development\">$development</a> · <a href=\"/work-items?type=tracked\">$tracked</a> · "
         val all = client.get("/work-items").bodyAsText()
-        assertTrue("<a href=\"/work-items\">4 work items</a> · <a href=\"/work-items?state=open\">2 open</a> · <a href=\"/work-items?state=closed\">2 closed</a>" in all, all)
+        assertTrue(counters("4 work items", 2, 2, "3 developments", "1 tracked request (25 %)") in all, all)
         val filtered = client.get("/work-items?milestone=1.0").bodyAsText()
-        assertTrue("<a href=\"/work-items\">3 work items</a> · <a href=\"/work-items?state=open\">1 open</a> · <a href=\"/work-items?state=closed\">2 closed</a>" in filtered, filtered)
+        assertTrue(counters("3 work items", 1, 2, "2 developments", "1 tracked request (33 %)") in filtered, filtered)
         val one = client.get("/work-items?milestone=1.0&state=open").bodyAsText()
-        assertTrue("<a href=\"/work-items\">1 work item</a> · <a href=\"/work-items?state=open\">1 open</a> · <a href=\"/work-items?state=closed\">0 closed</a>" in one, one)
+        assertTrue(counters("1 work item", 1, 0, "1 development", "0 tracked requests (0 %)") in one, one)
+    }
+
+    /** backlog R18: a work item that a link of the project names is a tracked request, any other a development; links that cannot be read name none. */
+    @Test
+    fun tellsTrackedRequestsFromTheLinks() = pages { client ->
+        cache(item(1), item(2), item(3, open = false))
+        suspend fun types() = rows(client.get("/work-items").bodyAsText()).drop(1).associate { it[1] to it[4] }
+        assertEquals(mapOf("#1" to "development", "#2" to "development", "#3" to "development"), types())
+        linked(3, 1, 7)
+        assertEquals(mapOf("#1" to "tracked request", "#2" to "development", "#3" to "tracked request"), types())
+        // The links of another project say nothing of this one.
+        store.saveSetting(API, PROJECT, "links", "[]")
+        store.saveSetting(API, "another-group/another-project", "links", Json.encodeToString(listOf(RequestLink(request = 500, workItems = listOf(2)))))
+        assertEquals(mapOf("#1" to "development", "#2" to "development", "#3" to "development"), types())
+        store.saveSetting(API, PROJECT, "links", "not a list")
+        assertEquals(mapOf("#1" to "development", "#2" to "development", "#3" to "development"), types())
+        assertEquals(HttpStatusCode.OK, client.get("/work-items?type=tracked").status)
     }
 
     /** backlog R4, R5: one row per item, by number, with its columns and its completeness as text. */
@@ -337,14 +377,15 @@ class BacklogPageTest {
             item(1, open = false, updated = null, webUrl = "javascript:alert(1)"),
             item(3, "state::Ready", "state::doing", milestone = "1.0"),
         )
+        linked(2)
         pages { client ->
             val html = client.get("/work-items").bodyAsText()
             assertEquals(
                 listOf(
-                    listOf("", "Item", "Title", "State", "Milestone", "Assignees", "Labels", "Completeness", "Updated", "Edit"),
-                    listOf("", "#1", "Title 1", "closed", "", "", "", "0/4: no workflow state, no theme, no milestone, no assignee", "", ""),
-                    listOf("", "#2", "<b>Bold</b> & co", "open", "1.0", "ana, ben", "state::doing, theme:core, bug", "4/4", "2026-03-10", "Edit #2"),
-                    listOf("", "#3", "Title 3", "open", "1.0", "", "state::Ready, state::doing", "2/4: no theme, no assignee", "2026-03-10", "Edit #3"),
+                    listOf("", "Item", "Title", "State", "Type", "Milestone", "Assignees", "Labels", "Completeness", "Updated", "Edit"),
+                    listOf("", "#1", "Title 1", "closed", "development", "", "", "", "0/4: no workflow state, no theme, no milestone, no assignee", "", ""),
+                    listOf("", "#2", "<b>Bold</b> & co", "open", "tracked request", "1.0", "ana, ben", "state::doing, theme:core, bug", "4/4", "2026-03-10", "Edit #2"),
+                    listOf("", "#3", "Title 3", "open", "development", "1.0", "", "state::Ready, state::doing", "2/4: no theme, no assignee", "2026-03-10", "Edit #3"),
                 ),
                 rows(html),
             )
@@ -358,7 +399,7 @@ class BacklogPageTest {
         // A profile that cannot tell a state or a theme does not count them.
         pages(example.copy(dependencies = null)) { client ->
             val html = client.get("/work-items").bodyAsText()
-            assertEquals(listOf("0/2: no milestone, no assignee", "2/2", "1/2: no assignee"), rows(html).drop(1).map { it[7] })
+            assertEquals(listOf("0/2: no milestone, no assignee", "2/2", "1/2: no assignee"), rows(html).drop(1).map { it[8] })
             assertTrue("<p>Completeness counts one point for each of: milestone, assignee.</p>" in html, html)
         }
     }
@@ -400,6 +441,7 @@ class BacklogPageTest {
             item(2, open = false, milestone = "1.0").copy(description = "## Blocked by\n\n#1\n"),
             item(3, title = "=cmd()"),
         )
+        linked(2, 3)
         val answer = client.get("/work-items.csv?milestone=1.0")
         assertEquals(HttpStatusCode.OK, answer.status)
         assertEquals("text/csv; charset=UTF-8", answer.headers[HttpHeaders.ContentType])
@@ -408,15 +450,18 @@ class BacklogPageTest {
         assertContentEquals(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()), bytes.take(3).toByteArray())
         assertEquals(
             listOf(
-                "number;title;state;labels;milestone;milestone_due;assignees;author;created;closed;updated;weight;blocked_by_work_items;blocked_by_requests;link",
-                "1;\"Déjà vu; again\";open;bug;1.0;;;;;;2026-03-10T08:00:00Z;;;;https://gitlab.example.org/$PROJECT/-/issues/1",
-                "2;Title 2;closed;;1.0;;;;;;2026-03-10T08:00:00Z;;1;;https://gitlab.example.org/$PROJECT/-/issues/2",
+                "number;title;state;labels;milestone;milestone_due;assignees;author;created;closed;updated;weight;tracked_request;blocked_by_work_items;blocked_by_requests;link",
+                "1;\"Déjà vu; again\";open;bug;1.0;;;;;;2026-03-10T08:00:00Z;;no;;;https://gitlab.example.org/$PROJECT/-/issues/1",
+                "2;Title 2;closed;;1.0;;;;;;2026-03-10T08:00:00Z;;yes;1;;https://gitlab.example.org/$PROJECT/-/issues/2",
                 "",
             ),
             String(bytes.drop(3).toByteArray(), Charsets.UTF_8).split("\r\n"),
         )
         assertTrue("\r\n3;'=cmd();open;" in client.get("/work-items.csv").bodyAsText())
         assertEquals(2, client.get("/work-items.csv?state=open").bodyAsText().trim().lines().size - 1)
+        // The type filters the export as it filters the page, and the link of the page carries it.
+        assertEquals(listOf("1"), client.get("/work-items.csv?type=development").bodyAsText().trim().lines().drop(1).map { it.substringBefore(";") })
+        assertTrue("<a href=\"/work-items.csv?type=tracked\">Export as CSV</a>" in client.get("/work-items?type=tracked").bodyAsText())
         assertTrue("<a href=\"/work-items.csv?state=open&amp;milestone=1.0\">Export as CSV</a>" in client.get("/work-items?state=open&milestone=1.0").bodyAsText())
         assertTrue("<a href=\"/work-items.csv\">Export as CSV</a>" in client.get("/work-items").bodyAsText())
     }

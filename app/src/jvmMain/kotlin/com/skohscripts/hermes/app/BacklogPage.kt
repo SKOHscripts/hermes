@@ -1,5 +1,9 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.backlog.backlogCounters
+import com.skohscripts.hermes.core.backlog.ItemType
+import com.skohscripts.hermes.core.backlog.itemType
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
@@ -87,6 +91,8 @@ private class BacklogModel(
     val flow: TeamFlow? = null,
     /** The panels of the dependencies, over the whole cache (dependencies R37, R39). */
     val dependencies: DependencyPanels? = null,
+    /** The numbers of the work items that a link names (backlog R18). */
+    val tracked: Set<Long> = emptySet(),
 )
 
 private val BULK_SCRIPT: String = BacklogModel::class.java.getResource("/bulk.js")!!.readText()
@@ -100,13 +106,29 @@ internal fun Parameters.backlogFilter() = BacklogFilter(
     },
     milestone = this["milestone"]?.takeIf { it.isNotEmpty() },
     label = this["label"]?.takeIf { it.isNotEmpty() },
+    type = when (this["type"]) {
+        "tracked" -> ItemType.TRACKED_REQUEST
+        "development" -> ItemType.DEVELOPMENT
+        else -> null
+    },
 )
 
 private fun WorkItemState.word() = if (this == WorkItemState.OPEN) "open" else "closed"
 
+private fun ItemType.word() = if (this == ItemType.TRACKED_REQUEST) "tracked" else "development"
+
+/**
+ * The numbers of the work items that a link names (backlog R18). Links that cannot be read name none: this page only
+ * reads them, and the page of the links is the one that says what is wrong with them.
+ */
+private fun trackedNumbers(store: LocalStore, delivery: DeliveryTrackerSettings): Set<Long> =
+    runCatching { LinkStore(store, delivery).all() }.getOrDefault(emptyList()).flatMap { it.workItems }.toSet()
+
 /** [path] with the filters of [filter] as its query. */
 internal fun address(filter: BacklogFilter, path: String = "/work-items"): String {
-    val query = listOfNotNull(filter.state?.let { "state" to it.word() }, filter.milestone?.let { "milestone" to it }, filter.label?.let { "label" to it }).formUrlEncode()
+    val query = listOfNotNull(
+        filter.state?.let { "state" to it.word() }, filter.milestone?.let { "milestone" to it }, filter.label?.let { "label" to it }, filter.type?.let { "type" to it.word() },
+    ).formUrlEncode()
     return if (query.isEmpty()) path else "$path?$query"
 }
 
@@ -123,7 +145,8 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             val (cached, milestones, refreshedAt) = withContext(Dispatchers.IO) {
                 Triple(store.workItems(delivery.apiUrl, delivery.project), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
             }
-            val items = filterBacklog(cached, filter)
+            val tracked = withContext(Dispatchers.IO) { trackedNumbers(store, delivery) }
+            val items = filterBacklog(cached, filter, tracked)
             // The forecast of the dashboard is computed off the request thread (forecast § Non-functional requirements).
             val dashboard = filter.milestone?.let { release ->
                 val (durations, snapshots, historyReadAt) = withContext(Dispatchers.IO) {
@@ -138,6 +161,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
                 profile, notice.take(), refreshedAt, cached, filter, items, backlogHygiene(items, day, STALE_DAYS), milestones.filter { it.open }.map { it.title }, dashboard,
                 withContext(Dispatchers.Default) { teamFlow(profile, cached, items, kotlinx.datetime.LocalDate.parse(day)) },
                 withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies) },
+                tracked,
             )
             call.respondHtml {
                 pageHead(message("backlog.title"))
@@ -146,11 +170,12 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
         }
         get("/work-items.csv") {
             val filter = call.request.queryParameters.backlogFilter()
-            val items = withContext(Dispatchers.IO) { filterBacklog(store.workItems(delivery.apiUrl, delivery.project), filter) }
+            val tracked = withContext(Dispatchers.IO) { trackedNumbers(store, delivery) }
+            val items = withContext(Dispatchers.IO) { filterBacklog(store.workItems(delivery.apiUrl, delivery.project), filter, tracked) }
             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"work-items.csv\"")
             // The byte-order mark tells a spreadsheet that the file is UTF-8.
             val format = profile.dependencies?.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
-            val rows = backlogCsvRows(items) { item -> format?.let { declaredBlockers(item.description, it) } }
+            val rows = backlogCsvRows(items, tracked) { item -> format?.let { declaredBlockers(item.description, it) } }
             call.respondText("\uFEFF" + csv(rows), ContentType.Text.CSV.withCharset(Charsets.UTF_8))
         }
         // Any other path, or another method: 404.
@@ -183,6 +208,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
         filter.state?.let { Triple("filter.state", message("state.${it.word()}"), filter.copy(state = null)) },
         filter.milestone?.let { Triple("filter.milestone", it, filter.copy(milestone = null)) },
         filter.label?.let { Triple("filter.label", it, filter.copy(label = null)) },
+        filter.type?.let { Triple("filter.type", message("type.${it.word()}"), filter.copy(type = null)) },
     )
     if (active.isNotEmpty()) {
         p {
@@ -198,9 +224,14 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
     p {
         a(href = "/work-items") { +message("backlog.total", model.items.size) }
         +" · "
-        a(href = address(BacklogFilter(state = WorkItemState.OPEN))) { +message("backlog.open", model.items.count { it.state == WorkItemState.OPEN }) }
+        val counters = backlogCounters(model.items, model.tracked)
+        a(href = address(BacklogFilter(state = WorkItemState.OPEN))) { +message("backlog.open", counters.open) }
         +" · "
-        a(href = address(BacklogFilter(state = WorkItemState.CLOSED))) { +message("backlog.closed", model.items.count { it.state == WorkItemState.CLOSED }) }
+        a(href = address(BacklogFilter(state = WorkItemState.CLOSED))) { +message("backlog.closed", counters.closed) }
+        +" · "
+        a(href = address(BacklogFilter(type = ItemType.DEVELOPMENT))) { +message("backlog.development", counters.development) }
+        +" · "
+        a(href = address(BacklogFilter(type = ItemType.TRACKED_REQUEST))) { +message("backlog.tracked", counters.tracked, counters.trackedPercent) }
         +" · "
         a(href = address(filter, "/work-items.csv")) { +message("backlog.export") }
     }
@@ -231,7 +262,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
                             attributes["aria-label"] = message("bulk.all")
                         }
                     }
-                    for (column in listOf("item", "title", "state", "milestone", "assignees", "labels", "completeness", "updated", "edit")) {
+                    for (column in listOf("item", "title", "state", "type", "milestone", "assignees", "labels", "completeness", "updated", "edit")) {
                         th(ThScope.col) { +message("backlog.column.$column") }
                     }
                 }
@@ -249,6 +280,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
                         td { linked("#${item.number}", item.webUrl) }
                         td { +item.title }
                         td { +message("state.${item.state.word()}") }
+                        td { +message("type.${itemType(item.number, model.tracked).word()}") }
                         td { +item.milestone.orEmpty() }
                         td { +item.assignees.joinToString(", ") }
                         td { +item.labels.joinToString(", ") }
@@ -336,6 +368,7 @@ private fun FlowContent.filterForm(model: BacklogModel) = form(action = "/work-i
         choice("state", model.filter.state?.word(), listOf("open", "closed").map { it to message("state.$it") })
         choice("milestone", model.filter.milestone, model.cached.mapNotNull { it.milestone?.takeIf(String::isNotEmpty) }.distinct().sorted().map { it to it })
         choice("label", model.filter.label, model.cached.flatMap { it.labels }.distinct().sorted().map { it to it })
+        choice("type", model.filter.type?.word(), listOf("development", "tracked").map { it to message("type.$it") })
         button { +message("filter.submit") }
     }
 }

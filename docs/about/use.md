@@ -57,9 +57,12 @@ To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the 
 
 ## What each page does
 
-The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone
-or label, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody has
-touched for a month, and an export of the list as CSV. An open item is edited from its row: its workflow state, its
+The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone,
+label or type, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody
+has touched for a month, and an export of the list as CSV. The type tells an item that answers a request, a "tracked
+request", from a "development": an item is a tracked request as soon as a request is linked to it on the links page.
+The counters above the table give how many there are of each and the share of the tracked requests, and each counter
+opens the list filtered to it. An open item is edited from its row: its workflow state, its
 priority, its milestone, its assignee, its labels and its themes, sent to the tracker in one change, and the items
 that block it: HERMES then updates the "blocked by" links of the tracker and the section of the description, whose
 previous text it keeps. To change

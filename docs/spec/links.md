@@ -474,7 +474,8 @@ None.
 
 ### Impacts on existing specs
 
-- `backlog.md`: in the navigation of R15, "Links" follows "Milestones".
+- `backlog.md`: in the navigation of R15, "Links" follows "Milestones"; since 2026-12-23 its R18 reads the links,
+  through `LinkStore`, to tell the type of a work item (#175).
 - `storage.md`: R17 has a second user, the links of a project.
 - `skeleton.md`: the command line gains `hermes token set --request-tracker` (R9, usage), and R22: the demo serves
   a synthetic request tracker.

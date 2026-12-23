@@ -19,6 +19,7 @@ import com.skohscripts.hermes.core.releasenotes.parentNumbers
 import com.skohscripts.hermes.core.releasenotes.releaseParent
 import com.skohscripts.hermes.core.releasenotes.resyncMerge
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.backlogCounters
 import com.skohscripts.hermes.core.backlog.backlogCsvRows
 import com.skohscripts.hermes.core.backlog.backlogHygiene
 import com.skohscripts.hermes.core.backlog.completeness
@@ -186,7 +187,6 @@ private val ROBOT_THEMES = ThemeSettings("theme:", ":")
 class ConformanceReplayTest {
     /** The fixture files that no replay reads, by domain and function, each with its reason: the spec that drops its feature, or the issue it waits for (conformance.md, "Fixtures left out"). */
     private val leftOut: Map<Pair<String, String>, String> = mapOf(
-        ("backlog" to "backlogCounters") to "deferred, #175: the type of an item",
         ("backlog" to "inventoryOrder") to "deferred, #176: the hierarchy of the items",
         ("backlog" to "labelList") to "dropped, backlog.md: the states are a list of the profile",
         ("backlog" to "labelMigrationPlan") to "dropped, backlog.md: the label migration",
@@ -850,22 +850,38 @@ class ConformanceReplayTest {
             }
         },
         // Every cell but `tracked`; the reference writes "opened" and marks its blockers "!n" and "#n" (backlog.md).
+        ("backlog" to "backlogCounters") to cases { input ->
+            val counters = backlogCounters(input["items"]!!.jsonArray.map { backlogItem(it.jsonObject) }, input.longs("tracked")!!.toSet())
+            buildJsonObject {
+                put("closed", counters.closed)
+                put("development", counters.development)
+                put("open", counters.open)
+                put("total", counters.total)
+                put("tracked", counters.tracked)
+                put("trackedPercent", counters.trackedPercent)
+            }
+        },
         ("backlog" to "backlogCsv") to { fixture ->
             for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
                 val input = case["input"]!!.jsonObject
                 val expected = case["expected"]!!.jsonObject
-                val tracked = expected.strings("columns")!!.indexOf("tracked")
                 val items = input["items"]!!.jsonArray.map { it.jsonObject }
-                val rows = backlogCsvRows(items.map(::backlogItem)) { item ->
+                val rows = backlogCsvRows(items.map(::backlogItem), input.longs("tracked")!!.toSet()) { item ->
                     val json = items.single { it["id"]!!.jsonPrimitive.long == item.number }
                     DeclaredBlockers(json.longs("blockedBy").orEmpty(), json.longs("requestBlockers").orEmpty(), emptyList())
                 }
+                // The fixture writes the tracked cell as a boolean, the state as the tracker names it and the blockers with their marks.
                 val wanted = expected["rows"]!!.jsonArray.map { row ->
-                    row.jsonArray.filterIndexed { index, _ -> index != tracked }.map { cell ->
-                        (cell as? JsonPrimitive)?.contentOrNull.orEmpty().let { if (it == "opened") "open" else it.replace(Regex("[!#](\\d+)"), "$1") }
+                    row.jsonArray.map { cell ->
+                        when (val text = (cell as? JsonPrimitive)?.contentOrNull.orEmpty()) {
+                            "true" -> "yes"
+                            "false" -> "no"
+                            "opened" -> "open"
+                            else -> text.replace(Regex("[!#](\\d+)"), "$1")
+                        }
                     }
                 }
-                assertEquals(expected.strings("columns")!!.size - 1, rows.first().size, "backlogCsv/columns")
+                assertEquals(expected.strings("columns")!!.size, rows.first().size, "backlogCsv/columns")
                 assertEquals(wanted, rows.drop(1), "backlogCsv/${case["id"]!!.jsonPrimitive.content}")
             }
         },
