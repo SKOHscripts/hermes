@@ -87,6 +87,23 @@ class FakeGitLabTest {
         assertEquals(emptyList(), fake.writes)
     }
 
+    /** skeleton R18: with exclusive scoped labels, a PUT that adds a scoped label replaces the labels of its scope; without them it keeps both. */
+    @Test
+    fun replacesTheLabelsOfAScope() {
+        fun labelsAfter(exclusive: Boolean, body: String): List<String> {
+            val fake = FakeGitLab("test-token")
+            fake.exclusiveScopedLabels = exclusive
+            fake.addProject("group/app", listOf(WorkItem(1, "One", WorkItemState.OPEN, "", labels = listOf("kind::bug", "state::ready", "state::step::one"))))
+            assertEquals(200, fake.handle("PUT", "/api/v4/projects/group%2Fapp/issues/1", emptyMap(), "test-token", body).status)
+            return fake.workItem("group/app", 1)!!.labels
+        }
+        assertEquals(listOf("kind::bug", "state::step::one", "state::blocked"), labelsAfter(true, """{"add_labels":"state::blocked"}"""))
+        assertEquals(listOf("kind::bug", "state::ready", "state::step::two"), labelsAfter(true, """{"add_labels":"state::step::two"}"""))
+        assertEquals(listOf("state::ready", "state::step::one", "kind::task"), labelsAfter(true, """{"add_labels":"kind::task","remove_labels":"kind::bug"}"""))
+        // The default: a tracker without the rule keeps the labels of a scope side by side.
+        assertEquals(listOf("kind::bug", "state::ready", "state::step::one", "state::blocked"), labelsAfter(false, """{"add_labels":"state::blocked"}"""))
+    }
+
     /** skeleton R18: one item, its links and the milestones are read; a PUT, a link creation and removal are applied and recorded. */
     @Test
     fun appliesTheWritesOfTheRun() {

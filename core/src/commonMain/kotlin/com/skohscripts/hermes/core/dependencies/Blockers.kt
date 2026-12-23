@@ -55,6 +55,37 @@ fun derivedStateChange(labels: List<String>, blocked: Boolean, blockedLabel: Str
     return WorkItemChange(addLabels = listOfNotNull(fallbackState?.takeIf { it.isNotEmpty() }), removeLabels = present)
 }
 
+/**
+ * The labels after [add] and [remove] on a tracker with exclusive scoped labels (dependencies R40): the removals
+ * first, then each addition in turn, a scoped label "a::b" replacing the labels of its scope, the text before its
+ * last double colon.
+ */
+fun applyLabelChange(labels: List<String>, add: List<String>, remove: List<String>): List<String> {
+    val after = labels.filterNot { it in remove }.toMutableList()
+    for (label in add) {
+        if (SCOPE in label) {
+            val scope = label.substringBeforeLast(SCOPE)
+            after.removeAll { SCOPE in it && it.substringBeforeLast(SCOPE) == scope }
+        }
+        if (label !in after) after += label
+    }
+    return after
+}
+
+/**
+ * This change with the removals that the scope rule implies on an item that bears [labels] (dependencies R20): what
+ * a tracker with exclusive scoped labels removes by itself is removed by the change, so the labels after it are the
+ * same on a tracker without them.
+ */
+fun WorkItemChange.withScopeRule(labels: List<String>): WorkItemChange {
+    val after = applyLabelChange(labels, addLabels, removeLabels)
+    val replaced = labels.filter { it !in after && it !in removeLabels }
+    return if (replaced.isEmpty()) this else copy(removeLabels = removeLabels + replaced)
+}
+
+/** What ends the scope of a scoped label. */
+private const val SCOPE = "::"
+
 /** The derived-state changes of the open [items], by number, the empty ones left out: a closed item is never changed (R8). */
 fun derivedStateChanges(
     items: List<DependencyItem>,

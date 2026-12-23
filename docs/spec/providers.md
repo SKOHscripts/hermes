@@ -324,8 +324,10 @@ configured address.
   the requests of levels 0 to 4 are read, and a request of level 5 is a leaf as it stands.
 - **Request-tracker capabilities** (decision 0005): "sub-requests". The writes come with their slice (§ Out of scope).
 - **Capabilities** (decision 0005, the names this slice fixes): "description writes", "labels", "milestones",
-  "assignees", "links", "history". The capabilities that depend on the tracker's edition, and are detected at run time
-  (native "blocks" links, exclusive scoped labels), are not declared yet (§ Out of scope).
+  "assignees", "links", "history". The two capabilities that depend on the tracker's edition are not declared, as
+  nothing needs to know them: native "blocks" links have a profile switch (§ Out of scope), and for exclusive scoped
+  labels HERMES removes itself what such a tracker would (`dependencies.md` R20, R40), so a change gives the same
+  labels with and without them (§ Decisions).
 - **Pagination**: `per_page=100`, from page 1, while the next-page header is present and not empty. Work items are
   read oldest first (`order_by=created_at&sort=asc`), so that an item created during the read lands on a later page
   instead of shifting the pages already read.
@@ -511,9 +513,9 @@ Phase 5, named here.
   instead of upgrading its database; the migrations of the rewrite's own store are the storage slice's.
 - **Reads this slice does not offer**: incremental reads of the items updated after a date, the slice "Backlog steering". The project's ID is
   read with each work item (R1), for the dependency run.
-- **Capabilities detected at run time** (decision 0005): exclusive scoped labels, #180. Native
-  "blocks" links are not detected: the dependency run's mirror has a profile switch instead (`dependencies.md`
-  § Decisions, question 7).
+- **Capabilities detected at run time** (decision 0005): none. Native "blocks" links are not detected: the
+  dependency run's mirror has a profile switch instead (`dependencies.md` § Decisions, question 7). Exclusive scoped
+  labels are not detected either (§ Decisions).
 - **Setting and releasing the current role per HTTP request**, the scoping part of GRD-18: the slice "Settings,
   secrets, roles, sharing, history"; this slice only reads the current role (R14).
 - **Keeping the last 20 descriptions**, the store's part of GRD-07: the storage slice; this slice hands each one over
@@ -779,6 +781,14 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
   answers, and its own condition for exceptions.
 - **Pitfall: an engine's connect time-out fires before the 20 s one** (CIO has its own): its exception is a time-out
   too, neither retried nor described as "connect", so a silent host never takes 4 attempts.
+
+- **Exclusive scoped labels are not a capability of the connector** (2026-12-23, #180): decision 0005 lists them
+  among the capabilities that depend on the tracker's edition, with "exclusivity is enforced by HERMES" where they
+  are absent. HERMES enforces it on every tracker instead of detecting them: the dependency run removes the labels
+  of the scope of a label it adds (`dependencies.md` R20), which a tracker that has the rule would have removed
+  anyway. No request tells the edition in a way that every version of the tracker answers, and a capability that
+  nothing reads would describe no code. The synthetic tracker has the two editions (`skeleton.md` R18), so that the
+  tests prove the same labels on both.
 
 - **The owner's answers to the questions of this slice** (owner, 2026-12-18: every recommendation taken). The
   questions were recorded while writing the slice, each keeping the smallest option until answered:

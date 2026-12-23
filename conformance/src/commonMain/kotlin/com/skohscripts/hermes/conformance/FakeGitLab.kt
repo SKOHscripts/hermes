@@ -14,6 +14,7 @@ import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.applyLabelChange
 import io.ktor.http.decodeURLPart
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -66,6 +67,9 @@ class FakeGitLab(private val token: String) {
     private val parents = mutableMapOf<Pair<String, Long>, Pair<Long, String?>>()
     private val tasks = mutableMapOf<String, MutableList<HierarchyItem>>()
     private val notes = mutableMapOf<Pair<String, Long>, List<Pair<HumanComment, Boolean>>>()
+
+    /** Whether a scoped label added by a PUT replaces the labels of its scope, as on a tracker that has the rule (dependencies R40). */
+    var exclusiveScopedLabels: Boolean = false
 
     /** The names of the paged queries, "Hierarchy" or "LastComments", that the query endpoint answers with an error. */
     var failingQueries: Set<String> = emptySet()
@@ -412,7 +416,11 @@ class FakeGitLab(private val token: String) {
         bear(project, names("add_labels"))
         return item.copy(
             description = body["description"]?.jsonPrimitive?.content ?: item.description,
-            labels = (item.labels - names("remove_labels").toSet() + names("add_labels")).distinct(),
+            labels = if (exclusiveScopedLabels) {
+                applyLabelChange(item.labels, names("add_labels"), names("remove_labels"))
+            } else {
+                (item.labels - names("remove_labels").toSet() + names("add_labels")).distinct()
+            },
             // 0 removes the milestone, as GitLab does.
             milestone = if (milestoneId == null) item.milestone else milestone?.title,
             milestoneDueDate = if (milestoneId == null) item.milestoneDueDate else milestone?.dueDate,

@@ -105,6 +105,7 @@ import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.dependencies.BlockerRow
 import com.skohscripts.hermes.core.dependencies.Cause
 import com.skohscripts.hermes.core.dependencies.DependencyItem
+import com.skohscripts.hermes.core.dependencies.applyLabelChange
 import com.skohscripts.hermes.core.dependencies.SectionFormat
 import com.skohscripts.hermes.core.dependencies.blockerRows
 import com.skohscripts.hermes.core.dependencies.blockedItems
@@ -199,7 +200,6 @@ class ConformanceReplayTest {
         ("categorisation" to "normalizeCriteria") to "dropped, categorisation.md: a malformed criterion is refused, not completed",
         ("categorisation" to "savedCriteria") to "dropped, categorisation.md: no retired family",
         ("collaborative-priorities" to "stakeholderForm") to "dropped, collaborative-priorities.md: the stakeholders are a key of the profile",
-        ("dependencies" to "applyLabelChange") to "deferred, #180: exclusive scoped labels",
         ("desktop" to "externalProcessEnvironment") to "dropped, desktop.md: a need of the reference's packager",
         ("providers" to "proxyEnvironment") to "dropped, providers.md: the application follows the proxy variables, it does not write them",
         ("providers" to "runEstimate") to "deferred, #113: the time left of a run",
@@ -356,6 +356,9 @@ class ConformanceReplayTest {
                 put("add", JsonArray(change.addLabels.map(::JsonPrimitive)))
                 put("remove", JsonArray(change.removeLabels.map(::JsonPrimitive)))
             }
+        },
+        ("dependencies" to "applyLabelChange") to cases { input ->
+            JsonArray(applyLabelChange(input.strings("labels")!!, input.strings("add")!!, input.strings("remove")!!).map(::JsonPrimitive))
         },
         ("dependencies" to "themeDependencyOrder") to cases { input ->
             val result = themeDependencyOrder(panelItems(input), panelThemes(input), input.strings("nearFinalStates")!!)

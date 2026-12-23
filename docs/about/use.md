@@ -153,7 +153,9 @@ it in your message, where it keeps its layout. Each export says which filters it
 on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it
 once it is resolved. "Preview the synchronisation" shows, without writing anything, what the whole operation
 would write: the labels, the steering block and the related marks that the requests would change on each linked work
-item, then each change the dependency run would make and why, with the lines of the description that would change. The
+item, then each change the dependency run would make and why, with the lines of the description that would change.
+When the run sets the blocked label on a work item, it removes the state that this label replaces, the other labels
+that share its text up to the last "::", whether your tracker has exclusive scoped labels or not. The
 rules are in the [dependencies specification](../spec/dependencies.md).
 
 While the **dry run** is on, HERMES writes nothing to the tracker, so nobody is notified: the synchronisations read as

@@ -97,6 +97,11 @@ reference's order and applies them, so that native WALL-E replaces the generated
   fallback state of the profile ("solvable") in the same change when no other workflow state of the profile remains
   on it and the profile gives one; otherwise nothing changes. The previous state is not restored, a blocker that goes
   back sets the label again, and a closed item is never changed. Only the items whose change is not empty are planned.
+- **R40.** When HERMES computes the labels that a work item holds after a change of labels on a tracker with
+  *exclusive scoped labels*, it takes the item's labels, drops those to remove, then adds each label to add in turn: a
+  *scoped* label, one that contains a double colon, first drops the labels of its *scope*, the text before its last
+  double colon, so that "state::step::two" replaces "state::step::one" and leaves "state::ready"; a label already
+  there is not added twice, and the labels keep their order, a new one coming last (DEP-06).
 - **R9.** When HERMES plans the propagation along the dependencies, it considers only the dependencies between two open
   work items read, a blocker that is not read or is closed propagating nothing (DEP-25). An item on a cycle of these
   dependencies (one that blocks itself, directly or through others) is reported among the cycles (sorted ascending);
@@ -198,7 +203,10 @@ reference's order and applies them, so that native WALL-E replaces the generated
   normalised text replaces that write's text and its journal ends with ", normalised".
 - **R20.** When HERMES puts the derived states in line, for every open item, it plans R8's change of labels from R7 on
   the items as planned (DEP-06), journaled ""<blocked label>" set" or ""<blocked label>" lifted", the latter followed
-  by ", moved to "<fallback state>"" when the fallback state is added.
+  by ", moved to "<fallback state>"" when the fallback state is added. A scoped label that the change adds takes the
+  item's other labels of its scope with it: HERMES adds to the change the removal of every label that R40 would drop
+  from the item as planned, so that the run leaves the same labels on a tracker that has exclusive scoped labels and
+  on one that has not (decision 0005), and the preview of a run shows the state that the blocked label replaces.
 - **R21.** When the tracker lacks a capability (decision 0005), the run plans nothing that needs it: without labels, no
   ancestor label (R16), no priority (R18) and no derived state (R20); without milestones, no milestone (R16, R18) and
   no note of a missing milestone; without links, no mirror (R17), the section alone declaring the work-item blockers;
@@ -383,6 +391,11 @@ reference's order and applies them, so that native WALL-E replaces the generated
   other writes go on (R22). A rewrite that the guard refuses: the connector's refusal, as a failed write (R22).
 - A link creation that fails: the sync marker records the links really present, so the next run tries it again (R22).
 - A tracker without labels or links (the in-memory connector): what needs them is left out (R21).
+- A tracker without exclusive scoped labels: the blocked label still replaces the state of its scope, since the
+  change removes it (R20). A blocked label without a double colon has no scope and replaces nothing, on any tracker.
+- An item that already bears the blocked label beside another label of its scope, as a run before this rule left it
+  on a tracker without exclusive scoped labels: nothing is planned while it stays blocked; once unblocked it loses
+  the blocked label and keeps the other (R8).
 - A profile without the `dependencies` object: the run cannot be built; its caller says so (`ci-robot.md`).
 
 ### Non-functional requirements
@@ -412,6 +425,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (`DependenciesTest.kt::decidesWhetherAnItemIsBlocked`); the fixture `dependencies/isBlocked.json` replays.
 - R8: set, kept, lifted with a state left, lifted to the fallback, switched off, closed items untouched
   (`DependenciesTest.kt::putsTheDerivedStatesInLine`); the fixture `dependencies/blockedLabelChange.json` replays.
+- R40: a scope replaced, a nested scope, a label without scope, a label already there, a removal with an addition,
+  and the removals that a change gains from it (`DependenciesTest.kt::replacesTheLabelsOfAScope`); the fixture
+  `dependencies/applyLabelChange.json` replays.
 - R9: closed and unread blockers, cycles, items downstream of a cycle and between two cycles, a blocker outside a cycle
   (`DependenciesTest.kt::leavesCyclesAndClosedItemsOut`); the fixture `dependencies/propagationPlan.json` replays.
 - R10: one level above, never lowered, chains, ties, default priority, causes, an empty scale refused
@@ -437,7 +453,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (`DependencyRunTest.kt::propagatesPrioritiesAndReleases`).
 - R19: a closed item normalised, a mirror rewrite and its normalisation in one write
   (`DependencyRunTest.kt::rewritesADescriptionOnce`).
-- R20: the blocked label set, lifted, lifted to the fallback state
+- R20: the blocked label set, lifted, lifted to the fallback state, the state it replaces removed with it, and the
+  same labels left on a synthetic tracker with and without exclusive scoped labels
   (`DependencyRunTest.kt::setsAndLiftsTheBlockedLabel`).
 - R21: on the in-memory connector, without labels and links, only milestones and descriptions are planned
   (`DependencyRunTest.kt::leavesOutWhatTheTrackerLacks`).
@@ -508,10 +525,6 @@ Phase 5, named here.
   R37 is not on the report of one theme, where the reference does not show it either. The preview shows each write with its cause, not the
   current and target values side by side as the reference's page does (DEP-29), the lines of a description apart
   (`dry-run.md` R10): the journal text names the target.
-- **The labels after a label write** (fixture `dependencies/applyLabelChange.json`): the reference predicts them, a
-  scoped label replacing the labels of its scope, when the tracker does not answer them; the connector answers the
-  work item after each change (`providers.md` R10), and exclusive scoped labels are a capability to declare
-  (`providers.md` § Out of scope, #180), which replays the fixture.
 
 ## 2. Technical solution
 
@@ -540,8 +553,8 @@ Phase 5, named here.
   `dependencyPanel` (R37, R38) and `versionInversionAlert` (R39) write them. `BacklogPage.kt` calls both under the
   counters of the page, above the list, over the whole cache; `ThemesPage.kt` calls the panel with the order, above
   the table of the themes. The texts are the `dependencyPanel.*` and `inversions.*` keys of the two catalogues.
-- The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) registers the replays of twelve fixture files of
-  `conformance/fixtures/dependencies/`; `applyLabelChange.json` stays pending (§ Out of scope). The replay holds the
+- The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) registers the replays of thirteen fixture files of
+  `conformance/fixtures/dependencies/`, every file of the domain. The replay holds the
   link syntax and the texts that the fixtures do not give, writes the workflow state of a panel fixture's item as
   its label, and gives the blocked items the themes that the fixture lists with each item.
 - `Run.kt`: `DependencyRun` (R15 to R24), built with a `DeliveryTracker`, the profile's `DependencySettings`, the
@@ -577,6 +590,8 @@ None: nothing is stored.
 | `isBlocked` | the item, the items read by number, near-final states | true when blocked |
 | `derivedStateChange` | labels, blocked, blocked label or `null`, fallback state or `null`, workflow states | `WorkItemChange` of labels |
 | `derivedStateChanges` | the items read, near-final states, blocked label, fallback state, workflow states | the non-empty changes by number |
+| `applyLabelChange` | labels, labels to add, labels to remove | the labels after the change, with exclusive scoped labels (R40) |
+| `withScopeRule` | a change, the labels of its item | the change, with the removals that R40 implies (R20) |
 | `propagationPlan` | the items read, request versions by number, lowest level (≥ 1), release suffix | `PropagationPlan(changes, cycles, ties)` |
 | `priorityLevel` | labels, priority scale | the level from 1, or `null` |
 | `toWorkItemChange` | the item's current level or `null`, priority scale, milestone IDs by title | `WorkItemChange` or `null` |
@@ -626,7 +641,7 @@ string has at least one character, and every list holds strings of at least one 
 |------|------|-------|
 | R1 | `DescriptionGuard.kt::blockedBySection` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R2 to R5, R13, R14 | `Section.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
-| R6 to R8 | `Blockers.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
+| R6 to R8, R40 | `Blockers.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R9 to R12 | `Propagation.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R15 to R24 | `Run.kt` | `DependencyRunTest.kt` |
 | R26, R27 | `Section.kt`, `Run.kt` | `DependenciesTest.kt`, `DependencyRunTest.kt` |
@@ -766,6 +781,23 @@ string has at least one character, and every list holds strings of at least one 
   through in one cell, which a screen reader does not say. "Still blocking" and "Lifted" say it in the headings.
 - **No panel without an open item that declares a blocker** (2026-12-23, #114): a dependency between themes needs
   such an item, so this one test covers the reference's two ("no dependency and no blocked item").
+- **The run applies the scope rule itself, and exclusive scoped labels are not a declared capability** (2026-12-23,
+  #180): decision 0005 says that HERMES enforces the exclusivity where the tracker does not. The one write where the
+  reference counted on the tracker is the blocked label, which replaces the state of its scope; the run now removes
+  that state in the same change (R20), on every tracker. On a tracker that has the rule the removal changes nothing,
+  so nothing has to detect the tracker's edition, the copy of the run holds the labels the tracker will hold, and a
+  preview shows the state that goes. Rejected: detecting the capability and removing only where it is absent (a
+  detection to maintain for the same labels); reading the answer and sending a second write (two writes, two
+  notifications); removing the other workflow states of the profile rather than the labels of the scope (not what a
+  tracker does, and decision 0005 names the scoped labels).
+- **The scope rule is not applied to the other writes** (2026-12-23, #180): the priorities, the version labels and
+  the edits of the pages name what they remove (R18, `links.md` R12, `backlog.md` R9, `categorisation.md` R8), and
+  the version labels must be able to hold several values under one prefix on a tracker without the rule. A label
+  that a person types on a page is sent as typed: a tracker with exclusive scoped labels then applies its own rule,
+  and the page shows the work item as the tracker answered it (`providers.md` R10).
+- **`derivedStateChange` stays as the reference plans it** (2026-12-23, #180): the fixture
+  `blockedLabelChange.json` expects the blocked label added and nothing removed, so the removal of the scope is
+  added by the run (`withScopeRule`), not by that function.
 
 ### Open questions
 
