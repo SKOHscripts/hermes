@@ -52,8 +52,8 @@ We start from clean foundations: no code is copied as is. Each feature is invent
 ## Phases
 
 Each phase is a GitHub milestone. The status column is updated when a phase starts or ends. Every open issue is in the
-milestone of its phase; one that waits for something outside the plan, such as a library or a failure that comes back,
-or for the release 1.0.0, is in the milestone "Backlog".
+milestone of the phase that does it, and the phases are done in their order; what will not be done is closed, with its
+reason in the issue (owner, 2026-12-22). The release 1.0.0 ends Phase 6.
 
 | Phase | Deliverable | Exit criterion | Status |
 |---|---|---|---|
@@ -61,7 +61,7 @@ or for the release 1.0.0, is in the milestone "Backlog".
 | 1. Inventory | One inventory per domain, feature IDs | Every feature confirmed with its usage frequency | in progress |
 | 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | in progress |
 | 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | in progress |
-| 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | in progress |
+| 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | done; the checks on the owner's machine are in #28 |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | in progress |
 | 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | in progress |
 | 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | not started |
@@ -91,7 +91,8 @@ One file per domain in `docs/inventory/`, each with stable feature IDs: [guards]
 
 ### Phase 2: Parity oracle
 
-- Export golden fixtures from the reference implementation (#25).
+- Export golden fixtures from the reference implementation (#25). What is left, the recorder of the writes, is done with
+  Phase 6, whose shadow runs need it.
 
 ### Phase 3: Specifications
 
@@ -103,7 +104,7 @@ One file per domain in `docs/inventory/`, each with stable feature IDs: [guards]
 
 ### Phase 4: Walking skeleton
 
-- Gradle KMP project, CI and packaging (#27).
+- Gradle KMP project, CI and packaging (#27, done).
 
 ### Phase 5: Vertical slices
 
@@ -120,7 +121,7 @@ then shadow run with zero difference, then done.
   The engine's pure computations and the run that applies its plan through the connector are in
   [`dependencies.md`](../spec/dependencies.md) (#70, #73), with their conformance tests green; native WALL-E, which reads a profile and runs it in a scheduled pipeline, is in
   [`ci-robot.md`](../spec/ci-robot.md) (#73). What remains is the owner's: approving the specs, and the shadow run of
-  the dependency run against the reference script (`ci-robot.md` A1).
+  the dependency run against the reference script (`ci-robot.md` A1), which is in #28.
 - Work queues ("To do", planner, copies). The planner is in [`work-queues.md`](../spec/work-queues.md) (#80): the
   queues, their order, the waiting list, the inconsistencies and the sharing between initiatives, with their
   conformance tests green. The "To do" page shows that plan from the local cache, with the refresh, the queue limit,
@@ -144,7 +145,8 @@ then shadow run with zero difference, then done.
   refresh and the run, and a preview shows what the run would write (#112). The page of the links is their dashboard
   (#116): the drift between a request and its work, the counts, the filters, the groups by batch or by version and
   the sync of one row. The slice is done; the steering block comes with the collaborative priorities, the progress
-  page of the operation is deferred (#113), and the sync report is a decision to take (#117).
+  page of the operation is decided in Phase 6, from the length of a real run (#113), and the sync report becomes a
+  view by work item of the dashboard (#117).
 - Categorisation and author reminders. The criteria of the profile, the view and the page "Categorise", which
   fixes one work item at a time, are in [`categorisation.md`](../spec/categorisation.md) (#119). The author
   reminders are in [`ci-robot.md`](../spec/ci-robot.md) (#120): after the dependency run, WALL-E reminds the author
@@ -178,18 +180,25 @@ then shadow run with zero difference, then done.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:
   in [`providers.md`](../spec/providers.md) (#66), R16.
+- What the closed slices left out, before the cutover, in this order: the panels of the dependencies and the version
+  inversion alert (#114), the type of an item (#175), the hierarchy and the last comment (#176), the capacity panel and
+  the view by milestone (#178), the view by work item of the links (#117), the exclusive scoped labels (#180).
 
 ### Phase 6: Cutover
 
-- Import the reference data and retire the Python version (#28).
+- Import the reference data and retire the Python version (#28), with the checks on the owner's machine: the two shadow
+  runs, which wait for the recorder of the writes (#25), native WALL-E in the pipeline image, a real release note.
 - The dry run of the application, for the weeks when both versions run side by side and only one of them writes, is
   specified in [`dry-run.md`](../spec/dry-run.md) (#201).
 - What the daily use of the new application asks for before the Python version stops: a softer look, on the screen
   approved for the suite (#204), then the exported documents and the copied lists in the same colours (#172),
-  and the messages that the packaged application prints when it stops (#84, #166).
+  the message that the packaged application prints when it starts or is stopped (#166), and the progress page of
+  "Synchronise everything", if a real run is long enough to need it (#113).
+- The CI job that sometimes fails to resolve the Kotlin plugin (#64).
 
 ### Phase 7: Second provider
 
+- First, the "To do" page as a plan read from top to bottom, asked by the owner for after 1.0.0 (#198).
 - [The second provider is GitHub Issues](../decisions/0010-second-provider-github-issues.md) (accepted): steer wip,
   HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
   is nothing.
@@ -197,8 +206,10 @@ then shadow run with zero difference, then done.
 
 ### Phase 8: Kairos integration and ML forecasting
 
-- [HERMES and Kairos working together](../decisions/0007-kairos-integration.md).
-- [Machine-learning forecasts](../decisions/0008-ml-forecasting.md).
+- [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200), once the contract is in
+  SKOHscripts/wip.
+- [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), with the choice of the code to share with
+  Kairos.
 
 ## Risks
 

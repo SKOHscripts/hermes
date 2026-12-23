@@ -439,7 +439,7 @@ configured address.
   fixed neutral block (`guards.md` R7), and one label added and one removed. **What is compared**, item by item: the
   guard's verdict (written or refused, and the kinds of problems of `guards.md` R5), and the planned writes (method,
   path, body), in the comparison of the journal kind. **Pass**: zero difference on every item; only that verdict and
-  the number of items compared are written in #66, never the tracker's data (decision 0006). **The owner provides**,
+  the number of items compared are written in #28, never the tracker's data (decision 0006). **The owner provides**,
   at that time: the reference tracker, a token, the reference profile's managed regions, and the recorder in the
   reference repository. What this repository proves with invented data is R15 and the guards' fixtures.
 

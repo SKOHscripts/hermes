@@ -283,7 +283,7 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   --force --profile <the reference profile, translated>` runs on the same project. **What is compared**: the writes,
   as method, path and body, in the comparison of the journal kind (in order within a path, as a multiset across
   paths), and the exit codes, with question 6 of `dependencies.md` as the one difference known beforehand. **Pass**:
-  zero difference; only that verdict and the number of writes compared are written in #73, never the tracker's data
+  zero difference; only that verdict and the number of writes compared are written in #28, never the tracker's data
   (decision 0006). **The owner provides**, at that time: the reference tracker and a token, the reference profile's
   `dependencies` settings, the recorder in the reference repository, and a place to run the binary (a pipeline of a
   scratch project, or a machine that reaches the tracker). What this repository proves with invented data is
