@@ -8,6 +8,7 @@ import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.ErrorDescription
 import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
@@ -529,6 +530,126 @@ class GitLabTrackerTest {
         assertEquals(WorkItemFamily(FamilyItem(2, "Item 2", "", WorkItemState.CLOSED)), tracker().family(2))
         assertEquals("work item #9 was not found (HTTP 404)", assertFailsWith<TrackerException> { tracker().family(9) }.message)
         assertEquals(0, fake.writeAttempts)
+    }
+
+    /**
+     * providers R31: the hierarchy is read page after page through the query endpoint, each work item with its parent when the parent is of the project;
+     * more than 10,000 work items and an answer of errors are said.
+     */
+    @Test
+    fun readsTheHierarchyThroughTheQueryEndpoint() = runTest {
+        val pages = mutableMapOf(
+            "null" to """
+                {"data":{"project":{"workItems":{"pageInfo":{"hasNextPage":true,"endCursor":"c1"},"nodes":[
+                  {"iid":"1","title":"Parent","state":"OPEN","webUrl":"https://gitlab.example.org/example-group/example-project/-/issues/1","widgets":[{"type":"LABELS"},{"parent":null}]},
+                  {"iid":"2","title":"Child","state":"CLOSED","webUrl":"https://gitlab.example.org/example-group/example-project/-/issues/2",
+                   "widgets":[{"parent":{"iid":"1","webUrl":"https://gitlab.example.org/example-group/example-project/-/issues/1"}}]},
+                  {"iid":"x","title":"Not a number"}]}}}}
+            """.trimIndent(),
+            "\"c1\"" to """
+                {"data":{"project":{"workItems":{"pageInfo":{"hasNextPage":false,"endCursor":"c2"},"nodes":[
+                  {"iid":"3","title":"Under an epic","state":"OPEN","webUrl":"https://gitlab.example.org/example-group/example-project/-/issues/3",
+                   "widgets":[{"parent":{"iid":"1","webUrl":"https://gitlab.example.org/groups/example-group/-/epics/1"}}]},
+                  {"iid":"4","title":"Task","state":"OPEN","webUrl":"https://gitlab.example.org/example-group/example-project/-/work_items/4",
+                   "widgets":[{"parent":{"iid":"2","webUrl":"https://gitlab.example.org/example-group/example-project/-/issues/2"}}]},
+                  {"iid":"5","title":"No address","widgets":[{"parent":{"iid":"1"}}]}]}}}}
+            """.trimIndent(),
+        )
+        val sent = mutableListOf<HttpRequestData>()
+        val queries = HttpClient(
+            MockEngine { request ->
+                sent += request
+                val after = Json.parseToJsonElement((request.body as TextContent).text).jsonObject["variables"]!!.jsonObject["after"].toString()
+                respond(pages[after] ?: pages.getValue("*"), HttpStatusCode.OK, HeadersBuilder().apply { append("Content-Type", "application/json") }.build())
+            },
+        )
+        val plan = mutableListOf<PlannedWrite>()
+        val tracker = GitLabTracker(API, PROJECT, TOKEN, queries, retries = 0, plan = plan)
+        val base = "https://gitlab.example.org/example-group/example-project/-"
+        assertEquals(
+            listOf(
+                HierarchyItem(1, null, "Parent", WorkItemState.OPEN, "$base/issues/1"),
+                HierarchyItem(2, 1, "Child", WorkItemState.CLOSED, "$base/issues/2"),
+                // The parent is an item of the group: its number is not one of the project.
+                HierarchyItem(3, null, "Under an epic", WorkItemState.OPEN, "$base/issues/3"),
+                HierarchyItem(4, 2, "Task", WorkItemState.OPEN, "$base/work_items/4"),
+                // Without an address to compare, the parent is kept.
+                HierarchyItem(5, 1, "No address", WorkItemState.OPEN, ""),
+            ),
+            withContext(CurrentRole(emptySet())) { tracker.hierarchy() },
+        )
+        assertEquals(emptyList(), plan)
+        assertEquals(2, sent.size)
+        val body = Json.parseToJsonElement((sent.last().body as TextContent).text).jsonObject
+        assertEquals("POST https://gitlab.example.org/api/graphql", "${sent.last().method.value} ${sent.last().url}")
+        assertEquals(GitLabTracker.HIERARCHY_QUERY, body["query"]!!.jsonPrimitive.content)
+        assertTrue(GitLabTracker.HIERARCHY_QUERY.startsWith("query Hierarchy(") && "mutation" !in GitLabTracker.HIERARCHY_QUERY)
+        assertEquals("""{"fullPath":"example-group/example-project","after":"c1"}""", body["variables"].toString())
+
+        // A tracker that always has a next page: the read stops at its bound.
+        sent.clear()
+        pages.clear()
+        pages["*"] = """{"data":{"project":{"workItems":{"pageInfo":{"hasNextPage":true,"endCursor":"again"},"nodes":[{"iid":"1"}]}}}}"""
+        assertEquals("more than 10,000 work items: not supported by this version", assertFailsWith<TrackerException> { tracker.hierarchy() }.message)
+        assertEquals(100, sent.size)
+        pages["*"] = """{"errors":[{"message":"Field 'workItems' doesn't exist"}]}"""
+        assertEquals("unexpected answer from the tracker: the query endpoint answered: Field 'workItems' doesn't exist", assertFailsWith<TrackerException> { tracker.hierarchy() }.message)
+        pages["*"] = """{"data":{"project":null}}"""
+        assertEquals(emptyList(), tracker.hierarchy())
+
+        // Against the synthetic tracker: the items of the project and its tasks, each with its parent.
+        fake.addProject(PROJECT, (1L..3L).map { WorkItem(it, "Item $it", if (it == 2L) WorkItemState.CLOSED else WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/$it") })
+        fake.setParent(PROJECT, 2, 1)
+        fake.setParent(PROJECT, 3, 1, "https://gitlab.example.org/groups/example-group/-/epics/1")
+        fake.addTask(PROJECT, HierarchyItem(40, 2, "Task", WorkItemState.OPEN))
+        assertEquals(
+            listOf(1L to null, 2L to 1L, 3L to null, 40L to 2L),
+            tracker().hierarchy().map { it.number to it.parent },
+        )
+        assertEquals(0, fake.writeAttempts)
+    }
+
+    /** providers R32: the last comment of each work item is the latest a person wrote among its last notes, read page after page through the query endpoint. */
+    @Test
+    fun readsTheLastCommentsThroughTheQueryEndpoint() = runTest {
+        val answer = """
+            {"data":{"project":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
+              {"iid":"1","notes":{"nodes":[
+                {"system":false,"body":"First","createdAt":"2026-03-01T10:00:00Z","author":{"name":"Ana Example","username":"ana"}},
+                {"system":false,"body":"Latest","createdAt":"2026-03-03T10:00:00Z","author":{"name":null,"username":"ben"}},
+                {"system":true,"body":"changed the milestone","createdAt":"2026-03-04T10:00:00Z","author":{"name":"Ana Example","username":"ana"}},
+                {"system":false,"body":"Earlier, listed last","createdAt":"2026-03-02T10:00:00Z","author":null}]}},
+              {"iid":"2","notes":{"nodes":[{"system":true,"body":"closed","createdAt":"2026-03-04T10:00:00Z"}]}},
+              {"iid":"3","notes":{"nodes":[]}},
+              {"iid":"4","notes":{"nodes":[
+                {"system":false,"body":"Same date, first","createdAt":"2026-03-05T10:00:00Z","author":{"name":"Ana Example"}},
+                {"system":false,"body":"Same date, last","createdAt":"2026-03-05T10:00:00Z","author":{"name":"Cleo Example"}}]}},
+              {"iid":"x","notes":{"nodes":[{"system":false,"body":"No number"}]}}]}}}}
+        """.trimIndent()
+        val sent = mutableListOf<HttpRequestData>()
+        val queries = HttpClient(MockEngine { request -> sent += request; respond(answer, HttpStatusCode.OK, HeadersBuilder().apply { append("Content-Type", "application/json") }.build()) })
+        val plan = mutableListOf<PlannedWrite>()
+        val tracker = GitLabTracker(API, PROJECT, TOKEN, queries, retries = 0, plan = plan)
+        assertEquals(
+            mapOf(1L to HumanComment("ben", "Latest", "2026-03-03T10:00:00Z"), 4L to HumanComment("Cleo Example", "Same date, last", "2026-03-05T10:00:00Z")),
+            withContext(CurrentRole(emptySet())) { tracker.lastComments() },
+        )
+        assertEquals(emptyList(), plan)
+        val body = Json.parseToJsonElement((sent.single().body as TextContent).text).jsonObject
+        assertEquals(GitLabTracker.LAST_COMMENTS_QUERY, body["query"]!!.jsonPrimitive.content)
+        assertTrue(GitLabTracker.LAST_COMMENTS_QUERY.startsWith("query LastComments(") && "mutation" !in GitLabTracker.LAST_COMMENTS_QUERY)
+        assertEquals("""{"fullPath":"example-group/example-project","after":null}""", body["variables"].toString())
+
+        // Against the synthetic tracker, which pages its answers by 100.
+        fake.addProject(PROJECT, (1L..230L).map { WorkItem(it, "Item $it", WorkItemState.OPEN, "") })
+        fake.setNotes(PROJECT, 7, HumanComment("Ana Example", "Hello", "2026-03-01T10:00:00Z") to false, HumanComment("Ana Example", "closed", "2026-03-02T10:00:00Z") to true)
+        fake.setNotes(PROJECT, 230, HumanComment("Ben Example", "Last page", "2026-03-06T10:00:00Z") to false)
+        val real = tracker()
+        assertEquals(mapOf(7L to HumanComment("Ana Example", "Hello", "2026-03-01T10:00:00Z"), 230L to HumanComment("Ben Example", "Last page", "2026-03-06T10:00:00Z")), real.lastComments())
+        assertEquals(230, real.hierarchy().size)
+        fake.failingQueries = setOf("LastComments")
+        assertEquals("unexpected answer from the tracker: the query endpoint answered: the field of LastComments does not exist", assertFailsWith<TrackerException> { real.lastComments() }.message)
+        assertEquals(230, real.hierarchy().size)
     }
 
     /** providers R29: a file is read by its address, with the token at the tracker's address only; a failure is the error of its status. */

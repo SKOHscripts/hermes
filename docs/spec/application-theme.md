@@ -53,8 +53,9 @@ no value of its own and nothing fetched from elsewhere.
 - **R8.** When a page tells what needs attention, it writes the word in a chip of the suite theme, and the word
   is always there: the risk of a release (green for "done", red for "overdue", an outline for "at risk", a plain
   chip otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release
-  in the load of the roadmap (red), a change for the worse in the weekly report (an outline), and a blocked item
-  in the panel of the dependencies (an outline, `dependencies.md` R37). The bar of a
+  in the load of the roadmap (red), a change for the worse in the weekly report (an outline), a blocked item
+  in the panel of the dependencies (an outline, `dependencies.md` R37), and a hierarchy or last comments that the
+  last refresh could not read (an outline, `backlog.md` R21). The bar of a
   release on the roadmap is red when the release is late or overloaded, green when it is done, and of the colour
   of the text otherwise (parts of FCS-29 and RPT-07).
 

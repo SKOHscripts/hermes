@@ -3,6 +3,7 @@ package com.skohscripts.hermes.conformance
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
@@ -12,6 +13,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -193,6 +195,55 @@ class FakeGitLabTest {
         assertEquals(401, fake.handle("GET", "$path/screen%20shot.png", emptyMap(), null).status)
         assertEquals(405, fake.handle("DELETE", "$path/screen%20shot.png", emptyMap(), "test-token").status)
         assertNull(fake.handle("GET", "/api/v4/projects/group%2Fapp/issues", emptyMap(), "test-token").bytes)
+    }
+
+    /** skeleton R18: the query endpoint answers the two paged queries, the work items with their parent and the issues with their last notes, by pages of 100, and an error for one set to fail. */
+    @Test
+    fun answersThePagedQueries() {
+        val fake = FakeGitLab("test-token")
+        fake.addProject("group/app", (1L..101L).map { WorkItem(it, "Item $it", if (it == 2L) WorkItemState.CLOSED else WorkItemState.OPEN, "") })
+        fake.setParent("group/app", 2, 1)
+        fake.setParent("group/app", 3, 7, "https://gitlab.example.org/groups/group/-/epics/7")
+        fake.addTask("group/app", HierarchyItem(500, 2, "Task", WorkItemState.CLOSED, "https://gitlab.example.org/group/app/-/work_items/500"))
+        fake.setNotes("group/app", 1, *(1..21).map { HumanComment("Ana Example", "Note $it", "2026-03-${it.toString().padStart(2, '0')}T10:00:00Z") to (it == 21) }.toTypedArray())
+        fun ask(name: String, after: String? = null, project: String = "group/app") = Json.parseToJsonElement(
+            fake.handle("POST", "/api/graphql", emptyMap(), "test-token", """{"query":"query $name(x) { y }","variables":{"fullPath":"$project","after":${after?.let { "\"$it\"" }}}}""").body,
+        ).jsonObject
+        fun list(answer: JsonObject, connection: String) = answer["data"]!!.jsonObject["project"]!!.jsonObject[connection]!!.jsonObject
+
+        val first = list(ask("Hierarchy"), "workItems")
+        assertEquals("""{"hasNextPage":true,"endCursor":"100"}""", first["pageInfo"].toString())
+        val nodes = first["nodes"]!!.jsonArray
+        assertEquals(100, nodes.size)
+        assertEquals(
+            """{"iid":"2","title":"Item 2","state":"CLOSED","webUrl":"https://gitlab.example.org/group/app/-/issues/2",""" +
+                """"widgets":[{"type":"ASSIGNEES"},{"parent":{"iid":"1","webUrl":"https://gitlab.example.org/group/app/-/issues/1"}}]}""",
+            nodes[1].toString(),
+        )
+        assertEquals("""{"parent":null}""", nodes[0].jsonObject["widgets"]!!.jsonArray.last().toString())
+        assertEquals("""{"parent":{"iid":"7","webUrl":"https://gitlab.example.org/groups/group/-/epics/7"}}""", nodes[2].jsonObject["widgets"]!!.jsonArray.last().toString())
+        val second = list(ask("Hierarchy", "100"), "workItems")
+        assertEquals("""{"hasNextPage":false,"endCursor":"102"}""", second["pageInfo"].toString())
+        assertEquals(
+            listOf(""""101"""", """"500""""),
+            second["nodes"]!!.jsonArray.map { it.jsonObject["iid"].toString() },
+        )
+        assertEquals("""{"parent":{"iid":"2","webUrl":"https://gitlab.example.org/group/app/-/issues/2"}}""", second["nodes"]!!.jsonArray.last().jsonObject["widgets"]!!.jsonArray.last().toString())
+
+        // The issues, without the task, each with its 20 last notes.
+        val issues = list(ask("LastComments"), "issues")
+        assertEquals(100, issues["nodes"]!!.jsonArray.size)
+        val notes = issues["nodes"]!!.jsonArray.first().jsonObject["notes"]!!.jsonObject["nodes"]!!.jsonArray
+        assertEquals(20, notes.size)
+        assertEquals("""{"system":false,"body":"Note 2","createdAt":"2026-03-02T10:00:00Z","author":{"name":"Ana Example","username":"ana example"}}""", notes.first().toString())
+        assertEquals("true", notes.last().jsonObject["system"].toString())
+        assertEquals(listOf(""""101""""), list(ask("LastComments", "100"), "issues")["nodes"]!!.jsonArray.map { it.jsonObject["iid"].toString() })
+
+        assertEquals("""{"data":{"project":null}}""", ask("Hierarchy", project = "group/other").toString())
+        fake.failingQueries = setOf("Hierarchy")
+        assertEquals("""{"errors":[{"message":"the field of Hierarchy does not exist"}]}""", ask("Hierarchy").toString())
+        assertEquals(100, list(ask("LastComments"), "issues")["nodes"]!!.jsonArray.size)
+        assertEquals(0, fake.writeAttempts)
     }
 
     /** skeleton R18: the query endpoint answers the family a work item was given, else the work item alone, else no node; a query is no write attempt, another document is one and is refused. */

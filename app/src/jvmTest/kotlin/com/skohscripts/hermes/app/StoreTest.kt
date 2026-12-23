@@ -10,7 +10,10 @@ import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.ChildTask
 import com.skohscripts.hermes.core.backlog.EntryDays
+import com.skohscripts.hermes.core.backlog.Hierarchy
+import com.skohscripts.hermes.core.backlog.LastComment
 import com.skohscripts.hermes.core.backlog.NO_TRACKING
 import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -213,6 +216,47 @@ class StoreTest {
             // Read again: the same.
             assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies))
             assertEquals(listOf(StateDuration("state::ready", 7)), store.stateDurations(settings.apiUrl, settings.project))
+        }
+    }
+
+    /** backlog R19: a refresh reads the hierarchy and the last comments and keeps them beside the cache; a tracker that refuses either read stops nothing. */
+    @Test
+    fun refreshReadsTheHierarchy() = runTest {
+        val fake = DemoData.fake(TEST_TOKEN)
+        val tracker = GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
+        val address = "https://gitlab.example.org/${DemoData.PROJECT}/-/issues"
+        LocalStore.open(dir.resolve("hierarchy.db")).use { store ->
+            assertNull(store.hierarchy(settings))
+            val counts = refreshCache(tracker, store, settings, NO_TRACKING)
+            val read = Hierarchy(
+                parents = mapOf(3L to 2L),
+                tasks = mapOf(1L to listOf(ChildTask(101, "Describe the installation", false, "$address/101"), ChildTask(102, "List the known limits", true, "$address/102"))),
+                lastComments = mapOf(1L to LastComment("Ana Example", "2026-02-05", "Checked on the demo.")),
+                read = 14,
+            )
+            assertEquals(read, store.hierarchy(settings))
+            assertEquals(0, fake.writeAttempts)
+
+            // The comments refused: the hierarchy is kept, with what the tracker said.
+            fake.failingQueries = setOf("LastComments")
+            assertEquals(counts, refreshCache(tracker, store, settings, NO_TRACKING))
+            val refusal = "unexpected answer from the tracker: the query endpoint answered: the field of"
+            assertEquals(read.copy(lastComments = emptyMap(), commentsFailure = "$refusal LastComments does not exist"), store.hierarchy(settings))
+
+            // The hierarchy refused: the refresh succeeds all the same, and nothing of the hierarchy is known.
+            fake.failingQueries = setOf("Hierarchy", "LastComments")
+            assertEquals(counts, refreshCache(tracker, store, settings, NO_TRACKING))
+            assertEquals(Hierarchy(failure = "$refusal Hierarchy does not exist"), store.hierarchy(settings))
+            assertEquals(12, store.workItems(settings.apiUrl, settings.project).size)
+
+            // What is kept and cannot be read counts as never read.
+            store.saveSetting(settings.apiUrl, settings.project, "hierarchy", "not a hierarchy")
+            assertNull(store.hierarchy(settings))
+        }
+        // A tracker without hierarchy is not asked.
+        LocalStore.open(dir.resolve("flat.db")).use { store ->
+            refreshCache(InMemoryTracker(listOf(WorkItem(1, "Only", WorkItemState.OPEN, ""))), store, settings, NO_TRACKING)
+            assertNull(store.hierarchy(settings))
         }
     }
 

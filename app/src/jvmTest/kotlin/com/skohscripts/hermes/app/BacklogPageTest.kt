@@ -1,5 +1,8 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.backlog.ChildTask
+import com.skohscripts.hermes.core.backlog.Hierarchy
+import com.skohscripts.hermes.core.backlog.LastComment
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
@@ -402,6 +405,81 @@ class BacklogPageTest {
             assertEquals(listOf("0/2: no milestone, no assignee", "2/2", "1/2: no assignee"), rows(html).drop(1).map { it[8] })
             assertTrue("<p>Completeness counts one point for each of: milestone, assignee.</p>" in html, html)
         }
+    }
+
+    /** backlog R20: a child follows its parent with its mark and its caption, a parent says how many children it lists, tasks come under their item without a box, and the last comment is under the title. */
+    @Test
+    fun listsChildrenUnderTheirParent() = pages { client ->
+        cache(item(1, milestone = "1.0"), item(2), item(3, milestone = "1.0", webUrl = "javascript:alert(1)"), item(4, milestone = "1.0"))
+        fun keep(hierarchy: Hierarchy) = store.saveSetting(API, PROJECT, "hierarchy", Json.encodeToString(hierarchy))
+        keep(
+            Hierarchy(
+                parents = mapOf(1L to 3L, 4L to 3L, 2L to 1L),
+                tasks = mapOf(1L to listOf(ChildTask(40, "A <task>", true, "https://gitlab.example.org/$PROJECT/-/work_items/40"), ChildTask(41, "Done", false))),
+                lastComments = mapOf(1L to LastComment("Ana Example", "2026-03-02", "Looks <fine>."), 2L to LastComment("", "", "Unsigned"), 4L to LastComment("ben", "", "No day")),
+                read = 6,
+            ),
+        )
+        val html = client.get("/work-items").bodyAsText()
+        val table = rows(html.substringAfter("<form action=\"/work-items/bulk"))
+        // The tasks of an item come right after it, before its children of the backlog. The mark ends with a no-break space.
+        assertEquals(listOf("#3", "↳\u00A0 #1", "↳\u00A0 #40", "↳\u00A0 #41", "↳\u00A0 #2", "↳\u00A0 #4"), table.drop(1).map { it[1] })
+        assertEquals(
+            listOf(
+                "Title 3 2 children",
+                "Title 1 child of #3 1 child Last comment (Ana Example, 2026-03-02): Looks <fine>.",
+                "A <task> task of #1",
+                "Done task of #1",
+                "Title 2 child of #1 Last comment: Unsigned",
+                "Title 4 child of #3 Last comment (ben): No day",
+            ),
+            table.drop(1).map { it[2] },
+        )
+        assertEquals(listOf("open", "closed"), table.filter { it[1] == "↳\u00A0 #40" || it[1] == "↳\u00A0 #41" }.map { it[3] })
+        // A task has no box and no edit link; its number and its parent link where they have an address.
+        assertEquals(4, Regex("<input type=\"checkbox\" name=\"item\"").findAll(html).count())
+        assertTrue("<td><span aria-hidden=\"true\">↳\u00A0</span><a href=\"https://gitlab.example.org/$PROJECT/-/work_items/40\">#40</a></td>" in html, html)
+        assertTrue("<td><span aria-hidden=\"true\">↳\u00A0</span>#41</td>" in html, html)
+        assertTrue("<br><span class=\"muted\">child of <a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">#1</a></span>" in html, html)
+        assertTrue("<span class=\"muted\">child of #3</span>" in html, html)
+        assertTrue("A &lt;task&gt;" in html && "Looks &lt;fine&gt;." in html, html)
+        assertFalse("javascript:" in html)
+        assertTrue("<p>Hierarchy at the last refresh: 6 work items read, 3 listed under their parent, 2 tasks.</p>" in html, html)
+
+        // A filter that leaves the parent out: its children keep their place and are no children here.
+        val filtered = rows(client.get("/work-items?milestone=1.0").bodyAsText().substringAfter("<form action=\"/work-items/bulk"))
+        assertEquals(listOf("#3", "↳\u00A0 #1", "↳\u00A0 #40", "↳\u00A0 #41", "↳\u00A0 #4"), filtered.drop(1).map { it[1] })
+        keep(Hierarchy(parents = mapOf(2L to 1L, 4L to 2L), read = 4))
+        val without = rows(client.get("/work-items?state=open&label=").bodyAsText().substringAfter("<form action=\"/work-items/bulk"))
+        assertEquals(listOf("#1", "↳\u00A0 #2", "↳\u00A0 #4", "#3"), without.drop(1).map { it[1] })
+    }
+
+    /** backlog R21: the page says how the last refresh read the hierarchy, with a chip when it could not, and nothing when none read it. */
+    @Test
+    fun saysHowTheHierarchyWasRead() = pages { client ->
+        cache(item(1), item(2))
+        fun keep(hierarchy: Hierarchy) = store.saveSetting(API, PROJECT, "hierarchy", Json.encodeToString(hierarchy))
+        assertFalse("ierarchy" in client.get("/work-items").bodyAsText())
+        keep(Hierarchy(parents = mapOf(2L to 1L), read = 2, commentsFailure = "the tracker answered <500>"))
+        val partial = client.get("/work-items").bodyAsText()
+        assertTrue(
+            "<p>Hierarchy at the last refresh: 2 work items read, 1 listed under their parent, 0 tasks. <span class=\"chip chip-watch\">comments not read</span> " +
+                "The last refresh could not read the last comments: the tracker answered &lt;500&gt;.</p>" in partial,
+            partial,
+        )
+        keep(Hierarchy(failure = "the query endpoint answered: no such field"))
+        val failed = client.get("/work-items").bodyAsText()
+        assertTrue(
+            "<p><span class=\"chip chip-watch\">hierarchy not read</span> The last refresh could not read the hierarchy: the query endpoint answered: no such field. " +
+                "The work items are listed without it.</p>" in failed,
+            failed,
+        )
+        assertEquals(listOf("#1", "#2"), numbers(failed))
+        // What is kept and cannot be read says nothing, and the list is flat.
+        store.saveSetting(API, PROJECT, "hierarchy", "not a hierarchy")
+        val unread = client.get("/work-items").bodyAsText()
+        assertFalse("ierarchy" in unread)
+        assertEquals(listOf("#1", "#2"), numbers(unread))
     }
 
     /** backlog R6: the folded panel counts the open items of the filtered list that lack a milestone, an assignee or a label, and lists the stale ones. */

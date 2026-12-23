@@ -80,5 +80,11 @@ data class FamilyItem(
 /** A work item and its child work items (providers R28). */
 data class WorkItemFamily(val parent: FamilyItem, val children: List<FamilyItem> = emptyList())
 
+/**
+ * A work item as the hierarchy read lists it (providers R31): [parent] is the number of its parent in the project,
+ * `null` when it has none or when the parent belongs elsewhere.
+ */
+data class HierarchyItem(val number: Long, val parent: Long? = null, val title: String = "", val state: WorkItemState = WorkItemState.OPEN, val webUrl: String = "")
+
 /** One event of a work item's label or milestone history (providers R8); [name] is empty when the tracker lost it. */
 data class HistoryEvent(val id: Long, val added: Boolean, val createdAt: String, val name: String)

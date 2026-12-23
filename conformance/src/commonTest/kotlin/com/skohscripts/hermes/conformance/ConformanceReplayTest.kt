@@ -20,6 +20,7 @@ import com.skohscripts.hermes.core.releasenotes.releaseParent
 import com.skohscripts.hermes.core.releasenotes.resyncMerge
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.backlogCounters
+import com.skohscripts.hermes.core.backlog.inventoryOrder
 import com.skohscripts.hermes.core.backlog.backlogCsvRows
 import com.skohscripts.hermes.core.backlog.backlogHygiene
 import com.skohscripts.hermes.core.backlog.completeness
@@ -161,6 +162,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
@@ -187,7 +190,6 @@ private val ROBOT_THEMES = ThemeSettings("theme:", ":")
 class ConformanceReplayTest {
     /** The fixture files that no replay reads, by domain and function, each with its reason: the spec that drops its feature, or the issue it waits for (conformance.md, "Fixtures left out"). */
     private val leftOut: Map<Pair<String, String>, String> = mapOf(
-        ("backlog" to "inventoryOrder") to "deferred, #176: the hierarchy of the items",
         ("backlog" to "labelList") to "dropped, backlog.md: the states are a list of the profile",
         ("backlog" to "labelMigrationPlan") to "dropped, backlog.md: the label migration",
         ("backlog" to "migratedPrefix") to "dropped, backlog.md: the label migration",
@@ -850,6 +852,15 @@ class ConformanceReplayTest {
             }
         },
         // Every cell but `tracked`; the reference writes "opened" and marks its blockers "!n" and "#n" (backlog.md).
+        ("backlog" to "inventoryOrder") to cases { input ->
+            val items = input["items"]!!.jsonArray.map { it.jsonObject }
+            val order = inventoryOrder(items.map(::backlogItem), items.mapNotNull { item -> item["parent"]?.jsonPrimitive?.long?.let { item["id"]!!.jsonPrimitive.long to it } }.toMap())
+            buildJsonObject {
+                putJsonArray("childCounts") { for ((parent, count) in order.childCounts.entries.sortedBy { it.key }) addJsonObject { put("count", count); put("parent", parent) } }
+                putJsonArray("children") { for (child in order.children.keys.sorted()) add(child) }
+                putJsonArray("order") { for (item in order.items) add(item.number) }
+            }
+        },
         ("backlog" to "backlogCounters") to cases { input ->
             val counters = backlogCounters(input["items"]!!.jsonArray.map { backlogItem(it.jsonObject) }, input.longs("tracked")!!.toSet())
             buildJsonObject {

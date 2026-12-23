@@ -2,7 +2,9 @@ package com.skohscripts.hermes.conformance
 
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
@@ -59,6 +61,14 @@ class FakeGitLab(private val token: String) {
     private val comments = mutableMapOf<Pair<String, Long>, MutableList<Comment>>()
     private val events = mutableMapOf<Triple<String, Long, String>, List<HistoryEvent>>()
     private val families = mutableMapOf<Pair<String, Long>, WorkItemFamily>()
+
+    /** The parent of a work item: its number and, when it belongs elsewhere, its web address. */
+    private val parents = mutableMapOf<Pair<String, Long>, Pair<Long, String?>>()
+    private val tasks = mutableMapOf<String, MutableList<HierarchyItem>>()
+    private val notes = mutableMapOf<Pair<String, Long>, List<Pair<HumanComment, Boolean>>>()
+
+    /** The names of the paged queries, "Hierarchy" or "LastComments", that the query endpoint answers with an error. */
+    var failingQueries: Set<String> = emptySet()
     private val uploads = mutableMapOf<Pair<String, String>, ByteArray>()
 
     /** The labels of each project, in the order they came: those its work items bore when it was added, then those created. */
@@ -155,6 +165,77 @@ class FakeGitLab(private val token: String) {
         }
     }
 
+    /** Gives work item [number] of [project] the parent [parent]; [parentAddress] is its web address when it belongs to another project or to a group. */
+    fun setParent(project: String, number: Long, parent: Long, parentAddress: String? = null) {
+        parents[project to number] = parent to parentAddress
+    }
+
+    /** Adds a task to [project]: a work item that the hierarchy lists and that the list of the work items leaves out. */
+    fun addTask(project: String, task: HierarchyItem) {
+        tasks.getOrPut(project) { mutableListOf() } += task
+    }
+
+    /** Gives work item [number] of [project] its notes as the paged query reads them, in the tracker's order: each a comment and whether the tracker wrote it. */
+    fun setNotes(project: String, number: Long, vararg notes: Pair<HumanComment, Boolean>) {
+        this.notes[project to number] = notes.toList()
+    }
+
+    /**
+     * What the query endpoint answers a paged query of [project] (`providers.md` R31, R32): a page of 100 nodes of
+     * the list [connection] after the cursor [after], which is the count of the nodes already given.
+     */
+    private fun paged(project: String, connection: String, after: String?): JsonObject {
+        val items = projects[project] ?: return buildJsonObject { put("data", buildJsonObject { put("project", JsonNull) }) }
+        val address = { number: Long -> "https://gitlab.example.org/$project/-/issues/$number" }
+        val nodes: List<JsonObject> = if (connection == "workItems") {
+            (items.values.map { HierarchyItem(it.number, null, it.title, it.state, it.webUrl) } + tasks[project].orEmpty()).sortedBy { it.number }.map { item ->
+                val parent = parents[project to item.number] ?: item.parent?.let { it to null }
+                buildJsonObject {
+                    put("iid", "${item.number}")
+                    put("title", item.title)
+                    put("state", if (item.state == WorkItemState.CLOSED) "CLOSED" else "OPEN")
+                    put("webUrl", item.webUrl.ifEmpty { address(item.number) })
+                    putJsonArray("widgets") {
+                        addJsonObject { put("type", "ASSIGNEES") }
+                        addJsonObject {
+                            if (parent == null) put("parent", JsonNull) else putJsonObject("parent") { put("iid", "${parent.first}"); put("webUrl", parent.second ?: address(parent.first)) }
+                        }
+                    }
+                }
+            }
+        } else {
+            items.values.sortedBy { it.number }.map { item ->
+                buildJsonObject {
+                    put("iid", "${item.number}")
+                    putJsonObject("notes") {
+                        putJsonArray("nodes") {
+                            for ((comment, system) in notes[project to item.number].orEmpty().takeLast(20)) {
+                                addJsonObject {
+                                    put("system", system)
+                                    put("body", comment.body)
+                                    put("createdAt", comment.createdAt)
+                                    putJsonObject("author") { put("name", comment.author); put("username", comment.author.lowercase()) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val from = after?.toIntOrNull() ?: 0
+        val to = minOf(from + 100, nodes.size)
+        return buildJsonObject {
+            putJsonObject("data") {
+                putJsonObject("project") {
+                    putJsonObject(connection) {
+                        putJsonObject("pageInfo") { put("hasNextPage", to < nodes.size || fault == Fault.EndlessPages); put("endCursor", "$to") }
+                        putJsonArray("nodes") { for (node in nodes.subList(minOf(from, nodes.size), to)) add(node) }
+                    }
+                }
+            }
+        }
+    }
+
     /** Adds [comment] to work item [number] of [project], after the others. */
     fun addComment(project: String, number: Long, comment: Comment) {
         comments.getOrPut(project to number) { mutableListOf() } += comment
@@ -198,7 +279,11 @@ class FakeGitLab(private val token: String) {
             if (method != "POST") return error(405, "405 Method Not Allowed")
             if (!document.startsWith("query")) return FakeResponse(200, body = """{"errors":[{"message":"only queries are answered"}]}""")
             val variables = asked?.get("variables") as? JsonObject
-            return FakeResponse(200, body = family((variables?.get("fullPath") as? JsonPrimitive)?.content.orEmpty(), (variables?.get("iid") as? JsonPrimitive)?.content?.toLongOrNull() ?: 0).toString())
+            fun variable(name: String) = (variables?.get(name) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+            val paged = mapOf("Hierarchy" to "workItems", "LastComments" to "issues").entries.firstOrNull { document.startsWith("query ${it.key}(") }
+            if (paged != null && paged.key in failingQueries) return FakeResponse(200, body = """{"errors":[{"message":"the field of ${paged.key} does not exist"}]}""")
+            if (paged != null) return FakeResponse(200, body = paged(variable("fullPath").orEmpty(), paged.value, variable("after")).toString())
+            return FakeResponse(200, body = family(variable("fullPath").orEmpty(), variable("iid")?.toLongOrNull() ?: 0).toString())
         }
         val route = routes.firstNotNullOfOrNull { (name, regex) -> regex.find(path)?.let { name to it.groupValues } }
         val allowed = when (route?.first) {

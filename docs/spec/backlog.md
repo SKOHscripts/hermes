@@ -1,20 +1,22 @@
 # Backlog steering
 
 _Role: the page of work items of the application, the inventory of the backlog read from the local cache: its
-filters, its counters, its columns, the type and the completeness of each item, the hygiene panel and the CSV export; and the
+filters, its counters, its columns, the type and the completeness of each item, the children under their parent
+with the last comment of each, the hygiene panel and the CSV export; and the
 edit of one work item, the first write the application sends, of several and of its blockers; and the page of the
 milestones, which creates and changes them. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Backlog.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Hierarchy.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Edit.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogPage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogEdit.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/MilestonesPage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/RefreshRoute.kt`. Tests: `BacklogTest.kt`,
-`BacklogPageTest.kt`, `BacklogEditTest.kt`, `MilestonesPageTest.kt`._
+`HierarchyTest.kt`, `BacklogPageTest.kt`, `BacklogEditTest.kt`, `MilestonesPageTest.kt`._
 
 Status: the inventory implemented on 2026-12-19 (#90), the edit of one item (#94), of several (#96) and of the
-blockers of one item (#98) and the milestones (#100) on 2026-12-19, the type of an item (#175) on 2026-12-23.
-Tickets: #13, #90, #94, #96, #98, #100, #175.
+blockers of one item (#98) and the milestones (#100) on 2026-12-19, the type of an item (#175), the hierarchy and the
+last comment (#176) on 2026-12-23. Tickets: #13, #90, #94, #96, #98, #100, #175, #176.
 
 ## 1. Business need
 
@@ -65,7 +67,7 @@ then the one user of the machine sees everything.
   each linking to the page with that type as its only filter (R18). The share <p> is the tracked requests among the
   list, rounded to the nearest whole number, a half going to the even one, and 0 for an empty list: it is the split
   between the two types (the rest of BKL-01).
-- **R4.** When the inventory has items, it lists them by number in a table (BKL-15, BKL-16): "Item", "#<number>"
+- **R4.** When the inventory has items, it lists them by number, children under their parent (R20), in a table (BKL-15, BKL-16): "Item", "#<number>"
   linking to its web address; "Title", as text (markup in a title is shown, never interpreted); "State", "open" or
   "closed"; "Type", "tracked request" or "development" (R18); "Milestone"; "Assignees" and "Labels", each separated
   by ", "; "Completeness" (R5); "Updated", the day of the last update.
@@ -85,6 +87,37 @@ then the one user of the machine sees everything.
   name it, and a "development" otherwise (the rest of BKL-01). The type is read when the page or the export is
   asked, from the links as they are then: nothing is cached, and nothing is read from a tracker. When the links
   cannot be read, every item is a development.
+- **R19.** When a refresh has replaced the cache (`storage.md` R16) and the tracker has the "hierarchy" capability,
+  HERMES reads the hierarchy of the project (`providers.md` R31) and, when the tracker has the "comments"
+  capability, its last comments (`providers.md` R32), and keeps beside the cache, in place of what the refresh
+  before kept (PRV-21):
+  - the parent of each cached item whose parent is cached too and is not the item itself;
+  - the tasks of each cached item: the work items the tracker lists under it that the cache does not hold, by
+    number, each with its number, its title, whether it is open and its web address;
+  - the last comment of each cached item that has one: its author, its day and its text as one line, cut to 160
+    characters, line breaks and the spaces around them becoming one space;
+  - how many work items the tracker listed.
+
+  When the tracker refuses the read of the comments, the rest is kept, with what the tracker said. When it refuses
+  the read of the hierarchy, only what it said is kept. Neither refusal fails the refresh, whose counts and notice
+  are the same. A tracker without the "hierarchy" capability is not asked, and nothing is kept.
+- **R20.** When the inventory lists items and a refresh kept a hierarchy (R19), an item whose parent is in the list
+  comes right after it, after the parent's earlier children and their own children, the children of one parent in
+  the order of their numbers; any other item keeps its place by number: one without parent, one whose parent the
+  filters left out, and one whose parents lead back to itself (BKL-15). Each row listed under its parent starts
+  with the mark "↳", which a screen reader does not say, and adds under its title "child of #<parent>", the number
+  linking to the parent's web address. A parent adds under its title "<n> children" ("1 child"), counting the
+  children the list holds. An item with a last comment adds under its title "Last comment (<author>, <day>):
+  <text>", the author or the day left out when empty, and "Last comment: <text>" when both are. The tasks of an
+  item (R19) follow its row, before its children: "↳ #<number>" linking to its web address, its title with "task of
+  #<item>" under it, its state, and nothing else: a task has no box to select and no edit link, as the cache does
+  not hold it. Without a kept hierarchy the list is the one of R4.
+- **R21.** When the inventory is shown and a refresh kept a hierarchy (R19), a line above the table says how the
+  read went (BKL-19): "Hierarchy at the last refresh: <n> work items read, <c> listed under their parent, <t>
+  tasks."; when the comments were refused, it adds a chip "comments not read" and "The last refresh could not read
+  the last comments: <what the tracker said>."; when the hierarchy was refused, the line is a chip "hierarchy not
+  read" and "The last refresh could not read the hierarchy: <what the tracker said>. The work items are listed
+  without it." The line is absent when no refresh kept a hierarchy, or when what is kept cannot be read.
 
 #### The export
 
@@ -220,7 +253,10 @@ then the one user of the machine sees everything.
   when the form shows the themes.
 - **Theme label**: a label that starts with the theme prefix of the profile and does not go on with its separator
   (`work-queues.md` R20). Its ancestors are the labels of its shorter paths: "theme:a:b" has "theme:a".
-- **Parity**: the fixtures `completenessScore`, `backlogHealth`, `backlogCounters`, `backlogCsv` and `themeChanges` of
+- **Hierarchy**: what the last refresh read (R19), one JSON text among the settings of the project (`storage.md`
+  R17, key `hierarchy`): the parents, the tasks, the last comments, the count of work items read and what the
+  tracker said when it refused a read. It is replaced whole at each refresh and never edited.
+- **Parity**: the fixtures `completenessScore`, `backlogHealth`, `backlogCounters`, `inventoryOrder`, `backlogCsv` and `themeChanges` of
   `conformance/fixtures/backlog/` are replayed (`conformance.md`), on what the rewrite computes (§ Decisions and
   pitfalls).
 
@@ -235,6 +271,16 @@ then the one user of the machine sees everything.
   the links: the type follows at the next display, without a refresh (R18).
 - Links that cannot be read: every item is a development (R18); the page of the links is the one that says what is
   wrong with them (`links.md`).
+- A child whose parent the filters leave out: it keeps its place by number, without mark or caption, and the
+  parent's count, were the parent listed alone, would not count it (R20).
+- A parent of another project or of a group: the connector answers no parent (`providers.md` R31), and the item is
+  listed as one without parent. A parent that the cache does not hold: not kept (R19).
+- Parents that lead back to an item, by a fault of the tracker: each item of the loop keeps its place; an item under
+  one of them follows it (R20).
+- An item edited, added or closed in the tracker since the last refresh: the hierarchy is the one of the last
+  refresh, like the cache. An edit made from HERMES replaces one cached item and leaves the hierarchy as it was.
+- A tracker that does not answer the query endpoint, or not these fields: the refresh succeeds, and the line of R21
+  says what the tracker answered.
 - An item without web address, or with an address that is not `http` or `https`: its number is plain text.
 - A title, a label, a milestone or an assignee with markup: shown as text. In the export, with a separator, a quote
   or a line break: quoted (R7).
@@ -276,6 +322,16 @@ then the one user of the machine sees everything.
   (`BacklogPageTest.kt::countsTheFilteredList`); the fixture `backlogCounters` replays.
 - R4: the columns of a row, the type included, the order, an item without web address, markup in a title
   (`BacklogPageTest.kt::listsEachWorkItemInARow`).
+- R19: the parents kept and left out, the tasks, the comment as a day and one line, comments that could not be read
+  (`HierarchyTest.kt::makesTheHierarchyOfTheCachedItems`); a refresh that reads the demo's hierarchy, one whose
+  comments are refused, one whose hierarchy is refused, a kept text that cannot be read, a tracker without the
+  capability (`StoreTest.kt::refreshReadsTheHierarchy`).
+- R20: the case of the reference, a child of a child, parents in a loop, a filtered list
+  (`HierarchyTest.kt::ordersChildrenUnderTheirParent`); on the page, the order, the marks, the captions, the counts,
+  the last comments, the tasks and their links, a filter that leaves a parent out
+  (`BacklogPageTest.kt::listsChildrenUnderTheirParent`); the fixture `inventoryOrder` replays.
+- R21: no line without a hierarchy, the counts, the comments refused, the hierarchy refused, a kept text that cannot
+  be read (`BacklogPageTest.kt::saysHowTheHierarchyWasRead`).
 - R18: an item that a link names and one that none names (`BacklogTest.kt::tellsTheTypeOfAnItem`); on the page, no
   link, links that name cached items and one that is not cached, the links of another project, links that cannot
   be read (`BacklogPageTest.kt::tellsTrackedRequestsFromTheLinks`).
@@ -323,7 +379,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
 
 - **The theme labels**, created, renamed and deleted (BKL-07, BKL-34, BKL-35, BKL-36): the reference does it from
   its page of themes and returns there; they are `themes.md` R11 to R14.
-- **The hierarchy and the last comment** (the rest of BKL-15, BKL-19) need the hierarchy read of PRV-21: #176.
+- **The last comment as a tooltip and the icon of the reference** (a part of BKL-15): the text is written under
+  the title, where a touch screen and a screen reader find it.
 - **The questions of the steering page** (BKL-02) and the freshness of the history in the header (the rest of
   BKL-18): the slice "Forecasting, roadmap, weekly report".
 - **The workflow states typed in a field** (BKL-44, fixture `labelList`) and cleaned when saved (a part of
@@ -345,6 +402,10 @@ Each feature of the inventory that this part does not cover goes to the part or 
   (R3); `Completeness` and `completeness` (R5); `Hygiene` and `backlogHygiene` (R6), which counts days with the planner's
   `epochDay`; `backlogCsvRows` and `csv` (R7): the cells of the export, the tracked numbers and the blockers given
   by the caller, which reads the blockers with `declaredBlockers` (`dependencies.md` R1), then the text.
+- **`core`** (commonMain, `backlog/Hierarchy.kt`), pure: `Hierarchy`, `ChildTask` and `LastComment`, what a refresh
+  keeps, serialisable; `projectHierarchy`, which makes it from what the two reads answered and the numbers of the
+  cache, and `excerpt` (R19); `InventoryOrder` and `inventoryOrder`, the order of the list with the parent of each
+  listed child and the count of each parent (R20).
 - **`core`** (commonMain, `backlog/Edit.kt`): `ItemEdit`, what the form says; `themeChanges` (R9, BKL-28); and
   `planEdit`, which turns an edit into the connector's `WorkItemChange` (R9); `blockerLinks`, the link writes that
   make the "is blocked by" links of an item the wanted ones (R14).
@@ -360,7 +421,11 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **`app`** (jvmMain): `BacklogPage.kt` holds `GET /work-items`, `GET /work-items.csv` and the answer to
   any other path (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue
   (`work-queues.md` R35). For R18 it reads the links with the `LinkStore` of `LinksPage.kt` (`links.md`), once per
-  request, and keeps the numbers of their work items. `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
+  request, and keeps the numbers of their work items. For R20 and R21 it reads the kept hierarchy with
+  `LocalStore.hierarchy` (`Store.kt`), orders the filtered list with `inventoryOrder` and writes the task rows after
+  their item. `Store.kt`: `refreshCache` ends with `readHierarchy` (R19), which catches the tracker's refusals and
+  keeps the result under the key `hierarchy`; every refresh goes through it, the one of the button, of the
+  synchronisation, and those that follow a write of milestones or of theme labels. `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
   the refresh line and the check of `work-queues.md` R34.
 
 ### Data model and migrations
@@ -426,6 +491,8 @@ catalogue.
 | R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt` | `MilestonesPageTest.kt` |
 | R14 | `BacklogEdit.kt`, `Edit.kt`, `Main.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R18 | `Backlog.kt` (`itemType`), `BacklogPage.kt`, `LinksPage.kt` (`LinkStore`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
+| R19 | `Hierarchy.kt` (`projectHierarchy`), `Store.kt` (`refreshCache`) | `HierarchyTest.kt`, `StoreTest.kt` |
+| R20, R21 | `Hierarchy.kt` (`inventoryOrder`), `BacklogPage.kt`, `Store.kt` | `HierarchyTest.kt`, `BacklogPageTest.kt`, `ConformanceReplayTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -462,7 +529,8 @@ catalogue.
   reference computes without showing them, nor "without state", which the "To do" page lists as an inconsistency
   (`work-queues.md` R18), with today the day of the case's `now`; `backlogCsv`, every cell, a state "opened" read
   as "open", the `tracked` cell as "yes" or "no" and the blockers without the reference marks that the rewrite
-  drops (above); `backlogCounters`, the six numbers (#175); `inventoryOrder` waits for #176; `workflowStates`, the state that the labels name
+  drops (above); `backlogCounters`, the six numbers (#175); `inventoryOrder`, the order, the listed children and
+  the count of each parent (#176); `workflowStates`, the state that the labels name
   among the states of the case as the reference cleaned them, not the cleaning (§ Out of scope) nor the name
   shown, which is the page's.
 - **A milestone write refreshes the whole cache** (2026-12-19, #100): the reference refreshes the milestones after
@@ -502,6 +570,22 @@ catalogue.
   fault that is not its own.
 - **The export says "yes" or "no"** (2026-12-23, #175), where the reference writes "oui" or "non": the file is in
   English like its column names, whatever the language of the interface, so that a sheet built on it keeps working.
+- **A child of a child stays in the list** (2026-12-23, #176): the reference places the children of the items
+  without listed parent only, so that a child of a child, and every item of a loop of parents, disappears from its
+  inventory. The rewrite places every item: a defect fixed, on the owner's standing decision. The fixture
+  `inventoryOrder` has one level and replays as it is.
+- **The hierarchy is kept as one text beside the cache** (2026-12-23, #176), like the links (`links.md`), not as
+  columns of the cached items as in the reference: it is read and replaced whole, by a read that may fail when the
+  refresh succeeded, and the cache needs no migration. shortcut: make it columns when a query must filter on the
+  parent in SQL.
+- **The tasks of an item come before its children** (2026-12-23, #176), as in the reference, which writes them
+  right after the row of their item.
+- **What the tracker said is kept as it said it** (2026-12-23, #176): the line of R21 shows the message of the
+  failed read, in English whatever the language, as the notice of a failed refresh does (`work-queues.md` R25). The
+  reference keeps the name of the error type too; the message is enough to correct a query.
+- **A tracker that no longer has the capability keeps what an earlier refresh read** (2026-12-23, #176): nothing
+  is erased when the tracker is not asked. A project does not change tracker in place, and erasing would need a
+  delete that the settings of a project do not have.
 
 ### Open questions
 
@@ -518,4 +602,8 @@ None.
 - `skeleton.md`: R18, the synthetic tracker answers the members of a project and applies the assignees of a
   change; R19, the demo project has members and milestones.
 - `links.md`: the links have a second reader, the inventory (R18), which never writes them.
-- `conformance.md`: `backlogCounters` is replayed, and `backlogCsv` compares its `tracked` cell (#175).
+- `conformance.md`: `backlogCounters` is replayed, and `backlogCsv` compares its `tracked` cell (#175);
+  `inventoryOrder` is replayed (#176).
+- `providers.md`: R31 and R32, the two reads of the hierarchy (#176). `storage.md`: R16 names the read that follows
+  a refresh, and R17 a third user. `skeleton.md`: R18, the synthetic tracker answers the two reads; R19, the demo
+  has a child, two tasks and a last comment. `application-theme.md`: R8, the two chips of the line of R21.

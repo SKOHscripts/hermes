@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.ErrorDescription
 import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
@@ -205,6 +206,42 @@ class GitLabTracker(
         val children = node["widgets"].list().firstNotNullOfOrNull { it["children"] }
         if (children["pageInfo"]["hasNextPage"].text() == "true") throw TrackerException(TrackerError.TooMany("100 children of work item #$number"))
         return WorkItemFamily(familyItem(node, number), children["nodes"].list().map { familyItem(it, 0) })
+    }
+
+    override suspend fun hierarchy(): List<HierarchyItem> = queryPages(HIERARCHY_QUERY, "workItems").mapNotNull { node ->
+        val number = node["iid"].text().toLongOrNull() ?: return@mapNotNull null
+        val address = node["webUrl"].text()
+        val parent = node["widgets"].list().firstNotNullOfOrNull { it["parent"] as? JsonObject }
+        val parentAddress = parent["webUrl"].text()
+        // A parent of another project or of a group has a number that says nothing here: its address tells it apart.
+        val own = address.isEmpty() || parentAddress.isEmpty() || address.substringBefore("/-/") == parentAddress.substringBefore("/-/")
+        HierarchyItem(
+            number,
+            parent["iid"].text().toLongOrNull()?.takeIf { own },
+            node["title"].text(),
+            if (node["state"].text().equals("closed", ignoreCase = true)) WorkItemState.CLOSED else WorkItemState.OPEN,
+            address,
+        )
+    }
+
+    override suspend fun lastComments(): Map<Long, HumanComment> = queryPages(LAST_COMMENTS_QUERY, "issues").mapNotNull { node ->
+        val number = node["iid"].text().toLongOrNull() ?: return@mapNotNull null
+        // The latest by its date; among equal dates, the one the tracker lists last.
+        val last = node["notes"]["nodes"].list().filter { it["system"].text() != "true" }.withIndex()
+            .maxWithOrNull(compareBy({ it.value["createdAt"].text() }, { it.index }))?.value ?: return@mapNotNull null
+        number to HumanComment(last["author"]["name"].text().ifEmpty { last["author"]["username"].text() }, last["body"].text(), last["createdAt"].text())
+    }.toMap()
+
+    /** Every node of the list [connection] of the project, page after page of 100, up to 10,000 (R31, R32). */
+    private suspend fun queryPages(document: String, connection: String): List<JsonElement> {
+        val nodes = mutableListOf<JsonElement>()
+        var after: String? = null
+        repeat(QUERY_PAGES) {
+            val page = query(document, buildJsonObject { put("fullPath", project); put("after", after) })["project"][connection]
+            nodes += page["nodes"].list()
+            after = page["pageInfo"]["endCursor"].text().takeIf { it.isNotEmpty() && page["pageInfo"]["hasNextPage"].text() == "true" } ?: return nodes
+        }
+        throw TrackerException(TrackerError.TooMany("10,000 work items"))
     }
 
     override suspend fun attachment(url: String): ByteArray {
@@ -427,6 +464,38 @@ class GitLabTracker(
         val READ_ONLY_PATHS: List<String> = listOf("/api/graphql")
 
         /** A work item, its comments, and its children with theirs (R28); the tracker gives 100 children at most. */
+        /** Pages of 100 that a paged query reads at most (R31, R32): the bound of the read of the work items. */
+        private const val QUERY_PAGES = 100
+
+        internal val HIERARCHY_QUERY = """
+            query Hierarchy(${'$'}fullPath: ID!, ${'$'}after: String) {
+              project(fullPath: ${'$'}fullPath) {
+                workItems(first: 100, after: ${'$'}after) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes {
+                    iid title state webUrl
+                    widgets { ... on WorkItemWidgetHierarchy { parent { iid webUrl } } }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        // The notes of the issues, not the notes widget of the work items: older trackers answer the first only.
+        internal val LAST_COMMENTS_QUERY = """
+            query LastComments(${'$'}fullPath: ID!, ${'$'}after: String) {
+              project(fullPath: ${'$'}fullPath) {
+                issues(first: 100, after: ${'$'}after) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes {
+                    iid
+                    notes(last: 20) { nodes { system body createdAt author { name username } } }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
         internal val FAMILY_QUERY = """
             query Family(${'$'}fullPath: ID!, ${'$'}iid: String!) {
               project(fullPath: ${'$'}fullPath) {

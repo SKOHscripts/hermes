@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.backlog.Hierarchy
 import com.skohscripts.hermes.core.backlog.Hygiene
 import com.skohscripts.hermes.core.backlog.backlogCsvRows
 import com.skohscripts.hermes.core.backlog.csv
@@ -15,6 +16,7 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.backlog.backlogHygiene
 import com.skohscripts.hermes.core.backlog.completeness
 import com.skohscripts.hermes.core.backlog.filterBacklog
+import com.skohscripts.hermes.core.backlog.inventoryOrder
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
@@ -43,6 +45,7 @@ import kotlinx.html.InputType
 import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.body
+import kotlinx.html.br
 import kotlinx.html.button
 import kotlinx.html.caption
 import kotlinx.html.details
@@ -60,6 +63,7 @@ import kotlinx.html.p
 import kotlinx.html.role
 import kotlinx.html.script
 import kotlinx.html.select
+import kotlinx.html.span
 import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
@@ -93,6 +97,8 @@ private class BacklogModel(
     val dependencies: DependencyPanels? = null,
     /** The numbers of the work items that a link names (backlog R18). */
     val tracked: Set<Long> = emptySet(),
+    /** What the last refresh read of the hierarchy (backlog R19); `null` when none read it. */
+    val hierarchy: Hierarchy? = null,
 )
 
 private val BULK_SCRIPT: String = BacklogModel::class.java.getResource("/bulk.js")!!.readText()
@@ -162,6 +168,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
                 withContext(Dispatchers.Default) { teamFlow(profile, cached, items, kotlinx.datetime.LocalDate.parse(day)) },
                 withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies) },
                 tracked,
+                withContext(Dispatchers.IO) { store.hierarchy(delivery) },
             )
             call.respondHtml {
                 pageHead(message("backlog.title"))
@@ -245,6 +252,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
         return
     }
     hygiene(model)
+    model.hierarchy?.let { hierarchyLine(it) }
     val counted = listOfNotNull("state".takeIf { model.profile.dependencies != null }, "theme".takeIf { model.profile.dependencies?.themes != null }, "milestone", "assignee")
     p { +message("completeness.legend", counted.joinToString(", ") { message("completeness.$it") }) }
     val milestones = model.milestones
@@ -268,8 +276,12 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
                 }
             }
             tbody {
-                for (item in model.items) {
+                val hierarchy = model.hierarchy ?: Hierarchy()
+                val order = inventoryOrder(model.items, hierarchy.parents)
+                val addresses = model.cached.associate { it.number to it.webUrl }
+                for (item in order.items) {
                     val score = completeness(item, model.profile.dependencies?.workflowStates, themes)
+                    val parent = order.children[item.number]
                     tr {
                         td {
                             input(type = InputType.checkBox, name = "item") {
@@ -277,8 +289,19 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
                                 attributes["aria-label"] = message("bulk.select", "${item.number}")
                             }
                         }
-                        td { linked("#${item.number}", item.webUrl) }
-                        td { +item.title }
+                        td {
+                            if (parent != null) childMark()
+                            linked("#${item.number}", item.webUrl)
+                        }
+                        td {
+                            +item.title
+                            if (parent != null) under { +message("hierarchy.childOf"); +" "; linked("#$parent", addresses[parent]) }
+                            order.childCounts[item.number]?.let { under { +message("hierarchy.children", it) } }
+                            hierarchy.lastComments[item.number]?.let { comment ->
+                                val by = listOf(comment.author, comment.day).filter { it.isNotEmpty() }.joinToString(", ")
+                                under { +(if (by.isEmpty()) message("hierarchy.lastComment.bare", comment.excerpt) else message("hierarchy.lastComment", by, comment.excerpt)) }
+                            }
+                        }
                         td { +message("state.${item.state.word()}") }
                         td { +message("type.${itemType(item.number, model.tracked).word()}") }
                         td { +item.milestone.orEmpty() }
@@ -291,6 +314,24 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
                         td { +item.updatedAt?.take(10).orEmpty() }
                         td {
                             if (item.state == WorkItemState.OPEN) a(href = address(filter, "/work-items/${item.number}/edit")) { +message("backlog.edit", "${item.number}") }
+                        }
+                    }
+                    // The tasks of the item, which the cache does not hold: read only, without a box (backlog R20).
+                    for (task in hierarchy.tasks[item.number].orEmpty()) {
+                        tr {
+                            td {}
+                            td {
+                                childMark()
+                                linked("#${task.number}", task.webUrl)
+                            }
+                            td {
+                                +task.title
+                                under { +message("hierarchy.taskOf"); +" "; linked("#${item.number}", item.webUrl) }
+                            }
+                            td { +message(if (task.open) "state.open" else "state.closed") }
+                            td {
+                                colSpan = "7"
+                            }
                         }
                     }
                 }
@@ -370,6 +411,36 @@ private fun FlowContent.filterForm(model: BacklogModel) = form(action = "/work-i
         choice("label", model.filter.label, model.cached.flatMap { it.labels }.distinct().sorted().map { it to it })
         choice("type", model.filter.type?.word(), listOf("development", "tracked").map { it to message("type.$it") })
         button { +message("filter.submit") }
+    }
+}
+
+/** The mark of a row listed under its parent (backlog R20): the caption of the title says it in words. */
+private fun FlowContent.childMark() = span {
+    attributes["aria-hidden"] = "true"
+    // A no-break space: the mark stays on the line of the number in a narrow column.
+    +"↳\u00A0"
+}
+
+/** A line of smaller, quieter text under the title of a row (backlog R20). */
+private fun FlowContent.under(text: kotlinx.html.SPAN.() -> Unit) {
+    br
+    span("muted") { text() }
+}
+
+/** How the last refresh read the hierarchy (backlog R21): its counts, or what stopped it. */
+private fun FlowContent.hierarchyLine(hierarchy: Hierarchy) = p {
+    if (hierarchy.failure != null) {
+        chip(message("hierarchy.unread"), "watch")
+        +" "
+        +message("hierarchy.failure", hierarchy.failure.orEmpty())
+        return@p
+    }
+    +message("hierarchy.status", hierarchy.read, hierarchy.parents.size, hierarchy.tasks.values.sumOf { it.size })
+    hierarchy.commentsFailure?.let {
+        +" "
+        chip(message("hierarchy.commentsUnread"), "watch")
+        +" "
+        +message("hierarchy.commentsFailure", it)
     }
 }
 
