@@ -88,7 +88,7 @@
       "today": "2026-03-18"
     },
     {
-      "description": "Lifted work items and requests are listed; only open work items make it active.",
+      "description": "Lifted work items and requests are listed; an item whose blockers are all lifted is not active.",
       "expected": [
         {
           "active": false,
@@ -101,17 +101,17 @@
             102
           ],
           "openBlockers": [],
-          "requestBlockers": [
-            101
-          ],
+          "requestBlockers": [],
           "themes": []
         },
         {
-          "active": false,
+          "active": true,
           "item": 5,
           "liftedBlockers": [],
           "liftedRequests": [],
-          "openBlockers": [],
+          "openBlockers": [
+            6
+          ],
           "requestBlockers": [
             103
           ],
@@ -140,7 +140,6 @@
             "open": true,
             "release": null,
             "requestBlockers": [
-              101,
               102
             ],
             "themes": [],
@@ -167,7 +166,9 @@
             "workflowState": "delivered"
           },
           {
-            "blockedBy": [],
+            "blockedBy": [
+              6
+            ],
             "id": 5,
             "liftedRequests": [],
             "open": true,
@@ -175,6 +176,16 @@
             "requestBlockers": [
               103
             ],
+            "themes": [],
+            "workflowState": null
+          },
+          {
+            "blockedBy": [],
+            "id": 6,
+            "liftedRequests": [],
+            "open": true,
+            "release": null,
+            "requestBlockers": [],
             "themes": [],
             "workflowState": null
           }
@@ -245,6 +256,22 @@
     }
   ],
   "domain": "dependencies",
+  "excluded": [
+    {
+      "behaviour": "An open item that waits only for a request not marked lifted is reported inactive, while the blocked state counts it blocked.",
+      "features": [
+        "DEP-16"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite fixes it (owner's decision)."
+    },
+    {
+      "behaviour": "An item whose section names itself is listed among its own open blockers.",
+      "features": [
+        "DEP-16"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite fixes it (owner's decision)."
+    }
+  ],
   "format": 1,
   "function": "blockedItems",
   "kind": "function",

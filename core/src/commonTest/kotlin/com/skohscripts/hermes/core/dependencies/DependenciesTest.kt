@@ -183,6 +183,40 @@ class DependenciesTest {
         )
     }
 
+    /**
+     * dependencies R40: on a tracker with exclusive scoped labels, a scoped label replaces the labels of its scope,
+     * the text before its last double colon; a change gains the removals that the rule implies.
+     */
+    @Test
+    fun replacesTheLabelsOfAScope() {
+        assertEquals(listOf("kind::bug", "flow::stuck"), applyLabelChange(listOf("kind::bug", "flow::ready"), add = listOf("flow::stuck"), remove = emptyList()))
+        // A nested scope: "flow::step::two" replaces "flow::step::one" and leaves "flow::ready".
+        assertEquals(listOf("flow::ready", "flow::step::two"), applyLabelChange(listOf("flow::step::one", "flow::ready"), listOf("flow::step::two"), emptyList()))
+        // A label without scope replaces nothing, and a prefix with one colon is no scope.
+        assertEquals(listOf("kind::bug", "theme:a", "urgent", "theme:b"), applyLabelChange(listOf("kind::bug", "theme:a"), listOf("urgent", "theme:b"), emptyList()))
+        assertEquals(listOf("urgent", "kind::bug"), applyLabelChange(listOf("urgent", "kind::bug"), listOf("urgent"), emptyList()))
+        // The removals first: a label removed and added again comes last.
+        assertEquals(listOf("kind::bug", "flow::free"), applyLabelChange(listOf("flow::stuck", "kind::bug"), listOf("flow::free"), listOf("flow::stuck")))
+        // Two labels of one scope added together: the last one stays, as on the tracker.
+        assertEquals(listOf("flow::b"), applyLabelChange(listOf("flow::ready"), listOf("flow::a", "flow::b"), emptyList()))
+
+        val labels = listOf("kind::bug", "flow::ready", "flow::old", "urgent")
+        assertEquals(
+            WorkItemChange(addLabels = listOf("flow::stuck"), removeLabels = listOf("flow::ready", "flow::old")),
+            WorkItemChange(addLabels = listOf("flow::stuck")).withScopeRule(labels),
+        )
+        // What the change already removes is not listed twice, and its other parts are kept.
+        assertEquals(
+            WorkItemChange(description = "text", addLabels = listOf("flow::free"), removeLabels = listOf("flow::ready", "flow::old"), milestoneId = 4),
+            WorkItemChange(description = "text", addLabels = listOf("flow::free"), removeLabels = listOf("flow::ready"), milestoneId = 4).withScopeRule(labels),
+        )
+        // Nothing to add to a change without a scoped label, or whose scope the item does not bear.
+        val plain = WorkItemChange(addLabels = listOf("later"), removeLabels = listOf("urgent"))
+        assertEquals(plain, plain.withScopeRule(labels))
+        assertEquals(WorkItemChange(addLabels = listOf("size::s")), WorkItemChange(addLabels = listOf("size::s")).withScopeRule(labels))
+        assertEquals(WorkItemChange(), WorkItemChange().withScopeRule(labels))
+    }
+
     private val suffix = " (ops)"
 
     private fun plan(vararg items: DependencyItem, versions: Map<Long, String> = emptyMap()) = propagationPlan(items.toList(), versions, 3, suffix)

@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemFamily
@@ -103,6 +104,10 @@ object DemoData {
     fun fake(token: String = TOKEN): FakeGitLab = FakeGitLab(token).apply {
         addProject(PROJECT, workItems, milestones, members)
         setFamily(PROJECT, family)
+        // The same family as the hierarchy of the project reads it, and one item of the backlog under another.
+        for (task in family.children) addTask(PROJECT, HierarchyItem(task.number, family.parent.number, task.title, task.state))
+        setNotes(PROJECT, family.parent.number, *family.parent.comments.map { it to false }.toTypedArray())
+        setParent(PROJECT, 3, 2)
         addUpload(PROJECT, UPLOAD, PIXEL.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
     }
 

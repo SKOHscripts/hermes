@@ -78,6 +78,25 @@ fun groupRows(rows: List<LinkRow>, byVersion: Boolean): List<Pair<String?, List<
     return if (byVersion) groups.sortedWith(compareBy({ it.first == null }, { it.first.orEmpty() })) else groups
 }
 
+/**
+ * A work item as the links see it (links R25): every link that targets it, the requests without parent first, and
+ * whether its requests are all resolved, as the sync reads it before it gives the solvable state (links R11).
+ */
+data class LinkedWorkItem(val number: Long, val links: List<RequestLink>, val allResolved: Boolean) {
+    /** Targeted by several links. */
+    val shared: Boolean get() = links.size > 1
+}
+
+/**
+ * The work items that the [listed] links target, by number, each with every one of [links] that targets it, whatever
+ * the filters that chose [listed] (links R25). A link never read leaves its work items unresolved.
+ */
+fun linkedWorkItems(links: List<RequestLink>, listed: List<RequestLink>, triggerStatuses: List<String>): List<LinkedWorkItem> =
+    listed.flatMap { it.workItems }.distinct().sorted().map { number ->
+        val own = links.filter { number in it.workItems }.sortedWith(compareBy({ it.parent != null }, { it.request }))
+        LinkedWorkItem(number, own, own.isNotEmpty() && own.all { it.syncedAt != null && statusIsSolvable(it.status, triggerStatuses) })
+    }
+
 /** The links of one version, and those among them whose work is not closed. */
 data class VersionCount(val version: String?, val total: Int, val remaining: Int)
 

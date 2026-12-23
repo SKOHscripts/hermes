@@ -3,21 +3,23 @@
 _Role: what to work on next, and in which order: the queue of each open work item, from the step closest to delivery
 to the one furthest from it; the order inside a queue, by readable rules that follow the dependencies; the waiting
 list, grouped by blocker; the inconsistencies of the data; and the sharing of each queue between weighted initiatives,
-as pure functions of `core`, with the profile keys that say which workflow state feeds which queue; and the "To do"
-page of the application, which shows that plan, keeps its settings and gives the two copies for the team. Files
-covered:
+and the plan by release, the load of each release against the team throughput with the same items grouped by
+release and by theme, as pure functions of `core`, with the profile keys that say which workflow state feeds which
+queue; and the "To do" page of the application, which shows those plans, keeps its settings and gives the copies for
+the team. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/WorkQueues.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/ReleasePlan.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/Initiatives.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/PlanItems.kt`, and the `workQueues` keys of
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt` and `profiles/profile.schema.json`; for
 the page, `ToDoPage.kt`, `ToDoView.kt` and `Texts.kt` of `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with
 `app/src/jvmMain/resources/messages.properties` and `app/src/jvmMain/resources/to-do.js`. Tests:
-`WorkQueuesTest.kt`, `WorkQueuesBudgetTest.kt`, `ProfileTest.kt`, `ProfileFilesTest.kt`, `ToDoPageTest.kt`,
+`WorkQueuesTest.kt`, `ReleasePlanTest.kt`, `WorkQueuesBudgetTest.kt`, `ProfileTest.kt`, `ProfileFilesTest.kt`, `ToDoPageTest.kt`,
 `TextsTest.kt`, and the replay of
 `conformance/fixtures/work-queues/` in `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its settings and its copies (#86).
-Tickets: #80, #86.
+Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its settings and its copies (#86); the
+plan by release, its capacity panel and its view on 2026-12-23 (#178). Tickets: #80, #86, #178.
 
 ## 1. Business need
 
@@ -231,6 +233,47 @@ the plan, where the product owner sets the initiatives and copies the list for t
   with the same arguments. The page says its language (`lang`). The words of the instance (the request word, the
   names of states and themes) come from the profile and from the tracker.
 
+#### The plan by release
+
+- **R36.** When HERMES gives the plan by release, it takes the open work items in the order to handle them
+  (`themes.md` R7) and groups them by release, the releases in the order of their first item and the items without
+  release as one group among them (QUE-07). In a release, the items that bear the same leaf themes form a group, the
+  groups in the order of their first item and the items of a group in the order of the plan; the leaf themes of an
+  item are those of its themes that none of its other themes continues after the separator, by name, so that
+  "core:api" hides "core" (the groups of QUE-28). HERMES gives with the plan the work items each open item still
+  waits for (R9).
+- **R37.** When HERMES gives the load of a release of R36, it gives how many open work items it has and how many
+  of them are left to do, those that are not in a near-final state (`forecast.md` R1); its due date, the one its
+  first item carries, when it is a real day; and, when it has a due date (QUE-27): the weeks left, the days from
+  today to the due date divided by 7, to one decimal, below 0 once the date is passed; whether it is overdue, its
+  due date before today; the rate needed, the work items left to do of this release and of every release due
+  before it, one due the same day counting when the plan lists it first, divided by the weeks left, to one
+  decimal, and none when no week is left; and whether it is above a team throughput given in work items a week:
+  overdue, or a rate needed above that throughput. A release without due date and the items without release have no
+  weeks left and no rate, and are neither overdue nor above the throughput.
+- **R38.** When the plan has open items, the page shows a folded panel between its forms and its copy buttons, whose
+  summary reads "Capacity: <n> dated releases" ("1 dated release", "no dated release"), then ", <k> overdue" and ", <k> above the team
+  throughput" when some are, the second counting the releases that are not overdue. The panel gives the sentence of
+  the team throughput and of its measurement period (`forecast.md` R16), measured over the whole cache on the day
+  of the page; the sentence "A work item counts as done once it is closed or in a near-final state. The rate needed
+  counts what is left to do in the release and in those due before it."; and a table of the releases of R36, the
+  dated ones first, by due date, the order in which the rate accumulates, then the others in the order of R36:
+  "Release", its title or "No release"; "Open work items"; "Due date", the day or "no due date"; "Weeks left"; and
+  "Rate needed (cumulative)", a red chip "overdue" for an overdue release, else "<r> a week", followed by an
+  outlined chip "above the throughput" when it is (R37). A cell without figure holds "-".
+- **R39.** When the plan has open items, the page shows under the list a folded part whose summary reads "By
+  release and theme, in the order to handle them: importance, release, priority, state" (QUE-07, the detail of
+  QUE-28). It holds the button "Copy this view" and the view: the title "Work items to handle, in order: as of
+  <today>"; for each release of R36, "Release <title>, due <day>", "Release <title>, no due date" or "No release",
+  followed by "(<n> work items)" ("1 work item"); under it the numbered list of its groups, each "Theme <a + b>",
+  its leaf themes joined by " + ", or "No theme"; and under each group the numbered list of its items, each as
+  "#<number>" linking to its web address, "[P<priority> · must-have]", or "optional", with the parts the item has, its title, then,
+  separated by " · ": its workflow state, "blocked" in the blocked state, "no state" without one; its assignees, or
+  "unassigned"; and "blocked by" with the work items it still waits for and its requests, written as the blockers
+  of R28. The button copies the view as rich text and as plain text, with the messages and the fallback of R33,
+  and the view carries its styles on each element; like the list, it is shown on a light sheet in both themes
+  (`application-theme.md` § Decisions).
+
 ### Business rules and data
 
 - **Configuration** (decision 0006). The steps of the workflow are the instance's: the profile's optional `workQueues`
@@ -239,6 +282,12 @@ the plan, where the product owner sets the initiatives and copies the list for t
   reads stay where they are, in the profile's `dependencies` object (`dependencies.md` R25): the workflow states in
   order, the near-final states, the blocked label, the priority scale, the theme family and the texts of the
   blocked-by section. A plan needs both objects.
+- **Two orders, on purpose.** The queues order the work without the release (R5): they say what to pick up next.
+  The plan by release orders it with the release (`themes.md` R7): it says what each date asks for. Both read the
+  same items (R20) and the same dependencies (R4).
+- **The team throughput** of the capacity panel is the one of the forecast (`forecast.md` R2): the work items done
+  a week over the last 12 weeks, or since the first one done when the window holds none. The panel and the page of
+  the milestones say it with the same sentence.
 - **A work item as the planner sees it** (R20): its number; open or closed; its workflow state or none; whether it is
   in the blocked state; its acceptance value or none; its priority level, from 1, or none; its importance, must-have,
   optional or none; its themes, without the label prefix; its work-item blockers and its request blockers that are
@@ -306,9 +355,16 @@ the plan, where the product owner sets the initiatives and copies the list for t
   state (R20).
 - A queue limit, a due-soon window or a weight of the other themes below 0, or a today that is not a real day: the
   caller's error, refused with a message that names the bound.
+- A release due today: 0.0 week left, no rate needed, and not overdue yet (R37).
+- A release whose open items are all in a near-final state: nothing left to do; its rate is 0.0 when nothing is left
+  in the releases due before it either (R37).
+- A team that has done no work item yet: its throughput is 0, so every rate above 0 is above it; the sentence of
+  the panel says that the throughput is undetermined (R38).
+- A due date that is not a real day: the release has no due date (R37). A profile without theme family: every group
+  of the view is "No theme" (R39).
 - A refresh requested while another one runs: it waits, then runs (R25).
 - A title, a theme or a name with markup: shown as text, never interpreted (R27, R31).
-- A browser without script: the page and its forms work; only the two copy buttons do nothing (R33).
+- A browser without script: the page and its forms work; only the three copy buttons do nothing (R33, R39).
 - A `limit` parameter that is not a whole number from 0: ignored, the kept limit applies (R30).
 
 ### Non-functional requirements
@@ -399,6 +455,18 @@ the plan, where the product owner sets the initiatives and copies the list for t
   and only there, and its sentences are in French; a profile in French gives pages in French that say so, and
   the default and the demo stay in English (`TextsTest.kt::theFrenchCatalogueSaysTheSame`,
   `LaunchTest.kt::speaksTheLanguageOfTheProfile`).
+- R36: the order of `themes.md` R7 with a must-have item, dated and undated releases and no release; the groups
+  by leaf themes, a group at the place of its first item; a blocker that takes the place of what it unblocks; the
+  blockers still waited for (`ReleasePlanTest.kt::groupsTheOpenItemsByReleaseAndTheme`); the fixture `workPlan`
+  replays, case `order-and-groups`.
+- R37: an overdue release, one due today, two due the same day, a near-final item counted as done, a release
+  without due date, items without release, a due date that is not a day, a throughput of 0
+  (`ReleasePlanTest.kt::weighsEachDatedRelease`); the fixture `workPlan` replays, case `capacity`.
+- R38: the summary and its counts, the sentence of the throughput, the rows by due date, the two chips, the cells
+  without figure; no panel without open item (`ToDoPageTest.kt::showsTheCapacityPanel`).
+- R39: the summary, the button, the title, the headings of a dated release, of an undated one and of no release,
+  the groups, a line with its marks, its state, its assignees and its blockers, a title with markup, inline styles
+  (`ToDoPageTest.kt::listsTheItemsByReleaseAndTheme`); the copy itself is the acceptance step A1.
 - **A1.** The owner copies both lists from the demo into the mail client and the chat tool the team uses, and checks
   that tables, links and bold survive.
 - R21: a full object, an empty one, an unknown queue, a missing acceptance value, an empty label
@@ -416,8 +484,10 @@ Each feature of the inventory that this slice does not cover goes to the slice n
 - **What stays in English whatever the language**: the messages of the command line and of WALL-E, the problems
   of a profile (they are also the command line's), and what a tracker answers. Dates and numbers keep their form
   (§ Decisions).
-- **The capacity panel and the view by milestone**: QUE-27, and QUE-07 with its detail QUE-28, on the team's
-  throughput (`forecast.md`): #178. The fixture `work-queues/workPlan.json` is left out until then.
+- **The window of the throughput as a setting**: the reference lets the user set the window of its capacity
+  panel; the windows of the forecast become settings together (`forecast.md` § Out of scope).
+- **The cadence in words, as the reference writes it** (a part of QUE-27, excluded from the fixture `workPlan`):
+  the panel says the throughput with the sentence of `forecast.md` R16.
 - **The due-soon window as a setting**: the planner takes it as a parameter; the page uses the default of 30 days
   until the slice "Settings, secrets, roles, sharing, history" brings the setting, with the same queue limit shown
   among the settings (the rest of QUE-06).
@@ -437,14 +507,17 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   `InitiativeQueue`, `InitiativeCount`, `InitiativeWaitingGroup`, `Share`, `InitiativePlan`; `normalizeInitiatives`
   (R12), `interleave` (R13) and `initiativePlan` (R14 to R19), which shares each queue of the same `Ordering`, then
   limits it. In its results an initiative is its index in the list, `null` standing for the other themes.
+- `ReleasePlan.kt`: `ThemeGroup`, `ReleaseLoad`, `ReleasePlan` and `releasePlan` (R36, R37), on the same `Ordering`
+  and on the order of the themes, `processingOrder` of `themes/Themes.kt`, which the two share; `leafThemes`.
+  One decimal is `oneDecimal` of the forecast.
 - `PlanItems.kt`: `queueRules` builds the `QueueRules` of a profile, and `planItems` reads the work items of a tracker
   (R20), with `declaredBlockers` and `priorityLevel` of the dependencies.
 - `Profile.kt`: `WorkQueueSettings`, `StateQueueSettings`, `AcceptanceSettings`, `ImportanceSettings`, and their
   rules in `PROFILE_RULES` (R21); `profile.schema.json` says the same, kept equal by
   `ProfileFilesTest.kt::schemaMatchesValidation` (`skeleton.md` R7).
-- The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) registers the replays of four fixture files of
-  `conformance/fixtures/work-queues/`; the domain joins the started domains with the slice that replays
-  `workPlan.json` (§ Out of scope). The replay gives the theme separator ":", which the fixtures do not carry.
+- The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) registers the replays of the five fixture
+  files of `conformance/fixtures/work-queues/`. The replay gives the theme separator ":", which the fixtures do not
+  carry; that of `workPlan.json` measures the throughput over the window the fixture names, 4 weeks.
 
 - `RefreshRoute.kt` (application), shared with the page of work items: `refreshRoute` adds `POST /refresh` (R25)
   and `POST /refresh/history` with `historyLine` (`storage.md` R26),
@@ -456,7 +529,10 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   the initiatives form. A refresh runs under a mutex.
 - `ToDoView.kt`: `toDoView` writes the page with kotlinx.html, which escapes every text; the list is one element,
   `#plan-copy`, whose parts carry `data-full-only` or `data-brief-only` when one copy only takes them, and inline
-  styles. `to-do.js`, read from the resources and written in the page, does the two copies (R33).
+  styles. `to-do.js`, read from the resources and written in the page, does the copies (R33, R39): each button
+  copies one element, `#plan-copy` or `#release-copy`. `capacityPanel` writes the panel of R38 and `releaseView`
+  the view of R39. `ToDoPage.kt` computes the throughput (`teamThroughput` over `flowItems`, `forecast.md` R2) and
+  the plan by release with the theme rules of the profile, the separator ":" without theme family.
 - `Texts.kt`: `message(key, arguments…)` reads `messages.properties` with the JDK's `ResourceBundle` and formats with
   `MessageFormat` in the root locale (R35); a missing key throws, which the test of R35 catches for every key.
 - The page of work items links to the "To do" page (R22), and `Main.kt` installs both pages.
@@ -477,6 +553,7 @@ its migration `3.sqm` (`storage.md` R17).
 | `normalizeInitiatives` | the rows typed, the prefix of the theme labels | the `Initiative` list |
 | `interleave` | the lists, their weights | one list |
 | `initiativePlan` | the items, `QueueRules`, the initiatives, today, the theme separator, the weight of the other themes (1), queue limit (10), due-soon window (30) | `InitiativePlan(total, initiatives, otherWeight, shares, queues, optionalCount, waiting, waitingCount, deferredCount, waitingHidden, anomalies)` |
+| `releasePlan` | the items, `ThemeRules`, the team throughput in work items a week, today | `ReleasePlan(total, releases, openBlockers)`, each `ReleaseLoad(release, dueDate, count, remaining, weeksLeft, overdue, neededRate, aboveThroughput, groups)` with its `ThemeGroup(themes, items)` |
 | `queueRules` | `DependencySettings`, `WorkQueueSettings` | `QueueRules` |
 | `planItems` | the work items, `DependencySettings`, `WorkQueueSettings`, the connector's work-item link | the `PlanItem` list |
 
@@ -513,6 +590,8 @@ least one character, and every list holds strings of at least one character:
 | Performance | `WorkQueues.kt`, `Initiatives.kt` | `WorkQueuesBudgetTest.kt` |
 | R22 to R34 | `ToDoPage.kt`, `ToDoView.kt`, `RefreshRoute.kt`, `to-do.js` | `ToDoPageTest.kt` |
 | R35 | `Texts.kt`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt`, `LaunchTest.kt` |
+| R36, R37 | `ReleasePlan.kt`, `Themes.kt` (`processingOrder`) | `ReleasePlanTest.kt`, `ConformanceReplayTest.kt` |
+| R38, R39 | `ToDoPage.kt`, `ToDoView.kt`, `to-do.js` | `ToDoPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -567,6 +646,25 @@ least one character, and every list holds strings of at least one character:
   for this; the rewrite has none yet.
 - **No test runs the copy script** (2026-12-19, #86): the build has no browser. The page's tests prove the marks the
   script reads, and the owner's acceptance step A1 proves the copy where it matters, in the tools that receive it.
+- **The capacity table is by due date** (2026-12-23, #178): the reference lists the releases of its panel in the
+  order of its view, where a must-have item puts a later release first, and the cumulative rate then reads out of
+  order. The panel sorts the dated releases by due date, the order in which the rate accumulates; the view keeps
+  the order of the plan.
+- **One order for the theme report and the plan by release** (2026-12-23, #178): `releasePlan` calls the
+  `processingOrder` of `themes.md` R7, as the reference orders both with one function. A second copy of the
+  comparison would drift.
+- **A near-final item is an open work item that is not left to do** (2026-12-23, #178), as in the reference: it
+  counts in "Open work items" and in the view, not in the rate needed, as the throughput already counted it as
+  done (`forecast.md` R1).
+- **The rate of a team without throughput** (2026-12-23, #178): the reference compares the rate needed with a
+  cadence of 0, so that every dated release with work left is above it, and the fixture demands it. Kept: the
+  sentence above the table says that the throughput is undetermined. Rejected: no chip at all, which would show a
+  late plan as a quiet one.
+- **The panel is folded, and its summary counts what needs attention** (2026-12-23, #178), as the panels of the
+  page of work items (`backlog.md` R6, `dependencies.md` R37); the reference shows it open above the list.
+- **The line of the view is the line of a theme report without its release** (2026-12-23, #178): the same marks
+  and the same words (`themes.md` R8), the release being the heading. The reference adds "(development done)" to a
+  near-final state; neither line of the rewrite does.
 
 ### Open questions
 

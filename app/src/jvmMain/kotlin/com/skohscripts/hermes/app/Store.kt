@@ -7,9 +7,11 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.EntryDays
 import com.skohscripts.hermes.core.backlog.EntryTracking
+import com.skohscripts.hermes.core.backlog.Hierarchy
 import com.skohscripts.hermes.core.backlog.entryTracking
 import com.skohscripts.hermes.core.backlog.holding
 import com.skohscripts.hermes.core.backlog.itemHistory
+import com.skohscripts.hermes.core.backlog.projectHierarchy
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
@@ -17,6 +19,8 @@ import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
@@ -106,6 +110,36 @@ suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: 
     val items = tracker.workItems()
     val milestones = if (Capability.MILESTONES in tracker.capabilities) tracker.milestones() else emptyList()
     val pruned = withContext(Dispatchers.IO) { store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track) }
+    readHierarchy(tracker, store, settings, items.map { it.number }.toSet())
     val open = items.count { it.state == WorkItemState.OPEN }
     return RefreshCounts(items.size, open, items.size - open, pruned)
 }
+
+/**
+ * Reads the hierarchy and the last comments of the project and keeps them beside the cache (backlog R19). The cache
+ * is already refreshed: a tracker that refuses either read stops nothing, and what it said is kept in their place.
+ * A tracker without hierarchy is not asked.
+ */
+private suspend fun readHierarchy(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, cached: Set<Long>) {
+    if (Capability.HIERARCHY !in tracker.capabilities) return
+    val hierarchy = try {
+        val nodes = tracker.hierarchy()
+        var commentsFailure: String? = null
+        val comments = if (Capability.COMMENTS !in tracker.capabilities) emptyMap() else try {
+            tracker.lastComments()
+        } catch (e: TrackerException) {
+            commentsFailure = e.message.orEmpty()
+            null
+        }
+        projectHierarchy(cached, nodes, comments, commentsFailure)
+    } catch (e: TrackerException) {
+        Hierarchy(failure = e.message.orEmpty())
+    }
+    withContext(Dispatchers.IO) { store.saveSetting(settings.apiUrl, settings.project, HIERARCHY_SETTING, Json.encodeToString(hierarchy)) }
+}
+
+private const val HIERARCHY_SETTING = "hierarchy"
+
+/** What the last refresh read of the hierarchy of the project (backlog R19); `null` when none read it, or when what is kept cannot be read. */
+internal fun LocalStore.hierarchy(settings: DeliveryTrackerSettings): Hierarchy? =
+    setting(settings.apiUrl, settings.project, HIERARCHY_SETTING)?.let { kept -> runCatching { Json.decodeFromString<Hierarchy>(kept) }.getOrNull() }

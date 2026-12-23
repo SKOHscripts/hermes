@@ -19,6 +19,8 @@ import com.skohscripts.hermes.core.releasenotes.parentNumbers
 import com.skohscripts.hermes.core.releasenotes.releaseParent
 import com.skohscripts.hermes.core.releasenotes.resyncMerge
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.backlogCounters
+import com.skohscripts.hermes.core.backlog.inventoryOrder
 import com.skohscripts.hermes.core.backlog.backlogCsvRows
 import com.skohscripts.hermes.core.backlog.backlogHygiene
 import com.skohscripts.hermes.core.backlog.completeness
@@ -103,8 +105,10 @@ import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.dependencies.BlockerRow
 import com.skohscripts.hermes.core.dependencies.Cause
 import com.skohscripts.hermes.core.dependencies.DependencyItem
+import com.skohscripts.hermes.core.dependencies.applyLabelChange
 import com.skohscripts.hermes.core.dependencies.SectionFormat
 import com.skohscripts.hermes.core.dependencies.blockerRows
+import com.skohscripts.hermes.core.dependencies.blockedItems
 import com.skohscripts.hermes.core.dependencies.blockerStatus
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.derivedStateChange
@@ -112,6 +116,8 @@ import com.skohscripts.hermes.core.dependencies.descriptionsEquivalent
 import com.skohscripts.hermes.core.dependencies.isBlocked
 import com.skohscripts.hermes.core.dependencies.mergeBlockers
 import com.skohscripts.hermes.core.dependencies.propagationPlan
+import com.skohscripts.hermes.core.dependencies.themeDependencyOrder
+import com.skohscripts.hermes.core.dependencies.versionInversions
 import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.hermes.core.forecast.remainingEffort
@@ -139,6 +145,7 @@ import com.skohscripts.hermes.core.queues.QueueRules
 import com.skohscripts.hermes.core.queues.initiativePlan
 import com.skohscripts.hermes.core.queues.interleave
 import com.skohscripts.hermes.core.queues.normalizeInitiatives
+import com.skohscripts.hermes.core.queues.releasePlan
 import com.skohscripts.hermes.core.queues.workQueues
 import com.skohscripts.hermes.core.robot.Missing
 import com.skohscripts.hermes.core.robot.MissingRule
@@ -157,6 +164,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
@@ -183,8 +192,6 @@ private val ROBOT_THEMES = ThemeSettings("theme:", ":")
 class ConformanceReplayTest {
     /** The fixture files that no replay reads, by domain and function, each with its reason: the spec that drops its feature, or the issue it waits for (conformance.md, "Fixtures left out"). */
     private val leftOut: Map<Pair<String, String>, String> = mapOf(
-        ("backlog" to "backlogCounters") to "deferred, #175: the type of an item",
-        ("backlog" to "inventoryOrder") to "deferred, #176: the hierarchy of the items",
         ("backlog" to "labelList") to "dropped, backlog.md: the states are a list of the profile",
         ("backlog" to "labelMigrationPlan") to "dropped, backlog.md: the label migration",
         ("backlog" to "migratedPrefix") to "dropped, backlog.md: the label migration",
@@ -193,10 +200,6 @@ class ConformanceReplayTest {
         ("categorisation" to "normalizeCriteria") to "dropped, categorisation.md: a malformed criterion is refused, not completed",
         ("categorisation" to "savedCriteria") to "dropped, categorisation.md: no retired family",
         ("collaborative-priorities" to "stakeholderForm") to "dropped, collaborative-priorities.md: the stakeholders are a key of the profile",
-        ("dependencies" to "applyLabelChange") to "deferred, #180: exclusive scoped labels",
-        ("dependencies" to "blockedItems") to "deferred, #114: the blockages panel",
-        ("dependencies" to "themeDependencyOrder") to "deferred, #114: the dependencies panel",
-        ("dependencies" to "versionInversions") to "deferred, #114: the version inversion alert",
         ("desktop" to "externalProcessEnvironment") to "dropped, desktop.md: a need of the reference's packager",
         ("providers" to "proxyEnvironment") to "dropped, providers.md: the application follows the proxy variables, it does not write them",
         ("providers" to "runEstimate") to "deferred, #113: the time left of a run",
@@ -205,7 +208,6 @@ class ConformanceReplayTest {
         ("settings" to "legacyValue") to "dropped, settings.md: older setting names",
         ("settings" to "renamedSettings") to "dropped, settings.md: older setting names",
         ("settings" to "retiredLabels") to "dropped, settings.md: older setting names",
-        ("work-queues" to "workPlan") to "deferred, #178: the capacity panel",
     )
 
     /** The replays, by domain and function; each compares the cases of one fixture file (docs/spec/conformance.md). */
@@ -355,6 +357,60 @@ class ConformanceReplayTest {
                 put("remove", JsonArray(change.removeLabels.map(::JsonPrimitive)))
             }
         },
+        ("dependencies" to "applyLabelChange") to cases { input ->
+            JsonArray(applyLabelChange(input.strings("labels")!!, input.strings("add")!!, input.strings("remove")!!).map(::JsonPrimitive))
+        },
+        ("dependencies" to "themeDependencyOrder") to cases { input ->
+            val result = themeDependencyOrder(panelItems(input), panelThemes(input), input.strings("nearFinalStates")!!)
+            fun counts(values: Map<String, Int>) = JsonObject(values.mapValues { JsonPrimitive(it.value) })
+            buildJsonObject {
+                put("blockedCount", counts(result.blockedCount))
+                put("blockingCount", counts(result.blockingCount))
+                put("cycles", JsonArray(result.cycles.map(::JsonPrimitive)))
+                put(
+                    "edges",
+                    JsonArray(
+                        result.edges.map {
+                            buildJsonObject {
+                                put("blocked", it.blocked)
+                                put("blocker", it.blocker)
+                            }
+                        },
+                    ),
+                )
+                put("hasDependencies", result.hasDependencies)
+                put("order", JsonArray(result.order.map(::JsonPrimitive)))
+            }
+        },
+        ("dependencies" to "blockedItems") to cases { input ->
+            val themes = panelThemes(input)
+            JsonArray(
+                blockedItems(panelItems(input), input.strings("nearFinalStates")!!).map {
+                    buildJsonObject {
+                        put("active", it.active)
+                        put("item", it.item)
+                        put("liftedBlockers", numbers(it.liftedBlockers))
+                        put("liftedRequests", numbers(it.liftedRequests))
+                        put("openBlockers", numbers(it.openBlockers))
+                        put("requestBlockers", numbers(it.requestBlockers))
+                        // The page reads the themes of an item from its labels: the fixture gives them with the item.
+                        put("themes", JsonArray(themes[it.item].orEmpty().map(::JsonPrimitive)))
+                    }
+                },
+            )
+        },
+        ("dependencies" to "versionInversions") to cases { input ->
+            JsonArray(
+                versionInversions(panelItems(input)).map {
+                    buildJsonObject {
+                        put("blocker", it.blocker)
+                        put("blockerRelease", it.blockerRelease)
+                        put("item", it.item)
+                        put("release", it.release)
+                    }
+                },
+            )
+        },
         ("dependencies" to "propagationPlan") to cases { input ->
             val versions = (input["requestVersions"] as? JsonObject).orEmpty().map { (id, version) -> id.toLong() to version.jsonPrimitive.content }.toMap()
             val plan = propagationPlan(
@@ -410,6 +466,31 @@ class ConformanceReplayTest {
                     put("waiting", JsonArray(plan.waiting.map { buildJsonObject { put("blocker", it.blocker); put("items", numbers(it.items)); put("kind", camel(it.kind)) } }))
                     put("waitingCount", plan.waitingCount)
                     put("waitingHidden", plan.waitingHidden)
+                }
+            }
+        },
+        ("work-queues" to "workPlan") to { fixture ->
+            dated(fixture) { input, today ->
+                val nearFinal = input.strings("nearFinalStates")!!
+                // The fixture names its window; the application measures over the window of the forecast.
+                val throughput = teamThroughput(flowItems(input), nearFinal, today, input["throughputWeeks"]!!.jsonPrimitive.int).perWeek
+                val plan = releasePlan(planItems(input), ThemeRules(":", input.strings("workflowStates")!!, nearFinal), throughput, today)
+                buildJsonObject {
+                    putJsonArray("releases") {
+                        for (release in plan.releases) addJsonObject {
+                            put("count", release.count)
+                            put("dueDate", release.dueDate)
+                            putJsonArray("groups") { for (group in release.groups) addJsonObject { put("items", numbers(group.items)); put("themes", JsonArray(group.themes.map(::JsonPrimitive))) } }
+                            put("neededRate", release.neededRate)
+                            put("overCapacity", release.aboveThroughput)
+                            put("overdue", release.overdue)
+                            put("release", release.release)
+                            put("remaining", release.remaining)
+                            put("weeksLeft", release.weeksLeft)
+                        }
+                    }
+                    put("throughput", throughput)
+                    put("total", plan.total)
                 }
             }
         },
@@ -799,22 +880,47 @@ class ConformanceReplayTest {
             }
         },
         // Every cell but `tracked`; the reference writes "opened" and marks its blockers "!n" and "#n" (backlog.md).
+        ("backlog" to "inventoryOrder") to cases { input ->
+            val items = input["items"]!!.jsonArray.map { it.jsonObject }
+            val order = inventoryOrder(items.map(::backlogItem), items.mapNotNull { item -> item["parent"]?.jsonPrimitive?.long?.let { item["id"]!!.jsonPrimitive.long to it } }.toMap())
+            buildJsonObject {
+                putJsonArray("childCounts") { for ((parent, count) in order.childCounts.entries.sortedBy { it.key }) addJsonObject { put("count", count); put("parent", parent) } }
+                putJsonArray("children") { for (child in order.children.keys.sorted()) add(child) }
+                putJsonArray("order") { for (item in order.items) add(item.number) }
+            }
+        },
+        ("backlog" to "backlogCounters") to cases { input ->
+            val counters = backlogCounters(input["items"]!!.jsonArray.map { backlogItem(it.jsonObject) }, input.longs("tracked")!!.toSet())
+            buildJsonObject {
+                put("closed", counters.closed)
+                put("development", counters.development)
+                put("open", counters.open)
+                put("total", counters.total)
+                put("tracked", counters.tracked)
+                put("trackedPercent", counters.trackedPercent)
+            }
+        },
         ("backlog" to "backlogCsv") to { fixture ->
             for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
                 val input = case["input"]!!.jsonObject
                 val expected = case["expected"]!!.jsonObject
-                val tracked = expected.strings("columns")!!.indexOf("tracked")
                 val items = input["items"]!!.jsonArray.map { it.jsonObject }
-                val rows = backlogCsvRows(items.map(::backlogItem)) { item ->
+                val rows = backlogCsvRows(items.map(::backlogItem), input.longs("tracked")!!.toSet()) { item ->
                     val json = items.single { it["id"]!!.jsonPrimitive.long == item.number }
                     DeclaredBlockers(json.longs("blockedBy").orEmpty(), json.longs("requestBlockers").orEmpty(), emptyList())
                 }
+                // The fixture writes the tracked cell as a boolean, the state as the tracker names it and the blockers with their marks.
                 val wanted = expected["rows"]!!.jsonArray.map { row ->
-                    row.jsonArray.filterIndexed { index, _ -> index != tracked }.map { cell ->
-                        (cell as? JsonPrimitive)?.contentOrNull.orEmpty().let { if (it == "opened") "open" else it.replace(Regex("[!#](\\d+)"), "$1") }
+                    row.jsonArray.map { cell ->
+                        when (val text = (cell as? JsonPrimitive)?.contentOrNull.orEmpty()) {
+                            "true" -> "yes"
+                            "false" -> "no"
+                            "opened" -> "open"
+                            else -> text.replace(Regex("[!#](\\d+)"), "$1")
+                        }
                     }
                 }
-                assertEquals(expected.strings("columns")!!.size - 1, rows.first().size, "backlogCsv/columns")
+                assertEquals(expected.strings("columns")!!.size, rows.first().size, "backlogCsv/columns")
                 assertEquals(wanted, rows.drop(1), "backlogCsv/${case["id"]!!.jsonPrimitive.content}")
             }
         },
@@ -1481,6 +1587,8 @@ class ConformanceReplayTest {
             dueDate = item.text("dueDate"),
             createdAt = item.text("createdAt"),
             stateSince = item.text("stateSince"),
+            release = item.text("release"),
+            releaseDue = item.text("releaseDue"),
         )
     }
 
@@ -1654,6 +1762,11 @@ class ConformanceReplayTest {
         priority = (input["priority"] as? JsonPrimitive)?.contentOrNull?.toInt(),
         release = (input["release"] as? JsonPrimitive)?.contentOrNull,
     )
+
+    /** The work items of a panel fixture: their workflow state is a label, as the engine reads it (dependencies R6). */
+    private fun panelItems(input: JsonObject) = input["workItems"]!!.jsonArray.map { it.jsonObject }.map { item(it).copy(labels = listOfNotNull(it.text("workflowState"))) }
+
+    private fun panelThemes(input: JsonObject) = input["workItems"]!!.jsonArray.map { it.jsonObject }.associate { it["id"]!!.jsonPrimitive.long to it.strings("themes").orEmpty() }
 
     private fun cause(cause: Cause?): JsonElement = cause?.let {
         buildJsonObject {

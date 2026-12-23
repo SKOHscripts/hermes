@@ -54,7 +54,8 @@ class BacklogTest {
             item(2, "bug", milestone = "1.1"),
             item(4),
         )
-        fun numbers(filter: BacklogFilter) = filterBacklog(items, filter).map { it.number }
+        // The links name #2, #3 and an item that is not in the list.
+        fun numbers(filter: BacklogFilter) = filterBacklog(items, filter, setOf(2L, 3L, 9L)).map { it.number }
         assertEquals(listOf(1L, 2L, 3L, 4L), numbers(BacklogFilter()))
         assertEquals(listOf(2L, 3L, 4L), numbers(BacklogFilter(state = WorkItemState.OPEN)))
         assertEquals(listOf(1L), numbers(BacklogFilter(state = WorkItemState.CLOSED)))
@@ -64,6 +65,33 @@ class BacklogTest {
         // Exact values: neither a part of a title nor another case.
         assertEquals(emptyList(), numbers(BacklogFilter(milestone = "1")))
         assertEquals(emptyList(), numbers(BacklogFilter(label = "Bug")))
+        // The type: the items a link names, or the others; it combines with the other filters.
+        assertEquals(listOf(2L, 3L), numbers(BacklogFilter(type = ItemType.TRACKED_REQUEST)))
+        assertEquals(listOf(1L, 4L), numbers(BacklogFilter(type = ItemType.DEVELOPMENT)))
+        assertEquals(listOf(3L), numbers(BacklogFilter(milestone = "1.0", type = ItemType.TRACKED_REQUEST)))
+        assertEquals(emptyList(), filterBacklog(items, BacklogFilter(type = ItemType.TRACKED_REQUEST)).map { it.number })
+    }
+
+    /** backlog R3: the list counted by state and by type, the share of the tracked requests rounded, a half to the even number. */
+    @Test
+    fun countsTheBacklog() {
+        val items = listOf(item(1, open = false), item(2), item(3), item(4), item(5), item(6), item(7), item(8))
+        assertEquals(BacklogCounters(8, 7, 1, 2, 6, 25), backlogCounters(items, setOf(1L, 2L, 99L)))
+        // 1 of 8 is 12.5 %, 3 of 8 is 37.5 %: each goes to the even number.
+        assertEquals(12, backlogCounters(items, setOf(1L)).trackedPercent)
+        assertEquals(38, backlogCounters(items, setOf(1L, 2L, 3L)).trackedPercent)
+        assertEquals(33, backlogCounters(items.take(3), setOf(1L)).trackedPercent)
+        assertEquals(100, backlogCounters(items, items.map { it.number }.toSet()).trackedPercent)
+        assertEquals(BacklogCounters(8, 7, 1, 0, 8, 0), backlogCounters(items, emptySet()))
+        assertEquals(BacklogCounters(0, 0, 0, 0, 0, 0), backlogCounters(emptyList(), setOf(1L)))
+    }
+
+    /** backlog R18: an item that a link names answers a request; any other one is a development. */
+    @Test
+    fun tellsTheTypeOfAnItem() {
+        assertEquals(ItemType.TRACKED_REQUEST, itemType(2, setOf(2L, 3L)))
+        assertEquals(ItemType.DEVELOPMENT, itemType(4, setOf(2L, 3L)))
+        assertEquals(ItemType.DEVELOPMENT, itemType(4, emptySet()))
     }
 
     /** backlog R5: one point each for a workflow state, a theme, a milestone and an assignee, among what the profile can tell. */
@@ -104,7 +132,7 @@ class BacklogTest {
 
     private fun export(items: List<WorkItem>): String {
         val format = dependencies.sectionFormat(WORK_ITEM_LINK)
-        return csv(backlogCsvRows(items) { declaredBlockers(it.description, format) })
+        return csv(backlogCsvRows(items, setOf(7L)) { declaredBlockers(it.description, format) })
     }
 
     /** backlog R7: the header line, one line per item with its fields, quoted when needed, formulas neutralised, blockers read from the description. */
@@ -130,16 +158,16 @@ class BacklogTest {
         val lines = export(listOf(full, bare, bare.copy(number = 9, title = " two\nlines ", labels = emptyList(), milestone = null, author = null))).split("\r\n")
         assertEquals(
             listOf(
-                "number;title;state;labels;milestone;milestone_due;assignees;author;created;closed;updated;weight;blocked_by_work_items;blocked_by_requests;link",
-                "7;\"Say \"\"hello\"\"; then stop\";closed;theme:core bug;1.0;2026-06-30;ana ben;cleo;2026-01-05T09:00:00Z;2026-03-02T11:00:00Z;2026-03-01T10:00:00Z;3;3 4;101;https://gitlab.example.org/g/p/-/issues/7",
-                "8;'=1+1;open;'-x;'@home;;;'+ana;;;;;;;",
-                "9;\" two\nlines \";open;;;;;;;;;;;;",
+                "number;title;state;labels;milestone;milestone_due;assignees;author;created;closed;updated;weight;tracked_request;blocked_by_work_items;blocked_by_requests;link",
+                "7;\"Say \"\"hello\"\"; then stop\";closed;theme:core bug;1.0;2026-06-30;ana ben;cleo;2026-01-05T09:00:00Z;2026-03-02T11:00:00Z;2026-03-01T10:00:00Z;3;yes;3 4;101;https://gitlab.example.org/g/p/-/issues/7",
+                "8;'=1+1;open;'-x;'@home;;;'+ana;;;;;no;;;",
+                "9;\" two\nlines \";open;;;;;;;;;;no;;;",
                 "",
             ),
             lines,
         )
         // Without the dependencies object nothing says where the blockers are.
-        assertEquals("7;\"Say \"\"hello\"\"; then stop\";closed;theme:core bug;1.0;2026-06-30;ana ben;cleo;2026-01-05T09:00:00Z;2026-03-02T11:00:00Z;2026-03-01T10:00:00Z;3;;;https://gitlab.example.org/g/p/-/issues/7", csv(backlogCsvRows(listOf(full)) { null }).split("\r\n")[1])
+        assertEquals("7;\"Say \"\"hello\"\"; then stop\";closed;theme:core bug;1.0;2026-06-30;ana ben;cleo;2026-01-05T09:00:00Z;2026-03-02T11:00:00Z;2026-03-01T10:00:00Z;3;no;;;https://gitlab.example.org/g/p/-/issues/7", csv(backlogCsvRows(listOf(full), emptySet()) { null }).split("\r\n")[1])
         assertEquals(1, export(emptyList()).split("\r\n").count { it.isNotEmpty() })
     }
 

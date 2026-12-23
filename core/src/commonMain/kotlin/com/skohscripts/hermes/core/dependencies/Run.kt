@@ -314,7 +314,8 @@ class DependencyRun(
         val read = items.associate { it.number to it.dependencyItem() }
         for (copy in items.filter { it.open }) {
             val blocked = isBlocked(read.getValue(copy.number), read, settings.nearFinalStates)
-            val change = derivedStateChange(copy.labels, blocked, settings.blockedLabel, settings.fallbackState, settings.workflowStates)
+            // The state that the blocked label replaces goes with it, whether the tracker has exclusive scoped labels or not.
+            val change = derivedStateChange(copy.labels, blocked, settings.blockedLabel, settings.fallbackState, settings.workflowStates).withScopeRule(copy.labels)
             if (change == WorkItemChange()) continue
             val label = settings.blockedLabel.orEmpty()
             val says = when {

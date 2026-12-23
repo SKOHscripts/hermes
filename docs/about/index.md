@@ -22,7 +22,8 @@ implementation, the tool it is rebuilt from: each domain links to its inventory,
 - **Requests and work items** ([links](../inventory/links.md)): a request can target several work items and the
   reverse; HERMES copies the request's status, version and priorities into the work item, and flags contradictions.
 - **Dependencies** ([dependencies](../inventory/dependencies.md)): "blocked by" links become a readable table; a
-  blocked item gets its blocker's milestone and a lower priority never wins over what it unblocks.
+  blocked item gets its blocker's milestone and a lower priority never wins over what it unblocks. A panel lists
+  what each blocked item waits for, and the order to treat the themes in.
 - **Backlog** ([backlog](../inventory/backlog.md)): a filterable backlog with an edit panel, bulk edits, milestones,
   labels and a hygiene panel for stale or incomplete items.
 - **Categorisation** ([categorisation](../inventory/categorisation.md)): one page lists the items that miss a

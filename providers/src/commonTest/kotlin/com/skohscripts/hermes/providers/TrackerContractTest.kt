@@ -7,6 +7,8 @@ import com.skohscripts.hermes.core.CurrentRole
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HeldTracker
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Label
@@ -107,6 +109,8 @@ class TrackerContractTest {
             val missing = Capability.entries - tracker.capabilities
             if (Capability.ATTACHMENTS in missing) assertEquals("the tracker does not support attachments", failure { tracker.attachment("https://example.org/a.png") }, name)
             if (Capability.HIERARCHY in missing) assertEquals("the tracker does not support hierarchy", failure { tracker.family(1) }, name)
+            if (Capability.HIERARCHY in missing) assertEquals("the tracker does not support hierarchy", failure { tracker.hierarchy() }, name)
+            if (Capability.COMMENTS in missing) assertEquals("the tracker does not support comments", failure { tracker.lastComments() }, name)
             if (Capability.LABELS in missing) {
                 assertEquals("the tracker does not support labels", failure { tracker.labels() }, name)
                 assertEquals("the tracker does not support labels", failure { tracker.createLabel("a", "#000000") }, name)
@@ -156,8 +160,11 @@ class TrackerContractTest {
                 override suspend fun family(number: Long) = family
                 override suspend fun comments(number: Long) = emptyList<Comment>()
                 override suspend fun attachment(url: String) = byteArrayOf(1)
+                override suspend fun hierarchy() = listOf(HierarchyItem(2, 1))
+                override suspend fun lastComments() = mapOf(1L to HumanComment("ana", "Hi"))
             }) { on }
             assertEquals(Triple(family, emptyList<Comment>(), 1), Triple(others.family(1), others.comments(1), others.attachment("https://example.org/a.png").size), name)
+            assertEquals(listOf(HierarchyItem(2, 1)) to mapOf(1L to HumanComment("ana", "Hi")), others.hierarchy() to others.lastComments(), name)
             assertTrue(backups.isEmpty(), name)
 
             on = false

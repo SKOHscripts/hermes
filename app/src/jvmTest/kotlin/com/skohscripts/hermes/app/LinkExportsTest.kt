@@ -140,6 +140,8 @@ class LinkExportsTest {
         assertParts(byVersion, ">0 requests · order = final priority (the arbitration if given, else the weighted mean) · filters: status = New · my priority = not rated · remaining only · resolved only · drifts only · without work item · exported on ")
         val versions = rows(client.get("/links/export.html?view=version&batch=Batch+A&batch=Batch+B&version=2.1&version=2.0&mine=2&mine=none").bodyAsText())
         assertEquals(listOf("Version: 2.0 (1)", "0", "Version: 2.1 (1)", "1.33"), versions.drop(1).map { it[0] })
+        // Asked from the view by work item, the table groups the links by batch.
+        assertEquals(listOf("Batch: Batch A (2)", "Batch: Batch B (1)"), rows(client.get("/links/export.html?view=work-items").bodyAsText()).map { it[0] }.filter { it.startsWith("Batch") })
         assertEquals(listOf("No batch (1)"), rows(client.get("/links/export.html").also { links.change { listOf(RequestLink(104)) } }.let { client.get("/links/export.html").bodyAsText() })[1])
     }
 
@@ -148,7 +150,7 @@ class LinkExportsTest {
     fun exportsThePdf() = pages { client ->
         stored()
         val view = ExportView(
-            LinkQuery(byVersion = true), links.all().let { all -> com.skohscripts.hermes.core.links.dashboardRows(all.map { com.skohscripts.hermes.core.links.linkRow(it, setOf(13), example.stakeholders) }) },
+            LinkQuery(view = LinkView.VERSION), links.all().let { all -> com.skohscripts.hermes.core.links.dashboardRows(all.map { com.skohscripts.hermes.core.links.linkRow(it, setOf(13), example.stakeholders) }) },
             store.workItems(API, PROJECT).associateBy { it.number }, example.stakeholders, listOf("Customer"), "https://requests.example.org/issues/{id}",
         )
         val html = linksReport(view, PROJECT, "2026-03-18 11:00")

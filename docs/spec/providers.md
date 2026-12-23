@@ -21,7 +21,8 @@ covered:
 `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and on 2026-12-19 for the reads of the
-request-tracker connector (#91) and the comments of a work item (#120); the rest of the domain comes with its slices (§ Out of scope), and acceptance step A1
+request-tracker connector (#91) and the comments of a work item (#120), on 2026-12-23 for the hierarchy and the last
+comments of a project (#176); the rest of the domain comes with its slices (§ Out of scope), and acceptance step A1
 is the owner's. Ticket: #66.
 
 ## 1. Business need
@@ -191,6 +192,23 @@ configured address.
   request is a read: it passes the role lock on its path (R14), it is sent even with a plan (R15), and the
   connector refuses, before sending, a document that is not a query. The in-memory connector, which has no
   hierarchy, refuses with "the tracker does not support hierarchy" (PRV-13).
+- **R31.** When HERMES reads the hierarchy of the project, the connector asks the tracker's query endpoint for every
+  work item of the project, by pages of 100, and answers each with its number, its title, whether it is closed, its
+  web address and the number of its parent (PRV-21). The list holds the work items that the read of R1 leaves out,
+  the tasks. A parent is answered only when it is a work item of the project: when the web address of the parent
+  and that of the item differ before their "/-/", the parent belongs to another project or to a group, where its
+  number says nothing, and the item is answered without parent; when either address is missing, the parent is kept.
+  A node whose number is not a number is left out. More than 100 pages fail with "more than 10,000 work items: not
+  supported by this version"; an answer that carries errors fails as in R28; a project that the endpoint does not
+  know answers an empty list. Each request is a read, as in R28. The in-memory connector refuses with "the tracker
+  does not support hierarchy".
+- **R32.** When HERMES reads the last comments of the project, the connector asks the query endpoint for every
+  issue of the project with its 20 last notes, by pages of 100, and answers, for each work item that has one, the
+  latest comment a person wrote among them: the one with the latest time, the one listed last among equal times,
+  with its author's name, else username, else empty, its text and its time (PRV-21). A note the tracker wrote
+  itself is left out, and a work item whose 20 last notes are all the tracker's has no last comment. The bounds, the
+  errors and the nature of the request are those of R31. The in-memory connector refuses with "the tracker does not
+  support comments".
 - **R29.** When HERMES reads a file by its web address, an image of a release note, the connector asks for it with
   GET and answers its bytes. It sends the token only when the address has the scheme, the host and the port of the
   tracker's API address: any other address is asked without it (R3). An answer outside 2xx fails as in R5, a
@@ -306,8 +324,10 @@ configured address.
   the requests of levels 0 to 4 are read, and a request of level 5 is a leaf as it stands.
 - **Request-tracker capabilities** (decision 0005): "sub-requests". The writes come with their slice (§ Out of scope).
 - **Capabilities** (decision 0005, the names this slice fixes): "description writes", "labels", "milestones",
-  "assignees", "links", "history". The capabilities that depend on the tracker's edition, and are detected at run time
-  (native "blocks" links, exclusive scoped labels), are not declared yet (§ Out of scope).
+  "assignees", "links", "history". The two capabilities that depend on the tracker's edition are not declared, as
+  nothing needs to know them: native "blocks" links have a profile switch (§ Out of scope), and for exclusive scoped
+  labels HERMES removes itself what such a tracker would (`dependencies.md` R20, R40), so a change gives the same
+  labels with and without them (§ Decisions).
 - **Pagination**: `per_page=100`, from page 1, while the next-page header is present and not empty. Work items are
   read oldest first (`order_by=created_at&sort=asc`), so that an item created during the read lands on a later page
   instead of shifting the pages already read.
@@ -393,6 +413,15 @@ configured address.
   role without capability and a plan, a missing work item, a missing project, more children than a page, an answer
   of errors, a document that is not a query, and the same read against the synthetic tracker
   (`GitLabTrackerTest.kt::readsAFamilyThroughTheQueryEndpoint`); the in-memory connector's refusal is one of R9's.
+- R31: two pages and their variables, a parent of the project, one of a group, one without address, a node
+  without number, a role without capability and a plan, a tracker that never ends its pages, an answer of errors, a
+  missing project, and the same read against the synthetic tracker with a task
+  (`GitLabTrackerTest.kt::readsTheHierarchyThroughTheQueryEndpoint`); the in-memory connector's refusal is one of
+  R9's.
+- R32: the latest comment of a person among notes out of order, the tracker's notes left out, an item with none,
+  two comments of the same time, the author's fallbacks, the request, and the same read against the synthetic
+  tracker over three pages, with the query refused (`GitLabTrackerTest.kt::readsTheLastCommentsThroughTheQueryEndpoint`);
+  the in-memory connector's refusal is one of R9's.
 - R29: an upload read with the token, a missing one, and three addresses that are not the tracker's, by host,
   port and scheme, asked without it (`GitLabTrackerTest.kt::readsAnAttachment`).
 - R27: the three requests and their bodies, a name with a reserved character, the work items following, a name
@@ -460,8 +489,8 @@ Phase 5, named here.
   PRV-04, with its first-sight bounds PRV-23, its phase durations PRV-24 and its blocked state PRV-25 (fixture
   `providers/transitionDates.json`), which is `storage.md` R19 and R20; pruning vanished items and milestones, PRV-19; enriching the cache from the
   work-item API, PRV-21; updating an item's cache row after an edit, PRV-22: the slice "Backlog steering", on the store
-  of the storage slice. PRV-21 is deferred rather than taken here because it writes only to the cache, and it needs the
-  query endpoint client, which this slice does not have (R14).
+  of the storage slice. The two reads of PRV-21 are R31 and R32 (2026-12-23, #176); what a refresh makes of them is
+  `backlog.md` R19.
 - **The history of the forecast**: the daily metric snapshots, PRV-05, and the history backfill, PRV-06 and PRV-26: the
   slice "Forecasting, roadmap, weekly report", which reads the histories of R8.
 - **The sync orchestration**: "Sync everything", PRV-07, is `dependencies.md` R30, which also isolates a failed
@@ -484,9 +513,9 @@ Phase 5, named here.
   instead of upgrading its database; the migrations of the rewrite's own store are the storage slice's.
 - **Reads this slice does not offer**: incremental reads of the items updated after a date, the slice "Backlog steering". The project's ID is
   read with each work item (R1), for the dependency run.
-- **Capabilities detected at run time** (decision 0005): exclusive scoped labels, #180. Native
-  "blocks" links are not detected: the dependency run's mirror has a profile switch instead (`dependencies.md`
-  § Decisions, question 7).
+- **Capabilities detected at run time** (decision 0005): none. Native "blocks" links are not detected: the
+  dependency run's mirror has a profile switch instead (`dependencies.md` § Decisions, question 7). Exclusive scoped
+  labels are not detected either (§ Decisions).
 - **Setting and releasing the current role per HTTP request**, the scoping part of GRD-18: the slice "Settings,
   secrets, roles, sharing, history"; this slice only reads the current role (R14).
 - **Keeping the last 20 descriptions**, the store's part of GRD-07: the storage slice; this slice hands each one over
@@ -566,6 +595,8 @@ None: nothing is stored.
 | `createMilestone(change)`, `updateMilestone(id, change)`, with `MilestoneChange(title, startDate, dueDate, description, open)`, `null` leaving a part out | the milestone (R25) | milestones |
 | `createLabel(name, color)`, `renameLabel(name, newName)`, `deleteLabel(name)` | the label created; nothing (R27) | labels |
 | `family(number)`, with `WorkItemFamily(parent, children)`, `FamilyItem(number, title, description, state, comments)` and `HumanComment(author, body, createdAt)` | the work item and its children (R28) | hierarchy |
+| `hierarchy()`, with `HierarchyItem(number, parent, title, state, webUrl)` | every work item of the project with its parent (R31) | hierarchy |
+| `lastComments()` | the last comment of a person, by work item (R32) | comments |
 | `attachment(url)` | the bytes of the file (R29) | attachments |
 | `update(number, change)` | the work item after the change (R10) | per part of the change (R9) |
 | `comments(number)`, `addComment(number, body)`, with `Comment(body, system)` | the comments; nothing (R26) | comments |
@@ -614,6 +645,8 @@ GitLab requests, under the API address, `<project>` URL-encoded:
 | `createMilestone`, `updateMilestone` | `POST /projects/<project>/milestones`, `PUT …/milestones/<ID>` with `state_event`, "close" or "activate" |
 | `createLabel`, `renameLabel`, `deleteLabel` | `POST /projects/<project>/labels` with `{"name", "color"}`, `PUT …/labels/<encoded name>` with `{"new_name"}`, `DELETE …/labels/<encoded name>` |
 | `family` | `POST <API address without its last segment "v4">/graphql` with `{"query", "variables": {"fullPath", "iid"}}`: `project.workItems(iid)` with the description, notes and hierarchy widgets |
+| `hierarchy` | `POST …/graphql` with `{"query", "variables": {"fullPath", "after"}}`: `project.workItems(first: 100, after)` with `iid`, `title`, `state`, `webUrl` and the parent of the hierarchy widget, `iid` and `webUrl`, until `pageInfo.hasNextPage` is false |
+| `lastComments` | `POST …/graphql`, the same variables: `project.issues(first: 100, after)` with `iid` and `notes(last: 20)`, each note with `system`, `body`, `createdAt` and its author |
 | `attachment` | `GET <address>`, an upload being `…/projects/<project>/uploads/<32 hexadecimal digits>/<file>` |
 | `labelEvents`, `milestoneEvents` | `GET /projects/<project>/issues/<number>/resource_label_events` and `…/resource_milestone_events`, `?per_page=100&page=<n>` |
 | `comments`, `addComment` | `GET /projects/<project>/issues/<number>/notes?per_page=100&page=<n>` and `POST …/notes` with `{"body": "<text>"}` |
@@ -636,6 +669,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 | R27 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R28 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R29 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
+| R31, R32 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R30 | `Network.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `NetworkTest.kt` |
@@ -660,7 +694,19 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
   connector sent nothing there and declared no such path. It now declares `/api/graphql`, and proves that it builds
   queries only: one function sends there, it refuses a document that does not start with `query`, and the one
   document is a constant (`GitLabTrackerTest.kt::readsAFamilyThroughTheQueryEndpoint`). Rejected: asking the lock
-  per operation (a change of `guards.md` R11 and of its fixture). PRV-21 will reuse the same function.
+  per operation (a change of `guards.md` R11 and of its fixture). The two reads of PRV-21 reuse the same function
+  (R31, R32), each with its own constant document.
+- **The parent of another project is told by its address** (2026-12-23, #176): the reference keeps the number of
+  the parent and compares it with the numbers of the cache, so that an item under a group's item number 5 shows as
+  a child of the project's own #5. The query asks the web address of the parent, a field the reference already
+  reads for each item, and the connector keeps the parent only when both addresses are of the same project.
+  Rejected: asking the namespace of the parent, a field that older trackers do not have, when a query with one
+  unknown field fails whole.
+- **The last comments are read from the issues, not from the work items** (2026-12-23, #176), as in the reference:
+  the notes of an issue are answered by older trackers that do not have the notes widget, and the inventory shows a
+  comment only for a cached item. A task has no last comment for that reason.
+- **Two reads, not one** (2026-12-23, #176): the hierarchy and the comments are separate operations so that a
+  tracker that refuses the second leaves the first (`backlog.md` R19).
 - **The family is read in one page** (2026-12-19, #141): 100 children at most, an error beyond, and the comments
   of the first 100 discussions, silently: a parent of a release has a handful of tasks, and a missing remark is
   seen in the draft, which is edited by hand anyway.
@@ -735,6 +781,14 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
   answers, and its own condition for exceptions.
 - **Pitfall: an engine's connect time-out fires before the 20 s one** (CIO has its own): its exception is a time-out
   too, neither retried nor described as "connect", so a silent host never takes 4 attempts.
+
+- **Exclusive scoped labels are not a capability of the connector** (2026-12-23, #180): decision 0005 lists them
+  among the capabilities that depend on the tracker's edition, with "exclusivity is enforced by HERMES" where they
+  are absent. HERMES enforces it on every tracker instead of detecting them: the dependency run removes the labels
+  of the scope of a label it adds (`dependencies.md` R20), which a tracker that has the rule would have removed
+  anyway. No request tells the edition in a way that every version of the tracker answers, and a capability that
+  nothing reads would describe no code. The synthetic tracker has the two editions (`skeleton.md` R18), so that the
+  tests prove the same labels on both.
 
 - **The owner's answers to the questions of this slice** (owner, 2026-12-18: every recommendation taken). The
   questions were recorded while writing the slice, each keeping the smallest option until answered:

@@ -180,9 +180,6 @@ then shadow run with zero difference, then done.
 - Desktop packaging.
 - An in-memory test connector with capabilities different from GitLab's, to keep the abstraction honest from slice 1:
   in [`providers.md`](../spec/providers.md) (#66), R16.
-- What the closed slices left out, before the cutover, in this order: the panels of the dependencies and the version
-  inversion alert (#114), the type of an item (#175), the hierarchy and the last comment (#176), the capacity panel and
-  the view by milestone (#178), the view by work item of the links (#117), the exclusive scoped labels (#180).
 
 ### Phase 6: Cutover
 

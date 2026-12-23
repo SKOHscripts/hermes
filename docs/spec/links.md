@@ -3,7 +3,8 @@
 _Role: the links between a request of a stakeholder and the work items that answer it: the link itself, kept in the
 local store, the page that records, changes and deletes links, and the sync that reads the linked requests from the
 request tracker and writes the solvable state, the version labels, the related marks, the steering block and the
-"to arbitrate" label on the work items, and the dashboard that counts, filters and groups the links. Files covered:
+"to arbitrate" label on the work items, and the dashboard that counts, filters and groups the links, by batch, by
+version or by work item. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Sync.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Writes.kt`,
@@ -15,8 +16,8 @@ request tracker and writes the solvable state, the version labels, the related m
 
 Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105), its
 labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112),
-the dashboard on 2026-12-19 (#116); the steering block is not specified yet. Tickets: #11, #102, #105, #108, #112,
-#116.
+the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117). Tickets: #11, #102, #105, #108,
+#112, #116, #117.
 
 ## 1. Business need
 
@@ -175,6 +176,24 @@ the machine does everything.
   singular for one; with `view=version`
   one table per target version, sorted by name, "No version" last, each keeping the order of the list (LNK-24).
   The final priority is the one of `collaborative-priorities.md` R4.
+- **R25.** When HERMES lists the work items that some links target, it gives each one every recorded link that
+  targets it, the requests without parent first and the sub-requests after them, each by request number, and says
+  whether it is *shared*, targeted by several links, and whether its requests are *all resolved*: every link that
+  targets it was read at least once and has a status that starts with one of the profile's trigger statuses, as R11
+  reads them. The work items come by number (the table of LNK-09).
+- **R26.** When `GET /links` is requested with `view=work-items`, HERMES shows, in place of the tables of links, one
+  table of the work items that the listed links target (R18), captioned "Work items of the links: <n> work items"
+  ("1 work item"), each with every link that targets it, whatever the filters (R25). A row gives the work item,
+  "#<number>" linked to the cached item's address and followed by its title, and by "(closed)" when it is closed, a
+  number the cache does not hold shown alone; its requests, one per line: "#<number>", linked to its address when
+  the profile gives one, then its status between brackets, "(not synchronised)" for a link never read, a
+  sub-request having the mark "↳" before it and "sub-request of #<parent>" after; and, under "To check", an
+  outlined chip "shared by <n> requests" and a green chip "all resolved". Above the table, a sentence says what the
+  two marks ask: to check that a shared work item answers each of its requests, and, when all the requests of a
+  work item are resolved, that no other request is still to link to it (the notices and the reminder of LNK-09).
+  The rows have no form: a link is changed in the two other views. The form "Filter" offers the three views, and
+  the counts, the filters and their sentences stay those of the links (R17, R18). When no listed link has a work
+  item, the page says "No work item is linked.".
 - **R20.** When `POST /links/<request>/sync` is requested for a recorded link and the key is known, HERMES
   synchronises that link alone: the discovery of its sub-requests (R9), the read of its request and of the
   sub-requests just discovered (R8), then the labels and the related marks of its work items only (R11 to R14),
@@ -248,6 +267,9 @@ the machine does everything.
 - A work item of several requests without any target version: its labels under the prefix are removed (R12).
 - A profile without solvable state, without prefix and with the related marks off: the sync writes nothing and
   reads no work item.
+- A work item targeted by a link that a filter leaves out and by one that it keeps: its row lists both requests,
+  so that "shared" and "all resolved" never depend on the filters (R25, R26).
+- A link without work item: not in the view by work item; its count and its filter are those of R17 and R18.
 - A stored list that cannot be read (a file edited by hand): the page fails with the error instead of showing an
   empty list, so that a later change cannot replace the links with nothing.
 
@@ -308,6 +330,11 @@ the machine does everything.
   and the replay); the tables of the page in both views (`LinksPageTest.kt::showsTheDashboard`).
 - R20: one request read and the others left, its work items written with every link that targets them, an unknown
   request, no key, 403 (`LinksPageTest.kt::synchronisesOneRow`).
+- R25: a work item of one request and of several, the parents before the sub-requests, a link never read, a status
+  that is not a trigger, the links left out by a filter still counted (`LinksTest.kt::listsTheLinkedWorkItems`).
+- R26: the table, its caption, a closed work item and one the cache lacks, the lines of the requests, the two
+  chips, the sentence, a filter, no linked work item, the choice of the form
+  (`LinksPageTest.kt::showsTheWorkItemsOfTheLinks`).
 - R21: the block of one request and of two, with its texts from the profile, a missing value, the two shapes of a
   priority, a cell with a line break and a "|" (`LinksTest.kt::buildsTheSteeringBlock`); the keys of the profile
   (`ProfileTest.kt::readsTheSteeringSettings`).
@@ -331,8 +358,10 @@ the machine does everything.
 Each feature of the inventory that this part does not cover goes to the part named here; each part has its issue
 when it starts.
 
-- **The sync report** (LNK-09): the notice says the counts and each failure stays on its row (R10, R14); the view
-  by work item and the reminder are a decision to take, #117.
+- **The sync report as a page shown once** (the rest of LNK-09): the notice says the counts and each failure stays
+  on its row (R10, R14); the table by work item, the notices and the reminder are the view of R26, which stays
+  after the sync (§ Decisions). The mark "solvable state added" is the fact of one sync: the history of the sync
+  lists the label it added to each work item (`history.md` R2).
 - **Deleting or synchronising a row in place, without reloading the page** (the scripts of LNK-16 and LNK-17): the
   forms reload the page, at the same filtered view. The chips that remove one active filter (LNK-25) are not kept:
   the form shows what is selected and "Show all links" clears it.
@@ -344,7 +373,8 @@ when it starts.
 - **`core`** (commonMain, `links/Links.kt`): `RequestLink`, serialisable, and `workItemIds` (R2). `links/Sync.kt`:
   `withRequest`, what a link keeps of a request read (R8); `discoverSubRequests`, the links to add for the leaves
   of some links (R9); `syncLinks`, the discovery then the reads, each failure kept on its link (R8, R9).
-  `links/Dashboard.kt`: `LinkRow` and its drift, `dashboardRows`, `groupRows` and `linkStats`, pure (R16 to R19).
+  `links/Dashboard.kt`: `LinkRow` and its drift, `dashboardRows`, `groupRows` and `linkStats`, pure (R16 to R19);
+  `LinkedWorkItem` and `linkedWorkItems`, pure (R25).
   `links/Writes.kt`: `statusIsSolvable` and `plannedLabels`, pure (R11, R12); `writeWorkItems`, the live reads,
   the label changes and the related marks through the delivery tracker, which is a `PlanningTracker` in the application
   (R13, R14); `sendWorkItems`, which sends what it left there (`dry-run.md` R6).
@@ -353,7 +383,8 @@ when it starts.
   text of the project's settings (`storage.md` R17), under the key `links`; a change reads the list, changes it and
   writes it back under a mutex. The cached work items give the titles and the states. `LinkQuery` reads the
   filters and the view from the address and writes them back as a query string, for the links of the counts and
-  the field `back` of the forms (R17 to R19). `LinkSync` holds the sync shared with `SyncPage.kt`: `POST /links/sync`
+  the field `back` of the forms (R17 to R19); its view is one of `LinkView`, and `workItemTable` is the table of
+  R26. `LinkSync` holds the sync shared with `SyncPage.kt`: `POST /links/sync`
   and `POST /links/<request>/sync` run `syncLinks` then `writeWorkItems` outside that mutex, under their own
   (`plan`), then merge the result into the list as it stands (`keep`), then send the writes (`send`) unless they are
   held back (R8, R14, `dry-run.md` R6 to R9).
@@ -394,6 +425,7 @@ fun linkRow(link: RequestLink, closed: Set<Long>): LinkRow
 fun dashboardRows(rows: List<LinkRow>, filters: LinkFilters = LinkFilters()): List<LinkRow>
 fun groupRows(rows: List<LinkRow>, byVersion: Boolean): List<Pair<String?, List<LinkRow>>>
 fun linkStats(rows: List<LinkRow>): LinkStats
+fun linkedWorkItems(links: List<RequestLink>, listed: List<RequestLink>, triggerStatuses: List<String>): List<LinkedWorkItem>
 fun RequestLink.withRequest(request: Request, followedFields: List<String>, now: String): RequestLink
 suspend fun discoverSubRequests(links: List<RequestLink>, roots: List<RequestLink>, tracker: RequestTracker, failed: (String) -> Unit): List<RequestLink>
 suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followedFields: List<String>, now: String, failed: (String) -> Unit): SyncResult
@@ -418,6 +450,7 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
 | R16, R17 | `Dashboard.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinksPageTest.kt`, `ConformanceReplayTest.kt` |
 | R18, R19 | `Dashboard.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinksPageTest.kt`, `ConformanceReplayTest.kt` |
 | R20 | `Sync.kt`, `Writes.kt`, `LinksPage.kt` | `LinksPageTest.kt` |
+| R25, R26 | `Dashboard.kt`, `LinksPage.kt`, `messages.properties`, `messages_fr.properties` | `LinksTest.kt`, `LinksPageTest.kt` |
 | R21 | `SteeringBlock.kt` | `LinksTest.kt` |
 | R22, R23 | `Writes.kt`, `SteeringBlock.kt`, `LinksPage.kt` | `LinkSyncTest.kt`, `LinksPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
 | R24 | `PlanningTracker.kt`, `LinksPage.kt` (`LinkSync.plan`), `SyncPage.kt` | `SyncPageTest.kt::previewsTheWritesOfTheLinks`, `PlanningTrackerTest.kt` |
@@ -467,6 +500,21 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
   milestones and the labels are planned too (`dry-run.md`).
 - **The preview reads the request tracker each time** (2026-12-22, #189): as slow as a sync of every link, and
   nothing of it is kept, the time of the last sync included.
+- **The sync report is a view of the dashboard, not a page shown once** (owner, 2026-12-22, #117): the reference
+  shows its report after a sync and never again. The view by work item is computed from the links and the cache
+  each time it is asked, so it says the same after a sync, the next day and on the shared page.
+- **"Shared" and "all resolved" count every link of the work item** (2026-12-23, #117): the filters choose the
+  work items listed, not the requests of a row. A row that listed only the filtered requests would call a shared
+  work item not shared.
+- **"All resolved" is the condition of the solvable state** (2026-12-23, #117), R11's: the statuses of the profile,
+  and every link read at least once. The reference's report uses the same statuses. It is not the "resolved" of the
+  dashboard (R16), which is the closing date of one request.
+- **No "solvable state added" mark** (2026-12-23, #117): the reference shows it in the report of the sync that
+  added the label; a view that stays cannot tell which sync added a label. The history of the sync lists it.
+- **The view by work item has no form** (2026-12-23, #117): a row is a work item and its forms are those of a link,
+  which the two other views give.
+- **The exports keep their two groupings** (2026-12-23, #117): asked from the view by work item, a file or the
+  table to copy groups the links by batch, as from the view by batch (`exports-and-sharing.md`).
 
 ### Open questions
 
@@ -474,10 +522,12 @@ None.
 
 ### Impacts on existing specs
 
-- `backlog.md`: in the navigation of R15, "Links" follows "Milestones".
+- `backlog.md`: in the navigation of R15, "Links" follows "Milestones"; since 2026-12-23 its R18 reads the links,
+  through `LinkStore`, to tell the type of a work item (#175).
 - `storage.md`: R17 has a second user, the links of a project.
 - `skeleton.md`: the command line gains `hermes token set --request-tracker` (R9, usage), and R22: the demo serves
   a synthetic request tracker.
 - `providers.md`: R24, the profile's `requestTracker` gains `followedFields`, `solvableStatuses`,
   `versionLabelPrefix` and `relatedLinks`; the error of an unexpected HTTP status carries its status.
 - `storage.md`: R18 has a second user, the work items written by the sync.
+- `application-theme.md`: R8 names the two chips of the view by work item (R26).

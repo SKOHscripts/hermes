@@ -114,14 +114,19 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   date), the members of a project (`GET .../members/all`), the writes of a milestone (`POST .../milestones` and
   `PUT .../milestones/<id>`, `providers.md` R25), and those of the dependency run (`dependencies.md` R15 to
   R22): one work item (`GET` and `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`,
-  `remove_labels`, `milestone_id`, 0 removing the milestone, and `assignee_ids`, the IDs of members), its
+  `remove_labels`, `milestone_id`, 0 removing the milestone, and `assignee_ids`, the IDs of members; a test can
+  give it exclusive scoped labels, the PUT then leaving the labels of `dependencies.md` R40, and without them every
+  label added stays beside the others), its
   links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
   `.../links/<link ID>`), the milestones (`GET .../milestones`, paged as the items), the labels of a project,
   those its work items bear and those created (`GET .../labels`, paged as the items; `POST` of a `name` and a
   `color`, 409 for a name taken; `PUT .../labels/<name>` of a `new_name` and `DELETE .../labels/<name>`, the work
   items following, 400 for a new name taken; `providers.md` R27), the query endpoint (`POST /api/graphql`, `providers.md` R28: the family a work item
-  was given, else the work item alone, else no node, and no project when it is unknown; a query there is no write
-  attempt, and another document is answered with an error), the uploads of a project
+  was given, else the work item alone, else no node, and no project when it is unknown; the two paged reads of
+  `providers.md` R31 and R32, by the name of their query, "Hierarchy" or "LastComments": the work items of the
+  project and the tasks it was given, each with its parent, or its issues with their 20 last notes, by pages of 100
+  whose cursor is the count already given, and an error for a query that a test sets to fail; a query there is no
+  write attempt, and another document is answered with an error), the uploads of a project
   (`GET .../uploads/<32 hexadecimal digits>/<file>`, answered as bytes, `providers.md` R29), and the comments of a work
   item that the reminders read and add (`providers.md` R26: `GET .../issues/<n>/notes`, paged as the items, each
   with its `body` and whether it is a `system` one, and `POST` of a `body`, answered 201), and the history of a
@@ -140,7 +145,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   have one of two milestones and every item its last update day, so that the page of work items has filters to try
   and a hygiene panel to read (`backlog.md` R2, R6); one open item bears the flag label of the example profile, so
   that the report has an item to raise (`weekly-report.md` R9); work item 1 has a comment, an image among the uploads of the project and two child tasks that are
-  not in the backlog, so that a release note has sections to edit and an image to embed (`release-notes.md` R6, R14); the project has those two milestones and three members, so that
+  not in the backlog, so that a release note has sections to edit and an image to embed (`release-notes.md` R6, R14),
+  and work item 3 is a child of work item 2, so that the inventory has a child, two tasks and a last comment to list
+  (`backlog.md` R20); the project has those two milestones and three members, so that
   an item can be edited (`backlog.md` R8); tests add their
   own generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
   application and WALL-E are shown to read the same items.
@@ -229,9 +236,11 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
   proven by acceptance step A1.
 - R18: `FakeGitLabTest.kt::paginatesLikeGitLab`, `FakeGitLabTest.kt::checksTheToken`, `FakeGitLabTest.kt::writesMilestones`,
-  `FakeGitLabTest.kt::writesLabels`, `FakeGitLabTest.kt::answersTheQueryEndpoint`, `FakeGitLabTest.kt::servesTheUploadsOfAProject`,
+  `FakeGitLabTest.kt::writesLabels`, `FakeGitLabTest.kt::answersTheQueryEndpoint`, `FakeGitLabTest.kt::answersThePagedQueries`,
+  `FakeGitLabTest.kt::servesTheUploadsOfAProject`,
   `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`,
-  `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`, `FakeGitLabTest.kt::keepsTheHistoryOfAWorkItem`.
+  `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`, `FakeGitLabTest.kt::keepsTheHistoryOfAWorkItem`,
+  `FakeGitLabTest.kt::replacesTheLabelsOfAScope`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
 - R22: `DemoTest.kt::demoSynchronisesALink`.
 - R20: `DemoTest.kt::demoServesTheDemoProjectOverHttp`,

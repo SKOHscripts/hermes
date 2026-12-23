@@ -61,7 +61,7 @@ reader expects, and the reader must know which selection the document shows.
   owner. The request is "#<number>", a link when the profile gives the address of a request, with "↳ " in front
   of a sub-request; the status of a closed request is followed by "(closed)"; the work items are "#<number>",
   each a link when the cache knows its address, joined by ", " and followed by "(open)" or "(closed)". A missing
-  value is "-", and the rating a stakeholder did not give is "·". The links are grouped as in the view: a row
+  value is "-", and the rating a stakeholder did not give is "·". The links are grouped as in the view, by batch for the view by work item (`links.md` R26): a row
   that spans the table says "Batch: <name> (<count>)" or "Version: <name> (<count>)" before each group, "No
   batch" or "No version" for the links without one. Without any link, one row says "No request." (EXP-13).
 - **R5.** The line under the table says the number of requests, the rule of the order, the filters of the view and

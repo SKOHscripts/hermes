@@ -56,7 +56,9 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   followed by its full label in brackets; its work items, closed, open, must-have and optional counts; its progress
   as a bar followed by "<p> % (<c> % closed)"; its open items by state, "<state>: <n>" separated by " · ", a
   near-final state followed by "(development done)"; and its open items without state (SUB-01, SUB-08). When no
-  cached work item bears a theme, the page says "No work item of the cache bears a theme." and has no table. When
+  cached work item bears a theme, the page says "No work item of the cache bears a theme." and has no table. Above
+  the table, the page shows the panel of the dependencies, with the order to treat the themes in
+  (`dependencies.md` R37, R38). When
   the profile has no `dependencies.themes`, the page says "The profile <name> names no theme labels:
   `dependencies.themes` gives their prefix and their separator." and nothing else under its header.
 - **R5.** When the page of R4 is shown, HERMES lists under "Open work items without theme (<n>)" every open work
@@ -234,7 +236,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   importance, the priority, the state and the blockers of an item as the profile reads them. `themesOverview`
   groups by theme and builds the rows (R1 to R3); `itemsWithoutTheme` (R5); `themeReport` filters one theme and
   orders its open items (R6, R7). The order reuses the graph of the planner, `Ordering` of `WorkQueues.kt`, for
-  what each item unblocks, its depth and what it still waits for, and applies its own urgency.
+  what each item unblocks, its depth and what it still waits for, and applies its own urgency. That order,
+  `processingOrder`, is also the one of the plan by release (`work-queues.md` R36), which calls it.
 - `PlanItem` gains `release` and `releaseDue`, filled by `planItems` from the milestone of the work item.
 - `ThemesPage.kt` (app): `themesPages` serves the two routes from the cache; the copy button reuses `to-do.js`
   through the same identifiers. `ToDoView.kt`: `pagesNav` gains "Themes". `Main.kt` installs the pages.

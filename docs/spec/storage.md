@@ -104,13 +104,15 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   milestones of the project from the delivery tracker, by reads only, so that nothing is written and nobody is
   notified (PRV-03); replaces the cache with them (R9 to R12), under the tracker address and the project path of the
   profile, each item with the entry days that the tracking of the profile gives it (R19); and gives the counts: the
-  items read, the open ones, the closed ones and the pruned ones (the counts of PRV-20). When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the
+  items read, the open ones, the closed ones and the pruned ones (the counts of PRV-20). The read of the hierarchy
+  follows, and never fails the refresh (`backlog.md` R19). When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the
   cache side of PRV-20).
 
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
   reads none for a key never kept. Two projects keep their settings apart: the links, the choices of the "To do" page,
-  the dry run (key `dryRun`, `dry-run.md` R2). The settings of the application itself,
+  the dry run (key `dryRun`, `dry-run.md` R2), the hierarchy that the last refresh read (key `hierarchy`,
+  `backlog.md` R19). The settings of the application itself,
   which belong to no project, are kept the same way under an empty tracker and an empty project
   (`roles-permissions.md` § Data model and migrations).
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`

@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.links.LinkFilters
 import com.skohscripts.hermes.core.links.LinkRow
 import com.skohscripts.hermes.core.links.LinkStats
+import com.skohscripts.hermes.core.links.LinkedWorkItem
 import com.skohscripts.hermes.core.links.LinkWrites
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.SyncResult
@@ -20,6 +21,7 @@ import com.skohscripts.hermes.core.links.discoverSubRequests
 import com.skohscripts.hermes.core.links.groupRows
 import com.skohscripts.hermes.core.links.linkRow
 import com.skohscripts.hermes.core.links.linkStats
+import com.skohscripts.hermes.core.links.linkedWorkItems
 import com.skohscripts.hermes.core.links.sendWorkItems
 import com.skohscripts.hermes.core.links.syncLinks
 import com.skohscripts.hermes.core.links.writeWorkItems
@@ -60,6 +62,7 @@ import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
 import kotlinx.html.details
+import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
@@ -71,6 +74,7 @@ import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
 import kotlinx.html.select
+import kotlinx.html.span
 import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
@@ -256,8 +260,14 @@ internal fun labelChanges(before: WorkItem, after: WorkItem): List<String> = lis
     (before.labels - after.labels.toSet()).takeIf { it.isNotEmpty() }?.let { message("history.item.removed", it.joinToString(", ")) },
 )
 
-/** The filters and the view that `GET /links` reads from its address (links R18, R19). */
-internal data class LinkQuery(val filters: LinkFilters = LinkFilters(), val byVersion: Boolean = false) {
+/** How the page groups what it lists (links R19, R26), with the value of `view` in the address. */
+internal enum class LinkView(val value: String) { BATCH("batch"), VERSION("version"), WORK_ITEMS("work-items") }
+
+/** The filters and the view that `GET /links` reads from its address (links R18, R19, R26). */
+internal data class LinkQuery(val filters: LinkFilters = LinkFilters(), val view: LinkView = LinkView.BATCH) {
+    /** Whether the links are grouped by version; the view by work item groups them by batch where links are listed (the exports). */
+    val byVersion: Boolean get() = view == LinkView.VERSION
+
     /** The query string that gives this view again, empty for the whole list by batch. */
     val query: String
         get() = Parameters.build {
@@ -269,7 +279,7 @@ internal data class LinkQuery(val filters: LinkFilters = LinkFilters(), val byVe
             if (filters.resolvedOnly) append("resolved", "1")
             if (filters.driftOnly) append("drift", "1")
             if (filters.withoutWorkItem) append("unlinked", "1")
-            if (byVersion) append("view", "version")
+            if (view != LinkView.BATCH) append("view", view.value)
         }.formUrlEncode()
     val address: String get() = if (query.isEmpty()) "/links" else "/links?$query"
 
@@ -283,7 +293,7 @@ internal fun Parameters.linkQuery(): LinkQuery {
         values("batch"), values("status"), values("version"), values("mine"),
         remainingOnly = flag("remaining"), resolvedOnly = flag("resolved"), driftOnly = flag("drift"), withoutWorkItem = flag("unlinked"),
     )
-    return LinkQuery(filters, this["view"] == "version")
+    return LinkQuery(filters, LinkView.entries.firstOrNull { it.value == this["view"] } ?: LinkView.BATCH)
 }
 
 /** The address of the list as the form's hidden field `back` describes it: read as filters, so never another place (links R18). */
@@ -391,6 +401,15 @@ internal fun Application.linksPage(
                         }
                     }
                     if (listed.isEmpty()) p { +message("links.noMatch") }
+                    if (query.view == LinkView.WORK_ITEMS) {
+                        val targeted = linkedWorkItems(recorded, listed.map { it.link }, profile.requestTracker?.solvableStatuses.orEmpty())
+                        if (targeted.isNotEmpty()) {
+                            workItemTable(targeted, cached, profile.dependencies?.requestAddress)
+                        } else if (listed.isNotEmpty()) {
+                            p { +message("links.workItems.none") }
+                        }
+                        return@body
+                    }
                     for ((name, group) in groupRows(listed, query.byVersion)) {
                         val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
                         linkTable(group, caption, cached, profile.dependencies?.requestAddress, query.query, requests != null, stakeholders)
@@ -588,17 +607,64 @@ private fun FlowContent.filterForm(rows: List<LinkRow>, query: LinkQuery) = form
             +" "
             select {
                 name = "view"
-                for (view in listOf("batch", "version")) {
+                for (view in LinkView.entries) {
                     option {
-                        value = view
-                        selected = (view == "version") == query.byVersion
-                        +message("links.view.$view")
+                        value = view.value
+                        selected = view == query.view
+                        +message("links.view.${view.value}")
                     }
                 }
             }
         }
         +" "
         button { +message("filter.submit") }
+    }
+}
+
+/**
+ * The view by work item (links R26): each work item that the listed links target, with every request that targets
+ * it and what to check, after the sentence that says why. A row is a work item, so it has no form of a link.
+ */
+private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: Map<Long, WorkItem>, requestAddress: String?) {
+    p { +message("links.workItems.hint") }
+    table {
+        caption { +message("links.workItems.caption", workItems.size) }
+        thead {
+            tr {
+                for (column in listOf("workItem", "requests", "check")) th(ThScope.col) { +message("links.workItems.column.$column") }
+            }
+        }
+        tbody {
+            for (workItem in workItems) {
+                tr {
+                    td {
+                        val item = cached[workItem.number]
+                        linked("#${workItem.number}", item?.webUrl)
+                        if (item != null) +" ${if (item.state == WorkItemState.OPEN) item.title else message("links.closed", item.title)}"
+                    }
+                    td {
+                        for (link in workItem.links) {
+                            div {
+                                if (link.parent != null) {
+                                    span {
+                                        attributes["aria-hidden"] = "true"
+                                        +"↳\u00A0"
+                                    }
+                                }
+                                linked("#${link.request}", requestAddress?.replace("{id}", "${link.request}"))
+                                +" (${if (link.syncedAt == null) message("links.workItems.notSynced") else link.status})"
+                                link.parent?.let { +" · ${message("links.subRequest", "$it")}" }
+                            }
+                        }
+                    }
+                    td {
+                        if (workItem.shared) chip(message("links.workItems.shared", workItem.links.size), "watch")
+                        if (workItem.shared && workItem.allResolved) +" "
+                        if (workItem.allResolved) chip(message("links.workItems.allResolved"), "done")
+                    }
+                }
+            }
+        }
     }
 }
 

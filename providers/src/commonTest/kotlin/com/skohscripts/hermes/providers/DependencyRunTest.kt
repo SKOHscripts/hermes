@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.providers
 
+import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
@@ -16,6 +17,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.RequestContextSettings
 import com.skohscripts.hermes.core.dependencies.RequestInfo
 import com.skohscripts.hermes.core.dependencies.DependencyRun
+import com.skohscripts.hermes.core.dependencies.RunPlan
 import com.skohscripts.hermes.core.dependencies.RunText
 import com.skohscripts.hermes.core.dependencies.RunTextKind
 import com.skohscripts.hermes.core.dependencies.RunStep
@@ -33,7 +35,9 @@ import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -302,6 +306,45 @@ class DependencyRunTest {
             plan.writes.journal(RunStep.DERIVED_STATES),
         )
         assertEquals(WorkItemChange(addLabels = listOf("state::ready"), removeLabels = listOf("state::blocked")), plan.writes.single { it.item == 52L && it.step == RunStep.DERIVED_STATES }.change)
+
+        // The blocked label takes the labels of its scope with it, in the same change, and leaves the others.
+        val scoped = arrayOf(
+            item(60, section("#61"), listOf("kind::bug", "state::doing", "state::old", "priority::2")),
+            item(61, labels = listOf("state::ready", "priority::1")),
+            // Unblocked, and no state of the profile left: the fallback state replaces the label of its scope too.
+            item(62, labels = listOf("state::blocked", "state::old", "priority::4")),
+        )
+        val with = settings.copy(nativeLinks = false, themes = null, mustHave = null)
+        fun change(of: RunPlan, number: Long) = of.writes.single { it.item == number && it.step == RunStep.DERIVED_STATES }.change
+        val planned = run(gitlab(stub(*scoped)), with).plan()
+        assertEquals(WorkItemChange(addLabels = listOf("state::blocked"), removeLabels = listOf("state::doing", "state::old")), change(planned, 60))
+        assertEquals(WorkItemChange(addLabels = listOf("state::ready"), removeLabels = listOf("state::blocked", "state::old")), change(planned, 62))
+
+        // On the synthetic tracker, the run leaves the same labels with and without exclusive scoped labels.
+        suspend fun labelsAfterTheRun(exclusive: Boolean): Map<Long, List<String>> {
+            val fake = FakeGitLab("token")
+            fake.exclusiveScopedLabels = exclusive
+            fake.addProject(PROJECT, scoped.toList())
+            val client = HttpClient(
+                MockEngine { request ->
+                    val query = request.url.parameters.names().associateWith { request.url.parameters[it]!! }
+                    val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["PRIVATE-TOKEN"], (request.body as? TextContent)?.text)
+                    val headers = HeadersBuilder().apply {
+                        answer.headers.forEach { (name, value) -> append(name, value) }
+                        append("Content-Type", "application/json")
+                    }.build()
+                    respond(answer.body.encodeToByteArray(), HttpStatusCode.fromValue(answer.status), headers)
+                },
+            )
+            val tracker = GitLabTracker(API, PROJECT, "token", client, writes)
+            val dependencyRun = run(tracker, with)
+            assertEquals(emptyList(), dependencyRun.apply(dependencyRun.plan().writes).mapNotNull { it.error })
+            return scoped.associate { it.number to fake.workItem(PROJECT, it.number)!!.labels }
+        }
+        val exclusive = labelsAfterTheRun(true)
+        assertEquals(exclusive, labelsAfterTheRun(false))
+        assertEquals(listOf("kind::bug", "priority::2", "state::blocked"), exclusive.getValue(60))
+        assertEquals(listOf("priority::4", "state::ready"), exclusive.getValue(62))
     }
 
     /** dependencies R21: on the in-memory connector, without labels and links, only milestones and descriptions are planned. */

@@ -57,14 +57,21 @@ To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the 
 
 ## What each page does
 
-The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone
-or label, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody has
-touched for a month, and an export of the list as CSV. An open item is edited from its row: its workflow state, its
+The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone,
+label or type, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody
+has touched for a month, and an export of the list as CSV. The type tells an item that answers a request, a "tracked
+request", from a "development": an item is a tracked request as soon as a request is linked to it on the links page.
+The counters above the table give how many there are of each and the share of the tracked requests, and each counter
+opens the list filtered to it. When the tracker links work items as parent and children, a child is listed under its
+parent, the tasks of an item too, and the last comment a person wrote on an item is under its title; the page says
+when the tracker could not be read for it. An open item is edited from its row: its workflow state, its
 priority, its milestone, its assignee, its labels and its themes, sent to the tracker in one change, and the items
 that block it: HERMES then updates the "blocked by" links of the tracker and the section of the description, whose
 previous text it keeps. To change
 several items at once, tick their rows and fill the form under the table: a milestone to set or to remove, labels
 to add or to remove, a theme to add or to remove. The page then says how many items changed and which ones failed.
+Above the list, a folded panel "Dependencies" names every open item that declares a blocker, what still blocks it
+and what is already lifted, and the page warns when an open item waits for an item planned for a later release.
 
 The "Milestones" page lists the releases of the project and lets you create one, change its dates and its
 description, close it or reopen it. For each release it shows where it stands: the progress, what is done and what
@@ -84,7 +91,8 @@ over to the next one. The title of a release opens its dashboard, above the work
 open items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, drawn
 from what each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel "Team flow" of the page of work items gives the pace of
 the team, its delivery time (the days within which 85 % of the closed work items were delivered) and the open work
-items that have been waiting longer than that. The page "Themes" lists every theme of the project with its progress and the open work items that have none; the
+items that have been waiting longer than that. The page "Themes" lists every theme of the project with its progress and the open work items that have none, and,
+in its panel "Dependencies", the order to treat the themes in when the items of one block those of another; the
 report of a theme gives the list of its open work items in the order to handle them, with a button that copies it
 into a mail. The same page creates a theme, renames one with its sub-themes, and deletes one: the work items stay. The page
 "Release notes" drafts a release note from one or several parent work items: one section per parent and per child
@@ -110,7 +118,9 @@ The same page is the dashboard of the links. Above the list, it counts the reque
 remains, those "to close", whose request is resolved while the work is still open, and those "reopened", whose
 work is closed while the request is not resolved; each count opens the list filtered to it. "Filter" narrows the
 list by batch, status and version, and groups it by batch or by version; "Synchronise" on a row reads that request
-alone. The rules are in the [links specification](../spec/links.md).
+alone. Grouped by work item, the page lists each linked work item with the requests that target it, and marks the
+ones to check: a work item shared by several requests, and one whose requests are all resolved, where another
+request may still be to link. The rules are in the [links specification](../spec/links.md).
 
 The people who wait for the product rate the requests there. Declare them in your profile, each with a name and a
 weight (`"priorities": {"stakeholders": ["amy=Amy Lind*2", "bo=Bo Chen"], "owner": "amy"}`); without that, HERMES
@@ -145,7 +155,9 @@ it in your message, where it keeps its layout. Each export says which filters it
 on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it
 once it is resolved. "Preview the synchronisation" shows, without writing anything, what the whole operation
 would write: the labels, the steering block and the related marks that the requests would change on each linked work
-item, then each change the dependency run would make and why, with the lines of the description that would change. The
+item, then each change the dependency run would make and why, with the lines of the description that would change.
+When the run sets the blocked label on a work item, it removes the state that this label replaces, the other labels
+that share its text up to the last "::", whether your tracker has exclusive scoped labels or not. The
 rules are in the [dependencies specification](../spec/dependencies.md).
 
 While the **dry run** is on, HERMES writes nothing to the tracker, so nobody is notified: the synchronisations read as
@@ -169,6 +181,9 @@ time. A theme that has sub-themes counts as missing until the item carries one o
 The "To do" page shows the open work of a project sorted into queues, one per step, from what is nearly
 done to what must still be specified, then what waits for a request and the inconsistencies to fix. You choose how
 many lines each queue shows and which initiatives come first, and two buttons copy the list for a message to the team.
+A folded panel "Capacity" compares, for each dated release, the rate its remaining work needs with what the team
+delivers a week, and says which releases are overdue or above that throughput; under the list, the same work items
+are grouped by release and by theme, with a copy button of their own.
 Try it on invented data with `hermes --demo`; the rules are in the
 [work queues specification](../spec/work-queues.md).
 
