@@ -171,6 +171,42 @@ class LinksTest {
         assertEquals(12, linkStats(eight.map { it.copy(link = it.link.copy(closedAt = day.takeIf { _ -> it.link.request == 1L })) }).resolvedPercent)
     }
 
+    /** links R25: each work item of the listed links comes by number with every link that targets it, parents first, and says whether it is shared and whether its requests are all resolved. */
+    @Test
+    fun listsTheLinkedWorkItems() {
+        val triggers = listOf("Resolved", "Closed")
+        val links = listOf(
+            RequestLink(203, listOf(31, 30), parent = 201, status = "Résolu  ", syncedAt = day),
+            RequestLink(201, listOf(30), status = "Resolved (delivered)", syncedAt = day),
+            RequestLink(202, listOf(30, 32), status = "closed", syncedAt = day),
+            RequestLink(204, listOf(31), status = "New", syncedAt = day),
+            // Never read: its status is unknown, so the requests of #32 are not all resolved.
+            RequestLink(205, listOf(32), status = "Resolved"),
+            RequestLink(206, status = "Resolved", syncedAt = day),
+            RequestLink(207, listOf(33), parent = 204, status = "Closed", syncedAt = day),
+        )
+        fun view(listed: List<RequestLink> = links, statuses: List<String> = triggers) =
+            linkedWorkItems(links, listed, statuses).map { "#${it.number} ${it.links.map(RequestLink::request)}${if (it.shared) " shared" else ""}${if (it.allResolved) " resolved" else ""}" }
+        assertEquals(
+            listOf(
+                // The requests without parent first, each group by number: "Resolved (delivered)" starts with a trigger.
+                "#30 [201, 202, 203] shared",
+                "#31 [204, 203] shared",
+                "#32 [202, 205] shared",
+                "#33 [207] resolved",
+            ),
+            view(),
+        )
+        // Without accents and case, "Résolu" is not "Resolved": the trigger statuses are the profile's.
+        assertEquals("#30 [201, 202, 203] shared resolved", view(statuses = triggers + "resolu").first())
+        // The listed links choose the work items; each keeps every link that targets it.
+        assertEquals(listOf("#31 [204, 203] shared"), view(listed = links.filter { it.request == 204L }))
+        assertEquals(listOf("#30 [201, 202, 203] shared", "#32 [202, 205] shared"), view(listed = links.filter { it.request == 202L }))
+        assertEquals(emptyList(), view(listed = links.filter { it.request == 206L }))
+        assertEquals(emptyList(), linkedWorkItems(emptyList(), emptyList(), triggers))
+        assertFalse(linkedWorkItems(links, links, emptyList()).any { it.allResolved })
+    }
+
     /** links R18, R19: the values of one filter are alternatives and the filters add up; the list goes by batch, final priority, then number, a sub-request after its parent or last without it; the groups by batch follow the list, those by version their name. */
     @Test
     fun filtersAndOrdersTheLinks() {

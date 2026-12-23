@@ -438,6 +438,59 @@ class LinksPageTest {
         assertTrue("<p>1 link · " in client.get("/links").bodyAsText() && "\">1 drift</a>" in client.get("/links").bodyAsText())
     }
 
+    /** links R26: the view by work item lists the work items of the listed links, each with every request that targets it, the chips "shared" and "all resolved", and the sentence that says what to check. */
+    @Test
+    fun showsTheWorkItemsOfTheLinks() = pages { client ->
+        links.change {
+            listOf(
+                RequestLink(101, listOf(12), subject = "Export", status = "Resolved", batch = "Batch B", syncedAt = day, closedAt = day),
+                RequestLink(102, listOf(13, 14), status = "New", batch = "Batch A", syncedAt = day),
+                RequestLink(103, status = "New", batch = "Batch A"),
+                RequestLink(104, listOf(13, 12), parent = 101, status = "Closed <late>", batch = "Batch B", syncedAt = day),
+                RequestLink(105, listOf(14)),
+            )
+        }
+        val html = client.get("/links?view=work-items").bodyAsText()
+        assertEquals(listOf("Work items of the links: 3 work items"), Regex("<caption>([^<]*)</caption>").findAll(html).map { it.groupValues[1] }.toList())
+        assertEquals(
+            listOf(
+                listOf("Work item", "Requests", "To check"),
+                // The mark of a sub-request ends with a no-break space, and the helper puts a space where a tag ends.
+                listOf("#12 Export <the> list", "#101 (Resolved) ↳\u00A0 #104 (Closed <late>) · sub-request of #101", "shared by 2 requests all resolved"),
+                listOf("#13 Old import (closed)", "#102 (New) ↳\u00A0 #104 (Closed <late>) · sub-request of #101", "shared by 2 requests"),
+                // The cache does not hold #14, and #105 was never read.
+                listOf("#14", "#102 (New) #105 (not synchronised)", "shared by 2 requests"),
+            ),
+            rows(html),
+        )
+        for (part in listOf(
+            "<a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a> Export &lt;the&gt; list",
+            "<a href=\"https://requests.example.org/issues/104\">#104</a> (Closed &lt;late&gt;)",
+            "<span class=\"chip chip-watch\">shared by 2 requests</span>", "<span class=\"chip chip-done\">all resolved</span>",
+            "<p>A work item shared by several requests: check that it answers each of them. " +
+                "When all the requests of a work item are resolved, check that no other request is still to link to it.</p>",
+            "<option value=\"work-items\" selected=\"selected\">work item</option>", "<option value=\"batch\">batch</option>",
+            // The counts stay those of the links, and keep the view.
+            "<p>5 links · ", "<a href=\"/links?drift=1&amp;view=work-items\">",
+        )) assertTrue(part in html, "$part\n$html")
+        // A row is a work item: no form of a link, and the requests of a row are one per line.
+        assertFalse("/links/101/sync" in html || "action=\"/links/102\"" in html, html)
+        assertTrue(Regex("<td>\\s*<div><a [^>]*>#101</a> \\(Resolved\\)</div>\\s*<div><span aria-hidden=\"true\">↳\u00A0</span><a ").containsMatchIn(html), html)
+
+        // The filters choose the work items; a row keeps every request that targets its work item.
+        val filtered = client.get("/links?view=work-items&batch=Batch+B").bodyAsText()
+        assertEquals(listOf("#12 Export <the> list", "#13 Old import (closed)"), rows(filtered).drop(1).map { it[0] })
+        assertTrue("#102 (New)" in rows(filtered)[2][1] && "<p>2 of 5 links shown. <a href=\"/links?view=work-items\">Show all links</a></p>" in filtered, filtered)
+        assertTrue("Work items of the links: 2 work items" in filtered)
+        val one = client.get("/links?view=work-items&status=Resolved").bodyAsText()
+        assertTrue("<caption>Work items of the links: 1 work item</caption>" in one, one)
+        // No listed link has a work item.
+        val none = client.get("/links?view=work-items&unlinked=1").bodyAsText()
+        assertTrue("<p>No work item is linked.</p>" in none && "<caption>" !in none, none)
+        // The other views are unchanged, and offer the third one.
+        assertTrue("<option value=\"work-items\">work item</option>" in client.get("/links").bodyAsText())
+    }
+
     /** links R18: the filters of the address keep the links that pass them all, several values of one being alternatives; the form shows the choice, the page says how many are shown, and the forms of a row come back to the same view. */
     @Test
     fun filtersTheLinks() = pages { client ->

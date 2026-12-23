@@ -118,7 +118,9 @@ The same page is the dashboard of the links. Above the list, it counts the reque
 remains, those "to close", whose request is resolved while the work is still open, and those "reopened", whose
 work is closed while the request is not resolved; each count opens the list filtered to it. "Filter" narrows the
 list by batch, status and version, and groups it by batch or by version; "Synchronise" on a row reads that request
-alone. The rules are in the [links specification](../spec/links.md).
+alone. Grouped by work item, the page lists each linked work item with the requests that target it, and marks the
+ones to check: a work item shared by several requests, and one whose requests are all resolved, where another
+request may still be to link. The rules are in the [links specification](../spec/links.md).
 
 The people who wait for the product rate the requests there. Declare them in your profile, each with a name and a
 weight (`"priorities": {"stakeholders": ["amy=Amy Lind*2", "bo=Bo Chen"], "owner": "amy"}`); without that, HERMES

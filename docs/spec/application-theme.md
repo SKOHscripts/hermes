@@ -55,8 +55,9 @@ no value of its own and nothing fetched from elsewhere.
   chip otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release
   in the load of the roadmap (red), a change for the worse in the weekly report (an outline), a blocked item
   in the panel of the dependencies (an outline, `dependencies.md` R37), a hierarchy or last comments that the
-  last refresh could not read (an outline, `backlog.md` R21), and a release of the capacity panel that is overdue
-  (red) or above the team throughput (an outline, `work-queues.md` R38). The bar of a
+  last refresh could not read (an outline, `backlog.md` R21), a release of the capacity panel that is overdue
+  (red) or above the team throughput (an outline, `work-queues.md` R38), and a work item of the links that is
+  shared by several requests (an outline) or whose requests are all resolved (green, `links.md` R26). The bar of a
   release on the roadmap is red when the release is late or overloaded, green when it is done, and of the colour
   of the text otherwise (parts of FCS-29 and RPT-07).
 
