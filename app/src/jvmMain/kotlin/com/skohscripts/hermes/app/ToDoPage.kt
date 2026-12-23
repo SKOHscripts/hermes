@@ -1,14 +1,21 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.forecast.Throughput
+import com.skohscripts.hermes.core.forecast.flowItems
+import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.queues.Initiative
 import com.skohscripts.hermes.core.queues.InitiativePlan
 import com.skohscripts.hermes.core.queues.InitiativeRow
+import com.skohscripts.hermes.core.queues.PlanItem
+import com.skohscripts.hermes.core.queues.ReleasePlan
 import com.skohscripts.hermes.core.queues.initiativePlan
 import com.skohscripts.hermes.core.queues.normalizeInitiatives
 import com.skohscripts.hermes.core.queues.planItems
 import com.skohscripts.hermes.core.queues.queueRules
+import com.skohscripts.hermes.core.queues.releasePlan
+import com.skohscripts.hermes.core.themes.ThemeRules
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -44,7 +51,7 @@ internal class ToDoSettings(private val store: LocalStore, private val tracker: 
         set(value) = store.saveSetting(tracker, project, "toDo.initiatives", Json.encodeToString(value))
 }
 
-/** What the "To do" page shows (work-queues R22 to R32). */
+/** What the "To do" page shows (work-queues R22 to R32, R38, R39). */
 internal class ToDoModel(
     val profile: Profile,
     val projectLine: String,
@@ -60,6 +67,11 @@ internal class ToDoModel(
     val knownThemes: List<String>,
     val plan: InitiativePlan?,
     val items: Map<Long, WorkItem>,
+    /** The open items by release and the throughput their load is compared with (R38, R39); `null` with the plan. */
+    val releases: ReleasePlan? = null,
+    val throughput: Throughput? = null,
+    /** The cached items as the planner sees them, by number, for the lines of the view by release (R39). */
+    val planned: Map<Long, PlanItem> = emptyMap(),
 )
 
 /** The rows of the initiatives form in the order of their ranks; a rank that is no whole number counts as its position (work-queues R31). */
@@ -87,6 +99,9 @@ internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: N
         val otherWeight = settings.otherWeight
         val day = today().toString()
         val planned = if (dependencies == null || queues == null) null else planItems(cached, dependencies, queues, GitLabTracker.WORK_ITEM_LINK)
+        val separator = dependencies?.themes?.separator ?: ":"
+        // The throughput of the forecast, over the whole cache (forecast R2).
+        val throughput = if (planned == null) null else teamThroughput(flowItems(cached, dependencies!!.workflowStates), dependencies.nearFinalStates, day)
         return ToDoModel(
             profile = profile,
             projectLine = message("page.projectLine", delivery.project, Url(delivery.apiUrl).host),
@@ -100,9 +115,14 @@ internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: N
             otherWeight = otherWeight,
             knownThemes = planned.orEmpty().flatMap { it.themes }.distinct().sorted(),
             plan = planned?.let {
-                initiativePlan(it, queueRules(dependencies!!, queues!!), initiatives, day, dependencies.themes?.separator ?: ":", otherWeight, limit, DUE_SOON_DAYS)
+                initiativePlan(it, queueRules(dependencies!!, queues!!), initiatives, day, separator, otherWeight, limit, DUE_SOON_DAYS)
             },
             items = cached.associateBy { it.number },
+            releases = planned?.let {
+                releasePlan(it, ThemeRules(separator, dependencies!!.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel), throughput!!.perWeek, day)
+            },
+            throughput = throughput,
+            planned = planned.orEmpty().associateBy { it.id },
         )
     }
 

@@ -1,10 +1,13 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.dependencies.BlockerSource
+import com.skohscripts.hermes.core.forecast.Throughput
+import com.skohscripts.hermes.core.queues.Importance
 import com.skohscripts.hermes.core.queues.InitiativeLine
 import com.skohscripts.hermes.core.queues.InitiativePlan
 import com.skohscripts.hermes.core.queues.InitiativeQueue
 import com.skohscripts.hermes.core.queues.Queue
+import com.skohscripts.hermes.core.queues.ReleasePlan
 import com.skohscripts.hermes.core.roles.Permission
 import io.ktor.http.HttpMethod
 import kotlinx.html.ButtonType
@@ -49,6 +52,7 @@ import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
+import java.util.Locale
 
 // The copied list carries its styles on each element: a mail client drops style sheets and classes (work-queues R33).
 private const val LIST = "font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1f2937;"
@@ -151,7 +155,7 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
     }
 }
 
-/** The "To do" page (work-queues R22 to R33). */
+/** The "To do" page (work-queues R22 to R33, R38, R39). */
 internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
     pageHead(message("toDo.title"))
     body {
@@ -176,6 +180,8 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
             p { +message("toDo.empty") }
             return@body
         }
+        val releases = model.releases
+        if (releases != null && model.throughput != null) capacityPanel(releases, model.throughput)
         p {
             for ((id, key) in listOf("copy-plan" to "copy.full", "copy-brief" to "copy.brief")) {
                 button(type = ButtonType.button) {
@@ -188,7 +194,144 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
             }
         }
         list(model, plan)
+        if (releases != null) releaseView(model, releases)
         script { unsafe { +COPY_SCRIPT } }
+    }
+}
+
+/** A figure with one decimal, as the fixtures of the plan write it. */
+private fun decimal(value: Double) = "%.1f".format(Locale.ROOT, value)
+
+/**
+ * The capacity panel (work-queues R38): the team throughput and, for each release that has open items, its load
+ * against it. The dated releases come by due date, the order in which the rate accumulates; the sort keeps the order
+ * of the plan for those due the same day.
+ */
+private fun FlowContent.capacityPanel(plan: ReleasePlan, throughput: Throughput) = details {
+    val (dated, others) = plan.releases.partition { it.dueDate != null }
+    val overdue = dated.count { it.overdue }
+    val above = dated.count { it.aboveThroughput && !it.overdue }
+    summary {
+        +message("capacity.summary", dated.size)
+        if (overdue > 0) +message("capacity.summary.overdue", overdue)
+        if (above > 0) +message("capacity.summary.above", above)
+    }
+    throughputLine(throughput)
+    p { +message("capacity.rule") }
+    table {
+        thead {
+            tr {
+                for (column in listOf("release", "open", "due", "weeksLeft", "rate")) th(ThScope.col) { +message("capacity.column.$column") }
+            }
+        }
+        tbody {
+            for (release in dated.sortedBy { it.dueDate } + others) {
+                tr {
+                    td { +(release.release ?: message("capacity.noRelease")) }
+                    td { +"${release.count}" }
+                    td { +(release.dueDate ?: message("capacity.noDue")) }
+                    td { +(release.weeksLeft?.let(::decimal) ?: "-") }
+                    td {
+                        val rate = release.neededRate
+                        when {
+                            release.overdue -> chip(message("capacity.overdue"), "error")
+                            rate == null -> +"-"
+                            else -> {
+                                +message("capacity.rate", decimal(rate))
+                                if (release.aboveThroughput) {
+                                    +" "
+                                    chip(message("capacity.above"), "watch")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The view by release and theme (work-queues R39): the open items in the order to handle them, with a copy button of
+ * its own. Like the list, it carries its styles on each element, for the mail client it is pasted in.
+ */
+private fun FlowContent.releaseView(model: ToDoModel, plan: ReleasePlan) = details {
+    summary { +message("releaseView.summary") }
+    p {
+        button(type = ButtonType.button) {
+            id = "copy-releases"
+            attributes["data-done"] = message("copy.done")
+            attributes["data-failed"] = message("copy.failed")
+            +message("releaseView.copy")
+        }
+    }
+    div {
+        id = "release-copy"
+        style = LIST
+        p {
+            style = TITLE
+            +message("releaseView.title", model.today)
+        }
+        for (release in plan.releases) {
+            p {
+                style = HEADING
+                val name = release.release
+                val due = release.dueDate
+                +when {
+                    name == null -> message("releaseView.noRelease")
+                    due == null -> message("releaseView.release.noDue", name)
+                    else -> message("releaseView.release", name, due)
+                }
+                +" ${message("releaseView.count", release.count)}"
+            }
+            ol {
+                style = BULLETS
+                for (group in release.groups) {
+                    li {
+                        style = "margin: 4px 0;"
+                        strong { +(if (group.themes.isEmpty()) message("releaseView.noTheme") else message("releaseView.theme", group.themes.joinToString(" + "))) }
+                        ol {
+                            style = "margin: 2px 0 0 0; padding-left: 20px;"
+                            for (number in group.items) {
+                                li {
+                                    style = BULLET
+                                    releaseLine(model, plan, number)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A line of the view by release (work-queues R39): the item, its marks, its title, its state, its assignees and what it still waits for. */
+private fun FlowContent.releaseLine(model: ToDoModel, plan: ReleasePlan, number: Long) {
+    val planned = model.planned.getValue(number)
+    item(model, number)
+    val marks = listOfNotNull(
+        planned.priority?.let { message("theme.line.priority", "$it") },
+        when (planned.importance) {
+            Importance.MUST_HAVE -> message("theme.line.mustHave")
+            Importance.OPTIONAL -> message("theme.line.optional")
+            null -> null
+        },
+    )
+    +" "
+    if (marks.isNotEmpty()) +"[${marks.joinToString(" · ")}] "
+    +model.items[number]?.title.orEmpty()
+    +" · ${if (planned.blocked) message("theme.line.blocked") else planned.workflowState ?: message("theme.line.noState")}"
+    +" · ${planned.assignees.joinToString().ifEmpty { message("report.unassigned") }}"
+    val blockers = plan.openBlockers[number].orEmpty()
+    if (blockers.isEmpty() && planned.requestBlockers.isEmpty()) return
+    +" · "
+    span {
+        style = WARNING
+        +"${message("line.blockedBy")} "
+        references(blockers) { item(model, it, WARNING) }
+        if (blockers.isNotEmpty() && planned.requestBlockers.isNotEmpty()) +", "
+        references(planned.requestBlockers) { request(model, it) }
     }
 }
 

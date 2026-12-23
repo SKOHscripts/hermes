@@ -236,7 +236,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   importance, the priority, the state and the blockers of an item as the profile reads them. `themesOverview`
   groups by theme and builds the rows (R1 to R3); `itemsWithoutTheme` (R5); `themeReport` filters one theme and
   orders its open items (R6, R7). The order reuses the graph of the planner, `Ordering` of `WorkQueues.kt`, for
-  what each item unblocks, its depth and what it still waits for, and applies its own urgency.
+  what each item unblocks, its depth and what it still waits for, and applies its own urgency. That order,
+  `processingOrder`, is also the one of the plan by release (`work-queues.md` R36), which calls it.
 - `PlanItem` gains `release` and `releaseDue`, filled by `planItems` from the milestone of the work item.
 - `ThemesPage.kt` (app): `themesPages` serves the two routes from the cache; the copy button reuses `to-do.js`
   through the same identifiers. `ToDoView.kt`: `pagesNav` gains "Themes". `Main.kt` installs the pages.

@@ -1,7 +1,7 @@
-// The two copies of the "To do" list (docs/spec/work-queues.md R33): rich text and plain text to the clipboard.
+// The copies of the "To do" page (docs/spec/work-queues.md R33, R39): rich text and plain text to the clipboard.
 (function () {
-  function prepared(brief) {
-    var copy = document.getElementById('plan-copy').cloneNode(true);
+  function prepared(source, brief) {
+    var copy = document.getElementById(source).cloneNode(true);
     copy.removeAttribute('id');
     copy.querySelectorAll(brief ? '[data-full-only]' : '[data-brief-only]').forEach(function (part) { part.remove(); });
     copy.querySelectorAll('[hidden]').forEach(function (part) { part.hidden = false; });
@@ -26,12 +26,12 @@
     }
   }
 
-  function wire(id, brief) {
+  function wire(id, source, brief) {
     var button = document.getElementById(id);
     if (!button) return;
     var label = button.textContent;
     button.addEventListener('click', async function () {
-      var copy = prepared(brief);
+      var copy = prepared(source, brief);
       var done = false;
       try {
         await navigator.clipboard.write([new ClipboardItem({
@@ -48,6 +48,7 @@
     });
   }
 
-  wire('copy-plan', false);
-  wire('copy-brief', true);
+  wire('copy-plan', 'plan-copy', false);
+  wire('copy-brief', 'plan-copy', true);
+  wire('copy-releases', 'release-copy', false);
 })();

@@ -144,6 +144,7 @@ import com.skohscripts.hermes.core.queues.QueueRules
 import com.skohscripts.hermes.core.queues.initiativePlan
 import com.skohscripts.hermes.core.queues.interleave
 import com.skohscripts.hermes.core.queues.normalizeInitiatives
+import com.skohscripts.hermes.core.queues.releasePlan
 import com.skohscripts.hermes.core.queues.workQueues
 import com.skohscripts.hermes.core.robot.Missing
 import com.skohscripts.hermes.core.robot.MissingRule
@@ -207,7 +208,6 @@ class ConformanceReplayTest {
         ("settings" to "legacyValue") to "dropped, settings.md: older setting names",
         ("settings" to "renamedSettings") to "dropped, settings.md: older setting names",
         ("settings" to "retiredLabels") to "dropped, settings.md: older setting names",
-        ("work-queues" to "workPlan") to "deferred, #178: the capacity panel",
     )
 
     /** The replays, by domain and function; each compares the cases of one fixture file (docs/spec/conformance.md). */
@@ -463,6 +463,31 @@ class ConformanceReplayTest {
                     put("waiting", JsonArray(plan.waiting.map { buildJsonObject { put("blocker", it.blocker); put("items", numbers(it.items)); put("kind", camel(it.kind)) } }))
                     put("waitingCount", plan.waitingCount)
                     put("waitingHidden", plan.waitingHidden)
+                }
+            }
+        },
+        ("work-queues" to "workPlan") to { fixture ->
+            dated(fixture) { input, today ->
+                val nearFinal = input.strings("nearFinalStates")!!
+                // The fixture names its window; the application measures over the window of the forecast.
+                val throughput = teamThroughput(flowItems(input), nearFinal, today, input["throughputWeeks"]!!.jsonPrimitive.int).perWeek
+                val plan = releasePlan(planItems(input), ThemeRules(":", input.strings("workflowStates")!!, nearFinal), throughput, today)
+                buildJsonObject {
+                    putJsonArray("releases") {
+                        for (release in plan.releases) addJsonObject {
+                            put("count", release.count)
+                            put("dueDate", release.dueDate)
+                            putJsonArray("groups") { for (group in release.groups) addJsonObject { put("items", numbers(group.items)); put("themes", JsonArray(group.themes.map(::JsonPrimitive))) } }
+                            put("neededRate", release.neededRate)
+                            put("overCapacity", release.aboveThroughput)
+                            put("overdue", release.overdue)
+                            put("release", release.release)
+                            put("remaining", release.remaining)
+                            put("weeksLeft", release.weeksLeft)
+                        }
+                    }
+                    put("throughput", throughput)
+                    put("total", plan.total)
                 }
             }
         },
@@ -1559,6 +1584,8 @@ class ConformanceReplayTest {
             dueDate = item.text("dueDate"),
             createdAt = item.text("createdAt"),
             stateSince = item.text("stateSince"),
+            release = item.text("release"),
+            releaseDue = item.text("releaseDue"),
         )
     }
 

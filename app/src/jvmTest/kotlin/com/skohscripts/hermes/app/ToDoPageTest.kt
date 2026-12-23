@@ -423,6 +423,105 @@ class ToDoPageTest {
         assertTrue(Regex("<caption style=\"[^\"]+\">Development \\(1\\)</caption>").containsMatchIn(list))
     }
 
+    /** work-queues R38: the folded panel gives the team throughput and, by due date, the load of each release with the chips of an overdue one and of one above the throughput. */
+    @Test
+    fun showsTheCapacityPanel() = pages { client ->
+        fun planned(number: Long, state: String, release: String?, due: String? = null) = item(number, state).copy(milestone = release, milestoneDueDate = due)
+        cache(
+            planned(1, "state::ready", "1.0", "2026-03-10"),
+            // A release due later and one due sooner: the rate of the first counts what the second leaves.
+            planned(2, "state::doing", "1.1", "2026-04-15"), planned(3, "state::review", "1.1", "2026-04-15"),
+            planned(4, "state::ready", "1.2", "2026-04-01"), planned(7, "state::ready", "1.2", "2026-04-01"),
+            planned(5, "state::ready", "2.0"), planned(6, "state::ready", null),
+            // Twelve work items closed in the window of 12 weeks: one a week.
+            *(1..12).map { item(100L + it, open = false).copy(closedAt = "2026-03-${it.toString().padStart(2, '0')}T10:00:00Z") }.toTypedArray(),
+        )
+        val html = client.get("/to-do").bodyAsText()
+        val panel = html.substringAfter("<summary>Capacity").substringBefore("</details>")
+        assertTrue("<summary>Capacity: 3 dated releases, 1 overdue, 1 above the team throughput</summary>" in html, html)
+        assertTrue("<p>Team throughput: 1.0 work items a week, over the last 12 weeks.</p>" in panel, panel)
+        assertTrue("<p>A work item counts as done once it is closed or in a near-final state. The rate needed counts what is left to do in the release and in those due before it.</p>" in panel, panel)
+        assertEquals(
+            listOf(
+                listOf("Release", "Open work items", "Due date", "Weeks left", "Rate needed (cumulative)"),
+                listOf("1.0", "1", "2026-03-10", "-1.1", "overdue"),
+                listOf("1.2", "2", "2026-04-01", "2.0", "1.5 a week above the throughput"),
+                // A work item in a near-final state is open and no longer to do: (1 + 2 + 1) in 4 weeks.
+                listOf("1.1", "2", "2026-04-15", "4.0", "1.0 a week"),
+                listOf("2.0", "1", "no due date", "-", "-"),
+                listOf("No release", "1", "no due date", "-", "-"),
+            ),
+            rows(panel),
+        )
+        assertTrue("<td><span class=\"chip chip-error\">overdue</span></td>" in panel, panel)
+        assertTrue("<td>1.5 a week <span class=\"chip chip-watch\">above the throughput</span></td>" in panel, panel)
+        // The panel is between the forms and the copy buttons, outside the copied list.
+        assertTrue(html.indexOf("action=\"/to-do/initiatives\"") < html.indexOf("<summary>Capacity") && html.indexOf("<summary>Capacity") < html.indexOf("id=\"copy-plan\""))
+
+        // No dated release: the summary says so, and the throughput is undetermined without a work item done.
+        cache(planned(5, "state::ready", "2.0"))
+        val undated = client.get("/to-do").bodyAsText()
+        assertTrue("<summary>Capacity: no dated release</summary>" in undated, undated)
+        assertTrue("<p>Team throughput: undetermined, no work item has a done day yet. No end is projected.</p>" in undated, undated)
+        cache(planned(2, "state::doing", "1.1", "2026-04-15"))
+        assertTrue("<summary>Capacity: 1 dated release, 1 above the team throughput</summary>" in client.get("/to-do").bodyAsText())
+        // No open item: no panel.
+        cache(item(1, open = false))
+        assertFalse("Capacity" in client.get("/to-do").bodyAsText())
+    }
+
+    /** work-queues R39: under the list, a folded view gives the open items by release then by leaf themes, in the order to handle them, with its own copy button. */
+    @Test
+    fun listsTheItemsByReleaseAndTheme() = pages { client ->
+        cache(
+            item(1, "state::ready", "priority::2", "theme:core", "theme:core:api", title = "Title <1>").copy(milestone = "1.1", milestoneDueDate = "2026-04-15"),
+            item(2, "state::doing", "priority::1", "scope::must-have", "theme:core:api", assignee = "ana", blockedBy = "#9 #4 https://requests.example.org/issues/101")
+                .copy(milestone = "1.1", milestoneDueDate = "2026-04-15"),
+            item(3, "scope::optional").copy(milestone = "1.1", milestoneDueDate = "2026-04-15"),
+            item(4, "state::blocked", "priority::3", "theme:reports", blockedBy = "#1").copy(milestone = "2.0"),
+            item(5, "state::review", "theme:reports", "theme:core", assignee = "ben"),
+            item(6, open = false).copy(milestone = "1.1"),
+        )
+        val html = client.get("/to-do").bodyAsText()
+        assertTrue(html.indexOf("<div id=\"plan-copy\"") < html.indexOf("<summary>By release and theme"))
+        assertTrue("<summary>By release and theme, in the order to handle them: importance, release, priority, state</summary>" in html, html)
+        assertTrue(Regex("<button type=\"button\" id=\"copy-releases\" data-done=\"Copied\" data-failed=\"Copy failed: select the list and copy it.\">Copy this view</button>").containsMatchIn(html), html)
+        assertTrue("wire('copy-releases', 'release-copy', false)" in html.substringAfter("<script>"))
+        val view = html.substringAfter("<div id=\"release-copy\" style=\"").substringBefore("<script>")
+        val lines = Regex("<(p|strong|li) ?[^>]*>(?:(?!<ol|<li|<strong|<p).)*", RegexOption.DOT_MATCHES_ALL).findAll(view).map { visible(it.value) }.filter { it.isNotEmpty() }.toList()
+        assertEquals(
+            listOf(
+                "Work items to handle, in order: as of 2026-03-18",
+                // #1 unblocks #4, which unblocks the must-have #2: both take its place, before it.
+                "Release 1.1, due 2026-04-15 (3 work items)",
+                "Theme core:api",
+                "#1 [P2] Title <1> · state::ready · unassigned",
+                // The helper puts a space where a link ends.
+                "#2 [P1 · must-have] Title 2 · state::doing · ana · blocked by #9 , #4 , Request #101",
+                "No theme",
+                "#3 [optional] Title 3 · no state · unassigned",
+                "Release 2.0, no due date (1 work item)",
+                "Theme reports",
+                "#4 [P3] Title 4 · blocked · unassigned · blocked by #1",
+                "No release (1 work item)",
+                "Theme core + reports",
+                "#5 Title 5 · state::review · ben",
+            ),
+            lines,
+        )
+        assertTrue("Title &lt;1&gt;" in view)
+        assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\" style=\"color: #335780;\">#2</a>" in view, view)
+        // A blocker that the cache does not hold links to the address of the profile; a request to its own.
+        assertTrue("<a href=\"https://gitlab.example.org/example-group/example-project/-/issues/9\" style=\"color: #892e31;\">#9</a>" in view, view)
+        assertTrue("<a href=\"https://requests.example.org/issues/101\" style=\"color: #892e31;\">Request #101</a>" in view, view)
+        // A mail client keeps inline styles only.
+        assertFalse("class=" in view)
+        assertFalse(Regex("<(p|ol|li)\\b(?![^>]*style=)[^>]*>").containsMatchIn(view), view)
+
+        cache(item(1, open = false))
+        assertFalse("release-copy" in client.get("/to-do").bodyAsText().substringBefore("<script>"))
+    }
+
     /** work-queues R34: a form sent from another origin is refused and changes nothing; the page's own origin and a request without the header pass. */
     @Test
     fun refusesAPostFromAnotherOrigin() = pages { client ->

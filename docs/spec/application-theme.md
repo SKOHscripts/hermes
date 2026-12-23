@@ -54,8 +54,9 @@ no value of its own and nothing fetched from elsewhere.
   is always there: the risk of a release (green for "done", red for "overdue", an outline for "at risk", a plain
   chip otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release
   in the load of the roadmap (red), a change for the worse in the weekly report (an outline), a blocked item
-  in the panel of the dependencies (an outline, `dependencies.md` R37), and a hierarchy or last comments that the
-  last refresh could not read (an outline, `backlog.md` R21). The bar of a
+  in the panel of the dependencies (an outline, `dependencies.md` R37), a hierarchy or last comments that the
+  last refresh could not read (an outline, `backlog.md` R21), and a release of the capacity panel that is overdue
+  (red) or above the team throughput (an outline, `work-queues.md` R38). The bar of a
   release on the roadmap is red when the release is late or overloaded, green when it is done, and of the colour
   of the text otherwise (parts of FCS-29 and RPT-07).
 
@@ -165,7 +166,8 @@ None. The script keeps the path and the position of the page in the session stor
   pages hold several tables, and a box that scrolls inside a page that scrolls is hard to use with a keyboard.
 - **One system colour, for the sheet of a copy**: the tokens have no colour that stays light in both themes, and
   the copied list carries dark inline colours. Its block declares a light colour scheme and takes the system's
-  canvas colour; the check of R5 reads it as a keyword.
+  canvas colour; the check of R5 reads it as a keyword. The view by release of the "To do" page, copied the same
+  way, is a second such block (`work-queues.md` R39).
 - **Native progress bars stay**, in a neutral colour: the text bars in block characters of the portal are text in
   a page of text; here a bar is an element that says its value to assistive technologies.
 - **Colour where something is to do, and only there** (2026-12-19, #37): green says done, red says late, overrun

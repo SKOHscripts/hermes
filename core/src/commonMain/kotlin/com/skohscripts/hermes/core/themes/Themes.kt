@@ -147,9 +147,10 @@ private val URGENCY: Comparator<PlanItem> = compareBy<PlanItem>(::importanceRank
 /**
  * The open items in the order they should be handled (themes R7): by urgency, an item taking the strongest urgency
  * among itself and what it unblocks, then the items that wait for nothing first, then the most advanced state, an
- * item without state or in the blocked state after the others and a nearly done one last, then by number.
+ * item without state or in the blocked state after the others and a nearly done one last, then by number. The plan
+ * by release lists its items in the same order (work-queues R36).
  */
-private fun processingOrder(ordering: Ordering, rules: ThemeRules): List<Long> {
+internal fun processingOrder(ordering: Ordering, rules: ThemeRules): List<Long> {
     val open = ordering.open
     val urgency = open.mapValues { (id, item) -> (ordering.dependents.getValue(id).map(open::getValue) + item).minWith(URGENCY) }
     fun stateRank(item: PlanItem): Pair<Int, Int> {

@@ -177,6 +177,9 @@ time. A theme that has sub-themes counts as missing until the item carries one o
 The "To do" page shows the open work of a project sorted into queues, one per step, from what is nearly
 done to what must still be specified, then what waits for a request and the inconsistencies to fix. You choose how
 many lines each queue shows and which initiatives come first, and two buttons copy the list for a message to the team.
+A folded panel "Capacity" compares, for each dated release, the rate its remaining work needs with what the team
+delivers a week, and says which releases are overdue or above that throughput; under the list, the same work items
+are grouped by release and by theme, with a copy button of their own.
 Try it on invented data with `hermes --demo`; the rules are in the
 [work queues specification](../spec/work-queues.md).
 
