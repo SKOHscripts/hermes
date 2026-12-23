@@ -105,7 +105,8 @@ class BacklogEditTest {
             val all = client.get("/work-items").bodyAsText()
             assertTrue("<a href=\"/work-items/3/edit\">Edit #3</a>" in all, all)
             assertFalse("/work-items/2/edit" in all)
-            assertEquals("Edit", rows(all).first().last())
+            // The table of the inventory, in the form of the bulk edit: the panel of the dependencies comes before it.
+            assertEquals("Edit", rows(all.substringAfter("<form action=\"/work-items/bulk\"")).first().last())
 
             val answer = client.get("/work-items/1/edit?state=open&label=bug")
             assertEquals(HttpStatusCode.OK, answer.status)

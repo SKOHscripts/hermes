@@ -105,6 +105,7 @@ import com.skohscripts.hermes.core.dependencies.Cause
 import com.skohscripts.hermes.core.dependencies.DependencyItem
 import com.skohscripts.hermes.core.dependencies.SectionFormat
 import com.skohscripts.hermes.core.dependencies.blockerRows
+import com.skohscripts.hermes.core.dependencies.blockedItems
 import com.skohscripts.hermes.core.dependencies.blockerStatus
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.derivedStateChange
@@ -112,6 +113,8 @@ import com.skohscripts.hermes.core.dependencies.descriptionsEquivalent
 import com.skohscripts.hermes.core.dependencies.isBlocked
 import com.skohscripts.hermes.core.dependencies.mergeBlockers
 import com.skohscripts.hermes.core.dependencies.propagationPlan
+import com.skohscripts.hermes.core.dependencies.themeDependencyOrder
+import com.skohscripts.hermes.core.dependencies.versionInversions
 import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.hermes.core.forecast.remainingEffort
@@ -194,9 +197,6 @@ class ConformanceReplayTest {
         ("categorisation" to "savedCriteria") to "dropped, categorisation.md: no retired family",
         ("collaborative-priorities" to "stakeholderForm") to "dropped, collaborative-priorities.md: the stakeholders are a key of the profile",
         ("dependencies" to "applyLabelChange") to "deferred, #180: exclusive scoped labels",
-        ("dependencies" to "blockedItems") to "deferred, #114: the blockages panel",
-        ("dependencies" to "themeDependencyOrder") to "deferred, #114: the dependencies panel",
-        ("dependencies" to "versionInversions") to "deferred, #114: the version inversion alert",
         ("desktop" to "externalProcessEnvironment") to "dropped, desktop.md: a need of the reference's packager",
         ("providers" to "proxyEnvironment") to "dropped, providers.md: the application follows the proxy variables, it does not write them",
         ("providers" to "runEstimate") to "deferred, #113: the time left of a run",
@@ -354,6 +354,57 @@ class ConformanceReplayTest {
                 put("add", JsonArray(change.addLabels.map(::JsonPrimitive)))
                 put("remove", JsonArray(change.removeLabels.map(::JsonPrimitive)))
             }
+        },
+        ("dependencies" to "themeDependencyOrder") to cases { input ->
+            val result = themeDependencyOrder(panelItems(input), panelThemes(input), input.strings("nearFinalStates")!!)
+            fun counts(values: Map<String, Int>) = JsonObject(values.mapValues { JsonPrimitive(it.value) })
+            buildJsonObject {
+                put("blockedCount", counts(result.blockedCount))
+                put("blockingCount", counts(result.blockingCount))
+                put("cycles", JsonArray(result.cycles.map(::JsonPrimitive)))
+                put(
+                    "edges",
+                    JsonArray(
+                        result.edges.map {
+                            buildJsonObject {
+                                put("blocked", it.blocked)
+                                put("blocker", it.blocker)
+                            }
+                        },
+                    ),
+                )
+                put("hasDependencies", result.hasDependencies)
+                put("order", JsonArray(result.order.map(::JsonPrimitive)))
+            }
+        },
+        ("dependencies" to "blockedItems") to cases { input ->
+            val themes = panelThemes(input)
+            JsonArray(
+                blockedItems(panelItems(input), input.strings("nearFinalStates")!!).map {
+                    buildJsonObject {
+                        put("active", it.active)
+                        put("item", it.item)
+                        put("liftedBlockers", numbers(it.liftedBlockers))
+                        put("liftedRequests", numbers(it.liftedRequests))
+                        put("openBlockers", numbers(it.openBlockers))
+                        put("requestBlockers", numbers(it.requestBlockers))
+                        // The page reads the themes of an item from its labels: the fixture gives them with the item.
+                        put("themes", JsonArray(themes[it.item].orEmpty().map(::JsonPrimitive)))
+                    }
+                },
+            )
+        },
+        ("dependencies" to "versionInversions") to cases { input ->
+            JsonArray(
+                versionInversions(panelItems(input)).map {
+                    buildJsonObject {
+                        put("blocker", it.blocker)
+                        put("blockerRelease", it.blockerRelease)
+                        put("item", it.item)
+                        put("release", it.release)
+                    }
+                },
+            )
         },
         ("dependencies" to "propagationPlan") to cases { input ->
             val versions = (input["requestVersions"] as? JsonObject).orEmpty().map { (id, version) -> id.toLong() to version.jsonPrimitive.content }.toMap()
@@ -1654,6 +1705,11 @@ class ConformanceReplayTest {
         priority = (input["priority"] as? JsonPrimitive)?.contentOrNull?.toInt(),
         release = (input["release"] as? JsonPrimitive)?.contentOrNull,
     )
+
+    /** The work items of a panel fixture: their workflow state is a label, as the engine reads it (dependencies R6). */
+    private fun panelItems(input: JsonObject) = input["workItems"]!!.jsonArray.map { it.jsonObject }.map { item(it).copy(labels = listOfNotNull(it.text("workflowState"))) }
+
+    private fun panelThemes(input: JsonObject) = input["workItems"]!!.jsonArray.map { it.jsonObject }.associate { it["id"]!!.jsonPrimitive.long to it.strings("themes").orEmpty() }
 
     private fun cause(cause: Cause?): JsonElement = cause?.let {
         buildJsonObject {

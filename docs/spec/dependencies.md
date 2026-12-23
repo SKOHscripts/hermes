@@ -4,19 +4,23 @@ _Role: what a work item is blocked by, read from the blocked-by section of its d
 links; whether a blocker still blocks, and the derived states that follow; the propagation of releases and priorities
 along the dependencies; the blocked-by section that HERMES writes back, as pure functions of `core`; and the run that
 reads a project through the connector, plans these steps in the reference's order and applies them item by item,
-which the application and native WALL-E share. Files covered:
+which the application and native WALL-E share; and what the work items and themes pages show of the dependencies:
+the open items that declare a blocker, the order of the themes and the releases out of order. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Section.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Blockers.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Propagation.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Run.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SyncPage.kt`, and the `dependencies` keys of
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Panels.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SyncPage.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/DependencyPanels.kt`, and the `dependencies` keys of
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt` and `profiles/profile.schema.json`. Tests:
-`DependenciesTest.kt`, `DependencyRunTest.kt`, `SyncPageTest.kt`, `ProfileTest.kt`, and the replay of `conformance/fixtures/dependencies/`
+`DependenciesTest.kt`, `DependencyRunTest.kt`, `DependencyPanelsTest.kt`, `SyncPageTest.kt`,
+`DependencyPanelsPageTest.kt`, `ProfileTest.kt`, and the replay of `conformance/fixtures/dependencies/`
 in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, the pure engine (#70) and the run (#73), and on 2026-12-19 the requests in the
-run (#110) and the run in the application, with its preview (#112); the panels of the backlog come with #114
-(§ Out of scope). Ticket: #70, #73, #110, #112.
+run (#110) and the run in the application, with its preview (#112), and on 2026-12-23 the panels of the work items
+and themes pages (#114). Ticket: #70, #73, #110, #112, #114.
 
 ## 1. Business need
 
@@ -272,6 +276,53 @@ reference's order and applies them, so that native WALL-E replaces the generated
   back (`dry-run.md` R8) or in the history (`history.md` R4), it words it in the language of the profile
   (`work-queues.md` R35), from its kind and its values, with its causes. The standard error (R30) and WALL-E
   (`ci-robot.md`) keep the English sentence.
+
+#### The panels of the pages
+
+- **R33.** When HERMES reads the dependencies between themes, it looks at each open work item that still waits for a
+  work-item blocker (R6), the item itself left out and an unread blocker counted, and at the themes that the labels
+  of each item give (`work-queues.md` R20), each theme once (DEP-15). Such an item counts once as blocked in each of
+  its themes; each of these blockers counts once as blocking in each of its own themes; and each theme of a blocker
+  blocks each other theme of the item, a dependency kept once and listed by blocker, then by theme blocked. A
+  dependency inside one theme counts its items and gives no dependency between themes; a closed item, a lifted
+  blocker and a request give nothing.
+- **R34.** When HERMES orders the themes by the dependencies of R33, a theme on a cycle of these dependencies (one
+  that blocks itself through others) is reported among the cycles, sorted by name, and is in no order; every other
+  theme that a dependency names comes after each theme that blocks it, directly or through others, a cycle
+  included. Among the themes that can come next, the one that blocks the most themes comes first, then the first by
+  name. A theme that no dependency names is not in the order (DEP-15).
+- **R35.** When HERMES lists the blocked items, it lists, by number, each open work item that declares a work-item
+  blocker other than itself or a request blocker: its work-item blockers that still block (R6), an unread one
+  included, and those lifted, in the order declared; its request blockers not marked lifted and those marked lifted
+  (R2). The item is blocked when a work item or a request still blocks it (R7), and can be unblocked otherwise
+  (DEP-16).
+- **R36.** When HERMES looks for the releases out of order, it reports each pair of an open work item with a release
+  and one of its work-item blockers that is read, open and has a release whose version is higher (R11's
+  comparison), whether its development is finished or not: the item, its release, the blocker and the blocker's
+  release. The pairs are sorted by the version of the blocked item's release, then by its number, then in the order
+  declared (DEP-17).
+- **R37.** When the work items page or the themes page is shown and an open work item of the cache declares a blocker
+  (R35), whatever the filter of the page, it shows a folded panel "Dependencies" (DEP-16). Its summary says how many
+  items are blocked, and "cycle" when themes are on a cycle (R34). Unfolded, it says which section the blockers are
+  read from and when a blocker no longer blocks, then lists the items of R35 in a table "<n> open work items with
+  blockers": the item, "#<number>" linked; its title; its themes, when the profile names theme labels; what still
+  blocks, then what is lifted, each work item as "#<number>" linked, followed by "(not in the cache)" when it was
+  not read and then linked by the profile's work item address, each request as "request #<number>" linked by the
+  profile's request address, separated by commas; the day the item became blocked, when the cache holds it
+  (`storage.md` R19); and "blocked", in an outlined chip (`application-theme.md` R8), or "can be unblocked". Without such an item, or without the `dependencies` object
+  of the profile, there is no panel.
+- **R38.** When the panel of R37 is shown and themes are on a cycle, it names them and says that removing one of
+  their dependencies orders them. On the themes page, when the order of R34 holds a theme, the panel also shows
+  "Recommended order": the themes in that order, each linked to its report (`themes.md` R8), followed by "blocks
+  <n> times" when its items block others (R33) and "<n> items waiting" when some of its items wait (DEP-15). The
+  work items page shows no order.
+- **R39.** When the work items page is shown and R36 reports pairs, it shows, above the panel of R37, the heading
+  "<n> work items blocked by a later release", a sentence that says what to do, and a table of the pairs: the
+  blocked item, "#<number>" linked, and its title; its release; the blocker, the same way; the blocker's release
+  (DEP-17). Without a pair there is nothing; the themes page never shows it.
+
+#### The settings
+
 - **R25.** When a profile holds the `dependencies` object, HERMES validates its keys as it validates the others
   (`skeleton.md` R6), every problem listed: every text and marker of § Interfaces is non-empty, the sync marker holds
   `{ids}`, the start marker of a context table and each address hold `{id}`, the request link is a regular expression
@@ -417,6 +468,26 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (`TextsTest.kt::wordsTheTextsOfTheRun`); the preview and the history of a profile in French show the writes in
   French (`SyncPageTest.kt::wordsTheWritesInTheLanguageOfTheProfile`); a value that looks like a placeholder is
   kept as written (`DependencyRunTest.kt::fillsTheSentenceOfANoteOnce`).
+- R33: the counts by theme, several themes on both sides, an unread blocker, a lifted one, a closed item, an item
+  that names itself, a dependency inside one theme (`DependencyPanelsTest.kt::readsTheDependenciesBetweenThemes`);
+  the fixture `dependencies/themeDependencyOrder.json` replays.
+- R34: the theme that blocks the most first, then by name, a chain, a cycle reported apart with a theme that blocks
+  it and themes that wait for it ordered around it, nothing to order
+  (`DependencyPanelsTest.kt::ordersTheThemesBlockersFirst`); the same fixture replays.
+- R35: what still blocks and what is lifted in the order declared, a request alone, everything lifted, an item that
+  names itself, a closed item, the order by number (`DependencyPanelsTest.kt::listsTheOpenItemsThatDeclareABlocker`);
+  the fixture `dependencies/blockedItems.json` replays.
+- R36: a later release, an equal one, a title that is not a bare version, an undated, closed or unread item, a
+  blocker whose development is finished, the three sort keys
+  (`DependencyPanelsTest.kt::reportsTheBlockersOfALaterRelease`); the fixture `dependencies/versionInversions.json`
+  replays.
+- R37: the summary, the sentence, the caption, every cell of the table and its links, on a filtered page; no themes
+  column without theme labels; no panel without the `dependencies` object or without an open item that declares a
+  blocker, on both pages (`DependencyPanelsPageTest.kt::listsTheBlockedItemsInAFoldedPanel`).
+- R38: the order with its links and counts on the themes page, the cycle named on both pages, neither without a
+  cycle or a dependency between themes (`DependencyPanelsPageTest.kt::givesTheOrderOfTheThemesOnTheirPage`).
+- R39: the heading, the sentence and the row, nothing with equal releases, nothing on the themes page
+  (`DependencyPanelsPageTest.kt::warnsOfABlockerPlannedForALaterRelease`).
 - R25: a full `dependencies` object decodes, with its defaults; every problem is listed
   (`ProfileTest.kt::readsTheDependencySettings`, `ProfileTest.kt::listsEveryProblemOfTheDependencySettings`).
 
@@ -433,11 +504,8 @@ Phase 5, named here.
   brings "Sync everything" (PRV-07).
 - **The progress of "Synchronise everything"**: its progress page and its remaining-time estimate
   (`providers.md` § Out of scope) are deferred to #113; the operation answers when it is done.
-- **The panels**: the dependencies panel of the backlog and theme pages, DEP-15 (fixture
-  `dependencies/themeDependencyOrder.json`); the blockages panel, DEP-16 (fixture `dependencies/blockedItems.json`);
-  the version inversion alert, DEP-17 (fixture `dependencies/versionInversions.json`): #114, the slice "Backlog
-  steering" having been closed without them. The three fixtures stay pending until then. Editing the blockers from
-  the item edit form, DEP-22, is `backlog.md` R13 and R14. The preview shows each write with its cause, not the
+- **The pages**: editing the blockers from the item edit form, DEP-22, is `backlog.md` R13 and R14. The panel of
+  R37 is not on the report of one theme, where the reference does not show it either. The preview shows each write with its cause, not the
   current and target values side by side as the reference's page does (DEP-29), the lines of a description apart
   (`dry-run.md` R10): the journal text names the target.
 - **The labels after a label write** (fixture `dependencies/applyLabelChange.json`): the reference predicts them, a
@@ -462,10 +530,20 @@ Phase 5, named here.
 - The plan of writes is a `WorkItemChange` per item and per step, ready for `DeliveryTracker.update`: the labels of
   R8, the labels and milestone of R12, and the description of R13 and R14 when R4 finds it changed. Nothing is sent
   here.
-- The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) registers the replays of nine fixture files of
-  `conformance/fixtures/dependencies/`; the domain joins the started domains with its last slice ("Backlog steering"),
-  so its four other files stay pending until then. The replay holds the link syntax and the texts that the fixtures do
-  not give.
+- `Panels.kt`: `ThemeEdge`, `ThemeOrder`, `BlockedItem`, `VersionInversion`; `themeDependencyOrder` (R33, R34),
+  which takes the themes of each item by its number, `blockedItems` (R35) and `versionInversions` (R36), pure
+  functions of the `DependencyItem`s read. They reuse `blockerStatus`, the cycle search of the propagation
+  (`cycleMembers`, over themes here) and its comparison of releases (`higher`, `RELEASE_ORDER`).
+- `DependencyPanels.kt`, in the application: `dependencyPanels` builds a `DependencyItem` per cached work item, its
+  blockers read from the section of its description as the run reads them, its release from its milestone and its
+  themes from its labels (`themeNames`), and computes the three results off the request thread;
+  `dependencyPanel` (R37, R38) and `versionInversionAlert` (R39) write them. `BacklogPage.kt` calls both under the
+  counters of the page, above the list, over the whole cache; `ThemesPage.kt` calls the panel with the order, above
+  the table of the themes. The texts are the `dependencyPanel.*` and `inversions.*` keys of the two catalogues.
+- The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) registers the replays of twelve fixture files of
+  `conformance/fixtures/dependencies/`; `applyLabelChange.json` stays pending (§ Out of scope). The replay holds the
+  link syntax and the texts that the fixtures do not give, writes the workflow state of a panel fixture's item as
+  its label, and gives the blocked items the themes that the fixture lists with each item.
 - `Run.kt`: `DependencyRun` (R15 to R24), built with a `DeliveryTracker`, the profile's `DependencySettings`, the
   connector's work-item link, the request versions, what is known of the requests and the requests linked to each
   work item (none by default). `plan()` reads the items and milestones (R15), then runs the private steps over a
@@ -555,6 +633,8 @@ string has at least one character, and every list holds strings of at least one 
 | R28 | `Run.kt` | `DependencyRunTest.kt` |
 | R29 to R31 | `SyncPage.kt` | `SyncPageTest.kt` |
 | R32 | `Run.kt` (`RunText`, `RunTextKind`), `DryRun.kt::worded`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt::wordsTheTextsOfTheRun`, `SyncPageTest.kt::wordsTheWritesInTheLanguageOfTheProfile`, `DependencyRunTest.kt::fillsTheSentenceOfANoteOnce` |
+| R33 to R36 | `Panels.kt`, `Propagation.kt` (`cycleMembers`, `higher`, `RELEASE_ORDER`) | `DependencyPanelsTest.kt`, `ConformanceReplayTest.kt` |
+| R37 to R39 | `DependencyPanels.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `messages.properties`, `messages_fr.properties` | `DependencyPanelsPageTest.kt` |
 | R25 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 
 ### Decisions and pitfalls
@@ -664,6 +744,28 @@ string has at least one character, and every list holds strings of at least one 
   how two parts and a cause are joined. Rejected: a catalogue in the core, for some thirty sentences.
 - **The texts of WALL-E's reminders stay English sentences** (2026-12-22, #194): only WALL-E shows them, and it prints
   English. They take the same form the day a page shows them.
+- **Only the themes of a cycle are set apart** (2026-12-23, #114, DEP-15): the reference reports as a cycle every
+  theme its ordering never reaches, so every theme that waits for a cycle, however far, loses its place. The rewrite
+  fixes it, as it does for the items (answer 1 above): the cycle is named, and the other themes stay ordered. A
+  theme that waits for a cycle still comes after the themes that block that cycle, so the order is the one a
+  reader would follow once the cycle is broken. Rejected: ordering as if the themes of the cycle were absent, which
+  can put a theme that waits for the cycle before one that blocks it. The case `cycle` of the fixture was changed in
+  the exporter so that no theme waits for its cycle, and the defect is in the file's `excluded` (`conformance.md`).
+- **"Blocked" in the panel is R7's** (2026-12-23, #114, DEP-16): the reference calls an item blocked only while a
+  work item blocks it, so an item that waits for a request alone reads "can be unblocked" in its panel while its
+  derived state says blocked. One rule serves both here; the case `lifted-and-requests` of the fixture was changed
+  in the exporter so that it no longer reaches the defect, listed in the file's `excluded`. The same goes for an
+  item that names itself, which the reference lists among its own blockers and R7 leaves out.
+- **A blocker whose development is finished still counts in R36** (2026-12-23, #114): the alert is about planning,
+  like the propagation of releases (R9), which follows every dependency between two open items. A blocker of a
+  later release that is nearly done still says that one of the two releases is wrong.
+- **The panels read the whole cache** (2026-12-23, #114): as in the reference, a filter of the work items page does
+  not narrow them; a blocker outside the filter would otherwise read as unread. They are computed on each request,
+  from the descriptions in the cache: a few hundred items take a few milliseconds, and nothing is stored.
+- **Two columns instead of struck-through numbers** (2026-12-23, #114): the reference strikes the lifted blockers
+  through in one cell, which a screen reader does not say. "Still blocking" and "Lifted" say it in the headings.
+- **No panel without an open item that declares a blocker** (2026-12-23, #114): a dependency between themes needs
+  such an item, so this one test covers the reference's two ("no dependency and no blocked item").
 
 ### Open questions
 

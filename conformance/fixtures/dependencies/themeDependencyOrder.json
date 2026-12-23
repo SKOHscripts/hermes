@@ -361,24 +361,21 @@
       "today": "2026-03-18"
     },
     {
-      "description": "Themes of a cycle, and every theme downstream of it, are reported apart and not ordered.",
+      "description": "The themes of a cycle are reported apart and not ordered; the other themes keep their order.",
       "expected": {
         "blockedCount": {
           "alpha": 1,
           "beta": 1,
-          "delta": 1,
           "gamma": 1
         },
         "blockingCount": {
-          "alpha": 2,
+          "alpha": 1,
           "beta": 1,
-          "gamma": 1
+          "delta": 1
         },
         "cycles": [
           "alpha",
-          "beta",
-          "delta",
-          "gamma"
+          "beta"
         ],
         "edges": [
           {
@@ -386,20 +383,19 @@
             "blocker": "alpha"
           },
           {
-            "blocked": "gamma",
-            "blocker": "alpha"
-          },
-          {
             "blocked": "alpha",
             "blocker": "beta"
           },
           {
-            "blocked": "delta",
-            "blocker": "gamma"
+            "blocked": "gamma",
+            "blocker": "delta"
           }
         ],
         "hasDependencies": true,
-        "order": []
+        "order": [
+          "delta",
+          "gamma"
+        ]
       },
       "features": [
         "DEP-15"
@@ -441,7 +437,7 @@
           },
           {
             "blockedBy": [
-              1
+              4
             ],
             "id": 3,
             "liftedRequests": [],
@@ -454,9 +450,7 @@
             "workflowState": null
           },
           {
-            "blockedBy": [
-              3
-            ],
+            "blockedBy": [],
             "id": 4,
             "liftedRequests": [],
             "open": true,
@@ -573,6 +567,22 @@
     }
   ],
   "domain": "dependencies",
+  "excluded": [
+    {
+      "behaviour": "A theme blocked by a theme of a cycle, directly or through others, is reported with the cycle and not ordered.",
+      "features": [
+        "DEP-15"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite fixes it (owner's decision)."
+    },
+    {
+      "behaviour": "An item whose section names itself counts as blocked and as blocking.",
+      "features": [
+        "DEP-15"
+      ],
+      "reason": "reference defect: not reproduced, the rewrite fixes it (owner's decision)."
+    }
+  ],
   "format": 1,
   "function": "themeDependencyOrder",
   "kind": "function",

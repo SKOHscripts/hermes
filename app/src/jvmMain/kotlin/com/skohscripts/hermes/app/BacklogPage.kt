@@ -85,6 +85,8 @@ private class BacklogModel(
     val dashboard: VersionDashboard? = null,
     /** The team flow (forecast R24). */
     val flow: TeamFlow? = null,
+    /** The panels of the dependencies, over the whole cache (dependencies R37, R39). */
+    val dependencies: DependencyPanels? = null,
 )
 
 private val BULK_SCRIPT: String = BacklogModel::class.java.getResource("/bulk.js")!!.readText()
@@ -135,6 +137,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             val model = BacklogModel(
                 profile, notice.take(), refreshedAt, cached, filter, items, backlogHygiene(items, day, STALE_DAYS), milestones.filter { it.open }.map { it.title }, dashboard,
                 withContext(Dispatchers.Default) { teamFlow(profile, cached, items, kotlinx.datetime.LocalDate.parse(day)) },
+                withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies) },
             )
             call.respondHtml {
                 pageHead(message("backlog.title"))
@@ -200,6 +203,11 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
         a(href = address(BacklogFilter(state = WorkItemState.CLOSED))) { +message("backlog.closed", model.items.count { it.state == WorkItemState.CLOSED }) }
         +" · "
         a(href = address(filter, "/work-items.csv")) { +message("backlog.export") }
+    }
+    // Over the whole cache, whatever the filter (dependencies R37, R39).
+    model.dependencies?.let {
+        versionInversionAlert(it)
+        dependencyPanel(it, withOrder = false)
     }
     if (model.items.isEmpty()) {
         p { +message("backlog.noMatch") }

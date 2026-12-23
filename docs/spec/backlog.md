@@ -43,7 +43,9 @@ then the one user of the machine sees everything.
 - **R1.** When `GET /work-items` is requested, HERMES answers 200 with a page titled "Work items · HERMES" that shows
   the heading "Work items", the line "<project> on <host>", "<n> work items in the cache." ("1 work item in the
   cache."), the refresh line and the notice of `work-queues.md` R25, and the inventory of the cached work items of
-  the profile's project (`storage.md` R13), open and closed (BKL-01, the header of BKL-18). The page reads nothing
+  the profile's project (`storage.md` R13), open and closed (BKL-01, the header of BKL-18). Above the inventory it
+  also shows the alert of the releases out of order and the panel of the dependencies, when they have something to
+  say (`dependencies.md` R37, R39). The page reads nothing
   from the tracker. When the cache holds no work item of the project, it shows "The cache holds no work item: refresh
   the backlog." in place of the inventory.
 - **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12):

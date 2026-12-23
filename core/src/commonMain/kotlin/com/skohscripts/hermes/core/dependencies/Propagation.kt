@@ -107,11 +107,11 @@ fun PlannedChange.toWorkItemChange(currentPriority: Int?, scale: List<String>, m
 
 private fun oneLevelAbove(level: Int) = maxOf(1, level - 1)
 
-/** The items on a cycle (R9): those that reach themselves through their blockers, one search per item. */
-private fun cycleMembers(edges: List<Pair<Long, Long>>): Set<Long> {
+/** The items, or the themes (R34), on a cycle (R9): those that reach themselves through their blockers, one search per item. */
+internal fun <T> cycleMembers(edges: List<Pair<T, T>>): Set<T> {
     val blockers = edges.groupBy({ it.first }, { it.second })
     return blockers.keys.filterTo(HashSet()) { start ->
-        val seen = HashSet<Long>()
+        val seen = HashSet<T>()
         val next = ArrayDeque(blockers.getValue(start))
         var found = false
         while (next.isNotEmpty() && !found) {
@@ -202,11 +202,13 @@ private fun harmonised(title: String, suffix: String): String {
 private val VERSION = Regex("v?(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?")
 
 /** True when release [a]'s version is higher than [b]'s: the first version found in each title, none the lowest (R11). */
-private fun higher(a: String, b: String): Boolean {
+internal fun higher(a: String, b: String): Boolean = RELEASE_ORDER.compare(a, b) > 0
+
+/** Releases by their version, the lowest first (R11, R36). */
+internal val RELEASE_ORDER: Comparator<String> = Comparator { a, b ->
     val x = versionKey(a)
     val y = versionKey(b)
-    for (i in 0..2) if (x[i] != y[i]) return x[i] > y[i]
-    return false
+    (0..2).firstOrNull { x[it] != y[it] }?.let { x[it].compareTo(y[it]) } ?: 0
 }
 
 private fun versionKey(title: String): List<Long> {

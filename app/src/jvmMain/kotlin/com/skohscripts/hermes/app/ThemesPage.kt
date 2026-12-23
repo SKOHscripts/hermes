@@ -84,7 +84,7 @@ private class Themes(val profile: Profile, val items: Map<Long, WorkItem>, val p
     val prefix: String = dependencies?.themes?.prefix.orEmpty()
 }
 
-private fun reportAddress(name: String) = "/themes/${name.encodeURLPathPart()}"
+internal fun reportAddress(name: String) = "/themes/${name.encodeURLPathPart()}"
 
 /**
  * The name of a theme as a form gives it (themes R12): without the prefix of the theme labels when it was typed, each
@@ -293,6 +293,8 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
         .filter { it.isNotEmpty() && !it.startsWith(rules.separator) && it !in borne }.distinct().sorted()
     val rows = themesOverview(plan, rules, empty)
     p { +message("themes.count", rows.size) }
+    // The order to treat the themes in, by their dependencies (dependencies R37, R38).
+    dependencyPanels(themes.items.values.toList(), themes.dependencies)?.let { dependencyPanel(it, withOrder = true) }
     if (rows.isNotEmpty()) {
         table {
             thead {

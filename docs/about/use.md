@@ -65,6 +65,8 @@ that block it: HERMES then updates the "blocked by" links of the tracker and the
 previous text it keeps. To change
 several items at once, tick their rows and fill the form under the table: a milestone to set or to remove, labels
 to add or to remove, a theme to add or to remove. The page then says how many items changed and which ones failed.
+Above the list, a folded panel "Dependencies" names every open item that declares a blocker, what still blocks it
+and what is already lifted, and the page warns when an open item waits for an item planned for a later release.
 
 The "Milestones" page lists the releases of the project and lets you create one, change its dates and its
 description, close it or reopen it. For each release it shows where it stands: the progress, what is done and what
@@ -84,7 +86,8 @@ over to the next one. The title of a release opens its dashboard, above the work
 open items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, drawn
 from what each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel "Team flow" of the page of work items gives the pace of
 the team, its delivery time (the days within which 85 % of the closed work items were delivered) and the open work
-items that have been waiting longer than that. The page "Themes" lists every theme of the project with its progress and the open work items that have none; the
+items that have been waiting longer than that. The page "Themes" lists every theme of the project with its progress and the open work items that have none, and,
+in its panel "Dependencies", the order to treat the themes in when the items of one block those of another; the
 report of a theme gives the list of its open work items in the order to handle them, with a button that copies it
 into a mail. The same page creates a theme, renames one with its sub-themes, and deletes one: the work items stay. The page
 "Release notes" drafts a release note from one or several parent work items: one section per parent and per child

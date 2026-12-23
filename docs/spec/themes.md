@@ -56,7 +56,9 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   followed by its full label in brackets; its work items, closed, open, must-have and optional counts; its progress
   as a bar followed by "<p> % (<c> % closed)"; its open items by state, "<state>: <n>" separated by " · ", a
   near-final state followed by "(development done)"; and its open items without state (SUB-01, SUB-08). When no
-  cached work item bears a theme, the page says "No work item of the cache bears a theme." and has no table. When
+  cached work item bears a theme, the page says "No work item of the cache bears a theme." and has no table. Above
+  the table, the page shows the panel of the dependencies, with the order to treat the themes in
+  (`dependencies.md` R37, R38). When
   the profile has no `dependencies.themes`, the page says "The profile <name> names no theme labels:
   `dependencies.themes` gives their prefix and their separator." and nothing else under its header.
 - **R5.** When the page of R4 is shown, HERMES lists under "Open work items without theme (<n>)" every open work

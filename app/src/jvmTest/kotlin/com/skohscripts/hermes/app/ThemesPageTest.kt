@@ -77,6 +77,9 @@ class ThemesPageTest {
 
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/themes").bodyAsText())?.groupValues?.get(1)?.let(::visible)
 
+    /** The rows of the tables of the themes: those of the dependencies panel, which comes first, have their own tests (`DependencyPanelsPageTest`). */
+    private fun themeRows(html: String) = rows(html.replace(Regex("<details><summary>Dependencies.*?</details>", RegexOption.DOT_MATCHES_ALL), ""))
+
     private fun cachedLabels() = store.workItems(API, PROJECT).associate { it.number to it.labels }
 
     private fun assertParts(html: String, vararg parts: String) {
@@ -105,7 +108,7 @@ class ThemesPageTest {
                     // In the blocked state: not on its way, and not without state.
                     listOf("ops (theme:ops)", "1", "0", "1", "0", "0", "0 % (0 % closed)", "state::blocked: 1", "0"),
                 ),
-                rows(html).mapIndexed { index, row -> if (index == 0) row else row.dropLast(1) },
+                themeRows(html).mapIndexed { index, row -> if (index == 0) row else row.dropLast(1) },
             )
         }
         store.replaceProjectCache(API, PROJECT, listOf(item(1, "state::ready")), emptyList())
@@ -136,12 +139,12 @@ class ThemesPageTest {
             assertEquals(listOf("theme:ops:alerts", "theme:spare"), Regex("<li>([^<]*)<").findAll(listed).map { it.groupValues[1].trim() }.toList())
             assertParts(listed, "<summary>Edit theme:spare</summary>", "<input type=\"hidden\" name=\"theme\" value=\"spare\">")
             // The table has the same three themes; "ops" now has a sub-theme.
-            assertEquals(4, rows(html).size)
+            assertEquals(4, themeRows(html).size)
         }
         fake.fault = Fault.Status(500)
         page("/themes") { html ->
             assertEquals("The labels of the tracker could not be read: the themes without work item are not listed.", section(html, "Themes without work item (0)"))
-            assertEquals(4, rows(html).size)
+            assertEquals(4, themeRows(html).size)
         }
         assertEquals(listOf("themes: the labels of the tracker were not read: the tracker answered HTTP 500"), errors)
     }
@@ -157,7 +160,8 @@ class ThemesPageTest {
             "<h2>New theme</h2>", "<form action=\"/themes\" method=\"post\">", "Name, after theme: <input type=\"text\" name=\"name\" required=\"required\">",
             "<input type=\"color\" name=\"color\" value=\"#6699cc\">", "<button type=\"submit\">Create the theme</button>",
         )
-        assertEquals(3, Regex("<details>").findAll(html).count())
+        // One folded form per theme; the dependencies panel, folded too, is not one of them.
+        assertEquals(3, Regex("<details><summary>Edit ").findAll(html).count())
     }
 
     /** themes R12: a theme is created under the prefix with its colour, its levels trimmed; a name with an empty level and a refusal of the tracker are said; a form of another site is refused. */

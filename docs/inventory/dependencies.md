@@ -45,7 +45,7 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Decisions
 
-- **Reference defects are fixed, not reproduced** (owner, 2026-12-18): the rewrite corrects DEP-05 (non-positive numbers are re-appended when blockers are merged), DEP-15 (themes downstream of a cycle are listed as cycles), DEP-12 (items downstream of a cycle are reported as cycles) and DEP-07 (the releases of closed items are harmonised). The corrected behaviour is written in the
+- **Reference defects are fixed, not reproduced** (owner, 2026-12-18): the rewrite corrects DEP-05 (non-positive numbers are re-appended when blockers are merged), DEP-15 (themes downstream of a cycle are listed as cycles), DEP-12 (items downstream of a cycle are reported as cycles), DEP-07 (the releases of closed items are harmonised) and, found on 2026-12-23 (#114), DEP-16 (an item that waits for a request alone reads as unblockable, and an item that names itself is listed among its own blockers; DEP-15 counts the second one too). The corrected behaviour is written in the
   domain's spec, and the parity oracle does not pin the defect ([conformance spec](../spec/conformance.md)).
 
 ## Done when
