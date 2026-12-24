@@ -295,7 +295,6 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
             attributes["aria-label"] = message("dashboard.burnup.label", row.release, "${last.scope}", "${last.delivered}", "${last.date}")
             attributes["viewBox"] = "0 0 100 36"
             attributes["preserveAspectRatio"] = "none"
-            attributes["style"] = "width: 100%; max-width: 48rem; height: 12rem; overflow: visible"
             unsafe {
                 fun line(points: List<ChartPoint>, stroke: String) {
                     if (points.isNotEmpty()) +"<polyline points=\"${points(points)}\" fill=\"none\" stroke=\"currentColor\" vector-effect=\"non-scaling-stroke\" $stroke/>"
@@ -383,7 +382,6 @@ private fun FlowContent.roadmapBody(releases: Releases, project: String) {
                             ).joinToString(", ")
                             attributes["viewBox"] = "0 0 100 6"
                             attributes["preserveAspectRatio"] = "none"
-                            attributes["style"] = "width: 100%; min-width: 24rem; height: 1.2rem; overflow: visible"
                             unsafe {
                                 val left = roadmap.place(row.start)
                                 val width = maxOf(roadmap.place(row.end) - left, 0.8)

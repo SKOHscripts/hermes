@@ -68,6 +68,10 @@ section.card:has(> .figures) { margin-top: var(--space-5); }
 .dashboard > h2 + p { margin-top: var(--space-1); }
 /* Its chart stands clear of its heading: the line of the scope is drawn on the top edge. */
 .dashboard svg { display: block; margin-top: var(--space-4); }
+/* A drawing takes its size here, as every length of a page (R5): the burn-up of a version, as wide as a text at
+   most; the bar of a release on the roadmap, as wide as its column and as tall as a line. */
+.dashboard svg { width: 100%; max-width: var(--doc-measure); height: calc(var(--space-8) * 4); overflow: visible; }
+td > svg { width: 100%; min-width: var(--card-min); height: var(--line-body-m); overflow: visible; }
 /* A day as a figure is never cut in two (R11); the narrow screen gives it the room, with the tables below. */
 .figures .figure-day { white-space: nowrap; }
 /* What the figures of a card rest on, under them: quieter, after a separator (R11). */

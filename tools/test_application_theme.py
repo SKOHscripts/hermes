@@ -25,6 +25,18 @@ class ApplicationThemeTest(unittest.TestCase):
         # A value written in the sheet is found, with its line.
         self.assertEqual([(1, "color: #123456")], make_theme.literals("p { color: #123456; }"))
 
+    def test_pages_write_no_style_of_their_own(self):
+        """application-theme R5: only what a copy takes writes inline styles, and the two drawings take their size from the stylesheet."""
+        copies = {"LinkExports.kt", "ThemesPage.kt", "ToDoView.kt"}
+        pages = (ROOT / "app" / "src" / "jvmMain" / "kotlin").rglob("*.kt")
+        styled = {page.name for page in pages if re.search(r'\bstyle = "|\["style"\]', page.read_text(encoding="utf-8"))}
+        self.assertEqual(set(), styled - copies)
+        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
+        for selector in (".dashboard svg", "td > svg"):
+            sizes = [dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for found, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet) if found.strip() == selector]
+            self.assertEqual(["100%"], [size["width"] for size in sizes if "width" in size], selector)
+            self.assertTrue(any(size.get("height", "").startswith(("var(", "calc(var(")) for size in sizes), selector)
+
     def test_navigation_rows_come_from_the_theme(self):
         """application-theme R5: the two rows of the navigation are components of the suite theme at the pin, and the application's stylesheet only draws the line under them."""
         theme = (ROOT / "wip" / "tools" / "suite" / "theme.css").read_text(encoding="utf-8")

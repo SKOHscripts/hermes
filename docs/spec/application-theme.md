@@ -52,13 +52,15 @@ no value of its own and nothing fetched from elsewhere.
   on, the header says so, in a sentence of its own (`dry-run.md` R5). The banner of a shared view follows the
   header (`exports-and-sharing.md` R11).
 - **R5.** The rows of the navigation are the theme's own components. For the rest, the application's stylesheet
-  gives the elements of the pages the look of the theme's components: the
-  page frame, headings, tables as data tables (on a card, a separator between rows, the header kept in view, the
-  veil on the row under the pointer), buttons as pills, fields, groups of fields as cards, the notices (a status,
-  an alert in the error colours, a note), the tiles of the home page. It writes no colour, length or font of its
-  own: every value reads a token. No page is wider than a screen of 360 px: under 40rem of width, a table wider
-  than the page scrolls sideways inside its card. Under its title, a page that reads the project names it and its
-  tracker in one line, in the secondary colour.
+  gives the elements of the pages the look of the theme's components: the page frame, headings, tables as data
+  tables (on a card, a separator between rows, the header kept in view, the veil on the row under the pointer),
+  buttons as pills, fields, groups of fields as cards, the notices (a status, an alert in the error colours, a
+  note), the tiles of the home page. It writes no colour, length or font of its own: every value reads a token. No
+  page writes a style of its own either: only what a copy takes keeps inline styles (the to-do list, the summary of
+  a theme, the table of the links to copy), and a drawing, the burn-up of a version or the bar of a release, takes
+  its size from the stylesheet. No page is wider than a screen of 360 px: under 40rem of width, a table wider than
+  the page scrolls sideways inside its card. Under its title, a page that reads the project names it and its tracker
+  in one line, in the secondary colour.
 - **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
   followed, it is shown at the scroll position it was left at (CFG-35).
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and loses
@@ -205,16 +207,18 @@ no value of its own and nothing fetched from elsewhere.
   a page of the navigation, a page outside it (`ThemeTest.kt::marksWhereTheReaderIs`); the header looked at in
   Chromium at 1280 and 360 px, light and dark, on the demo (manual check, 2026-12-24).
 - R5: the application's stylesheet reads only tokens, and every token it reads exists
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); the rows of the
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); no page but the three
+  that hold a copy writes an inline style, and the two drawings are sized by the stylesheet
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_pages_write_no_style_of_their_own`); the rows of the
   navigation are components of the theme at the pin, and the stylesheet only draws the line under them
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the rule
-  of the narrow screen is in the stylesheet, and leaves a table with inline styles alone
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the rule of
+  the narrow screen is in the stylesheet, and leaves a table with inline styles alone
   (`tools/test_application_theme.py::ApplicationThemeTest.test_narrow_screen_keeps_a_table_in_its_card`); the
-  thirteen pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider
-  than the screen, and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the project
-  line under the title of the pages that read the project, and none on the home page, the settings and the roles
-  (`ThemeTest.kt::mutesTheProjectLine`); the pages looked at in Firefox at 1280 and 360 px, light and dark
-  (manual check, listed in the pull request).
+  thirteen pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider than
+  the screen, and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the project line under
+  the title of the pages that read the project, and none on the home page, the settings and the roles
+  (`ThemeTest.kt::mutesTheProjectLine`); the pages looked at in Firefox at 1280 and 360 px, light and dark (manual
+  check, listed in the pull request).
 - R6: the position kept after a form and after a link to the same page, not after a link to another page
   (manual check with the script run on a stand-in page, listed in the pull request).
 - R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it, with
@@ -311,7 +315,7 @@ None. The script keeps the path and the position of the page in the session stor
 |---|---|---|
 | R1, R2, R3 | `Theme.kt`, `RoleGate.kt`, `app/build.gradle.kts` | `ThemeTest.kt` |
 | R4 | `ToDoView.kt`, `assets/app.css` | `ThemeTest.kt` |
-| R5 | `assets/app.css`, `Theme.kt`, the pages that read the project | `tools/test_application_theme.py`, `ThemeTest.kt` |
+| R5 | `assets/app.css`, `Theme.kt`, `ReleasePages.kt` (`versionDashboard`, `roadmap`), the pages that read the project | `tools/test_application_theme.py`, `ThemeTest.kt` |
 | R6 | `assets/app.js` | manual |
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
 | R8 | `Theme.kt`, `ReleasePages.kt`, `MilestonesPage.kt`, `BacklogPage.kt`, `ToDoView.kt`, `DependencyPanels.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `DryRun.kt`, `HistoryPage.kt`, `RolesPages.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
@@ -385,6 +389,11 @@ None. The script keeps the path and the position of the page in the session stor
   lists made to be copied keep their inline styles on a light sheet.
 - **Pitfall**: the shared components set the margins of headings and paragraphs to zero; the application's
   stylesheet gives the flow its spacing.
+- **The drawings take their size from the stylesheet** (2026-12-24, #204): the burn-up of a version and the bar of a
+  release wrote their width and their height in the page, the last lengths a page wrote outside a copy. They read
+  tokens now, at the nearest value: the burn-up keeps its height, four times the largest space, and is as wide as a
+  document at most; the bar is as tall as a line of text and never narrower than a card. A test names the three
+  pages that may still write an inline style, those that hold a copy (#172).
 - **A menu is a `details` element, without script** (2026-12-24, #204): the values of a filter are boxes of the form
   that asks the page again, and the forms of a row are forms, so a panel that opens and closes is all that was
   missing. Rejected: the list boxes of several values that the page had, four tall boxes in the line of the filters;
