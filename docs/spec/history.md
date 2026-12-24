@@ -47,8 +47,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   R9).
 - **R3.** In a whole synchronisation, the refresh writes one entry: "done" with the sentence of its counts, or
   "failed" with the sentence of its failure (PRV-20). It comes after the entries of the requests and before those of
-  the work items written, as every write waits for the whole plan (`dry-run.md` R6). The second refresh, which reads again what the run wrote,
-  writes an entry only when it fails.
+  the work items written, as every write waits for the whole plan (`dry-run.md` R6). The second refresh, which reads
+  again what the run wrote, writes an entry only when it fails.
 - **R4.** The dependency run writes one entry "note" for each of its notes, worded in the language of the profile
   (`dependencies.md` R32), then one entry for each write, about
   its work item, with the text of the write, which says its cause, worded the same way: "done", or "failed" followed
@@ -58,13 +58,15 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
 
 #### The page
 
-- **R5.** `GET /history`, for the right "history", shows the 2,000 newest entries of the project, grouped by
-  run, the last run first and open, the others folded. The summary of a run gives its start, its source, and its
-  counts: "<n> entries: <d> done, <n> notes, <f> failed". Under it, a table: the time, what the entry is about,
-  the outcome and the text. A work item is "#<number>", linked to its address when the cache has it; a request is
-  "request #<number>", linked when the profile gives the address of a request (PRV-28, PRV-29). When older
-  entries exist, the page says "Only the 2,000 newest entries are shown." Without entry: "Nothing was
-  synchronised yet."
+- **R5.** `GET /history`, for the right "history", shows the 2,000 newest entries of the project, grouped by run,
+  each run a folded panel of the theme (`application-theme.md` R11), the last run first and open, the others folded.
+  The line of a run gives its start, in the monospace, its source, "<n> entries: <d> done" in the secondary colour
+  ("1 entry"), then, only when the run has some, its notes in an outlined chip, "<n> notes" ("1 note"), and its
+  failures in a red one, "<f> failed". Under it, a table: the time, in the monospace, what the entry is about, the
+  outcome in a chip, green for "done", outlined for "note" and red for "failed", and the text. A work item is
+  "#<number>", in the monospace, linked to its address when the cache has it; a request is "request #<number>",
+  linked when the profile gives the address of a request (PRV-28, PRV-29). When older entries exist, the page says
+  "Only the 2,000 newest entries are shown." Without entry: "Nothing was synchronised yet."
 - **R6.** The navigation has the entry "History", and the roles ask for the right "history" to read it
   (`roles-permissions.md` R10).
 
@@ -96,8 +98,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   description, a request that cannot be read (`HistoryPageTest.kt::journalsTheSynchronisationOfTheLinks`).
 - R3, R4: the refresh, the notes and the writes of the run with their causes, a refresh that fails
   (`HistoryPageTest.kt::journalsAWholeSynchronisation`).
-- R5: the page of several runs, the open one, the links, the limit and the empty page
-  (`HistoryPageTest.kt::showsTheHistory`).
+- R5: the page of several runs, the open one, the line of a run with its chips, the chips of the outcomes, the
+  links, the limit and the empty page (`HistoryPageTest.kt::showsTheHistory`).
 - R6: the entry of the navigation and the right asked (`HistoryPageTest.kt::showsTheHistory`).
 
 ### Out of scope

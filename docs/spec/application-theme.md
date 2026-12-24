@@ -82,9 +82,10 @@ no value of its own and nothing fetched from elsewhere.
   whose PDF would lack a text (an outline, `release-notes.md` R15), and, on "Links", the status of a resolved
   request (green), a drift (an outline), a sync that failed (red, `links.md` R10, R16) and the workbook to import
   again (an outline, `collaborative-priorities.md` R14), and, on "Synchronise", the dry run while it is on (an
-  outline, `dry-run.md` R4). The bar of a release on the roadmap is red when
-  the release is late or overloaded, green when it is done, and of the colour of the text otherwise (parts of FCS-29
-  and RPT-07).
+  outline, `dry-run.md` R4), and, on "History", the outcome of an entry and the notes and failures of a run (green
+  for "done", an outline for a note, red for a failure, `history.md` R5). The bar of a release on the roadmap is red
+  when the release is late or overloaded, green when it is done, and of the colour of the text otherwise (parts of
+  FCS-29 and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
   team" on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links",
   "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
@@ -123,6 +124,7 @@ no value of its own and nothing fetched from elsewhere.
   writes by kind (`dependencies.md` R31, `dry-run.md` R8); their names are long, and the numbers of a row of figures
   stay on one line when a name takes several. A card that says a state in words, the dry run on "Synchronise"
   (`dry-run.md` R4), is as wide as a text, with its chip beside its title.
+  The runs of "History" are folded panels too, the last one open, each with its table (`history.md` R5).
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
   count in the monospace and the active one pressed; the other filters are lists, then the search field when the
@@ -216,7 +218,7 @@ no value of its own and nothing fetched from elsewhere.
   third left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its outlined chip, one for
   the better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
   `forecast.md` R20; the chips of "Links", by the tests of `links.md` R10 and R16; the chip of the dry run, by the
-  test of `dry-run.md` R4.
+  test of `dry-run.md` R4; the chips of "History", by the test of `history.md` R5.
 - R9: the main button of each page of the demo, of a draft, of the sign-in page and of the settings of a profile
   kept in a file, and none on the pages that only read (`ThemeTest.kt::showsOneMainButtonAtMost`).
 - R10: the title, its line and the buttons of the five pages, "Refresh" as a text button on three of them, and
@@ -230,8 +232,8 @@ no value of its own and nothing fetched from elsewhere.
   of state as wide as a text
   (`tools/test_application_theme.py::ApplicationThemeTest.test_method_under_the_figures`); "To do", "Work items",
   "Milestones", the dashboard of a version, "Categorise", "Themes", the report of a theme, "Links", "Synchronise",
-  its preview and "Writes held back" looked at in Chromium at 1280 and 360 px, light and dark, on the demo (manual
-  check, listed in the pull request); a figure whose name is a link, by the test of `links.md` R17.
+  its preview, "Writes held back" and "History" looked at in Chromium at 1280 and 360 px, light and dark, on the
+  demo (manual check, listed in the pull request); a figure whose name is a link, by the test of `links.md` R17.
 - R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
   the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the day a text starts with in
   the monospace, the rest as text (`ThemeTest.kt::writesTheDayOfATextInTheMonospace`); the stylesheet lets the line

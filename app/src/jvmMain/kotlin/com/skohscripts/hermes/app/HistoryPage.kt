@@ -17,8 +17,8 @@ import kotlinx.html.ThScope
 import kotlinx.html.body
 import kotlinx.html.caption
 import kotlinx.html.details
-import kotlinx.html.h1
 import kotlinx.html.p
+import kotlinx.html.span
 import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
@@ -63,6 +63,9 @@ internal class Journal(private val store: LocalStore, profile: Profile, private 
     }
 }
 
+/** The chip of each outcome (history R5): green for what was done, an outline for a note, red for a failure. */
+private val OUTCOME_TONES = mapOf(Outcome.OK to "done", Outcome.INFO to "watch", Outcome.ERROR to "error")
+
 /** The page of the history of the synchronisations (history R5). */
 internal fun Application.historyPage(profile: Profile, store: LocalStore) {
     val delivery = profile.deliveryTracker
@@ -80,18 +83,25 @@ internal fun Application.historyPage(profile: Profile, store: LocalStore) {
                 pageHead(message("history.pageTitle"))
                 body {
                     pagesNav("/history", call.viewer)
-                    h1 { +message("history.heading") }
-                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    pageTitle(message("history.heading"), line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) })
                     if (runs.isEmpty()) p { +message("history.empty") }
                     if (total > entries.size) p { +message("history.limit") }
                     runs.forEachIndexed { index, run ->
-                        details {
+                        details("fold") {
                             if (index == 0) attributes["open"] = "open"
+                            // The closed line says what calls for a look: the notes and the failures, each in its chip.
                             summary {
-                                +message(
-                                    "history.run", localTime(Instant.parse(run.start)), message("history.source.${run.source}"), run.entries.size,
-                                    "${run.count(Outcome.OK)}", "${run.count(Outcome.INFO)}", "${run.count(Outcome.ERROR)}",
-                                )
+                                span(MONO) { +localTime(Instant.parse(run.start)) }
+                                +" ${message("history.source.${run.source}")} "
+                                span(SECONDARY) { +message("history.run.entries", run.entries.size, "${run.count(Outcome.OK)}") }
+                                run.count(Outcome.INFO).takeIf { it > 0 }?.let {
+                                    +" "
+                                    chip(message("history.run.notes", it), "watch")
+                                }
+                                run.count(Outcome.ERROR).takeIf { it > 0 }?.let {
+                                    +" "
+                                    chip(message("history.run.failed", "$it"), "error")
+                                }
                             }
                             table {
                                 caption { +message("history.caption", localTime(Instant.parse(run.start))) }
@@ -99,12 +109,12 @@ internal fun Application.historyPage(profile: Profile, store: LocalStore) {
                                 tbody {
                                     for (entry in run.entries) {
                                         tr {
-                                            td { +localTime(Instant.parse(entry.at)) }
+                                            td { span(MONO) { +localTime(Instant.parse(entry.at)) } }
                                             td {
-                                                entry.item?.let { linked("#$it", cached[it]?.takeIf(String::isNotEmpty)) }
+                                                entry.item?.let { item -> span(MONO) { linked("#$item", cached[item]?.takeIf(String::isNotEmpty)) } }
                                                 entry.request?.let { linked(message("history.request", "$it"), profile.dependencies?.requestAddress?.replace("{id}", "$it")) }
                                             }
-                                            td { +message("history.outcome.${entry.outcome.name}") }
+                                            td { chip(message("history.outcome.${entry.outcome.name}"), OUTCOME_TONES[entry.outcome]) }
                                             td { +entry.text }
                                         }
                                     }
