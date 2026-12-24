@@ -114,12 +114,13 @@ drafts and the page of each say what its PDF would lack: a section without text,
 beside the title of a draft, gives the note to send, laid out in the look of the suite: the title, the table of the
 components delivered, the summary, the sections you kept, each with the number of its work item, and the images of the
 tracker, embedded so that the file reads without access to it; each page names the note and counts the pages. Nothing
-is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates:
-what was created and closed, what got blocked, what joined a release, each figure against the previous period, then
-the releases still ahead. A label named in the profile lists the work items to raise at another meeting. HERMES notes,
-at each refresh, the day a work item entered its release, its workflow state and its blocked state: the first refresh
-starts from the dates of the tracker, and the ages get exact from then on. Give your profile a country, and the days
-your team does not work, for the projections to skip them.
+is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates. It
+opens on the figures of the period: what was created and closed, what got blocked, what joined a release, and the
+delivery time of the team. Under them, each figure is compared with the previous period, then come the releases still
+ahead. A label named in the profile lists the work items to raise at another meeting. HERMES notes, at each refresh,
+the day a work item entered its release, its workflow state and its blocked state: the first refresh starts from the
+dates of the tracker, and the ages get exact from then on. Give your profile a country, and the days your team does
+not work, for the projections to skip them.
 
 The "Links" page records which work items answer a request of a stakeholder: give the number of the request and
 the numbers of its work items, change them as the work is split, and delete a link recorded by mistake; neither

@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.html.BODY
+import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
@@ -40,8 +41,9 @@ import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
+import kotlinx.html.div
+import kotlinx.html.dl
 import kotlinx.html.form
-import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.input
@@ -49,6 +51,9 @@ import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.p
 import kotlinx.html.progress
+import kotlinx.html.role
+import kotlinx.html.section
+import kotlinx.html.span
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -123,7 +128,7 @@ internal fun Application.reportPage(profile: Profile, store: LocalStore, today: 
 }
 
 private fun FlowContent.item(item: WorkItem) {
-    linked("#${item.number}", item.webUrl.ifEmpty { null })
+    span(MONO) { linked("#${item.number}", item.webUrl.ifEmpty { null }) }
     +" ${item.title}"
 }
 
@@ -135,7 +140,10 @@ private fun FlowContent.itemList(heading: String, items: List<WorkItem>, detail:
         for (item in items.take(LISTED)) {
             li {
                 item(item)
-                +detail(item).filterNotNull().joinToString("") { " · $it" }
+                for (said in detail(item).filterNotNull()) {
+                    +" · "
+                    dated(said)
+                }
             }
         }
         if (items.size > LISTED) li { +message("report.others", items.size - LISTED) }
@@ -177,40 +185,52 @@ private fun BODY.report(report: Report) {
     val window = report.window
     val stats = report.stats
     val states = report.profile.dependencies?.workflowStates.orEmpty()
-    p { +message("report.period", "${window.since}", "${window.until}", window.days) }
-    p {
-        PRESETS.forEachIndexed { index, days ->
-            if (index > 0) +" · "
-            a(href = "/report?days=$days") {
-                if (report.days == days) attributes["aria-current"] = "true"
-                +message("report.preset", "$days")
-            }
-        }
-    }
-    form(action = "/report", method = FormMethod.get) {
-        p {
-            for ((name, required) in listOf("since" to true, "until" to false)) {
-                label {
-                    +"${message("report.$name")} "
-                    input(type = InputType.date, name = name) {
-                        this.required = required
-                        max = "${report.today}"
-                        if (report.days == null) value = "${if (name == "since") window.since else window.until}"
+    // The period on one line (application-theme R12): the sliding windows as segments, then the free range, a form
+    // of its own, as its first day is required.
+    div("filters") {
+        form(action = "/report", method = FormMethod.get) {
+            span("segmented") {
+                role = "group"
+                attributes["aria-label"] = message("report.windows")
+                for (days in PRESETS) {
+                    button(type = ButtonType.submit, name = "days") {
+                        value = "$days"
+                        attributes["aria-pressed"] = "${report.days == days}"
+                        +message("report.preset", "$days")
                     }
                 }
-                +" "
             }
-            button { +message("report.show") }
+        }
+        form(action = "/report", method = FormMethod.get) {
+            p {
+                for ((name, required) in listOf("since" to true, "until" to false)) {
+                    label {
+                        +"${message("report.$name")} "
+                        input(type = InputType.date, name = name) {
+                            this.required = required
+                            max = "${report.today}"
+                            if (report.days == null) value = "${if (name == "since") window.since else window.until}"
+                        }
+                    }
+                    +" "
+                }
+                button { +message("report.show") }
+            }
         }
     }
-    p {
-        +message("report.essentials", window.created.size, window.closed.size, window.newBlockages.size, window.releaseEntries.size)
-        val delivery = report.delivery
-        if (delivery.sampleSize > 0) +" · ${message("report.delivery", "${delivery.targetPercent}", "${delivery.days}")}"
-        report.flagged?.let {
-            +" · "
-            a(href = "#to-raise") { +message("report.toRaise", it.size) }
+    // The essentials of the period (weekly-report R7), with the period they are those of.
+    section("card") {
+        attributes["aria-label"] = message("figures.label")
+        dl("figures") {
+            figure(message("report.figure.created"), "${window.created.size}")
+            figure(message("report.figure.closed"), "${window.closed.size}")
+            figure(message("report.figure.blockages", window.newBlockages.size), "${window.newBlockages.size}")
+            figure(message("report.figure.entries", window.releaseEntries.size), "${window.releaseEntries.size}")
+            val delivery = report.delivery
+            if (delivery.sampleSize > 0) figure(message("report.figure.delivery"), "${delivery.days}", message("readiness.percent", "${delivery.targetPercent}"))
+            report.flagged?.let { figure(message("report.figure.toRaise"), "${it.size}", href = "#to-raise") }
         }
+        div("method") { p(SECONDARY) { +message("report.period", "${window.since}", "${window.until}", window.days) } }
     }
 
     report.flagged?.let { flagged ->
@@ -227,10 +247,10 @@ private fun BODY.report(report: Report) {
                     for (item in flagged) {
                         tr {
                             td { item(item) }
-                            td { +message(if (item.state == WorkItemState.OPEN) "state.open" else "state.closed") }
-                            td { +workflowState(item.labels, states).orEmpty() }
-                            td { +item.milestone.orEmpty() }
-                            td { +item.updatedAt.orEmpty().take(10) }
+                            td { stateChip(item.state == WorkItemState.OPEN) }
+                            td { workflowState(item.labels, states)?.let { chip(it) } }
+                            td { span(MONO) { +item.milestone.orEmpty() } }
+                            td { span(MONO) { +item.updatedAt.orEmpty().take(10) } }
                         }
                     }
                 }
@@ -246,8 +266,8 @@ private fun BODY.report(report: Report) {
             for (indicator in stats.indicators) {
                 tr {
                     th(ThScope.row) { +message("report.indicator.${indicator.key}") }
-                    td { +figure(indicator, indicator.value) }
-                    td { +figure(indicator, indicator.previous) }
+                    td { span(MONO) { +figure(indicator, indicator.value) } }
+                    td { span(MONO) { +figure(indicator, indicator.previous) } }
                     // A change for the worse is the one to look at (application-theme R8).
                     td { change(indicator).let { if (it.endsWith(message("report.change.worse"))) chip(it, "watch") else +it } }
                 }
@@ -266,7 +286,8 @@ private fun BODY.report(report: Report) {
         tbody {
             for (slice in stats.slices) {
                 tr {
-                    td { +if (slice.start == slice.end) "${slice.start}" else message("report.slice", "${slice.start}", "${slice.end}") }
+                    // The days of a slice stay on one line, as the days of the other tables do.
+                    td { span(MONO) { +if (slice.start == slice.end) "${slice.start}" else message("report.slice", "${slice.start}", "${slice.end}") } }
                     for ((name, count) in listOf("created" to slice.created, "closed" to slice.closed)) {
                         td {
                             progress {
@@ -274,7 +295,8 @@ private fun BODY.report(report: Report) {
                                 value = "$count"
                                 attributes["aria-label"] = message("report.column.$name")
                             }
-                            +" $count"
+                            +" "
+                            span(MONO) { +"$count" }
                         }
                     }
                 }
@@ -308,11 +330,11 @@ private fun BODY.report(report: Report) {
         tbody {
             for (row in ongoing) {
                 tr {
-                    td { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
-                    td { +dueText(row) }
-                    td { +projectedText(row, report.today) }
-                    td { +cautiousText(row) }
-                    td { +"${row.remaining}" }
+                    td { span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } } }
+                    td { dated(dueText(row)) }
+                    td { dated(projectedText(row, report.today)) }
+                    td { dated(cautiousText(row)) }
+                    td { span(MONO) { +"${row.remaining}" } }
                     td { risk(row, null) }
                 }
             }

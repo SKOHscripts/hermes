@@ -57,7 +57,7 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"margin": "0"}, rules[".actions > form"])
 
     def test_filters_wrap(self):
-        """application-theme R12: the filters share a line that wraps, the labels of a row wrap in their cell, and a day stays on one line."""
+        """application-theme R12: the filters share a line that wraps, the forms of a line of several forms are its pieces, the labels of a row wrap in their cell, and a day stays on one line."""
         sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
         rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
         self.assertEqual("flex", rules[".filters"]["display"])
@@ -68,6 +68,8 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"margin-left": "0"}, rules[".segmented button + button"])
         # A hidden button stays hidden, whatever the rule of the buttons says of their display.
         self.assertEqual({"display": "none"}, rules["button[hidden]"])
+        # A line made of several forms: each form is one piece of it, without a margin of its own.
+        self.assertEqual({"margin": "0"}, rules[".filters > form, .filters > form > p"])
 
     def test_menu_opens_over_what_follows(self):
         """application-theme R13: the panel of a menu is drawn over what follows, above the header of a table, at the end of the line for the menu of a row, and inside its cell on a narrow screen."""

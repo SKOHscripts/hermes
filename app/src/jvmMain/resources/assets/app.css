@@ -76,6 +76,8 @@ section.card:has(> .figures) { margin-top: var(--space-5); }
 .method p + p { margin-top: var(--space-2); }
 /* The filters of a page on one line that wraps: the state as a segmented row, then the lists (R12). */
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
+/* A line of filters made of several forms: each form is one piece of the line. */
+.filters > form, .filters > form > p { margin: 0; }
 /* The button that the Enter key of the search sends is never shown: the rule of the buttons would show it. */
 button[hidden] { display: none; }
 /* A chip hidden until it applies, on the page of a release note draft, is not drawn: the theme gives it a display. */

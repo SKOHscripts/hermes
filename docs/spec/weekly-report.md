@@ -32,15 +32,16 @@ look back at an old period. The reference is the report of the Python HERMES, in
 - **R1.** When `GET /report` is requested, HERMES answers the page "Weekly report · HERMES", computed from the cache
   of the project at each display, which reads no tracker and writes nothing (RPT-06): the navigation
   (`application-theme.md` R4), the line under the title, which names the project and ends with the refresh line
-  (`work-queues.md` R25, `application-theme.md` R10), and the period, "From <day> to <day>, <n> days.", both days
-  included. The period is a sliding window of `days` days before today and today, so `days` + 1 days: 7 by default
-  and when `days` is not a whole number, bounded to 1 and 3,650. When `since` reads as a day, the period is a free
-  range instead: from `since` to `until`, today without a readable `until`, neither after today, the two swapped
-  when reversed; a `since` that does not read gives the sliding window (RPT-04, RPT-05). Under the period the page
-  links the windows of 7, 14 and 30 days, the one shown marked as current, and has a form "From" (required) and
-  "To", two dates not after today, filled with the free range shown, which requests the page (RPT-04). The page
-  reports what happened in the period and the releases ahead; it does not repeat the current state of the backlog,
-  which the page of work items gives (RPT-03).
+  (`work-queues.md` R25, `application-theme.md` R10), the choice of the period, and the period, "From <day> to
+  <day>, <n> days.", both days included, written under the essentials (R7). The period is a sliding window of `days`
+  days before today and today, so `days` + 1 days: 7 by default and when `days` is not a whole number, bounded to 1
+  and 3,650. When `since` reads as a day, the period is a free range instead: from `since` to `until`, today without
+  a readable `until`, neither after today, the two swapped when reversed; a `since` that does not read gives the
+  sliding window (RPT-04, RPT-05). The choice of the period stands on one line under the title
+  (`application-theme.md` R12): the windows of 7, 14 and 30 days as a segmented row named "Sliding window", the one
+  shown pressed and none for a free range, then a form "From" (required) and "To", two dates not after today, filled
+  with the free range shown; each requests the page (RPT-04). The page reports what happened in the period and the
+  releases ahead; it does not repeat the current state of the backlog, which the page of work items gives (RPT-03).
 - **R2.** When HERMES gathers what happened in a period, it keeps: the work items created in it, newest first; the
   work items closed in it, latest closing first; the new blockages, the open work items whose blocked day
   (`storage.md` R19) falls in it; and the release entries, the open work items of a release whose release day
@@ -61,9 +62,10 @@ look back at an old period. The reference is the report of the Python HERMES, in
   days.", the lead time being the time from the creation to the closing, hours included, and the percentile taken
   between two values in proportion; and, when the period has new blockages, "The new blockages are <a> days old on
   average.", the age being the days from the blocked day to the end of the period (RPT-08).
-- **R5.** When the page shows a period, HERMES cuts it in slices of 7 days from its first day, the last one
-  possibly shorter, and shows for each, in a table "Created and closed, by slice of 7 days", its days and the work
-  items created and closed in it, each count with a bar scaled to the highest count of the period (RPT-09).
+- **R5.** When the page shows a period, HERMES cuts it in slices of 7 days from its first day, the last one possibly
+  shorter, and shows for each, in a table "Created and closed, by slice of 7 days", its days and the work items
+  created and closed in it, each count with a bar scaled to the highest count of the period (RPT-09); the days and
+  the counts are in the monospace (`application-theme.md` R12).
 - **R6.** When work items were created or closed in the period, the active ones, each counted once, HERMES shows
   under "Active work items (<n>): created or closed in the period" three tables of groups with their count and
   their share of the active items in percent: by state, "closed" for a closed item, else its workflow state
@@ -73,12 +75,15 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 #### What happened
 
-- **R7.** When the page shows a period, HERMES writes the essentials in one line above the statistics: "<n>
-  created · <n> closed · <n> new blockages · <n> release entries"; then "delivery time: 85 % within <d> days",
-  the delivery time of the team flow (`forecast.md` R21) over the whole cache, when closed items give one; then
-  "<n> to raise", a link to the panel of R9, when the profile has a flag label (RPT-11). Under the statistics it
-  lists "Created (<n>)" and "Closed (<n>)": each work item with its number, linked to the tracker, its title, the
-  day it was created or closed and its release; 12 at most, then "and <n> others"; "None." when empty (RPT-12).
+- **R7.** When the page shows a period, HERMES writes the essentials in a card of figures above the statistics
+  (`application-theme.md` R11): "created", "closed", "new blockages" and "release entries", each over its count of
+  the period; then "delivery time (days)", the days within which 85 % of the closed work items were delivered, with
+  "85 %" beside the number: the delivery time of the team flow (`forecast.md` R21) over the whole cache, when closed
+  items give one; then "to raise", whose name links the panel of R9, when the profile has a flag label (RPT-11). The
+  period of R1 is the line under the figures, in the same card. Under the statistics it lists "Created (<n>)" and
+  "Closed (<n>)": each work item with its number, in the monospace and linked to the tracker, its title, the day it
+  was created or closed, in the monospace, and its release; 12 at most, then "and <n> others"; "None." when empty
+  (RPT-12).
 - **R8.** When the page shows a period, HERMES lists "New blockages (<n>)", each work item with "blocked since
   <day>", and "Release entries (<n>)", each with "entered <release> on <day>", as the lists of R7: 12 at most,
   then the rest counted, "None." when empty (RPT-13).
@@ -86,10 +91,12 @@ look back at an old period. The reference is the report of the Python HERMES, in
 #### The work items to raise
 
 - **R9.** When the profile has `weeklyReport.flagLabel`, HERMES shows, between the essentials and the statistics,
-  the panel "To raise (<n>): the work items labelled <label>": every cached work item that bears the label,
-  compared without case, whatever the period, the open ones first, then the closed ones, each group by its latest
-  update first, in a table of work item, state, workflow state, release and day of the last update; "None." when
-  no work item bears it. Without the key, the page has neither the panel nor the count of R7 (RPT-02, RPT-15).
+  the panel "To raise (<n>): the work items labelled <label>": every cached work item that bears the label, compared
+  without case, whatever the period, the open ones first, then the closed ones, each group by its latest update
+  first, in a table of work item, state, workflow state, release and day of the last update; "None." when no work
+  item bears it. The state is a chip, green when closed, the workflow state a plain chip, and the number, the
+  release and the day are in the monospace (`application-theme.md` R8, R12). Without the key, the page has neither
+  the panel nor the figure of R7 (RPT-02, RPT-15).
 
 #### The ongoing releases
 
@@ -139,7 +146,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 ### Success criteria
 
-- R1: the title, the navigation, the project and refresh lines, the default window with its presets and its form,
+- R1: the title, the navigation, the project and refresh lines, the default window with its segments and its form,
   `days` bounded and unreadable, a free range with and without end, reversed, capped at today, an unreadable start,
   the form filled, no form that writes, and a store never refreshed (`ReportPageTest.kt::showsThePeriodOfTheAddress`);
   the bounds of a window and of a range (`WeeklyReportTest.kt::boundsThePeriod`).
@@ -157,10 +164,11 @@ look back at an old period. The reference is the report of the Python HERMES, in
 - R6: the three distributions, an item counted once, for each assignee, the 8 largest groups, an empty period
   (`WeeklyReportTest.kt::distributesTheActiveItems`); the three tables and the sentence without active item
   (`ReportPageTest.kt::showsTheStatisticsOfThePeriod`).
-- R7, R8: the essentials with and without delivery time, each list with its details, "None.", 12 items then "and
-  2 others", "and 1 other" (`ReportPageTest.kt::listsWhatHappenedInThePeriod`).
+- R7, R8: the figures of the essentials with and without delivery time, the name of "to raise" as a link, each list
+  with its details and its day in the monospace, "None.", 12 items then "and 2 others", "and 1 other"
+  (`ReportPageTest.kt::listsWhatHappenedInThePeriod`).
 - R9: the order, the label in another case, a longer label, no label (`WeeklyReportTest.kt::ordersTheFlaggedItems`);
-  the panel, its count in the essentials, neither without the key, "None."
+  the panel with its chips, its figure in the essentials, neither without the key, "None."
   (`ReportPageTest.kt::showsTheFlaggedItems`); the key of the profile, optional, refused empty or misnamed
   (`ProfileTest.kt::readsTheWeeklyReportSettings`).
 - R10: one ongoing release among a closed and an empty one, its link, and none
@@ -233,8 +241,13 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
   reference until the application has a theme, and stay under it for the readers who do not see colours.
 - **`days` that does not read gives 7** (2026-12-19, #135): the reference answers a validation error; a page whose
   address was mistyped is more useful shown than refused.
-- **One line of essentials, no pills** (2026-12-19, #135): the pages have no style sheet yet; the strip of the
-  reference is a sentence whose parts are separated by " · ".
+- **The essentials are figures** (2026-12-24, #204): the sentence of 2026-12-19, whose parts were separated by
+  middle dots, dated from the pages without a stylesheet. With the theme, the essentials are the card of figures the
+  other pages open on, and the period they are those of is the line under them. The delivery time shows its days as
+  the number and "85 %" as its note: the percentile is the method, the days are what a reader looks for.
+- **The sliding windows are the buttons of a form, not links** (2026-12-24, #204): the segmented row of the theme is
+  made of buttons. Each one sends `days`, so the address stays `/report?days=<n>`, and the free range keeps a form
+  of its own, as its first day is required.
 - **Pitfall: the delivery time of the essentials is the whole cache's**, as in the reference, not the period's:
   the lead-time line of R4 is the period's. The two differ on purpose.
 - **Pitfall: a sliding window of 7 days has two slices**, since it covers 8 days: the second holds the last day.
