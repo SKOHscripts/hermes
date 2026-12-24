@@ -316,7 +316,7 @@ withdrawn in the index.
 
 - **`core`** (commonMain): `WorkItem`, `DeliveryTracker` and `TrackerException` are in `providers.md`; `Profile`,
   `DeliveryTrackerSettings`, `PROFILE_RULES` (the profile table as data: key path, type, required, pattern, minimum
-  and maximum length, allowed values, and for a whole number its minimum) and `parseProfile(text: String): Profile`, which checks the parsed JSON against
+  and maximum length, allowed values, and for a whole number its minimum and its maximum) and `parseProfile(text: String): Profile`, which checks the parsed JSON against
   `PROFILE_RULES` (unknown keys refused, `$schema` allowed), collects every problem into a `ProfileException`, then
   decodes with kotlinx.serialization. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES` with the
   schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum`, `additionalProperties`,
@@ -452,7 +452,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   (`dependencies.md` R25) adds "must have at least <min> character(s)", "expected a list of strings", "must hold at
   least <min> item(s)", "must hold from <min> to <max> items", "expected true or false" and "must be a regular
   expression with a group", an item of a list named `<key>[<index>]`; the reminders (`ci-robot.md` R8) add
-  "expected a whole number of <min> or more". Unknown keys of an object are listed
+  "expected a whole number of <min> or more", and the copies of the learning base (`machine-learning.md` R36)
+  "expected a whole number from <min> to <max>". Unknown keys of an object are listed
   before its rules, in the order of the file, then the rules in the order of `PROFILE_RULES`. The pattern of `apiUrl`
   is `^https?://[^/?#\s]+(/[^?#\s]*)?$`. `ProfileFilesTest.kt` reads files of the repository, so it runs on the JVM
   only (`core/src/jvmTest`); `ProfileTest.kt` runs on both targets.

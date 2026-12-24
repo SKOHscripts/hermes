@@ -97,7 +97,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   open (R2 to R4, or SQLite's error), HERMES prints "local database <file>: <message>" on the standard error and
   exits with code 2 without listening. `hermes --version` and `hermes token set` do not open the store. The
   learning base is another file of the same directory, `learning.db`, which the store never reads nor writes
-  (`machine-learning.md` R41).
+  (`machine-learning.md` R41), and its automatic copies are in `backups/` of that directory (`machine-learning.md`
+  R42).
 - **R15.** When the owner runs `hermes --demo` (`skeleton.md` R14), HERMES opens the store on a temporary file, which
   it deletes when it stops, so a demo never reads or writes the user's data; it refreshes the cache of the demo
   project once (R16) before it listens, and a refresh that fails there is printed on the standard error, prefixed
@@ -108,9 +109,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   each item with the entry days that the tracking of the profile gives it (R19); and gives the counts: the items read,
   the open ones, the closed ones and the pruned ones (the counts of PRV-20). The read of the hierarchy follows, and
   never fails the refresh (`backlog.md` R19); then the record of the learning base, when the profile has one, which
-  never fails it either (`machine-learning.md` R6, R19, R41) and reads the history of the work items afterwards, in the
-  background (`machine-learning.md` R57). When a read fails, HERMES leaves the cache as it was and raises the tracker's
-  error to the caller (the cache side of PRV-20).
+  never fails it either (`machine-learning.md` R6, R19, R41) and, afterwards and in the background, writes the copy of
+  the day of that base (`machine-learning.md` R42) and reads the history of the work items (`machine-learning.md` R57).
+  When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the cache side of
+  PRV-20).
 
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and

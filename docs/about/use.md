@@ -236,9 +236,13 @@ learned forecasts will read when they arrive, and what is not recorded today can
 refresh, HERMES also reads in the background the history that your tracker keeps of the work items it has not read yet,
 500 at most, the closed ones first: reads only, so that the days recorded are the real ones. HERMES says at each start
 that it records, and in which file. To turn the record off, set `learning.record` to "no" on the "Settings" page; to
-keep one project out of it, list its path under `learning.excluded`. The file is yours: copy it while HERMES is stopped
-to back it up, delete it to forget everything. The rules are in the [machine learning
-specification](../spec/machine-learning.md).
+keep one project out of it, list its path under `learning.excluded`. Once a day, after the first refresh, HERMES also
+writes a compressed copy of that file into `backups/` of the data directory, checks that the copy reads back, and keeps
+the copies of the last 7 days and the first copy of each of the last 4 weeks (`learning.backupDays` and
+`learning.backupWeeks` on the "Settings" page; 0 for both writes none). The files are yours: delete `learning.db` and
+`backups/` while HERMES is stopped to forget everything. Neither the base nor its copies are encrypted yet: your data
+directory is readable by your user only, and a backup of your home directory copies them as they are. The rules are in
+the [machine learning specification](../spec/machine-learning.md).
 
 To show the state of the requests to a person who has no role, the administrator creates a share link on the
 "Roles" page. Whoever opens it reads the links, the work items, the milestones, the themes and the report, and

@@ -47,7 +47,7 @@
   },
   "forecast": {"holidayCountry": "FR", "extraHolidays": ["2026-05-15"]},
   "weeklyReport": {"flagLabel": "to-raise"},
-  "learning": {"record": true, "excluded": ["example-group/sandbox"]},
+  "learning": {"record": true, "excluded": ["example-group/sandbox"], "backupDays": 7, "backupWeeks": 4},
   "priorities": {
     "stakeholders": ["amy=Amy Lind*2", "bo=Bo Chen", "cy=Cy Moreau"],
     "owner": "amy",

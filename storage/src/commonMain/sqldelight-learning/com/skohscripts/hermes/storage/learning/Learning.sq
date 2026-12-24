@@ -58,6 +58,9 @@ SELECT count(*) FROM learning_item WHERE state = 'CLOSED';
 countEvents:
 SELECT count(*) FROM learning_event;
 
+countForecasts:
+SELECT count(*) FROM learning_forecast;
+
 projects:
 SELECT DISTINCT tracker, project FROM learning_item ORDER BY tracker, project;
 

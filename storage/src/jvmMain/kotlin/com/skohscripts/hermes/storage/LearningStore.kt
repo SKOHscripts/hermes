@@ -42,6 +42,8 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
     fun recordRefresh(tracker: String, project: String, items: List<RecordedItem>, day: String, at: String, parentsRead: Boolean = true): RecordCounts = database.transactionWithResult {
         val q = database.learningQueries
         if (q.meta(SINCE).executeAsOneOrNull() == null) q.saveMeta(SINCE, day)
+        q.saveMeta(LAST, day)
+        changed()
         val before = items(tracker, project).associateBy { it.number }
         var events = 0
         for (read in items) {
@@ -93,11 +95,15 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         if (read.replaced.isNotEmpty()) q.deleteEventsOfKinds(tracker, project, number, read.replaced.map { it.name })
         for (event in read.events) q.insertEvent(tracker, project, number, event.day, event.kind.name, event.value, if (event.fromTracker) 1 else 0)
         q.markRead(day, tracker, project, number)
+        changed()
         true
     }
 
     /** The work item no longer waits for its history, which the tracker no longer has: its events stay as they are. */
-    fun skipHistory(tracker: String, project: String, number: Long, day: String) = database.learningQueries.markRead(day, tracker, project, number)
+    fun skipHistory(tracker: String, project: String, number: Long, day: String) = database.transaction {
+        database.learningQueries.markRead(day, tracker, project, number)
+        changed()
+    }
 
     /** The work items the base holds for a project, by number (machine-learning R5). */
     fun items(tracker: String, project: String): List<RecordedItem> =
@@ -120,6 +126,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         database.learningQueries.deleteEventsOfProject(tracker, project)
         database.learningQueries.deleteForecastsOfProject(tracker, project)
         database.learningQueries.deleteItemsOfProject(tracker, project)
+        if (held > 0) changed()
         held
     }
 
@@ -129,6 +136,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
      */
     fun recordForecasts(tracker: String, project: String, forecasts: List<RecordedForecast>) = database.transaction {
         for (f in forecasts) database.learningQueries.saveForecast(tracker, project, f.release, f.day, f.p50, f.p85, f.p95, f.scope.toLong(), f.done.toLong(), f.dueDate)
+        if (forecasts.isNotEmpty()) changed()
     }
 
     /** The forecasts recorded for a project, by release then by day. */
@@ -146,11 +154,56 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         )
     }
 
+    /** What the base holds of what cannot be computed again, compared with a copy of it (machine-learning R42, R44). */
+    fun content(): BaseContent {
+        val q = database.learningQueries
+        return BaseContent(
+            q.countItems().executeAsOne(), q.countEvents().executeAsOne(), q.countForecasts().executeAsOne(),
+            q.meta(SINCE).executeAsOneOrNull(), q.meta(LAST).executeAsOneOrNull(),
+        )
+    }
+
+    /**
+     * Writes the base as it is now into the file [into], which must not exist, without stopping its readers
+     * (machine-learning R42): SQLite's `VACUUM INTO`, which keeps the version of the format. The caller lets no
+     * write run meanwhile, so that what the snapshot says it holds is what the file holds. A snapshot that fails
+     * leaves no file.
+     */
+    fun snapshot(into: Path): BaseSnapshot {
+        val taken = BaseSnapshot(into, content(), revision())
+        try {
+            driver.execute(null, "VACUUM INTO ?", 1) { bindString(0, into.toString()) }
+        } catch (e: Exception) {
+            // What a full disk left of the snapshot is no copy.
+            java.nio.file.Files.deleteIfExists(into)
+            throw e
+        }
+        return taken
+    }
+
+    /** Notes that the base was copied as it was at [revision], the one of the snapshot kept (machine-learning R42). */
+    fun copied(revision: Long) = database.learningQueries.saveMeta(COPIED, revision.toString())
+
+    /** Whether a write changed the base since its last copy; a base that never held anything did not change. */
+    fun changedSinceCopy(): Boolean = revision() != (database.learningQueries.meta(COPIED).executeAsOneOrNull()?.toLongOrNull() ?: 0L)
+
+    private fun revision(): Long = database.learningQueries.meta(REVISION).executeAsOneOrNull()?.toLongOrNull() ?: 0L
+
+    /** Counts one more write, inside its transaction: what [changedSinceCopy] reads. */
+    private fun changed() = database.learningQueries.saveMeta(REVISION, (revision() + 1).toString())
+
     override fun close() = driver.close()
 
     companion object {
         /** The day the record began, kept in the base itself. */
         private const val SINCE = "recordSince"
+
+        /** The day of the last refresh recorded. */
+        private const val LAST = "recordedOn"
+
+        /** The count of the writes of the base, and its value at the last copy kept. */
+        private const val REVISION = "revision"
+        private const val COPIED = "copiedRevision"
 
         /**
          * Opens [file], creating it or upgrading its schema in one transaction, or refuses it without writing: a

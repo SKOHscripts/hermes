@@ -5,19 +5,23 @@ backups, the rules every learned figure obeys, and the catalogue of the uses of 
 ML17: forecasts and their fine statistics, reliable progress, stuck items, effort, scope growth, anomalies, suggested
 categorisation, similar work items, suggested links, load by person, suggested blockers, suggested release and
 priority, work items that look finished, suggested order, drift of the forecasts. Files covered, for the record of a
-refresh: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
-`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`, the migrations and queries of
+refresh and the copies of the base: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Copies.kt`,
+`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`,
+`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`, the migrations and queries of
 `storage/src/commonMain/sqldelight-learning/`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Record.kt`;
-§ Design names the planned ones. Tests: `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`,
-`CatchUpTest.kt`, `BackupTest.kt`, `ProfileTest.kt`; § Success criteria names the planned ones._
+§ Design names the planned ones. Tests: `RecordRulesTest.kt`, `CopyRulesTest.kt`, `LearningBaseTest.kt`,
+`LearningCopiesTest.kt`, `RecordTest.kt`, `CatchUpTest.kt`, `BackupTest.kt`, `ProfileTest.kt`; § Success criteria
+names the planned ones._
 
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the record of a refresh and
 the history of the tracker, on 2026-12-24 (#218): the base in its own file (R41), the work items and the events that
 a refresh shows (R5, R6), the history of the tracker with its real days and its first reading in the background, the
 closed work items first (R6, R57, but the older comments, which come with R39), the forecast of each open release at
-each refresh (the second sentence of R19), the switch of the record (R38), the exclusion of a project (R8) and the
-keys `record` and `excluded` (R36); § What a refresh records and § What the history of the tracker gives say exactly
-what. Tickets: #215 and #30; one by wave: #218 (the
+each refresh (the second sentence of R19), the automatic copies of the base (R42, but their error on the learning
+page, which comes with R35), the switch of the record (R38), the exclusion of a project (R8) and the keys `record`,
+`excluded`, `backupDays` and `backupWeeks` (R36); § What a refresh records, § What the history of the tracker gives
+and § The automatic copies say exactly what. Tickets: #215 and #30; one by wave: #218 (the
 record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
 
 Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
@@ -145,11 +149,12 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   R14): emptying or rebuilding the cache takes nothing from the base, and a damaged base stops no page (R43).
 - **R42.** When the first refresh of a day ends and the base has changed since its last copy, HERMES writes a
   compressed copy of the base, taken between two writes, into `backups/` of the data directory; it checks that the
-  copy opens and counts the same work items, events, comments and predictions as the base, then deletes the copies
-  beyond those of the last 7 days and the first copy of each of the last 4 weeks (by default). A copy holds what
-  cannot be computed again (work items, events, comments, mentions, recorded forecasts and predictions, answers),
-  not the vectors of the texts nor the models. A copy that fails is deleted, leaves the others, and the learning
-  page gives the error; the record goes on.
+  copy opens and counts the same work items, events, recorded forecasts, comments and predictions as the base, then
+  deletes the copies beyond those of the 7 most recent days that have one and the first copy of each of the 4 most
+  recent weeks that have one (by default; a week starts on Monday). A copy holds what cannot be computed again
+  (work items, events, comments, mentions, recorded forecasts and predictions, answers), not the vectors of the
+  texts nor the models. A copy that fails is deleted, leaves the others, and the learning page gives the error; the
+  record goes on.
 - **R43.** When the base cannot be opened, or fails its check at start, HERMES moves it aside under a dated name,
   starts an empty base that records again, shows the current figures on every page, and says so on the learning
   page, where the administrator finds "Restore the copy of <day>" for each automatic copy. HERMES restores nothing
@@ -454,6 +459,32 @@ Implemented (#218), but the older comments of R39. The rule is pure, `trackerHis
 - **The cache stays as it is**: the entry days and the state durations of the pages are those of `storage.md` R24
   and R25, read on request; the first reading feeds the base only.
 
+#### The automatic copies
+
+What R42 does today, at the end of each refresh, once the work items and the forecasts are recorded, in the
+background: no page waits for it, and one copy is written at a time.
+
+- **A copy of the day is written** when the day has none, the profile would keep it, and the base changed since its
+  last copy. The base counts its own writes, and notes the count of the copy it last kept: a base that never held
+  anything is not copied, nor one that no refresh changed. A refresh that could not be recorded writes no copy and
+  deletes none: what failed is already said (R41).
+- **The copy** is the base as it stood between two writes, in its own format and with its version, compressed:
+  `backups/learning-<day>.db.gz`. Before it gets that name, HERMES opens it as a learning base, compares its work
+  items, its events, its recorded forecasts, the day its record began and the day of its last refresh with those of
+  the base, then reads the compressed file back and compares it with what it compressed. A copy that fails any of
+  these leaves no file and deletes no other copy; "learning base: the copy of <day> failed: <message>" goes to the
+  error output and is kept for the learning page, and the next refresh tries again.
+- **The copies kept** are those of the `backupDays` most recent days that have a copy and the first copy of each of
+  the `backupWeeks` most recent weeks that have one, a week starting on Monday: 11 files at most by default. Days
+  and weeks without a copy do not count, so a month without a refresh deletes nothing. The others are deleted after
+  each copy, and after a refresh that had no copy to write; only the files named as copies are touched. With
+  `backupDays` at 0, the first copy of a week is the only one written: a copy that would be deleted at once is not
+  written. With both at 0, none is written and those that exist are deleted at the next refresh.
+- **A copy made before a project was excluded still holds it**, until it is deleted in its turn. "Forget what was
+  learned" deletes every copy at once (R8, planned).
+- **The copies are not encrypted**, as the base is not: the directory is readable by its user only (`storage.md`
+  R14). Encrypting them is #227.
+
 #### Measures
 
 The replay of R11 compares the learned method with the current one on one measure by use.
@@ -477,8 +508,9 @@ own: each is shown when the uses it rests on are (ML1 and ML6; the use of each r
 
 #### Settings
 
-The keys of the `learning` object of the profile. Read today: `record` and `excluded`, a list of texts of 1
-character or more. The others arrive with the wave that reads them, and are unknown keys until then: a key that
+The keys of the `learning` object of the profile. Read today: `record`, `excluded`, a list of texts of 1
+character or more, `backupDays` and `backupWeeks`, each refused out of its bounds with "expected a whole number from
+<min> to <max>". The others arrive with the wave that reads them, and are unknown keys until then: a key that
 changes nothing is not accepted.
 
 | Key | Meaning | Default | Bounds |
@@ -537,8 +569,9 @@ changes nothing is not accepted.
   <message>" for one refresh), leaves the file as it is, refreshes the cache and answers every page (R41). Setting
   a damaged base aside is R43.
 - **A demo**: its trackers are synthetic; no base is opened and nothing is recorded.
-- **A damaged base**: R43. **A copy that cannot be written** (a full disk): the error on the learning page; the
-  record goes on, and the next day tries again.
+- **A damaged base**: R43. **A copy that cannot be written** (a full disk, a directory that cannot be created):
+  "learning base: the copy of <day> failed: <message>" on the error output and, with R35, on the learning page; the
+  record goes on, and the next refresh tries again.
 - **No automatic copy asked** (`backupDays` and `backupWeeks` at 0): none is written, the existing ones are deleted
   at the next refresh, and the learning page says that the base has no copy.
 - **A restored base that holds projects the installation does not follow**: they stay in the base as other projects
@@ -610,10 +643,15 @@ the others are planned.
   unchanged, and a base that fails stops neither a start nor a refresh
   (`BackupTest.kt::theCacheTakesNothingFromTheBase`, `LearningBaseTest.kt::refusesAFileItCannotRead`,
   `RecordTest.kt::aBaseThatFailsStopsNothing`).
-- R42 to R44: one checked copy a day, the older ones pruned; a damaged base set aside; a restore that replaces and
-  never merges; a newer format refused (`BackupTest.kt::copiesOnceADayAndPrunes`,
-  `BackupTest.kt::setsADamagedBaseAside`, `BackupTest.kt::aRestoreReplacesAndNeverMerges`,
-  `BackupTest.kt::refusesANewerFormat`).
+- R42: one checked copy a day, the older ones pruned, a failure that stops nothing
+  (`CopyRulesTest.kt::keepsTheLastDaysAndTheFirstCopyOfEachWeek`, `CopyRulesTest.kt::writesNoCopyThatItWouldNotKeep`,
+  `LearningCopiesTest.kt::aCopyHoldsWhatTheBaseHolds`, `LearningCopiesTest.kt::knowsWhetherItChangedSinceItsLastCopy`,
+  `LearningCopiesTest.kt::aCopyThatFailsIsDeletedAndLeavesTheOthers`,
+  `LearningCopiesTest.kt::deletesTheCopiesThatAreNotKept`, `BackupTest.kt::copiesOnceADayAndPrunes`,
+  `BackupTest.kt::aCopyThatFailsStopsNothing`).
+- R43, R44: a damaged base set aside; a restore that replaces and never merges; a newer format refused
+  (`BackupTest.kt::setsADamagedBaseAside`, `BackupTest.kt::aRestoreReplacesAndNeverMerges`,
+  `BackupTest.kt::refusesANewerFormat`, planned).
 - R11: a model worse than the current method is not shown, with its sentence
   (`GateTest.kt::keepsTheCurrentMethodWhenNotBeaten`).
 - R12, R13: the range, its examples and its reliability; "unreliable" outside 70 to 90 %
@@ -703,6 +741,9 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
   `trackerHistory(number, milestoneEvents, labelEvents, workflowStates, blockedLabel, until)` those of § What the
   history of the tracker gives, as `TrackerHistory(events, replaced)`: the events, and the kinds they replace;
   `forecastsOf(rows, day)` turns the readiness of the releases into a `RecordedForecast` for each open one.
+- `Copies.kt` of `core/learning`: `copiesToKeep(days, keepDays, keepWeeks)` gives the days whose copy is kept, and
+  `copyIsDue(days, day, keepDays, keepWeeks)` says whether the copy of a day is to be written (§ The automatic
+  copies).
 - `LearningStore.kt` of `storage`: the base, a second SQLDelight database, `LearningDatabase`, whose migrations and
   queries live in `storage/src/commonMain/sqldelight-learning/`, apart from those of the cache. `open(file)` follows the
   rules of the cache (`storage.md` R1 to R4): the schema version in `user_version`, a newer base and a file without
@@ -716,7 +757,13 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
   it read; `recordForecasts(tracker, project, forecasts)` keeps the forecasts of a day, each replacing the one of the
   same release and day, and `forecasts(tracker, project)` reads them; `items`, `events`, `removeProject` and `counts`
   (`BaseCounts`: projects, work items, closed ones, events, the day the record began, work items that wait) read and
-  prune it.
+  prune it. Each write that changes the base counts itself in `learning_meta`; `content()` gives what a copy must
+  share with its base (`BaseContent`: work items, events, forecasts, first and last day), `snapshot(into)` writes the
+  base into a file with SQLite's `VACUUM INTO` and answers a `BaseSnapshot` (the file, its content, the count of
+  writes it was taken at), `copied(revision)` notes the count of the copy kept and `changedSinceCopy()` compares.
+- `LearningCopies.kt` of `storage`: `LearningCopies(directory)` lists the copies (`BaseCopy`: day, file, size),
+  gives the file of a snapshot (`snapshotFile`), keeps a snapshot as the copy of a day once checked (`write`) and
+  deletes the copies that are not kept (`prune`).
 - `Record.kt` of `app`: `openRecord(profile, directory, err, clock)` opens `learning.db` (`LEARNING_FILE`) in the
   data directory, or gives no record: for a profile whose `learning.record` is false, without touching the file,
   and for a base that does not open, after two lines on the error output. `Record.refreshed(items, hierarchy)`
@@ -731,14 +778,20 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
   runs, and answers its job; `Record.close` cancels it and waits for its end before the base closes.
   `Record.forecasts(store)` reads the cache, computes the releases with `releases` of `ReleasePages.kt`, the
   function of the pages, on `Dispatchers.Default`, and records their forecasts; what fails there is printed too.
+  `Record.copyOfTheDay()` writes the copy of the day and prunes the others, in `backups` (`COPIES_DIRECTORY`) of
+  the data directory: the snapshot is taken in the turn of the writes, and compressed and checked beside them;
+  `Record.backUp()` starts it in the background, unless one is running, and answers its job; `Record.copyFailure`
+  keeps why the last copy failed, for the learning page.
 - `refreshCache` of `Store.kt` takes the record, or `null`, as its last parameter, and calls it once the cache is
-  replaced and the hierarchy read, then records the forecasts and starts the first reading with `catchUp`;
+  replaced and the hierarchy read, then records the forecasts, starts the copy of the day with `backUp` and the
+  first reading with `catchUp`;
   `backfillHistory` takes the record the same way and hands it the events it read. `launch` of `Main.kt` opens the
   record after the store, `serve` hands it to the four pages that refresh (`refreshRoute`, `milestonesPage`, `syncPage`,
   `themesPages`) and prints the line of R38, and `Launch.Running.stop` closes it first, so that a reading ends before
   what it reads from closes. A demo is served without record.
-- The profile: `LearningSettings(record, excluded)` in `Profile.kt`, its three rules in `PROFILE_RULES`, mirrored in
-  `profiles/profile.schema.json`, and the sentences of the settings page (`settings.md` R7) in both languages.
+- The profile: `LearningSettings(record, excluded, backupDays, backupWeeks)` in `Profile.kt`, its five rules in
+  `PROFILE_RULES`, mirrored in `profiles/profile.schema.json`, and the sentences of the settings page (`settings.md`
+  R7) in both languages. A rule of the profile bounds a whole number by its `maximum` too (`skeleton.md`).
 
 ### Design
 
@@ -779,13 +832,14 @@ lists, with the day it entered the base, the instant of the last refresh that li
 read, empty while it waits), `learning_forecast` (release, day, the P50, P85 and P95 ends of the current forecast,
 scope, done items, due date; the learned ends join it with the first wave), `learning_event` (item, day, kind, value,
 whether the day comes from the tracker; kept in the order of their recording) and `learning_meta` (the day the record
-began). Planned, each in the migration of its wave: `learning_comment` (item, the tracker's identifier of the note, day,
-text), `learning_mention` (item, what is named, day, sentence, whether it comes from the description or from a comment),
+began, the day of the last refresh recorded, the count of the writes of the base and its value at the last copy kept).
+Planned, each in the migration of its wave: `learning_comment` (item, the tracker's identifier of the note, day, text),
+`learning_mention` (item, what is named, day, sentence, whether it comes from the description or from a comment),
 `learning_vector` (item, fingerprint of its text, vector), `learning_model` (use, project, day, measures, state),
 `learning_prediction` (use, item or release, day, range) and `learning_answer` (use, item, what was proposed, applied or
 refused, day; "Not unusual" is one of them). None is in an export of `exports-and-sharing.md`. The state durations of
 `storage.md` R20, limited to 550 days, stay what the current figures read. The copies are
-`backups/learning-<day>.db.gz`.
+`backups/learning-<day>.db.gz`: the base itself, compressed with gzip, with the version of its format.
 
 ### Interfaces
 
@@ -802,10 +856,11 @@ refused, day; "Not unusual" is one of them). None is in an export of `exports-an
 
 ### Traceability
 
-The first four rows exist; the others are planned.
+The first five rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
+| R42 (the automatic copies), R36 (their two keys) | `core/learning/Copies.kt`, `LearningCopies.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt`, `Profile.kt` | `CopyRulesTest.kt`, `LearningCopiesTest.kt`, `BackupTest.kt`, `ProfileTest.kt` |
 | R19 (the forecasts of a refresh) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt` |
 | R5, R6, R8, R57 (the record of a refresh, the history of the tracker) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt` |
 | R38, R41 (the switch, the file) | `app/Record.kt`, `Main.kt`, `LearningStore.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt` |
@@ -979,6 +1034,27 @@ The first four rows exist; the others are planned.
   - *A closed release has no forecast*; a release that only work items name counts as open, as the pages read it.
   - *The learned ends join the table with the first wave* (#220), by a migration: a column that nothing fills is
     not created.
+
+- **The automatic copies** (#218, 2026-12-24). What must not be decided again:
+  - *The copies kept are counted in days and weeks that have a copy, not on the calendar* (R42, reworded): with
+    calendar days, the first refresh after five weeks away would write one copy and delete every other; and a base
+    restarted empty after a failure would lose its good copies within a month. Eleven files at most either way.
+  - *A copy that would be deleted at once is not written*: with `backupDays` at 0, only the first copy of a week.
+  - *"Changed" is a count of writes kept in the base*, compared with the count at the last copy kept. Rejected: the
+    dates of the files, which a restore or a move of the directory rewrites; a fingerprint of the base, which costs
+    a full read at each refresh. A copy taken while a write waits bears the count it was taken at, so that the
+    write is not forgotten.
+  - *The snapshot is SQLite's `VACUUM INTO`*, taken in the turn of the writes: a consistent file without stopping a
+    reader, which keeps the version of the format. Rejected: copying the file, which a write may cut in two.
+  - *A copy gets its name last*: it is checked as a base, compressed, read back and compared (SHA-256) under
+    another name, then renamed in one step. A file named as a copy is always a checked one.
+  - *The copy is the whole base today*: the vectors and the models that R42 leaves out do not exist yet, and leave
+    the copy when their tables arrive.
+  - *The forecasts are counted in the check* (R42, one word added): they are among what cannot be computed again.
+  - *One copy at a time, in the background, and none after a refresh that could not be recorded*: a base that just
+    failed would only fail again, and say so twice.
+  - *A whole number of the profile can have a maximum*: `backupDays` and `backupWeeks` are the first keys bounded
+    above, so `ProfileRule` gained `maximum`, and the schema its keyword.
 
 ### Open questions
 

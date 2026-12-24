@@ -7,11 +7,16 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.Hierarchy
+import com.skohscripts.hermes.core.learning.copiesToKeep
+import com.skohscripts.hermes.core.learning.copyIsDue
 import com.skohscripts.hermes.core.learning.forecastsOf
 import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.trackerHistory
+import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.BaseCopy
+import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.RecordCounts
@@ -35,6 +40,9 @@ import kotlinx.coroutines.withContext
 /** The file of the learning base in the data directory, apart from the cache (machine-learning R41). */
 internal const val LEARNING_FILE = "learning.db"
 
+/** The directory of the automatic copies of the learning base, in the data directory (machine-learning R42). */
+internal const val COPIES_DIRECTORY = "backups"
+
 /** The work items whose history is read from the tracker after each refresh, at most (machine-learning R57). */
 internal const val FIRST_READING_LIMIT = 500
 
@@ -52,14 +60,33 @@ internal class ItemEvents(val number: Long, val milestoneEvents: List<HistoryEve
 
 /**
  * The record of the learning base (machine-learning R38): what each refresh of the project of [profile] adds to
- * [base]. A demo, a profile that turns the record off and a base that did not open have none.
+ * [base], and the automatic copies of the base, in `backups` of the data [directory] (R42). A demo, a profile that
+ * turns the record off and a base that did not open have none.
  */
-internal class Record(private val base: LearningStore, private val profile: Profile, private val err: (String) -> Unit, private val clock: Clock = Clock.systemUTC()) : AutoCloseable {
+internal class Record(
+    private val base: LearningStore,
+    private val profile: Profile,
+    directory: Path,
+    private val err: (String) -> Unit,
+    private val clock: Clock = Clock.systemUTC(),
+) : AutoCloseable {
     // Two pages may refresh at once, and the first reading writes beside them: each write reads the base's copies
     // before it writes, so they take turns.
     private val turn = Mutex()
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var reading: Job? = null
+    private var copying: Job? = null
+    private val copies = LearningCopies(directory.resolve(COPIES_DIRECTORY))
+    private val keeps = profile.learning ?: LearningSettings()
+
+    /** Why the last automatic copy failed, for the learning page; `null` once a copy went well (machine-learning R42). */
+    @Volatile
+    var copyFailure: String? = null
+        private set
+
+    // Whether the last refresh could not be recorded: its reason is said, and a copy would only say it again.
+    @Volatile
+    private var failing = false
     private val delivery = profile.deliveryTracker
     private val excluded = profile.learning?.excluded.orEmpty()
     private val states = profile.dependencies?.workflowStates.orEmpty()
@@ -79,11 +106,13 @@ internal class Record(private val base: LearningStore, private val profile: Prof
         withContext(Dispatchers.IO) {
             try {
                 excluded.forEach { base.removeProject(delivery.apiUrl, it) }
+                failing = false
                 if (delivery.project in excluded) return@withContext null
                 val parents = hierarchy?.takeIf { it.failure == null }?.parents
                 val kept = items.map(recording(profile.dependencies, GitLabTracker.WORK_ITEM_LINK, parents.orEmpty()))
                 base.recordRefresh(delivery.apiUrl, delivery.project, kept, today(), now().toString(), parentsRead = parents != null)
             } catch (e: Exception) {
+                failing = true
                 err("learning base: ${e.message}")
                 null
             }
@@ -183,7 +212,45 @@ internal class Record(private val base: LearningStore, private val profile: Prof
         reading?.takeIf { it.isActive } ?: background.launch { readWaiting(tracker) }.also { reading = it }
     }
 
-    /** Stops the first reading, then closes the base. */
+    /**
+     * The automatic copy of the day (machine-learning R42): written when the day has none, the profile would keep
+     * it and the base changed since its last copy; the base is read between two writes, and compressed and checked
+     * beside them. The copies that the profile does not keep are then deleted. A copy that fails is said, leaves no
+     * file and deletes no other; the record goes on (R41). A base whose last refresh could not be recorded is not
+     * copied, and no copy is deleted: what failed is already said.
+     */
+    suspend fun copyOfTheDay(): BaseCopy? {
+        if (failing) return null
+        val day = today()
+        return try {
+            var written: BaseCopy? = null
+            if (copyIsDue(io { copies.list() }.map { it.day }, day, keeps.backupDays, keeps.backupWeeks)) {
+                val snapshot = turn.withLock { io { if (base.changedSinceCopy()) base.snapshot(copies.snapshotFile(day)) else null } }
+                if (snapshot != null) {
+                    written = io { copies.write(day, snapshot) }
+                    turn.withLock { io { base.copied(snapshot.revision) } }
+                }
+            }
+            io { copies.prune(copiesToKeep(copies.list().map { it.day }, keeps.backupDays, keeps.backupWeeks)) }
+            copyFailure = null
+            written
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            copyFailure = "the copy of $day failed: ${e.message}"
+            err("learning base: $copyFailure")
+            null
+        }
+    }
+
+    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+
+    /** Starts the automatic copy of the day in the background, unless one is running, and answers its job: no page waits for it. */
+    fun backUp(): Job = synchronized(this) {
+        copying?.takeIf { it.isActive } ?: background.launch { copyOfTheDay() }.also { copying = it }
+    }
+
+    /** Stops the first reading and the copy, then closes the base. */
     override fun close() {
         runBlocking { background.coroutineContext[Job]!!.cancelAndJoin() }
         base.close()
@@ -199,7 +266,7 @@ internal fun openRecord(profile: Profile, directory: Path, err: (String) -> Unit
     val file = directory.resolve(LEARNING_FILE)
     return try {
         createDataDirectory(directory)
-        Record(LearningStore.open(file), profile, err, clock)
+        Record(LearningStore.open(file), profile, directory, err, clock)
     } catch (e: Exception) {
         err("learning base $file: ${e.message}")
         err("The history of the work items is not recorded during this run.")

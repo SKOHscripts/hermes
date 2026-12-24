@@ -112,7 +112,7 @@ internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore
 /**
  * Reads the project of [settings] from [tracker], by reads only, and replaces its cache in [store], where [track]
  * gives the items their entry days (storage R16, R19); then [record], when there is one, adds what was read to the
- * learning base (machine-learning R6).
+ * learning base (machine-learning R6) and starts its copy of the day (R42).
  */
 internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts {
     val items = tracker.workItems()
@@ -121,6 +121,7 @@ internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, s
     val hierarchy = readHierarchy(tracker, store, settings, items.map { it.number }.toSet())
     record?.refreshed(items, hierarchy)
     record?.forecasts(store)
+    record?.backUp()
     record?.catchUp(tracker)
     val open = items.count { it.state == WorkItemState.OPEN }
     return RefreshCounts(items.size, open, items.size - open, pruned)
