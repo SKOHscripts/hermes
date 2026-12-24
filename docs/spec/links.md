@@ -55,15 +55,15 @@ the machine does everything.
 
 #### The page
 
-- **R3.** When `GET /links` is requested, HERMES answers the page "Links · HERMES": the navigation, where "Links"
-  follows "Milestones", the project line, the notice of the last change, shown once, and the links in tables, grouped
-  and ordered as R19 says: the request, "#<number>", linked to its address when the profile gives one
+- **R3.** When `GET /links` is requested, HERMES answers the page "Links · HERMES": the navigation
+  (`application-theme.md` R4), the project line, the notice of the last change, shown once, and the links in tables,
+  grouped and ordered as R19 says: the request, "#<number>", linked to its address when the profile gives one
   (`dependencies.requestAddress`); its work items, each "#<number>" linked to the cached item's address and followed
-  by its title, and by "(closed)" when it is closed, a number the cache does not hold shown alone, and "no work item"
-  for none; and "Edit", which opens the two forms of that link (R5, R6). Above the table, "New link" is the form of
-  R4, and a sentence names the project the work items belong to (LNK-01). Without a link, the page says "No link
-  recorded.". When the profile names no request tracker, the page says "The profile names no request tracker: links
-  need one." and shows no form (LNK-27, the part of the profile).
+  by its title, and by "(closed)" when it is closed, a number the cache does not hold shown alone, and "no work
+  item" for none; and "Edit", which opens the two forms of that link (R5, R6). Above the table, "New link" is the
+  form of R4, and a sentence names the project the work items belong to (LNK-01). Without a link, the page says "No
+  link recorded.". When the profile names no request tracker, the page says "The profile names no request tracker:
+  links need one." and shows no form (LNK-27, the part of the profile).
 - **R4.** When `POST /links` is requested, HERMES records the link of the request whose number the form gives, with
   the work items read from its text (R2), redirects (303) to the page, and says "Link of request #<number>
   recorded.". A number that is not a positive whole number records nothing and says "A link needs the number of a
@@ -522,8 +522,8 @@ None.
 
 ### Impacts on existing specs
 
-- `backlog.md`: in the navigation of R15, "Links" follows "Milestones"; since 2026-12-23 its R18 reads the links,
-  through `LinkStore`, to tell the type of a work item (#175).
+- `backlog.md`: since 2026-12-23 its R18 reads the links, through `LinkStore`, to tell the type of a work item
+  (#175).
 - `storage.md`: R17 has a second user, the links of a project.
 - `skeleton.md`: the command line gains `hermes token set --request-tracker` (R9, usage), and R22: the demo serves
   a synthetic request tracker.

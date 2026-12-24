@@ -72,13 +72,13 @@ page and fixes a row.
 
 #### The page
 
-- **R10.** When `GET /categorisation` is requested, HERMES answers the page "Categorise · HERMES": the navigation,
-  where "Categorise" follows "To do", the title with the project line, the notice of the last change, shown once,
-  then the view of the cache (R4 to R7). A card of figures (`application-theme.md` R11) counts the window, before
-  the filters: "open work items complete", the percentage of R5, with "<c> of <t>"; "to complete", the work items
-  that are not; and one figure per criterion, "<name> to complete", those that lack it (TRI-04). The choices stand
-  on one line (`application-theme.md` R12), a form that asks the page again: a segmented row "Missing", "All" then
-  one segment per criterion, each with the count of its figure, a segment sending its criterion with the rest of the
+- **R10.** When `GET /categorisation` is requested, HERMES answers the page "Categorise · HERMES": the navigation
+  (`application-theme.md` R4), the title with the project line, the notice of the last change, shown once, then the
+  view of the cache (R4 to R7). A card of figures (`application-theme.md` R11) counts the window, before the
+  filters: "open work items complete", the percentage of R5, with "<c> of <t>"; "to complete", the work items that
+  are not; and one figure per criterion, "<name> to complete", those that lack it (TRI-04). The choices stand on one
+  line (`application-theme.md` R12), a form that asks the page again: a segmented row "Missing", "All" then one
+  segment per criterion, each with the count of its figure, a segment sending its criterion with the rest of the
   form; "Created in the last", a list of "all", "7 days", "14 days" and "30 days", and of the window of the address
   when it is another one; "Order", a list of "most recent first" and "least filled first"; the box "Show the
   complete ones"; and "Filter", which keeps the criterion of the row. Then the table of the rows: the work item,

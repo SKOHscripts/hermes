@@ -29,18 +29,18 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 #### The period
 
-- **R1.** When `GET /report` is requested, HERMES answers the page "Weekly report · HERMES", computed from the
-  cache of the project at each display, which reads no tracker and writes nothing (RPT-06): the navigation, where
-  "Report" follows "Synchronise", the line under the title, which names the project and ends with the refresh
-  line (`work-queues.md` R25, `application-theme.md` R10), and the period,
-  "From <day> to <day>, <n> days.", both days included. The period is a sliding window of `days` days before today
-  and today, so `days` + 1 days: 7 by default and when `days` is not a whole number, bounded to 1 and 3,650. When
-  `since` reads as a day, the period is a free range instead: from `since` to `until`, today without a readable
-  `until`, neither after today, the two swapped when reversed; a `since` that does not read gives the sliding
-  window (RPT-04, RPT-05). Under the period the page links the windows of 7, 14 and 30 days, the one shown marked
-  as current, and has a form "From" (required) and "To", two dates not after today, filled with the free range
-  shown, which requests the page (RPT-04). The page reports what happened in the period and the releases ahead; it
-  does not repeat the current state of the backlog, which the page of work items gives (RPT-03).
+- **R1.** When `GET /report` is requested, HERMES answers the page "Weekly report · HERMES", computed from the cache
+  of the project at each display, which reads no tracker and writes nothing (RPT-06): the navigation
+  (`application-theme.md` R4), the line under the title, which names the project and ends with the refresh line
+  (`work-queues.md` R25, `application-theme.md` R10), and the period, "From <day> to <day>, <n> days.", both days
+  included. The period is a sliding window of `days` days before today and today, so `days` + 1 days: 7 by default
+  and when `days` is not a whole number, bounded to 1 and 3,650. When `since` reads as a day, the period is a free
+  range instead: from `since` to `until`, today without a readable `until`, neither after today, the two swapped
+  when reversed; a `since` that does not read gives the sliding window (RPT-04, RPT-05). Under the period the page
+  links the windows of 7, 14 and 30 days, the one shown marked as current, and has a form "From" (required) and
+  "To", two dates not after today, filled with the free range shown, which requests the page (RPT-04). The page
+  reports what happened in the period and the releases ahead; it does not repeat the current state of the backlog,
+  which the page of work items gives (RPT-03).
 - **R2.** When HERMES gathers what happened in a period, it keeps: the work items created in it, newest first; the
   work items closed in it, latest closing first; the new blockages, the open work items whose blocked day
   (`storage.md` R19) falls in it; and the release entries, the open work items of a release whose release day
