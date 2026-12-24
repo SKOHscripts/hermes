@@ -8,6 +8,7 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
 import org.apache.pdfbox.text.PDFTextStripper
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Base64
 import javax.imageio.ImageIO
 import kotlin.test.Test
@@ -32,21 +33,51 @@ class ReleaseNotePdfTest {
 
     private fun visible(html: String) = html.substringAfter("<body>").replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
 
-    /** release-notes R12, R13: the page has the title block, the header table with one column per component, the summary, the included sections in their order with the placeholder of an empty one, and the final section. */
+    /**
+     * release-notes R12, R13: the page has the title block, the header table in its card with one column per component, the
+     * summary, the included sections in their order, each number of a work item as a label, with the placeholder of an empty
+     * one, and the final section; each page ends with the name of the note and the page count; every colour is one of the
+     * light scheme of the suite theme.
+     */
     @Test
     fun laysOutTheNote() {
         val html = releaseNoteHtml(note, texts)
         assertEquals(
-            "Spring &lt;release&gt; &amp; more Generated on 2026-03-18 Software Billing Search &lt;2&gt; URL site Version 2.1.0 1.4.0 Type Format Release note URL Date " +
+            "Release Note Spring &lt;release&gt; &amp; more Generated on 2026-03-18 Software Billing Search &lt;2&gt; URL site Version 2.1.0 1.4.0 Type Format Release note URL Date " +
                 "Summary What the version brings. Details #12 Overview &lt;1&gt; First bold text. #13 Export No content for this item. Additional elements Thanks to everyone.",
             visible(html),
         )
-        assertTrue("<tr><th>URL</th><td><a href=\"https://example.org/billing\">site</a></td><td></td></tr>" in html)
-        assertTrue("@page { size: A4;" in html && "content: \"Release Note - page \" counter(page) \" / \" counter(pages);" in html)
-        assertTrue("<title>Spring &lt;release&gt; &amp; more</title>" in html)
+        for (part in listOf(
+            "<div class=\"head\">\n<p class=\"eyebrow\">Release Note</p>\n<h1>Spring &lt;release&gt; &amp; more</h1>\n<p class=\"subtitle\">Generated on 2026-03-18</p>\n</div>",
+            "<div class=\"card\"><table class=\"components\">\n<tr class=\"first\"><th>Software</th><td>Billing</td><td>Search &lt;2&gt;</td></tr>",
+            "<tr><th>URL</th><td><a href=\"https://example.org/billing\">site</a></td><td></td></tr>", "<tr class=\"last\"><th>Date</th><td></td><td></td></tr>\n</table></div>",
+            "<div class=\"section\">\n<h3><span class=\"tag\">#12</span> Overview &lt;1&gt;</h3>\n<div class=\"text\">", "<h3><span class=\"tag\">#13</span> Export</h3>\n<p class=\"empty\">No content for this item.</p>\n</div>",
+            "@page { size: A4;", "@bottom-left { content: \"Release Note · Spring <release> & more\";", "@bottom-right { content: \"page \" counter(page) \" / \" counter(pages);",
+            "<title>Spring &lt;release&gt; &amp; more</title>",
+        )) {
+            assertTrue(part in html, "missing: $part")
+        }
+
+        // The colours are those of the light scheme, by the name of their token: the stylesheet writes no other.
+        val tokens = File("../wip/theme/tokens.json").readText()
+        val light = Regex("\"([a-z0-9-]+)\": \\{\"light\": \"(#[0-9A-F]{6})\"").findAll(tokens).associate { it.groupValues[1] to it.groupValues[2] }
+        assertTrue(light.size > 20)
+        assertEquals(light.filterValues { it.length == 7 }, PRINT_COLOURS.filterKeys { it in light })
+        val used = Regex("#[0-9A-Fa-f]{3,8}\\b").findAll(html.substringAfter("<style>").substringBefore("</style>")).map { it.value }.toSet()
+        assertEquals(listOf("page", "text", "text-2", "separator", "fill", "accent").map { light.getValue(it) }.toSet(), used)
+
+        // A heading that starts with no number is printed as it is, and a "#" elsewhere is no label.
+        val plain = releaseNoteHtml(note.copy(sections = listOf(NoteSection(12, "Overview of #12", "Text", 0), NoteSection(13, "#x", "Text", 1))), texts)
+        assertTrue("<h3>Overview of #12</h3>" in plain && "<h3>#x</h3>" in plain)
+        // The foot cuts a long title, and a title cannot end the string or the stylesheet it is written in.
+        val long = releaseNoteHtml(note.copy(title = "T".repeat(59) + " then lost"), texts)
+        assertTrue("@bottom-left { content: \"Release Note · ${"T".repeat(59)}…\";" in long, long.substringAfter("@bottom-left").take(120))
+        assertTrue("<h1>${"T".repeat(59)} then lost</h1>" in long)
+        val odd = releaseNoteHtml(note.copy(title = "Say \"hi\" \\ </style>"), texts)
+        assertTrue("@bottom-left { content: \"Release Note · Say \\\"hi\\\" \\\\ <\\/style>\";" in odd, odd.substringAfter("@bottom-left").take(120))
 
         val bare = releaseNoteHtml(note.copy(intro = " \n", extra = "", components = emptyList(), sections = note.sections.take(1)), texts)
-        assertEquals("Spring &lt;release&gt; &amp; more Generated on 2026-03-18 Details No section is included.", visible(bare))
+        assertEquals("Release Note Spring &lt;release&gt; &amp; more Generated on 2026-03-18 Details No section is included.", visible(bare))
         assertFalse("<table" in bare)
     }
 
@@ -84,16 +115,20 @@ class ReleaseNotePdfTest {
         }
     }
 
-    /** release-notes R12: the PDF has the texts of the note, the footer with the page and the page count, and the image of a `data:` address. */
+    /** release-notes R12: the PDF has the texts of the note, the two feet of each page, the name of the note and the page with the page count, and the image of a `data:` address. */
     @Test
     fun rendersThePdf() {
-        val bytes = pdf(releaseNoteHtml(note.copy(extra = "![shot]($data)\n\n" + "Filler paragraph.\n\n".repeat(120)), texts))
+        val bytes = pdf(releaseNoteHtml(note.copy(intro = "## Scope\n\nWhat the version brings.", extra = "![shot]($data)\n\n" + "Filler paragraph.\n\n".repeat(120)), texts))
         assertEquals("%PDF", bytes.decodeToString(0, 4))
         Loader.loadPDF(bytes).use { document ->
             val text = PDFTextStripper().getText(document).replace(Regex("\\s+"), " ")
             assertTrue(document.numberOfPages >= 2)
-            for (part in listOf("Spring <release> & more", "Generated on 2026-03-18", "Software Billing Search <2>", "Details", "#12 Overview <1>", "No content for this item.", "Release Note - page 1 / ${document.numberOfPages}")) {
-                assertTrue(part in text, "missing: $part")
+            for (part in listOf(
+                // The spaced capitals are read as words, by a search or a copy.
+                "RELEASE NOTE", "SCOPE", "Spring <release> & more", "Generated on 2026-03-18", "Software Billing Search <2>", "Details", "#12 Overview <1>", "No content for this item.",
+                "Release Note · Spring <release> & more", "page 1 / ${document.numberOfPages}", "page ${document.numberOfPages} / ${document.numberOfPages}",
+            )) {
+                assertTrue(part in text, "missing: $part in $text")
             }
             assertFalse("Hidden" in text)
             val images = document.pages.flatMap { page -> page.resources.xObjectNames.map { page.resources.getXObject(it) }.filterIsInstance<PDImageXObject>() }
@@ -110,7 +145,7 @@ class ReleaseNotePdfTest {
             assertEquals(setOf("NotoSans-Regular", "NotoSans-Bold", "NotoSans-Italic", "NotoSans-BoldItalic"), fonts.map { it.name.substringAfter('+') }.toSet())
             assertTrue(fonts.all { it.isEmbedded })
             val text = PDFTextStripper().getText(document).replace(Regex("\\s+"), " ")
-            for (part in listOf("Cœur d’œuvre", "Мир", "Ωmega", "both", "Release Note - page 1 / 1")) assertTrue(part in text, "missing: $part in $text")
+            for (part in listOf("Cœur d’œuvre", "Мир", "Ωmega", "both", "Release Note · Cœur d’œuvre", "page 1 / 1")) assertTrue(part in text, "missing: $part in $text")
         }
         // The licence travels with the files.
         assertTrue("SIL OPEN FONT LICENSE" in ImageCounts::class.java.getResource("/print/OFL.txt")!!.readText())

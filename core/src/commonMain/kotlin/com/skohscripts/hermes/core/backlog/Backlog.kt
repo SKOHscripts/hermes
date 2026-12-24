@@ -14,7 +14,20 @@ enum class ItemType { TRACKED_REQUEST, DEVELOPMENT }
 fun itemType(number: Long, tracked: Set<Long>): ItemType = if (number in tracked) ItemType.TRACKED_REQUEST else ItemType.DEVELOPMENT
 
 /** The filters of the inventory (backlog R2); `null` filters nothing. */
-data class BacklogFilter(val state: WorkItemState? = null, val milestone: String? = null, val label: String? = null, val type: ItemType? = null)
+data class BacklogFilter(
+    val state: WorkItemState? = null,
+    val milestone: String? = null,
+    val label: String? = null,
+    val type: ItemType? = null,
+    /** A text that the title holds, without case, or the number of the item, with or without "#". */
+    val search: String? = null,
+)
+
+/** Whether [item] passes the [search] of a filter (backlog R2): the number is compared whole, so that "12" does not find #120. */
+private fun found(item: WorkItem, search: String): Boolean {
+    val text = search.trim()
+    return text.isEmpty() || item.title.contains(text, ignoreCase = true) || text.removePrefix("#") == "${item.number}"
+}
 
 /** The items that pass every filter, by number (backlog R2, R4); [tracked] holds the numbers that the links name (R18). */
 fun filterBacklog(items: List<WorkItem>, filter: BacklogFilter, tracked: Set<Long> = emptySet()): List<WorkItem> = items
@@ -22,7 +35,8 @@ fun filterBacklog(items: List<WorkItem>, filter: BacklogFilter, tracked: Set<Lon
         (filter.state == null || item.state == filter.state) &&
             (filter.milestone == null || item.milestone == filter.milestone) &&
             (filter.label == null || filter.label in item.labels) &&
-            (filter.type == null || itemType(item.number, tracked) == filter.type)
+            (filter.type == null || itemType(item.number, tracked) == filter.type) &&
+            (filter.search == null || found(item, filter.search))
     }
     .sortedBy { it.number }
 

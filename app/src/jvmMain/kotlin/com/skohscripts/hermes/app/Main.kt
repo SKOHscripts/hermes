@@ -42,6 +42,7 @@ const val USAGE = """usage: hermes [--profile PATH] [--port N] [--network] [--wi
        hermes --check-keyring [--profile PATH]
        hermes token set [--request-tracker] [--profile PATH]
        hermes import FILE [--profile PATH] [--write]
+       hermes shadow FILE [--profile PATH]
        hermes --version"""
 
 private const val HOST = "127.0.0.1"
@@ -97,7 +98,7 @@ sealed interface Launch {
 fun main(args: Array<String>) {
     val env = System.getenv()
     // The launcher hermes-desktop of the image asks for the window by a property (desktop R1).
-    val arguments = args.toList() + if (System.getProperty("hermes.window") != null && "--window" !in args && args.firstOrNull() !in setOf("token", "import")) listOf("--window") else emptyList()
+    val arguments = args.toList() + if (System.getProperty("hermes.window") != null && "--window" !in args && args.firstOrNull() !in setOf("token", "import", "shadow")) listOf("--window") else emptyList()
     val window = "--window" in arguments
     val errors = mutableListOf<String>()
     val launch = try {
@@ -141,6 +142,7 @@ suspend fun launch(
     readToken: () -> String?,
 ): Launch {
     if (args.firstOrNull() == "import") return Launch.Exit(withContext(Dispatchers.IO) { importCommand(args.drop(1), env, out, err) })
+    if (args.firstOrNull() == "shadow") return Launch.Exit(shadowCommand(args.drop(1), env, keyring, out, err))
     val tokenSet = args.take(2) == listOf("token", "set")
     var profilePath: String? = null
     var port: Int? = null
@@ -316,7 +318,8 @@ private suspend fun serve(
     val settings = profile.deliveryTracker
     // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
     val dryRun = DryRun(store, settings, forceDryRun, byDefault = demo == null)
-    // The one place that builds a connector: the pages know it behind the lock of the dry run only, whichever it is (dry-run R1).
+    // The one place that builds a connector that can write: the pages know it behind the lock of the dry run only, whichever it is
+    // (dry-run R1). The connector of `hermes shadow` is built with a plan, and sends none (providers R33).
     val tracker = dryRun.lock(GitLabTracker(settings.apiUrl, settings.project, token, outbound.client(settings.apiUrl), descriptionWrites(profile, store)))
     if (demo != null) {
         // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.

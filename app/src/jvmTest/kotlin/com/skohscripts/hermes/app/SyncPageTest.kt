@@ -48,7 +48,7 @@ class SyncPageTest {
     private fun item(number: Long, title: String, description: String = "Goal") =
         WorkItem(number, title, WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/$number", description, projectId = 1)
 
-    private fun pages(profile: Profile = example, check: suspend (HttpClient, LinkSync) -> Unit) = testApplication {
+    private fun pages(profile: Profile = example, requests: StubRequests? = this.requests, check: suspend (HttpClient, LinkSync) -> Unit) = testApplication {
         val sync = LinkSync(profile, store, writing(profile, store), requests, err::add, tracker)
         application { syncPage(profile, store, Notice(), sync, tracker, err::add, writing(profile, store)) }
         check(createClient { followRedirects = false }, sync)
@@ -57,6 +57,12 @@ class SyncPageTest {
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/sync").bodyAsText())?.groupValues?.get(1)?.replace("&quot;", "\"")
 
     private fun blockedBy(number: Long) = fake.workItem(PROJECT, number).description.substringAfter("## Blocked by", "")
+
+    /** The card of figures of a page: each name with its number. */
+    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span></dd>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
+
+    /** What the page "Synchronise" says it does, step by step. */
+    private fun steps(html: String) = Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringAfter("<h2>What it does</h2>").substringBefore("</ol>")).map { visible(it.groupValues[1]) }.toList()
 
     /** dependencies R29: a request is known from its link once read, resolved by its closing date or its status; another one that a description declares is read from the request tracker, and left out when it cannot be. */
     @Test
@@ -80,7 +86,7 @@ class SyncPageTest {
         assertEquals(fromLinks, knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), null))
     }
 
-    /** dependencies R30: the request sync, the refresh, then the run, their sentences in one notice and the cache as the tracker is after the writes; a failed refresh leaves the run out; a profile without dependency settings has no run. */
+    /** dependencies R30: the request sync, the refresh, then the run, their sentences in one notice and the cache as the tracker is after the writes; a failed refresh leaves the run out; a profile without dependency settings has no run. The page says its steps, and why this profile leaves one out. */
     @Test
     fun synchronisesEverything() {
         pages { client, sync ->
@@ -88,8 +94,15 @@ class SyncPageTest {
             for (part in listOf(
                 "<title>Synchronise · HERMES</title>", "<h1>Synchronise everything</h1>", "<a href=\"/sync\" aria-current=\"page\">Synchronise</a>",
                 "<form action=\"/sync\" method=\"post\">", "<button type=\"submit\" class=\"button-primary\">Synchronise everything</button>",
-                "<a href=\"/sync/preview\">Preview the synchronisation</a>",
+                "<a href=\"/sync/preview\" class=\"button button-secondary\">Preview the synchronisation</a>",
             )) assertTrue(part in page, "$part\n$page")
+            assertEquals(
+                listOf(
+                    "Reads the linked requests and writes what they change on the work items.", "Refreshes the cache.",
+                    "Runs the dependency run: request blockers of the links, ancestor labels and must-have milestone, native links, releases and priorities, blocked-by sections, blocked state.",
+                ),
+                steps(page),
+            )
             assertEquals(HttpStatusCode.Forbidden, client.post("/sync") { header(HttpHeaders.Origin, "https://elsewhere.example.org") }.status)
             assertEquals(0, fake.writeAttempts)
 
@@ -122,10 +135,19 @@ class SyncPageTest {
         pages(example.copy(dependencies = null, workQueues = null)) { client, _ ->
             fake.fault = null
             val page = client.get("/sync").bodyAsText()
-            assertTrue("<p>The profile has no dependency settings: the dependency run is left out.</p>" in page && "/sync/preview" in page, page)
+            assertTrue(steps(page)[2].endsWith("blocked state. The profile has no dependency settings: the dependency run is left out.") && "/sync/preview" in page, page)
             client.post("/sync")
             assertTrue(client.notice()!!.endsWith("Refreshed: 2 work items read, 2 open, 0 closed, 0 no longer listed."))
             assertTrue("<p>The profile has no dependency settings: the dependency run is left out.</p>" in client.get("/sync/preview").bodyAsText())
+        }
+        // The requests are left out without the key of their tracker, and without a request tracker.
+        pages(requests = null) { client, _ ->
+            val page = client.get("/sync").bodyAsText()
+            assertTrue(steps(page)[0].endsWith("on the work items. No key for the request tracker: run `hermes token set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY."), page)
+        }
+        pages(example.copy(requestTracker = null), requests = null) { client, _ ->
+            val page = client.get("/sync").bodyAsText()
+            assertTrue(steps(page)[0].endsWith("on the work items. The profile names no request tracker: the requests are left out."), page)
         }
     }
 
@@ -146,7 +168,7 @@ class SyncPageTest {
         }
     }
 
-    /** dependencies R31: the preview plans the run and writes nothing: its counts, its notes and one row per write, with the work item, the step and what would change. */
+    /** dependencies R31: the preview plans the run and writes nothing: its writes counted by kind, what it read, its notes and one row per write, with the work item, the step and what would change. */
     @Test
     fun previewsTheRun() = pages { client, sync ->
         store.replaceProjectCache(API, PROJECT, listOf(item(12, "Export <all>"), item(13, "Import")), emptyList())
@@ -154,22 +176,32 @@ class SyncPageTest {
         val html = client.get("/sync/preview").bodyAsText()
         for (part in listOf(
             "<title>Preview of the synchronisation · HERMES</title>", "<h1>Preview of the synchronisation</h1>", "<h2>Dependency run</h2>", "<caption>Planned writes of $PROJECT</caption>",
-            "<a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a> Export &lt;all&gt;", "<a href=\"/sync\">Back to &quot;Synchronise everything&quot;</a>",
+            "<span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a></span> Export &lt;all&gt;",
+            "<a href=\"/sync\" class=\"button button-secondary\">Back to &quot;Synchronise everything&quot;</a>",
         )) assertTrue(part in html, "$part\n$html")
         val table = rows(html.substringAfter("<caption>Planned writes of $PROJECT</caption>"))
         assertEquals(listOf("Work item", "Step", "Change"), table[0])
         // The description that a write changes is folded in its row (dry-run R10).
         assertEquals(listOf("#12 Export <all>", "request blockers", "request blockers from the links: +#101"), table[1].map { it.substringBefore(" Description Before nothing After ## Blocked by") })
         assertTrue(table.drop(2).all { it[0] == "#12 Export <all>" }, "$table")
-        assertTrue("<p>2 work items read, ${table.size - 1} writes planned.</p>" in html, html)
+        // The writes by kind: the total, those of the links with the rows of their table, then each step of the run with the rows it has.
+        val counts = figures(html)
+        val ofLinks = rows(html.substringAfter("<caption>Planned writes of the links on $PROJECT</caption>", "").substringBefore("</table>")).drop(1).size
+        assertEquals(
+            listOf("writes planned", "writes of the links", "request blockers", "ancestor labels and must-have milestone", "native links", "propagation", "blocked-by sections", "derived states"),
+            counts.map { it.first },
+        )
+        assertEquals(listOf(ofLinks + table.size - 1, ofLinks) + counts.drop(2).map { (step, _) -> table.drop(1).count { it[1] == step } }, counts.map { it.second.toInt() })
+        assertEquals(1, ofLinks)
+        assertTrue("<p class=\"muted\">Synchronised: 1 request read, 0 failed, 0 sub-requests discovered.</p>" in html && "<p class=\"muted\">2 work items read.</p>" in html, html)
         assertEquals(0, fake.writeAttempts)
         assertEquals("Goal", fake.workItem(PROJECT, 12).description)
 
         // A release without its milestone is a note; nothing to write says so; a read that fails is said.
-        assertTrue("<h2>Notes</h2>" in html && "<li>milestone &quot;v0.2 - maintenance&quot; not found: not set on #12</li>" in html, html)
+        assertTrue("<h3>Notes</h3>" in html && "<li>milestone &quot;v0.2 - maintenance&quot; not found: not set on #12</li>" in html, html)
         sync.links.change { emptyList() }
         val empty = client.get("/sync/preview").bodyAsText()
-        assertTrue("<p>2 work items read, 0 writes planned.</p>" in empty && "<p>Nothing to write.</p>" in empty && "<table" !in empty, empty)
+        assertTrue(figures(empty).all { it.second == "0" } && "<p class=\"muted\">2 work items read.</p>" in empty && "<p>Nothing to write.</p>" in empty && "<table" !in empty, empty)
         fake.fault = Fault.Status(500)
         val failed = client.get("/sync/preview").bodyAsText()
         assertTrue("<p>Dependency run impossible: the tracker answered HTTP 500</p>" in failed && "<table" !in failed, failed)
@@ -186,13 +218,16 @@ class SyncPageTest {
             store.replaceProjectCache(API, PROJECT, listOf(item(12, "Export"), item(13, "Import")), emptyList())
             sync.links.change { listOf(RequestLink(101, listOf(12, 13))) }
             val html = client.get("/sync/preview").bodyAsText()
-            assertTrue("<h2>Requests and their work items</h2>" in html && "<p>Synchronised: 1 request read, 0 failed, 0 sub-requests discovered.</p>" in html, html)
+            assertTrue("<h2>Requests and their work items</h2>" in html && "<p class=\"muted\">Synchronised: 1 request read, 0 failed, 0 sub-requests discovered.</p>" in html, html)
             val links = linkRows(html)
             assertEquals(listOf("#12 Export", "#13 Import", "#12 Export"), links.map { it[0] }, html)
             assertTrue(links.take(2).all { "description updated" in it[1] }, "$links")
             assertEquals("marked as related to #13", links[2][1])
-            assertTrue("<p>3 writes planned on the work items of the links.</p>" in html, html)
-            val planned = Regex("<p>2 work items read, (\\d+) writes planned.</p>").find(html)!!.groupValues[1]
+            val counts = figures(html)
+            assertTrue("writes of the links" to "3" in counts, html)
+            // The run plans the rest of the total.
+            val planned = "${counts.drop(2).sumOf { it.second.toInt() }}"
+            assertEquals("writes planned" to "${3 + planned.toInt()}", counts[0])
             // Nothing was sent, and the links are as they were: never synchronised.
             assertEquals(0, fake.writeAttempts)
             assertEquals(listOf("Goal", "Goal"), listOf(12L, 13L).map { fake.workItem(PROJECT, it).description })
@@ -203,7 +238,7 @@ class SyncPageTest {
             val notice = client.notice()!!
             assertTrue("Work items: 2 changed, 0 failed; related marks added: 1." in notice && "Dependency run: $planned writes sent, 0 failed" in notice, "$planned\n$notice")
             val after = client.get("/sync/preview").bodyAsText()
-            assertTrue("<p>0 writes planned on the work items of the links.</p>" in after && linkRows(after).isEmpty(), after)
+            assertTrue("writes of the links" to "0" in figures(after) && linkRows(after).isEmpty(), after)
         }
         // The same links under a profile whose steering block has another title: every linked work item would be rewritten.
         val other = example.copy(priorities = example.priorities!!.copy(steeringBlock = example.priorities!!.steeringBlock!!.copy(title = "Pilotage")))

@@ -30,12 +30,12 @@ reader expects, and the reader must know which selection the document shows.
 
 #### The exports of a view
 
-- **R1.** When the profile names a request tracker, the links page offers, under "Exports", the CSV file, the
-  PDF report and the table to copy, each link carrying the filters and the grouping of the view. Every export
-  lists the links that pass these filters, in the order of the dashboard (`links.md` R18, R19), and has one
-  column per followed field of the profile, in the order of the profile, right after the version (EXP-04,
-  EXP-08). The CSV file and the PDF report are downloaded as `priorities.csv` and `priorities.pdf`; the table to
-  copy is a page. An export reads the local database only.
+- **R1.** When the profile names a request tracker, the links page offers, in the folded panel "Exports" after its
+  tables (`links.md` R3), the CSV file, the PDF report and the table to copy, each link carrying the filters and the
+  grouping of the view. Every export lists the links that pass these filters, in the order of the dashboard
+  (`links.md` R18, R19), and has one column per followed field of the profile, in the order of the profile, right
+  after the version (EXP-04, EXP-08). The CSV file and the PDF report are downloaded as `priorities.csv` and
+  `priorities.pdf`; the table to copy is a page. An export reads the local database only.
 
 #### The CSV file
 
@@ -65,13 +65,15 @@ reader expects, and the reader must know which selection the document shows.
   that spans the table says "Batch: <name> (<count>)" or "Version: <name> (<count>)" before each group, "No
   batch" or "No version" for the links without one. Without any link, one row says "No request." (EXP-13).
 - **R5.** The line under the table says the number of requests, the rule of the order, the filters of the view and
-  the time of the export: "3 requests · order = final priority (the arbitration if given, else the weighted
-  mean) · filters: batch = Batch A · exported on <time>". The filters are said in this order, each only when
-  set, joined by " · ": "batch = ", "status = ", "version = " and "my priority = " with their values joined by
-  ", ", the requests the owner did not rate being "not rated", then "remaining only", "resolved only", "drifts
-  only" and "without work item". Without filter, the line has no "filters:" part. Every style of the page is a
-  `style` attribute: no style sheet, no class, no script and no file from elsewhere, because e-mail programs
-  drop them (EXP-14).
+  the time of the export: "3 requests · order = final priority (the arbitration if given, else the weighted mean) ·
+  filters: batch = Batch A · exported on <time>". The filters are said in this order, each only when set, joined by
+  " · ": "batch = ", "status = ", "version = " and "my priority = " with their values joined by ", ", the requests
+  the owner did not rate being "not rated", then "remaining only", "resolved only", "drifts only" and "without work
+  item". Without filter, the line has no "filters:" part. Every style of the page is a `style` attribute: no style
+  sheet, no class, no script and no file from elsewhere, because e-mail programs drop them (EXP-14). The colours are
+  the light ones of the suite theme (`application-theme.md` R14): the head of the table on the colour of the page,
+  the row of a group on the fill, the lines in the separator, the links in the accent, the line under the table in
+  the secondary colour.
 
 #### The PDF report
 
@@ -82,12 +84,13 @@ reader expects, and the reader must know which selection the document shows.
   "Batch: <name> (<count>)", and each page says "page <n> / <N>" at its foot. Without any link, the document
   says "No request matches the filters." (EXP-01, EXP-09).
 - **R7.** The table of a section has the columns: the final priority, the mean, the request, the subject, the
-  status, the version, the followed fields and the work items. The request is "#<number>", a link when its
-  address is known, with "sub-request of #<parent>" under it for a sub-request; the status of a closed request
-  carries the badge "closed"; the work items are links followed by the badge "open" or "closed", and "-" without
-  work item. Under a request that has comments, a row lists them, each as "<stakeholder>: <comment>". The row
-  of a request that is closed while its work is not is highlighted, and the row of a sub-request is shaded
-  (EXP-10).
+  status, the version, the followed fields and the work items. The request is "#<number>", a link when its address
+  is known, with "sub-request of #<parent>" under it for a sub-request; the status of a closed request carries the
+  badge "closed"; the work items are links followed by the badge "open" or "closed", and "-" without work item.
+  Under a request that has comments, a row lists them, each as "<stakeholder>: <comment>". The row of a request that
+  is closed while its work is not is highlighted, and the row of a sub-request is shaded (EXP-10). The document is
+  in the light colours of the suite theme (`application-theme.md` R14): the highlight is the tint of a selection,
+  the shade the colour of the page, the links are in the accent.
 
 #### The share link
 
@@ -169,11 +172,11 @@ reader expects, and the reader must know which selection the document shows.
 - R4: the table by batch and by version, with a sub-request, a closed request, a link without work item and the
   empty table (`LinkExportsTest.kt::showsTheTableToCopy`).
 - R5: the filters in their order (`ExportsTest.kt::recallsTheFilters`), the fixture
-  `exports-and-sharing/filterRecall.json`, replayed; the line with and without filter, and a page without style
-  sheet, class or script (`LinkExportsTest.kt::showsTheTableToCopy`).
+  `exports-and-sharing/filterRecall.json`, replayed; the line with and without filter, a page without style
+  sheet, class or script, and no colour but those of the theme (`LinkExportsTest.kt::showsTheTableToCopy`).
 - R6, R7: the cover, the sections by batch even for a view by version, the comments row, the highlighted and
-  shaded rows, the empty report, the family of the print font, and a PDF document served under its name
-  (`LinkExportsTest.kt::exportsThePdf`).
+  shaded rows in the colours of the theme, the empty report, the family of the print font, and a PDF document
+  served under its name (`LinkExportsTest.kt::exportsThePdf`).
 
 - R9: the base without its trailing "/" and the blank one, by the replay of the fixture
   `exports-and-sharing/shareBase.json` in `ConformanceReplayTest.kt`.

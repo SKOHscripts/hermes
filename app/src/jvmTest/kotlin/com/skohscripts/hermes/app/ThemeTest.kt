@@ -188,6 +188,45 @@ class ThemeTest {
         assertEquals("<p> · last refresh <span class=\"mono\">2026-03-18 09:30</span></p>", flat(createHTML().p { refreshed("2026-03-18 09:30") }))
     }
 
+    /** application-theme R12: the filters of a list are one form, the state a segmented row with its counts in the monospace; a table of work items writes numbers, versions and days in the monospace and each label as a chip. */
+    @Test
+    fun showsFiltersOnOneLine() = runTest {
+        val err = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-filters").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        try {
+            HttpClient().use { client ->
+                val html = flat(client.get("http://127.0.0.1:${running.port}/work-items?state=open").bodyAsText())
+                val form = html.substringAfter("<form action=\"/work-items\" method=\"get\" class=\"filters\">").substringBefore("</form>")
+                // One row for the state, the pressed segment the one of the address, each with its count.
+                val segments = Regex("<button name=\"state\" type=\"submit\" value=\"[a-z]*\" aria-pressed=\"(true|false)\">([A-Za-z]+) <span class=\"$MONO\">\\d+</span></button>")
+                    .findAll(form.substringAfter("<div class=\"segmented\" role=\"group\" aria-label=\"State\">").substringBefore("</div>")).map { it.groupValues[2] to it.groupValues[1] }.toList()
+                assertEquals(listOf("All" to "false", "Open" to "true", "Closed" to "false"), segments)
+                // Then the lists and "Filter", in the same form.
+                assertEquals(listOf("milestone", "label", "type"), Regex("<select name=\"([a-z]+)\">").findAll(form).map { it.groupValues[1] }.toList())
+                assertTrue(form.endsWith(">Filter</button>"), form)
+                // The inventory, after the tables that the folded panels hold.
+                val table = html.substringAfter("<form action=\"/work-items/bulk?state=open\"").substringBefore("</table>")
+                for (part in listOf(
+                    "<span class=\"$MONO\"><a href=", "<td><span class=\"$MONO\">0.2</span></td>", "<td><span class=\"$MONO\">2026-",
+                    "<span class=\"chips\"><span class=\"chip\">", "<td><span class=\"chip\">open</span></td>",
+                )) assertTrue(part in table, part)
+            }
+        } finally {
+            running.stop()
+        }
+    }
+
+    /** application-theme R12: a text that starts with a day has that day alone in the monospace; any other text is written as it is. */
+    @Test
+    fun writesTheDayOfATextInTheMonospace() {
+        fun written(text: String) = flat(createHTML().p { dated(text) })
+        assertEquals("<p><span class=\"$MONO\">2026-04-15</span> (in 28 days)</p>", written("2026-04-15 (in 28 days)"))
+        assertEquals("<p><span class=\"$MONO\">2026-04-16</span> (on time), from 2026-04-01</p>", written("2026-04-16 (on time), from 2026-04-01"))
+        assertEquals("<p>undetermined</p>", written("undetermined"))
+        assertEquals("<p></p>", written(""))
+    }
+
     /** application-theme R11: the figures and the folded panel are written as the theme's components: the number over its name with its note, the title of a panel with the line that says what it holds. */
     @Test
     fun showsFiguresAndFoldedPanels() {
@@ -202,6 +241,14 @@ class ThemeTest {
                 "<div><dt>waiting</dt><dd><span class=\"figure\">1</span></dd></div></dl>",
             figures,
         )
+        // A note that calls for attention is a chip.
+        assertEquals(
+            "<dl class=\"figures\"><div><dt>work items a week</dt><dd><span class=\"figure\">0.11</span><span class=\"chip chip-watch\">none in the last 12 weeks</span></dd></div></dl>",
+            flat(createHTML().dl("figures") { figure("work items a week", "0.11", "none in the last 12 weeks", "watch") }),
+        )
+        // A day is marked as one, for the stylesheet to keep it whole; a text that only starts with a day is not.
+        val days = flat(createHTML().dl("figures") { figure("projected end", "2026-04-15"); figure("projected end", "2026-04-15 or later") })
+        assertEquals(listOf("figure figure-day", "figure"), Regex("<span class=\"(figure[^\"]*)\">").findAll(days).map { it.groupValues[1] }.toList())
         val panel = flat(createHTML().div { fold("Capacity", "no dated release") { p { +"What it holds." } } })
         assertEquals("<div><details class=\"fold\"><summary>Capacity <span class=\"muted\">no dated release</span></summary><p>What it holds.</p></details></div>", panel)
         // A panel is closed when the page opens.
@@ -305,7 +352,16 @@ class ThemeTest {
         }
     }
 
-    /** application-theme R7: a shared view marks its header, the stylesheet hides under that mark the forms that write and the links to an edit page, keeping a table that a form wraps, and the banner follows the header. */
+    /** application-theme R13: a menu is written as a name that opens a panel, with the name that the menus of a page share, the label that says its row, and its place at the end of the line. */
+    @Test
+    fun writesAMenu() {
+        val filter = flat(createHTML().div { menu({ +"Batches" }) { +"its boxes" } })
+        assertEquals("<div><details class=\"menu\" name=\"menu\"><summary>Batches</summary><div>its boxes</div></details></div>", filter)
+        val row = flat(createHTML().div { menu({ +"Edit" }, label = "Edit the link of request #7", atEnd = true) { +"its forms" } })
+        assertEquals("<div><details class=\"menu menu-end\" name=\"menu\"><summary aria-label=\"Edit the link of request #7\">Edit</summary><div>its forms</div></details></div>", row)
+    }
+
+    /** application-theme R7: a shared view marks its header, the stylesheet hides under that mark the forms that write and the links to an edit page, keeping a table that a form wraps, with the panels and the menus that hold nothing else, and the banner follows the header. */
     @Test
     fun hidesTheFormsOfASharedView() {
         val shared = header("/links", Viewer(null, SHARED_RIGHTS, open = false, shared = true))
@@ -323,5 +379,8 @@ class ThemeTest {
             assertTrue(".app-bar[data-shared] ~ $rule" in sheet && ".app-bar[data-shared] ~ * $rule" in sheet, rule)
         }
         assertTrue(Regex("\\.app-bar\\[data-shared] ~ \\* a\\[href\\*=\"/edit\"] \\{ display: none; }").containsMatchIn(sheet))
+        // A panel or a menu with such forms and nothing to read is hidden too; one with a link or a table stays.
+        val emptied = ":is(.fold, .menu):has(form[method=\"post\"]):not(:has(a, table))"
+        assertTrue(".app-bar[data-shared] ~ $emptied,\n.app-bar[data-shared] ~ * $emptied { display: none; }" in sheet, sheet)
     }
 }

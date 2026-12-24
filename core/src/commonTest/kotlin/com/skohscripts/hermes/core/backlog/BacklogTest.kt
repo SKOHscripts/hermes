@@ -70,6 +70,16 @@ class BacklogTest {
         assertEquals(listOf(1L, 4L), numbers(BacklogFilter(type = ItemType.DEVELOPMENT)))
         assertEquals(listOf(3L), numbers(BacklogFilter(milestone = "1.0", type = ItemType.TRACKED_REQUEST)))
         assertEquals(emptyList(), filterBacklog(items, BacklogFilter(type = ItemType.TRACKED_REQUEST)).map { it.number })
+        // The search: a part of the title without case, or the whole number with or without "#"; it combines too.
+        val named = listOf(item(1).copy(title = "Write the build"), item(12).copy(title = "Export as CSV"), item(120).copy(title = "Build 12 pages"), item(3, open = false).copy(title = "rebuild"))
+        fun search(text: String, state: WorkItemState? = null) = filterBacklog(named, BacklogFilter(state = state, search = text)).map { it.number }
+        assertEquals(listOf(1L, 3L, 120L), search("BUILD"))
+        assertEquals(listOf(1L, 120L), search("build", WorkItemState.OPEN))
+        assertEquals(listOf(12L, 120L), search("12"))
+        assertEquals(listOf(12L), search("#12"))
+        assertEquals(listOf(12L), search("  export as  "))
+        assertEquals(emptyList(), search("nothing"))
+        assertEquals(listOf(1L, 3L, 12L, 120L), search("  "))
     }
 
     /** backlog R3: the list counted by state and by type, the share of the tracked requests rounded, a half to the even number. */

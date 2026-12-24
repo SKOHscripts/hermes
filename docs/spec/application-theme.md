@@ -11,8 +11,8 @@ SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs
 owner asked for after the first real use (#204) comes in steps: the navigation on two rows is implemented on
 2026-12-24, with the main button of a page, the project line in the secondary colour and the tables that scroll in
 their card on a narrow screen; the title of a page with its line and its buttons, the card of figures and the
-folded panel on 2026-12-24 too, the last two on "To do" first. The chips of the tables and the filters on one line
-are not implemented yet, and this spec does not describe them.
+folded panel on 2026-12-24 too, the last two on "To do" first, then the chips of the tables and the filters on one
+line, page by page; the menu of a filter of several values and of the forms of a row came with "Links".
 Tickets: #37, #204.
 
 ## 1. Business need
@@ -52,43 +52,116 @@ no value of its own and nothing fetched from elsewhere.
   on, the header says so, in a sentence of its own (`dry-run.md` R5). The banner of a shared view follows the
   header (`exports-and-sharing.md` R11).
 - **R5.** The rows of the navigation are the theme's own components. For the rest, the application's stylesheet
-  gives the elements of the pages the look of the theme's components: the
-  page frame, headings, tables as data tables (on a card, a separator between rows, the header kept in view, the
-  veil on the row under the pointer), buttons as pills, fields, groups of fields as cards, the notices (a status,
-  an alert in the error colours, a note), the tiles of the home page. It writes no colour, length or font of its
-  own: every value reads a token. No page is wider than a screen of 360 px: under 40rem of width, a table wider
-  than the page scrolls sideways inside its card. Under its title, a page that reads the project names it and its
-  tracker in one line, in the secondary colour.
+  gives the elements of the pages the look of the theme's components: the page frame, headings, tables as data
+  tables (on a card, a separator between rows, the header kept in view, the veil on the row under the pointer),
+  buttons as pills, fields, groups of fields as cards, the notices (a status, an alert in the error colours, a
+  note), the tiles of the home page. It writes no colour, length or font of its own: every value reads a token. No
+  page writes a style of its own either: only what a copy takes keeps inline styles (the to-do list, the summary of
+  a theme, the table of the links to copy), and a drawing, the burn-up of a version or the bar of a release, takes
+  its size from the stylesheet. No page is wider than a screen of 360 px: under 40rem of width, a table wider than
+  the page scrolls sideways inside its card. Under its title, a page that reads the project names it and its tracker
+  in one line, in the secondary colour.
 - **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
   followed, it is shown at the scroll position it was left at (CFG-35).
-- **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and
-  loses its boxes and its fields, and the links to an edit page go with them. The gate refuses them in any case
-  (`exports-and-sharing.md` R11).
-- **R8.** When a page tells what needs attention, it writes the word in a chip of the suite theme, and the word
-  is always there: the risk of a release (green for "done", red for "overdue", an outline for "at risk", a plain
-  chip otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release
-  in the load of the roadmap (red), a change for the worse in the weekly report (an outline), a blocked item
-  in the panel of the dependencies (an outline, `dependencies.md` R37), a hierarchy or last comments that the
-  last refresh could not read (an outline, `backlog.md` R21), a release of the capacity panel that is overdue
-  (red) or above the team throughput (an outline, `work-queues.md` R38), and a work item of the links that is
-  shared by several requests (an outline) or whose requests are all resolved (green, `links.md` R26). The bar of a
-  release on the roadmap is red when the release is late or overloaded, green when it is done, and of the colour
-  of the text otherwise (parts of FCS-29 and RPT-07).
+- **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and loses
+  its boxes and its fields, and the links to an edit page go with them. A folded panel or a menu (R13) that holds
+  such forms and neither a link nor a table goes with them: its name would open on nothing. The gate refuses them in
+  any case (`exports-and-sharing.md` R11).
+- **R8.** When a page tells what needs attention, it writes the word in a chip of the suite theme, and the word is
+  always there: the risk of a release (green for "done", red for "overdue", an outline for "at risk", a plain chip
+  otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release in the load
+  of the roadmap (red), a change for the worse in the weekly report (an outline), a blocked item in the panel of the
+  dependencies (an outline, `dependencies.md` R37), a hierarchy or last comments that the last refresh could not
+  read (an outline, `backlog.md` R21), a release of the capacity panel that is overdue (red) or above the team
+  throughput (an outline, `work-queues.md` R38), and a work item of the links that is shared by several requests (an
+  outline) or whose requests are all resolved (green, `links.md` R26), in the inventory, a closed work item (green)
+  and a completeness that lacks points (an outline, `backlog.md` R4, R5), and, on the page of the milestones, a
+  closed milestone (green) and a team throughput that the last weeks do not give (an outline, `forecast.md` R16), on
+  the dashboard of a version, a projected end or a cautious date that is late (an outline, `forecast.md` R17), and,
+  on "Categorise", a criterion that is missing, a theme to specify and a score short of its criteria (an outline,
+  `categorisation.md` R10), and, on the pages of the themes, a state whose development is done (green) and the open
+  items without state (an outline, `themes.md` R4, R8), and, on the pages of the release notes, a draft or a section
+  whose PDF would lack a text (an outline, `release-notes.md` R15), and, on "Links", the status of a resolved
+  request (green), a drift (an outline), a sync that failed (red, `links.md` R10, R16) and the workbook to import
+  again (an outline, `collaborative-priorities.md` R14), and, on "Synchronise", the dry run while it is on (an
+  outline, `dry-run.md` R4), and, on "History", the outcome of an entry and the notes and failures of a run (green
+  for "done", an outline for a note, red for a failure, `history.md` R5), and, on "Report", the state of a work item
+  to raise (green when closed, `weekly-report.md` R9), and, on "Roles", a role that is not enabled (an outline,
+  `roles-permissions.md` R12). The bar of a release on the roadmap is red when the release is late or overloaded,
+  green when it is done, and of the colour of the text otherwise (parts of FCS-29 and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
   team" on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links",
   "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
   "Sign in" on the sign-in page and "Create the administrator" on the first start. Every other button is
   neutral. A page that only reads has no main button, and a button that deletes is never the main one.
 - **R10.** On a page that says when the cache was last refreshed ("To do", "Work items", "Themes", "Milestones",
-  "Report"), the title stands with the line under it and, beside them, the buttons of the page, which go under
-  them when the width lacks. The line names the project and its tracker (R5), then says " · last refresh
-  <yyyy-MM-dd HH:mm>", the time in the monospace, or " · never refreshed". Where the page can refresh the cache
-  ("To do", "Work items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme
-  (`work-queues.md` R25).
+  "Report"), the title stands with the line under it and, beside them, the buttons of the page, which go under them
+  when the width lacks. The line names the project and its tracker (R5), then says " · last refresh <yyyy-MM-dd
+  HH:mm>", the time in the monospace, or " · never refreshed". Where the page can refresh the cache ("To do", "Work
+  items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme (`work-queues.md` R25). A
+  download of the page stands there too, as a link with the look of a neutral button: "Export as CSV" on "Work
+  items" (`backlog.md` R7). "Read the history" follows "Refresh" on "Milestones", a neutral button (`storage.md`
+  R26). The pages that say no refresh write their title and the line under it in the same block: "Categorise"
+  (`categorisation.md` R10), "Release notes" and a draft (`release-notes.md` R5, R7). The links that leave a page
+  stand beside its title as neutral buttons too: "All themes" and "Its work items" on the report of a theme
+  (`themes.md` R8), "Export as PDF" and "Back to the drafts" on a draft (`release-notes.md` R7). "Links" has its
+  title in the same block, with "Synchronise the requests" beside it, a neutral button, when the key of the request
+  tracker is known (`links.md` R3, R10). "Synchronise" has its title in that block too, and its two other pages
+  their way back beside the title: "Back to "Synchronise everything"" on the preview (`dependencies.md` R30, R31),
+  "Back" on the page of what was held back (`dry-run.md` R8). The file of the roles is such a link too, under their
+  list, as "Roles" has no line under its title (R5, `roles-permissions.md` R12).
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
-  monospace over its name, a note beside the number when it has one. When a page folds a part, the part is a
-  folded panel of the theme, after the content: a title, then a line in the secondary colour that says what the
-  panel holds. "To do" is the first page that does both (`work-queues.md` R22, R38 to R40).
+  monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
+  figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
+  rest on is said under them in the same card, after a separator, in the secondary colour ("Milestones",
+  `backlog.md` R15; the dashboard of a version, `forecast.md` R17). "Categorise" has its figures too
+  (`categorisation.md` R10), as have the overview of the themes, which folds the form of a new theme at its end, and
+  the report of a theme (`themes.md` R4, R8, R11). When a page folds a part, the part is a folded panel of the
+  theme: a title, then a line in the secondary colour that says what the panel holds. The folded panels come after
+  the content ("To do", `work-queues.md` R22, R38 to R40; "Milestones", `backlog.md` R15, `forecast.md` R28), or
+  above the list when the content is a list without an end in sight: between the figures and the filters on "Work
+  items" (`backlog.md` R1, R3, R6), above the table on "Themes" (`dependencies.md` R37). On "Links" the name of a
+  figure is the link to the list that the figure counts (`links.md` R17), and three panels follow the tables: the
+  form of a new link, the workbook and the exports (`links.md` R3, `collaborative-priorities.md` R14,
+  `exports-and-sharing.md` R1). A panel may say on its closed line what calls for attention, in a chip (R8): the
+  workbook to import again. The preview of a synchronisation and the page of what was held back count the planned
+  writes by kind (`dependencies.md` R31, `dry-run.md` R8); their names are long, and the numbers of a row of figures
+  stay on one line when a name takes several. A card that says a state in words, the dry run on "Synchronise"
+  (`dry-run.md` R4), is as wide as a text, with its chip beside its title. The runs of "History" are folded panels
+  too, the last one open, each with its table (`history.md` R5). "Report" opens on the essentials of its period, the
+  period as the line under them (`weekly-report.md` R7).
+- **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
+  lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
+  count in the monospace and the active one pressed; the other filters are lists, then the search field when the
+  page has one, then "Filter". In a table of work items or of releases, a number, a version and a day are in the
+  monospace and stay on one line, a text that starts with a day has that day alone in the monospace, and each label
+  is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4); "Milestones" follows for its
+  table (`backlog.md` R15), "Categorise" for both (`categorisation.md` R10), the pages of the themes for the labels
+  and the numbers outside the block that is copied (`themes.md` R4, R5, R8), those of the release notes for the
+  parents, the sections and the last save (`release-notes.md` R5, R7), and "Links" for both (`links.md` R3, R18):
+  there a filter of several values is a menu (R13), the views are the segmented row, without counts, and the words
+  that name the row stay with it when the line wraps. "Report" chooses its period on such a line, made of two forms:
+  its sliding windows as the segmented row, without counts, then the two dates of a free range; its tables and its
+  lists follow the rule of the monospace and of the chips (`weekly-report.md` R1, R5, R7, R9, R10). On "Roles" each
+  right of a role is a plain chip, as a label is (`roles-permissions.md` R12).
+- **R13.** When a page offers several values of one filter, or the forms of one row of a table, it puts them in a
+  menu, which works without script: a name that opens a panel over what follows, under the name, or against the end
+  of the line for the menu of a row. In the line of the filters the name is drawn as a field, followed by the values
+  that are chosen, in the secondary colour; the panel lists one box per value, and scrolls when the list is long.
+  The menus of a page share a name, so that a browser that knows it keeps one of them open at a time; the others
+  let several stay open. An open panel is drawn above the header of a table. The name of the menu of a row is a
+  short word, with a label that says the row for who does not see it ("Edit the link of request #<number>"). On a
+  narrow screen the menu of a row opens inside its cell, which the table scrolls to. "Links" is the first page with
+  both (`links.md` R3, R18).
+- **R14.** When something leaves the application, a list copied into a mail (`work-queues.md` R33), the table for an
+  e-mail or the PDF of the links (`exports-and-sharing.md` R4 to R7), it is written on a light sheet in the light
+  colours of the suite theme, as a mail or a PDF has no dark theme to follow: the colour of the text, the secondary
+  colour for what is quieter, the separator for the lines of a table, the colour of the page behind the head of a
+  table and a shaded row, the fill behind the row that names a group, the accent for a link, red for what is wrong,
+  and the tint of a selection behind a highlighted row. The values are read by the name of their token from the
+  tokens of the `wip` pin, as the PDF of a release note reads them (`release-notes.md` R12): no file of the
+  application types a colour of a page or of a document by hand. The colour of a theme label created on the tracker
+  is data, not a style (`themes.md` R12).
 
 ### Business rules and data
 
@@ -123,6 +196,8 @@ no value of its own and nothing fetched from elsewhere.
   label and its field are never wider than their line. The page itself does not scroll sideways.
 - **An address that only starts like a page** (`/themesque` for `/themes`, `/work-items.csv`): it is not under
   that page, and marks nothing.
+- A browser that does not know the shared name of the menus (R13) leaves several of them open; each one still closes
+  from its name, and nothing else changes.
 
 ### Non-functional requirements
 
@@ -141,33 +216,63 @@ no value of its own and nothing fetched from elsewhere.
   a page of the navigation, a page outside it (`ThemeTest.kt::marksWhereTheReaderIs`); the header looked at in
   Chromium at 1280 and 360 px, light and dark, on the demo (manual check, 2026-12-24).
 - R5: the application's stylesheet reads only tokens, and every token it reads exists
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); the rows of the
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); no page but the three
+  that hold a copy writes an inline style, and the two drawings are sized by the stylesheet
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_pages_write_no_style_of_their_own`); the rows of the
   navigation are components of the theme at the pin, and the stylesheet only draws the line under them
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the rule
-  of the narrow screen is in the stylesheet, and leaves a table with inline styles alone
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the rule of
+  the narrow screen is in the stylesheet, and leaves a table with inline styles alone
   (`tools/test_application_theme.py::ApplicationThemeTest.test_narrow_screen_keeps_a_table_in_its_card`); the
-  thirteen pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider
-  than the screen, and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the project
-  line under the title of the pages that read the project, and none on the home page, the settings and the roles
-  (`ThemeTest.kt::mutesTheProjectLine`); the pages looked at in Firefox at 1280 and 360 px, light and dark
-  (manual check, listed in the pull request).
+  thirteen pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider than
+  the screen, and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the project line under
+  the title of the pages that read the project, and none on the home page, the settings and the roles
+  (`ThemeTest.kt::mutesTheProjectLine`); the pages looked at in Firefox at 1280 and 360 px, light and dark (manual
+  check, listed in the pull request).
 - R6: the position kept after a form and after a link to the same page, not after a link to another page
   (manual check with the script run on a stand-in page, listed in the pull request).
-- R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it,
-  and the banner follows the header (`ThemeTest.kt::hidesTheFormsOfASharedView`).
-- R8: a done release, one at risk, a late end and an overload with their chips, the two coloured bars and the
-  third left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its outlined chip, one for
-  the better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
-  `forecast.md` R20.
+- R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it, with
+  a folded panel and a menu that hold nothing else, and the banner follows the header
+  (`ThemeTest.kt::hidesTheFormsOfASharedView`).
+- R8: a done release, one at risk, a late end and an overload with their chips, the two coloured bars and the third
+  left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its outlined chip, one for the
+  better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
+  `forecast.md` R20; the chips of "Links", by the tests of `links.md` R10 and R16; the chip of the dry run, by the
+  test of `dry-run.md` R4; the chips of "History", by the test of `history.md` R5; the chips of "To raise", by the
+  test of `weekly-report.md` R9; the chips of a role, by the test of `roles-permissions.md` R12.
 - R9: the main button of each page of the demo, of a draft, of the sign-in page and of the settings of a profile
   kept in a file, and none on the pages that only read (`ThemeTest.kt::showsOneMainButtonAtMost`).
-- R10: the title, its line and the buttons of the five pages, "Refresh" as a text button on three of them, and
-  the last refresh in the monospace once the cache was refreshed (`ThemeTest.kt::showsTheTitleOfAPage`); the
-  stylesheet lets the buttons go under the title
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_title_and_buttons_wrap`).
-- R11: a card of figures and a folded panel as the theme's components, with the number, its name, its note, the
-  title of the panel and its line (`ThemeTest.kt::showsFiguresAndFoldedPanels`); "To do" looked at in Chromium at
-  1280 and 360 px, light and dark, on the demo (manual check, listed in the pull request).
+- R10: the title, its line and the buttons of the five pages, "Refresh" as a text button on three of them, and the
+  last refresh in the monospace once the cache was refreshed (`ThemeTest.kt::showsTheTitleOfAPage`); the stylesheet
+  lets the buttons go under the title
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_title_and_buttons_wrap`). The file of the roles as a
+  neutral button, by the test of `roles-permissions.md` R12.
+- R11: a card of figures and a folded panel as the theme's components, with the number, its name, its note, the note
+  that is a chip, the day that is marked as one, the title of the panel and its line
+  (`ThemeTest.kt::showsFiguresAndFoldedPanels`); the stylesheet sets what the figures rest on apart, under a
+  separator, keeps a day whole, on two columns on a narrow screen, keeps the numbers of a row on one line and a card
+  of state as wide as a text
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_method_under_the_figures`); "To do", "Work items",
+  "Milestones", the dashboard of a version, "Categorise", "Themes", the report of a theme, "Links", "Synchronise",
+  its preview, "Writes held back", "History" and "Report" looked at in Chromium at 1280 and 360 px, light and dark,
+  on the demo (manual check, listed in the pull request); a figure whose name is a link, by the test of `links.md`
+  R17; the figures of the report, by the test of `weekly-report.md` R7.
+- R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
+  the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the day a text starts with in
+  the monospace, the rest as text (`ThemeTest.kt::writesTheDayOfATextInTheMonospace`); the stylesheet lets the line
+  wrap, keeps a day on one line, never shows a hidden button and takes the forms of a line of several forms as its
+  pieces (`tools/test_application_theme.py::ApplicationThemeTest.test_filters_wrap`); the period of the report, by
+  the test of `weekly-report.md` R1.
+- R13: a menu as it is written, with the name its kind shares, its label and its panel, at the start and at the end
+  of the line (`ThemeTest.kt::writesAMenu`); the stylesheet draws the panel over what follows, above the header of a
+  table, at the end of the line for the menu of a row, and inside the cell on a narrow screen
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_menu_opens_over_what_follows`); a menu of filters
+  and the forms of a row opened in Chromium at 1280 and 360 px, light and dark, on the demo, one open at a time
+  (manual check, listed in the pull request).
+- R14: no source of the application writes a colour in a style but the default colour of a theme label
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_documents_type_no_colour`); the colours of the copied
+  list, by the test of `work-queues.md` R33; those of the table for an e-mail and of the PDF of the links, by the
+  tests of `exports-and-sharing.md` R5 and R7; the copies pasted into a mail client and the PDF read on a page
+  (manual check by the owner, #172).
 
 ### Out of scope
 
@@ -183,8 +288,6 @@ no value of its own and nothing fetched from elsewhere.
 - **Chips in the lists that are copied** (the to-do lists, the list of a theme with the states and the importance
   of its items, a part of SUB-20): a copy keeps no stylesheet, so these lists keep their own inline styles and
   their words (§ Decisions).
-- **The colours of what leaves the application** (the copied lists, the table for an e-mail, the PDF of the
-  links): literal values of their own, to be taken from the light values of the tokens, #172.
 - **The font of the PDF files**: Noto Sans, the print font of the suite, embedded by the `reports` module
   (`release-notes.md` R12).
 - **Pages that render only what the role may do**, instead of hiding in a shared view: when a role without the
@@ -224,13 +327,16 @@ None. The script keeps the path and the position of the page in the session stor
 |---|---|---|
 | R1, R2, R3 | `Theme.kt`, `RoleGate.kt`, `app/build.gradle.kts` | `ThemeTest.kt` |
 | R4 | `ToDoView.kt`, `assets/app.css` | `ThemeTest.kt` |
-| R5 | `assets/app.css`, `Theme.kt`, the pages that read the project | `tools/test_application_theme.py`, `ThemeTest.kt` |
+| R5 | `assets/app.css`, `Theme.kt`, `ReleasePages.kt` (`versionDashboard`, `roadmap`), the pages that read the project | `tools/test_application_theme.py`, `ThemeTest.kt` |
 | R6 | `assets/app.js` | manual |
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
-| R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
+| R8 | `Theme.kt`, `ReleasePages.kt`, `MilestonesPage.kt`, `BacklogPage.kt`, `ToDoView.kt`, `DependencyPanels.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `DryRun.kt`, `HistoryPage.kt`, `RolesPages.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 | R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
-| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `assets/app.css` | `ThemeTest.kt` |
+| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `DryRun.kt`, `HistoryPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`, `versionDashboard`), `CategorisationPage.kt`, `ThemesPage.kt`, `TeamFlowPanel.kt`, `DependencyPanels.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `LinkExports.kt`, `SyncPage.kt`, `DryRun.kt` (`dryRunState`, `plannedWrites`), `HistoryPage.kt`, `ReportPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `HistoryPage.kt`, `ReportPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R13 | `Theme.kt` (`menu`), `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R14 | `Theme.kt` (`lightColour`), `ToDoView.kt`, `LinkExports.kt`, `ReleaseNotePdf.kt` (`PRINT_COLOURS`) | `tools/test_application_theme.py`, `ToDoPageTest.kt`, `LinkExportsTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -247,7 +353,9 @@ None. The script keeps the path and the position of the page in the session stor
   none on a page that only reads, never a deletion (R9, 2026-12-24). The button carries the theme's class
   `button-primary`; the stylesheet keeps its accent under the pointer, where the rule of the plain buttons would
   grey it. The other class a page writes for a button is `button-text`, for "Refresh" beside a title (R10): it is
-  asked on every visit and must not weigh as much as the buttons of the page.
+  asked on every visit and must not weigh as much as the buttons of the page. A link that downloads carries
+  `button button-secondary`, the theme's classes: a link is not a button for the stylesheet, and a download beside
+  a title must look like the action it is (R10).
 - **One line under the title, not two** (owner, 2026-12-22, #204): the project and the last refresh were two
   paragraphs in the text colour, and "Refresh" a grey button in the second. The sentences "Last refresh: <time>."
   and "Never refreshed." became the end of the line. Rejected: keeping the button in the line, which a phone
@@ -294,6 +402,37 @@ None. The script keeps the path and the position of the page in the session stor
   lists made to be copied keep their inline styles on a light sheet.
 - **Pitfall**: the shared components set the margins of headings and paragraphs to zero; the application's
   stylesheet gives the flow its spacing.
+- **The drawings take their size from the stylesheet** (2026-12-24, #204): the burn-up of a version and the bar of a
+  release wrote their width and their height in the page, the last lengths a page wrote outside a copy. They read
+  tokens now, at the nearest value: the burn-up keeps its height, four times the largest space, and is as wide as a
+  document at most; the bar is as tall as a line of text and never narrower than a card. A test names the three
+  pages that may still write an inline style, those that hold a copy (#172).
+- **What leaves the application takes the light colours of the theme** (2026-12-24, #172): the copies and the PDF of
+  the links carried the slate grey and the blue links of the former charter. They read the tokens of the pin now, by
+  name, through the map that the PDF of a release note already reads. The head of a table is the colour of the page
+  with bold text, as on the pages, where it was a dark band; the row to look at in the PDF of the links has the tint
+  of a selection, as the theme has no amber. The fonts of a copy stay those a mail client has. Rejected: values
+  generated into a Kotlin file at build, one more generated source for a dozen colours that a resource of the pin
+  already gives.
+- **A menu is a `details` element, without script** (2026-12-24, #204): the values of a filter are boxes of the form
+  that asks the page again, and the forms of a row are forms, so a panel that opens and closes is all that was
+  missing. Rejected: the list boxes of several values that the page had, four tall boxes in the line of the filters;
+  a page per link for its two forms, which adds a route for a text and two numbers; a panel opened by a script, when
+  nothing else on the page needs one. The same panel serves both uses, as the suite theme has no menu; it moves to
+  SKOHscripts/wip the day Kairos's site needs one.
+- **Pitfall**: the header of a table is sticky, with an order above the page; an open panel takes a higher one, or
+  the header of the next table is drawn over it. On a narrow screen a table is the box that scrolls (R5), and it
+  cuts what stands over it: there the menu of a row opens in its cell.
+- **The page "Synchronise" reads nothing when it is shown** (2026-12-24, #204): the figures of what a
+  synchronisation would write, by kind, are on its preview and on the page of what was held back, which plan it.
+  Rejected: the figures on the page of the button, which would ask both trackers at each display, as slowly as a
+  sync of every link (`links.md`, § Decisions). The button comes after the state of the dry run and the steps: the
+  page is read before it is used.
+- **Pitfall**: the theme stacks a figure from its end, the name first in the markup and shown under the number; in a
+  row where one name takes three lines, the numbers stood at three heights. The application's stylesheet packs each
+  figure towards the start of its cell.
+- **Pitfall**: a `summary` shown as a flex box loses its marker; the name of a filter is one, and the stylesheet
+  writes its mark after the name.
 
 ### Open questions
 

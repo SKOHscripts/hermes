@@ -15,15 +15,16 @@ covered:
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/redmine/RedmineTracker.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/FakeRedmine.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/InMemoryRequestTracker.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Network.kt`. Tests:
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Network.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ShadowCommand.kt`. Tests:
 `GitLabTrackerTest.kt`, `TrackerContractTest.kt`, `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt`,
-`FakeRedmineTest.kt`, `NetworkTest.kt`, and the replay of `conformance/fixtures/providers/errorDescription.json` in
-`ConformanceReplayTest.kt`._
+`FakeRedmineTest.kt`, `NetworkTest.kt`, `ShadowCommandTest.kt`, and the replay of
+`conformance/fixtures/providers/errorDescription.json` in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and on 2026-12-19 for the reads of the
 request-tracker connector (#91) and the comments of a work item (#120), on 2026-12-23 for the hierarchy and the last
-comments of a project (#176); the rest of the domain comes with its slices (§ Out of scope), and acceptance step A1
-is the owner's. Ticket: #66.
+comments of a project (#176), on 2026-12-24 for the command of the shadow run (#214); the rest of the domain comes
+with its slices (§ Out of scope), and acceptance step A1 is the owner's. Ticket: #66.
 
 ## 1. Business need
 
@@ -163,6 +164,21 @@ configured address.
   lock as it otherwise would, but records each write in the plan instead of sending it, as its method, its path
   without host, and its JSON body; it takes no backup, as nothing is rewritten, and a change answers with the work
   item as read live. Nothing but reads reaches the tracker.
+- **R33.** When the owner runs `hermes shadow <file> [--profile PATH]`, for the shadow run (A1), HERMES reads every
+  work item of the profile's project and plans one change for each, in the order of their numbers, with the GitLab
+  connector built with a plan (R15) and the profile's managed regions. The change is the steering block of the
+  description replaced, or appended (`guards.md` R7), by the profile's markers around the line "Shadow run: a
+  neutral block in place of the steering block.", the label "hermes-shadow-added" added and the label
+  "hermes-shadow-removed" removed. HERMES writes to `<file>`, which only its owner can read, a JSON object:
+  `format`, 1, and `items`, one record per work item with its `number`, `live`, the SHA-256 in hexadecimal of the
+  description the change was planned from, its `verdict`, "written" or "refused", `problems`, the kinds of a refusal
+  in the order of `guards.md` R5 ("erased", "lostAttachments", "lostLines"), and `writes`, the writes planned for it
+  (`method`, `path` without host, `body`). It prints "shadow run: <n> work item(s), <w> written, <r> refused;
+  nothing was sent to the tracker" and the path of the file. It sends no write, whatever the dry run and the role,
+  and reads neither the store nor the lock of a running HERMES. Exit code 0 when the file is written; else 2, with
+  the reason and no file: an unknown option or no file named, a profile that cannot be read or that names no managed
+  region, no token, a way to the tracker refused (R30), a tracker that fails to answer, or a file that cannot be
+  written.
 
 - **R25.** When HERMES creates a milestone, the connector sends its title and, when they are not empty, its start
   date, its due date and its description; when HERMES changes a milestone, named by its ID, the connector sends one
@@ -432,6 +448,10 @@ configured address.
 - R13: `TrackerContractTest.kt::backsUpThePreviousDescription`.
 - R14: `TrackerContractTest.kt::locksWritesTheRoleLacks`, `GitLabTrackerTest.kt::locksEveryWriteItSends`.
 - R15: `GitLabTrackerTest.kt::plansWritesWithoutSendingThem`.
+- R33: every work item of the synthetic tracker planned once, in order, with its fingerprint, a refusal with its
+  kinds, the file its owner alone reads and a tracker that received no write
+  (`ShadowCommandTest.kt::plansTheChangeOfEveryWorkItem`); each refusal of the command, which leaves no file
+  (`ShadowCommandTest.kt::refusesWhatItCannotRun`).
 - R16: `TrackerContractTest.kt::readsWorkItemsSortedByNumber`, `TrackerContractTest.kt::readsWhatItsCapabilitiesAllow`,
   `TrackerContractTest.kt::refusesWhatItsCapabilitiesLack`, `TrackerContractTest.kt::appliesAChange`,
   `TrackerContractTest.kt::refusesADescriptionThatLosesContent`,
@@ -460,17 +480,24 @@ configured address.
 #### Acceptance step (the owner's)
 
 - **A1. Shadow run of the guards and of the writes.** On the owner's machine, against the reference tracker, with a
-  read-only role nowhere involved (no role: the lock lets writes pass, and the plan sends none). For each work item of
-  the reference profile's project, one change is planned twice, from the same live state: by the reference's client,
-  with a recorder in place of its transport that records each write instead of sending it (the write recorder of the
-  journal kind, deferred in `conformance.md`), and by the GitLab connector built with a plan (R15) and the profile's
-  managed regions. The change is the one the next caller will make: the steering block of the item rewritten with a
-  fixed neutral block (`guards.md` R7), and one label added and one removed. **What is compared**, item by item: the
-  guard's verdict (written or refused, and the kinds of problems of `guards.md` R5), and the planned writes (method,
-  path, body), in the comparison of the journal kind. **Pass**: zero difference on every item; only that verdict and
-  the number of items compared are written in #28, never the tracker's data (decision 0006). **The owner provides**,
-  at that time: the reference tracker, a token, the reference profile's managed regions, and the recorder in the
-  reference repository. What this repository proves with invented data is R15 and the guards' fixtures.
+  read-only role nowhere involved (no role: the lock lets writes pass, and the plan sends none). For each work item
+  of the reference profile's project, one change is planned twice, from the same live state: by the reference's
+  client, with a recorder in place of its transport that records each write instead of sending it (`conformance.md`
+  R12), and by the GitLab connector built with a plan (R15) and the profile's managed regions. The change is the one
+  the next caller will make: the steering block of the item rewritten with a fixed neutral block (`guards.md` R7),
+  and one label added and one removed. **How it is run**, the three commands one after the other: in the reference
+  repository, `python -m oracle.shadow connector --out <reference file>` plans the change with the reference's
+  client and prints the number of issues planned, written and refused (`conformance.md` R14); here, `hermes shadow
+  <rewrite file>` plans it with the connector and prints the same three numbers (R33); in the reference repository
+  again, `python -m oracle.shadow compare-connector <reference file> <rewrite file>` prints one line per work item
+  that differs, then the number of differences and of work items compared. **What is compared**, item by item: the
+  description each side read, by its SHA-256, so that an item somebody edited between the two commands shows as
+  such; the guard's verdict (written or refused, and the kinds of problems of `guards.md` R5); and the planned
+  writes (method, path cut after its project, body). **Pass**: zero difference on every item; only that verdict and
+  the number of items compared are written in #28, never the tracker's data (decision 0006): both files hold
+  descriptions and stay on the owner's machine. **The owner provides**, at that time: the reference tracker, a
+  token, and the reference profile, whose steering markers are the reference's. What this repository proves with
+  invented data is R15, R33 and the guards' fixtures.
 
 ### Out of scope / deferred
 
@@ -670,6 +697,7 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 | R28 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R29 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R31, R32 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
+| R33 | `ShadowCommand.kt`, `Main.kt` | `ShadowCommandTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R30 | `Network.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `NetworkTest.kt` |
@@ -731,6 +759,18 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
   No type is shared with the storage slice, which runs in parallel.
 - **Managed regions are given when the connector is built** (2026-12-18): one connector serves one project of one
   profile; the read-only callers of the skeleton (the page, WALL-E) give none and are unchanged.
+- **The shadow command builds its own connector, outside the lock of the dry run** (2026-12-24, #214): a connector
+  built with a plan sends no write (R15), so the lock of `dry-run.md` R1, which would refuse every planned write
+  while the mode is on, has nothing to hold back. The connector of the server stays the only one that can write, and
+  the command touches neither the store nor the lock of a running HERMES: it can run beside it.
+- **The record keeps the kinds of a refusal and the fingerprint of the description read** (2026-12-24, #214): the
+  kinds are what A1 compares, as a message of the reference is never compared as text. The SHA-256 says, without a
+  second copy of the text, whether both sides planned from the same description: an item edited between the two
+  commands, or read differently, is reported as such and not as a difference of the guard. The planned bodies hold
+  the descriptions: the file is its owner's alone and stays on the machine (decision 0006).
+- **Two fixed labels that no project has** (2026-12-24, #214): the planned body is the same whether or not an item
+  carries them, so the comparison does not depend on the project's labels. Rejected: options to name them, or the
+  neutral line, one more way for the two commands to differ.
 - **The plan answers a change with the live work item** (2026-12-18): nothing was written, so the tracker's state is
   the true answer; a caller that reads the result in a shadow run sees the item unchanged.
 - **The in-memory connector lives in `conformance`** (2026-12-18), beside the synthetic tracker, so the tests of later

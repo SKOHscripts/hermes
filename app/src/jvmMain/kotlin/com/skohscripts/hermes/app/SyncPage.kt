@@ -36,7 +36,9 @@ import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.form
-import kotlinx.html.h1
+import kotlinx.html.h2
+import kotlinx.html.li
+import kotlinx.html.ol
 import kotlinx.html.p
 import kotlinx.html.role
 
@@ -186,8 +188,7 @@ internal fun Application.syncPage(
                 syncHead("sync.pageTitle")
                 body {
                     pagesNav("/sync", call.viewer)
-                    h1 { +message("sync.heading") }
-                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    pageTitle(message("sync.heading"), line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) })
                     shown?.let {
                         p {
                             role = "status"
@@ -195,13 +196,26 @@ internal fun Application.syncPage(
                         }
                     }
                     dryRunState(dryRun.forced, dry, delivery)
-                    p { +message("sync.intro") }
-                    if (profile.dependencies == null) p { +message("sync.noRun") }
-                    form(action = "/sync", method = FormMethod.post) {
-                        p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") } }
+                    h2 { +message("sync.does") }
+                    // The steps in their order, each one that this profile leaves out with its reason.
+                    ol {
+                        li {
+                            +message("sync.step.requests")
+                            if (sync.requests == null) under { +message(if (profile.requestTracker == null) "sync.noRequests" else "links.noKey") }
+                        }
+                        li { +message("sync.step.refresh") }
+                        li {
+                            +message("sync.step.run")
+                            if (profile.dependencies == null) under { +message("sync.noRun") }
+                        }
                     }
-                    // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
-                    if (!dry && (profile.dependencies != null || sync.requests != null)) p { a(href = "/sync/preview") { +message("sync.preview") } }
+                    form(action = "/sync", method = FormMethod.post) {
+                        p("actions") {
+                            button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") }
+                            // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
+                            if (!dry && (profile.dependencies != null || sync.requests != null)) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
+                        }
+                    }
                 }
             }
         }
@@ -218,10 +232,12 @@ internal fun Application.syncPage(
                 syncHead("preview.pageTitle")
                 body {
                     pagesNav("/sync/preview", call.viewer)
-                    h1 { +message("preview.heading") }
-                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
-                    plannedWrites(planned, delivery.project) { number -> titles[number]?.let { it.webUrl to it.title } }
-                    p { a(href = "/sync") { +message("preview.back") } }
+                    pageTitle(
+                        message("preview.heading"),
+                        line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
+                        actions = { a(href = "/sync", classes = LINK_BUTTON) { +message("preview.back") } },
+                    )
+                    plannedWrites(planned, delivery.project, "preview.figure.total") { number -> titles[number]?.let { it.webUrl to it.title } }
                 }
             }
         }

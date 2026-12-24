@@ -91,8 +91,8 @@ One file per domain in `docs/inventory/`, each with stable feature IDs: [guards]
 
 ### Phase 2: Parity oracle
 
-- Export golden fixtures from the reference implementation (#25). What is left, the recorder of the writes, is done with
-  Phase 6, whose shadow runs need it.
+- Export golden fixtures from the reference implementation (#25). The recorder of the writes, which the shadow runs of
+  Phase 6 need, is in the reference repository since 2026-12-24.
 
 ### Phase 3: Specifications
 
@@ -207,6 +207,9 @@ then shadow run with zero difference, then done.
   SKOHscripts/wip.
 - [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), with the choice of the code to share with
   Kairos.
+- [Machine learning across steering](../decisions/0012-machine-learning-across-steering.md) (#215): one learning
+  base for every project of an installation, and the uses beyond forecasts, specified in
+  [`machine-learning.md`](../spec/machine-learning.md).
 
 ## Risks
 

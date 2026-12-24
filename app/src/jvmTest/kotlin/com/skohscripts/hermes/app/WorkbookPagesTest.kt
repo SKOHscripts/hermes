@@ -223,27 +223,31 @@ class WorkbookPagesTest {
         }
     }
 
-    /** collaborative-priorities R14: the links page offers the export of its view and the import, and says when the last import was and when to import again. */
+    /** collaborative-priorities R14: the links page offers the export of its view and the import in a folded panel, whose closed line says when the last import was and when to import again. */
     @Test
     fun saysWhenTheLastImportWas() = pages { client ->
         stored()
         val html = client.get("/links?batch=Batch+A").bodyAsText()
         assertParts(
-            html, "<h2>Workbook of the priorities</h2>", "<a href=\"/links/export.xlsx?batch=Batch+A\">Export the links as a workbook</a>",
+            html, "<details class=\"fold\"><summary>Workbook of the priorities <span class=\"muted\">No workbook was imported yet.</span></summary>",
+            "<a href=\"/links/export.xlsx?batch=Batch+A\">Export the links as a workbook</a>",
             "<form action=\"/links/import\" enctype=\"multipart/form-data\" method=\"post\">", "<input type=\"file\" name=\"workbook\" accept=\".xlsx\" required=\"required\">",
-            "<button type=\"submit\">Import the workbook</button>", "<p>No workbook was imported yet.</p>",
+            "<button type=\"submit\">Import the workbook</button>",
         )
         assertTrue("<a href=\"/links/export.xlsx\">" in client.get("/links").bodyAsText())
         client.upload(writeWorkbook("prioritisation", listOf(listOf(SheetCell("requestId")))))
         val time = localTime(now)
-        assertTrue("<p>Last import: $time, 0 days ago.</p>" in client.get("/links").bodyAsText())
+        // The closed panel says the last import, and nothing more while it is recent.
+        fun closed(days: String) = "<summary>Workbook of the priorities <span class=\"muted\">Last import: $time, $days ago.</span></summary>"
+        assertTrue(closed("0 days") in client.get("/links").bodyAsText())
         now = now.plusSeconds(86400 + 3600)
-        assertTrue("<p>Last import: $time, 1 day ago.</p>" in client.get("/links").bodyAsText())
+        assertTrue(closed("1 day") in client.get("/links").bodyAsText())
         now = now.plusSeconds(4 * 86400)
-        assertTrue("<p>Last import: $time, 5 days ago. Import the workbooks again.</p>" in client.get("/links").bodyAsText())
+        val due = "<summary>Workbook of the priorities <span class=\"muted\">Last import: $time, 5 days ago.</span> <span class=\"chip chip-watch\">to import again</span></summary>"
+        assertTrue(due in client.get("/links").bodyAsText(), client.get("/links").bodyAsText())
         // The profile says from when.
         pages(example.copy(priorities = PrioritySettings(reimportAfterDays = 6))) { later ->
-            assertTrue("<p>Last import: $time, 5 days ago.</p>" in later.get("/links").bodyAsText())
+            assertTrue(closed("5 days") in later.get("/links").bodyAsText())
         }
     }
 }

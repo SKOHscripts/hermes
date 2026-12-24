@@ -84,9 +84,11 @@ set of rights, and a page that a role may not use says so instead of acting.
 #### The roles page
 
 - **R12.** `GET /roles`, for "settings and roles", lists the roles in the order of their names, each with its
-  rights, its state and a form to delete it, then the form of a role, a table "Who can do what" with a row per
-  right and a column per role, and the note: "A role restricts this application only. Give a person who must
-  only read a tracker token that can only read." (CFG-09, CFG-24).
+  rights, one plain chip per right, its state in a chip, outlined when the role is not enabled
+  (`application-theme.md` R8, R12), and a form to delete it; under the list, the link to the file of R15, with the
+  look of a neutral button. Then come the form of a role, a table "Who can do what" with a row per right and a
+  column per role, and the note: "A role restricts this application only. Give a person who must only read a tracker
+  token that can only read." (CFG-09, CFG-24).
 - **R13.** `POST /roles` creates the role of the name given, or replaces the rights and the password of the role
   that has this name. It needs a name and a password: without one of them it changes nothing and says "A role
   needs a name and a password." A preset chosen in the form gives its rights instead of the boxes ticked; no
@@ -180,7 +182,8 @@ set of rights, and a page that a role may not use says so instead of acting.
 - R9, R10, R11: the pages closed without cookie, a reader refused a form and a page with the sentence of the
   refusal, the greyed entries (`RolesPagesTest.kt::refusesWhatARoleMayNotDo`).
 - R10: the right of every address the application serves (`LaunchTest.kt::everyAddressAsksForARight`).
-- R12 to R15: the page, a role created from a preset, from boxes and from nothing, the two refusals, a role
+- R12 to R15: the page, the rights and the state of a role in chips, one that is not enabled outlined, the file of
+  the roles as a neutral button, a role created from a preset, from boxes and from nothing, the two refusals, a role
   replaced, the deletions and the file (`RolesPagesTest.kt::managesTheRoles`).
 - R13: the rights of the six presets (`RolesTest.kt::givesTheRightsOfARole`).
 - R16: the files refused and the file taken (`RolesTest.kt::readsARolesFile`); the fixture

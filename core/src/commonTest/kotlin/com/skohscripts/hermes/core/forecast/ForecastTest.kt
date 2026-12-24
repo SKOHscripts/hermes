@@ -138,6 +138,55 @@ class ForecastTest {
         assertEquals(FORECAST_SEED, monteCarloForecast(samples, 6.0).seed)
     }
 
+    /**
+     * forecast R33: the chance to end within a number of weeks is the share of the trials that do, a whole percentage
+     * rounded down, which never counts a trial beyond the horizon; none without a trial or when none is asked.
+     */
+    @Test
+    fun givesTheChanceToEndInTime() {
+        // 20 items at 5 a week take 4 weeks, whatever the draw.
+        fun constant(within: Int) = monteCarloForecast(List(8) { 5 }, 20.0, trials = 100, within = within)
+        assertEquals(listOf<Int?>(0, 0, 0, 100, 100), listOf(-1, 0, 3, 4, 9).map { constant(it).chance })
+        assertEquals(listOf<Int?>(0, 100), listOf(constant(3).endedWithin, constant(4).endedWithin))
+        // One item when one week in three finishes one: a geometric law, done within 2 weeks 5 times in 9. At 20,000
+        // trials the standard error of that share is √(p(1 − p) / n) = 0.0035: four of them allow 281 trials around 11,111.
+        val known = monteCarloForecast(listOf(1, 0, 0), 1.0, trials = 20_000, within = 2)
+        assertTrue(known.endedWithin!! in 10_830..11_392, "${known.endedWithin} trials within 2 weeks")
+        assertEquals(known.endedWithin!! * 100 / 20_000, known.chance)
+        // The same twice, and the percentiles of a forecast that is asked no chance.
+        val samples = listOf(0, 1, 2, 3, 5, 2, 1, 0, 4, 2)
+        val asked = monteCarloForecast(samples, 60.0, trials = 1_000, within = 30)
+        assertEquals(asked, monteCarloForecast(samples, 60.0, trials = 1_000, within = 30))
+        assertEquals(monteCarloForecast(samples, 60.0, trials = 1_000), asked.copy(endedWithin = null))
+        // Never higher with more work, never lower with more weeks.
+        var previous = 1_000
+        for (remaining in 1..400 step 13) {
+            val inTime = monteCarloForecast(samples, remaining.toDouble(), trials = 1_000, within = 30).endedWithin!!
+            assertTrue(inTime <= previous, "remaining $remaining: $inTime after $previous")
+            previous = inTime
+        }
+        assertEquals(0, previous)
+        previous = 0
+        for (within in 0..80) {
+            // 999 trials: a count that no whole percentage divides, so that rounding matters.
+            val forecast = monteCarloForecast(samples, 60.0, trials = 999, within = within)
+            assertTrue(forecast.endedWithin!! >= previous, "$within weeks: ${forecast.endedWithin} after $previous")
+            previous = forecast.endedWithin!!
+            // A percentile is reached exactly when the chance says so: rounding down never runs ahead of the P85.
+            assertEquals(listOf(forecast.p50!! <= within, forecast.p85!! <= within, forecast.p95!! <= within), listOf(50, 85, 95).map { forecast.chance!! >= it }, "$within weeks")
+        }
+        assertEquals(999, previous)
+        // A trial beyond the horizon never ends in time, however many weeks are asked.
+        val beyond = monteCarloForecast(listOf(1), HORIZON_WEEKS + 1.0, trials = 50, within = Int.MAX_VALUE)
+        assertEquals(listOf<Int?>(50, 0, 0), listOf(beyond.beyondHorizon, beyond.endedWithin, beyond.chance))
+        // No chance without a trial, or when none is asked.
+        val none = listOf(
+            monteCarloForecast(emptyList(), 5.0, within = 4), monteCarloForecast(listOf(0, 0), 5.0, within = 4), monteCarloForecast(listOf(1), 0.0, within = 4),
+            monteCarloForecast(listOf(1), 5.0, trials = 0, within = 4), monteCarloForecast(listOf(1), 5.0),
+        )
+        for (forecast in none) assertEquals(listOf<Int?>(null, null), listOf(forecast.endedWithin, forecast.chance))
+    }
+
     /** forecast R5: with the same seed, more work or samples of which none is higher never give fewer weeks. */
     @Test
     fun neverEndsEarlierWithMoreWorkOrLessThroughput() {

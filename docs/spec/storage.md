@@ -171,19 +171,17 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   refuses the token, denies the access or does not know the project, the reading fails with that error and
   nothing is written; nothing is written either when no item was read. A second reading gives the same store
   (PRV-06, PRV-26).
-- **R26.** When the page "Milestones" is shown and the tracker has a history, a line under the title of the page says
-  "The history of the tracker was never read: the days a work item entered its release and its state are those
-  the refreshes saw, its creation at first sight.", or "History of the tracker read on <local time>.", or, from
-  30 days after the reading, "History of the tracker read on <local time>, N days ago: read it again.", followed
-  by the button "Read the history". When `POST /refresh/history` is requested, for the right of the refresh,
-  HERMES runs the reading of R25, never at the same time as a refresh or as another reading, and redirects (303)
-  to `/milestones`, whose notice says "History read for N work items: N release entry days settled, N stays in a
-  state found, N skipped.", with "no" for 0 and the singular for 1; "No work item is cached: refresh first.";
-  or "The history could not be read: <error>. Nothing was changed.", which is also logged. A form sent from
-  another site is refused (403, `work-queues.md` R34).
-
-#### What another application kept
-
+- **R26.** When the page "Milestones" is shown and the tracker has a history, the page says, under its figures, or
+  under its title while it lists no release (`backlog.md` R15), "The history of the tracker was never read: the days
+  a work item entered its release and its state are those the refreshes saw, its creation at first sight.", or
+  "History of the tracker read on <local time>.", or, from 30 days after the reading, "History of the tracker read
+  on <local time>, N days ago: read it again.", and "Read the history" stands among the buttons of the page, after
+  "Refresh" (`application-theme.md` R10). When `POST /refresh/history` is requested, for the right of the refresh,
+  HERMES runs the reading of R25, never at the same time as a refresh or as another reading, and redirects (303) to
+  `/milestones`, whose notice says "History read for N work items: N release entry days settled, N stays in a state
+  found, N skipped.", with "no" for 0 and the singular for 1; "No work item is cached: refresh first."; or "The
+  history could not be read: <error>. Nothing was changed.", which is also logged. A form sent from another site is
+  refused (403, `work-queues.md` R34). #### What another application kept
 - **R27.** For the import of `cutover-import.md`, the store runs several writes as one, all kept or none when one
   fails; saves a description backup and keeps a release note draft with the times it is given; gives the cached
   work items named the entry days it is given; adds state durations to those recorded, each on the day it is

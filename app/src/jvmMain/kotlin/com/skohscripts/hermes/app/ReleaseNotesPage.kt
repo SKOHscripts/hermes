@@ -10,10 +10,12 @@ import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.releasenotes.componentTable
 import com.skohscripts.hermes.core.releasenotes.defaultTitle
 import com.skohscripts.hermes.core.releasenotes.draftSections
+import com.skohscripts.hermes.core.releasenotes.draftState
 import com.skohscripts.hermes.core.releasenotes.imageSources
 import com.skohscripts.hermes.core.releasenotes.parentNumbers
 import com.skohscripts.hermes.core.releasenotes.releaseParent
 import com.skohscripts.hermes.core.releasenotes.resyncMerge
+import com.skohscripts.hermes.core.releasenotes.withParents
 import com.skohscripts.hermes.reports.ImageCounts
 import com.skohscripts.hermes.reports.NotePdfTexts
 import com.skohscripts.hermes.reports.embedImages
@@ -32,6 +34,7 @@ import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -39,8 +42,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.BODY
 import kotlinx.html.ButtonType
+import kotlinx.html.DIV
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
+import kotlinx.html.SPAN
 import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.body
@@ -48,12 +54,16 @@ import kotlinx.html.button
 import kotlinx.html.checkBoxInput
 import kotlinx.html.fieldSet
 import kotlinx.html.form
-import kotlinx.html.h1
 import kotlinx.html.h2
+import kotlinx.html.hidden
+import kotlinx.html.id
 import kotlinx.html.label
 import kotlinx.html.legend
 import kotlinx.html.p
 import kotlinx.html.role
+import kotlinx.html.script
+import kotlinx.html.span
+import kotlinx.html.stream.createHTML
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -63,6 +73,7 @@ import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.title
 import kotlinx.html.tr
+import kotlinx.html.unsafe
 import java.time.Instant
 
 /** The longest title of a draft, as the reference's form (REL-07). */
@@ -147,10 +158,9 @@ internal fun Application.releaseNotesPages(
     suspend fun draft(call: ApplicationCall): ReleaseNote? =
         call.parameters["id"]?.toLongOrNull()?.let { withContext(Dispatchers.IO) { store.releaseNote(delivery.apiUrl, delivery.project, it) } }
 
-    fun BODY.header(current: String, heading: String, viewer: Viewer?) {
+    fun BODY.header(current: String, heading: String, viewer: Viewer?, actions: (DIV.() -> Unit)? = null) {
         pagesNav(current, viewer)
-        h1 { +heading }
-        p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+        pageTitle(heading, { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }, actions)
         notice.take()?.let {
             p {
                 role = "status"
@@ -171,14 +181,15 @@ internal fun Application.releaseNotesPages(
                         p { +message("releaseNotes.none") }
                     } else {
                         table {
-                            thead { tr { for (column in listOf("title", "parents", "sections", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
+                            thead { tr { for (column in listOf("title", "parents", "sections", "state", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
                             tbody {
                                 for (note in drafts) {
                                     tr {
                                         td { a(href = "/release-notes/${note.id}") { +note.title } }
-                                        td { +note.parents.joinToString { "#$it" } }
+                                        td { span(MONO) { +note.parents.joinToString { "#$it" } } }
                                         td { +"${note.sections.size}" }
-                                        td { +localTime(Instant.ofEpochMilli(note.updatedAt)) }
+                                        td { draftChip(note) }
+                                        td { span(MONO) { +localTime(Instant.ofEpochMilli(note.updatedAt)) } }
                                         td { a(href = "/release-notes/${note.id}/export.pdf") { +message("releaseNotes.column.pdf") } }
                                     }
                                 }
@@ -214,7 +225,7 @@ internal fun Application.releaseNotesPages(
             }
             val (families, failures) = families(numbers)
             // A number that names nothing readable would give a draft of one empty section.
-            families.firstOrNull { it.parent.title.isEmpty() && it.parent.description.isEmpty() && it.children.isEmpty() }?.let {
+            families.firstOrNull { it.unreadable() }?.let {
                 notice.set(listOfNotNull(message("releaseNotes.unreadable", "${it.parent.number}"), failed(failures)).joinToString(" "))
                 return@post call.seeOther("/release-notes")
             }
@@ -229,8 +240,28 @@ internal fun Application.releaseNotesPages(
             call.respondHtml {
                 pageHead(message("releaseNote.pageTitle"))
                 body {
-                    header(call.request.path(), note.title, call.viewer)
-                    p { +message("releaseNote.line", note.parents.joinToString { "#$it" }, note.sections.size, localTime(Instant.ofEpochMilli(note.updatedAt))) }
+                    header(call.request.path(), note.title, call.viewer) {
+                        a(href = "/release-notes/${note.id}/export.pdf", classes = LINK_BUTTON) { +message("releaseNote.export") }
+                        a(href = "/release-notes", classes = LINK_BUTTON) { +message("releaseNote.back") }
+                    }
+                    p {
+                        span { draftLine(note) }
+                        // What the script of R17 shows: that it saved, or, in an alert, that it could not. Said
+                        // politely to a screen reader, without the role of a notice, which the page draws as a block.
+                        +" "
+                        span(SECONDARY) {
+                            id = "draft-saved"
+                            attributes["aria-live"] = "polite"
+                            hidden = true
+                            +message("releaseNote.autosaved")
+                        }
+                    }
+                    p {
+                        id = "draft-failed"
+                        role = "alert"
+                        hidden = true
+                        +message("releaseNote.autosaveFailed")
+                    }
                     editForm(note)
                     form(action = "/release-notes/${note.id}/refresh", method = FormMethod.post) {
                         p {
@@ -251,11 +282,7 @@ internal fun Application.releaseNotesPages(
                             button(type = ButtonType.submit) { +message("releaseNote.delete") }
                         }
                     }
-                    p {
-                        a(href = "/release-notes/${note.id}/export.pdf") { +message("releaseNote.export") }
-                        +" ${message("releaseNote.export.hint")}"
-                    }
-                    p { a(href = "/release-notes") { +message("releaseNote.back") } }
+                    script { unsafe { +AUTOSAVE_SCRIPT } }
                 }
             }
         }
@@ -286,7 +313,28 @@ internal fun Application.releaseNotesPages(
                 },
             )
             withContext(Dispatchers.IO) { store.saveReleaseNote(delivery.apiUrl, delivery.project, saved) }
-            notice.set(message("releaseNote.saved"))
+            if (form["background"] != null) {
+                // The save of the script (release-notes R17): no notice, no parent, and the line in place of the page.
+                val kept = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
+                return@post call.respondText(createHTML(prettyPrint = false).span { draftLine(kept) }, ContentType.Text.Html)
+            }
+            val said = mutableListOf(message("releaseNote.saved"))
+            // The parents typed are added once the form is saved (release-notes R16): nothing typed is lost to a read.
+            val typed = parentNumbers(form["parents"].orEmpty().split(Regex("[\\s,;]+")))
+            if (typed.isNotEmpty()) {
+                val (known, asked) = typed.partition { it in saved.parents }
+                val (read, failures) = families(asked)
+                val (unreadable, added) = read.partition { it.unreadable() }
+                if (added.isNotEmpty()) {
+                    val grown = withParents(saved, added, message("releaseNotes.comments"))
+                    withContext(Dispatchers.IO) { store.saveReleaseNote(delivery.apiUrl, delivery.project, grown) }
+                    said += message("releaseNote.added", added.size, grown.sections.size - saved.sections.size)
+                }
+                if (known.isNotEmpty()) said += message("releaseNote.alreadyParent", known.joinToString { "#$it" })
+                if (unreadable.isNotEmpty()) said += message("releaseNote.notAdded", unreadable.joinToString { "#${it.parent.number}" })
+                failed(failures)?.let { said += it }
+            }
+            notice.set(said.joinToString(" "))
             call.seeOther("/release-notes/${note.id}")
         }
         post("/release-notes/{id}/refresh") {
@@ -315,8 +363,43 @@ internal fun Application.releaseNotesPages(
     }
 }
 
+/** The state of a draft in its chip (release-notes R15): what its PDF would lack, outlined, or "ready". */
+/** A parent that names nothing readable (release-notes R6): no title, no description and no child. */
+private fun WorkItemFamily.unreadable() = parent.title.isEmpty() && parent.description.isEmpty() && children.isEmpty()
+
+/** The script that saves a draft as it is typed (release-notes R17), written in its page. */
+private val AUTOSAVE_SCRIPT: String = ReleaseNote::class.java.getResource("/release-note.js")!!.readText()
+
+/** The element of the line of a draft, which the script replaces by the one a save answers (release-notes R17). */
+private const val DRAFT_LINE = "draft-line"
+
+/**
+ * The line of a draft (release-notes R7): its parents, its sections, its last save and its state, in the element the
+ * save of the script answers alone (R17).
+ */
+private fun SPAN.draftLine(note: ReleaseNote) {
+    id = DRAFT_LINE
+    +"${message("releaseNote.parents")} "
+    span(MONO) { +note.parents.joinToString { "#$it" } }
+    +" · ${message("releaseNote.sectionCount", note.sections.size)} · ${message("releaseNote.lastSaved")} "
+    span(MONO) { +localTime(Instant.ofEpochMilli(note.updatedAt)) }
+    +" "
+    draftChip(note)
+}
+
+private fun FlowOrPhrasingContent.draftChip(note: ReleaseNote) {
+    val state = draftState(note)
+    when {
+        state.included == 0 -> chip(message("releaseNote.state.noSection"), "watch")
+        state.withoutText > 0 -> chip(message("releaseNote.state.withoutText", state.withoutText), "watch")
+        else -> chip(message("releaseNote.state.ready"))
+    }
+}
+
 /** The form that saves a draft (release-notes R7): its title, summary, header table, sections and final section. */
 private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-notes/${note.id}", method = FormMethod.post) {
+    // The script of R17 finds the form by this attribute, which names the line to replace.
+    attributes["data-autosave"] = DRAFT_LINE
     fun area(key: String, name: String, text: String, rows: Int) = p {
         label {
             +"${message(key)} "
@@ -356,7 +439,22 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
     h2 { +message("releaseNote.sections", "${note.sections.size}") }
     for (section in note.sections.sortedBy { it.order }) {
         fieldSet {
-            legend { +"#${section.item}" }
+            legend {
+                span(MONO) { +"#${section.item}" }
+                // What the PDF will do of the section, said where it is edited (release-notes R15). Both chips are
+                // written, the one that does not apply hidden: the script of R17 shows and hides them as it is typed.
+                +" "
+                span("chip") {
+                    id = "left-out-${section.item}"
+                    hidden = section.included
+                    +message("releaseNote.section.leftOut")
+                }
+                span("chip chip-watch") {
+                    id = "no-text-${section.item}"
+                    hidden = !section.included || section.body.isNotBlank()
+                    +message("releaseNote.section.noText")
+                }
+            }
             p {
                 label {
                     checkBoxInput(name = "included-${section.item}") { checked = section.included }
@@ -374,7 +472,23 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
             area("releaseNote.sectionBody", "body-${section.item}", section.body, 8)
         }
     }
+    // Parents added along the way (release-notes R16): a field of this form, so that what is typed is saved with them.
+    p {
+        label {
+            +"${message("releaseNote.addParents")} "
+            textInput(name = "parents") { size = "30" }
+        }
+        +" "
+        button(type = ButtonType.submit) { +message("releaseNote.add") }
+    }
+    p(SECONDARY) { +message("releaseNote.add.hint") }
     h2 { +message("releaseNote.extra") }
     area("releaseNote.extra.hint", "extra", note.extra, 6)
     p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("releaseNote.save") } }
+    p(SECONDARY) { +message("releaseNote.export.hint") }
+    p(SECONDARY) {
+        id = "draft-autosave"
+        hidden = true
+        +message("releaseNote.autosave")
+    }
 }

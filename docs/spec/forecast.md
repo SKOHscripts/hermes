@@ -20,8 +20,8 @@ its gaps and its overloads, shown on the page "Milestones". Files covered:
 
 Status: the core of the forecast implemented on 2026-12-19 (#103), the working days taken from the shared module
 on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123), the dashboard of a version
-on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12-19 (#131). Tickets: #18, #38,
-#103, #123, #126, #129, #131.
+on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12-19 (#131), the chance to be done
+by the due date on 2026-12-24 (#204). Tickets: #18, #38, #103, #123, #126, #129, #131, #204.
 
 ## 1. Business need
 
@@ -85,6 +85,12 @@ random computation owes its reader: the number of trials, the seed, the history 
   absent, not a number. The forecast carries what it rests on: the trials run, the seed, the number of weekly
   samples and the number of them above 0, the active weeks; with fewer than 4 active weeks it says that it is
   unreliable, and is given all the same (FCS-14).
+- **R33.** When the forecast of R4 is asked the chance to end within a number of weeks, it counts the trials whose
+  result is at most that number; a trial beyond the horizon (R6) is never one of them. The chance is that count over
+  the trials run, as a whole percentage, rounded down: it says 100 % only when every trial ends in time, and it is
+  85 % or more exactly when the P85 is at most that number of weeks, and so for each percentile. A forecast without
+  a trial (R4) has no chance. With the same seed, a larger remaining effort never gives a higher chance, and a
+  larger number of weeks never a lower one (R5).
 
 #### The order of versions
 
@@ -143,6 +149,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   remaining effort (R4) and gives P50, P85 and P95 as dates: the start point of R11 plus 5 working days for each
   week, and the slip of the P85 date against the due date. A percentile without weeks, for want of a usable sample
   or of a trial (R4) or beyond the horizon (R6), has no date (FCS-14).
+- **R34.** When a release has a forecast (R12) and a due date, HERMES gives the chance that it is done by the due
+  date: the chance of R33 within the largest number of weeks whose date, counted as in R12, is on or before the due
+  date. A due date before the start point of R11 leaves no such number: the chance is 0 %. Without a due date, or
+  without a trial (R4), there is no chance. The risk of R13 does not read it.
 - **R13.** When HERMES rates the risk of a release, it takes the first rule that matches: "empty" without work
   item; "done" without open item; "overdue" when the due date is before the day; "at risk" when the due date is
   in under 7 days and items remain; with a slip (R11), "at risk" when it is above 0 and "ok" otherwise; "at risk"
@@ -158,50 +168,66 @@ random computation owes its reader: the number of trials, the seed, the history 
   with an empty one, only the weekends are skipped. A country the shared module does not know makes the profile
   invalid: "forecast.holidayCountry: no holiday calendar for <code>" (FCS-04).
 - **R16.** When `GET /milestones` is requested, the table of the page (`backlog.md` R15) holds one row per release
-  of R10 on the current day, a release that only work items name included, without state, description or form:
-  after the due date, followed by "(today)", "(in N days)" or "(N days ago)", come the progress, a bar named
-  "Progress" and "N %"; "Done", "N of M"; "Remaining"; "Projected end", the date of R11 followed by "(+N d)" for a slip above 0
-  and "(on time)" for another, and by ", from <date>" when the start point is after the day, or "undetermined"
-  when items remain without a projected end; "Cautious date (P85)", the date of R12 with its slip written the
-  same way; and "Risk", one of "empty", "done", "overdue", "at risk", "ok", followed by "overlaps <release> by N
-  days" and "overlapped by <release> by N days" (R14), separated by " · " (FCS-17). Above the table a sentence
-  gives the team throughput and its measurement period (FCS-01): "Team throughput: N work items a week, over the
-  last 12 weeks.", or "…, since the first work item done: none was done in the last 12 weeks.", or "Team
-  throughput: undetermined, no work item has a done day yet. No end is projected."; N has one decimal, two under
-  1. When a cautious date is shown, a second sentence says what it rests on: "Cautious dates: 10000 trials with
-  the seed 1234, drawn from the last 26 weeks, N of them with work done.", followed under 4 such weeks by "Under
-  4 such weeks, they are not to be trusted." (R6). The title of a release leads to the page of work items
-  filtered on it, where its dashboard is (R17). The remaining count, the projected end and the sentences are
-  completed as R32 says.
+  of R10 on the current day, a release that only work items name included, without state, description or form: after
+  the due date, followed by "(today)", "(in N days)" or "(N days ago)", come the progress, a bar named "Progress"
+  and "N %"; "Done", "N of M"; "Remaining"; "Projected end", the date of R11 followed by "(+N d)" for a slip above 0
+  and "(on time)" for another, and by ", from <date>" when the start point is after the day, or "undetermined" when
+  items remain without a projected end; "Cautious date (P85)", the date of R12 with its slip written the same way;
+  and "Risk", one of "empty", "done", "overdue", "at risk", "ok", followed by "overlaps <release> by N days" and
+  "overlapped by <release> by N days" (R14), separated by " · " (FCS-17). Above the table, the first figure of the
+  page (`backlog.md` R15) gives the team throughput and its measurement period (FCS-01): N named "work items a week,
+  over the last 12 weeks"; or N named "work items a week, since the first one done", with "none in the last 12
+  weeks" in an outlined chip; or "–" named "work items a week", with "no work item done yet: no end is projected" in
+  an outlined chip. N has one decimal, two under 1. Where the throughput is a sentence (R17, R24, `work-queues.md`
+  R38), it says "Team throughput: N work items a week, over the last 12 weeks.", or "…, since the first work item
+  done: none was done in the last 12 weeks.", or "Team throughput: undetermined, no work item has a done day yet. No
+  end is projected.". When a cautious date is shown, a sentence under the figures says what it rests on: "Cautious
+  dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, N of them with work done.", followed under 4
+  such weeks by "Under 4 such weeks, they are not to be trusted." (R6). The title of a release leads to the page of
+  work items filtered on it, where its dashboard is (R17). A date of the table starts with its day in the monospace
+  (`application-theme.md` R12). The remaining count, the projected end and the sentences are completed as R32 says.
 - **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
   durations the store recorded, and with the scope growth of R30, both over the whole cache. The scope growth is 0
   until the history of the tracker has been read once (`storage.md` R25), so neither the margin nor its sentence is
-  shown before, nor ever for a tracker that gives no history. After the remaining
-  count comes "(≈ N units)", the remaining effort of R11 to one decimal, when it is not the count. After the
-  projected end comes "; with scope margin: <date>", the second projection of R11, when it is another day. After
-  the throughput sentence, when the profile has workflow states, a sentence says what the effort rests on:
-  "Remaining effort: an open work item weighs the share of the workflow still ahead of it, " followed, by the
-  source of R29, by "each state costing the median of the durations recorded for it.", "each state costing the
-  median age of its open work items, for want of 3 recorded durations a state.", "every state costing the same,
-  for want of recorded durations." or "each state costing the median of its recorded durations from 3 of them,
-  else the median age of its open work items, else the mean of the other states."; and, when the growth is above
-  0, "Scope growth: N %, the work items that entered a release after its start over those that were there. The
-  ends "with scope margin" count it.", N a whole number. The weekly report (`weekly-report.md`) projects with the
-  same costs and writes neither the units nor the margin.
+  shown before, nor ever for a tracker that gives no history. In the table of R16, after the remaining count comes
+  "(≈ N units)", the remaining effort of R11 to one decimal, when it is not the count, and after the projected end
+  comes "; with scope margin: <date>", the second projection of R11, when it is another day. The dashboard of R17
+  writes the first beside the remaining count, "≈ N units", and the second as a sentence under its figures,
+  "Projected end with scope margin: <date>.". After the throughput sentence, or under the figures of the page of the
+  milestones (`backlog.md` R15), when the profile has workflow states, a sentence says what the effort rests on:
+  "Remaining effort: an open work item weighs the share of the workflow still ahead of it, " followed, by the source
+  of R29, by "each state costing the median of the durations recorded for it.", "each state costing the median age
+  of its open work items, for want of 3 recorded durations a state.", "every state costing the same, for want of
+  recorded durations." or "each state costing the median of its recorded durations from 3 of them, else the median
+  age of its open work items, else the mean of the other states."; and, when the growth is above 0, "Scope growth: N
+  %, the work items that entered a release after its start over those that were there. The ends "with scope margin"
+  count it.", N a whole number. The weekly report (`weekly-report.md`) projects with the same costs and writes
+  neither the units nor the margin.
 
 #### The dashboard of a version
 
 - **R17.** When the page of work items is filtered on a release (`backlog.md` R2) that a milestone or a work item
-  names, HERMES shows the dashboard of that version above the inventory, whatever the other filters (FCS-07):
-  "Version <title>", the description of the milestone, "Open in the tracker" linked to its address, the two
-  sentences of R16, and a table of its figures on the current day, written as in R16: progress, done, remaining,
-  start date, due date, projected end, cautious date and risk (FCS-20). Then "Open work items by state", one row
-  per workflow state that has open items (R10), a near-final one marked "(near-final)", with its count and its
-  share of the open items as a bar and a whole percentage, or "No open work item has a workflow state."
-  (FCS-24); "Burn-up", the chart of R19 drawn from the series of R31, or "No work item of this version has a
-  creation date: no burn-up." when the series is empty; and, when the profile has its `dependencies`, "Go / no-go" (R20). The milestone
-  comes from the cache, which a refresh fills with the work items: nothing is read from the tracker to show the
-  dashboard (FCS-37). A title that names no release shows no dashboard.
+  names, HERMES shows the dashboard of that version under the figures of the page, above its panels and its filters
+  (`backlog.md` R1), whatever the other filters (FCS-07): "Version <title>"; under it, a line in the secondary
+  colour: the risk in its chip, with the overlaps of R16, "starts on <start date>" when the milestone has one, "due
+  on <due date>" with the days as in R16, or "no due date", and "Open in the tracker" linked to the address of the
+  milestone; the description of the milestone; and a card of its figures on the current day (`application-theme.md`
+  R11, FCS-20): "progress", the percentage of R10, with "<done> of <total> done"; "work items remaining" ("work item
+  remaining" for one), with "≈ N units" when the effort is not the count (R32); "projected end", the day of R11, or
+  a dash, with "undetermined" when items remain; "cautious date (P85)", the day of R12, or a dash; and, when the
+  release has one, "chance to be done by <due date>", the percentage of R34. A day that has a slip is followed by
+  "+N d" in an outlined chip when it is late, by "on time" otherwise. Under the figures, after a separator and in
+  the secondary colour: "Chance to be done by a date:" followed by "50 %", "85 %" and "95 %" each with its date of
+  R12, those that have one; "The projection starts on <date>, the start date of the milestone." when the start point
+  of R11 is after the day; the sentence of R32 on the scope margin; the sentence of the team throughput (R16) and
+  those of R32; and, when a cautious date is shown, the sentence of R16 on the trials, which starts here with
+  "Chances and cautious date:". Then "Open work items by state", one row per workflow state that has open items
+  (R10), a near-final one marked "(near-final)", with its count and its share of the open items as a bar and a whole
+  percentage, or "No open work item has a workflow state." (FCS-24); "Burn-up", the chart of R19 drawn from the
+  series of R31, or "No work item of this version has a creation date: no burn-up." when the series is empty; and,
+  when the profile has its `dependencies`, "Go / no-go" (R20). The milestone comes from the cache, which a refresh
+  fills with the work items: nothing is read from the tracker to show the dashboard (FCS-37). A title that names no
+  release shows no dashboard.
 - **R18.** When HERMES rebuilds the burn-up of a release on a day, it gives one point a day from the earliest
   creation day of its work items to that day: the items created by that day, counted as delivered from the day
   they were closed and as open before, the scope being their sum. A work item without creation date is in no
@@ -250,19 +276,17 @@ random computation owes its reader: the number of trials, the seed, the history 
   without a delivery time every item is within bounds. It gives the count of each level over them all, their
   total, and the oldest of them first, 20 by default. This is the correction of FCS-27: the reference compares
   with statistics that carry no 85th percentile, so that level never shows there.
-- **R24.** When the page of work items is shown with a cache that is not empty, a closed panel "Team flow" stands
-  above the counts (FCS-08). It holds the sentence on the team throughput of R16; "Delivery time: 85 % of the
-  closed work items were delivered within <n> days (median <m> days, over <k> work items).", absent without a
-  sample; and, when the profile has its `dependencies`, the bottlenecks of the listed work items (R22) as a
-  table of state, a near-final one marked and the bottleneck tagged, count, median age, oldest age and oldest
-  work item, linked, or "Bottlenecks: no open work item listed below has the day it entered its state, tracking
-  has not started yet."; and the stuck work items of the whole cache (R23): their counts by level with the two
-  thresholds, "The <n> oldest of <total> are listed." when some are not, and a table of work item, linked,
-  state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". The day an
-  item entered its state is the one the cache recorded (`storage.md` R19).
-
-#### The roadmap
-
+- **R24.** When the page of work items is shown with a cache that is not empty, a folded panel "Team flow" stands
+  among the panels above the filters (`backlog.md` R1), a folded panel of the theme (`application-theme.md` R11)
+  whose line says "throughput, delivery time, where the work waits" (FCS-08). It holds the sentence on the team
+  throughput of R16; "Delivery time: 85 % of the closed work items were delivered within <n> days (median <m> days,
+  over <k> work items).", absent without a sample; and, when the profile has its `dependencies`, the bottlenecks of
+  the listed work items (R22) as a table of state, a near-final one marked and the bottleneck tagged, count, median
+  age, oldest age and oldest work item, linked, or "Bottlenecks: no open work item listed below has the day it
+  entered its state, tracking has not started yet."; and the stuck work items of the whole cache (R23): their counts
+  by level with the two thresholds, "The <n> oldest of <total> are listed." when some are not, and a table of work
+  item, linked, state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.".
+  The day an item entered its state is the one the cache recorded (`storage.md` R19). #### The roadmap
 - **R25.** When HERMES places the releases on the roadmap on a day, it keeps those that have a start date or a
   due date and are not empty (R13). A release starts on its start date; without one, on that day, or on its due
   date when it is past. It ends on its due date; without one, on its start. The releases are sorted by start,
@@ -279,22 +303,23 @@ random computation owes its reader: the number of trials, the seed, the history 
   the window included, given as a whole number. The release is overloaded when what remains of it (R10) exceeds
   that capacity, by an excess of their difference, rounded, at least 0; without such a window it has no
   capacity, is not overloaded and has no excess (FCS-31).
-- **R28.** When the page "Milestones" lists releases, a section "Roadmap" follows their table (FCS-09). Without
-  a roadmap it says "No release that has work items has a start date or a due date: give one a date to place it
-  on the roadmap." (FCS-32, whose throughput is the sentence of R16). Otherwise it holds a sentence with the two
-  ends of the axis, the reading of a bar and the current day; a table of the placed releases: the title, linked
-  to the inventory filtered on it, the start and the end, followed by "(assumed)" when the release does not
-  declare it, the bar, the progress and the load; "Overlaps" and "Gaps", each a list of sentences or "No
-  overlap.", "No gap."; and "Rebalancing". A bar is a box from the start to the end, filled as far as the
-  progress, with the month ticks, a line on the current day and, for a late release, a dashed line from the due
-  date to the projected end; its label says the release, its dates, its progress and that projected end
-  (FCS-29). The load reads "remaining <n>", then "window capacity <c>" when there is one, after "overloaded
-  +<excess>" for an excess above 0, else "spills to <projected end>" for a late release; that first part is a
-  chip, and the bar takes its colour (`application-theme.md` R8). "Rebalancing" gives the
-  rule of R27 and a table of the releases whose excess is above 0: title, remaining, window capacity, excess,
-  and "Carry about <excess> work items over to <next release>", linked to the inventory of that release, or
-  "Move the due date or add capacity: no later release is placed." for the last one; or "No release is
-  overloaded." (FCS-31).
+- **R28.** When the page "Milestones" lists releases, a folded panel "Roadmap" follows their table (FCS-09,
+  `application-theme.md` R11). Its line says "no release has a start date or a due date" without a roadmap, and
+  otherwise "N releases, from <start> to <end>" ("1 release"), the two ends of the axis, followed by " · N
+  overloaded" and " · N late" when releases are. Unfolded, without a roadmap it says "No release that has work items
+  has a start date or a due date: give one a date to place it on the roadmap." (FCS-32, whose throughput is the
+  sentence of R16). Otherwise it holds a sentence with the two ends of the axis, the reading of a bar and the
+  current day; a table of the placed releases: the title, linked to the inventory filtered on it, the start and the
+  end, followed by "(assumed)" when the release does not declare it, the bar, the progress and the load; "Overlaps"
+  and "Gaps", each a list of sentences or "No overlap.", "No gap."; and "Rebalancing". A bar is a box from the start
+  to the end, filled as far as the progress, with the month ticks, a line on the current day and, for a late
+  release, a dashed line from the due date to the projected end; its label says the release, its dates, its progress
+  and that projected end (FCS-29). The load reads "remaining <n>", then "window capacity <c>" when there is one,
+  after "overloaded +<excess>" for an excess above 0, else "spills to <projected end>" for a late release; that
+  first part is a chip, and the bar takes its colour (`application-theme.md` R8). "Rebalancing" gives the rule of
+  R27 and a table of the releases whose excess is above 0: title, remaining, window capacity, excess, and "Carry
+  about <excess> work items over to <next release>", linked to the inventory of that release, or "Move the due date
+  or add capacity: no later release is placed." for the last one; or "No release is overloaded." (FCS-31).
 
 ### Business rules and data
 
@@ -337,6 +362,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   `IllegalArgumentException`; no user can type one before the settings slice, which will bound them.
 - Samples that are all 0 with work remaining: no forecast (R4), never an endless loop.
 - Sparse samples and a large remainder, further than 520 weeks: beyond the horizon (R6), in bounded time.
+- A due date further than 520 weeks after the start point: the chance counts every trial that is not beyond the
+  horizon (R33, R34), and no date is looked for after the horizon.
 - A done day after the day of the measure, from a clock ahead or a tracker in another time zone: counted by the
   window of R2, ignored by the samples of R3, as in the reference.
 - A workflow state written in another case than the profile's: read as that state (R1, R8, R10).
@@ -379,6 +406,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   (`ForecastTest.kt::neverEndsEarlierWithMoreWorkOrLessThroughput`).
 - R6: every trial beyond the horizon, some of them, what the forecast carries, the reliability floor
   (`ForecastTest.kt::stopsAtTheHorizon`).
+- R33: the chance of constant samples, 0 % a week short and 100 % in time; of a known law; the same twice; never
+  higher with more work, never lower with more weeks; 85 % or more exactly when the P85 is in time; a trial beyond
+  the horizon never in time; no chance without a trial or when none is asked
+  (`ForecastTest.kt::givesTheChanceToEndInTime`).
 - R7: numbers as numbers, a prefix first, no number last, ties in their order (`ForecastTest.kt::ordersVersions`).
 - R9: a working day, a weekend day and a holiday, days added over a weekend, days counted between two days, the
   holidays of France for a year with an extra date (`WorkingDaysTest.kt::takesTheWorkingDaysFromTheSharedModule`);
@@ -393,6 +424,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   (`ReadinessTest.kt::projectsTheEnd`).
 - R12: the three dates from constant samples, the P85 slip, a start in the future, and no date without samples,
   without a usable one, without trial or without item remaining (`ReadinessTest.kt::datesTheForecast`).
+- R34: the chance by the due date against the trials counted by hand, 85 % or more exactly when the cautious date is
+  not after the due date, 0 % for a due date before the start point, a due date beyond the horizon, and no chance
+  without a due date, without samples or without item remaining
+  (`ReadinessTest.kt::givesTheChanceToBeDoneByTheDueDate`).
 - R13: each rule, in order, with the 7th day and the open items that are all near-final
   (`ReadinessTest.kt::ratesTheRisk`).
 - R14: an overlap flagged on both releases, the order of the versions, two releases of the same version, an end on
@@ -404,10 +439,11 @@ random computation owes its reader: the number of trials, the seed, the history 
   undetermined throughput and the one measured since the first work item done
   (`MilestonesPageTest.kt::showsTheReadiness`).
 - R10 to R14: the fixtures `releaseReadiness` and `versionOverlaps`, replayed (the replay of `conformance.md`).
-- R17: the dashboard of a release with its sentences, its figures, its states, its chart and its failed checks;
-  the same figures under another filter; a release without work item; no dashboard without a release in the
-  filter or for an unknown title (`BacklogPageTest.kt::showsTheDashboardOfAVersion`); a profile without
-  `dependencies` (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`).
+- R17: the dashboard of a release with the line under its title, its figures, their slips and its chance, the dates
+  of the trials and the sentences under them, its states, its chart and its failed checks; the same figures under
+  another filter; a release without work item, with its dashes; no dashboard without a release in the filter or for
+  an unknown title (`BacklogPageTest.kt::showsTheDashboardOfAVersion`); a profile without `dependencies`, and the
+  projected end that nothing gives (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`).
 - R18: a point a day, an item without creation date, a long history sampled, a release born on the day, no
   series (`VersionDashboardTest.kt::rebuildsTheBurnUp`).
 - R19: the window and its right edge, the two lines, the projection, the forecast lines, the months and the due
@@ -524,7 +560,7 @@ None.
 | `doneDay(item, nearFinalStates)` | the same | the day it became done, counted from 1970-01-01, or `null` (R1) |
 | `teamThroughput(items, nearFinalStates, today, weeks = 12)` | `today` as `YYYY-MM-DD` | `Throughput(perWeek, basis)`, `basis` one of `RECENT`, `EXTENDED`, `NONE` (R2) |
 | `weeklyThroughputSamples(items, nearFinalStates, today, weeks = 26)` | the same | the counts, most recent week first (R3) |
-| `monteCarloForecast(samples, remaining, trials = 10_000, seed = 1234)` | the samples of R3, an effort | `Forecast(p50, p85, p95, trials, seed, sampleWeeks, activeWeeks, beyondHorizon)`, the percentiles in weeks or `null`, and `reliable` (R4 to R6) |
+| `monteCarloForecast(samples, remaining, trials = 10_000, seed = 1234, within = null)` | the samples of R3, an effort, the weeks of which the chance is asked | `Forecast(p50, p85, p95, trials, seed, sampleWeeks, activeWeeks, beyondHorizon, endedWithin)`, the percentiles in weeks or `null`, `reliable` (R4 to R6), and `chance`, the whole percentage of the trials that ended within the weeks asked, or `null` (R33) |
 | `percentileRank(n, percent)` | a count of results, a whole percentage | the rank, from 1 to n; 0 for no result (R4) |
 | `versionOrder(titles)` | release titles | the titles in the order of their versions (R7) |
 | `remainingEffort(workflowState, costs, workflowStates)` | the item's state, a cost by state, the profile's states | the share that remains, from 0 to 1 (R8) |
@@ -564,7 +600,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R1 | `Forecast.kt` | `ForecastTest.kt` |
 | R2, R3 | `Forecast.kt` | `ForecastTest.kt`, `ConformanceReplayTest.kt` |
 | R4 | `Forecast.kt` | `ForecastTest.kt`, `ForecastBudgetTest.kt`, `ConformanceReplayTest.kt` |
-| R5, R6 | `Forecast.kt` | `ForecastTest.kt` |
+| R5, R6, R33 | `Forecast.kt` | `ForecastTest.kt` |
 | R7, R8 | `Forecast.kt` | `ForecastTest.kt`, `ConformanceReplayTest.kt` |
 | R9 | `core/build.gradle.kts` | `WorkingDaysTest.kt`, `ConformanceReplayTest.kt` |
 | R10 to R14 | `Readiness.kt` | `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
@@ -576,7 +612,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
 | R25 to R27 | `Roadmap.kt`, `Readiness.kt` | `RoadmapTest.kt`, `ConformanceReplayTest.kt` |
 | R28 | `ReleasePages.kt`, `MilestonesPage.kt` | `MilestonesPageTest.kt` |
-| R29, R30 | `Readiness.kt` | `ReadinessTest.kt` |
+| R29, R30, R34 | `Readiness.kt` | `ReadinessTest.kt` |
 | R31 | `VersionDashboard.kt`, `ReleasePages.kt`, `BacklogPage.kt` | `VersionDashboardTest.kt`, `BacklogPageTest.kt` |
 | R32 | `ReleasePages.kt`, `MilestonesPage.kt`, `BacklogPage.kt`, `ReportPage.kt` | `BacklogPageTest.kt`, `MilestonesPageTest.kt` |
 
@@ -591,6 +627,29 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   ranks. The parity fixtures do not pin the rank: their drawn cases allow one week, as the generators differ, and
   their constant cases, exact, give the same week under both rules; all pass. Rejected: the reference's index,
   which would keep nothing more, since the draws of another generator already differ.
+- **The chance to be done by the due date is counted on the trials, and rounded down** (2026-12-24, #204): the
+  screen approved for the look of HERMES gives a release its chance to be on time, which the reference never
+  computed. It is the share of the trials of R4 that end by the due date, each trial dated as a percentile is (R12),
+  so the chance and the cautious date never disagree: 85 % or more means that the P85 date is not after the due
+  date. Rounding down keeps that true for every percentile, where rounding to the nearest would say 85 % for 84.6 %
+  of the trials, and it never says 100 % while one trial is late. The count is asked of the simulation with the
+  number of weeks (`within`), not read from a list of results kept in the forecast: a forecast stays a few numbers,
+  equal when its inputs are. Kairos counts the late draws of a task against its deadline the same way
+  (`DeadlineOutlook`), on its effort model; nothing is shared yet (SKOHscripts/wip#26). Rejected: a normal
+  approximation from the P50 and the P85, which the weeks at 0 make wrong; and a chance that feeds the risk of R13,
+  whose rules are the reference's and are pinned by the parity fixtures.
+- **The dashboard of a version is a line and a card of figures, not a table of eight rows** (2026-12-24, #204): the
+  approved screen opens a release on its key numbers. The risk, the start date and the due date say where the
+  release stands before any number: they go on the line under the title, with the way to the tracker. Five figures
+  are left: progress, remaining, projected end, cautious date, chance. The bar of the progress is not drawn there:
+  the percentage is the figure, and the table of the milestones keeps the bar, where it compares releases. The slip
+  is a chip beside its date only when it is late, as a chip tells what needs attention (`application-theme.md` R8).
+  Rejected: the risk as a figure, a word among numbers; and the chance in the table of the milestones, a twelfth
+  column on a page that is too wide on a phone.
+- **The dates of the three percentiles are a line under the figures** (2026-12-24, #204): the P85 is the figure, as
+  the date to commit to; the P50 and the P95 say how wide the forecast is and stand under it with the same P85,
+  written as chances ("50 %", "85 %", "95 %"), which is what a percentile means to who reads the page. The sentence
+  on the trials names the chances there, as the chance to be done by the due date rests on the same trials.
 - **What is taken from Kairos, and what is not** (2026-12-19, #103, for #29): read
   `kmp/core/.../team/forecast/` and `docs/spec/equipe-simulation.md` of Kairos. Taken, as rules: the nearest rank
   on whole numbers (`Percentiles.rank`), the horizon of 520 weeks, the floor of 4 active weeks under which a

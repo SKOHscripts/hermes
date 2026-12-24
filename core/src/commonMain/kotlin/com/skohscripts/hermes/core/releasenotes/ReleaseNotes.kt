@@ -26,6 +26,17 @@ data class ReleaseNote(
     val updatedAt: Long = 0,
 )
 
+/**
+ * What the PDF of a draft would lack (release-notes R15): the sections it has [included], and those of them
+ * [withoutText], which it prints as having no content.
+ */
+data class DraftState(val included: Int, val withoutText: Int) {
+    val ready: Boolean get() = included > 0 && withoutText == 0
+}
+
+/** The state of [note] as last saved (release-notes R15): a section left out counts for nothing. */
+fun draftState(note: ReleaseNote): DraftState = DraftState(note.sections.count { it.included }, note.sections.count { it.included && it.body.isBlank() })
+
 /** The fields of a component of the header table, in the order of its rows (release-notes R8). */
 val COMPONENT_FIELDS = listOf("software", "url", "version", "type", "format", "releaseNoteUrl", "date")
 
@@ -91,6 +102,15 @@ fun resyncMerge(sections: List<NoteSection>, fresh: List<NoteSection>, keepMissi
     val next = (kept.maxOfOrNull { it.order } ?: -1) + 1
     return (kept + fresh.filter { it.item !in known }.mapIndexed { index, section -> section.copy(order = next + index) }).sortedBy { it.order }
 }
+
+/**
+ * [note] with the parents [families] added (release-notes R16): each joins the parents once; a work item the draft
+ * already has keeps its section, and a new one comes after the last order of the draft, in the order read.
+ */
+fun withParents(note: ReleaseNote, families: List<WorkItemFamily>, commentsHeading: String): ReleaseNote = note.copy(
+    parents = (note.parents + families.map { it.parent.number }).distinct(),
+    sections = resyncMerge(note.sections, draftSections(families, commentsHeading), keepMissing = true),
+)
 
 /** An upload reference of the tracker in the address of an image: `/uploads/<32 hexadecimal digits>/<file>`. */
 private val UPLOAD = Regex("/uploads/[0-9a-f]{32}/[^\\s)\"'>\\]]+")

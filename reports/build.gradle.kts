@@ -5,10 +5,12 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
 
-// The print font of the `wip` pin, embedded in the PDF files (docs/spec/release-notes.md R12).
+// The print font of the `wip` pin, embedded in the PDF files, and the tokens of the suite theme, whose light colours
+// they print with (docs/spec/release-notes.md R12).
 val printFont = tasks.register<Sync>("printFont") {
     val fonts = rootProject.layout.projectDirectory.dir("wip/theme/print")
     from(fonts) { into("print") }
+    from(rootProject.layout.projectDirectory.file("wip/tools/suite/tokens.css")) { into("print") }
     into(layout.buildDirectory.dir("generated/printFont"))
     doFirst { check(fonts.file("NotoSans-Regular.ttf").asFile.exists()) { "wip/ has no print font: run git submodule update --init" } }
 }

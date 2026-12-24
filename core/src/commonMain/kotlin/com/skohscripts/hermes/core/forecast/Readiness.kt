@@ -41,6 +41,8 @@ class Readiness(
     val forecastP50: LocalDate?,
     val forecastP85: LocalDate?,
     val forecastP95: LocalDate?,
+    /** The chance to be done by the due date, a whole percentage (forecast R34); `null` without due date or without trial. */
+    val onTimeChance: Int?,
     val risk: Risk,
 ) {
     val total: Int get() = open + closed
@@ -145,7 +147,17 @@ fun releaseReadiness(
         fun after(weeks: Double) = Workdays.addBusinessDays(from, round(weeks * WORKING_DAYS_PER_WEEK).toInt(), holidays)
         val projects = left.isNotEmpty() && throughput > 0
         val end = if (projects) after(effort / throughput) else null
-        val forecast = if (samples != null && left.isNotEmpty()) monteCarloForecast(samples, effort, trials) else null
+        // The weeks a trial may take and still end by the due date: the last whose date, counted as a percentile's, is not after it.
+        val weeksToDue = due?.let { limit ->
+            var inTime = -1
+            var late = HORIZON_WEEKS + 1
+            while (late - inTime > 1) {
+                val middle = (inTime + late) / 2
+                if (after(middle.toDouble()) <= limit) inTime = middle else late = middle
+            }
+            inTime
+        }
+        val forecast = if (samples != null && left.isNotEmpty()) monteCarloForecast(samples, effort, trials, within = weeksToDue) else null
         val slip = if (end == null) null else due?.daysUntil(end)
         Readiness(
             release = title,
@@ -167,6 +179,7 @@ fun releaseReadiness(
             forecastP50 = forecast?.p50?.let { after(it.toDouble()) },
             forecastP85 = forecast?.p85?.let { after(it.toDouble()) },
             forecastP95 = forecast?.p95?.let { after(it.toDouble()) },
+            onTimeChance = forecast?.chance,
             risk = when {
                 own.isEmpty() -> Risk.EMPTY
                 opened.isEmpty() -> Risk.DONE

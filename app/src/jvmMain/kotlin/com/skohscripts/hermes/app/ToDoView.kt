@@ -13,6 +13,7 @@ import com.skohscripts.hermes.core.roles.Permission
 import io.ktor.http.HttpMethod
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.InputType
@@ -57,20 +58,21 @@ import kotlinx.html.unsafe
 import java.util.Locale
 
 // The copied list carries its styles on each element: a mail client drops style sheets and classes (work-queues R33).
-private const val LIST = "font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1f2937;"
+// Its colours are the light ones of the suite theme, by the name of their token (application-theme R14).
+private val LIST = "font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: ${lightColour("text")};"
 private const val TITLE = "font-weight: bold; font-size: 13pt; margin: 0 0 4px;"
-private const val MUTED = "margin: 0 0 8px; color: #4b5563;"
+private val MUTED = "margin: 0 0 8px; color: ${lightColour("text-2")};"
 private const val HEADING = "font-weight: bold; margin: 14px 0 4px;"
 private const val BULLETS = "margin: 0 0 0 20px; padding-left: 12px;"
 private const val BULLET = "margin: 1px 0;"
 private const val TABLE_STYLE = "border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;"
 private const val CAPTION = "font-weight: bold; text-align: left; padding: 0 0 4px;"
-private const val TH = "border: 1px solid #c9ced6; background: #eef1f5; padding: 3px 6px; text-align: left;"
-private const val TD = "border: 1px solid #c9ced6; padding: 3px 6px; vertical-align: top;"
-private const val NARROW = "$TD white-space: nowrap;"
-private const val LINK = "color: #335780;"
-private const val DIM = "color: #4b5563;"
-private const val WARNING = "color: #892e31;"
+private val TH = "border: 1px solid ${lightColour("separator")}; background: ${lightColour("page")}; padding: 3px 6px; text-align: left;"
+private val TD = "border: 1px solid ${lightColour("separator")}; padding: 3px 6px; vertical-align: top;"
+private val NARROW = "$TD white-space: nowrap;"
+private val LINK = "color: ${lightColour("accent")};"
+private val DIM = "color: ${lightColour("text-2")};"
+private val WARNING = "color: ${lightColour("red")};"
 
 /** The queues that the short copy keeps (work-queues R33). */
 private val BRIEF = setOf(Queue.NEXT_TO_START, Queue.TO_SPECIFY)
@@ -783,7 +785,7 @@ private fun FlowContent.request(model: ToDoModel, number: Long) {
 }
 
 // Only a web address becomes a link: a tracker cannot slip a javascript: link into the page.
-internal fun FlowContent.linked(label: String, address: String?, linkStyle: String? = null) {
+internal fun FlowOrPhrasingContent.linked(label: String, address: String?, linkStyle: String? = null) {
     if (address != null && (address.startsWith("https://") || address.startsWith("http://"))) {
         a(href = address) {
             if (linkStyle != null) style = linkStyle

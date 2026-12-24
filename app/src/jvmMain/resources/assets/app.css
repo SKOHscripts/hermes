@@ -57,8 +57,63 @@ summary { cursor: pointer; font-weight: var(--weight-medium); }
 /* The figures and the folded panels are the theme's components (R11); what follows places them in the flow. */
 .figures :is(dt, dd) { margin: 0; }
 section.card:has(> .figures) { margin-top: var(--space-5); }
+/* The numbers of a row stay on one line when a name takes several: the theme stacks a figure from its end. */
+.figures > div { justify-content: flex-end; }
+/* A card that says a state in words is as wide as a text, its chip in the middle of the line of its title. */
+.state { max-width: var(--measure); }
+.state > h2 > .chip { vertical-align: middle; }
 :not(.fold) + .fold { margin-top: var(--space-5); }
 .fold > p { max-width: var(--measure); }
+/* The dashboard of a version: its risk and its dates on a line close under its title (forecast R17). */
+.dashboard > h2 + p { margin-top: var(--space-1); }
+/* Its chart stands clear of its heading: the line of the scope is drawn on the top edge. */
+.dashboard svg { display: block; margin-top: var(--space-4); }
+/* A drawing takes its size here, as every length of a page (R5): the burn-up of a version, as wide as a text at
+   most; the bar of a release on the roadmap, as wide as its column and as tall as a line. */
+.dashboard svg { width: 100%; max-width: var(--doc-measure); height: calc(var(--space-8) * 4); overflow: visible; }
+td > svg { width: 100%; min-width: var(--card-min); height: var(--line-body-m); overflow: visible; }
+/* A day as a figure is never cut in two (R11); the narrow screen gives it the room, with the tables below. */
+.figures .figure-day { white-space: nowrap; }
+/* What the figures of a card rest on, under them: quieter, after a separator (R11). */
+.method { margin-top: var(--space-4); padding-top: var(--space-3); border-top: var(--line-width) solid var(--separator); }
+.method p { margin: 0; max-width: var(--measure); }
+.method p + p { margin-top: var(--space-2); }
+/* The filters of a page on one line that wraps: the state as a segmented row, then the lists (R12). */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
+/* A line of filters made of several forms: each form is one piece of the line. */
+.filters > form, .filters > form > p { margin: 0; }
+/* The button that the Enter key of the search sends is never shown: the rule of the buttons would show it. */
+button[hidden] { display: none; }
+/* A chip hidden until it applies, on the page of a release note draft, is not drawn: the theme gives it a display. */
+.chip[hidden] { display: none; }
+/* A segment of the row holds its name and its count, kept apart; the segments touch. */
+.segmented button { gap: var(--space-2); }
+.segmented button + button { margin-left: 0; }
+/* A menu without script (R13): its name opens a panel over what follows, the header of a table included, under
+   the name, or against the end of the line. A long list scrolls in its panel; the forms of a row are shown whole.
+   In the line of the filters the name is drawn as a field. */
+.menu { position: relative; margin: 0; }
+.menu > summary { font-weight: var(--weight-regular); white-space: nowrap; }
+.menu > div {
+  position: absolute; z-index: 3; top: 100%; left: 0; display: grid; gap: var(--space-2); width: max-content;
+  max-width: var(--card-min); max-height: var(--card-min); overflow-y: auto; margin-top: var(--space-1);
+  padding: var(--space-3) var(--space-4); background: var(--raised); border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+}
+.menu-end > div { left: auto; right: 0; max-height: none; }
+.menu > div > form { margin: 0; }
+.filters .menu > summary {
+  display: flex; align-items: center; gap: var(--space-2); min-height: var(--button-height); padding: 0 var(--space-3);
+  background: var(--card); border: var(--line-width) solid var(--outline); border-radius: var(--radius-field);
+}
+.filters .menu > summary::after { content: "▾"; color: var(--text-2); }
+/* The words that name a row of segments stay with it when the line of the filters wraps. */
+.grouped { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* A number, a version or a day of a table stays on one line, and so does a bar with its percentage. */
+td .mono { white-space: nowrap; }
+td:has(> progress) { white-space: nowrap; }
+/* The labels of a row, each a chip, wrap inside their cell. */
+.chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
 /* The line that says what a copied block is stands apart from what precedes it, and close to the block. */
 .sheet-label { margin-top: var(--space-6); }
 .sheet-label + div { margin-top: var(--space-2); }
@@ -94,6 +149,10 @@ table:not([style]) caption { padding: var(--space-3) var(--space-3) var(--space-
   table:not([style]) { display: block; max-width: 100%; overflow-x: auto; }
   #plan-copy, #release-copy { overflow-x: auto; }
 }
+/* There a day shown as a figure takes the width of two figures (R11). */
+@media (max-width: 40rem) { .figures > div:has(.figure-day) { grid-column: span 2; } }
+/* There the menu of a row opens in its cell, which the table scrolls to: over the table, the table would cut it (R13). */
+@media (max-width: 40rem) { td .menu > div { position: static; padding: var(--space-2) 0 0; background: none; box-shadow: none; } }
 
 /* ---- Buttons as pills, fields, groups of fields as cards -------------------------------------------------------- */
 button {
@@ -146,6 +205,9 @@ legend + * { clear: both; }
 .app-bar[data-shared] ~ form[method="post"]:not(:has(table)), .app-bar[data-shared] ~ * form[method="post"]:not(:has(table)),
 .app-bar[data-shared] ~ form[method="post"] :is(fieldset, input), .app-bar[data-shared] ~ * form[method="post"] :is(fieldset, input),
 .app-bar[data-shared] ~ a[href*="/edit"], .app-bar[data-shared] ~ * a[href*="/edit"] { display: none; }
+/* A folded panel or a menu that holds such forms and nothing to read goes with them: its name would open on nothing. */
+.app-bar[data-shared] ~ :is(.fold, .menu):has(form[method="post"]):not(:has(a, table)),
+.app-bar[data-shared] ~ * :is(.fold, .menu):has(form[method="post"]):not(:has(a, table)) { display: none; }
 
 /* ---- What a copy takes is shown as a mail shows it: on a light sheet in both themes, with its inline styles. The
    one place that names a system colour: the tokens have no colour that stays light. ------------------------------ */

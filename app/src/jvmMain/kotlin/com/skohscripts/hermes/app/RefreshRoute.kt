@@ -115,18 +115,19 @@ internal fun FlowContent.refreshButton(back: String) = form(action = "/refresh?b
 /** The days after which the history of the tracker is to read again (storage R26). */
 internal const val HISTORY_STALE_DAYS = 30
 
-/** The line of the history of the tracker (storage R26): when it was read, whether it is to read again on [today], and the button. */
-internal fun FlowContent.historyLine(readAt: Instant?, today: java.time.LocalDate) = form(action = "/refresh/history", method = FormMethod.post) {
-    p {
-        val days = readAt?.let { java.time.temporal.ChronoUnit.DAYS.between(it.atZone(ZoneId.systemDefault()).toLocalDate(), today) }
-        +when {
-            readAt == null || days == null -> message("backfill.never")
-            days >= HISTORY_STALE_DAYS -> message("backfill.stale", localTime(readAt), days)
-            else -> message("backfill.last", localTime(readAt))
-        }
-        +" "
-        button(type = ButtonType.submit) { +message("backfill.button") }
+/** What the page of the milestones says of the history of the tracker (storage R26): when it was read, and whether it is to read again on [today]. */
+internal fun historySentence(readAt: Instant?, today: java.time.LocalDate): String {
+    val days = readAt?.let { java.time.temporal.ChronoUnit.DAYS.between(it.atZone(ZoneId.systemDefault()).toLocalDate(), today) }
+    return when {
+        readAt == null || days == null -> message("backfill.never")
+        days >= HISTORY_STALE_DAYS -> message("backfill.stale", localTime(readAt), days)
+        else -> message("backfill.last", localTime(readAt))
     }
+}
+
+/** "Read the history", among the buttons of the page of the milestones (storage R26). */
+internal fun FlowContent.historyButton() = form(action = "/refresh/history", method = FormMethod.post) {
+    button(type = ButtonType.submit) { +message("backfill.button") }
 }
 
 /** The fields of the form sent, none when the call carries no form: a button without a field may be sent without one. */

@@ -65,11 +65,12 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
 #### On the links dashboard
 
 - **R6.** When the links page lists links (`links.md` R3), each table has, before "Edit", one column per
-  stakeholder, headed by the name, with the priority that the stakeholder gave or "·" for none; "Mean", the
-  weighted mean (R5) or "–"; and "Arbitration", the arbitration or "–". Under the request, each comment is listed
-  as "<name>: <comment>", in the order of the stakeholders. The links are ordered by final priority
-  (`links.md` R19), and the filter "My priority" keeps the links by the owner's own rating (`links.md` R18)
-  (PRI-15, PRI-30).
+  stakeholder, headed by the name, with the priority that the stakeholder gave or "·" for none, in the monospace;
+  then "Priority", the final priority (R4, R5) in a chip, with what it comes from on a line under it: "mean",
+  "arbitrated", or "arbitrated, mean <m>" when the arbitration replaces a mean; "–" for a link without final
+  priority. Under the request, each comment is a line "<name>: <comment>", in the order of the stakeholders, in the
+  secondary colour. The links are ordered by final priority (`links.md` R19), and the filter "My priority" keeps the
+  links by the owner's own rating (`links.md` R18) (PRI-15, PRI-30).
 - **R7.** When `POST /links/<request>` is requested (`links.md` R5) with the fields `priority`, `comment` or
   `arbitration`, HERMES also records, for the owner, the priority and the comment, and the arbitration of the
   link: a blank field clears the value, the comment is kept without the spaces around it, and a field the form
@@ -126,11 +127,11 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
   and records no time. A file that is not a workbook changes nothing and says, on the links page, "The file is
   not a workbook HERMES can read.". A form sent from another origin gets 403, and without a request tracker in
   the profile both routes of the workbook get 404 (`links.md` R4) (PRI-05, PRI-06, PRI-26, PRI-27).
-- **R14.** When the links page is shown with a request tracker in the profile, "Workbook of the priorities"
-  holds the link "Export the links as a workbook", which keeps the filters of the view, the form of R13, and the
-  last import: "Last import: <local time>, <n> days ago." with "day" in the singular for one, followed by "Import
-  the workbooks again." from `priorities.reimportAfterDays` days, 5 when the profile does not say; or "No workbook
-  was imported yet." (PRI-07).
+- **R14.** When the links page is shown with a request tracker in the profile, "Workbook of the priorities", a
+  folded panel after the tables (`links.md` R3), holds the link "Export the links as a workbook", which keeps the
+  filters of the view, and the form of R13. Its closed line says the last import: "Last import: <local time>, <n>
+  days ago." with "day" in the singular for one, followed by the outlined chip "to import again" from
+  `priorities.reimportAfterDays` days, 5 when the profile does not say; or "No workbook was imported yet." (PRI-07).
 
 - **R15.** When an import read at least one request that had a link and created none, and the key of the request
   tracker is known, HERMES then synchronises the links (`links.md` R8 to R14), so that the steering blocks say

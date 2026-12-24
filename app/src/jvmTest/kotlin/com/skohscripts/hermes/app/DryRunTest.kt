@@ -106,6 +106,9 @@ class DryRunTest {
     /** The rows of every table of a page, without the header rows and the folded descriptions. */
     private fun written(html: String) = rows(html).filter { it.first() != "Work item" }.map { row -> row.map { it.substringBefore(" Description Before") } }
 
+    /** The card of figures of a page: each name with its number. */
+    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span></dd>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
+
     private fun cached() = store.workItems(API, PROJECT).sortedBy { it.number }
 
     /** The runs of the history, the last first: each entry as what it is about and its text. */
@@ -243,7 +246,7 @@ class DryRunTest {
                 val address = "http://127.0.0.1:${forced.port}/sync"
                 val page = visible(client.get(address).bodyAsText())
                 val sentence = "HERMES was started with --dry-run: the dry run stays on until HERMES is started without it."
-                assertTrue(sentence in page && "Turn the dry run" !in page && BANNER in page, page)
+                assertTrue("Dry run on $sentence" in page && "Turn the dry run" !in page && BANNER in page, page)
                 assertEquals(HttpStatusCode.SeeOther, client.form("$address/dry-run", "state" to "on").status)
                 assertEquals(sentence, Regex("<p role=\"status\">([^<]*)</p>").find(client.get(address).bodyAsText())!!.groupValues[1])
             }
@@ -267,8 +270,9 @@ class DryRunTest {
     fun theSyncPageTurnsItOnAndOff() = pages { client, _ ->
         val on = client.get("/sync").bodyAsText()
         for (part in listOf(
+            "<h2>Dry run <span class=\"chip chip-watch\">on</span></h2>",
             "<p>The dry run is on: HERMES reads everything, and lists what it would write instead of writing it.</p>",
-            "<p>Once it is off, the synchronisations and the edits are written to $PROJECT on gitlab.example.org, and the tracker notifies the people concerned.</p>",
+            "<p class=\"muted\">Once it is off, the synchronisations and the edits are written to $PROJECT on gitlab.example.org, and the tracker notifies the people concerned.</p>",
             "<form action=\"/sync/dry-run\" method=\"post\">", "<input type=\"hidden\" name=\"state\" value=\"off\">", "<button type=\"submit\">Turn the dry run off</button>",
         )) assertTrue(part in on, "$part\n$on")
         assertFalse("/sync/preview" in on)
@@ -281,8 +285,9 @@ class DryRunTest {
         assertEquals(HttpStatusCode.SeeOther to "/sync", client.form("/sync/dry-run", "state" to "off").goesTo())
         val off = client.get("/sync").bodyAsText()
         for (part in listOf(
-            "<p role=\"status\">The dry run is now off.</p>", "<p>The dry run is off: HERMES writes to the tracker.</p>", "<input type=\"hidden\" name=\"state\" value=\"on\">",
-            "<button type=\"submit\">Turn the dry run on</button>", "<a href=\"/sync/preview\">Preview the synchronisation</a>",
+            "<p role=\"status\">The dry run is now off.</p>", "<h2>Dry run <span class=\"chip\">off</span></h2>", "<p>The dry run is off: HERMES writes to the tracker.</p>",
+            "<input type=\"hidden\" name=\"state\" value=\"on\">", "<button type=\"submit\">Turn the dry run on</button>",
+            "<a href=\"/sync/preview\" class=\"button button-secondary\">Preview the synchronisation</a>",
         )) assertTrue(part in off, "$part\n$off")
         assertFalse("Once it is off" in off)
         client.form("/sync/dry-run", "state" to "on")
@@ -431,7 +436,8 @@ class DryRunTest {
     @Test
     fun showsWhatWasHeldBack() = pages { client, sync ->
         val none = client.get(HELD_PAGE).bodyAsText()
-        assertTrue("<h1>Writes held back</h1>" in none && "<p>Nothing was held back since HERMES started.</p>" in none && "<a href=\"/sync\">" in none, none)
+        assertTrue("<h1>Writes held back</h1>" in none && "<p>Nothing was held back since HERMES started.</p>" in none, none)
+        assertTrue("<a href=\"/sync\" class=\"button button-secondary\">Back to &quot;Synchronise everything&quot;</a>" in none, none)
 
         store.replaceProjectCache(API, PROJECT, items, milestones)
         sync.links.change { listOf(RequestLink(101, listOf(12, 13))) }
@@ -441,21 +447,29 @@ class DryRunTest {
         assertEquals(written(preview), written(whole))
         assertTrue(written(whole).size > 3 && listOf("#12 Export", "marked as related to #13") in written(whole), "${written(whole)}")
         for (part in listOf(
-            "<title>Writes held back · HERMES</title>", "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<p>Dry run: nothing was sent.</p>", "<p>${written(whole).size} writes held back.</p>",
-            "<p>Synchronised: 2 requests read, 0 failed, 1 sub-request discovered.</p>", "<h2>Dependency run</h2>", "<p><a href=\"/sync\">Back</a></p>",
+            "<title>Writes held back · HERMES</title>", "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<p>Dry run: nothing was sent.</p>",
+            "<p class=\"muted\">Synchronised: 2 requests read, 0 failed, 1 sub-request discovered.</p>", "<h2>Dependency run</h2>", "<a href=\"/sync\" class=\"button button-secondary\">Back</a>",
         )) assertTrue(part in whole, "$part\n$whole")
-        assertTrue(Regex("<p>Synchronise everything, [^<]+</p>").containsMatchIn(whole), whole)
+        // The writes by kind, as the preview counts them, under the name of what was held back.
+        assertEquals("writes held back" to "${written(whole).size}", figures(whole).first())
+        assertEquals(listOf("writes planned") + figures(whole).drop(1).map { it.first }, figures(preview).map { it.first })
+        assertEquals(figures(preview).map { it.second }, figures(whole).map { it.second })
+        assertEquals(written(whole).size, figures(whole).drop(1).sumOf { it.second.toInt() })
+        assertTrue(Regex("<p>Synchronise everything · <span class=\"mono\">[^<]+</span></p>").containsMatchIn(whole), whole)
         // Nothing to confirm in a dry run.
         assertFalse("name=\"confirmed\"" in whole)
 
         client.form("/links/sync")
         val links = client.get(HELD_PAGE).bodyAsText()
-        assertTrue(Regex("<p>Synchronise the requests, [^<]+</p>").containsMatchIn(links) && "<a href=\"/links\">Back</a>" in links && "Dependency run" !in links, links)
+        assertTrue(Regex("<p>Synchronise the requests · <span class=\"mono\">[^<]+</span></p>").containsMatchIn(links), links)
+        assertTrue("<a href=\"/links\" class=\"button button-secondary\">Back</a>" in links && "Dependency run" !in links, links)
         assertEquals(written(whole).take(3), written(links))
+        // An operation of one kind has its total alone.
+        assertEquals(listOf("writes held back" to "3"), figures(links))
 
         client.form("/links/101/sync", "back" to "view=version")
         val one = client.get(HELD_PAGE).bodyAsText()
-        assertTrue(Regex("<p>Synchronise request #101, [^<]+</p>").containsMatchIn(one) && "<a href=\"/links?view=version\">Back</a>" in one, one)
+        assertTrue(Regex("<p>Synchronise request #101 · <span class=\"mono\">[^<]+</span></p>").containsMatchIn(one) && "<a href=\"/links?view=version\" class=\"button button-secondary\">Back</a>" in one, one)
         assertEquals(written(links), written(one))
 
         // A failure is listed, as in the preview.
@@ -487,10 +501,11 @@ class DryRunTest {
             assertEquals(HELD_PAGE to 0, send())
             val page = client.get(HELD_PAGE).bodyAsText()
             for (part in listOf(
-                "<p>Nothing was sent yet: more than 50 writes are planned. Read the list, then confirm; the tracker notifies the people concerned.</p>", "<p>51 writes held back.</p>",
+                "<p>Nothing was sent yet: more than 50 writes are planned. Read the list, then confirm; the tracker notifies the people concerned.</p>",
                 "<form action=\"/links/sync\" method=\"post\">", "<input type=\"hidden\" name=\"confirmed\" value=\"51\">", "<button type=\"submit\">Write these 51 changes to the tracker</button>",
             )) assertTrue(part in page, "$part\n$page")
             assertFalse("Dry run: nothing was sent." in page)
+            assertEquals("writes held back" to "51", figures(page).first())
             assertEquals(51, written(page).size)
             assertEquals(null to "51 writes to confirm, nothing was sent.", runs().first().second.last())
 
@@ -584,8 +599,11 @@ class DryRunTest {
         assertEquals(HttpStatusCode.SeeOther to HELD_PAGE, answer.goesTo())
         val html = client.get(HELD_PAGE).bodyAsText()
         assertEquals(listOf(listOf("#13 Import", "Milestone - → 0.1.")), written(html))
-        for (part in listOf("<p>1 already as asked.</p>", "<p>1 write held back.</p>", "<p>Dry run: nothing was sent.</p>", "<a href=\"/work-items?state=open\">Back</a>")) assertTrue(part in html, "$part\n$html")
-        assertTrue(Regex("<p>Change the selected work items, [^<]+</p>").containsMatchIn(html), html)
+        for (part in listOf(
+            "<p class=\"muted\">1 already as asked.</p>", "<p>Dry run: nothing was sent.</p>", "<a href=\"/work-items?state=open\" class=\"button button-secondary\">Back</a>",
+        )) assertTrue(part in html, "$part\n$html")
+        assertEquals(listOf("write held back" to "1"), figures(html))
+        assertTrue(Regex("<p>Change the selected work items · <span class=\"mono\">[^<]+</span></p>").containsMatchIn(html), html)
         assertEquals(0 to items, fake.writeAttempts to cached().map { it.copy(releaseSince = null, stateSince = null, blockedSince = null) })
         // Nothing asked: the notice of the form, as with the mode off.
         assertEquals("/work-items", client.form("/work-items/bulk", "item" to "12").goesTo().second)

@@ -78,35 +78,52 @@ class ThemesPageTest {
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/themes").bodyAsText())?.groupValues?.get(1)?.let(::visible)
 
     /** The rows of the tables of the themes: those of the dependencies panel, which comes first, have their own tests (`DependencyPanelsPageTest`). */
-    private fun themeRows(html: String) = rows(html.replace(Regex("<details><summary>Dependencies.*?</details>", RegexOption.DOT_MATCHES_ALL), ""))
+    private fun themeRows(html: String) = rows(html.replace(Regex("<details class=\"fold\"><summary>Dependencies.*?</details>", RegexOption.DOT_MATCHES_ALL), ""))
 
     private fun cachedLabels() = store.workItems(API, PROJECT).associate { it.number to it.labels }
 
     private fun assertParts(html: String, vararg parts: String) {
-        for (part in parts) assertTrue(part in html, "$part\n$html")
+        // A part that spans several tags is looked for without the line breaks of the page.
+        for (part in parts) assertTrue(part in html || part in flat(html), "$part\n${flat(html)}")
     }
 
     private fun section(html: String, heading: String) = visible(html.substringAfter(">$heading</h2>").substringBefore("<h2"))
 
     private fun lines(html: String) = Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]) }.toList()
 
-    /** themes R4: the overview lists each theme in its tree with its figures and links its report; it says so when the cache bears no theme or the profile names none. */
+    /** The figures of the page: "name: value", with the note in parentheses. */
+    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
+        it.groupValues[1] + ": " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " ($note)" }
+    }.toList()
+
+    private fun flat(html: String) = html.replace(Regex(">\\s+<"), "><")
+
+    /**
+     * themes R4: the overview counts the themes in its figures, lists each theme in its tree with its counts and its states in
+     * chips, and links its report; it says so when the cache bears no theme or the profile names none.
+     */
     @Test
     fun showsTheOverviewOfTheThemes() {
         page("/themes") { html ->
             assertParts(
                 html, "<html lang=\"en\">", "<title>Themes · HERMES</title>", "<h1>Themes</h1>", "<a href=\"/themes\" aria-current=\"page\">Themes</a>",
-                "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<p>3 themes.</p>",
-                "<td><a href=\"/themes/billing\">billing</a> (theme:billing)</td>", "<a href=\"/themes/billing:invoices\">invoices</a> (theme:billing:invoices)</td>", "<td style=\"padding-left: 1.5em;\">",
+                "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<section class=\"card\" aria-label=\"Figures\"><dl class=\"figures\">",
+                "<td><a href=\"/themes/billing\">billing</a><br><span class=\"muted\"><span class=\"mono\">theme:billing</span></span></td>",
+                "<a href=\"/themes/billing:invoices\">invoices</a><br><span class=\"muted\"><span class=\"mono\">theme:billing:invoices</span></span></td>", "<td style=\"padding-left: 1.5em;\">",
                 "<progress max=\"100\" value=\"50\" aria-label=\"Progress\"></progress> 50 % (25 % closed)",
+                // A state is a chip with its count; a near-final one says so in a green chip.
+                "<td><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
+                    "<span class=\"chip chip-done\">development done</span></span></td>",
             )
+            assertEquals(listOf("themes: 3", "themes without work item: 0", "open work items without theme: 2"), figures(html))
+            assertFalse("themes.</p>" in html, html)
             assertEquals(
                 listOf(
                     listOf("Theme", "Work items", "Closed", "Open", "Must-have", "Optional", "Progress", "Open, by state", "Without state", "Edit"),
-                    listOf("billing (theme:billing)", "4", "1", "3", "1", "0", "50 % (25 % closed)", "state::doing: 1 · state::review: 1 (development done)", "1"),
-                    listOf("invoices (theme:billing:invoices)", "1", "0", "1", "0", "0", "0 % (0 % closed)", "", "1"),
+                    listOf("billing theme:billing", "4", "1", "3", "1", "0", "50 % (25 % closed)", "state::doing 1 state::review 1 development done", "1"),
+                    listOf("invoices theme:billing:invoices", "1", "0", "1", "0", "0", "0 % (0 % closed)", "", "1"),
                     // In the blocked state: not on its way, and not without state.
-                    listOf("ops (theme:ops)", "1", "0", "1", "0", "0", "0 % (0 % closed)", "state::blocked: 1", "0"),
+                    listOf("ops theme:ops", "1", "0", "1", "0", "0", "0 % (0 % closed)", "state::blocked 1", "0"),
                 ),
                 themeRows(html).mapIndexed { index, row -> if (index == 0) row else row.dropLast(1) },
             )
@@ -115,9 +132,11 @@ class ThemesPageTest {
         page("/themes") { html ->
             assertParts(html, "<p>No work item of the cache bears a theme.</p>")
             assertFalse("<table" in html)
+            // The three themes of the tracker have no work item any more.
+            assertEquals(listOf("themes: 0", "themes without work item: 3", "open work items without theme: 1"), figures(html))
         }
         store.replaceProjectCache(API, PROJECT, listOf(item(1, "theme:one")), emptyList())
-        page("/themes") { html -> assertParts(html, "<p>1 theme.</p>") }
+        page("/themes") { html -> assertEquals(listOf("themes: 1", "open work items without theme: 0"), figures(html).filterNot { it.startsWith("themes without") }) }
         val unnamed = profile.copy(dependencies = profile.dependencies!!.copy(themes = null))
         for (other in listOf(unnamed, profile.copy(dependencies = null))) for (address in listOf("/themes", "/themes/one")) page(address, other) { html ->
             assertParts(html, "<p>The profile example names no theme labels: `dependencies.themes` gives their prefix and their separator.</p>")
@@ -128,28 +147,32 @@ class ThemesPageTest {
     /** themes R10: the overview lists the themes of the tracker that no cached work item bears, each with its forms, and says so when the labels cannot be read. */
     @Test
     fun listsTheThemesWithoutWorkItem() {
-        page("/themes") { html -> assertEquals("Every theme of the tracker has a work item.", section(html, "Themes without work item (0)")) }
+        page("/themes") { html -> assertEquals("Every theme of the tracker has a work item.", section(html, "Themes without work item (0)").substringBefore(" New theme")) }
         runBlocking {
             tracker.createLabel("theme:spare", "#6699cc")
             tracker.createLabel("theme:ops:alerts", "#6699cc")
             tracker.createLabel("other:label", "#6699cc")
         }
         page("/themes") { html ->
-            val listed = html.substringAfter(">Themes without work item (2)</h2>").substringBefore("<h2")
-            assertEquals(listOf("theme:ops:alerts", "theme:spare"), Regex("<li>([^<]*)<").findAll(listed).map { it.groupValues[1].trim() }.toList())
+            val listed = html.substringAfter(">Themes without work item (2)</h2>").substringBefore("<details class=\"fold\"")
+            assertEquals(listOf("theme:ops:alerts", "theme:spare"), Regex("<li><span class=\"mono\">([^<]*)</span>").findAll(listed).map { it.groupValues[1] }.toList())
+            assertEquals("themes without work item: 2", figures(html)[1])
+            // They come after the open work items without theme, and before the form of a new theme.
+            assertTrue(html.indexOf("Open work items without theme (2)</h2>") < html.indexOf(">Themes without work item (2)</h2>"), html)
             assertParts(listed, "<summary>Edit theme:spare</summary>", "<input type=\"hidden\" name=\"theme\" value=\"spare\">")
             // The table has the same three themes; "ops" now has a sub-theme.
             assertEquals(4, themeRows(html).size)
         }
         fake.fault = Fault.Status(500)
         page("/themes") { html ->
-            assertEquals("The labels of the tracker could not be read: the themes without work item are not listed.", section(html, "Themes without work item (0)"))
+            assertEquals("The labels of the tracker could not be read: the themes without work item are not listed.", section(html, "Themes without work item (0)").substringBefore(" New theme"))
+            assertEquals("themes without work item: –", figures(html)[1])
             assertEquals(4, themeRows(html).size)
         }
         assertEquals(listOf("themes: the labels of the tracker were not read: the tracker answered HTTP 500"), errors)
     }
 
-    /** themes R11: each theme of the overview has its folded forms to rename and to delete it, and the page its form to create one. */
+    /** themes R11: each theme of the overview has its folded forms to rename and to delete it, and the page, at its end, the folded form to create one. */
     @Test
     fun showsTheFormsOfTheThemes() = page("/themes") { html ->
         assertParts(
@@ -157,9 +180,12 @@ class ThemesPageTest {
             "<input type=\"text\" name=\"name\" value=\"billing:invoices\" required=\"required\">", "<button type=\"submit\">Rename</button>",
             "<form action=\"/themes/delete\" method=\"post\">", "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\">",
             "Delete theme:billing:invoices and its sub-themes; the work items stay, without them.", "<button type=\"submit\">Delete</button>",
-            "<h2>New theme</h2>", "<form action=\"/themes\" method=\"post\">", "Name, after theme: <input type=\"text\" name=\"name\" required=\"required\">",
+            "<form action=\"/themes\" method=\"post\">", "Name, after theme: <input type=\"text\" name=\"name\" required=\"required\">",
             "<input type=\"color\" name=\"color\" value=\"#6699cc\">", "<button type=\"submit\">Create the theme</button>",
         )
+        val panel = flat(html).substringAfterLast("<details class=\"fold\">")
+        assertTrue(panel.startsWith("<summary>New theme <span class=\"muted\">its name and its colour</span></summary><form action=\"/themes\" method=\"post\">"), panel)
+        assertFalse("<h2" in panel || "<details" in panel || " open" in panel.substringBefore(">"), panel)
         // One folded form per theme; the dependencies panel, folded too, is not one of them.
         assertEquals(3, Regex("<details><summary>Edit ").findAll(html).count())
     }
@@ -245,36 +271,52 @@ class ThemesPageTest {
     @Test
     fun listsTheItemsWithoutTheme() {
         page("/themes") { html ->
-            assertEquals(listOf("#6 Title <6> · Assign a theme", "#7 Title <7> · Assign a theme"), lines(html.substringAfter("Open work items without theme (2)</h2>")))
-            assertParts(html, "<a href=\"https://gitlab.example.org/$PROJECT/-/issues/6\">#6</a> Title &lt;6&gt; · <a href=\"/work-items/6/edit\">Assign a theme</a>")
+            assertEquals(listOf("#6 Title <6> · Assign a theme", "#7 Title <7> · Assign a theme"), lines(html.substringAfter("Open work items without theme (2)</h2>").substringBefore("<h2")))
+            assertParts(html, "<span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/6\">#6</a></span> Title &lt;6&gt; · <a href=\"/work-items/6/edit\">Assign a theme</a>")
+            // Under the table, before the themes without work item.
+            assertTrue(html.indexOf("</table>") < html.indexOf("Open work items without theme (2)</h2>"), html)
         }
         store.replaceProjectCache(API, PROJECT, items.filter { it.number < 6 }, emptyList())
         page("/themes") { html -> assertEquals("Every open work item bears a theme.", section(html, "Open work items without theme (0)")) }
     }
 
-    /** themes R8: the report of a theme gives its figures, its progress by state with the stateless items, and its closed items; an unknown theme gives an empty report. */
+    /**
+     * themes R8: the report of a theme has its links beside its title, and gives its figures, its progress by state in chips
+     * with the stateless items, and its closed items; an unknown theme gives an empty report.
+     */
     @Test
     fun showsTheReportOfATheme() {
         page("/themes/billing") { html ->
             assertParts(
                 html, "<title>theme:billing · HERMES</title>", "<h1>Theme theme:billing</h1>", "<a href=\"/themes\" aria-current=\"page\">Themes</a>",
-                "<a href=\"/themes\">All themes</a> · <a href=\"/work-items?label=theme%3Abilling\">Its work items</a>",
-                "<p>4 work items · 1 closed · 3 open · 1 must-have · 0 optional · 1 without state · 1 blocked</p>",
-                "<progress max=\"100\" value=\"50\" aria-label=\"Progress\"></progress> 50 % (25 % closed)",
+                "<section class=\"card\" aria-label=\"Figures\"><dl class=\"figures\">",
             )
-            assertEquals(listOf("state::doing: 1", "state::review: 1 (development done)", "no state: 1 #2 Title <2> · unassigned"), lines(html.substringAfter(">Progress by state</h2>").substringBefore("<h2")))
+            assertParts(
+                flat(html),
+                "<div class=\"actions\"><a href=\"/themes\" class=\"button button-secondary\">All themes</a><a href=\"/work-items?label=theme%3Abilling\" class=\"button button-secondary\">Its work items</a></div>",
+                "<p><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
+                    "<span class=\"chip chip-done\">development done</span><span class=\"chip chip-watch\">no state: 1</span></span></p>",
+                "<li><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\">#2</a></span> Title &lt;2&gt; · unassigned</li>",
+            )
+            assertEquals(listOf("progress: 50 % (25 % closed)", "work items: 4 (1 closed)", "open: 3 (1 must-have · 0 optional)", "without state: 1", "blocked: 1"), figures(html))
+            assertFalse("<progress" in html, html)
+            assertEquals(listOf("#2 Title <2> · unassigned"), lines(html.substringAfter(">Progress by state</h2>").substringBefore("<h2")))
             assertEquals(listOf("#4 Title <4> · cleo"), lines(html.substringAfter(">Closed work items (1)</h2>")))
             assertFalse("method=\"post\"" in html)
         }
-        page("/themes/billing%3Ainvoices") { html -> assertParts(html, "<h1>Theme theme:billing:invoices</h1>", "<p>1 work item · 0 closed · 1 open · 0 must-have · 0 optional · 1 without state · 1 blocked</p>") }
+        page("/themes/billing%3Ainvoices") { html ->
+            assertParts(html, "<h1>Theme theme:billing:invoices</h1>")
+            assertEquals(listOf("progress: 0 % (0 % closed)", "work items: 1 (0 closed)", "open: 1 (0 must-have · 0 optional)", "without state: 1", "blocked: 1"), figures(html))
+        }
         page("/themes/ops") { html ->
             // Blocked by an item of another theme, and in the blocked state: neither stateless nor on its way.
-            assertParts(html, "<p>1 work item · 0 closed · 1 open · 0 must-have · 0 optional · 1 blocked</p>")
+            assertEquals(listOf("progress: 0 % (0 % closed)", "work items: 1 (0 closed)", "open: 1 (0 must-have · 0 optional)", "blocked: 1"), figures(html))
+            assertEquals("state::blocked 1", section(html, "Progress by state"))
             assertEquals("None.", section(html, "Closed work items (0)"))
         }
         page("/themes/nowhere") { html ->
-            assertParts(html, "<h1>Theme theme:nowhere</h1>", "<p>No work item bears theme:nowhere.</p>")
-            assertFalse("<h2" in html)
+            assertParts(html, "<h1>Theme theme:nowhere</h1>", "<p>No work item bears theme:nowhere.</p>", "<a href=\"/work-items?label=theme%3Anowhere\" class=\"button button-secondary\">Its work items</a>")
+            assertFalse("<h2" in html || "<dl" in html)
         }
         store.replaceProjectCache(API, PROJECT, items.filter { !it.labels.contains("theme:billing") || it.state == WorkItemState.CLOSED }, emptyList())
         page("/themes/billing") { html ->

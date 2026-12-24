@@ -71,21 +71,23 @@ class ReportPageTest {
     /** What the page says under the heading [heading], up to the next one. */
     private fun section(html: String, heading: String) = visible(html.substringAfter(">$heading</h2>").substringBefore("<h2"))
 
-    /** The line of the essentials. */
-    private fun essentials(html: String) = visible(Regex("<p>(\\d+ created.*?)</p>", RegexOption.DOT_MATCHES_ALL).find(html)!!.groupValues[1])
+    /** The essentials, in their card of figures: each name with its number, then its note. */
+    private fun essentials(html: String) = Regex("<dt>(.*?)</dt>\\s*<dd><span class=\"figure\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>", RegexOption.DOT_MATCHES_ALL)
+        .findAll(html).map { listOf(visible(it.groupValues[1]), it.groupValues[2], it.groupValues[3]).filter(String::isNotEmpty).joinToString(" ") }.toList()
 
     /** The lines of the list under the heading [heading]. */
     private fun lines(html: String, heading: String) =
         Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringAfter("<h2>$heading</h2>").substringBefore("<h2")).map { visible(it.groupValues[1]) }.toList()
 
-    /** weekly-report R1: the page says its project, the last refresh and the period the address asks, a sliding window by default, with its presets and its form; it has no form that writes. */
+    /** weekly-report R1: the page says its project, the last refresh and the period the address asks, a sliding window by default, with its windows as a segmented row and its form; it has no form that writes. */
     @Test
     fun showsThePeriodOfTheAddress() {
         page("/report") { html ->
             assertParts(
                 html, "<html lang=\"en\">", "<title>Weekly report · HERMES</title>", "<h1>Weekly report</h1>", "<a href=\"/report\" aria-current=\"page\">Report</a>",
-                "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<p>From 2026-03-11 to 2026-03-18, 8 days.</p>",
-                "<a href=\"/report?days=7\" aria-current=\"true\">7 days</a> · <a href=\"/report?days=14\">14 days</a> · <a href=\"/report?days=30\">30 days</a>",
+                "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<p class=\"muted\">From 2026-03-11 to 2026-03-18, 8 days.</p>",
+                "<span class=\"segmented\" role=\"group\" aria-label=\"Sliding window\">", "<button name=\"days\" type=\"submit\" value=\"7\" aria-pressed=\"true\">7 days</button>",
+                "<button name=\"days\" type=\"submit\" value=\"14\" aria-pressed=\"false\">14 days</button>", "<button name=\"days\" type=\"submit\" value=\"30\" aria-pressed=\"false\">30 days</button>",
                 "<form action=\"/report\" method=\"get\">", "<input type=\"date\" name=\"since\" required=\"required\" max=\"2026-03-18\">", "<input type=\"date\" name=\"until\" max=\"2026-03-18\">",
             )
             assertFalse("method=\"post\"" in html)
@@ -102,12 +104,12 @@ class ReportPageTest {
             "/report?since=2026-03-20&until=2026-04-01" to "From 2026-03-18 to 2026-03-18, 1 day.",
             // A start that does not read gives the sliding window.
             "/report?since=yesterday&until=2026-03-01&days=14" to "From 2026-03-04 to 2026-03-18, 15 days.",
-        )) page(address) { html -> assertParts(html, "<p>$period</p>") }
-        page("/report?days=30") { html -> assertParts(html, "<a href=\"/report?days=30\" aria-current=\"true\">30 days</a>") }
+        )) page(address) { html -> assertParts(html, "<p class=\"muted\">$period</p>") }
+        page("/report?days=30") { html -> assertParts(html, "<button name=\"days\" type=\"submit\" value=\"30\" aria-pressed=\"true\">30 days</button>") }
         // A free range fills the form and names no preset.
         page("/report?since=2026-03-05&until=2026-03-11") { html ->
             assertParts(html, "name=\"since\" required=\"required\" max=\"2026-03-18\" value=\"2026-03-05\">", "name=\"until\" max=\"2026-03-18\" value=\"2026-03-11\">")
-            assertFalse("aria-current=\"true\"" in html)
+            assertFalse("aria-pressed=\"true\"" in html)
         }
         page("/report") { html -> assertParts(html, " · last refresh <span class=\"mono\">") }
         LocalStore.open(createTempDirectory("report-empty").resolve("hermes.db")).use { empty ->
@@ -141,7 +143,10 @@ class ReportPageTest {
             listOf(listOf("Days", "Created", "Closed"), listOf("2026-03-11 to 2026-03-17", "1", "2"), listOf("2026-03-18", "0", "0")),
             tableRows(html, "Created and closed, by slice of 7 days"),
         )
-        assertParts(html, "<progress max=\"2\" value=\"1\" aria-label=\"Created\"></progress> 1", "<progress max=\"2\" value=\"2\" aria-label=\"Closed\"></progress> 2")
+        assertParts(
+            html, "<progress max=\"2\" value=\"1\" aria-label=\"Created\"></progress> <span class=\"mono\">1</span>",
+            "<progress max=\"2\" value=\"2\" aria-label=\"Closed\"></progress> <span class=\"mono\">2</span>", "<td><span class=\"mono\">2026-03-11 to 2026-03-17</span></td>",
+        )
         assertEquals(
             listOf(
                 listOf("By state", "Work items", "Share"), listOf("closed", "2", "67 %"), listOf("state::doing", "1", "33 %"),
@@ -158,19 +163,22 @@ class ReportPageTest {
         }
     }
 
-    /** weekly-report R7, R8: the essentials, then what was created and closed, the new blockages and the release entries, 12 of each at most. */
+    /** weekly-report R7, R8: the essentials in a card of figures, then what was created and closed, the new blockages and the release entries, 12 of each at most. */
     @Test
     fun listsWhatHappenedInThePeriod() {
         page("/report") { html ->
-            assertEquals("1 created · 2 closed · 1 new blockage · 1 release entry · delivery time: 85 % within 11.8 days · 3 to raise", essentials(html))
-            assertParts(html, "<a href=\"#to-raise\">3 to raise</a>", "<li><a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">#1</a> Title &lt;1&gt; · 2026-03-12 · 0.2</li>")
+            assertEquals(listOf("created 1", "closed 2", "new blockage 1", "release entry 1", "delivery time (days) 11.8 85 %", "to raise 3"), essentials(html))
+            assertParts(
+                html, "<dt><a href=\"#to-raise\">to raise</a></dt>",
+                "<li><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">#1</a></span> Title &lt;1&gt; · <span class=\"mono\">2026-03-12</span> · 0.2</li>",
+            )
             assertEquals(listOf("#1 Title <1> · 2026-03-12 · 0.2"), lines(html, "Created (1)"))
             assertEquals(listOf("#3 Title <3> · 2026-03-17 · 0.1", "#2 Title <2> · 2026-03-15 · 0.2"), lines(html, "Closed (2)"))
             assertEquals(listOf("#1 Title <1> · blocked since 2026-03-16"), lines(html, "New blockages (1)"))
             assertEquals(listOf("#1 Title <1> · entered 0.2 on 2026-03-13"), lines(html, "Release entries (1)"))
         }
         page("/report?since=2025-01-01&until=2025-01-02") { html ->
-            assertEquals("0 created · 0 closed · 0 new blockages · 0 release entries · delivery time: 85 % within 11.8 days · 3 to raise", essentials(html))
+            assertEquals(listOf("created 0", "closed 0", "new blockages 0", "release entries 0", "delivery time (days) 11.8 85 %", "to raise 3"), essentials(html))
             for (heading in listOf("Created (0)", "Closed (0)", "New blockages (0)", "Release entries (0)")) assertEquals("None.", section(html, heading))
         }
         // 14 items of one day and no release: 12 listed, then the rest counted.
@@ -180,13 +188,13 @@ class ReportPageTest {
             assertEquals(13, created.size)
             assertEquals("#1 Title <1> · 2026-03-14" to "and 2 others", created.first() to created.last())
             // Without a closed item with its dates, no delivery time.
-            assertEquals("14 created · 0 closed · 0 new blockages · 0 release entries · 0 to raise", essentials(html))
+            assertEquals(listOf("created 14", "closed 0", "new blockages 0", "release entries 0", "to raise 0"), essentials(html))
         }
         store.replaceProjectCache(API, PROJECT, (1..13L).map { item(it, "2026-03-14T09:00:00Z") }, milestones)
         page("/report") { html -> assertEquals("and 1 other", lines(html, "Created (13)").last()) }
     }
 
-    /** weekly-report R9: the items that bear the flag label of the profile, the open ones first; without that key, neither the count nor the panel. */
+    /** weekly-report R9: the items that bear the flag label of the profile, the open ones first, their state and their workflow state in chips; without that key, neither the count nor the panel. */
     @Test
     fun showsTheFlaggedItems() {
         page("/report") { html ->
@@ -199,6 +207,7 @@ class ReportPageTest {
                 ),
                 rows(html.substringAfter("<h2 id=\"to-raise\">").substringBefore("<h2")),
             )
+            assertParts(html, "<td><span class=\"chip\">open</span></td>", "<td><span class=\"chip chip-done\">closed</span></td>", "<td><span class=\"chip\">state::ready</span></td>")
         }
         page("/report", profile.copy(weeklyReport = null)) { html -> assertFalse("to raise" in html || "To raise" in html) }
         store.replaceProjectCache(API, PROJECT, items.take(0), milestones)
@@ -213,7 +222,7 @@ class ReportPageTest {
             assertEquals(listOf("Release", "Due date", "Projected end", "Cautious date (P85)", "Remaining", "Risk"), rows.first())
             // 0.1 is closed and 0.3 holds nothing.
             assertEquals(listOf(listOf("0.2", "2026-06-30 (in 104 days)", "2")), rows.drop(1).map { listOf(it[0], it[1], it[4]) })
-            assertParts(html, "<td><a href=\"/work-items?milestone=0.2\">0.2</a></td>")
+            assertParts(html, "<td><span class=\"mono\"><a href=\"/work-items?milestone=0.2\">0.2</a></span></td>", "<td><span class=\"mono\">2026-06-30</span> (in 104 days)</td>")
         }
         store.replaceProjectCache(API, PROJECT, items.filter { it.milestone == "0.1" }, milestones)
         page("/report") { html -> assertEquals("No ongoing release.", section(html, "Ongoing releases")) }

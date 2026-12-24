@@ -72,7 +72,18 @@ class CategorisationPageTest {
 
     private fun listed(html: String) = rows(html).filter { it[0].startsWith("#") }
 
-    /** categorisation R10: the page counts the open work items of the cache, links each count and each choice while keeping the others, lists the rows with their values, what is missing or to specify and the lists of the form, and names the criteria without label and the state labels the workflow does not name; without criteria it says so. */
+    private fun flat(html: String) = html.replace(Regex(">\\s+<"), "><")
+
+    /** The figures of the page: "name: value", with the note in parentheses. */
+    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
+        it.groupValues[1] + ": " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " ($note)" }
+    }.toList()
+
+    /**
+     * categorisation R10: the page counts the open work items of the cache in its figures, offers its choices on one line, each
+     * keeping the others, lists the rows with their values, what is missing or to specify and the lists of the form, and names
+     * the criteria without label and the state labels the workflow does not name; without criteria it says so.
+     */
     @Test
     fun listsWhatToCategorise() {
         pages { client ->
@@ -80,20 +91,32 @@ class CategorisationPageTest {
             assertEquals(HttpStatusCode.OK, answer.status)
             val html = answer.bodyAsText()
             for (part in listOf(
-                "<html lang=\"en\">", "<title>Categorise · HERMES</title>", "<h1>Categorise</h1>",
+                "<html lang=\"en\">", "<title>Categorise · HERMES</title>", "<div class=\"title-row\"><div><h1>Categorise</h1>",
                 "<li><a href=\"/to-do\">To do</a></li>", "<li><a href=\"/categorisation\" aria-current=\"page\">Categorise</a></li>", "<li><a href=\"/milestones\">Releases</a></li>",
-                "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<p>1 of 4 open work items complete (25 %).</p>",
-                "<p>All: 3 to complete · <a href=\"/categorisation?missing=0\">Priority: 2 to complete</a> · <a href=\"/categorisation?missing=1\">Theme: 3 to complete</a> · " +
-                    "<a href=\"/categorisation?missing=2\">State: 1 to complete</a></p>",
-                "<p>Created in the last: <a href=\"/categorisation?days=7\">7 days</a> <a href=\"/categorisation?days=14\">14 days</a> <a href=\"/categorisation?days=30\">30 days</a> all · " +
-                    "<a href=\"/categorisation?complete=1\">Show the complete ones</a> · <a href=\"/categorisation?sort=least\">Least filled first</a></p>",
+                "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<section class=\"card\" aria-label=\"Figures\"><dl class=\"figures\">",
+                // The choices on one line: the criteria as segments that send the form, then the lists, the box and "Filter".
+                "<form action=\"/categorisation\" method=\"get\" class=\"filters\"><div class=\"segmented\" role=\"group\" aria-label=\"Missing\">" +
+                    "<button name=\"missing\" type=\"submit\" value=\"\" aria-pressed=\"true\">All <span class=\"mono\">3</span></button>" +
+                    "<button name=\"missing\" type=\"submit\" value=\"0\" aria-pressed=\"false\">Priority <span class=\"mono\">2</span></button>" +
+                    "<button name=\"missing\" type=\"submit\" value=\"1\" aria-pressed=\"false\">Theme <span class=\"mono\">3</span></button>" +
+                    "<button name=\"missing\" type=\"submit\" value=\"2\" aria-pressed=\"false\">State <span class=\"mono\">1</span></button></div>",
+                "<label>Created in the last <select name=\"days\"><option value=\"0\" selected=\"selected\">all</option><option value=\"7\">7 days</option>" +
+                    "<option value=\"14\">14 days</option><option value=\"30\">30 days</option></select>",
+                "<label>Order <select name=\"sort\"><option value=\"\" selected=\"selected\">most recent first</option><option value=\"least\">least filled first</option></select>",
+                "<label><input type=\"checkbox\" name=\"complete\" value=\"1\"> Show the complete ones</label>",
+                "<button name=\"missing\" type=\"submit\" value=\"\">Filter</button></form>",
                 "<caption>Work items to categorise of $PROJECT</caption>",
-                "<a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a> Export &lt;all&gt;",
+                "<span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a></span> Export &lt;all&gt;", "<td><span class=\"mono\">2026-03-16</span></td>",
+                // What a row has is in chips, what it lacks or must specify in outlined ones, as its score while a criterion is missing.
+                "<span class=\"chips\"><span class=\"chip\">theme:billing</span><span class=\"chip chip-watch\">to specify</span></span>",
+                "<span class=\"chips\"><span class=\"chip chip-watch\">missing</span></span>", "<td><span class=\"chip chip-watch\">2/3</span></td>",
                 "<select name=\"label\" form=\"fix-12\" aria-label=\"Theme of #12\">", "<option value=\"\">add none</option>", "<option value=\"\">no change</option>",
                 "<option>theme:billing:invoices</option>", "<form action=\"/categorisation/12\" method=\"post\" id=\"fix-12\">",
                 "<input type=\"hidden\" name=\"back\" value=\"\">", "<button type=\"submit\" aria-label=\"Save the labels of #12\">Save</button>",
                 "<p>State labels that the workflow of the profile does not name: state::qa (2)</p>",
-            )) assertTrue(part in html, "$part\n$html")
+            )) assertTrue(part in flat(html), "$part\n${flat(html)}")
+            assertEquals(listOf("open work items complete: 25 % (1 of 4)", "to complete: 3", "Priority to complete: 2", "Theme to complete: 3", "State to complete: 1"), figures(html))
+            assertFalse("<a href=\"/categorisation" in html.substringAfterLast("</nav>"), html)
             assertEquals(listOf("Work item", "Author", "Created", "Priority", "Theme", "State", "Score", "Fix"), rows(html)[0])
             val table = listed(html)
             assertEquals(listOf("#12 Export <all>", "#13 Import", "#16 Bare"), table.map { it[0] })
@@ -102,24 +125,29 @@ class CategorisationPageTest {
             assertEquals(listOf("2/3", "1/3", "0/3"), table.map { it[6] })
             // #12: its priority and the other one offered; a theme to specify; its state.
             assertEquals("priority::1 no change priority::2", table[0][3])
-            assertEquals("theme:billing (to specify) add none theme:billing:invoices theme:search", table[0][4])
+            assertEquals("theme:billing to specify add none theme:billing:invoices theme:search", table[0][4])
             assertTrue(table[1][3].startsWith("missing no change priority::1") && table[1][5].startsWith("state::qa no change state::doing"), "${table[1]}")
             assertFalse("No label yet under" in html)
 
             // Every choice at once: the window, one criterion, the complete ones, the least filled first.
             val chosen = client.get("/categorisation?days=14&missing=1&complete=1&sort=least").bodyAsText()
             for (part in listOf(
-                "<p>0 of 2 open work items complete (0 %).</p>",
-                "<a href=\"/categorisation?days=14&amp;complete=1&amp;sort=least\">All: 2 to complete</a>", " · Theme: 2 to complete · ",
-                "<a href=\"/categorisation?days=7&amp;missing=1&amp;complete=1&amp;sort=least\">7 days</a> 14 days <a",
-                "<a href=\"/categorisation?days=14&amp;missing=1&amp;sort=least\">Hide the complete ones</a>",
-                "<a href=\"/categorisation?days=14&amp;missing=1&amp;complete=1\">Most recent first</a>",
+                "<button name=\"missing\" type=\"submit\" value=\"\" aria-pressed=\"false\">All <span class=\"mono\">2</span></button>",
+                "<button name=\"missing\" type=\"submit\" value=\"1\" aria-pressed=\"true\">Theme <span class=\"mono\">2</span></button>",
+                "<option value=\"14\" selected=\"selected\">14 days</option>", "<option value=\"least\" selected=\"selected\">least filled first</option>",
+                "<input type=\"checkbox\" name=\"complete\" value=\"1\" checked=\"checked\"> Show the complete ones</label>",
+                // "Filter" keeps the criterion of the row, and a fix comes back to the same choices.
+                "<button name=\"missing\" type=\"submit\" value=\"1\">Filter</button>",
                 "<input type=\"hidden\" name=\"back\" value=\"days=14&amp;missing=1&amp;complete=1&amp;sort=least\">",
-            )) assertTrue(part in chosen, "$part\n$chosen")
+            )) assertTrue(part in flat(chosen), "$part\n${flat(chosen)}")
+            assertEquals("open work items complete: 0 % (0 of 2)", figures(chosen)[0])
+            // What the form sends when nothing is chosen reads as the defaults.
+            assertEquals(listed(html), listed(client.get("/categorisation?missing=&days=0&sort=").bodyAsText()))
             assertEquals(listOf("#13 Import", "#12 Export <all>"), listed(chosen).map { it[0] })
             assertEquals(listOf("#12 Export <all>", "#13 Import", "#14 Done right", "#16 Bare"), listed(client.get("/categorisation?complete=yes").bodyAsText()).map { it[0] })
-            // A window out of bounds is brought back, and a week holds one item.
-            assertTrue("30 days</a> all · " in client.get("/categorisation?days=-5").bodyAsText())
+            // A window out of bounds is brought back, another one is offered in the list, and a week holds one item.
+            assertTrue("<option value=\"0\" selected=\"selected\">all</option>" in client.get("/categorisation?days=-5").bodyAsText())
+            assertTrue("<option value=\"14\">14 days</option><option value=\"21\" selected=\"selected\">21 days</option><option value=\"30\">" in flat(client.get("/categorisation?days=21").bodyAsText()))
             assertEquals(listOf("#12 Export <all>"), listed(client.get("/categorisation?days=7").bodyAsText()).map { it[0] })
             val none = client.get("/categorisation?missing=2&days=14").bodyAsText()
             assertTrue("<p>Nothing to categorise.</p>" in none && "<table" !in none, none)

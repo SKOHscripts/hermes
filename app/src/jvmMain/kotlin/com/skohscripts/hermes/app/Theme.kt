@@ -1,11 +1,16 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.reports.PRINT_COLOURS
 import kotlinx.html.DETAILS
 import kotlinx.html.DIV
 import kotlinx.html.DL
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.P
+import kotlinx.html.SPAN
+import kotlinx.html.SUMMARY
+import kotlinx.html.a
+import kotlinx.html.br
 import kotlinx.html.dd
 import kotlinx.html.details
 import kotlinx.html.div
@@ -37,8 +42,23 @@ internal const val MAIN_BUTTON = "button-primary"
 /** The class of a line in the secondary colour, a component of the suite theme: the project line under a title (application-theme R5). */
 internal const val SECONDARY = "muted"
 
+/** The classes of the suite theme that give a link the look of a neutral button: a download beside a title (application-theme R10). */
+internal const val LINK_BUTTON = "button button-secondary"
+
+/** The class of the monospace of the suite theme: a number, a day, a version (application-theme R12). */
+internal const val MONO = "mono"
+
+/** What a figure shows when it has no value. */
+internal const val NO_VALUE = "–"
+
 /** The class of a text button of the suite theme: "Refresh" beside the title of a page (application-theme R10). */
 internal const val TEXT_BUTTON = "button-text"
+
+/**
+ * A colour of what leaves the application, a copy for a mail or a PDF (application-theme R14): the light value of the
+ * [token] of the suite theme, read from the tokens of the `wip` pin.
+ */
+internal fun lightColour(token: String): String = PRINT_COLOURS.getValue(token)
 
 /**
  * The title of a page (application-theme R10): its [heading], the [line] under it in the secondary colour, and
@@ -52,16 +72,39 @@ internal fun FlowContent.pageTitle(heading: String, line: P.() -> Unit, actions:
     if (actions != null) div("actions") { actions() }
 }
 
-/** A figure of a card of figures (application-theme R11): [value] in the monospace over its [name], with its [note]. */
-internal fun DL.figure(name: String, value: String, note: String? = null) {
+/**
+ * A figure of a card of figures (application-theme R11): [value] in the monospace over its [name], with its [note],
+ * which is a chip of that [tone] when the note calls for attention (application-theme R8). With [href], the name
+ * is the link to what the figure counts.
+ */
+internal fun DL.figure(name: String, value: String, note: String? = null, tone: String? = null, href: String? = null) {
     val figures = this
     div {
-        figures.dt { +name }
+        figures.dt { if (href == null) +name else a(href = href) { +name } }
         figures.dd {
-            span("figure") { +value }
-            if (note != null) span(SECONDARY) { +note }
+            // A day is never cut in two: the stylesheet gives it the room (application-theme R11).
+            span(if (LEADING_DAY.matchEntire(value) != null) "figure figure-day" else "figure") { +value }
+            if (note != null) if (tone != null) chip(note, tone) else span(SECONDARY) { +note }
         }
     }
+}
+
+/** The state of a row as a chip (backlog R4, R15): green says closed, and the word is always there. */
+internal fun FlowOrPhrasingContent.stateChip(open: Boolean) = if (open) chip(message("state.open")) else chip(message("state.closed"), "done")
+
+/** A line in the secondary colour under what a cell says: a last comment, a description, what is missing. */
+internal fun FlowOrPhrasingContent.under(text: SPAN.() -> Unit) {
+    br
+    span(SECONDARY) { text() }
+}
+
+private val LEADING_DAY = Regex("""^\d{4}-\d{2}-\d{2}""")
+
+/** [text] with the day it starts with in the monospace (application-theme R12): "2026-04-15 (in 28 days)". */
+internal fun FlowOrPhrasingContent.dated(text: String) {
+    val day = LEADING_DAY.find(text)?.value ?: return +text
+    span(MONO) { +day }
+    +text.substring(day.length)
 }
 
 /**
@@ -76,6 +119,23 @@ internal fun FlowContent.fold(title: String, holds: String, content: DETAILS.() 
     }
     content()
 }
+
+/** The name that the menus of a page share (application-theme R13): a browser keeps one of them open at a time. */
+private const val MENU = "menu"
+
+/**
+ * A menu without script (application-theme R13): its [name] opens [content] over what follows, under the name, or
+ * against the end of the line with [atEnd]. [label] names it for who does not see what is around it.
+ */
+internal fun FlowContent.menu(name: SUMMARY.() -> Unit, label: String? = null, atEnd: Boolean = false, content: DIV.() -> Unit) =
+    details(if (atEnd) "menu menu-end" else "menu") {
+        attributes["name"] = MENU
+        summary {
+            if (label != null) attributes["aria-label"] = label
+            name()
+        }
+        div { content() }
+    }
 
 /** Serves the theme: the suite's files of the `wip` pin and the application's stylesheet and script (application-theme R1). */
 internal fun Application.themeAssets() {

@@ -48,7 +48,6 @@ import kotlinx.html.body
 import kotlinx.html.br
 import kotlinx.html.button
 import kotlinx.html.caption
-import kotlinx.html.details
 import kotlinx.html.fieldSet
 import kotlinx.html.form
 import kotlinx.html.h1
@@ -64,7 +63,6 @@ import kotlinx.html.role
 import kotlinx.html.script
 import kotlinx.html.select
 import kotlinx.html.span
-import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -73,6 +71,10 @@ import kotlinx.html.thead
 import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
+import kotlinx.html.section
+import kotlinx.html.dl
+import kotlinx.html.div
+import kotlinx.html.classes
 import java.time.LocalDate
 
 /** The hygiene window, in days, until it is a setting (backlog § Business rules). */
@@ -117,6 +119,7 @@ internal fun Parameters.backlogFilter() = BacklogFilter(
         "development" -> ItemType.DEVELOPMENT
         else -> null
     },
+    search = this["search"]?.trim()?.takeIf { it.isNotEmpty() },
 )
 
 private fun WorkItemState.word() = if (this == WorkItemState.OPEN) "open" else "closed"
@@ -134,6 +137,7 @@ private fun trackedNumbers(store: LocalStore, delivery: DeliveryTrackerSettings)
 internal fun address(filter: BacklogFilter, path: String = "/work-items"): String {
     val query = listOfNotNull(
         filter.state?.let { "state" to it.word() }, filter.milestone?.let { "milestone" to it }, filter.label?.let { "label" to it }, filter.type?.let { "type" to it.word() },
+        filter.search?.let { "search" to it },
     ).formUrlEncode()
     return if (query.isEmpty()) path else "$path?$query"
 }
@@ -201,8 +205,10 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
             +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
             refreshed(model.refreshedAt)
         },
-    ) { refreshButton("/work-items") }
-    p { +message("backlog.cached", model.cached.size) }
+    ) {
+        refreshButton("/work-items")
+        if (model.cached.isNotEmpty()) a(href = address(model.filter, "/work-items.csv"), classes = LINK_BUTTON) { +message("backlog.export") }
+    }
     model.notice?.let { notice ->
         p {
             role = "status"
@@ -213,13 +219,21 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
         p { +message("backlog.empty") }
         return
     }
-    filterForm(model)
     val filter = model.filter
+    figures(model)
+    model.dashboard?.let { versionDashboard(it) }
+    // Over the whole cache, whatever the filter (dependencies R37, R39).
+    model.dependencies?.let { versionInversionAlert(it) }
+    model.flow?.let { teamFlow(it) }
+    model.dependencies?.let { dependencyPanel(it, withOrder = false) }
+    hygiene(model)
+    filterForm(model)
     val active = listOfNotNull(
         filter.state?.let { Triple("filter.state", message("state.${it.word()}"), filter.copy(state = null)) },
         filter.milestone?.let { Triple("filter.milestone", it, filter.copy(milestone = null)) },
         filter.label?.let { Triple("filter.label", it, filter.copy(label = null)) },
         filter.type?.let { Triple("filter.type", message("type.${it.word()}"), filter.copy(type = null)) },
+        filter.search?.let { Triple("filter.search", it, filter.copy(search = null)) },
     )
     if (active.isNotEmpty()) {
         p {
@@ -230,35 +244,17 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
             a(href = "/work-items") { +message("filter.clear") }
         }
     }
-    model.dashboard?.let { versionDashboard(it) }
-    model.flow?.let { teamFlow(it) }
-    p {
-        a(href = "/work-items") { +message("backlog.total", model.items.size) }
-        +" · "
-        val counters = backlogCounters(model.items, model.tracked)
-        a(href = address(BacklogFilter(state = WorkItemState.OPEN))) { +message("backlog.open", counters.open) }
-        +" · "
-        a(href = address(BacklogFilter(state = WorkItemState.CLOSED))) { +message("backlog.closed", counters.closed) }
-        +" · "
-        a(href = address(BacklogFilter(type = ItemType.DEVELOPMENT))) { +message("backlog.development", counters.development) }
-        +" · "
-        a(href = address(BacklogFilter(type = ItemType.TRACKED_REQUEST))) { +message("backlog.tracked", counters.tracked, counters.trackedPercent) }
-        +" · "
-        a(href = address(filter, "/work-items.csv")) { +message("backlog.export") }
-    }
-    // Over the whole cache, whatever the filter (dependencies R37, R39).
-    model.dependencies?.let {
-        versionInversionAlert(it)
-        dependencyPanel(it, withOrder = false)
-    }
     if (model.items.isEmpty()) {
         p { +message("backlog.noMatch") }
         return
     }
-    hygiene(model)
     model.hierarchy?.let { hierarchyLine(it) }
     val counted = listOfNotNull("state".takeIf { model.profile.dependencies != null }, "theme".takeIf { model.profile.dependencies?.themes != null }, "milestone", "assignee")
-    p { +message("completeness.legend", counted.joinToString(", ") { message("completeness.$it") }) }
+    p(SECONDARY) {
+        +message("backlog.total", model.items.size)
+        +" · "
+        +message("completeness.legend", counted.joinToString(", ") { message("completeness.$it") })
+    }
     val milestones = model.milestones
     val themes = model.profile.dependencies?.themes
     form(action = address(filter, "/work-items/bulk"), method = FormMethod.post) {
@@ -295,7 +291,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
                         }
                         td {
                             if (parent != null) childMark()
-                            linked("#${item.number}", item.webUrl)
+                            span(MONO) { linked("#${item.number}", item.webUrl) }
                         }
                         td {
                             +item.title
@@ -306,16 +302,17 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
                                 under { +(if (by.isEmpty()) message("hierarchy.lastComment.bare", comment.excerpt) else message("hierarchy.lastComment", by, comment.excerpt)) }
                             }
                         }
-                        td { +message("state.${item.state.word()}") }
+                        td { stateChip(item.state == WorkItemState.OPEN) }
                         td { +message("type.${itemType(item.number, model.tracked).word()}") }
-                        td { +item.milestone.orEmpty() }
+                        td { item.milestone?.takeIf(String::isNotEmpty)?.let { span(MONO) { +it } } }
                         td { +item.assignees.joinToString(", ") }
-                        td { +item.labels.joinToString(", ") }
+                        td { if (item.labels.isNotEmpty()) span("chips") { for (label in item.labels) chip(label) } }
                         td {
-                            +"${score.points}/${score.possible}"
-                            if (score.missing.isNotEmpty()) +": ${score.missing.joinToString(", ") { message("completeness.missing", message("completeness.$it")) }}"
+                            // An incomplete item is to watch: an outline, and what is missing in words under it.
+                            chip("${score.points}/${score.possible}", "watch".takeIf { score.missing.isNotEmpty() })
+                            if (score.missing.isNotEmpty()) under { +score.missing.joinToString(", ") { message("completeness.missing", message("completeness.$it")) } }
                         }
-                        td { +item.updatedAt?.take(10).orEmpty() }
+                        td { item.updatedAt?.take(10)?.let { span(MONO) { +it } } }
                         td {
                             if (item.state == WorkItemState.OPEN) a(href = address(filter, "/work-items/${item.number}/edit")) { +message("backlog.edit", "${item.number}") }
                         }
@@ -326,13 +323,13 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
                             td {}
                             td {
                                 childMark()
-                                linked("#${task.number}", task.webUrl)
+                                span(MONO) { linked("#${task.number}", task.webUrl) }
                             }
                             td {
                                 +task.title
                                 under { +message("hierarchy.taskOf"); +" "; linked("#${item.number}", item.webUrl) }
                             }
-                            td { +message(if (task.open) "state.open" else "state.closed") }
+                            td { stateChip(task.open) }
                             td {
                                 colSpan = "7"
                             }
@@ -409,26 +406,65 @@ private fun FlowContent.filterForm(model: BacklogModel) = form(action = "/work-i
         }
         +" "
     }
-    p {
-        choice("state", model.filter.state?.word(), listOf("open", "closed").map { it to message("state.$it") })
+    classes = setOf("filters")
+    // The Enter key in the search sends the form as its first submit button would: this one keeps the state, where
+    // the first segment would drop it.
+    button(type = ButtonType.submit, name = "state") {
+        hidden = true
+        value = model.filter.state?.word().orEmpty()
+    }
+    // The counts of the row: what each state would list with the other filters as they are.
+    val others = filterBacklog(model.cached, model.filter.copy(state = null), model.tracked)
+    div("segmented") {
+        role = "group"
+        attributes["aria-label"] = message("filter.state")
+        val states = listOf(null to others.size, WorkItemState.OPEN to others.count { it.state == WorkItemState.OPEN }, WorkItemState.CLOSED to others.count { it.state == WorkItemState.CLOSED })
+        for ((state, count) in states) {
+            button(type = ButtonType.submit, name = "state") {
+                value = state?.word().orEmpty()
+                attributes["aria-pressed"] = "${state == model.filter.state}"
+                +(state?.let { message("filter.state.${it.word()}") } ?: message("filter.state.all"))
+                +" "
+                span(MONO) { +"$count" }
+            }
+        }
+    }
+    run {
         choice("milestone", model.filter.milestone, model.cached.mapNotNull { it.milestone?.takeIf(String::isNotEmpty) }.distinct().sorted().map { it to it })
         choice("label", model.filter.label, model.cached.flatMap { it.labels }.distinct().sorted().map { it to it })
         choice("type", model.filter.type?.word(), listOf("development", "tracked").map { it to message("type.$it") })
-        button { +message("filter.submit") }
+        input(InputType.search, name = "search") {
+            value = model.filter.search.orEmpty()
+            placeholder = message("filter.search.hint")
+            attributes["aria-label"] = message("filter.search.label")
+        }
+        // "Filter" keeps the state that the row shows as pressed.
+        button(type = ButtonType.submit, name = "state") {
+            value = model.filter.state?.word().orEmpty()
+            +message("filter.submit")
+        }
     }
 }
+
+/** The card of figures (backlog R3): the whole cache, then the filtered list by state and by type. */
+private fun FlowContent.figures(model: BacklogModel) = section("card") {
+    attributes["aria-label"] = message("figures.label")
+    val counters = backlogCounters(model.items, model.tracked)
+    dl("figures") {
+        figure(message("backlog.figure.cached"), "${model.cached.size}")
+        figure(message("backlog.figure.open"), "${counters.open}")
+        figure(message("backlog.figure.closed"), "${counters.closed}")
+        figure(message("backlog.figure.development", counters.development), "${counters.development}")
+        figure(message("backlog.figure.tracked", counters.tracked), "${counters.tracked}", message("backlog.figure.share", counters.trackedPercent))
+    }
+}
+
 
 /** The mark of a row listed under its parent (backlog R20): the caption of the title says it in words. */
 private fun FlowContent.childMark() = span {
     attributes["aria-hidden"] = "true"
     // A no-break space: the mark stays on the line of the number in a narrow column.
     +"↳\u00A0"
-}
-
-/** A line of smaller, quieter text under the title of a row (backlog R20). */
-private fun FlowContent.under(text: kotlinx.html.SPAN.() -> Unit) {
-    br
-    span("muted") { text() }
 }
 
 /** How the last refresh read the hierarchy (backlog R21): its counts, or what stopped it. */
@@ -453,8 +489,7 @@ private fun FlowContent.hygiene(model: BacklogModel) {
     val open = model.items.count { it.state == WorkItemState.OPEN }
     if (open == 0) return
     val hygiene = model.hygiene
-    details {
-        summary { +message("hygiene.heading") }
+    fold(message("hygiene.heading"), message("hygiene.holds", hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, STALE_DAYS)) {
         p { +message("hygiene.counts", open, hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, STALE_DAYS) }
         if (hygiene.stale.isNotEmpty()) {
             ul {

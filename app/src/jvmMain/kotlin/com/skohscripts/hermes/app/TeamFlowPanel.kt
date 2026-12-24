@@ -15,10 +15,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.html.FlowContent
 import kotlinx.html.ThScope
 import kotlinx.html.caption
-import kotlinx.html.details
 import kotlinx.html.p
 import kotlinx.html.strong
-import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -48,8 +46,7 @@ internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<Wor
 private fun days(value: Number) = message("flow.days", if (value is Double) "%.1f".format(Locale.ROOT, value) else "$value")
 
 /** The panel "Team flow" of the page of work items (forecast R24). */
-internal fun FlowContent.teamFlow(flow: TeamFlow) = details {
-    summary { +message("flow.heading") }
+internal fun FlowContent.teamFlow(flow: TeamFlow) = fold(message("flow.heading"), message("flow.holds")) {
     throughputLine(flow.throughput)
     val delivery = flow.delivery
     if (delivery.sampleSize > 0) p { +message("flow.delivery", "${delivery.targetPercent}", "${delivery.days}", "${delivery.medianDays}", delivery.sampleSize) }

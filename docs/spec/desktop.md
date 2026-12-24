@@ -169,7 +169,7 @@ Files of the data folder: `instance.lock`, `browser/` (the profile of the window
   everywhere. The replay of `desktop/desktopEntry` compares the other fields.
 - **A failed start opens a text file**, not a dialog: no toolkit to start, and the file is the one R6 writes.
 - **The second launcher sets the system property `hermes.window`**, which `main` reads as `--window` (but for
-  `hermes token set` and `hermes import`): the default arguments of a jpackage launcher are dropped as soon as the command line gives
+  `hermes token set`, `hermes import` and `hermes shadow`): the default arguments of a jpackage launcher are dropped as soon as the command line gives
   one, so `hermes-desktop --demo` would open no window.
 - **No delay before the window** (DSK-08): the server listens when the launch returns.
 - **Pitfall**: a browser of the family already running under the same profile takes the new window in its

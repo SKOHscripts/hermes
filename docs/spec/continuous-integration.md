@@ -3,11 +3,12 @@
 _Role: run the checks that keep HERMES releasable and its specs bijective, and publish the documentation site. Files
 covered:
 `.github/workflows/checks.yml`, `.github/workflows/release.yml`, `.github/workflows/release-please.yml`,
-`.github/workflows/pages.yml`, `.github/pull_request_template.md`. Tests: the workflow runs themselves._
+`.github/workflows/pages.yml`, `.github/actions/resolve-plugins/action.yml`, `.github/pull_request_template.md`.
+Tests: the workflow runs themselves, and `tools/test_ci.py`._
 
 Status: implemented on 2026-11-25; application job switched from `pytest` to Gradle on 2026-12-04 (#2); Pages
 publishes the documentation site since 2026-12-04 (#31); the `jvm` and `native` jobs and the release workflow of
-`build.md` since 2026-12-18 (#27). Ported from
+`build.md` since 2026-12-18 (#27); the Gradle jobs resolve the plugins first since 2026-12-24 (#64). Ported from
 the Kairos workflows ("Kairos checks", "Pages") and from the HERMES CI in dotfiles. Ticket: none.
 
 ## 1. Business need
@@ -41,6 +42,12 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   contract test. The portal of wip derives the compatibility table of the suite from it. At a release, the gate of
   `build.md` R11 runs `python3 wip/tools/versions.py release --tool hermes`.
 
+- **R9.** When a job runs the Gradle build, in "HERMES checks" and in "HERMES release", it first resolves the
+  build's plugins, by configuring the build with the info log and running no task of the application. When that
+  fails, the job prints the end of that log, raises a warning that names #64, waits 30 seconds and tries again,
+  asking the repositories anew; the third failure fails the job. A resolution that fails once therefore no longer
+  fails the checks, and the log that says why is kept.
+
 ### Success criteria
 
 - R1, R3: "HERMES checks" is green on the first commit of `main`, and its three jobs run in parallel.
@@ -49,6 +56,9 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   `docs/spec/templates.md`, `docs/spec/labels.md`, `docs/spec/versions.md`).
 - R4: `https://skohscripts.github.io/hermes/` shows the site of the latest commit of `main`, and its footer names that
   commit.
+- R9: every job that runs the Gradle build resolves the plugins before its first Gradle command, and the step tries
+  three times with the info log (`tools/test_ci.py::CiTest.test_gradle_jobs_resolve_the_plugins_first`); the step is
+  green on the implementing pull request.
 
 ### Out of scope / deferred
 
@@ -72,6 +82,10 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   labels of the suite and never deletes one (R7).
 - `checks.yml`, jobs `jvm` ("Application (JVM)") and `native` ("WALL-E (linuxX64)"): the application's checks, its
   packaged start and the native binary, as `build.md` § Design describes them.
+- `.github/actions/resolve-plugins/action.yml`, a local action that the four Gradle jobs of `checks.yml` and
+  `release.yml` use after `setup-gradle` and the caches: `./gradlew --no-daemon --info help`, its output kept in a
+  file of the runner; on a failure, the last 300 lines in a folded group, a warning, 30 seconds, and the same command
+  with `--refresh-dependencies`, three tries in all (R9).
 - `release.yml` ("HERMES release"): the gate, the builds and the publication of `build.md` R10 and R11.
 - `release-please.yml` ("HERMES release PR"): the release pull request of `build.md` R12, which writes `CHANGELOG.md`.
   It starts `checks.yml` on that pull request's branch, since a pull request opened with the workflow's own token
@@ -86,6 +100,15 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   the repository root.
 - **The `hashFiles()` guards were removed** (2026-12-18, #27) when the Gradle project arrived: they let the
   application job succeed while `settings.gradle.kts` did not exist.
+- **The plugins are resolved first, and again when that fails** (2026-12-24, #64). Six times in a week a Gradle job
+  failed in about 9 seconds with "Plugin [id: 'org.jetbrains.kotlin.multiplatform'] was not found", at line 4 of the
+  root build file, and passed when run again. The failed try and the one that passed restored the same cache
+  entries, so the cache is not what differs between them; Gradle reports any failure to resolve a plugin's marker as
+  "not found" and gives the cause in the info log only, which no failed run had. The step keeps that log for the
+  next occurrence and tries again, so a job fails only when three tries in a row do. A retry asks the repositories
+  anew (`--refresh-dependencies`), in case the lookup that failed was kept as "missing". Rejected: running every
+  Gradle command with `--info`, thousands of lines on every run for a failure of one run in twenty; and a rerun by
+  hand, which left the cause unknown each time.
 - **Concurrency group per PR branch, unique per run otherwise**, copied from Kairos. A superseded PR run is useless,
   but a run on `main` must finish.
 - **Checks without a path filter** (as in Kairos): they take seconds, and a filter is the usual way a check gets

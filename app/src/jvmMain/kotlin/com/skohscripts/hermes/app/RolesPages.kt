@@ -45,6 +45,7 @@ import kotlinx.html.p
 import kotlinx.html.passwordInput
 import kotlinx.html.role
 import kotlinx.html.select
+import kotlinx.html.span
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -197,8 +198,9 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                                 for ((name, one) in all) {
                                     tr {
                                         td { +name }
-                                        td { +Permission.entries.filter { it.key in one.permissions }.joinToString(", ", transform = ::label) }
-                                        td { +message(if (one.enabled) "roles.enabled" else "roles.disabled") }
+                                        td { span("chips") { for (permission in Permission.entries) if (permission.key in one.permissions) chip(label(permission)) } }
+                                        // A role that is not enabled signs nobody in: the one to look at (application-theme R8).
+                                        td { if (one.enabled) chip(message("roles.enabled")) else chip(message("roles.disabled"), "watch") }
                                         td {
                                             form(action = "/roles/delete", method = FormMethod.post) {
                                                 hiddenInput(name = "name") { value = name }
@@ -214,7 +216,8 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                                 }
                             }
                         }
-                        p { a(href = "/roles/export.json") { +message("roles.export") } }
+                        // A download has the look of a neutral button, as on the other pages (application-theme R10).
+                        p { a(href = "/roles/export.json", classes = LINK_BUTTON) { +message("roles.export") } }
                     }
                     shared?.let { (address, base) -> shareSection(address, base, network) }
                     h2 { +message("roles.form") }
