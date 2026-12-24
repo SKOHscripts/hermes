@@ -19,6 +19,8 @@ import io.ktor.server.application.install
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.test.runTest
 import kotlinx.html.div
+import kotlinx.html.dl
+import kotlinx.html.p
 import kotlinx.html.stream.createHTML
 import java.io.File
 import java.nio.file.Files
@@ -140,7 +142,8 @@ class ThemeTest {
                 val without = setOf("/", "/settings", "/roles")
                 for (page in PAGES.map { it.first } + listOf("/sync/preview", "/sync/held")) {
                     val html = client.get("http://127.0.0.1:${running.port}$page").bodyAsText()
-                    val lines = Regex("</h1>\\s*<p class=\"$SECONDARY\">([^<]*)</p>").findAll(html).map { it.groupValues[1] }.toList()
+                    // On the pages that say the last refresh, the line goes on after the project (R10).
+                    val lines = Regex("</h1>\\s*<p class=\"$SECONDARY\">([^<]*)").findAll(html).map { it.groupValues[1].substringBefore(" · ") }.toList()
                     assertEquals(if (page in without) emptyList() else listOf("example-group/example-project on 127.0.0.1"), lines, page)
                 }
             }
@@ -148,6 +151,61 @@ class ThemeTest {
             running.stop()
         }
         assertEquals(emptyList(), err)
+    }
+
+    /** application-theme R10: the title of a page stands with its line and its buttons; the line ends with the last refresh, and "Refresh" is a text button, the first. */
+    @Test
+    fun showsTheTitleOfAPage() = runTest {
+        val err = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-title").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        try {
+            HttpClient().use { client ->
+                val refreshes = setOf("/to-do", "/work-items", "/milestones")
+                for ((page, heading) in listOf("/to-do" to "To do", "/work-items" to "Work items", "/themes" to "Themes", "/milestones" to "Milestones", "/report" to "Weekly report")) {
+                    val html = flat(client.get("http://127.0.0.1:${running.port}$page").bodyAsText())
+                    val title = Regex(
+                        "<div class=\"title-row\"><div><h1>([^<]*)</h1><p class=\"muted\">example-group/example-project on 127\\.0\\.0\\.1 · last refresh " +
+                            "<span class=\"mono\">\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}</span></p></div>(<div class=\"actions\">(<form [^>]*>.*?</form>)?)?",
+                    ).find(html)
+                    assertEquals(heading, title?.groupValues?.get(1), page)
+                    val first = title!!.groupValues[3]
+                    if (page in refreshes) {
+                        assertEquals("<form action=\"/refresh?back=${page.replace("/", "%2F")}\" method=\"post\"><button type=\"submit\" class=\"$TEXT_BUTTON\">Refresh</button></form>", first, page)
+                    } else {
+                        assertEquals("", title.groupValues[2], page)
+                        assertFalse("/refresh" in html, page)
+                    }
+                    assertEquals(1, Regex("<h1>").findAll(html).count(), page)
+                }
+            }
+        } finally {
+            running.stop()
+        }
+        assertEquals(emptyList(), err)
+        // A cache never refreshed says so, in the same place.
+        assertEquals("<p> · never refreshed</p>", flat(createHTML().p { refreshed(null) }))
+        assertEquals("<p> · last refresh <span class=\"mono\">2026-03-18 09:30</span></p>", flat(createHTML().p { refreshed("2026-03-18 09:30") }))
+    }
+
+    /** application-theme R11: the figures and the folded panel are written as the theme's components: the number over its name with its note, the title of a panel with the line that says what it holds. */
+    @Test
+    fun showsFiguresAndFoldedPanels() {
+        val figures = flat(
+            createHTML().dl("figures") {
+                figure("open work items", "8", "1 optional")
+                figure("waiting", "1")
+            },
+        )
+        assertEquals(
+            "<dl class=\"figures\"><div><dt>open work items</dt><dd><span class=\"figure\">8</span><span class=\"muted\">1 optional</span></dd></div>" +
+                "<div><dt>waiting</dt><dd><span class=\"figure\">1</span></dd></div></dl>",
+            figures,
+        )
+        val panel = flat(createHTML().div { fold("Capacity", "no dated release") { p { +"What it holds." } } })
+        assertEquals("<div><details class=\"fold\"><summary>Capacity <span class=\"muted\">no dated release</span></summary><p>What it holds.</p></details></div>", panel)
+        // A panel is closed when the page opens.
+        assertFalse("open" in panel.substringBefore("<summary>"))
     }
 
     /** application-theme R9: a page has one main button at most, the action it is for, and a page that only reads has none; the buttons that delete, refresh or resynchronise are never the main one. */

@@ -270,8 +270,8 @@ class BacklogPageTest {
         val nothing = empty.bodyAsText()
         for (part in listOf(
             "<html lang=\"en\">", "<title>Work items · HERMES</title>", "name=\"viewport\"", "<h1>Work items</h1>",
-            "<p class=\"muted\">example-group/example-project on gitlab.example.org</p>", "<p>0 work items in the cache.</p>", "Never refreshed.",
-            "<form action=\"/refresh?back=%2Fwork-items\" method=\"post\">", "<p>The cache holds no work item: refresh the backlog.</p>",
+            "<p class=\"muted\">example-group/example-project on gitlab.example.org · never refreshed</p>", "<p>0 work items in the cache.</p>",
+            "<form action=\"/refresh?back=%2Fwork-items\" method=\"post\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>", "<p>The cache holds no work item: refresh the backlog.</p>",
             "<a href=\"/work-items\" aria-current=\"page\">Work items</a>", "<a href=\"/to-do\">To do</a>",
         )) assertTrue(part in nothing, part)
         for (absent in listOf("<table", "action=\"/work-items\"", "work-items.csv", "<details")) assertFalse(absent in nothing, absent)
@@ -283,7 +283,7 @@ class BacklogPageTest {
         assertTrue("<p>3 work items in the cache.</p>" in html, html)
         assertEquals(listOf("#1", "#2", "#3"), numbers(html))
         assertTrue("<caption>Work items of example-group/example-project</caption>" in html, html)
-        assertTrue(Regex("Last refresh: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\.").containsMatchIn(html), html)
+        assertTrue(Regex(" · last refresh <span class=\"mono\">\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}</span></p>").containsMatchIn(html), html)
     }
 
     /** backlog R2: the address filters by state, milestone, label and type, together; the form lists what the cache carries, and each active filter can be removed. */

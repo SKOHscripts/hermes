@@ -84,7 +84,7 @@ class ReportPageTest {
         page("/report") { html ->
             assertParts(
                 html, "<html lang=\"en\">", "<title>Weekly report · HERMES</title>", "<h1>Weekly report</h1>", "<a href=\"/report\" aria-current=\"page\">Report</a>",
-                "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<p>Last refresh: ", "<p>From 2026-03-11 to 2026-03-18, 8 days.</p>",
+                "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<p>From 2026-03-11 to 2026-03-18, 8 days.</p>",
                 "<a href=\"/report?days=7\" aria-current=\"true\">7 days</a> · <a href=\"/report?days=14\">14 days</a> · <a href=\"/report?days=30\">30 days</a>",
                 "<form action=\"/report\" method=\"get\">", "<input type=\"date\" name=\"since\" required=\"required\" max=\"2026-03-18\">", "<input type=\"date\" name=\"until\" max=\"2026-03-18\">",
             )
@@ -109,11 +109,11 @@ class ReportPageTest {
             assertParts(html, "name=\"since\" required=\"required\" max=\"2026-03-18\" value=\"2026-03-05\">", "name=\"until\" max=\"2026-03-18\" value=\"2026-03-11\">")
             assertFalse("aria-current=\"true\"" in html)
         }
-        page("/report") { html -> assertParts(html, "<p>Last refresh: ") }
+        page("/report") { html -> assertParts(html, " · last refresh <span class=\"mono\">") }
         LocalStore.open(createTempDirectory("report-empty").resolve("hermes.db")).use { empty ->
             testApplication {
                 application { reportPage(profile, empty) { LocalDate.of(2026, 3, 18) } }
-                assertParts(createClient { }.get("/report").bodyAsText(), "<p>Never refreshed.</p>", "<p>No work item was created or closed in the period.</p>", "<p>No ongoing release.</p>")
+                assertParts(createClient { }.get("/report").bodyAsText(), " · never refreshed</p>", "<p>No work item was created or closed in the period.</p>", "<p>No ongoing release.</p>")
             }
         }
     }

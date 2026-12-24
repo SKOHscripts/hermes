@@ -159,21 +159,26 @@ the plan, where the product owner sets the initiatives and copies the list for t
 #### The "To do" page
 
 - **R22.** When `GET /to-do` is requested, HERMES answers 200 with a page titled "To do · HERMES" that shows the
-  heading "To do", the line "<project> on <host>", the refresh line of R25, the two forms of R30 and R31, and the plan
-  of the cached work items of the profile's project (`storage.md` R13), read through the profile (R20) and shared
-  between the kept initiatives (R14 to R19), for today, the day of the machine in its own time zone. The page reads
-  nothing from the tracker. It and the page of work items each link to the other (`skeleton.md` R11).
+  heading "To do" with the line under it and its buttons (R25, R33; `application-theme.md` R10), the figures of R40,
+  the plan of the cached work items of the profile's project (`storage.md` R13), read through the profile (R20) and
+  shared between the kept initiatives (R14 to R19), for today, the day of the machine in its own time zone. The page
+  reads nothing from the tracker. Under the plan come the folded panels of the page, in this order: the view by
+  release (R39), the capacity (R38) and "Settings of this page", whose line reads "lines per queue, priorities by
+  initiative" and which holds the two forms of R30 and R31. It and the page of work items each link to the other
+  (`skeleton.md` R11).
 - **R23.** When the profile lacks the `dependencies` or the `workQueues` object, the page shows, in place of the forms
   and of the plan, "The profile <name> has no `<object>` object: the plan needs it." for each one missing.
 - **R24.** When the cache holds no open work item of the project, the page shows, in place of the list, "The cache
-  holds no open work item: refresh the backlog." (QUE-29); the refresh line and the two forms stay.
-- **R25.** When the page is shown, its refresh line says "Last refresh: <yyyy-MM-dd HH:mm>.", the time of the
-  project's last refresh (`storage.md` R12) in the machine's time zone, or "Never refreshed.", next to a "Refresh"
-  button. When `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, and redirects
-  (303) to the page whose form sent it, `/work-items` or `/milestones` when its `back` parameter says so (`backlog.md`
-  R1, R15) and `/to-do` otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open, <c> closed, <p> no
-  longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed: <message>. The cache is
-  as it was.", which HERMES also writes on its standard error after "refresh: ".
+  holds no open work item: refresh the backlog." (QUE-29); the refresh line, the "Refresh" button and the panel
+  "Settings of this page" stay, without the figures, the copy buttons and the other panels.
+- **R25.** When the page is shown, the line under its title ends with its refresh line: " · last refresh <yyyy-MM-dd
+  HH:mm>", the time of the project's last refresh (`storage.md` R12) in the machine's time zone, written in the
+  monospace, or " · never refreshed"; "Refresh" is a text button beside the title (`application-theme.md` R10). When
+  `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, and redirects (303) to
+  the page whose form sent it, `/work-items` or `/milestones` when its `back` parameter says so (`backlog.md` R1,
+  R15) and `/to-do` otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open,
+  <c> closed, <p> no longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed:
+  <message>. The cache is as it was.", which HERMES also writes on its standard error after "refresh: ".
 - **R26.** When the plan has open items, the list starts with the title "Work to do, by step and by priority: as of
   <today>" and the summary line (the display of QUE-17): "<n> open work items" ("1 open work item" for one), then ", <k>
   of them optional" when some are, then ": " and, for each queue given, its count and its name in lower case, separated
@@ -204,8 +209,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   says "Queues not started and the waiting list are limited to <n> lines." or "Everything is shown.".
 - **R31.** When the page is shown, a form gives the initiatives of the project (QUE-08, the form of QUE-25): one row
   per initiative with its rank, its name, its themes separated by ", " and its weight, three blank rows of weight 1,
-  and the weight of the other themes, 1 until it is set; the form is folded once an initiative is kept, its summary
-  giving "<rank>. <name> (weight <w>)" for each and "other themes (weight <w>)", or "no initiative: every theme
+  and the weight of the other themes, 1 until it is set; above the form, "Priorities by initiative: " is followed by
+  "<rank>. <name> (weight <w>)" for each and "other themes (weight <w>)", or by "no initiative: every theme
   shares the queues equally". The themes of the cached items are offered as suggestions. When `POST
   /to-do/initiatives` is requested, HERMES orders the rows by their rank, a rank that is not a whole number counting
   as the position of its row, the rows of equal rank in their order; splits the themes on commas and semicolons;
@@ -251,8 +256,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   decimal, and none when no week is left; and whether it is above a team throughput given in work items a week:
   overdue, or a rate needed above that throughput. A release without due date and the items without release have no
   weeks left and no rate, and are neither overdue nor above the throughput.
-- **R38.** When the plan has open items, the page shows a folded panel between its forms and its copy buttons, whose
-  summary reads "Capacity: <n> dated releases" ("1 dated release", "no dated release"), then ", <k> overdue" and ", <k> above the team
+- **R38.** When the plan has open items, the page shows a folded panel titled "Capacity", whose line reads
+  "<n> dated releases" ("1 dated release", "no dated release"), then ", <k> overdue" and ", <k> above the team
   throughput" when some are, the second counting the releases that are not overdue. The panel gives the sentence of
   the team throughput and of its measurement period (`forecast.md` R16), measured over the whole cache on the day
   of the page; the sentence "A work item counts as done once it is closed or in a near-final state. The rate needed
@@ -261,9 +266,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   "Release", its title or "No release"; "Open work items"; "Due date", the day or "no due date"; "Weeks left"; and
   "Rate needed (cumulative)", a red chip "overdue" for an overdue release, else "<r> a week", followed by an
   outlined chip "above the throughput" when it is (R37). A cell without figure holds "-".
-- **R39.** When the plan has open items, the page shows under the list a folded part whose summary reads "By
-  release and theme, in the order to handle them: importance, release, priority, state" (QUE-07, the detail of
-  QUE-28). It holds the button "Copy this view" and the view: the title "Work items to handle, in order: as of
+- **R39.** When the plan has open items, the page shows under the list a folded panel titled "By release and
+  theme", whose line reads "in the order to handle them: importance, release, priority, state" (QUE-07, the detail
+  of QUE-28). It holds the button "Copy this view" and the view: the title "Work items to handle, in order: as of
   <today>"; for each release of R36, "Release <title>, due <day>", "Release <title>, no due date" or "No release",
   followed by "(<n> work items)" ("1 work item"); under it the numbered list of its groups, each "Theme <a + b>",
   its leaf themes joined by " + ", or "No theme"; and under each group the numbered list of its items, each as
@@ -273,6 +278,12 @@ the plan, where the product owner sets the initiatives and copies the list for t
   of R28. The button copies the view as rich text and as plain text, with the messages and the fallback of R33,
   and the view carries its styles on each element; like the list, it is shown on a light sheet in both themes
   (`application-theme.md` § Decisions).
+- **R40.** When the plan has open items, the page shows above the list a card of figures
+  (`application-theme.md` R11): the count of open work items, named "open work items" ("open work item" for one)
+  and followed by "<k> optional" when some are; the count of each queue given, under its name in lower case; and
+  the count of the waiting items, named "waiting". They are the counts of the summary line of R26, and no copy
+  takes them. Between the card and the list, a line in the secondary colour says 'What "Copy for the team" takes,
+  as a mail shows it:'.
 
 ### Business rules and data
 
@@ -422,13 +433,14 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R14 to R19: the fixture `work-queues/initiativePlan.json` replays.
 - R20: each datum read through the profile, the most advanced of two states, labels in any case, lifted requests left
   out (`WorkQueuesTest.kt::readsAWorkItemThroughTheProfile`).
-- R22: the title, the heading, the project line, the plan of the cache, the links between the two pages, no request
-  to the tracker (`ToDoPageTest.kt::showsThePlanOfTheCache`).
+- R22: the title, the heading, the project line, the plan of the cache, the three panels in their order under it,
+  the links between the two pages, no request to the tracker (`ToDoPageTest.kt::showsThePlanOfTheCache`).
 - R23: a profile without `workQueues`, and one without `dependencies` (`ToDoPageTest.kt::saysWhatTheProfileLacks`).
-- R24: an empty cache, and closed items only (`ToDoPageTest.kt::asksForARefreshWhenNothingIsOpen`).
-- R25: "Never refreshed.", the time after a refresh, the notice once with its counts, a failed refresh with its
-  message on the page and on the standard error, the cache kept, the return to the page of work items and to no
-  other address (`ToDoPageTest.kt::refreshesTheCacheFromThePage`).
+- R24: an empty cache, and closed items only: the button and the settings stay, the figures and the copy buttons
+  do not (`ToDoPageTest.kt::asksForARefreshWhenNothingIsOpen`).
+- R25: "never refreshed", the text button, the time after a refresh, the notice once with its counts, a failed
+  refresh with its message on the page and on the standard error, the cache kept, the return to the page of work
+  items and to no other address (`ToDoPageTest.kt::refreshesTheCacheFromThePage`).
 - R26: the title with today, the summary with and without optional items
   (`ToDoPageTest.kt::summarisesThePlan`).
 - R27: each column, the initiative column only with initiatives, "via", the solvable column, an overdue date, each
@@ -439,8 +451,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R29: the kinds with their counts and links (`ToDoPageTest.kt::listsTheInconsistenciesOnThePage`).
 - R30: the default, a limit kept, an input that changes nothing, the one-off parameter, both sentences
   (`ToDoPageTest.kt::keepsTheQueueLimit`).
-- R31: the rows and the blank rows, the summary folded or open, the suggestions, ranks that reorder, an unreadable
-  rank, themes split and cleaned, the three readings of the other weight, kept per project
+- R31: the rows and the blank rows, the line above the form with and without initiative, the suggestions, ranks that
+  reorder, an unreadable rank, themes split and cleaned, the three readings of the other weight, kept per project
   (`ToDoPageTest.kt::keepsTheInitiatives`).
 - R32: the initiatives with their shares, a weight of 0, the rules, with and without initiatives
   (`ToDoPageTest.kt::explainsHowTheListIsBuilt`).
@@ -462,11 +474,15 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R37: an overdue release, one due today, two due the same day, a near-final item counted as done, a release
   without due date, items without release, a due date that is not a day, a throughput of 0
   (`ReleasePlanTest.kt::weighsEachDatedRelease`); the fixture `workPlan` replays, case `capacity`.
-- R38: the summary and its counts, the sentence of the throughput, the rows by due date, the two chips, the cells
-  without figure; no panel without open item (`ToDoPageTest.kt::showsTheCapacityPanel`).
-- R39: the summary, the button, the title, the headings of a dated release, of an undated one and of no release,
-  the groups, a line with its marks, its state, its assignees and its blockers, a title with markup, inline styles
-  (`ToDoPageTest.kt::listsTheItemsByReleaseAndTheme`); the copy itself is the acceptance step A1.
+- R38: the title, its line and its counts, the sentence of the throughput, the rows by due date, the two chips, the
+  cells without figure; no panel without open item (`ToDoPageTest.kt::showsTheCapacityPanel`).
+- R39: the title of the panel and its line, the button, the title, the headings of a dated release, of an undated
+  one and of no release, the groups, a line with its marks, its state, its assignees and its blockers, a title with
+  markup, inline styles (`ToDoPageTest.kt::listsTheItemsByReleaseAndTheme`); the copy itself is the acceptance step
+  A1.
+- R40: the figure of the open items with and without optional ones, one and several, a figure for each queue and
+  for the waiting items, the line above the list, the card outside what a copy takes, no card without open item
+  (`ToDoPageTest.kt::showsTheFigures`).
 - **A1.** The owner copies both lists from the demo into the mail client and the chat tool the team uses, and checks
   that tables, links and bold survive.
 - R21: a full object, an empty one, an unknown queue, a missing acceptance value, an empty label
@@ -521,8 +537,8 @@ Each feature of the inventory that this slice does not cover goes to the slice n
 
 - `RefreshRoute.kt` (application), shared with the page of work items: `refreshRoute` adds `POST /refresh` (R25)
   and `POST /refresh/history` with `historyLine` (`storage.md` R26),
-  `Notice` keeps the notice in memory until a page takes it, `refreshLine` writes the refresh line and its form, and
-  `fromAnotherSite` is the check of R34.
+  `Notice` keeps the notice in memory until a page takes it, `refreshed` writes the refresh line and
+  `refreshButton` its button, and `fromAnotherSite` is the check of R34.
 - `ToDoPage.kt` (application): `toDoPage` adds the routes `GET /to-do`, `POST /to-do/limit` and
   `POST /to-do/initiatives` (R22, R30, R31), each `POST` after the check of R34;
   `ToDoSettings` reads and keeps the three settings of the page through the store; `orderedRows` reads the rows of
@@ -592,6 +608,7 @@ least one character, and every list holds strings of at least one character:
 | R35 | `Texts.kt`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt`, `LaunchTest.kt` |
 | R36, R37 | `ReleasePlan.kt`, `Themes.kt` (`processingOrder`) | `ReleasePlanTest.kt`, `ConformanceReplayTest.kt` |
 | R38, R39 | `ToDoPage.kt`, `ToDoView.kt`, `to-do.js` | `ToDoPageTest.kt` |
+| R40 | `ToDoView.kt`, `Theme.kt` (`figure`), `messages.properties`, `messages_fr.properties` | `ToDoPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -662,6 +679,18 @@ least one character, and every list holds strings of at least one character:
   late plan as a quiet one.
 - **The panel is folded, and its summary counts what needs attention** (2026-12-23, #178), as the panels of the
   page of work items (`backlog.md` R6, `dependencies.md` R37); the reference shows it open above the list.
+- **The page starts with what it is for** (owner, 2026-12-22, approved on the preview on 2026-12-24, #204): the
+  title with its buttons, the figures, then the list; the capacity, the view by release and the settings come
+  after it, folded. Before, the two forms and the capacity stood above the list. The capacity panel moved under
+  the view by release, and its summary lost its "Capacity: " for a title and a line.
+- **The settings are one folded panel, closed even without initiative** (2026-12-24, #204): the form of the
+  initiatives was open until one was kept, which put a table of blank rows above the list of a new project. The
+  list itself says how it is shared ("How this list is built"), and the panel's line names what it holds.
+- **The inconsistencies stay in the list only** (2026-12-24, #204): the preview drew a folded panel for them, which
+  would repeat what the list holds and what both copies take (R29, R33). Not drawn twice.
+- **The figures repeat the summary line of the list on purpose** (2026-12-24, #204): the line is what a copy takes,
+  for the team; the card is what the page shows at a glance. The card is outside the copied block, so no copy
+  changes.
 - **The line of the view is the line of a theme report without its release** (2026-12-23, #178): the same marks
   and the same words (`themes.md` R8), the release being the heading. The reference adds "(development done)" to a
   near-final state; neither line of the rewrite does.

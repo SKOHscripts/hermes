@@ -83,7 +83,7 @@ by the days the team spends in each state, which HERMES records at each refresh;
 count when it differs, and a second sentence says what it rests on. Once the history of the tracker has been read,
 and when work items entered releases after their start, the projected end is followed by a second one, with a scope
 margin that counts on as much growth again.
-A refresh only sees what changed since the one before: "Read the history", under the refresh line, asks the tracker
+A refresh only sees what changed since the one before: "Read the history", under the title of the page, asks the tracker
 when each work item entered its release and its states, and corrects these figures; the page says when it was last
 done and asks for it again after 30 days. Under the table, the roadmap places the dated releases on one time axis and tells which ones overlap,
 where the plan has a gap, and which release holds more than the team delivers in its window, with what to carry
@@ -179,11 +179,12 @@ time. A theme that has sub-themes counts as missing until the item carries one o
 [categorisation specification](../spec/categorisation.md).
 
 The "To do" page shows the open work of a project sorted into queues, one per step, from what is nearly
-done to what must still be specified, then what waits for a request and the inconsistencies to fix. You choose how
-many lines each queue shows and which initiatives come first, and two buttons copy the list for a message to the team.
-A folded panel "Capacity" compares, for each dated release, the rate its remaining work needs with what the team
-delivers a week, and says which releases are overdue or above that throughput; under the list, the same work items
-are grouped by release and by theme, with a copy button of their own.
+done to what must still be specified, then what waits for a request and the inconsistencies to fix. A card of
+figures counts the open work of each queue, and two buttons beside the title copy the list for a message to the team.
+Three folded panels follow the list: the same work items grouped by release and by theme, with a copy button of
+their own; "Capacity", which compares, for each dated release, the rate its remaining work needs with what the team
+delivers a week, and says which releases are overdue or above that throughput; and "Settings of this page", where
+you choose how many lines each queue shows and which initiatives come first.
 Try it on invented data with `hermes --demo`; the rules are in the
 [work queues specification](../spec/work-queues.md).
 

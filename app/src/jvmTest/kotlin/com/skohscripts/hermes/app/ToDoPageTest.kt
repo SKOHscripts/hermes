@@ -106,7 +106,7 @@ class ToDoPageTest {
         val html = response.bodyAsText()
         for (part in listOf(
             "<html lang=\"en\">", "<title>To do · HERMES</title>", "name=\"viewport\"", "<h1>To do</h1>",
-            "<p class=\"muted\">example-group/example-project on gitlab.example.org</p>", "<a href=\"/work-items\">Work items</a>",
+            "<p class=\"muted\">example-group/example-project on gitlab.example.org · last refresh <span class=\"mono\">", "<a href=\"/work-items\">Work items</a>",
             "<a href=\"/to-do\" aria-current=\"page\">To do</a>",
         )) assertTrue(part in html, part)
         val seen = visible(html)
@@ -116,6 +116,14 @@ class ToDoPageTest {
         assertFalse("Title 3" in seen)
         assertEquals(0, reads)
         assertEquals(emptyList(), errors)
+        // Under the plan, the folded panels: the view by release, the capacity, the settings with the two forms.
+        val panels = Regex("<details class=\"fold\"><summary>([^<]+) <span class=\"muted\">([^<]+)</span></summary>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        assertEquals(listOf("By release and theme", "Capacity", "Settings of this page"), panels.map { it.first })
+        assertEquals("lines per queue, priorities by initiative", panels.last().second)
+        assertTrue(html.indexOf("<div id=\"plan-copy\"") < html.indexOf("<details class=\"fold\">"))
+        val settings = html.substringAfter("<summary>Settings of this page").substringBefore("</details>")
+        assertTrue("action=\"/to-do/limit\"" in settings && "action=\"/to-do/initiatives\"" in settings, settings)
+        assertFalse("<details open" in html)
         assertTrue("<a href=\"/to-do\">To do</a>" in client.get("/work-items").bodyAsText())
     }
 
@@ -136,7 +144,7 @@ class ToDoPageTest {
         }
     }
 
-    /** work-queues R24: without an open item in the cache the page asks for a refresh, and keeps the refresh line and the forms. */
+    /** work-queues R24: without an open item in the cache the page asks for a refresh, and keeps the refresh line, its button and the settings. */
     @Test
     fun asksForARefreshWhenNothingIsOpen() = pages { client ->
         for (items in listOf(emptyList(), listOf(item(1, "state::doing", open = false)))) {
@@ -144,21 +152,25 @@ class ToDoPageTest {
             val html = client.get("/to-do").bodyAsText()
             assertTrue("The cache holds no open work item: refresh the backlog." in html, html)
             assertTrue("action=\"/refresh?back=%2Fto-do\"" in html && "action=\"/to-do/limit\"" in html && "action=\"/to-do/initiatives\"" in html)
+            assertTrue((if (items.isEmpty()) " · never refreshed</p>" else " · last refresh <span") in html && "<summary>Settings of this page" in html, html)
             assertFalse("plan-copy" in html)
             assertFalse("copy-brief" in html)
+            assertFalse("class=\"figures\"" in html || "<summary>Capacity" in html || "<summary>By release" in html, html)
         }
     }
 
     /** work-queues R25: the refresh line, the refresh from the page with its notice shown once, and a failed refresh that keeps the cache. */
     @Test
     fun refreshesTheCacheFromThePage() = pages { client ->
-        assertTrue("Never refreshed." in client.get("/to-do").bodyAsText())
+        val never = client.get("/to-do").bodyAsText()
+        assertTrue("on gitlab.example.org · never refreshed</p>" in never, never)
+        assertTrue("<form action=\"/refresh?back=%2Fto-do\" method=\"post\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>" in never, never)
         val answer = client.post("/refresh")
         assertEquals(HttpStatusCode.SeeOther, answer.status)
         assertEquals("/to-do", answer.headers[HttpHeaders.Location])
         val after = client.get("/to-do").bodyAsText()
         assertTrue("<p role=\"status\">Refreshed: 12 work items read, 8 open, 4 closed, 0 no longer listed.</p>" in after, after)
-        assertTrue(Regex("Last refresh: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\.").containsMatchIn(after), after)
+        assertTrue(Regex(" · last refresh <span class=\"mono\">\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}</span></p>").containsMatchIn(after), after)
         assertFalse("Refreshed:" in client.get("/to-do").bodyAsText())
         // The page of work items gets its user back, and its notice; no other address is ever followed.
         assertTrue("action=\"/refresh?back=%2Fto-do\"" in after, after)
@@ -320,7 +332,6 @@ class ToDoPageTest {
         cache(item(1, "state::ready", "theme:core:api"), item(2, "state::ready", "theme:reports"), item(3, "state::ready", "theme:<i>odd</i>"))
         fun names(html: String) = Regex("name=\"name\" aria-label=\"Name\" value=\"([^\"]*)\"").findAll(html).map { it.groupValues[1] }.toList()
         val empty = client.get("/to-do").bodyAsText()
-        assertTrue("<details open=\"open\">" in empty, empty)
         assertTrue("Priorities by initiative : no initiative: every theme shares the queues equally" in visible(empty), visible(empty))
         assertEquals(listOf("", "", ""), names(empty))
         assertTrue("<option value=\"core:api\">" in empty && "<option value=\"reports\">" in empty, empty)
@@ -343,8 +354,6 @@ class ToDoPageTest {
         assertEquals(kept, settings().initiatives)
         assertEquals(0, settings().otherWeight)
         val html = client.get("/to-do").bodyAsText()
-        assertFalse("<details open" in html)
-        assertTrue("<details>" in html)
         assertTrue("Priorities by initiative : 1. Search (weight 0) · 2. Platform (weight 3) · 3. Reporting (weight 1) · other themes (weight 0)" in visible(html), visible(html))
         assertEquals(listOf("Search", "Platform", "Reporting", "", "", ""), names(html))
         assertTrue("aria-label=\"Themes (separated by commas)\" value=\"core, api\" list=\"known-themes\"" in html, html)
@@ -409,7 +418,7 @@ class ToDoPageTest {
         assertTrue(Regex("<button type=\"button\" class=\"button-primary\" id=\"copy-plan\" data-done=\"Copied\" data-failed=\"Copy failed: select the list and copy it.\">Copy for the team</button>").containsMatchIn(html), html)
         assertTrue(Regex("<button type=\"button\" id=\"copy-brief\" data-done=\"Copied\" data-failed=\"[^\"]+\">Copy next developments and analyses</button>").containsMatchIn(html), html)
         assertTrue("navigator.clipboard.write" in html && "data-brief-only" in html.substringAfter("<script>"))
-        val list = html.substringAfter("<div id=\"plan-copy\" style=\"").substringBefore("<script>")
+        val list = html.substringAfter("<div id=\"plan-copy\" style=\"").substringBefore("<details")
         fun marked(text: String) = Regex("<(p|li|div) data-full-only=\"\"[^>]*>(?:\\s*<table[^>]*>\\s*<caption[^>]*>)?\\s*${Regex.escape(text)}").containsMatchIn(list)
         for (full in listOf("Work to do, by step", "4 open work items", "One queue per step", "Only the items that wait", "Development (1)", "To qualify (1)", "Waiting (1)", "<p style=\"font-weight: bold; margin: 14px 0 4px;\">Inconsistencies")) {
             if (full.startsWith("<p")) assertTrue(Regex("<div data-full-only=\"\">\\s*${Regex.escape(full)}").containsMatchIn(list), full) else assertTrue(marked(full), full)
@@ -421,6 +430,35 @@ class ToDoPageTest {
         assertFalse(Regex("<(th|td|table|caption)\\b(?![^>]*style=)[^>]*>").containsMatchIn(list))
         assertFalse("class=" in list)
         assertTrue(Regex("<caption style=\"[^\"]+\">Development \\(1\\)</caption>").containsMatchIn(list))
+    }
+
+    /** work-queues R40: the card of figures counts the open items, each queue and the waiting items, outside what a copy takes. */
+    @Test
+    fun showsTheFigures() = pages { client ->
+        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
+            listOf(it.groupValues[1], it.groupValues[2], it.groupValues[3])
+        }.toList()
+        cache(
+            item(1, "state::doing", assignee = "ana"),
+            item(2, "state::ready"),
+            item(3, "state::ready", "scope::optional"),
+            item(4, "state::blocked", blockedBy = "https://requests.example.org/issues/101"),
+        )
+        val html = client.get("/to-do").bodyAsText()
+        assertTrue("<section class=\"card\" aria-label=\"Figures\">" in html && "<dl class=\"figures\">" in html, html)
+        assertEquals(
+            listOf(listOf("open work items", "4", "1 optional"), listOf("development", "1", ""), listOf("next to start", "2", ""), listOf("waiting", "1", "")),
+            figures(html),
+        )
+        // The card and the line that says what the sheet is come before the list, and no copy takes them.
+        assertTrue("<p class=\"muted sheet-label\">What &quot;Copy for the team&quot; takes, as a mail shows it:</p>" in html, html)
+        assertTrue(html.indexOf("class=\"figures\"") < html.indexOf("sheet-label") && html.indexOf("sheet-label") < html.indexOf("<div id=\"plan-copy\""))
+        // One open item, none optional.
+        cache(item(1, "state::doing", assignee = "ana"))
+        assertEquals(listOf(listOf("open work item", "1", ""), listOf("development", "1", ""), listOf("waiting", "0", "")), figures(client.get("/to-do").bodyAsText()))
+        // No open item: no card.
+        cache(item(1, open = false))
+        assertFalse("figures" in client.get("/to-do").bodyAsText())
     }
 
     /** work-queues R38: the folded panel gives the team throughput and, by due date, the load of each release with the chips of an overdue one and of one above the throughput. */
@@ -438,7 +476,7 @@ class ToDoPageTest {
         )
         val html = client.get("/to-do").bodyAsText()
         val panel = html.substringAfter("<summary>Capacity").substringBefore("</details>")
-        assertTrue("<summary>Capacity: 3 dated releases, 1 overdue, 1 above the team throughput</summary>" in html, html)
+        assertTrue("<summary>Capacity <span class=\"muted\">3 dated releases, 1 overdue, 1 above the team throughput</span></summary>" in html, html)
         assertTrue("<p>Team throughput: 1.0 work items a week, over the last 12 weeks.</p>" in panel, panel)
         assertTrue("<p>A work item counts as done once it is closed or in a near-final state. The rate needed counts what is left to do in the release and in those due before it.</p>" in panel, panel)
         assertEquals(
@@ -455,16 +493,16 @@ class ToDoPageTest {
         )
         assertTrue("<td><span class=\"chip chip-error\">overdue</span></td>" in panel, panel)
         assertTrue("<td>1.5 a week <span class=\"chip chip-watch\">above the throughput</span></td>" in panel, panel)
-        // The panel is between the forms and the copy buttons, outside the copied list.
-        assertTrue(html.indexOf("action=\"/to-do/initiatives\"") < html.indexOf("<summary>Capacity") && html.indexOf("<summary>Capacity") < html.indexOf("id=\"copy-plan\""))
+        // The panel is under the view by release and above the settings, outside the copied list.
+        assertTrue(html.indexOf("<summary>By release and theme") < html.indexOf("<summary>Capacity") && html.indexOf("<summary>Capacity") < html.indexOf("action=\"/to-do/initiatives\""))
 
         // No dated release: the summary says so, and the throughput is undetermined without a work item done.
         cache(planned(5, "state::ready", "2.0"))
         val undated = client.get("/to-do").bodyAsText()
-        assertTrue("<summary>Capacity: no dated release</summary>" in undated, undated)
+        assertTrue("<summary>Capacity <span class=\"muted\">no dated release</span></summary>" in undated, undated)
         assertTrue("<p>Team throughput: undetermined, no work item has a done day yet. No end is projected.</p>" in undated, undated)
         cache(planned(2, "state::doing", "1.1", "2026-04-15"))
-        assertTrue("<summary>Capacity: 1 dated release, 1 above the team throughput</summary>" in client.get("/to-do").bodyAsText())
+        assertTrue("<summary>Capacity <span class=\"muted\">1 dated release, 1 above the team throughput</span></summary>" in client.get("/to-do").bodyAsText())
         // No open item: no panel.
         cache(item(1, open = false))
         assertFalse("Capacity" in client.get("/to-do").bodyAsText())
@@ -484,10 +522,10 @@ class ToDoPageTest {
         )
         val html = client.get("/to-do").bodyAsText()
         assertTrue(html.indexOf("<div id=\"plan-copy\"") < html.indexOf("<summary>By release and theme"))
-        assertTrue("<summary>By release and theme, in the order to handle them: importance, release, priority, state</summary>" in html, html)
+        assertTrue("<summary>By release and theme <span class=\"muted\">in the order to handle them: importance, release, priority, state</span></summary>" in html, html)
         assertTrue(Regex("<button type=\"button\" id=\"copy-releases\" data-done=\"Copied\" data-failed=\"Copy failed: select the list and copy it.\">Copy this view</button>").containsMatchIn(html), html)
         assertTrue("wire('copy-releases', 'release-copy', false)" in html.substringAfter("<script>"))
-        val view = html.substringAfter("<div id=\"release-copy\" style=\"").substringBefore("<script>")
+        val view = html.substringAfter("<div id=\"release-copy\" style=\"").substringBefore("</details>")
         val lines = Regex("<(p|strong|li) ?[^>]*>(?:(?!<ol|<li|<strong|<p).)*", RegexOption.DOT_MATCHES_ALL).findAll(view).map { visible(it.value) }.filter { it.isNotEmpty() }.toList()
         assertEquals(
             listOf(

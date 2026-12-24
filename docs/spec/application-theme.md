@@ -10,8 +10,9 @@ Status: implemented on 2026-12-19 (#37). The theme itself (tokens, shared compon
 SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs-site.md`. The softer look that the
 owner asked for after the first real use (#204) comes in steps: the navigation on two rows is implemented on
 2026-12-24, with the main button of a page, the project line in the secondary colour and the tables that scroll in
-their card on a narrow screen; the last refresh on that line, the figures and the chips of the tables are not
-implemented yet, and this spec does not describe them.
+their card on a narrow screen; the title of a page with its line and its buttons, the card of figures and the
+folded panel on 2026-12-24 too, the last two on "To do" first. The chips of the tables and the filters on one line
+are not implemented yet, and this spec does not describe them.
 Tickets: #37, #204.
 
 ## 1. Business need
@@ -78,6 +79,16 @@ no value of its own and nothing fetched from elsewhere.
   "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
   "Sign in" on the sign-in page and "Create the administrator" on the first start. Every other button is
   neutral. A page that only reads has no main button, and a button that deletes is never the main one.
+- **R10.** On a page that says when the cache was last refreshed ("To do", "Work items", "Themes", "Milestones",
+  "Report"), the title stands with the line under it and, beside them, the buttons of the page, which go under
+  them when the width lacks. The line names the project and its tracker (R5), then says " · last refresh
+  <yyyy-MM-dd HH:mm>", the time in the monospace, or " · never refreshed". Where the page can refresh the cache
+  ("To do", "Work items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme
+  (`work-queues.md` R25).
+- **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
+  monospace over its name, a note beside the number when it has one. When a page folds a part, the part is a
+  folded panel of the theme, after the content: a title, then a line in the secondary colour that says what the
+  panel holds. "To do" is the first page that does both (`work-queues.md` R22, R38 to R40).
 
 ### Business rules and data
 
@@ -150,6 +161,13 @@ no value of its own and nothing fetched from elsewhere.
   `forecast.md` R20.
 - R9: the main button of each page of the demo, of a draft, of the sign-in page and of the settings of a profile
   kept in a file, and none on the pages that only read (`ThemeTest.kt::showsOneMainButtonAtMost`).
+- R10: the title, its line and the buttons of the five pages, "Refresh" as a text button on three of them, and
+  the last refresh in the monospace once the cache was refreshed (`ThemeTest.kt::showsTheTitleOfAPage`); the
+  stylesheet lets the buttons go under the title
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_title_and_buttons_wrap`).
+- R11: a card of figures and a folded panel as the theme's components, with the number, its name, its note, the
+  title of the panel and its line (`ThemeTest.kt::showsFiguresAndFoldedPanels`); "To do" looked at in Chromium at
+  1280 and 360 px, light and dark, on the demo (manual check, listed in the pull request).
 
 ### Out of scope
 
@@ -211,6 +229,8 @@ None. The script keeps the path and the position of the page in the session stor
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
 | R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 | R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
+| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `assets/app.css` | `ThemeTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -225,8 +245,18 @@ None. The script keeps the path and the position of the page in the session stor
 - **No primary button**: the theme wants one per screen; the pages do not say which of their buttons it is, so
   all are secondary. To revisit page by page. **Reopened the same day (#204)**: one main button per page at most,
   none on a page that only reads, never a deletion (R9, 2026-12-24). The button carries the theme's class
-  `button-primary`, the one class a page writes for a button; the stylesheet keeps its accent under the pointer,
-  where the rule of the plain buttons would grey it.
+  `button-primary`; the stylesheet keeps its accent under the pointer, where the rule of the plain buttons would
+  grey it. The other class a page writes for a button is `button-text`, for "Refresh" beside a title (R10): it is
+  asked on every visit and must not weigh as much as the buttons of the page.
+- **One line under the title, not two** (owner, 2026-12-22, #204): the project and the last refresh were two
+  paragraphs in the text colour, and "Refresh" a grey button in the second. The sentences "Last refresh: <time>."
+  and "Never refreshed." became the end of the line. Rejected: keeping the button in the line, which a phone
+  breaks in the middle of a sentence.
+- **Figures and folded panels are helpers, not markup repeated by each page** (2026-12-24): `figure` and `fold`
+  write the theme's components, so that a page cannot draw them another way. A panel that a page folds is closed
+  when the page opens, whatever it holds: what must be seen is not folded.
+- **Tables inside a folded panel keep their card**, the same colour as the panel: they lose their edge and keep
+  their separators, which is enough inside a panel.
 - **No main button on the pages that edit a list in place** ("Work items", "Categorise", "Themes", "Milestones"):
   each row or panel has its own "Save", and none of them is what the page is for.
 - **The navigation on two rows** (owner, 2026-12-22, approved on the preview on 2026-12-24, #204): thirteen entries

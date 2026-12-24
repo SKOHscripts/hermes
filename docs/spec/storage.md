@@ -171,7 +171,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   refuses the token, denies the access or does not know the project, the reading fails with that error and
   nothing is written; nothing is written either when no item was read. A second reading gives the same store
   (PRV-06, PRV-26).
-- **R26.** When the page "Milestones" is shown and the tracker has a history, a line under the refresh line says
+- **R26.** When the page "Milestones" is shown and the tracker has a history, a line under the title of the page says
   "The history of the tracker was never read: the days a work item entered its release and its state are those
   the refreshes saw, its creation at first sight.", or "History of the tracker read on <local time>.", or, from
   30 days after the reading, "History of the tracker read on <local time>, N days ago: read it again.", followed

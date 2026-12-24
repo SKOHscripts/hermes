@@ -45,6 +45,17 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual(2, len(narrow))
         self.assertRegex(sheet, r"label \{[^}]*max-width: 100%;")
 
+    def test_title_and_buttons_wrap(self):
+        """application-theme R10: the title and its buttons share a row that wraps, and the buttons wrap among themselves."""
+        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
+        rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
+        for selector in (".title-row", ".actions"):
+            self.assertEqual("flex", rules[selector]["display"], selector)
+            self.assertEqual("wrap", rules[selector]["flex-wrap"], selector)
+        self.assertEqual("space-between", rules[".title-row"]["justify-content"])
+        # The form of "Refresh" brings no margin of its own among the buttons.
+        self.assertEqual({"margin": "0"}, rules[".actions > form"])
+
 
 if __name__ == "__main__":
     unittest.main()

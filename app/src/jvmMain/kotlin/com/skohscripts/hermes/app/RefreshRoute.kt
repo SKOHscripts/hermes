@@ -28,7 +28,9 @@ import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.button
 import kotlinx.html.form
+import kotlinx.html.P
 import kotlinx.html.p
+import kotlinx.html.span
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -93,13 +95,21 @@ internal fun LocalStore.refreshTime(delivery: DeliveryTrackerSettings): String? 
 /** [instant] as a page shows a time: `yyyy-MM-dd HH:mm` in the machine's time zone. */
 internal fun localTime(instant: Instant): String = instant.atZone(ZoneId.systemDefault()).format(REFRESH_TIME)
 
-/** The refresh line of a page (work-queues R25), whose button returns to [back]. */
-internal fun FlowContent.refreshLine(refreshedAt: String?, back: String) = form(action = "/refresh?back=${back.encodeURLParameter()}", method = FormMethod.post) {
-    p {
-        +(refreshedAt?.let { message("refresh.last", it) } ?: message("refresh.never"))
+/** The refresh line, the end of the line under a title (work-queues R25): the time of the last refresh, or that there was none. */
+internal fun P.refreshed(refreshedAt: String?) {
+    +" · "
+    if (refreshedAt == null) {
+        +message("refresh.never")
+    } else {
+        +message("refresh.last")
         +" "
-        button(type = ButtonType.submit) { +message("refresh.button") }
+        span("mono") { +refreshedAt }
     }
+}
+
+/** The "Refresh" button beside a title (work-queues R25), a text button whose form returns to [back]. */
+internal fun FlowContent.refreshButton(back: String) = form(action = "/refresh?back=${back.encodeURLParameter()}", method = FormMethod.post) {
+    button(type = ButtonType.submit, classes = TEXT_BUTTON) { +message("refresh.button") }
 }
 
 /** The days after which the history of the tracker is to read again (storage R26). */

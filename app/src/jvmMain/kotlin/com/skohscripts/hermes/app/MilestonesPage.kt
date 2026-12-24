@@ -105,15 +105,19 @@ internal fun Application.milestonesPage(
                 pageHead(message("milestones.pageTitle"))
                 body {
                     pagesNav("/milestones", call.viewer)
-                    h1 { +message("milestones.heading") }
-                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    pageTitle(
+                        message("milestones.heading"),
+                        line = {
+                            +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
+                            refreshed(refreshedAt)
+                        },
+                    ) { refreshButton("/milestones") }
                     shown?.let {
                         p {
                             role = "status"
                             +it
                         }
                     }
-                    refreshLine(refreshedAt, "/milestones")
                     if (Capability.HISTORY in tracker.capabilities) historyLine(historyReadAt, java.time.LocalDate.parse(today()))
                     if (releases.rows.isEmpty()) {
                         p { +message("milestones.empty") }

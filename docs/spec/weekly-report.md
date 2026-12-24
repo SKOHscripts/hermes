@@ -31,7 +31,8 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 - **R1.** When `GET /report` is requested, HERMES answers the page "Weekly report · HERMES", computed from the
   cache of the project at each display, which reads no tracker and writes nothing (RPT-06): the navigation, where
-  "Report" follows "Synchronise", the project line, "Last refresh: <time>." or "Never refreshed.", and the period,
+  "Report" follows "Synchronise", the line under the title, which names the project and ends with the refresh
+  line (`work-queues.md` R25, `application-theme.md` R10), and the period,
   "From <day> to <day>, <n> days.", both days included. The period is a sliding window of `days` days before today
   and today, so `days` + 1 days: 7 by default and when `days` is not a whole number, bounded to 1 and 3,650. When
   `since` reads as a day, the period is a free range instead: from `since` to `until`, today without a readable
