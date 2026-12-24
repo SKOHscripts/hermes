@@ -103,6 +103,15 @@ fun resyncMerge(sections: List<NoteSection>, fresh: List<NoteSection>, keepMissi
     return (kept + fresh.filter { it.item !in known }.mapIndexed { index, section -> section.copy(order = next + index) }).sortedBy { it.order }
 }
 
+/**
+ * [note] with the parents [families] added (release-notes R16): each joins the parents once; a work item the draft
+ * already has keeps its section, and a new one comes after the last order of the draft, in the order read.
+ */
+fun withParents(note: ReleaseNote, families: List<WorkItemFamily>, commentsHeading: String): ReleaseNote = note.copy(
+    parents = (note.parents + families.map { it.parent.number }).distinct(),
+    sections = resyncMerge(note.sections, draftSections(families, commentsHeading), keepMissing = true),
+)
+
 /** An upload reference of the tracker in the address of an image: `/uploads/<32 hexadecimal digits>/<file>`. */
 private val UPLOAD = Regex("/uploads/[0-9a-f]{32}/[^\\s)\"'>\\]]+")
 

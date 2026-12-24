@@ -73,6 +73,8 @@ section.card:has(> .figures) { margin-top: var(--space-5); }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
 /* The button that the Enter key of the search sends is never shown: the rule of the buttons would show it. */
 button[hidden] { display: none; }
+/* A chip hidden until it applies, on the page of a release note draft, is not drawn: the theme gives it a display. */
+.chip[hidden] { display: none; }
 /* A segment of the row holds its name and its count, kept apart; the segments touch. */
 .segmented button { gap: var(--space-2); }
 .segmented button + button { margin-left: 0; }

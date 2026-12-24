@@ -6,12 +6,14 @@ its header table and its final section, resynced without losing the edits, and e
 embedded. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/releasenotes/ReleaseNotes.kt`,
 `reports/src/jvmMain/kotlin/com/skohscripts/hermes/reports/ReleaseNotePdf.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleaseNotesPage.kt`. Tests: `ReleaseNotesTest.kt`,
-`ReleaseNotePdfTest.kt`, `ReleaseNotesPageTest.kt`, `ConformanceReplayTest.kt`._
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleaseNotesPage.kt`,
+`app/src/jvmMain/resources/release-note.js`. Tests: `ReleaseNotesTest.kt`, `ReleaseNotePdfTest.kt`,
+`ReleaseNotesPageTest.kt`, `ConformanceReplayTest.kt`, `tools/test_release_note_script.py`._
 
 Status: the drafts implemented on 2026-12-19 (#141), the export as a PDF and its embedded images on 2026-12-19
-(#142); the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24; the PDF in the look
-of the suite (#213), on 2026-12-24. Tickets: #20, #141, #142, #204, #213.
+(#142); the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24; the parents added
+to a draft, the save as it is typed and the PDF in the look of the suite (#213), on 2026-12-24. Tickets: #20, #141,
+#142, #204, #213.
 
 ## 1. Business need
 
@@ -81,7 +83,9 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   "Software", "URL", "Version", "Type", "Format", "Release note URL" and "Date", then one empty group, "New
   component"; under "Sections (<n>)", one group per section in their order, named by the number of its work item, in
   the monospace, followed by the chip "left out" for a section that is not included and by the outlined chip "no
-  text" for an included one whose text is blank, with the box "Include", the heading and the text; under "Additional
+  text" for an included one whose text is blank, with the box "Include", the heading and the text; after the
+  sections, the field "Add parent work items, their numbers separated by spaces or commas" with the button "Add" and
+  "Each one comes with its child work items; the sections already here are kept." (R16); under "Additional
   elements", the final section; and the button "Save", followed by "The PDF is the draft as last saved, with the
   included sections.". After it come the button "Resync" and a box to tick with the button "Delete" (REL-12, REL-14,
   REL-15).
@@ -90,7 +94,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   groups in their order, each value trimmed, a group with seven empty fields being left out, so that emptying a
   component removes it; and, for each section the form carries, its heading, its text and whether its box is
   ticked. The order of the sections is not sent and stays. The line ends CR LF that a browser sends become LF.
-  HERMES dates the save, says "Saved." and comes back to the page; 404 for an unknown draft (REL-13, REL-14).
+  HERMES dates the save, adds the parents the form names (R16), says "Saved." and comes back to the page; 404 for an
+  unknown draft (REL-13, REL-14). A form sent in the background is answered as R17 says.
 - **R9.** When "Resync" is sent (`POST /release-notes/<id>/refresh`), HERMES reads the parents of the draft again
   (R2) and builds their sections (R3). A work item the draft already has keeps its heading, its text, its box and
   its order: the newer description of the tracker is not taken. A new work item is added with the tracker's text,
@@ -108,6 +113,25 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   without text", in an outlined chip, when <n> included sections have a blank text, which the PDF prints as "No
   content for this item."; and "ready", in a plain chip, otherwise (`application-theme.md` R8). A section left out
   counts for nothing. The state is counted from the draft as last saved, and is kept nowhere.
+- **R16.** When the form of R7 is sent with numbers in "Add parent work items" (`parents`, read as in R1), HERMES
+  saves the form first (R8), then adds as parents of the draft the numbers it does not have yet: it reads each of
+  them with its children (R2) and builds their sections (R3). A work item the draft already has keeps its section as
+  it is; a new one is added with the tracker's text, after the last order of the draft, in the order read. A number
+  that names nothing readable (R6) is not added, and the others are. A resync (R9) reads the added parents as the
+  first ones, and so keeps their sections. After "Saved.", HERMES says "Added <p> parents, with <s> new sections."
+  when it added some, "Already a parent: #a, #b." for the numbers the draft had, "Could not be read, not added: #c."
+  for those that name nothing readable, and the sentence of R6 when reads of the tracker failed.
+- **R17.** When the page of a draft runs its script, what is typed in the form of R7 is saved without "Save". The
+  script sends the form in the background (`POST /release-notes/<id>` with `background`), without the numbers of
+  "Add parent work items": two seconds after the last change of a field, at once when a field that changed is left
+  or a box is ticked, and when the page is hidden or left with a change that is not saved. HERMES then saves the
+  form as in R8, adds no parent, sets no notice, and answers the line of R7, parents, sections, last save and state,
+  in place of the page; the script shows it in place of the line, followed by "Saved as you type.". The chips "left
+  out" and "no text" of a section follow its box and its text as they change. While a change is not saved, a link of
+  the page that is followed and another form that is sent, "Resync" or "Delete", wait for the save, so that the PDF
+  and the resync read what was typed. When a save fails, the page says "Not saved: HERMES did not answer. Your text
+  is still on this page; "Save" tries again.", in an alert, and the next change tries again. Under "Save", the
+  script shows "What you type is saved as you go.". Without script, the page works as R7 and R8 say.
 
 #### The export
 
@@ -171,6 +195,10 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   project (R2).
 - A draft of another project, or an unknown number, is not found (R7 to R10).
 - A form that carries no section, or not all of them, leaves the others as they are (R8).
+- A number to add that the draft already has as a parent, or that names nothing readable, adds nothing, and the
+  notice names it (R16).
+- A save in the background that fails, or that is sent for a draft deleted since, leaves the text in the page and
+  says so (R17).
 - An image on another host than the tracker's is read without the token (`providers.md` R29).
 - A character Noto Sans does not have (an arrow, a symbol, a script other than Latin, Greek and Cyrillic) prints as
   "#" (R12).
@@ -179,10 +207,14 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 
 - **Read-only for the tracker.** Creating and resyncing read; no request with a method other than GET is sent but
   the query of `providers.md` R28, which is a read.
-- **Requests.** A parent costs one query; in the fallback, two requests for the related work items, then one per
-  related work item. An export costs one request per distinct image of a text, two for an upload whose API read
-  fails.
+- **Requests.** A parent costs one query, at the creation, at a resync and when it is added; in the fallback, two
+  requests for the related work items, then one per related work item. An export costs one request per distinct
+  image of a text, two for an upload whose API read fails.
 - **Rendering.** The PDF is rendered off the request thread, on `Dispatchers.Default`.
+- **Saves.** The script writes the store once per pause of two seconds at most, never at each key, and sends nothing
+  while nothing changed (R17).
+- **Accessibility.** The sentence of a failed save is an alert; "Saved as you type." is said politely to a screen
+  reader, once, as it is shown at the first save and stays (R17).
 
 ### Success criteria
 
@@ -201,8 +233,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   of another site, and no write attempt (`ReleaseNotesPageTest.kt::createsADraftFromItsParents`), and
   `ReleaseNotesPageTest.kt::fallsBackOnTheRelatedWorkItems` for the sentence of the failed reads.
 - R7: the buttons beside the title, the line and the state after it, each field of the form, the order of the
-  sections, the chip of a section left out and of one without text, the empty component, the other forms, an unknown
-  draft (`ReleaseNotesPageTest.kt::showsTheDraftToEdit`).
+  sections, the chip of a section left out and of one without text, the empty component, the field that adds
+  parents, the other forms, an unknown draft (`ReleaseNotesPageTest.kt::showsTheDraftToEdit`).
 - R8: each part replaced, the line ends, an unticked box, an empty component left out, a blank title, a section
   the form does not carry, an unknown draft, a form of another site (`ReleaseNotesPageTest.kt::savesADraft`), and
   the fixture `release-notes/componentTable.json`, replayed.
@@ -229,6 +261,20 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   includes nothing and one without section (`ReleaseNotesTest.kt::tellsTheStateOfADraft`).
 - R10: the box not ticked, the deletion and its notice, an unknown draft, a form of another site
   (`ReleaseNotesPageTest.kt::deletesADraft`).
+- R16: the parents and the sections after an addition, a work item the draft already has, the orders that follow the
+  last one (`ReleaseNotesTest.kt::addsParentsToADraft`); through the page, the form saved first, a parent added with
+  its children, a number the draft has, one that names nothing, the notices, and a resync that keeps the added
+  sections (`ReleaseNotesPageTest.kt::addsParentsToADraft`).
+- R17: the form saved in the background without notice, the line answered, the numbers to add left alone, an unknown
+  draft, a form of another site, and the page that carries the script with its sentences
+  (`ReleaseNotesPageTest.kt::savesADraftInTheBackground`); the script, run in Node: a save two seconds after the
+  last change and at once when a field is left, the numbers to add not sent, the line replaced, the chips of a
+  section (`tools/test_release_note_script.py::ReleaseNoteScriptTest.test_saves_what_is_typed`); a failed save said
+  and tried again (`tools/test_release_note_script.py::ReleaseNoteScriptTest.test_says_a_failed_save`); a link and
+  another form that wait for the save, and a page that is hidden
+  (`tools/test_release_note_script.py::ReleaseNoteScriptTest.test_makes_the_page_wait`); a hidden chip that the
+  stylesheet does not draw
+  (`tools/test_release_note_script.py::ReleaseNoteScriptTest.test_a_hidden_chip_is_not_drawn`).
 
 ### Out of scope
 
@@ -239,7 +285,10 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 - **The capabilities that read and write the release notes** (REL-18): they come with the roles, in the slice
   "Settings, secrets, roles, sharing, history".
 - **Changing the order of the sections**: the reference does not offer it either.
+- **Removing a parent from a draft**: its sections are left out one by one, or the draft is started again.
 - **A cover page and a table of contents in the PDF**: the owner chose the sober layout on 2026-12-24 (#213).
+- **Keeping in the browser what could not be saved**: a failed save leaves the text in the page, which says so
+  (R17).
 
 ## 2. Technical solution
 
@@ -247,11 +296,19 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 
 - `core`, `releasenotes/ReleaseNotes.kt`, pure and common: `parentNumbers` (R1), `releaseParent` (R2), which takes
   the three reads as functions and is inline so that they may suspend, `draftSections` (R3), `defaultTitle` (R4),
-  `componentTable` (R8) and `resyncMerge` (R9), with the types `ReleaseNote` and `NoteSection`, serialisable for
-  the store, and `COMPONENT_FIELDS`.
+  `componentTable` (R8), `resyncMerge` (R9), `draftState` (R15) and `withParents` (R16), with the types
+  `ReleaseNote`, `NoteSection` and `DraftState`, serialisable for the store where the store keeps them, and
+  `COMPONENT_FIELDS`.
 - `app`, `ReleaseNotesPage.kt`: `releaseNotesPages` installs the six routes. `families` reads the parents through
   the connector and gathers the failures; the drafts are read and kept through `LocalStore` (`storage.md` R21).
   `ToDoView.kt`: `pagesNav` gains "Release notes". `Main.kt` installs the pages.
+- `app`, `ReleaseNotesPage.kt`: the route of R8 saves, then adds the parents of R16 through `families` and
+  `withParents`; sent with `background`, it answers `draftLine`, the line the page also writes, as a fragment of
+  HTML (R17). `release-note.js`, read from the resources and written in the page of a draft, saves as it is typed:
+  it finds the form by its `data-autosave` attribute, which names the element of the line, and shows the three
+  sentences the page writes hidden, `draft-saved`, `draft-failed` and `draft-autosave`. The page writes the two
+  chips of each section, `left-out-<n>` and `no-text-<n>`, the one that does not apply hidden, so that the script
+  only shows and hides them (`assets/app.css`: a hidden chip is not drawn).
 - `core`, `ReleaseNotes.kt`: `imageSources` (R14), the addresses to try for a reference.
 - `reports`, `ReleaseNotePdf.kt`, on the JVM: `releaseNoteHtml` builds the page of R12 from a draft and
   `NotePdfTexts`, the texts the application gives it from its catalogue; `markdown` renders a text with commonmark
@@ -277,7 +334,7 @@ its creation and of its last save beside it.
 | `GET /release-notes` | none | the list and the form (R5) |
 | `POST /release-notes` | `parents`, `title` | 303 to the draft, or to the list when nothing was created (R6) |
 | `GET /release-notes/<id>` | none | the page of the draft, or 404 (R7) |
-| `POST /release-notes/<id>` | `title`, `intro`, `extra`; one of each of the seven fields per component; `heading-<n>`, `body-<n>`, `included-<n>` per section of work item `<n>` | 303 to the draft (R8) |
+| `POST /release-notes/<id>` | `title`, `intro`, `extra`; one of each of the seven fields per component; `heading-<n>`, `body-<n>`, `included-<n>` per section of work item `<n>`; `parents`, the numbers to add (R16); `background`, any value, for a save of the script (R17) | 303 to the draft (R8, R16); with `background`, 200 and the line of the draft as HTML (R17) |
 | `POST /release-notes/<id>/refresh` | none | 303 to the draft (R9) |
 | `GET /release-notes/<id>/export.pdf` | none | the PDF, or 404 (R11) |
 | `POST /release-notes/<id>/delete` | `confirm`, "yes" | 303 to the list, or to the draft when not confirmed (R10) |
@@ -292,6 +349,9 @@ its creation and of its last save beside it.
 | R11 | `ReleaseNotesPage.kt` | `ReleaseNotesPageTest.kt` |
 | R12, R13 | `ReleaseNotePdf.kt`, `reports/build.gradle.kts` | `ReleaseNotePdfTest.kt` |
 | R14 | `ReleaseNotePdf.kt`, `ReleaseNotes.kt` (`imageSources`), `ReleaseNotesPage.kt` | `ReleaseNotePdfTest.kt`, `ConformanceReplayTest.kt`, `ReleaseNotesPageTest.kt` |
+| R15 | `ReleaseNotes.kt` (`draftState`), `ReleaseNotesPage.kt` | `ReleaseNotesTest.kt` |
+| R16 | `ReleaseNotes.kt` (`withParents`), `ReleaseNotesPage.kt` | `ReleaseNotesTest.kt`, `ReleaseNotesPageTest.kt` |
+| R17 | `ReleaseNotesPage.kt` (`draftLine`), `release-note.js`, `assets/app.css` | `ReleaseNotesPageTest.kt`, `tools/test_release_note_script.py` |
 
 ### Decisions and pitfalls
 
@@ -333,7 +393,18 @@ its creation and of its last save beside it.
   same constructs. Rejected: a renderer of our own.
 - **The headings of a text are printed smaller than those of the page** (2026-12-19, #142): the "## Comments" of a
   section would else look like a part of the note.
-- **The export prints the draft as saved**: an edit that is not saved is not in the PDF, and the page says so.
+- **The export prints the draft as saved**: an edit that is not saved is not in the PDF, and the page says so. Where
+  the script runs, the link waits for the save (R17).
+- **A work item added along the way is one more parent** (2026-12-24, #213, the owner's choice): it comes with its
+  children, and a resync reads it as the first ones. Rejected: the work item alone, which a resync would have to
+  remember apart from the parents; a box to choose at each addition.
+- **Adding is sending the form of the draft** (2026-12-24, #213): the field is part of that form, so that what is
+  typed is saved before the parents are read, with or without script. Rejected: a form of its own, which loses the
+  text typed where the script does not run.
+- **The save as it is typed is the form of R8, sent in the background** (2026-12-24, #213): one route and one way to
+  save, and the answer is the line of the page, so that the time and the state are written in one place. Rejected: a
+  route of its own; a save at each key, which writes the store for nothing; a text kept in the browser, which a
+  second machine would not see. "Save" stays: it is the page without script, and the way to try again.
 - **The PDF takes the look of the suite, sober and without cover page** (2026-12-24, #213, the owner's choice): the
   layout no longer follows the reference, parity staying on content. Rejected: a table of contents; a cover page
   with a table of contents.
@@ -342,12 +413,19 @@ its creation and of its last save beside it.
   printed.
 - **The foot of a page names the note** (2026-12-24, #213): a page printed alone says where it comes from. A long
   title is cut at 60 characters, so that it never meets the page count.
+- **Pitfall: the numbers to add are never sent in the background**: a number half typed would be read as a parent.
+- **Pitfall: a save in the background and a form that reads the draft would cross**, the older text winning: the
+  script makes the other forms, the links and its own next save wait for the save in flight.
+- **Pitfall: a page that closes may send 64 KiB at most**: the script asks the browser to keep that request alive
+  only under that size; a larger draft relies on the save two seconds after the last change.
 - **Pitfall: the line between two sections of the PDF belongs to the heading of the second**: drawn under the first,
   it would stay alone at the foot of a page.
 - **Pitfall: capitals spaced wide are copied one letter per word** by a reader that searches or copies the PDF: the
   capitals of the title block and of the headings of a text are spaced lightly, and the test reads them as words.
 - **Pitfall: the title is written in the stylesheet of the PDF**, for the foot of the pages: its quotes and its
   backslashes are escaped, and a "</" in it cannot end the stylesheet.
+- **Pitfall: a chip is drawn even with the attribute `hidden`**, as the theme gives it a display: the stylesheet of
+  the application says that a hidden chip is not drawn.
 - **Pitfall: the renderer logs on the error output**, one line per font; its log is turned off.
 - **Pitfall: the fallback path reads no comment**, even for the parent, whose comments the first read may have
   given: the fixture `fallbackSource` pins it.

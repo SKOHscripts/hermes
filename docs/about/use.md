@@ -107,16 +107,19 @@ handle them, with a button that copies it into a mail. The same page renames a t
 one, the work items stay, and creates one in its folded panel "New theme". The page "Release notes" drafts a release
 note from one or several parent work items: one section per parent and per child task, with its description and the
 remarks people wrote, that you then rewrite, leave out or complete; "Resync" adds the tasks created since and keeps
-what you wrote. The list of the drafts and the page of each say what its PDF would lack: a section without text, or no
-section kept. "Export as PDF", beside the title of a draft, gives the note to send, laid out in the look of the suite:
-the title, the table of the components delivered, the summary, the sections you kept, each with the number of its work
-item, and the images of the tracker, embedded so that the file reads without access to it; each page names the note
-and counts the pages. Nothing is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30
-days, or between two dates: what was created and closed, what got blocked, what joined a release, each figure against
-the previous period, then the releases still ahead. A label named in the profile lists the work items to raise at
-another meeting. HERMES notes, at each refresh, the day a work item entered its release, its workflow state and its
-blocked state: the first refresh starts from the dates of the tracker, and the ages get exact from then on. Give your
-profile a country, and the days your team does not work, for the projections to skip them.
+what you wrote. What you type is saved as you go, two seconds after you stop, and the page says so; "Save" does it at
+once. A work item delivered beside the others joins the draft along the way: type its number in "Add parent work
+items" under the sections, and it comes with its child tasks, after the sections you already have. The list of the
+drafts and the page of each say what its PDF would lack: a section without text, or no section kept. "Export as PDF",
+beside the title of a draft, gives the note to send, laid out in the look of the suite: the title, the table of the
+components delivered, the summary, the sections you kept, each with the number of its work item, and the images of the
+tracker, embedded so that the file reads without access to it; each page names the note and counts the pages. Nothing
+is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates:
+what was created and closed, what got blocked, what joined a release, each figure against the previous period, then
+the releases still ahead. A label named in the profile lists the work items to raise at another meeting. HERMES notes,
+at each refresh, the day a work item entered its release, its workflow state and its blocked state: the first refresh
+starts from the dates of the tracker, and the ages get exact from then on. Give your profile a country, and the days
+your team does not work, for the projections to skip them.
 
 The "Links" page records which work items answer a request of a stakeholder: give the number of the request and
 the numbers of its work items, change them as the work is split, and delete a link recorded by mistake; neither

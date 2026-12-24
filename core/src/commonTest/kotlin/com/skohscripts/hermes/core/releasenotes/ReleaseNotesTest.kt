@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core.releasenotes
 
+import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.WorkItemFamily
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -50,5 +52,28 @@ class ReleaseNotesTest {
     fun keepsEverySectionWhenAReadFailed() {
         val kept = listOf(section(12, 0, "edited"), section(15, 1, "mine"))
         assertEquals(listOf(section(12, 0, "edited"), section(15, 1, "mine"), section(16, 2)), resyncMerge(kept, listOf(section(12, 0), section(16, 1)), keepMissing = true))
+    }
+
+    /** release-notes R16: an added parent joins the parents once, its new work items come after the last order of the draft in the order read, and a work item the draft already has keeps its section. */
+    @Test
+    fun addsParentsToADraft() {
+        val note = ReleaseNote(listOf(12L), "Note", listOf(section(12, 0, "edited"), section(15, 4, "mine", included = false)), intro = "Summary")
+        val grown = withParents(
+            note,
+            listOf(
+                WorkItemFamily(FamilyItem(20, "Fix", "What it fixes"), listOf(FamilyItem(15, "Known", "Fresh"), FamilyItem(21, "Task"))),
+                WorkItemFamily(FamilyItem(12, "Again", "Fresh"), listOf(FamilyItem(22, "Other", "Text"))),
+            ),
+            "Comments",
+        )
+        assertEquals(listOf(12L, 20L), grown.parents)
+        assertEquals(
+            listOf(section(12, 0, "edited"), section(15, 4, "mine", included = false), NoteSection(20, "#20 Fix", "What it fixes", 5), NoteSection(21, "#21 Task", "", 6), NoteSection(22, "#22 Other", "Text", 7)),
+            grown.sections,
+        )
+        assertEquals("Note" to "Summary", grown.title to grown.intro)
+        // Nothing to add changes nothing, and a first parent of an empty draft starts at 0.
+        assertEquals(note, withParents(note, emptyList(), "Comments"))
+        assertEquals(listOf(NoteSection(20, "#20 Fix", "", 0)), withParents(ReleaseNote(emptyList(), "Empty", emptyList()), listOf(WorkItemFamily(FamilyItem(20, "Fix"), emptyList())), "Comments").sections)
     }
 }

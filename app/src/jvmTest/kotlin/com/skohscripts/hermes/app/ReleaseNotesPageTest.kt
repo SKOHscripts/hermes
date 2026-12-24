@@ -162,8 +162,8 @@ class ReleaseNotesPageTest {
 
     /**
      * release-notes R7: the page of a draft shows the buttons beside its title, its line and its state, the form of its title,
-     * summary, header table, sections in order, each with what the PDF will do of it, and final section, and the forms that
-     * resync and delete it; an unknown draft is not found.
+     * summary, header table, sections in order, each with what the PDF will do of it, the field that adds parents, and final
+     * section, and the forms that resync and delete it; an unknown draft is not found.
      */
     @Test
     fun showsTheDraftToEdit() = pages { client ->
@@ -176,13 +176,14 @@ class ReleaseNotesPageTest {
         )
         val html = client.get("/release-notes/1").bodyAsText()
         assertParts(
-            html, "<title>Release note · HERMES</title>", "<h1>Spring &lt;1&gt;</h1>", "Parents: <span class=\"mono\">#1</span> · 3 sections · last saved <span class=\"mono\">",
-            "</span> <span class=\"chip chip-watch\">1 section without text</span></p>",
+            html, "<title>Release note · HERMES</title>", "<h1>Spring &lt;1&gt;</h1>",
+            "<p><span id=\"draft-line\">Parents: <span class=\"mono\">#1</span> · 3 sections · last saved <span class=\"mono\">",
+            "</span> <span class=\"chip chip-watch\">1 section without text</span></span> <span class=\"muted\" id=\"draft-saved\" aria-live=\"polite\" hidden=\"hidden\">",
             "<a href=\"/release-notes/1/export.pdf\" class=\"button button-secondary\">Export as PDF</a>", "<a href=\"/release-notes\" class=\"button button-secondary\">Back to the drafts</a>",
-            "<legend><span class=\"mono\">#12</span></legend>", "<legend><span class=\"mono\">#13</span> <span class=\"chip\">left out</span></legend>",
-            "<legend><span class=\"mono\">#14</span> <span class=\"chip chip-watch\">no text</span></legend>",
             "<p class=\"muted\">The PDF is the draft as last saved, with the included sections.</p>",
-            "<form action=\"/release-notes/1\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"Spring &lt;1&gt;\" required=\"required\" maxlength=\"500\" size=\"80\">",
+            "<form action=\"/release-notes/1\" method=\"post\" data-autosave=\"draft-line\">", "<input type=\"text\" name=\"title\" value=\"Spring &lt;1&gt;\" required=\"required\" maxlength=\"500\" size=\"80\">",
+            "Add parent work items, their numbers separated by spaces or commas <input type=\"text\" name=\"parents\" size=\"30\"></label> <button type=\"submit\">Add</button>",
+            "<p class=\"muted\">Each one comes with its child work items; the sections already here are kept.</p>",
             "<textarea rows=\"4\" cols=\"100\" name=\"intro\">Summary text</textarea>", "<legend>Component 1</legend>", "<input type=\"text\" name=\"software\" value=\"Billing\">",
             "<input type=\"text\" name=\"version\" value=\"2.1.0\">", "<legend>New component</legend>", "<input type=\"text\" name=\"releaseNoteUrl\" value=\"\">", "<h2>Sections (3)</h2>",
             "<input type=\"checkbox\" name=\"included-12\" checked=\"checked\">", "<input type=\"text\" name=\"heading-12\" value=\"#12 First\" size=\"80\">",
@@ -191,6 +192,13 @@ class ReleaseNotesPageTest {
             "<form action=\"/release-notes/1/refresh\" method=\"post\">", "<button type=\"submit\">Resync</button>",
             "<form action=\"/release-notes/1/delete\" method=\"post\">", "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\">",
         )
+        // Each section has its two chips, the one that does not apply hidden: an included one with its text shows none.
+        fun chips(item: Int) = Regex("<span class=\"chip[^>]*id=\"[a-z-]+-$item\"( hidden=\"hidden\")?>([^<]*)</span>").findAll(html).map { it.groupValues[2] to it.groupValues[1].isEmpty() }.toList()
+        assertEquals(listOf("left out" to false, "no text" to false), chips(12))
+        assertEquals(listOf("left out" to true, "no text" to false), chips(13))
+        assertEquals(listOf("left out" to false, "no text" to true), chips(14))
+        // The field that adds parents comes after the sections, before the final one, in the form that is saved.
+        assertTrue(html.indexOf("name=\"body-14\"") < html.indexOf("name=\"parents\"") && html.indexOf("name=\"parents\"") < html.indexOf("name=\"extra\""))
         // The two links are beside the title, and nowhere else.
         assertEquals(1, Regex("export\\.pdf").findAll(html).count())
         assertTrue(html.indexOf("name=\"heading-12\"") < html.indexOf("name=\"heading-13\""))
@@ -222,6 +230,79 @@ class ReleaseNotesPageTest {
         assertEquals(emptyList(), note(1).components)
         assertEquals(HttpStatusCode.NotFound, client.form("/release-notes/9", "title" to "x").status)
         assertEquals(HttpStatusCode.Forbidden, client.form("/release-notes/1", "title" to "x", origin = "https://elsewhere.example").status)
+        assertEquals("Spring 2", note(1).title)
+    }
+
+    /**
+     * release-notes R16: numbers typed in the form add their work items as parents, each with its children, once the form is
+     * saved; a number the draft has and one that names nothing add nothing and are named, and a resync keeps the added sections.
+     */
+    @Test
+    fun addsParentsToADraft() = pages { client ->
+        client.form("/release-notes", "parents" to "1", "title" to "Spring")
+        fake.setFamily(PROJECT, WorkItemFamily(FamilyItem(3, "Item <3>", "About 3"), listOf(FamilyItem(102, "Task B"), FamilyItem(301, "Task D", "Does D"))))
+
+        val answer = client.form("/release-notes/1", "title" to "Spring", "intro" to "Typed", "heading-1" to "Intro", "body-1" to "Mine", "included-1" to "on", "parents" to " #3, 1 2;99 ")
+        assertEquals(HttpStatusCode.SeeOther to "/release-notes/1", answer.status to answer.headers[HttpHeaders.Location])
+        assertEquals(
+            "Saved. Added 2 parents, with 3 new sections. Already a parent: #1. Could not be read, not added: #99. " +
+                "3 reads of the tracker failed, the first: the children of #99: work item #99 was not found (HTTP 404).",
+            client.notice("/release-notes/1"),
+        )
+        val draft = note(1)
+        assertEquals(listOf(1L, 3L, 2L) to "Typed", draft.parents to draft.intro)
+        // The form was saved first: the first section has what was typed, and the two the form did not carry stay.
+        assertEquals(
+            listOf(
+                NoteSection(1, "Intro", "Mine", 0), NoteSection(101, "#101 Task A", "Does A", 1), NoteSection(102, "#102 Task B", "", 2),
+                NoteSection(3, "#3 Item <3>", "About 3", 3), NoteSection(301, "#301 Task D", "Does D", 4), NoteSection(2, "#2 Item <2>", "About 2", 5),
+            ),
+            draft.sections,
+        )
+
+        // A resync reads the added parents as the first one: their sections stay.
+        client.form("/release-notes/1/refresh")
+        assertEquals("Resynced: 0 added, 0 dropped.", client.notice("/release-notes/1"))
+        assertEquals(listOf(1L, 101L, 102L, 3L, 301L, 2L), note(1).sections.map { it.item })
+
+        // Nothing but numbers the draft has, and no number at all: the form is saved, and nothing is read.
+        client.form("/release-notes/1", "title" to "Spring", "parents" to "3")
+        assertEquals("Saved. Already a parent: #3.", client.notice("/release-notes/1"))
+        client.form("/release-notes/1", "title" to "Spring", "parents" to "abc 0")
+        assertEquals("Saved.", client.notice("/release-notes/1"))
+        assertEquals(listOf(1L, 3L, 2L), note(1).parents)
+        assertEquals(0, fake.writeAttempts)
+    }
+
+    /**
+     * release-notes R17: the form sent in the background is saved without notice and without adding a parent, and the line
+     * of the draft is answered alone; the page carries the script and the sentences it shows; an unknown draft and a form of
+     * another site are refused.
+     */
+    @Test
+    fun savesADraftInTheBackground() = pages { client ->
+        store.createReleaseNote(API, PROJECT, ReleaseNote(listOf(1L), "Spring", listOf(NoteSection(12, "#12 First", "One", 0), NoteSection(13, "#13 Later", "Two", 1))))
+        val answer = client.form("/release-notes/1", "title" to "Spring 2", "intro" to "Typed\r\nhere", "heading-12" to "#12 First", "body-12" to " ", "included-12" to "on", "parents" to "2", "background" to "1")
+        assertEquals(HttpStatusCode.OK, answer.status)
+        assertTrue(answer.headers[HttpHeaders.ContentType].orEmpty().startsWith("text/html"))
+        val line = answer.bodyAsText()
+        assertTrue(Regex("^<span id=\"draft-line\">Parents: <span class=\"mono\">#1</span> · 2 sections · last saved <span class=\"mono\">[^<]+</span> <span class=\"chip chip-watch\">1 section without text</span></span>$").matches(line), line)
+        val draft = note(1)
+        assertEquals(Triple("Spring 2", "Typed\nhere", listOf(1L)), Triple(draft.title, draft.intro, draft.parents))
+        assertEquals(listOf(NoteSection(12, "#12 First", " ", 0), NoteSection(13, "#13 Later", "Two", 1)), draft.sections)
+        assertEquals(null, client.notice("/release-notes/1"))
+
+        val html = client.get("/release-notes/1").bodyAsText()
+        assertParts(
+            html, "<span class=\"muted\" id=\"draft-saved\" aria-live=\"polite\" hidden=\"hidden\">Saved as you type.</span></p>",
+            "<p id=\"draft-failed\" role=\"alert\" hidden=\"hidden\">Not saved: HERMES did not answer. Your text is still on this page; &quot;Save&quot; tries again.</p>",
+            "<p class=\"muted\" id=\"draft-autosave\" hidden=\"hidden\">What you type is saved as you go.</p>",
+            "<script>// Saves the draft of a release note as it is typed", "document.querySelector(\"form[data-autosave]\")",
+        )
+        // The script looks for what the page writes.
+        for (id in listOf("draft-saved", "draft-failed", "draft-autosave", "left-out-", "no-text-")) assertTrue("\"$id\"" in html.substringAfter("<script>"), id)
+        assertEquals(HttpStatusCode.NotFound, client.form("/release-notes/9", "title" to "x", "background" to "1").status)
+        assertEquals(HttpStatusCode.Forbidden, client.form("/release-notes/1", "title" to "x", "background" to "1", origin = "https://elsewhere.example").status)
         assertEquals("Spring 2", note(1).title)
     }
 
