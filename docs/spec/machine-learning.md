@@ -7,8 +7,9 @@ categorisation, similar work items, suggested links, load by person, suggested b
 priority, work items that look finished, suggested order, drift of the forecasts. Files covered: none yet; § Design
 names the planned ones. Tests: none yet; § Success criteria names the planned ones._
 
-Status: specified on 2026-12-24 and refined with the owner the same day (decision 0013), not implemented; to approve
-by the owner before any code. Tickets: #215, #30, #218.
+Status: approved by the owner on 2026-12-24, after its refinement of the same day (decision 0013); not implemented.
+Tickets: #215 and #30; one by wave: #218 (the record), #220 (the forecasts), #221 (the flow and the order), #222
+(the texts), #223 (the load).
 
 Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
 [0012](../decisions/0012-machine-learning-across-steering.md) (the pooled base, the other uses, the text model) and
@@ -81,8 +82,9 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
 #### The learning base
 
 - **R5.** When the record is on, HERMES keeps one learning base for the installation. For each work item of each
-  project it follows, the base holds what identifies it (tracker, project, number), what is known of it (title,
-  description, labels, weight, author, assignees, release, parent, the days of its creation, closing and due date),
+  project it follows, open or closed, whenever it was closed (R57), the base holds what identifies it (tracker,
+  project, number), what is known of it (title, description, labels, weight, author, assignees, release, parent,
+  the days of its creation, closing and due date),
   its **events**, each with its day (entered or left a workflow state, blocked or unblocked, entered or left a
   release, closed or reopened, label added or removed, weight changed, assignee changed, blocker declared or
   lifted), the **comments** people wrote on it (R39) and the **mentions** its texts make (R40). For each open
@@ -101,13 +103,22 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
 - **R39.** When a refresh of a project ends and its tracker has comments, HERMES adds to the base the comments
   people wrote among the last 20 notes of each work item (the request of `providers.md` R32), each with its text
   and its day; the author is not kept, and the notes the tracker wrote itself are left out. The older comments of a
-  work item are read once, in the background, the work items changed last first, 500 work items at most after each
-  refresh (the request of `providers.md` R28, within its bounds). A comment that was edited replaces its text; a
+  work item are read once, in the background, with its history (R57; the request of `providers.md` R28, within its
+  bounds). A comment that was edited replaces its text; a
   comment the tracker no longer gives leaves the base at the next read of its work item. With `comments` off in the
   profile, or on a tracker without comments, the base holds none and the learning page says so.
 - **R40.** When a description or a comment of a work item names another work item of a followed project (its number
   after `#`, or its web address) or a request of the links (`links.md`), HERMES keeps the mention in the base: what
   is named, the day of the text, and the sentence around it, 200 characters at most.
+- **R57.** When a project or a learning source enters the base, every work item it holds enters with it, the closed
+  ones included, however long ago they were closed. HERMES then reads from the tracker, once for each work item and
+  in the background, its history (its milestone events and its label events, `providers.md` R8) and its older
+  comments (R39), and records the events with their real days (R6): the closed work items first, the last closed
+  first, then the open ones, 500 work items at most after each refresh. A reading that the tracker refuses stops
+  until the next refresh, and the learning page says how many work items still wait (R35). A training reads every
+  closed work item of the base, whatever its age: its stays in each workflow state for the durations, its weight
+  for the effort, its labels, its release, its priority, its blockers and its links for the proposals, its texts
+  for the resemblance.
 - **R9.** When work items of several projects are compared, a workflow state counts by its rank among the workflow
   states of the profile, and a criterion (theme, type, priority) by its name in the profile (`categorisation.md`
   R1). A work item whose labels match no workflow state gives its creation and its closing only.
@@ -303,7 +314,7 @@ near-final state and the day it is closed, each next to the due date. The two re
   more, last comments that were followed by such a move within 7 days for 80 % or more of at least 5 comparable
   work items. The proposal gives its sign, the wait and "right <x> times out of <y> on your history". "Move to
   <state>" sends the form of the work item (`backlog.md` R9). For a closing, HERMES gives the link to the work item
-  in the tracker: closing a work item is not a write HERMES has (§ Open questions).
+  in the tracker: closing a work item is not a write HERMES has yet (#224).
 - **R54.** When every work item of an open milestone is done (`forecast.md` R1), and none entered it for 7 days or
   its due date has passed, HERMES proposes to close it, on the page "Milestones" and in "To do". "Close" sends the
   form of the milestone (`backlog.md` R17). This is a rule and not a learned figure: it has no gate, and shows with
@@ -325,7 +336,8 @@ near-final state and the day it is closed, each next to the due date. The two re
 #### Settings and the learning page
 
 - **R35.** When `GET /learning` is requested, HERMES answers the page "Learning · HERMES": the state of the record
-  (on or off, since when) and of the base (projects and sources, work items, events, comments, oldest day, size),
+  (on or off, since when) and of the base (projects and sources, work items of which closed, events, comments,
+  oldest day, size, and the work items whose first reading still waits, R57),
   its automatic copies with their day and size (R42), the state of the text model, and, with learning on, for each
   use its state ("shown", "not shown" with the sentence of R11, "unreliable", "model drifting", "waiting for
   history"), its measures, its reliability (R13), its relative error (R45), the answers it got (R47) and the day and
@@ -342,7 +354,7 @@ near-final state and the day it is closed, each next to the due date. The two re
 #### Words
 
 - **Example**: what was known of a work item on a day, with what happened next. A closed work item gives an example
-  for each stay in a workflow state; an open one gives a censored example (R17).
+  for each stay in a workflow state, whenever it was closed (R57); an open one gives a censored example (R17).
 - **Comparable work items**: the 30 examples (at least 5) that resemble a work item most. The resemblance, from 0 to
   1, weighs the same type, the same theme, the same priority, the same project, the same rank of workflow state,
   close weights, and the resemblance of the texts (R32). The weights of these factors are fixed, in § Design.
@@ -449,7 +461,8 @@ The keys of the `learning` object of the profile.
   second, in the background, on half of the cores at most; a copy of a base of 100,000 work items in less than
   60 s, in the background. No page waits for any of them (R18).
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
-  makes; the older comments cost one request by work item, 500 at most after a refresh (R39).
+  makes. The first reading of a work item costs three requests, two for its history and one for its older comments,
+  for 500 work items at most after a refresh (R57): a project of 10,000 work items is read in 20 refreshes.
 - **Size**: the text model adds 150 MB at most to the installer; the base takes less than 1 GB for 100,000 work
   items, comments included, and its automatic copies less than 3 GB together.
 - **Privacy**: the base, its copies, the models and the predictions stay in the data directory, readable by the
@@ -482,6 +495,10 @@ The tests below are planned: none exists while the status says "not implemented"
 - R39, R40: the comments without their authors, an edited and a deleted comment, a mention with its sentence
   (`CommentsTest.kt::keepsCommentsWithoutAuthors`, `CommentsTest.kt::followsAnEditedOrDeletedComment`,
   `MentionsTest.kt::keepsAMentionWithItsSentence`).
+- R57: the closed work items of a project enter the base, their history is read once, the closed ones first, and a
+  training reads them whatever their age (`LearningBaseTest.kt::holdsTheClosedItemsOfAProject`,
+  `CatchUpTest.kt::readsClosedItemsFirstAndOnce`, `CatchUpTest.kt::stopsWhenTheTrackerRefuses`,
+  `ExamplesTest.kt::trainsOnClosedItemsWhateverTheirAge`).
 - R9, R10: states compared by rank, other projects weighing half (`ExamplesTest.kt::poolsProjectsBelowTheMinimum`).
 - R41 to R44: the cache takes nothing from the base; one checked copy a day, the older ones pruned; a damaged base
   set aside; a restore that replaces and never merges; a newer format refused
@@ -625,7 +642,7 @@ limited to 550 days, stay what the current figures read. The copies are `backups
 | Req. | Code (planned) | Tests (planned) |
 |------|------|-------|
 | R1 to R4, R38 | `core/learning/`, `app` (switches, pages) | `LearningSwitchTest.kt`, `RecordTest.kt`, `LearningPagesTest.kt`, `SuggestionsTest.kt` |
-| R5 to R10, R39, R40 | `storage` (the base), `Examples.kt`, `Mentions.kt`, `app` (record, comments) | `LearningBaseTest.kt`, `ExamplesTest.kt`, `CommentsTest.kt`, `MentionsTest.kt` |
+| R5 to R10, R39, R40, R57 | `storage` (the base), `Examples.kt`, `Mentions.kt`, `app` (record, comments, first reading) | `LearningBaseTest.kt`, `ExamplesTest.kt`, `CommentsTest.kt`, `MentionsTest.kt`, `CatchUpTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
 | R20 to R24, R48 to R50 | `RemainingTime.kt`, `EffortForecast.kt`, `Scenario.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `EffortForecastTest.kt`, `ScenarioTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
@@ -639,6 +656,17 @@ limited to 550 days, stay what the current figures read. The copies are `backups
 
 - **The owner's three answers** (2026-12-24, decision 0012): one base per installation with every project; every
   steering figure that can profit; a small text model shipped, offline.
+- **Approved by the owner on 2026-12-24**, with the recommended answers of the questions that were open: a learning
+  source is a project, 50 at most, not a whole group; the record and the backups ship in the next minor version,
+  before the cutover (#218); the right decides alone who sees a line of the load; the waves come in the order of the
+  status line, the record first; closing a work item becomes an action of HERMES, specified on its own (#224), and
+  R53 links to the tracker until then; the record is on by default for every installation; one copy a day, kept 7
+  days and 4 weeks. The text model is the one question left (§ Open questions).
+- **The closed work items of a project are training material, all of them** (owner, 2026-12-24): the base holds them
+  from the first record, however old, and reads their history from the tracker before that of the open ones, since
+  they are the resolved cases every model learns from (R57). The cache already holds them: a refresh reads the
+  whole project (`storage.md`, § Decisions and pitfalls). Rejected: recording only what happens from the first
+  record on, which would leave a model nothing to learn from for months.
 - **The owner's refinements** (2026-12-24, decision 0013): the comments are read; HERMES proposes links, blockers, a
   release, a priority and the labels of the criteria; the end of a release and of a work item is given as dates
   and as actions to carry out, not as due dates to write; the drift is followed for the forecasts and for the
@@ -673,7 +701,7 @@ limited to 550 days, stay what the current figures read. The copies are `backups
 - **Proposals reuse the actions of the pages** (2026-12-24): a criterion, a link, a priority, a release, a workflow
   state, the closing of a milestone and an initiative already have their form and their guards. "Add as blocker" is
   the one new action, and plans what the mirror already plans. Closing a work item has no action in HERMES: the
-  proposal links to the tracker until the owner decides (§ Open questions).
+  proposal links to the tracker until that action exists (#224).
 - **Comparable items first, heavier models only if needed** (2026-12-24): decision 0008 starts with a similarity
   model and names gradient boosting and survival forests for large bases. The comparable-items method is
   explainable by construction (R14) and runs in common code. A heavier model enters only if this one fails the
@@ -703,25 +731,26 @@ limited to 550 days, stay what the current figures read. The copies are `backups
 
 ### Open questions
 
-To answer before the status changes; each has a recommended answer.
+One question is left, which the fourth wave waits for (#222); the others were answered with the approval
+(§ Decisions and pitfalls).
 
-1. **Which text model and which runtime?** To choose by measure on the reference base, among small multilingual
-   sentence models run on the JVM, with a licence that the AGPL accepts and the bound of 150 MB. Recommended: decide
-   at the fourth wave, when the resemblance by words has given its baseline.
-2. **Is 150 MB more in the installer acceptable?** Recommended: yes, with a build without the model kept possible.
-3. **May a learning source be a whole group of projects?** Recommended: a list of projects at first, 50 at most.
-4. **Which version ships the record and the backups** (R5 to R8, R38 to R44, the first form of R35; #218)? The
-   owner asked for the record from now on. Recommended: the next minor version, before the cutover, once this part
-   of the spec is approved, even if the rest is still discussed.
-5. **Does a person see their own line of the load without the right?** Recommended: no; the right decides alone.
-6. **Order of the waves** after the record: the forecasts (ML1, ML2, ML3, ML7 and ML17, with R45 to R50 and R54);
-   the flow and the order (ML4, ML6 and ML16, then ML5 and ML10); the texts (ML8, ML9, ML11, ML13, ML14, ML15); the
-   load (ML12). Recommended: this order, which is that of decision 0008 with the new uses after.
-7. **Should HERMES close a work item?** It closes and reopens milestones, not work items. Recommended: yes, as an
-   action of the work item form with its guards, in an issue of its own; until then R53 links to the tracker.
-8. **Is the record on by default right for every installation**, not only the owner's? Recommended: yes, since it
-   is local and shows nothing; the user page of the settings says so in its first lines.
-9. **Is one copy a day, kept 7 days and 4 weeks, enough?** Recommended: yes; the file on request covers the rest.
+1. **Which text model?** Three candidates were looked at on 2026-12-24, each under a licence the AGPL accepts and
+   with French and English among its languages:
+   - a **static model**, `sentence-transformers/static-similarity-mrl-multilingual-v1` (Apache 2.0, 50 languages):
+     a table of 105,879 word pieces by 1,024 dimensions, trained so that its first 512 or 256 dimensions stay
+     usable (0.15 % and 0.56 % lost, on its card). A text is the mean of the vectors of its word pieces: it runs in
+     common Kotlin without a runtime, gives the same vector to the bit on every machine (R16), and reads a text
+     about a hundred times faster than a transformer. Its card gives 92 % of the similarity score of
+     `multilingual-e5-small` and says it is made for similarity and classification, not for search. At 256
+     dimensions in half precision it weighs about 54 MB;
+   - a **small transformer**, `intfloat/multilingual-e5-small` (MIT) or
+     `ibm-granite/granite-embedding-97m-multilingual-r2` (Apache 2.0), 384 dimensions each: a better score, for
+     about 110 MB once quantised, a native runtime to ship (ONNX Runtime), and vectors whose last bits may change
+     from one processor to another;
+   - another static model, `minishlab/potion-multilingual-128M` (MIT): larger, for a lower similarity score.
+
+   Recommended: ship the static model at 256 dimensions, and measure a transformer only if the static model does
+   not beat the words on the replay (R32). The bound of 150 MB then becomes 60 MB. To confirm by the owner.
 
 ### Impacts on existing specs
 
