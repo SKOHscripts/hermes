@@ -207,6 +207,9 @@ then shadow run with zero difference, then done.
   SKOHscripts/wip.
 - [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), with the choice of the code to share with
   Kairos.
+- [Machine learning across steering](../decisions/0012-machine-learning-across-steering.md) (#215): one learning
+  base for every project of an installation, and the uses beyond forecasts, specified in
+  [`machine-learning.md`](../spec/machine-learning.md).
 
 ## Risks
 
