@@ -10,7 +10,8 @@ embedded. Files covered:
 `ReleaseNotePdfTest.kt`, `ReleaseNotesPageTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: the drafts implemented on 2026-12-19 (#141), the export as a PDF and its embedded images on 2026-12-19
-(#142). Tickets: #20, #141, #142.
+(#142); the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24. Tickets: #20, #141,
+#142, #204.
 
 ## 1. Business need
 
@@ -55,13 +56,13 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 
 #### The drafts
 
-- **R5.** When `GET /release-notes` is requested, HERMES answers the page "Release notes · HERMES": the
-  navigation, where "Release notes" follows "Themes", the heading, the project line, the notice of the last action
-  once, and the drafts of the project, the last saved first, in a table: the title, which links to the draft, the
-  parents as "#a, #b", the number of sections, and the day and time of the last save; "No draft yet." when there
-  is none; each row ends with the link "PDF" (R11). Under "New release note", a form takes the parent work items, "their numbers separated by spaces or
-  commas", required, an optional title of 500 characters at most, and the button "Create the draft" (REL-06,
-  REL-17).
+- **R5.** When `GET /release-notes` is requested, HERMES answers the page "Release notes · HERMES": the navigation
+  (`application-theme.md` R4), the heading, the project line, the notice of the last action once, and the drafts of
+  the project, the last saved first, in a table: the title, which links to the draft, the parents as "#a, #b", in
+  the monospace, the number of sections, the state of the draft (R15), and the day and time of the last save, in the
+  monospace; "No draft yet." when there is none; each row ends with the link "PDF" (R11). Under "New release note",
+  a form takes the parent work items, "their numbers separated by spaces or commas", required, an optional title of
+  500 characters at most, and the button "Create the draft" (REL-06, REL-17).
 - **R6.** When that form is sent (`POST /release-notes`), HERMES reads the numbers (R1), separated by spaces,
   commas or semicolons. Without number it says "A release note needs the number of one parent work item or more."
   and creates nothing. Else it reads each parent (R2); when one gave neither title, nor description, nor child, it
@@ -72,15 +73,18 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   reads of the tracker failed, the first: <what>: <reason>." follows either notice, `<what>` being "the children
   of #<n>", "work item #<n>" or "the work items related to #<n>", and each failure is logged. The profile always
   names its delivery tracker, so the form is never disabled (REL-07, REL-10).
-- **R7.** When `GET /release-notes/<id>` is requested, HERMES answers the page "Release note · HERMES" of that
-  draft of the project, or 404 when the project has none of that number: the title as heading, the notice once,
-  the line "Parents: #a, #b · <n> sections · last saved <day and time>", and one form with the title, required;
-  the summary; under "Header table", one group of seven fields per component, "Software", "URL", "Version",
-  "Type", "Format", "Release note URL" and "Date", then one empty group, "New component"; under "Sections (<n>)",
-  one group per section in their order, named by the number of its work item, with the box "Include", the heading
-  and the text; under "Additional elements", the final section; and the button "Save". After it come the button
-  "Resync", a box to tick with the button "Delete", the link "Export as PDF" (R11), and the link "Back to the
-  drafts" (REL-12, REL-14, REL-15).
+- **R7.** When `GET /release-notes/<id>` is requested, HERMES answers the page "Release note · HERMES" of that draft
+  of the project, or 404 when the project has none of that number: the title as heading, with beside it the buttons
+  "Export as PDF" (R11) and "Back to the drafts"; the notice once; the line "Parents: #a, #b · <n> sections · last
+  saved <day and time>", the numbers and the time in the monospace, followed by the state of the draft (R15); and
+  one form with the title, required; the summary; under "Header table", one group of seven fields per component,
+  "Software", "URL", "Version", "Type", "Format", "Release note URL" and "Date", then one empty group, "New
+  component"; under "Sections (<n>)", one group per section in their order, named by the number of its work item, in
+  the monospace, followed by the chip "left out" for a section that is not included and by the outlined chip "no
+  text" for an included one whose text is blank, with the box "Include", the heading and the text; under "Additional
+  elements", the final section; and the button "Save", followed by "The PDF is the draft as last saved, with the
+  included sections.". After it come the button "Resync" and a box to tick with the button "Delete" (REL-12, REL-14,
+  REL-15).
 - **R8.** When that form is sent (`POST /release-notes/<id>`), HERMES replaces the title, trimmed and cut at 500
   characters, a blank one keeping the old; the summary and the final section; the header table, built from the
   groups in their order, each value trimmed, a group with seven empty fields being left out, so that emptying a
@@ -99,6 +103,11 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   ticked, and says "Tick the box to delete the draft."; ticked, it deletes the draft, comes back to the list and
   says "Deleted: <title>."; 404 for an unknown draft. Nothing of these pages writes to the tracker, and the four
   forms answer 403 to a form of another site (`work-queues.md` R34) (REL-06).
+- **R15.** When HERMES tells the state of a draft, on the list of R5 and on the page of R7, it reads what its PDF
+  would print (R12): "no section included", in an outlined chip, when the draft includes no section; "<n> sections
+  without text", in an outlined chip, when <n> included sections have a blank text, which the PDF prints as "No
+  content for this item."; and "ready", in a plain chip, otherwise (`application-theme.md` R8). A section left out
+  counts for nothing. The state is counted from the draft as last saved, and is kept nowhere.
 
 #### The export
 
@@ -177,13 +186,14 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   (`ReleaseNotesPageTest.kt::createsADraftFromItsParents`).
 - R4: the fixture `release-notes/defaultTitle.json`, replayed, and the titles of three drafts
   (`ReleaseNotesPageTest.kt::createsADraftFromItsParents`).
-- R5: the empty page with its form, then the table, its order, its link and the drafts of another project left out
-  (`ReleaseNotesPageTest.kt::listsTheDrafts`).
+- R5: the empty page with its form, then the table, its order, its link, the state of each draft in its chip and the
+  drafts of another project left out (`ReleaseNotesPageTest.kt::listsTheDrafts`).
 - R6: the draft created from two parents, its sections, the three titles, no number, an unreadable parent, a form
   of another site, and no write attempt (`ReleaseNotesPageTest.kt::createsADraftFromItsParents`), and
   `ReleaseNotesPageTest.kt::fallsBackOnTheRelatedWorkItems` for the sentence of the failed reads.
-- R7: each field of the form, the order of the sections, the empty component, the other forms, an unknown draft
-  (`ReleaseNotesPageTest.kt::showsTheDraftToEdit`).
+- R7: the buttons beside the title, the line and the state after it, each field of the form, the order of the
+  sections, the chip of a section left out and of one without text, the empty component, the other forms, an unknown
+  draft (`ReleaseNotesPageTest.kt::showsTheDraftToEdit`).
 - R8: each part replaced, the line ends, an unticked box, an empty component left out, a blank title, a section
   the form does not carry, an unknown draft, a form of another site (`ReleaseNotesPageTest.kt::savesADraft`), and
   the fixture `release-notes/componentTable.json`, replayed.
@@ -205,6 +215,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   (`ReleaseNotePdfTest.kt::embedsTheImages`); through the page, an upload read with the token, an image of another
   host not read, a section left out not read, and the two log lines
   (`ReleaseNotesPageTest.kt::exportsADraftAsAPdf`).
+- R15: a draft that is ready, included sections without text, a blank text, a section left out, a draft that
+  includes nothing and one without section (`ReleaseNotesTest.kt::tellsTheStateOfADraft`).
 - R10: the box not ticked, the deletion and its notice, an unknown draft, a form of another site
   (`ReleaseNotesPageTest.kt::deletesADraft`).
 
@@ -270,6 +282,17 @@ its creation and of its last save beside it.
 
 ### Decisions and pitfalls
 
+- **The state of a draft is what its PDF would lack, counted and never stored** (2026-12-24, #204): the approved
+  look asks for a chip that tells the state of a draft, and a draft has no state of its own: nobody declares it
+  finished. What can be told without asking is what the export would print in place of a text, "No content for this
+  item." and "No section is included." (R12), so the chip says that before the export does. It is outlined when
+  something lacks and plain when the draft is "ready": green is kept for what is done (`application-theme.md` R8),
+  and a draft is never done here, it is sent. Rejected: a state stored with the draft ("to review", "sent"), a field
+  to keep up by hand that the reference does not have; "edited or not", which a resync or a save without change
+  would make false.
+- **"Export as PDF" and "Back to the drafts" are buttons beside the title of a draft** (2026-12-24, #204): they were
+  two links under the forms, after a long page. The sentence that says what the PDF holds stays under "Save", where
+  it matters: the export reads the draft as last saved, not the fields being typed.
 - **A new section never shares the order of a kept one** (2026-12-19, #141): the reference gives a new work item
   its position in the fresh list, which can equal the order of a kept section (REL-16). The owner decided on
   2026-12-18 that the defect is fixed; a new section comes after the last kept order.

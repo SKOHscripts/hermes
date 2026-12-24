@@ -77,9 +77,10 @@ no value of its own and nothing fetched from elsewhere.
   the dashboard of a version, a projected end or a cautious date that is late (an outline, `forecast.md` R17), and,
   on "Categorise", a criterion that is missing, a theme to specify and a score short of its criteria (an outline,
   `categorisation.md` R10), and, on the pages of the themes, a state whose development is done (green) and the open
-  items without state (an outline, `themes.md` R4, R8). The bar of a release on the roadmap is red when the release
-  is late or overloaded, green when it is done, and of the colour of the text otherwise (parts of FCS-29 and
-  RPT-07).
+  items without state (an outline, `themes.md` R4, R8), and, on the pages of the release notes, a draft or a section
+  whose PDF would lack a text (an outline, `release-notes.md` R15). The bar of a release on the roadmap is red when
+  the release is late or overloaded, green when it is done, and of the colour of the text otherwise (parts of FCS-29
+  and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
   team" on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links",
   "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
@@ -92,7 +93,10 @@ no value of its own and nothing fetched from elsewhere.
   items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme (`work-queues.md` R25). A
   download of the page stands there too, as a link with the look of a neutral button: "Export as CSV" on "Work
   items" (`backlog.md` R7). "Read the history" follows "Refresh" on "Milestones", a neutral button (`storage.md`
-  R26).
+  R26). The pages that say no refresh write their title and the line under it in the same block: "Categorise"
+  (`categorisation.md` R10), "Release notes" and a draft (`release-notes.md` R5, R7). The links that leave a page
+  stand beside its title as neutral buttons too: "All themes" and "Its work items" on the report of a theme
+  (`themes.md` R8), "Export as PDF" and "Back to the drafts" on a draft (`release-notes.md` R7).
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
   monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
   figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
@@ -111,7 +115,8 @@ no value of its own and nothing fetched from elsewhere.
   monospace and stay on one line, a text that starts with a day has that day alone in the monospace, and each label
   is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4); "Milestones" follows for its
   table (`backlog.md` R15), "Categorise" for both (`categorisation.md` R10), the pages of the themes for the labels
-  and the numbers outside the block that is copied (`themes.md` R4, R5, R8).
+  and the numbers outside the block that is copied (`themes.md` R4, R5, R8), those of the release notes for the
+  parents, the sections and the last save (`release-notes.md` R5, R7).
 
 ### Business rules and data
 
@@ -259,11 +264,11 @@ None. The script keeps the path and the position of the page in the session stor
 | R5 | `assets/app.css`, `Theme.kt`, the pages that read the project | `tools/test_application_theme.py`, `ThemeTest.kt` |
 | R6 | `assets/app.js` | manual |
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
-| R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
+| R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 | R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
-| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ReleaseNotesPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`, `versionDashboard`), `CategorisationPage.kt`, `ThemesPage.kt`, `TeamFlowPanel.kt`, `DependencyPanels.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls
 

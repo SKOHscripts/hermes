@@ -2,6 +2,8 @@ package com.skohscripts.hermes.core.releasenotes
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ReleaseNotesTest {
     private fun section(item: Long, order: Int, body: String = "", included: Boolean = true) = NoteSection(item, "#$item", body, order, included)
@@ -23,6 +25,24 @@ class ReleaseNotesTest {
             resyncMerge(kept, fresh),
         )
         assertEquals(listOf(section(16, 0)), resyncMerge(emptyList(), listOf(section(16, 4))))
+    }
+
+    /** release-notes R15: a draft is ready when it includes a section and each included one has a text; a blank text, a section left out and a draft that includes nothing are told apart. */
+    @Test
+    fun tellsTheStateOfADraft() {
+        fun state(vararg sections: NoteSection) = draftState(ReleaseNote(listOf(1L), "Note", sections.toList()))
+        assertEquals(DraftState(2, 0), state(section(1, 0, "text"), section(2, 1, "more")))
+        assertTrue(state(section(1, 0, "text")).ready)
+        // Blank is what the PDF calls no content: spaces and line ends are no text.
+        assertEquals(DraftState(3, 2), state(section(1, 0, "text"), section(2, 1, ""), section(3, 2, " \n\t")))
+        assertFalse(state(section(1, 0, "text"), section(2, 1, "")).ready)
+        // A section left out is not printed: its empty text is no lack.
+        assertEquals(DraftState(1, 0), state(section(1, 0, "text"), section(2, 1, "", included = false)))
+        assertTrue(state(section(1, 0, "text"), section(2, 1, "", included = false)).ready)
+        // Nothing included, or no section at all: nothing to print.
+        assertEquals(DraftState(0, 0), state(section(1, 0, "text", included = false)))
+        assertFalse(state(section(1, 0, "text", included = false)).ready)
+        assertFalse(state().ready)
     }
 
     /** release-notes R9: when a read failed, every section is kept, and the new work items are still added. */

@@ -78,7 +78,7 @@ class ReleaseNotesPageTest {
 
     private fun assertParts(html: String, vararg parts: String) = parts.forEach { assertTrue(it in html, "missing: $it") }
 
-    /** release-notes R5: the page lists the drafts, the last saved first, with their parents and sections, and has the form of a new one. */
+    /** release-notes R5: the page lists the drafts, the last saved first, with their parents, their sections and their state in a chip, and has the form of a new one. */
     @Test
     fun listsTheDrafts() = pages { client ->
         val empty = client.get("/release-notes").bodyAsText()
@@ -90,14 +90,23 @@ class ReleaseNotesPageTest {
         assertEquals(0, rows(empty).size)
         store.createReleaseNote(API, PROJECT, ReleaseNote(listOf(1L, 2L), "First <note>", listOf(NoteSection(1, "#1", "", 0), NoteSection(2, "#2", "", 1))))
         store.createReleaseNote(API, PROJECT, ReleaseNote(listOf(3L), "Second", emptyList()))
+        store.createReleaseNote(API, PROJECT, ReleaseNote(listOf(4L), "Third", listOf(NoteSection(4, "#4", "Text", 0), NoteSection(5, "#5", "", 1, included = false))))
         store.createReleaseNote(API, "other/project", ReleaseNote(listOf(3L), "Elsewhere", emptyList()))
         val html = client.get("/release-notes").bodyAsText()
         assertEquals(
-            listOf(listOf("Title", "Parents", "Sections", "Last saved", "PDF"), listOf("Second", "#3", "0", "PDF"), listOf("First <note>", "#1, #2", "2", "PDF")),
-            rows(html).mapIndexed { index, row -> if (index == 0) row else row.take(3) + row.last() },
+            listOf(
+                listOf("Title", "Parents", "Sections", "State", "Last saved", "PDF"),
+                // What the PDF of each would lack: nothing, a section to include, the text of two sections.
+                listOf("Third", "#4", "2", "ready", "PDF"), listOf("Second", "#3", "0", "no section included", "PDF"), listOf("First <note>", "#1, #2", "2", "2 sections without text", "PDF"),
+            ),
+            rows(html).mapIndexed { index, row -> if (index == 0) row else row.take(4) + row.last() },
         )
-        assertTrue(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}").matches(rows(html)[1][3]))
-        assertParts(html, "<a href=\"/release-notes/2\">Second</a>", "<a href=\"/release-notes/1\">First &lt;note&gt;</a>", "<a href=\"/release-notes/2/export.pdf\">PDF</a>")
+        assertTrue(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}").matches(rows(html)[1][4]))
+        assertParts(
+            html, "<a href=\"/release-notes/2\">Second</a>", "<a href=\"/release-notes/1\">First &lt;note&gt;</a>", "<a href=\"/release-notes/2/export.pdf\">PDF</a>",
+            "<td><span class=\"mono\">#1, #2</span></td>", "<td><span class=\"chip\">ready</span></td>", "<td><span class=\"chip chip-watch\">no section included</span></td>",
+            "<td><span class=\"chip chip-watch\">2 sections without text</span></td>",
+        )
     }
 
     /** release-notes R3, R4, R6: a draft is created from the parents typed, each with its children, under the title typed or the default one; no number, an unreadable parent and a form of another site create nothing. */
@@ -151,29 +160,39 @@ class ReleaseNotesPageTest {
         assertEquals(listOf("release notes: the children of #1: the tracker answered HTTP 500"), errors)
     }
 
-    /** release-notes R7: the page of a draft shows its line, the form of its title, summary, header table, sections in order and final section, and the forms that resync and delete it; an unknown draft is not found. */
+    /**
+     * release-notes R7: the page of a draft shows the buttons beside its title, its line and its state, the form of its title,
+     * summary, header table, sections in order, each with what the PDF will do of it, and final section, and the forms that
+     * resync and delete it; an unknown draft is not found.
+     */
     @Test
     fun showsTheDraftToEdit() = pages { client ->
         store.createReleaseNote(
             API, PROJECT,
             ReleaseNote(
-                listOf(1L), "Spring <1>", listOf(NoteSection(13, "#13 Later", "Second\ntext", 1, included = false), NoteSection(12, "#12 First", "One & two", 0)),
+                listOf(1L), "Spring <1>", listOf(NoteSection(13, "#13 Later", "Second\ntext", 1, included = false), NoteSection(12, "#12 First", "One & two", 0), NoteSection(14, "#14 Empty", " ", 2)),
                 intro = "Summary text", extra = "Thanks", components = listOf(mapOf("software" to "Billing", "version" to "2.1.0")),
             ),
         )
         val html = client.get("/release-notes/1").bodyAsText()
         assertParts(
-            html, "<title>Release note · HERMES</title>", "<h1>Spring &lt;1&gt;</h1>", "Parents: #1 · 2 sections · last saved ",
+            html, "<title>Release note · HERMES</title>", "<h1>Spring &lt;1&gt;</h1>", "Parents: <span class=\"mono\">#1</span> · 3 sections · last saved <span class=\"mono\">",
+            "</span> <span class=\"chip chip-watch\">1 section without text</span></p>",
+            "<a href=\"/release-notes/1/export.pdf\" class=\"button button-secondary\">Export as PDF</a>", "<a href=\"/release-notes\" class=\"button button-secondary\">Back to the drafts</a>",
+            "<legend><span class=\"mono\">#12</span></legend>", "<legend><span class=\"mono\">#13</span> <span class=\"chip\">left out</span></legend>",
+            "<legend><span class=\"mono\">#14</span> <span class=\"chip chip-watch\">no text</span></legend>",
+            "<p class=\"muted\">The PDF is the draft as last saved, with the included sections.</p>",
             "<form action=\"/release-notes/1\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"Spring &lt;1&gt;\" required=\"required\" maxlength=\"500\" size=\"80\">",
             "<textarea rows=\"4\" cols=\"100\" name=\"intro\">Summary text</textarea>", "<legend>Component 1</legend>", "<input type=\"text\" name=\"software\" value=\"Billing\">",
-            "<input type=\"text\" name=\"version\" value=\"2.1.0\">", "<legend>New component</legend>", "<input type=\"text\" name=\"releaseNoteUrl\" value=\"\">", "<h2>Sections (2)</h2>",
+            "<input type=\"text\" name=\"version\" value=\"2.1.0\">", "<legend>New component</legend>", "<input type=\"text\" name=\"releaseNoteUrl\" value=\"\">", "<h2>Sections (3)</h2>",
             "<input type=\"checkbox\" name=\"included-12\" checked=\"checked\">", "<input type=\"text\" name=\"heading-12\" value=\"#12 First\" size=\"80\">",
             "<textarea rows=\"8\" cols=\"100\" name=\"body-12\">One &amp; two</textarea>", "<input type=\"checkbox\" name=\"included-13\">", "<textarea rows=\"8\" cols=\"100\" name=\"body-13\">Second\ntext</textarea>",
             "<textarea rows=\"6\" cols=\"100\" name=\"extra\">Thanks</textarea>", "<button type=\"submit\" class=\"button-primary\">Save</button>",
             "<form action=\"/release-notes/1/refresh\" method=\"post\">", "<button type=\"submit\">Resync</button>",
-            "<form action=\"/release-notes/1/delete\" method=\"post\">", "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\">", "<a href=\"/release-notes/1/export.pdf\">Export as PDF</a>",
-            "<a href=\"/release-notes\">Back to the drafts</a>",
+            "<form action=\"/release-notes/1/delete\" method=\"post\">", "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\">",
         )
+        // The two links are beside the title, and nowhere else.
+        assertEquals(1, Regex("export\\.pdf").findAll(html).count())
         assertTrue(html.indexOf("name=\"heading-12\"") < html.indexOf("name=\"heading-13\""))
         assertEquals(14, Regex("<input type=\"text\" name=\"(software|url|version|type|format|releaseNoteUrl|date)\"").findAll(html).count())
         for (unknown in listOf("/release-notes/9", "/release-notes/abc")) assertEquals(HttpStatusCode.NotFound, client.get(unknown).status)

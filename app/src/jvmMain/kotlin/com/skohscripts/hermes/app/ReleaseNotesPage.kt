@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.releasenotes.componentTable
 import com.skohscripts.hermes.core.releasenotes.defaultTitle
 import com.skohscripts.hermes.core.releasenotes.draftSections
+import com.skohscripts.hermes.core.releasenotes.draftState
 import com.skohscripts.hermes.core.releasenotes.imageSources
 import com.skohscripts.hermes.core.releasenotes.parentNumbers
 import com.skohscripts.hermes.core.releasenotes.releaseParent
@@ -39,7 +40,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.BODY
 import kotlinx.html.ButtonType
+import kotlinx.html.DIV
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.ThScope
 import kotlinx.html.a
@@ -48,12 +51,12 @@ import kotlinx.html.button
 import kotlinx.html.checkBoxInput
 import kotlinx.html.fieldSet
 import kotlinx.html.form
-import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.label
 import kotlinx.html.legend
 import kotlinx.html.p
 import kotlinx.html.role
+import kotlinx.html.span
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -147,10 +150,9 @@ internal fun Application.releaseNotesPages(
     suspend fun draft(call: ApplicationCall): ReleaseNote? =
         call.parameters["id"]?.toLongOrNull()?.let { withContext(Dispatchers.IO) { store.releaseNote(delivery.apiUrl, delivery.project, it) } }
 
-    fun BODY.header(current: String, heading: String, viewer: Viewer?) {
+    fun BODY.header(current: String, heading: String, viewer: Viewer?, actions: (DIV.() -> Unit)? = null) {
         pagesNav(current, viewer)
-        h1 { +heading }
-        p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+        pageTitle(heading, { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }, actions)
         notice.take()?.let {
             p {
                 role = "status"
@@ -171,14 +173,15 @@ internal fun Application.releaseNotesPages(
                         p { +message("releaseNotes.none") }
                     } else {
                         table {
-                            thead { tr { for (column in listOf("title", "parents", "sections", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
+                            thead { tr { for (column in listOf("title", "parents", "sections", "state", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
                             tbody {
                                 for (note in drafts) {
                                     tr {
                                         td { a(href = "/release-notes/${note.id}") { +note.title } }
-                                        td { +note.parents.joinToString { "#$it" } }
+                                        td { span(MONO) { +note.parents.joinToString { "#$it" } } }
                                         td { +"${note.sections.size}" }
-                                        td { +localTime(Instant.ofEpochMilli(note.updatedAt)) }
+                                        td { draftChip(note) }
+                                        td { span(MONO) { +localTime(Instant.ofEpochMilli(note.updatedAt)) } }
                                         td { a(href = "/release-notes/${note.id}/export.pdf") { +message("releaseNotes.column.pdf") } }
                                     }
                                 }
@@ -229,8 +232,18 @@ internal fun Application.releaseNotesPages(
             call.respondHtml {
                 pageHead(message("releaseNote.pageTitle"))
                 body {
-                    header(call.request.path(), note.title, call.viewer)
-                    p { +message("releaseNote.line", note.parents.joinToString { "#$it" }, note.sections.size, localTime(Instant.ofEpochMilli(note.updatedAt))) }
+                    header(call.request.path(), note.title, call.viewer) {
+                        a(href = "/release-notes/${note.id}/export.pdf", classes = LINK_BUTTON) { +message("releaseNote.export") }
+                        a(href = "/release-notes", classes = LINK_BUTTON) { +message("releaseNote.back") }
+                    }
+                    p {
+                        +"${message("releaseNote.parents")} "
+                        span(MONO) { +note.parents.joinToString { "#$it" } }
+                        +" · ${message("releaseNote.sectionCount", note.sections.size)} · ${message("releaseNote.lastSaved")} "
+                        span(MONO) { +localTime(Instant.ofEpochMilli(note.updatedAt)) }
+                        +" "
+                        draftChip(note)
+                    }
                     editForm(note)
                     form(action = "/release-notes/${note.id}/refresh", method = FormMethod.post) {
                         p {
@@ -251,11 +264,6 @@ internal fun Application.releaseNotesPages(
                             button(type = ButtonType.submit) { +message("releaseNote.delete") }
                         }
                     }
-                    p {
-                        a(href = "/release-notes/${note.id}/export.pdf") { +message("releaseNote.export") }
-                        +" ${message("releaseNote.export.hint")}"
-                    }
-                    p { a(href = "/release-notes") { +message("releaseNote.back") } }
                 }
             }
         }
@@ -315,6 +323,16 @@ internal fun Application.releaseNotesPages(
     }
 }
 
+/** The state of a draft in its chip (release-notes R15): what its PDF would lack, outlined, or "ready". */
+private fun FlowOrPhrasingContent.draftChip(note: ReleaseNote) {
+    val state = draftState(note)
+    when {
+        state.included == 0 -> chip(message("releaseNote.state.noSection"), "watch")
+        state.withoutText > 0 -> chip(message("releaseNote.state.withoutText", state.withoutText), "watch")
+        else -> chip(message("releaseNote.state.ready"))
+    }
+}
+
 /** The form that saves a draft (release-notes R7): its title, summary, header table, sections and final section. */
 private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-notes/${note.id}", method = FormMethod.post) {
     fun area(key: String, name: String, text: String, rows: Int) = p {
@@ -356,7 +374,17 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
     h2 { +message("releaseNote.sections", "${note.sections.size}") }
     for (section in note.sections.sortedBy { it.order }) {
         fieldSet {
-            legend { +"#${section.item}" }
+            legend {
+                span(MONO) { +"#${section.item}" }
+                // What the PDF will do of the section, said where it is edited (release-notes R15).
+                if (!section.included) {
+                    +" "
+                    chip(message("releaseNote.section.leftOut"))
+                } else if (section.body.isBlank()) {
+                    +" "
+                    chip(message("releaseNote.section.noText"), "watch")
+                }
+            }
             p {
                 label {
                     checkBoxInput(name = "included-${section.item}") { checked = section.included }
@@ -377,4 +405,5 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
     h2 { +message("releaseNote.extra") }
     area("releaseNote.extra.hint", "extra", note.extra, 6)
     p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("releaseNote.save") } }
+    p(SECONDARY) { +message("releaseNote.export.hint") }
 }

@@ -26,6 +26,17 @@ data class ReleaseNote(
     val updatedAt: Long = 0,
 )
 
+/**
+ * What the PDF of a draft would lack (release-notes R15): the sections it has [included], and those of them
+ * [withoutText], which it prints as having no content.
+ */
+data class DraftState(val included: Int, val withoutText: Int) {
+    val ready: Boolean get() = included > 0 && withoutText == 0
+}
+
+/** The state of [note] as last saved (release-notes R15): a section left out counts for nothing. */
+fun draftState(note: ReleaseNote): DraftState = DraftState(note.sections.count { it.included }, note.sections.count { it.included && it.body.isBlank() })
+
 /** The fields of a component of the header table, in the order of its rows (release-notes R8). */
 val COMPONENT_FIELDS = listOf("software", "url", "version", "type", "format", "releaseNoteUrl", "date")
 
