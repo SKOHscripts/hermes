@@ -21,9 +21,9 @@ what. Tickets: #215 and #30; one by wave: #218 (the
 record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
 
 Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
-[0012](../decisions/0012-machine-learning-across-steering.md) (the pooled base, the other uses, the text model) and
+[0012](../decisions/0012-machine-learning-across-steering.md) (the pooled base, the other uses, the text model),
 [0013](../decisions/0013-learning-record-and-proposals.md) (the record from now on, the backups, the comments, the
-proposals, the drift).
+proposals, the drift) and [0014](../decisions/0014-text-model.md) (which text model, and its source record).
 
 ## 1. Business need
 
@@ -312,6 +312,13 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   beats the resemblance by words on the replay of R11, and the resemblance by words elsewhere, and when the model
   cannot be loaded; the learning page says which. A text is read by the model once, in the background, and again
   when it changes. HERMES writes no text of its own: what it shows of a text is a sentence quoted from a work item.
+- **R58.** When HERMES is packaged with its text model, the model comes with its **source record**: its name and
+  its publisher, the address it was fetched from, the exact revision, the day it was fetched, its licence with the
+  licence text, its description as the publisher wrote it on that day (its card), the dimensions kept and the
+  SHA-256 of the file shipped. The learning page shows the record, and the card in full, from the package alone and
+  without a request (R3): they stay readable when the address changes or disappears. A model file that does not
+  match the SHA-256 of its record is not loaded: the resemblance by words is used, and the learning page says so
+  (R32). A HERMES that changes its model changes the record with it.
 
 #### Proposed ends (first and fourth waves)
 
@@ -347,15 +354,14 @@ near-final state and the day it is closed, each next to the due date. The two re
 
 #### Settings and the learning page
 
-- **R35.** When `GET /learning` is requested, HERMES answers the page "Learning · HERMES": the state of the record
-  (on or off, since when) and of the base (projects and sources, work items of which closed, events, comments,
-  oldest day, size, and the work items whose first reading still waits, R57),
-  its automatic copies with their day and size (R42), the state of the text model, and, with learning on, for each
-  use its state ("shown", "not shown" with the sentence of R11, "unreliable", "model drifting", "waiting for
-  history"), its measures, its reliability (R13), its relative error (R45), the answers it got (R47) and the day and
-  duration of its last training. The administrator has "Train now", "Save the base to a file", "Restore" and
-  "Forget what was learned", the last two after a confirmation that names what is replaced or deleted. With
-  learning off the page says so and how to turn it on.
+- **R35.** When `GET /learning` is requested, HERMES answers the page "Learning · HERMES": the state of the record (on
+  or off, since when) and of the base (projects and sources, work items of which closed, events, comments, oldest day,
+  size, and the work items whose first reading still waits, R57), its automatic copies with their day and size (R42),
+  the state of the text model and its source record (R58), and, with learning on, for each use its state ("shown", "not
+  shown" with the sentence of R11, "unreliable", "model drifting", "waiting for history"), its measures, its reliability
+  (R13), its relative error (R45), the answers it got (R47) and the day and duration of its last training. The
+  administrator has "Train now", "Save the base to a file", "Restore" and "Forget what was learned", the last two after
+  a confirmation that names what is replaced or deleted. With learning off the page says so and how to turn it on.
 - **R36.** When the profile has a `learning` object, HERMES reads its keys (§ Settings), each with its default and
   its bounds; a value out of bounds is refused when the profile is checked (`settings.md` R3), with the key named.
 - **R37.** When a use is added to HERMES, it enters through the base (R5) and obeys R1 to R4 and R11 to R19, by an
@@ -519,7 +525,8 @@ changes nothing is not accepted.
 - **Reopened work items**: a reopening ends the "done"; the earlier closing stays an event, and the item counts as
   open again.
 - **Duplicates in the base** (a learning source that is also a followed project): the project is read once.
-- **The text model missing or unreadable**: the resemblance by words is used, and the learning page says so (R32).
+- **The text model missing, unreadable or not matching its source record**: the resemblance by words is used, and
+  the learning page says so (R32, R58).
 - **A mention of a work item of a project that is not followed, or of an unknown number**: kept as text; it suggests
   nothing.
 - **A proposal whose ground changed** (the blocker was declared, the item got a release, the work item moved): it is
@@ -553,8 +560,8 @@ changes nothing is not accepted.
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
   makes. The first reading of a work item costs three requests, two for its history and one for its older comments,
   for 500 work items at most after a refresh (R57): a project of 10,000 work items is read in 20 refreshes.
-- **Size**: the text model adds 150 MB at most to the installer; the base takes less than 1 GB for 100,000 work
-  items, comments included, and its automatic copies less than 3 GB together.
+- **Size**: the text model adds 60 MB at most to the installer, its source record included; the base takes less than 1
+  GB for 100,000 work items, comments included, and its automatic copies less than 3 GB together.
 - **Privacy**: the base, its copies, the models and the predictions stay in the data directory, readable by the
   application alone, as the cache is. Nothing is sent (R3). The comments are kept without their authors (R39). A
   file saved on request holds the texts of the work items: the confirmation says so. The load by person obeys R34.
@@ -649,6 +656,9 @@ the others are planned.
   `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`.
 - R51, R52: `SuggestionsTest.kt::suggestsABlockerFromAMention`, `SuggestionsTest.kt::neverClosesACycle`,
   `SuggestionsTest.kt::suggestsAPriorityAndARelease`.
+- R58: the learning page shows the source record of the model from the package, and a file that does not match it
+  is not loaded (`TextModelTest.kt::showsTheSourceRecordOfTheModel`,
+  `TextModelTest.kt::refusesAFileThatDoesNotMatchItsRecord`).
 - R53, R54: `FinishedTest.kt::proposesTheNextStep`, `FinishedTest.kt::linksToTheTrackerForAClosing`,
   `FinishedTest.kt::proposesToCloseADoneMilestone`.
 - R33, R34: the page, its right, and the absence of any figure by person elsewhere (`LoadTest.kt::givesTheLoad`,
@@ -806,7 +816,7 @@ The first four rows exist; the others are planned.
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
 | R20 to R24, R48 to R50 | `RemainingTime.kt`, `EffortForecast.kt`, `Scenario.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `EffortForecastTest.kt`, `ScenarioTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
 | R25 to R28, R55, R56 | `EffortEstimate.kt`, `Stuck.kt`, `ScopeGrowth.kt`, `Unusual.kt`, `Order.kt` | `EffortEstimateTest.kt`, `StuckTest.kt`, `ScopeGrowthTest.kt`, `UnusualTest.kt`, `OrderTest.kt` |
-| R29 to R32, R51, R52 | `Suggestions.kt`, `Resemblance.kt`, `Mentions.kt`, `app` (text model) | `SuggestionsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
+| R29 to R32, R51, R52, R58 | `Suggestions.kt`, `Resemblance.kt`, `Mentions.kt`, `app` (text model) | `SuggestionsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R53, R54 | `Finished.kt`, `app` (work items, milestones, "To do") | `FinishedTest.kt` |
 | R33, R34 | `Load.kt`, `app` (load page), the roles | `LoadTest.kt`, `RolesTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
@@ -820,7 +830,21 @@ The first four rows exist; the others are planned.
   before the cutover (#218); the right decides alone who sees a line of the load; the waves come in the order of the
   status line, the record first; closing a work item becomes an action of HERMES, specified on its own (#224), and
   R53 links to the tracker until then; the record is on by default for every installation; one copy a day, kept 7
-  days and 4 weeks. The text model is the one question left (§ Open questions).
+  days and 4 weeks. The text model, the one question left then, was chosen the same day (below).
+- **The text model is the static one, at 256 dimensions** (owner, 2026-12-24, decision 0014):
+  `sentence-transformers/static-similarity-mrl-multilingual-v1` (Apache License 2.0, 50 languages), about 54 MB in
+  half precision. A text is the mean of the vectors of its word pieces: common Kotlin, no runtime, the same vector
+  to the bit on every machine (R16), about a hundred times faster than a transformer, for 92 % of the similarity
+  score of `multilingual-e5-small` on its card. Rejected for now: a small transformer (`multilingual-e5-small`,
+  `granite-embedding-97m-multilingual-r2`), better by its score, for about 110 MB, a native runtime to ship and
+  vectors whose last bits may change with the processor; it is measured only if the static model does not beat the
+  words on the replay (R32). Rejected: `potion-multilingual-128M`, larger for a lower score.
+- **The source record of the model ships with it** (owner, 2026-12-24, R58): the page of a publisher may change or
+  disappear, and what HERMES uses must stay named, dated and readable from the package. The SHA-256 of the record
+  is also what refuses a file that was swapped.
+- **The data stays on the machine** (owner, 2026-12-24, confirming R3): no request but the readings of the
+  connectors, the model never downloaded by an installation. The base is a plain file in a directory that only its
+  user reads (`storage.md` R14): it is not encrypted, and whoever copies the data directory copies it.
 - **The closed work items of a project are training material, all of them** (owner, 2026-12-24): the base holds them
   from the first record, however old, and reads their history from the tracker before that of the open ones, since
   they are the resolved cases every model learns from (R57). The cache already holds them: a refresh reads the
@@ -958,26 +982,7 @@ The first four rows exist; the others are planned.
 
 ### Open questions
 
-One question is left, which the fourth wave waits for (#222); the others were answered with the approval
-(§ Decisions and pitfalls).
-
-1. **Which text model?** Three candidates were looked at on 2026-12-24, each under a licence the AGPL accepts and
-   with French and English among its languages:
-   - a **static model**, `sentence-transformers/static-similarity-mrl-multilingual-v1` (Apache 2.0, 50 languages):
-     a table of 105,879 word pieces by 1,024 dimensions, trained so that its first 512 or 256 dimensions stay
-     usable (0.15 % and 0.56 % lost, on its card). A text is the mean of the vectors of its word pieces: it runs in
-     common Kotlin without a runtime, gives the same vector to the bit on every machine (R16), and reads a text
-     about a hundred times faster than a transformer. Its card gives 92 % of the similarity score of
-     `multilingual-e5-small` and says it is made for similarity and classification, not for search. At 256
-     dimensions in half precision it weighs about 54 MB;
-   - a **small transformer**, `intfloat/multilingual-e5-small` (MIT) or
-     `ibm-granite/granite-embedding-97m-multilingual-r2` (Apache 2.0), 384 dimensions each: a better score, for
-     about 110 MB once quantised, a native runtime to ship (ONNX Runtime), and vectors whose last bits may change
-     from one processor to another;
-   - another static model, `minishlab/potion-multilingual-128M` (MIT): larger, for a lower similarity score.
-
-   Recommended: ship the static model at 256 dimensions, and measure a transformer only if the static model does
-   not beat the words on the replay (R32). The bound of 150 MB then becomes 60 MB. To confirm by the owner.
+None. The text model, the last one, was chosen on 2026-12-24 (decision 0014, § Decisions and pitfalls).
 
 ### Impacts on existing specs
 
@@ -997,5 +1002,6 @@ To report when a wave is implemented:
   suggested order and the panel "Unusual".
 - `application-theme.md`: the navigation entries "Learning" and "Load".
 - `conformance.md`: the outputs frozen with learning off, the record on (R1, R38).
-- `build.md`: the text model in the package, and the build without it.
+- `build.md`: the text model and its source record in the package, fetched at a pinned revision and checked when
+  HERMES is packaged, and the build without them (R58, decision 0014).
 - `docs/about/`: the user pages of each wave, the first saying what the record holds and how to turn it off.
