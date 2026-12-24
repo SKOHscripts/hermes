@@ -120,6 +120,7 @@ internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, s
     val pruned = withContext(Dispatchers.IO) { store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track) }
     val hierarchy = readHierarchy(tracker, store, settings, items.map { it.number }.toSet())
     record?.refreshed(items, hierarchy)
+    record?.forecasts(store)
     record?.catchUp(tracker)
     val open = items.count { it.state == WorkItemState.OPEN }
     return RefreshCounts(items.size, open, items.size - open, pruned)

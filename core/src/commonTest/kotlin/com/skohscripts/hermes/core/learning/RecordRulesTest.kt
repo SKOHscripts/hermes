@@ -1,9 +1,13 @@
 package com.skohscripts.hermes.core.learning
 
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.profile.parseProfile
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -168,5 +172,34 @@ class RecordRulesTest {
         assertEquals(TrackerHistory(emptyList(), emptySet()), trackerHistory(4, emptyList(), labels.takeLast(1), states, "blocked", until))
         // A refresh whose instant cannot be read is compared by its day.
         assertEquals(listOf("2026-02-01"), trackerHistory(4, milestones, emptyList(), states, null, "2026-02-11").events.map { it.day })
+    }
+
+    /**
+     * machine-learning R19: the base keeps, for each open release, the ends of its current forecast, its work
+     * items, the done ones and its due date; a closed release gives nothing, and a release that only work items
+     * name counts as open.
+     */
+    @Test
+    fun keepsTheForecastOfEachOpenRelease() {
+        fun row(release: String, milestone: Milestone?, open: Int, closed: Int, done: Int, due: String? = null, vararg ends: String?) = Readiness(
+            release, milestone, open, closed, done, remainingEffort = open.toDouble(), progressPercent = 0, breakdown = emptyList(),
+            dueDate = due?.let(LocalDate::parse), daysRemaining = null, projectedFrom = LocalDate.parse(today), projectedEnd = null, projectedEndWithScopeMargin = null,
+            forecastP50 = ends.getOrNull(0)?.let(LocalDate::parse), forecastP85 = ends.getOrNull(1)?.let(LocalDate::parse), forecastP95 = ends.getOrNull(2)?.let(LocalDate::parse),
+            onTimeChance = null, risk = Risk.OK,
+        )
+        val rows = listOf(
+            row("0.2", Milestone(2, "0.2", true), 5, 3, 4, "2026-06-30", "2026-05-11", "2026-06-01", "2026-06-22"),
+            row("0.1", Milestone(1, "0.1", false), 0, 7, 7, "2026-03-01"),
+            // Without a sample, no end; without a milestone, no due date.
+            row("Later", null, 2, 0, 0),
+        )
+        assertEquals(
+            listOf(
+                RecordedForecast("0.2", today, "2026-05-11", "2026-06-01", "2026-06-22", scope = 8, done = 4, dueDate = "2026-06-30"),
+                RecordedForecast("Later", today, null, null, null, scope = 2, done = 0, dueDate = null),
+            ),
+            forecastsOf(rows, today),
+        )
+        assertEquals(emptyList(), forecastsOf(emptyList(), today))
     }
 }

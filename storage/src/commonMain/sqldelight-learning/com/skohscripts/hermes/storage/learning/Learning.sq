@@ -66,3 +66,15 @@ SELECT value FROM learning_meta WHERE key = ?;
 
 saveMeta:
 INSERT OR REPLACE INTO learning_meta (key, value) VALUES (?, ?);
+
+saveForecast:
+INSERT OR REPLACE INTO learning_forecast (tracker, project, release, day, p50, p85, p95, scope, done, due_date)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+forecastsOfProject:
+SELECT release, day, p50, p85, p95, scope, done, due_date FROM learning_forecast
+WHERE tracker = ? AND project = ?
+ORDER BY release, day;
+
+deleteForecastsOfProject:
+DELETE FROM learning_forecast WHERE tracker = ? AND project = ?;

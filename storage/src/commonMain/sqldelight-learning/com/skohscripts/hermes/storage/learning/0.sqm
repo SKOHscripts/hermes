@@ -41,6 +41,22 @@ CREATE TABLE learning_event (
 
 CREATE INDEX learning_event_item ON learning_event (tracker, project, number, day);
 
+-- The forecast of an open release on a day, the last one of that day (R19): its P50, P85 and P95 ends, YYYY-MM-DD or
+-- null without one, its work items, the done ones among them, and its due date on that day.
+CREATE TABLE learning_forecast (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    release TEXT NOT NULL,
+    day TEXT NOT NULL,
+    p50 TEXT,
+    p85 TEXT,
+    p95 TEXT,
+    scope INTEGER NOT NULL,
+    done INTEGER NOT NULL,
+    due_date TEXT,
+    PRIMARY KEY (tracker, project, release, day)
+);
+
 -- What the base says of itself: the day its record began.
 CREATE TABLE learning_meta (
     key TEXT NOT NULL PRIMARY KEY,

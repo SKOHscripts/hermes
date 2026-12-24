@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.holding
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.profile.DependencySettings
 import kotlin.time.Instant
 
@@ -168,4 +169,19 @@ fun trackerHistory(
     }
     // A stable order: by day, the releases before the labels of the same day, then as the tracker lists them.
     return TrackerHistory((releases + labels).sortedBy { it.first.createdAt.take(10) }.flatMap { it.second }, replaced)
+}
+
+/**
+ * The forecast of a release on a [day], as the base keeps it (machine-learning R19): the P50, P85 and P95 ends of
+ * the current method (forecast R12), `YYYY-MM-DD`, each `null` without one; its [scope], the work items it holds,
+ * and the [done] ones among them; its due date on that day.
+ */
+data class RecordedForecast(val release: String, val day: String, val p50: String?, val p85: String?, val p95: String?, val scope: Int, val done: Int, val dueDate: String?)
+
+/**
+ * What the base keeps of the readiness of the releases on [day] (machine-learning R19): one forecast for each open
+ * release. A release that only work items name has no milestone to be closed, and counts as open.
+ */
+fun forecastsOf(rows: List<Readiness>, day: String): List<RecordedForecast> = rows.filter { it.milestone?.open != false }.map {
+    RecordedForecast(it.release, day, it.forecastP50?.toString(), it.forecastP85?.toString(), it.forecastP95?.toString(), it.total, it.done, it.dueDate?.toString())
 }

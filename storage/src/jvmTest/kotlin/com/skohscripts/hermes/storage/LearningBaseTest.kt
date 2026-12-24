@@ -3,6 +3,7 @@ package com.skohscripts.hermes.storage
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.learning.RecordedForecast
 import com.skohscripts.hermes.core.learning.RecordedItem
 import com.skohscripts.hermes.core.learning.TrackerHistory
 import java.nio.file.Path
@@ -235,6 +236,34 @@ class LearningBaseTest {
             base.refresh(tracker, project, items.map { if (it.number == 3L) it.copy(title = "Renamed") else it } + item(6), "2026-03-11")
             assertEquals(listOf(4L, 1L, 5L, 6L), base.waiting(tracker, project, 500))
             assertEquals(5, base.counts().waiting)
+        }
+    }
+
+    /**
+     * machine-learning R19: the forecasts of a release are kept day after day; a second record on a day replaces
+     * the forecast of that day, and a project that leaves the base takes its forecasts with it.
+     */
+    @Test
+    fun recordsTheForecastsOfARelease() {
+        val first = RecordedForecast("0.2", "2026-03-10", "2026-05-11", "2026-06-01", "2026-06-22", 8, 4, "2026-06-30")
+        val later = RecordedForecast("Later", "2026-03-10", null, null, null, 2, 0, null)
+        LearningStore.open(file()).use { base ->
+            assertEquals(emptyList(), base.forecasts(tracker, project))
+            base.recordForecasts(tracker, project, listOf(first, later))
+            base.recordForecasts(tracker, "group/other", listOf(first))
+            // The same day again, after a work item was done: the forecast of the day is the last one.
+            val second = first.copy(p50 = "2026-05-04", done = 5)
+            base.recordForecasts(tracker, project, listOf(second))
+            val next = second.copy(day = "2026-03-11", p85 = "2026-06-08", dueDate = "2026-07-15")
+            base.recordForecasts(tracker, project, listOf(next))
+            assertEquals(listOf(second, next, later), base.forecasts(tracker, project))
+        }
+        // Kept from one opening to the next; a project that leaves takes its own forecasts only.
+        LearningStore.open(file()).use { base ->
+            assertEquals(3, base.forecasts(tracker, project).size)
+            base.removeProject(tracker, project)
+            assertEquals(emptyList(), base.forecasts(tracker, project))
+            assertEquals(listOf(first), base.forecasts(tracker, "group/other"))
         }
     }
 }

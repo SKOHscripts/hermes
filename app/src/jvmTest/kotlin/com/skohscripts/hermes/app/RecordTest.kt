@@ -1,11 +1,15 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.DemoData
+import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.learning.RecordedForecast
+import com.skohscripts.hermes.core.learning.forecastsOf
 import com.skohscripts.hermes.core.learning.RecordedItem
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
@@ -198,5 +202,48 @@ class RecordTest {
         }
         assertEquals(1, err.size, err.toString())
         assertTrue(err.single().startsWith("learning base: "), err.single())
+    }
+
+    /**
+     * machine-learning R19: at the end of a refresh, the base keeps the forecast of each open release as the pages
+     * give it, with its work items, the done ones and its due date; a second refresh of the day replaces it, and a
+     * closed release has none.
+     */
+    @Test
+    fun recordsTheForecastOfEachOpenRelease() = runTest {
+        val milestones = listOf(Milestone(1, "0.1", false, "2026-01-01", "2026-02-28"), Milestone(2, "0.2", true, "2026-03-01", "2026-06-30"))
+        // Two work items closed each week of the six before the refresh, and three left open in the release.
+        val closed = (0 until 12).map {
+            val day = java.time.LocalDate.parse("2026-02-09").plusDays(7L * (it / 2) + it % 2)
+            WorkItem(10L + it, "Done $it", WorkItemState.CLOSED, "", milestone = if (it < 4) "0.1" else "0.2", closedAt = "${day}T09:00:00Z")
+        }
+        val open = (1L..3L).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "0.2") }
+        fun tracker(items: List<WorkItem>): GitLabTracker {
+            val fake = FakeGitLab(TEST_TOKEN).apply { addProject(settings.project, items, milestones) }
+            return GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
+        }
+        lateinit var shown: List<RecordedForecast>
+        LocalStore.open(dir.resolve("hermes.db"), clock("2026-03-23")).use { store ->
+            openRecord(example, dir, err::add, clock("2026-03-23"))!!.use { record ->
+                refreshCache(tracker(closed + open), store, settings, example.tracking(), record)
+                // What the pages compute from the same cache on the same day.
+                val rows = releases(
+                    example, store.workItems(settings.apiUrl, settings.project), store.milestones(settings.apiUrl, settings.project), kotlinx.datetime.LocalDate.parse("2026-03-23"),
+                    store.stateDurations(settings.apiUrl, settings.project), historyRead = false,
+                ).rows
+                shown = forecastsOf(rows, "2026-03-23")
+                val done = open.first().copy(state = WorkItemState.CLOSED, closedAt = "2026-03-23T09:30:00Z")
+                refreshCache(tracker(closed + done + open.drop(1)), store, settings, example.tracking(), record)
+            }
+        }
+        val first = shown.single()
+        assertEquals(RecordedForecast("0.2", "2026-03-23", first.p50, first.p85, first.p95, scope = 11, done = 8, dueDate = "2026-06-30"), first)
+        assertTrue(first.p50 != null && first.p50!! <= first.p85!! && first.p85!! <= first.p95!!, first.toString())
+        base().use { base ->
+            // The second refresh of the day, one more work item done: one forecast for the day, the last.
+            val kept = base.forecasts(settings.apiUrl, settings.project).single()
+            assertEquals(first.copy(p50 = kept.p50, p85 = kept.p85, p95 = kept.p95, done = 9), kept)
+        }
+        assertEquals(emptyList(), err)
     }
 }

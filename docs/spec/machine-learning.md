@@ -14,9 +14,10 @@ refresh: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the record of a refresh and
 the history of the tracker, on 2026-12-24 (#218): the base in its own file (R41), the work items and the events that
 a refresh shows (R5, R6), the history of the tracker with its real days and its first reading in the background, the
-closed work items first (R6, R57, but the older comments, which come with R39), the switch of the record (R38), the
-exclusion of a project (R8) and the keys `record` and `excluded` (R36); § What a refresh records and § What the
-history of the tracker gives say exactly what. Tickets: #215 and #30; one by wave: #218 (the
+closed work items first (R6, R57, but the older comments, which come with R39), the forecast of each open release at
+each refresh (the second sentence of R19), the switch of the record (R38), the exclusion of a project (R8) and the
+keys `record` and `excluded` (R36); § What a refresh records and § What the history of the tracker gives say exactly
+what. Tickets: #215 and #30; one by wave: #218 (the
 record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
 
 Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
@@ -76,7 +77,7 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
 - **R2.** When learning is on, a learned figure is shown **next to** the current figure, marked "learned", and
   never in its place.
 - **R3.** With the record or learning on, HERMES sends nothing more out of the machine: its only requests are the
-  readings of its connectors (R7 and R39 included), and the text model is in the package, never downloaded.
+  readings of its connectors (R7, R39 and R57 included), and the text model is in the package, never downloaded.
 - **R4.** When HERMES proposes a change (a label, a link, a blocker, a release, a priority, a move to another
   workflow state, the closing of a milestone), it changes nothing by itself: the change is made by a person, with
   the page's own action, through the guards, the role lock and the dry run (`guards.md`, `dry-run.md`). The weight
@@ -192,8 +193,8 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
 - **R19.** When a learned figure is shown for the first time on a day, HERMES records the prediction (use, work
   item or release, range, day) so that R13 measures real predictions and not replays alone. When a refresh ends
   with the record on, HERMES also records, for each open release, its current forecast (`forecast.md` R12), its
-  scope and its done items, and its learned forecast when there is one: the forecasts of a release, day after day
-  (R50).
+  scope, its done items and its due date on that day, and its learned forecast when there is one: the forecasts of
+  a release, day after day (R50).
 - **R45.** When a learned duration or date is shown, it says its usual **relative error**: the median, over the
   replay of R11 and then over the predictions that reality has settled once there are 30, of the gap between the
   P50 and what happened, divided by the real duration (1 working day at least), as a whole percentage, with its
@@ -404,8 +405,13 @@ by refresh.
 - **A work item that the refresh no longer lists** stays in the base, with its events (R8).
 - **The day the record began** is kept in the base, and never moves.
 - **An excluded project** (`learning.excluded`, a path as the profile writes it, on the tracker of the profile)
-  leaves the base at each refresh, with its events; when it is the project of the profile, the refresh records
-  nothing of it (R8).
+  leaves the base at each refresh, with its events and its forecasts; when it is the project of the profile, the
+  refresh records nothing of it (R8).
+- **The forecast of each open release** (R19) is recorded once the work items are: the P50, P85 and P95 ends that
+  the pages give on that day (`forecast.md` R12), computed by the same function from the cache that the refresh
+  just replaced, each empty when the release has none; its work items and the done ones among them (`forecast.md`
+  R10); its due date on that day. A release whose milestone is closed has none; one that only work items name
+  counts as open, as on the pages. A release has one forecast a day: a later refresh of the day replaces it.
 
 #### What the history of the tracker gives
 
@@ -611,8 +617,9 @@ the others are planned.
   (`ReproducibilityTest.kt::givesTheSameFigures`).
 - R17: ignoring open items shortens the durations, counting them does not (`SurvivalTest.kt::countsOpenItems`).
 - R18, R19: a page answers during a training; a prediction is recorded once a day, the forecasts of a release at
-  each refresh (`LearningJobsTest.kt::aPageNeverWaits`, `LearningBaseTest.kt::recordsAPredictionOnceADay`,
-  `LearningBaseTest.kt::recordsTheForecastsOfARelease`).
+  each refresh (`LearningJobsTest.kt::aPageNeverWaits`, `LearningBaseTest.kt::recordsAPredictionOnceADay`, both
+  planned; `RecordRulesTest.kt::keepsTheForecastOfEachOpenRelease`,
+  `LearningBaseTest.kt::recordsTheForecastsOfARelease`, `RecordTest.kt::recordsTheForecastOfEachOpenRelease`).
 - R45, R46: the relative error of a known case; a model marked as drifting, and the ageing examples kept only when
   better (`RelativeErrorTest.kt::givesTheMedianAndTheP85`, `DriftTest.kt::marksAModelDrifting`,
   `DriftTest.kt::keepsAgeingExamplesOnlyWhenBetter`).
@@ -684,7 +691,8 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
   base keeps, with `holding` of `EntryDays.kt` for its state and its blocked state and `declaredBlockers` for its
   blockers; `eventsOf(previous, now, today)` gives the events of § What a refresh records, and
   `trackerHistory(number, milestoneEvents, labelEvents, workflowStates, blockedLabel, until)` those of § What the
-  history of the tracker gives, as `TrackerHistory(events, replaced)`: the events, and the kinds they replace.
+  history of the tracker gives, as `TrackerHistory(events, replaced)`: the events, and the kinds they replace;
+  `forecastsOf(rows, day)` turns the readiness of the releases into a `RecordedForecast` for each open one.
 - `LearningStore.kt` of `storage`: the base, a second SQLDelight database, `LearningDatabase`, whose migrations and
   queries live in `storage/src/commonMain/sqldelight-learning/`, apart from those of the cache. `open(file)` follows the
   rules of the cache (`storage.md` R1 to R4): the schema version in `user_version`, a newer base and a file without
@@ -695,8 +703,10 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
   project, number, day, history)` hands `history` the instant of the last refresh that listed the work item, deletes the
   events of the kinds it replaces, inserts its events and marks the work item read, in one transaction, or does nothing
   for a work item the base does not hold and for a history that is not to be recorded, `null`; `skipHistory` only marks
-  it read; `items`, `events`, `removeProject` and `counts` (`BaseCounts`: projects, work items, closed ones, events, the
-  day the record began, work items that wait) read and prune it.
+  it read; `recordForecasts(tracker, project, forecasts)` keeps the forecasts of a day, each replacing the one of the
+  same release and day, and `forecasts(tracker, project)` reads them; `items`, `events`, `removeProject` and `counts`
+  (`BaseCounts`: projects, work items, closed ones, events, the day the record began, work items that wait) read and
+  prune it.
 - `Record.kt` of `app`: `openRecord(profile, directory, err, clock)` opens `learning.db` (`LEARNING_FILE`) in the
   data directory, or gives no record: for a profile whose `learning.record` is false, without touching the file,
   and for a base that does not open, after two lines on the error output. `Record.refreshed(items, hierarchy)`
@@ -709,12 +719,14 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
   limit)` is the first reading, 500 work items at most (`FIRST_READING_LIMIT`), and answers `FirstReading(read,
   refused)`; `Record.catchUp(tracker)` starts it in a scope of the record, on `Dispatchers.Default`, unless one
   runs, and answers its job; `Record.close` cancels it and waits for its end before the base closes.
+  `Record.forecasts(store)` reads the cache, computes the releases with `releases` of `ReleasePages.kt`, the
+  function of the pages, on `Dispatchers.Default`, and records their forecasts; what fails there is printed too.
 - `refreshCache` of `Store.kt` takes the record, or `null`, as its last parameter, and calls it once the cache is
-  replaced and the hierarchy read, then starts the first reading with `catchUp`; `backfillHistory` takes the
-  record the same way and hands it the events it read. `launch` of `Main.kt` opens the record after the store,
-  `serve` hands it to the four pages that refresh (`refreshRoute`, `milestonesPage`, `syncPage`, `themesPages`) and
-  prints the line of R38, and `Launch.Running.stop` closes it first, so that a reading ends before what it reads
-  from closes. A demo is served without record.
+  replaced and the hierarchy read, then records the forecasts and starts the first reading with `catchUp`;
+  `backfillHistory` takes the record the same way and hands it the events it read. `launch` of `Main.kt` opens the
+  record after the store, `serve` hands it to the four pages that refresh (`refreshRoute`, `milestonesPage`, `syncPage`,
+  `themesPages`) and prints the line of R38, and `Launch.Running.stop` closes it first, so that a reading ends before
+  what it reads from closes. A demo is served without record.
 - The profile: `LearningSettings(record, excluded)` in `Profile.kt`, its three rules in `PROFILE_RULES`, mirrored in
   `profiles/profile.schema.json`, and the sentences of the settings page (`settings.md` R7) in both languages.
 
@@ -754,15 +766,16 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
 The base is a database of its own, `learning.db`, with its own migrations, numbered from 1. Version 1, which exists:
 `learning_item` (tracker, project, number, and what is known of the item, its labels, assignees and blockers as JSON
 lists, with the day it entered the base, the instant of the last refresh that listed it and the day its history was
-read, empty while it waits), `learning_event` (item, day, kind, value, whether the day comes from the
-tracker; kept in the order of their recording) and `learning_meta` (the day the record began). Planned, each in the
-migration of its wave: `learning_comment` (item, the tracker's identifier of the note, day, text),
-`learning_mention` (item, what is named, day, sentence, whether it comes from the description or from a comment),
-`learning_forecast` (release, day, the current and the learned ends, scope, done items), `learning_vector` (item,
-fingerprint of its text, vector), `learning_model` (use, project, day, measures, state), `learning_prediction` (use,
-item or release, day, range) and `learning_answer` (use, item, what was proposed, applied or refused, day; "Not
-unusual" is one of them). None is in an export of `exports-and-sharing.md`. The state durations of `storage.md` R20,
-limited to 550 days, stay what the current figures read. The copies are `backups/learning-<day>.db.gz`.
+read, empty while it waits), `learning_forecast` (release, day, the P50, P85 and P95 ends of the current forecast,
+scope, done items, due date; the learned ends join it with the first wave), `learning_event` (item, day, kind, value,
+whether the day comes from the tracker; kept in the order of their recording) and `learning_meta` (the day the record
+began). Planned, each in the migration of its wave: `learning_comment` (item, the tracker's identifier of the note, day,
+text), `learning_mention` (item, what is named, day, sentence, whether it comes from the description or from a comment),
+`learning_vector` (item, fingerprint of its text, vector), `learning_model` (use, project, day, measures, state),
+`learning_prediction` (use, item or release, day, range) and `learning_answer` (use, item, what was proposed, applied or
+refused, day; "Not unusual" is one of them). None is in an export of `exports-and-sharing.md`. The state durations of
+`storage.md` R20, limited to 550 days, stay what the current figures read. The copies are
+`backups/learning-<day>.db.gz`.
 
 ### Interfaces
 
@@ -779,10 +792,11 @@ limited to 550 days, stay what the current figures read. The copies are `backups
 
 ### Traceability
 
-The first three rows exist; the others are planned.
+The first four rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
+| R19 (the forecasts of a refresh) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt` |
 | R5, R6, R8, R57 (the record of a refresh, the history of the tracker) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt` |
 | R38, R41 (the switch, the file) | `app/Record.kt`, `Main.kt`, `LearningStore.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt` |
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
@@ -929,6 +943,18 @@ The first three rows exist; the others are planned.
     that is closing.
   - *The base's first format changed before any release*: the two columns of the reading joined version 1, which no
     released HERMES ever wrote. From the first release that records, a change of format is a migration.
+
+- **The forecasts of a refresh** (#218, 2026-12-24). What must not be decided again:
+  - *The forecast recorded is the one of the pages*: the record calls `releases`, the function of the pages, on the
+    cache that the refresh just replaced, and never computes a forecast of its own. A refresh pays the simulation
+    of the releases page once more, off the thread of the request.
+  - *One forecast a release a day*, the last refresh of the day winning: the drift of R50 counts days, and a day
+    with five refreshes must not weigh five times.
+  - *The due date of the day is recorded with it* (R19, amended by one clause): a due date that moved is half of a
+    drift, and no tracker history gives it back.
+  - *A closed release has no forecast*; a release that only work items name counts as open, as the pages read it.
+  - *The learned ends join the table with the first wave* (#220), by a migration: a column that nothing fills is
+    not created.
 
 ### Open questions
 

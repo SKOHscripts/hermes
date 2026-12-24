@@ -5,6 +5,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.learning.RecordedForecast
 import com.skohscripts.hermes.core.learning.RecordedItem
 import com.skohscripts.hermes.core.learning.TrackerHistory
 import com.skohscripts.hermes.core.learning.eventsOf
@@ -117,9 +118,24 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
     fun removeProject(tracker: String, project: String): Int = database.transactionWithResult {
         val held = database.learningQueries.itemsOfProject(tracker, project).executeAsList().size
         database.learningQueries.deleteEventsOfProject(tracker, project)
+        database.learningQueries.deleteForecastsOfProject(tracker, project)
         database.learningQueries.deleteItemsOfProject(tracker, project)
         held
     }
+
+    /**
+     * Records the forecasts of the releases of a project on a day, in one transaction (machine-learning R19): the
+     * forecast of a release replaces the one the base held for the same day.
+     */
+    fun recordForecasts(tracker: String, project: String, forecasts: List<RecordedForecast>) = database.transaction {
+        for (f in forecasts) database.learningQueries.saveForecast(tracker, project, f.release, f.day, f.p50, f.p85, f.p95, f.scope.toLong(), f.done.toLong(), f.dueDate)
+    }
+
+    /** The forecasts recorded for a project, by release then by day. */
+    fun forecasts(tracker: String, project: String): List<RecordedForecast> =
+        database.learningQueries.forecastsOfProject(tracker, project) { release, day, p50, p85, p95, scope, done, dueDate ->
+            RecordedForecast(release, day, p50, p85, p95, scope.toInt(), done.toInt(), dueDate)
+        }.executeAsList()
 
     /** What the base holds, for the learning page (machine-learning R35). */
     fun counts(): BaseCounts {

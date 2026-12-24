@@ -7,11 +7,13 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.Hierarchy
+import com.skohscripts.hermes.core.learning.forecastsOf
 import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LearningStore
+import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.RecordCounts
 import java.nio.file.Path
 import java.time.Clock
@@ -86,6 +88,27 @@ internal class Record(private val base: LearningStore, private val profile: Prof
                 null
             }
         }
+    }
+
+    /**
+     * Records the forecast of each open release as the pages would give it now, from the cache of [store] that the
+     * refresh just replaced (machine-learning R19). The forecast of a day replaces the earlier one of that day; a
+     * failure is said and stops nothing (R41).
+     */
+    suspend fun forecasts(store: LocalStore) {
+        if (delivery.project in excluded) return
+        val day = today()
+        val rows = try {
+            val (items, milestones) = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project) to store.milestones(delivery.apiUrl, delivery.project) }
+            val (durations, historyReadAt) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project) }
+            withContext(Dispatchers.Default) { releases(profile, items, milestones, kotlinx.datetime.LocalDate.parse(day), durations, historyRead = historyReadAt != null).rows }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            err("learning base: ${e.message}")
+            return
+        }
+        writing { base.recordForecasts(delivery.apiUrl, delivery.project, forecastsOf(rows, day)) }
     }
 
     /**
