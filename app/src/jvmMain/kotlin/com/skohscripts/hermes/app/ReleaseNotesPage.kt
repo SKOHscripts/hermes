@@ -27,6 +27,7 @@ import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
+import io.ktor.server.request.path
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -228,7 +229,7 @@ internal fun Application.releaseNotesPages(
             call.respondHtml {
                 pageHead(message("releaseNote.pageTitle"))
                 body {
-                    header("", note.title, call.viewer)
+                    header(call.request.path(), note.title, call.viewer)
                     p { +message("releaseNote.line", note.parents.joinToString { "#$it" }, note.sections.size, localTime(Instant.ofEpochMilli(note.updatedAt))) }
                     editForm(note)
                     form(action = "/release-notes/${note.id}/refresh", method = FormMethod.post) {

@@ -15,6 +15,7 @@ import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.InputType
+import kotlinx.html.LI
 import kotlinx.html.TABLE
 import kotlinx.html.ThScope
 import kotlinx.html.a
@@ -75,45 +76,111 @@ private val BRIEF = setOf(Queue.NEXT_TO_START, Queue.TO_SPECIFY)
 
 internal val COPY_SCRIPT: String = ToDoModel::class.java.getResource("/to-do.js")!!.readText()
 
-/** The pages of the navigation, in its order, the home page first (skeleton R11). */
-internal val PAGES = listOf(
-    "/" to "nav.home", "/work-items" to "nav.workItems", "/to-do" to "nav.toDo", "/categorisation" to "nav.categorise",
-    "/milestones" to "nav.milestones", "/links" to "nav.links", "/sync" to "nav.sync",
-    "/report" to "nav.report", "/themes" to "nav.themes", "/release-notes" to "nav.releaseNotes",
-    "/history" to "nav.history", "/settings" to "nav.settings", "/roles" to "nav.roles",
+/** A heading of the navigation and its pages, each an address and the key of its name (application-theme R4). */
+internal class Heading(val key: String, val pages: List<Pair<String, String>>)
+
+/** The navigation: the home page, then five headings with their pages, in their order (application-theme R4). */
+internal val HEADINGS = listOf(
+    Heading("nav.home", listOf("/" to "nav.home")),
+    Heading(
+        "nav.heading.workItems",
+        listOf("/to-do" to "nav.toDo", "/work-items" to "nav.workItems", "/categorisation" to "nav.categorise", "/themes" to "nav.themes"),
+    ),
+    Heading("nav.heading.releases", listOf("/milestones" to "nav.milestones", "/release-notes" to "nav.releaseNotes")),
+    Heading("nav.heading.links", listOf("/links" to "nav.links", "/sync" to "nav.sync", "/history" to "nav.history")),
+    Heading("nav.report", listOf("/report" to "nav.report")),
+    Heading("nav.heading.settings", listOf("/settings" to "nav.settings", "/roles" to "nav.roles")),
 )
 
-/** The pages that the navigation shows to [viewer]: all of them, or those of a shared view (exports-and-sharing R11). */
-internal fun pagesFor(viewer: Viewer?) = PAGES.filter { viewer?.shared != true || it.first == "/" || it.first in SHARED_PAGES }
+/** The pages of the navigation, in its order, the home page first (skeleton R11). */
+internal val PAGES = HEADINGS.flatMap { it.pages }
 
 /**
- * The links between the pages of the application; [current] is the address of the page shown. With a [viewer], an
- * entry the role may not read is greyed and says the right it needs, and a line under the navigation says who is
- * signed in, or that the application is open (roles-permissions R4, R8, R11), and another that the dry run is on
- * (dry-run R5).
+ * The headings that the navigation shows to [viewer], each with its pages: all of them, or those of a shared view
+ * under the headings that still hold one (exports-and-sharing R11).
+ */
+internal fun headingsFor(viewer: Viewer?) =
+    if (viewer?.shared != true) {
+        HEADINGS
+    } else {
+        HEADINGS.map { Heading(it.key, it.pages.filter { (address, _) -> address == "/" || address in SHARED_PAGES }) }.filter { it.pages.isNotEmpty() }
+    }
+
+/** The pages that the navigation shows to [viewer], in its order. */
+internal fun pagesFor(viewer: Viewer?) = headingsFor(viewer).flatMap { it.pages }
+
+/**
+ * The header of every page (application-theme R4): the name, the navigation on two rows, the session. The first
+ * row holds the headings, the second the pages of the heading that [current], the address of the page shown, is
+ * under. With a [viewer], an entry the role may not read is greyed and says the right it needs, and the header
+ * says who is signed in, or that the application is open (roles-permissions R4, R8, R11), and that the dry run is
+ * on (dry-run R5).
  */
 internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
-    // The header of every page (application-theme R4): the name, the navigation, the session.
+    val headings = headingsFor(viewer)
+    // Where the reader is: the page shown, or the page of the navigation it is under ("/sync/preview" is under "/sync").
+    val place = headings.flatMap { it.pages }.map { it.first }
+        .filter { current == it || (it != "/" && current.startsWith("$it/")) }.maxByOrNull { it.length }
+    val open = headings.firstOrNull { heading -> heading.pages.any { it.first == place } }
+
+    // An entry of either row: a link, marked when the reader is there, or no link, greyed, with the right it needs.
+    fun LI.entry(address: String, name: String, mark: String?) {
+        val needed = permissionFor(HttpMethod.Get, address)
+        if (viewer != null && needed != null && needed !in viewer.permissions) {
+            span {
+                attributes["aria-disabled"] = "true"
+                title = message("nav.needs", message("permission.${needed.key}"))
+                +name
+            }
+        } else {
+            a(href = address) {
+                if (mark != null) attributes["aria-current"] = mark
+                +name
+            }
+        }
+    }
+
     header("app-bar") {
         // The stylesheet hides the forms that write under a header with this mark (application-theme R7).
         if (viewer?.shared == true) attributes["data-shared"] = "true"
-        span("app-name") { +"HERMES" }
-        nav {
-            attributes["aria-label"] = message("nav.label")
-            ul {
-                for ((address, key) in pagesFor(viewer)) li {
-                    val needed = permissionFor(HttpMethod.Get, address)
-                    if (viewer != null && needed != null && needed !in viewer.permissions) {
-                        span {
-                            attributes["aria-disabled"] = "true"
-                            title = message("nav.needs", message("permission.${needed.key}"))
-                            +message(key)
+        div("app-row") {
+            span("app-name") { +"HERMES" }
+            nav("tabs") {
+                attributes["aria-label"] = message("nav.label")
+                ul {
+                    for (heading in headings) li {
+                        // A heading leads to the first of its pages that the role may read; with none it is greyed.
+                        val target = heading.pages.firstOrNull { viewer.mayRead(it.first) } ?: heading.pages.first()
+                        val mark = when {
+                            heading !== open -> null
+                            // A heading with one page is that page.
+                            heading.pages.size == 1 && place == current -> "page"
+                            else -> "true"
                         }
-                    } else {
-                        a(href = address) {
-                            if (address == current) attributes["aria-current"] = "page"
-                            +message(key)
-                        }
+                        entry(target.first, message(heading.key), mark)
+                    }
+                }
+            }
+            viewer?.role?.let { name ->
+                form(action = "/logout", method = FormMethod.post) {
+                    p {
+                        +"${message("roles.signedIn", name)} "
+                        button(type = ButtonType.submit) { +message("roles.signOut") }
+                    }
+                }
+            }
+            if (viewer?.window == true && Permission.OWN_SETTINGS in viewer.permissions) {
+                form(action = "/quit", method = FormMethod.post) { p { button(type = ButtonType.submit) { +message("quit.button") } } }
+            }
+        }
+        // No second row for the home page nor for a heading with one page.
+        if (open != null && open.pages.size > 1) {
+            nav("subtabs") {
+                attributes["aria-label"] = message(open.key)
+                ul {
+                    for ((address, key) in open.pages) li {
+                        // The page shown is "page"; the page that the one shown is under stays a link to go back to.
+                        entry(address, message(key), if (address != place) null else if (address == current) "page" else "true")
                     }
                 }
             }
@@ -134,17 +201,6 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                 +"${message("roles.open")} "
                 a(href = "/login") { +message("roles.open.link") }
             }
-        }
-        viewer?.role?.let { name ->
-            form(action = "/logout", method = FormMethod.post) {
-                p {
-                    +"${message("roles.signedIn", name)} "
-                    button(type = ButtonType.submit) { +message("roles.signOut") }
-                }
-            }
-        }
-        if (viewer?.window == true && Permission.OWN_SETTINGS in viewer.permissions) {
-            form(action = "/quit", method = FormMethod.post) { p { button(type = ButtonType.submit) { +message("quit.button") } } }
         }
     }
     if (viewer?.shared == true) {

@@ -81,7 +81,7 @@ class CategorisationPageTest {
             val html = answer.bodyAsText()
             for (part in listOf(
                 "<html lang=\"en\">", "<title>Categorise · HERMES</title>", "<h1>Categorise</h1>",
-                "<li><a href=\"/to-do\">To do</a></li>", "<li><a href=\"/categorisation\" aria-current=\"page\">Categorise</a></li>", "<li><a href=\"/milestones\">Milestones</a></li>",
+                "<li><a href=\"/to-do\">To do</a></li>", "<li><a href=\"/categorisation\" aria-current=\"page\">Categorise</a></li>", "<li><a href=\"/milestones\">Releases</a></li>",
                 "<p>$PROJECT on gitlab.example.org</p>", "<p>1 of 4 open work items complete (25 %).</p>",
                 "<p>All: 3 to complete · <a href=\"/categorisation?missing=0\">Priority: 2 to complete</a> · <a href=\"/categorisation?missing=1\">Theme: 3 to complete</a> · " +
                     "<a href=\"/categorisation?missing=2\">State: 1 to complete</a></p>",

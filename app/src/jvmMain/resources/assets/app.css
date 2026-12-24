@@ -7,26 +7,22 @@ body {
   font-size: var(--type-body-m); line-height: var(--line-body-m);
 }
 
-/* ---- Header: the name, the navigation, the session (R4) -------------------------------------------------------- */
-.app-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-6);
-  padding: var(--space-3) 0; border-bottom: var(--line-width) solid var(--separator);
-}
+/* ---- Header: the name, the navigation on two rows, the session (R4). The rows of the navigation are the theme's
+   components (.tabs, .subtabs); what follows places them and the rest of the header. --------------------------- */
+.app-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-6); padding-top: var(--space-2); }
 .app-name {
   font-family: var(--font-mono); font-size: var(--type-title-l); line-height: var(--line-title-l);
   font-weight: var(--weight-bold);
 }
-.app-bar nav { flex: 1 1 0; min-width: min(var(--card-min), 100%); }
-.app-bar ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); list-style: none; margin: 0; padding: 0; }
-.app-bar li > * { display: inline-flex; align-items: center; min-height: var(--button-height); }
-.app-bar nav a { color: var(--text-2); text-decoration: none; font-weight: var(--weight-medium); }
-.app-bar nav a:hover { color: var(--text); }
-.app-bar nav a[aria-current="page"] { color: var(--accent); font-weight: var(--weight-bold); }
-.app-bar [aria-disabled="true"] { color: var(--text-2); opacity: var(--press-opacity); cursor: not-allowed; }
-.app-bar > form, .app-bar > p, .app-bar > form > p { margin: 0; color: var(--text-2); }
-.app-bar > form > p { display: flex; align-items: center; gap: var(--space-2); }
-/* The note of an open application takes its own line under the navigation. */
-.app-bar > p { flex-basis: 100%; font-size: var(--type-body-s); line-height: var(--line-body-s); }
+.app-row > nav { flex: 1 1 0; min-width: min(var(--card-min), 100%); }
+/* The line under the navigation: under its second row, or under the first when the heading has one page. */
+.app-bar > .subtabs, .app-row:not(:has(+ .subtabs)) { border-bottom: var(--line-width) solid var(--separator); }
+.app-row > form, .app-row > form > p { margin: 0; color: var(--text-2); }
+.app-row > form > p { display: flex; align-items: center; gap: var(--space-2); }
+/* The notes of the header (the dry run, an open application) follow the navigation, each on its own line. */
+.app-bar > p {
+  margin: var(--space-2) 0 0; color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s);
+}
 /* The note of the dry run stands out by its weight, on top of its sentence (dry-run R5). */
 .app-bar > .dry-run { color: var(--text); font-weight: var(--weight-medium); }
 
@@ -104,9 +100,16 @@ legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); fo
 legend + * { clear: both; }
 
 /* ---- The tiles of the home page --------------------------------------------------------------------------------- */
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr)); gap: var(--space-4); margin-top: var(--space-5); }
+/* A tile is never wider than the page, so that the home page fits a phone. */
+.tiles {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr)); gap: var(--space-4);
+  margin-top: var(--space-5);
+}
 .tiles > section { margin-top: 0; }
-.tiles h2 { margin-top: 0; font-size: var(--type-title-m); line-height: var(--line-title-m); }
+.tiles h3 { margin-top: 0; }
+/* The tiles stand under the headings of the navigation. */
+.tile-group { margin-top: var(--space-7); }
+.tile-group > .tiles { margin-top: var(--space-3); }
 
 /* ---- A shared view only reads (R7): the gate refuses the forms that write, the pages do not show them ----------- */
 .app-bar[data-shared] ~ form[method="post"]:not(:has(table)), .app-bar[data-shared] ~ * form[method="post"]:not(:has(table)),

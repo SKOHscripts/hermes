@@ -237,6 +237,11 @@ in the [history specification](../spec/history.md).
 HERMES opens on its home page: one tile per page, with what the page is for and what you can do there, and a link
 to this documentation. "Home", first in the navigation of every page, brings you back to it.
 
+The navigation has two rows. The first holds "Home" and five headings: "Work items" (To do, Work items, Categorise,
+Themes), "Releases" (Milestones, Release notes), "Links" (Links, Synchronise, History), "Report" and "Settings"
+(Settings, Roles). A heading opens the first of its pages, and the second row shows the pages of the heading you
+are in. The tiles of the home page stand under the same headings.
+
 ## The CI robot
 
 WALL-E is the second program of each release, `wall-e-X.Y.Z-linux-x64`. Run by a scheduled job of the tracker's pipeline

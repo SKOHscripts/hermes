@@ -1,14 +1,17 @@
 # Application theme
 
 _Role: the look of the application's pages: the suite theme that every page loads from the application itself, the
-header with the navigation and the session, the application's own stylesheet, and the script that keeps the scroll
-of a page across its forms. Files covered: `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Theme.kt`,
+header with the navigation on two rows and the session, the application's own stylesheet, and the script that keeps
+the scroll of a page across its forms. Files covered: `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Theme.kt`,
 `app/src/jvmMain/resources/assets/app.css`, `app/src/jvmMain/resources/assets/app.js`. Tests: `ThemeTest.kt`,
 `MilestonesPageTest.kt`, `ReportPageTest.kt`, `tools/test_application_theme.py`._
 
 Status: implemented on 2026-12-19 (#37). The theme itself (tokens, shared components, fonts) is specified in
-SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs-site.md`.
-Tickets: #37.
+SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs-site.md`. The softer look that the
+owner asked for after the first real use (#204) comes in steps: the navigation on two rows is implemented on
+2026-12-24; the line under the title, the figures, the chips of the tables, the main button and the tables on a phone
+are not implemented yet, and this spec does not describe them.
+Tickets: #37, #204.
 
 ## 1. Business need
 
@@ -34,13 +37,20 @@ no value of its own and nothing fetched from elsewhere.
 - **R3.** Every page of the application loads the tokens, then the shared components, then the application's
   stylesheet, and the script, deferred; no page loads a stylesheet, a script or a font from another origin. The
   colours follow the light or dark setting of the system.
-- **R4.** Every page starts with a header: the name "HERMES", the navigation as a list of the pages, the page
-  shown marked as current, a page that the role may not read greyed with the right it needs
-  (`roles-permissions.md` R8), and the session: who is signed in with "Sign out", or that the application is open
-  (`roles-permissions.md` R11), and "Quit" (`desktop.md` R4). While the dry run is on, the header says so, in a
-  sentence of its own (`dry-run.md` R5). The banner of a shared view follows the header
-  (`exports-and-sharing.md` R11).
-- **R5.** The application's stylesheet gives the elements of the pages the look of the theme's components: the
+- **R4.** Every page starts with a header: the name "HERMES", the navigation, and the session. The navigation has
+  two rows (§ Business rules). The first holds "Home" and five headings; a heading leads to the first of its pages
+  that the role may read. The second holds the pages of the heading that the page shown is under; the home page
+  and a heading with one page have none. The heading of the page shown is marked, and the page shown is marked as
+  the current page in the second row, or on its heading when the heading has one page. A page that is under a page
+  of the navigation (the form of a work item, the preview of a synchronisation, a draft of release notes) marks
+  that page in both rows, where it stays a link; a page outside the navigation marks nothing. A page that the role
+  may not read is greyed with the right it needs, and a heading only when the role may read none of its pages,
+  with the right of the first (`roles-permissions.md` R11). The session: who is signed in with "Sign out"
+  (`roles-permissions.md` R8), or that the application is open, and "Quit" (`desktop.md` R4). While the dry run is
+  on, the header says so, in a sentence of its own (`dry-run.md` R5). The banner of a shared view follows the
+  header (`exports-and-sharing.md` R11).
+- **R5.** The rows of the navigation are the theme's own components. For the rest, the application's stylesheet
+  gives the elements of the pages the look of the theme's components: the
   page frame, headings, tables as data tables (on a card, a separator between rows, the header kept in view, the
   veil on the row under the pointer), buttons as pills, fields, groups of fields as cards, the notices (a status,
   an alert in the error colours, a note), the tiles of the home page. It writes no colour, length or font of its
@@ -63,6 +73,20 @@ no value of its own and nothing fetched from elsewhere.
 
 ### Business rules and data
 
+- **The navigation**, in this order. The names are those of the interface, in English and in French.
+
+  | Heading | Pages, in order |
+  |---|---|
+  | Home / Accueil | the home page |
+  | Work items / Fiches | To do, Work items, Categorise, Themes |
+  | Releases / Versions | Milestones, Release notes |
+  | Links / Liaisons | Links, Synchronise, History |
+  | Report / Rapport | Report |
+  | Settings / Réglages | Settings, Roles |
+
+  Nothing opens under the pointer and no script is needed: the second row is always shown. The addresses of the
+  pages do not change. A shared view keeps the headings that still hold one of its pages (`exports-and-sharing.md`
+  R11).
 - **Red** is for an error, an overrun and a delay; **green** for what is done; the accent for links, the focus
   ring and the current page (theme, direction points 1 and 2). A state is a word, never a colour alone.
 - **What a copy takes with it** (the to-do list, the table of the links to copy) keeps its inline styles: a mail
@@ -75,7 +99,9 @@ no value of its own and nothing fetched from elsewhere.
 - **The `wip` submodule is not initialised at build**: the build fails and says to run
   `git submodule update --init`.
 - **A browser without scripts, or private browsing without session storage**: the page is shown from its top.
-- **A narrow screen**: the navigation wraps, and a wide table scrolls with the page.
+- **A narrow screen**: each row of the navigation wraps, and a wide table scrolls with the page.
+- **An address that only starts like a page** (`/themesque` for `/themes`, `/work-items.csv`): it is not under
+  that page, and marks nothing.
 
 ### Non-functional requirements
 
@@ -89,10 +115,15 @@ no value of its own and nothing fetched from elsewhere.
   in a shared view; nothing written, nothing outside the folder (`ThemeTest.kt::servesTheTheme`).
 - R3: every page of the demo loads the three stylesheets in their order and the script, and nothing from another
   origin (`ThemeTest.kt::everyPageLoadsTheTheme`).
-- R4: the header of a page: name, list, current page, greyed entry, session (`ThemeTest.kt::showsTheHeader`).
+- R4: the header of a page: name, headings and their first pages, second row, the two marks, greyed entry and
+  greyed heading, session (`ThemeTest.kt::showsTheHeader`); the home page and a heading with one page, a page under
+  a page of the navigation, a page outside it (`ThemeTest.kt::marksWhereTheReaderIs`); the header looked at in
+  Chromium at 1280 and 360 px, light and dark, on the demo (manual check, 2026-12-24).
 - R5: the application's stylesheet reads only tokens, and every token it reads exists
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); the pages looked at
-  in Firefox at 1280 and 360 px, light and dark (manual check, listed in the pull request).
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); the rows of the
+  navigation are components of the theme at the pin, and the stylesheet only draws the line under them
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the pages
+  looked at in Firefox at 1280 and 360 px, light and dark (manual check, listed in the pull request).
 - R6: the position kept after a form and after a link to the same page, not after a link to another page
   (manual check with the script run on a stand-in page, listed in the pull request).
 - R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it,
@@ -104,8 +135,12 @@ no value of its own and nothing fetched from elsewhere.
 
 ### Out of scope
 
-- **A navigation that folds** (the other part of CFG-35): the navigation is a bar at the top that wraps, not a
+- **A navigation that folds** (the other part of CFG-35): the navigation is two rows at the top that wrap, not a
   side panel; nothing to fold.
+- **The rest of the softer look** (#204): one line under the title, the figures of a page in a card, chips in the
+  tables, one main button per page, the filters on one line, folded panels, tables that scroll in their card on a
+  phone. Approved on three pages (SKOHscripts/wip, `docs/theme/preview/hermes-to-do.html`,
+  `hermes-work-items.html`, `hermes-milestones.html`), to do page by page.
 - **A choice of light or dark kept by the application**: the system's setting decides.
 - **The suite bar** (the links to the sites of the suite and their search): it belongs to the published sites;
   the application runs on one machine, without their search index.
@@ -127,7 +162,11 @@ no value of its own and nothing fetched from elsewhere.
   `wip/tools/suite/` under `assets/` of the generated resources, and fails when the submodule is empty; `app.css`
   and `app.js` are resources of the application.
 - `Theme.kt`: `themeAssets()` serves the resources of `assets/` under `/assets/`; `HTML.pageHead(title)` writes
-  the head of every page (R3); `pagesNav` of `ToDoView.kt` writes the header (R4).
+  the head of every page (R3); `pagesNav` of `ToDoView.kt` writes the header (R4) from `HEADINGS`, the headings
+  with their pages, and `headingsFor` gives those of a viewer. The place of a page is the longest address of the
+  navigation that its own address equals or starts with, up to a "/". The first row is a `nav` of class `tabs`,
+  the second one of class `subtabs`, named by its heading; `aria-current` is `page` on the page shown and `true`
+  on its heading and on a page it is under.
 - `RoleGate.kt`: `/assets/` passes the gate for a reading (R2).
 
 ### Data model and migrations
@@ -146,7 +185,7 @@ None. The script keeps the path and the position of the page in the session stor
 | Requirement | Code | Tests |
 |---|---|---|
 | R1, R2, R3 | `Theme.kt`, `RoleGate.kt`, `app/build.gradle.kts` | `ThemeTest.kt` |
-| R4 | `ToDoView.kt` | `ThemeTest.kt` |
+| R4 | `ToDoView.kt`, `assets/app.css` | `ThemeTest.kt` |
 | R5 | `assets/app.css` | `tools/test_application_theme.py` |
 | R6 | `assets/app.js` | manual |
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
@@ -159,9 +198,23 @@ None. The script keeps the path and the position of the page in the session stor
 - **Elements, not classes**: the pages are written as plain HTML (headings, tables, forms), and the stylesheet
   styles those elements, where the shared components style classes. One stylesheet to change instead of the
   markup of every page; the price is that a table or a button cannot opt out, but for what a copy takes (inline
-  styles win).
+  styles win). **Reopened by the owner on 2026-12-22 (#204)**, after the first real use: plain elements give every
+  part of a page the same weight, which reads as abrupt. A page takes the theme's components where one exists,
+  step by step, starting with the navigation (2026-12-24); the elements keep their look until their page is done.
 - **No primary button**: the theme wants one per screen; the pages do not say which of their buttons it is, so
-  all are secondary. To revisit page by page.
+  all are secondary. To revisit page by page. **Reopened the same day (#204)**: one main button per page at most,
+  none on a page that only reads, never a deletion; not done yet.
+- **The navigation on two rows** (owner, 2026-12-22, approved on the preview on 2026-12-24, #204): thirteen entries
+  of equal weight became "Home" and five headings. Rejected: a menu that opens under the pointer or by a script
+  (it hides the pages and asks for a script on every page); a side panel that folds (CFG-35).
+- **A heading leads to a page, it is not a page**: the first page of its list that the role may read, so that a
+  heading is never a dead end. "Work items" leads to "To do", the page of every day.
+- **A page under a page of the navigation marks it** (2026-12-24): the form of a work item shows the second row of
+  "Work items" with that page marked and still a link, which is the way back. Before, such a page marked nothing.
+  The mark is `aria-current="true"`, kept apart from `page`, which says the page shown.
+- **The line under the navigation is the application's** (2026-12-24): the theme gives the two rows, and the
+  stylesheet draws the line under the row that ends the navigation (`:has`, which the rules of a shared view
+  already need). The notes of the header (dry run, open application) stay inside it, under that line.
 - **The header's name is not a link**: "Home" is the first entry of the navigation (`skeleton.md` R11).
 - **A table keeps its header in view against the page**, not in a card that scrolls (the preview's choice): the
   pages hold several tables, and a box that scrolls inside a page that scrolls is hard to use with a keyboard.

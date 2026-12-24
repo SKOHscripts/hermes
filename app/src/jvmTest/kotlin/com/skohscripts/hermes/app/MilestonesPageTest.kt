@@ -88,7 +88,8 @@ class MilestonesPageTest {
         val html = answer.bodyAsText()
         for (part in listOf(
             "<html lang=\"en\">", "<title>Milestones · HERMES</title>", "<h1>Milestones</h1>",
-            "<li><a href=\"/work-items\">Work items</a></li>", "<li><a href=\"/to-do\">To do</a></li>", "<li><a href=\"/categorisation\">Categorise</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Milestones</a></li>",
+            "<li><a href=\"/to-do\">Work items</a></li>", "<li><a href=\"/milestones\" aria-current=\"true\">Releases</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Milestones</a></li>",
+            "<li><a href=\"/release-notes\">Release notes</a></li>",
             "<p>$PROJECT on gitlab.example.org</p>", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\">",
             "<caption>Milestones of $PROJECT</caption>", "<td><a href=\"/work-items?milestone=0.2\">0.2</a></td>", "<td><a href=\"/work-items?milestone=0.3\">0.3</a></td>",
             "<td>Second &lt;b&gt;release&lt;/b&gt;</td>", "<summary>Edit 0.2</summary>", "<h2>New milestone</h2>",
@@ -112,7 +113,8 @@ class MilestonesPageTest {
         assertEquals(listOf("" to "unchanged", "close" to "close"), states(2))
         assertEquals(listOf("" to "unchanged", "reopen" to "reopen"), states(3))
         assertFalse("name=\"state\"" in html.substringAfter("<h2>New milestone</h2>"))
-        assertTrue("<a href=\"/milestones\">Milestones</a>" in client.get("/work-items").bodyAsText())
+        // The heading "Releases" of the navigation leads to this page from the others.
+        assertTrue("<a href=\"/milestones\">Releases</a>" in client.get("/work-items").bodyAsText())
         assertEquals(0, fake.writeAttempts)
 
         store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
