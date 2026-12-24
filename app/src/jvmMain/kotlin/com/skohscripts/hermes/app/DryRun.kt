@@ -156,7 +156,7 @@ internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice
                 body {
                     pagesNav(HELD_PAGE, call.viewer)
                     h1 { +message("held.heading") }
-                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     if (held == null) {
                         p { +message("held.none") }
                         p { a(href = "/sync") { +message("preview.back") } }

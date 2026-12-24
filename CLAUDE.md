@@ -84,6 +84,10 @@ page of the documentation site (`docs/spec/code-map.md`). A module marked "no sp
   `build`, `app`, `forecast`, `license`, `claude`, `templates`, `labels`, and the domain names as they come
   (`sync`, `queues`…).
 - Specs, inventory and site pages ship in the same commit as the code they describe.
+- **The subject is the changelog's line**: Release Please writes `CHANGELOG.md` from the commit subjects, in a release
+  pull request (`docs/spec/build.md` R12). Say what is added, fixed or removed for whoever uses HERMES; the type
+  chooses the section (`feat`, `fix`, `perf`, `revert`, `refactor`, `docs`, `build`, `ci`, `deps` listed; `chore`,
+  `test`, `style` not listed).
 - `.claude/settings.json` turns off the AI attribution that Claude Code adds to commits, as the `commit` skill asks.
 
 ## Checks before pushing
@@ -110,6 +114,15 @@ CI runs the same commands on every PR (`docs/spec/continuous-integration.md`).
   "Backlog": what will not be done is closed, with its reason in the issue. The `domain: …` and `inventory` labels are
   local; the common families come from SKOHscripts/wip and are applied every week by "HERMES labels"
   (`.github/workflows/labels.yml`).
+
+## Releases
+
+`main` carries the next version to release, in `hermes.version` of `gradle.properties` and, to the same number, in
+`release-as` of `release-please-config.json` (a test compares them). A release takes two steps (`docs/spec/build.md`
+R10 to R14): merge the pull request "chore(release): HERMES X.Y.Z" that "HERMES release PR" keeps open, once its title
+names the version of `main`; then start "HERMES release" from the Actions tab with that version. Never edit that pull
+request, `CHANGELOG.md`, `version.txt` or `.release-please-manifest.json` by hand. After a release, a pull request
+raises the two numbers.
 
 ## Versions of the suite
 

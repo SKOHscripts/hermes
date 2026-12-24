@@ -1,8 +1,10 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -12,11 +14,14 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.parameters
 import io.ktor.server.application.install
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.test.runTest
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
+import java.io.File
+import java.nio.file.Files
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -35,6 +40,16 @@ class ThemeTest {
     fun close() = store.close()
 
     private fun header(current: String, viewer: Viewer?) = createHTML().div { pagesNav(current, viewer) }
+
+    /** The markup without the line breaks and the indentation between its elements. */
+    private fun flat(html: String) = html.replace(Regex(">\\s+<"), "><").trim()
+
+    /** One row of the navigation, "tabs" or "subtabs", or nothing when the header has none. */
+    private fun row(html: String, name: String) = Regex("<nav class=\"$name\".*?</nav>").find(html)?.value.orEmpty()
+
+    private fun entries(html: String, name: String) = Regex("<li>(.*?)</li>").findAll(row(html, name)).map { visible(it.groupValues[1]) }.toList()
+
+    private fun marks(html: String) = Regex("<a [^>]*aria-current[^>]*>.*?</a>").findAll(html).map { it.value }.toList()
 
     /** application-theme R1, R2: the tokens, the components, the fonts with their licence, the stylesheet and the script are served with their types, to a person who is not signed in and in a shared view too; nothing else is served and nothing is written. */
     @Test
@@ -114,22 +129,122 @@ class ThemeTest {
         assertEquals(emptyList(), err)
     }
 
-    /** application-theme R4: the header of a page has the name, the navigation as a labelled list with the page shown as current, an entry the role may not read greyed with the right it needs, and the session: the open note, who is signed in, "Quit" in a window. */
+    /** application-theme R5: the line under the title of a page that reads the project names the project and its tracker in the secondary colour of the theme, and the other pages have none. */
+    @Test
+    fun mutesTheProjectLine() = runTest {
+        val err = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-line").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        try {
+            HttpClient().use { client ->
+                val without = setOf("/", "/settings", "/roles")
+                for (page in PAGES.map { it.first } + listOf("/sync/preview", "/sync/held")) {
+                    val html = client.get("http://127.0.0.1:${running.port}$page").bodyAsText()
+                    val lines = Regex("</h1>\\s*<p class=\"$SECONDARY\">([^<]*)</p>").findAll(html).map { it.groupValues[1] }.toList()
+                    assertEquals(if (page in without) emptyList() else listOf("example-group/example-project on 127.0.0.1"), lines, page)
+                }
+            }
+        } finally {
+            running.stop()
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /** application-theme R9: a page has one main button at most, the action it is for, and a page that only reads has none; the buttons that delete, refresh or resynchronise are never the main one. */
+    @Test
+    fun showsOneMainButtonAtMost() = runTest {
+        val err = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-buttons").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        fun main(html: String) = Regex("<button[^>]* class=\"$MAIN_BUTTON\"[^>]*>(.*?)</button>").findAll(html).map { it.groupValues[1] }.toList()
+        try {
+            HttpClient { followRedirects = false }.use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                val expected = mapOf(
+                    "/to-do" to "Copy for the team", "/release-notes" to "Create the draft", "/links" to "Record the link", "/sync" to "Synchronise everything",
+                    "/roles" to "Save the role", "/login" to "Create the administrator",
+                )
+                for (page in PAGES.map { it.first } + listOf("/login", "/sync/preview", "/themes/connector", "/work-items/5/edit", "/links/import")) {
+                    assertEquals(listOfNotNull(expected[page]), main(client.get("$address$page").bodyAsText()), page)
+                }
+                // A draft of release notes: "Save" is the main button, not "Resync" nor the deletion.
+                val created = client.submitForm("$address/release-notes", parameters { append("parents", "1") })
+                val draft = client.get("$address${created.headers[HttpHeaders.Location]}").bodyAsText()
+                assertEquals(listOf("Save"), main(draft), created.headers[HttpHeaders.Location])
+                assertTrue("<button type=\"submit\">Resync</button>" in draft && "/delete\" method=\"post\">" in draft, draft)
+                // Once the administrator exists, the sign-in page has "Sign in".
+                assertEquals(HttpStatusCode.SeeOther, client.submitForm("$address/login/setup", parameters { append("password", "long enough"); append("confirmation", "long enough") }).status)
+                assertEquals(listOf("Sign in"), main(client.get("$address/login").bodyAsText()))
+            }
+        } finally {
+            running.stop()
+        }
+        assertEquals(emptyList(), err)
+        // The settings of a profile kept in a file, which a demo has not: "Save the profile".
+        val folder = createTempDirectory("theme-settings")
+        val text = File("../profiles/example.json").readText()
+        testApplication {
+            application { settingsPage(parseProfile(text), folder.resolve("profile.json").also { Files.writeString(it, text) }, folder, emptyMap(), MemoryKeyring(), Notice()) }
+            assertEquals(listOf("Save the profile"), main(client.get("/settings").bodyAsText()))
+        }
+    }
+
+    /** application-theme R4: the header of a page has the name, the headings of the navigation as a labelled list, each leading to its first page, the heading of the page shown marked, the pages of that heading as a second list with the page shown as current, an entry the role may not read greyed with the right it needs, a heading greyed only when all its pages are, and the session: the open note, who is signed in with "Sign out", "Quit" in a window. */
     @Test
     fun showsTheHeader() {
-        val open = header("/links", Viewer(null, Permission.entries.toSet(), open = true))
-        assertTrue(open.startsWith("<div>\n  <header class=\"app-bar\"><span class=\"app-name\">HERMES</span>\n    <nav aria-label=\"Pages\">\n      <ul>\n        <li><a href=\"/\">Home</a></li>"), open)
-        assertEquals(PAGES.map { message(it.second) }, Regex("<li>(.*?)</li>").findAll(open).map { visible(it.groupValues[1]) }.toList())
-        assertEquals(listOf("<a href=\"/links\" aria-current=\"page\">Links</a>"), Regex("<a [^>]*aria-current[^>]*>.*?</a>").findAll(open).map { it.value }.toList())
+        val open = flat(header("/links", Viewer(null, Permission.entries.toSet(), open = true)))
+        assertTrue(open.startsWith("<div><header class=\"app-bar\"><div class=\"app-row\"><span class=\"app-name\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Home</a></li>"), open)
+        assertEquals(listOf("Home", "Work items", "Releases", "Links", "Report", "Settings"), entries(open, "tabs"))
+        assertEquals(listOf("/", "/to-do", "/milestones", "/links", "/report", "/settings"), Regex("href=\"([^\"]+)\"").findAll(row(open, "tabs")).map { it.groupValues[1] }.toList())
+        assertTrue("<nav class=\"subtabs\" aria-label=\"Links\">" in open, open)
+        assertEquals(listOf("Links", "Synchronise", "History"), entries(open, "subtabs"))
+        // The heading of the page shown, then the page itself.
+        assertEquals(listOf("<a href=\"/links\" aria-current=\"true\">Links</a>", "<a href=\"/links\" aria-current=\"page\">Links</a>"), marks(open))
         assertTrue("<p role=\"note\">Anyone who reaches this application can do everything in it. <a href=\"/login\">Set an administrator password</a></p>" in open, open)
         assertFalse("/logout" in open || "/quit" in open || "aria-disabled" in open || "data-shared" in open)
+        // Every page of the navigation stands under one heading, and the home page under none.
+        assertEquals(PAGES.map { it.first }.toSet(), HEADINGS.flatMap { it.pages }.map { it.first }.toSet())
+        assertEquals(13, PAGES.size)
 
-        val reader = header("/links", Viewer("Reader", setOf(Permission.LINKS_READ, Permission.OWN_SETTINGS), open = false, window = true))
-        assertTrue("<li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Work items</span></li>" in reader, reader)
-        assertTrue("<li><a href=\"/links\" aria-current=\"page\">Links</a></li>" in reader && "Signed in as Reader" in visible(reader) && "<form action=\"/logout\" method=\"post\">" in reader)
+        val reader = flat(header("/links", Viewer("Reader", setOf(Permission.LINKS_READ, Permission.RELEASE_NOTES_READ, Permission.OWN_SETTINGS), open = false, window = true)))
+        // A heading with no page to read is greyed, with the right of its first page; one page to read is enough for a link, to that page.
+        assertTrue("<li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Work items</span></li><li><a href=\"/release-notes\">Releases</a></li>" in reader, reader)
+        assertTrue("<li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Report</span></li><li><a href=\"/settings\">Settings</a></li>" in reader, reader)
+        assertEquals(
+            "<li><a href=\"/links\" aria-current=\"page\">Links</a></li><li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Synchronise</span></li>" +
+                "<li><span aria-disabled=\"true\" title=\"Needs the right: History: read\">History</span></li>",
+            row(reader, "subtabs").substringAfter("<ul>").substringBefore("</ul>"),
+        )
+        assertTrue("Signed in as Reader" in visible(reader) && "<form action=\"/logout\" method=\"post\">" in reader)
         assertTrue("<form action=\"/quit\" method=\"post\">" in reader && "role=\"note\"" !in reader)
-        // Everything of the header is inside it: the pages start after it.
-        assertTrue(reader.trimEnd().endsWith("</header>\n</div>"), reader)
+        // The session closes the first row, and everything of the header is inside it: the pages start after it.
+        assertTrue(Regex("</nav><form action=\"/logout\" method=\"post\">.*?</form><form action=\"/quit\" method=\"post\">.*?</form></div><nav class=\"subtabs\"").containsMatchIn(reader), reader)
+        assertTrue(reader.endsWith("</header></div>"), reader)
+    }
+
+    /** application-theme R4: the home page and a heading with one page have no second row and are current as the page; a page under a page of the navigation marks that page in both rows and keeps it a link; a page outside the navigation marks nothing. */
+    @Test
+    fun marksWhereTheReaderIs() {
+        val everything = Viewer("Admin", Permission.entries.toSet(), open = false)
+        for ((address, mark) in listOf("/" to "<a href=\"/\" aria-current=\"page\">Home</a>", "/report" to "<a href=\"/report\" aria-current=\"page\">Report</a>")) {
+            val html = flat(header(address, everything))
+            assertEquals(listOf(mark), marks(html), address)
+            assertFalse("subtabs" in html, address)
+        }
+        val preview = flat(header("/sync/preview", everything))
+        assertEquals(listOf("<a href=\"/links\" aria-current=\"true\">Links</a>", "<a href=\"/sync\" aria-current=\"true\">Synchronise</a>"), marks(preview))
+        val edit = flat(header("/work-items/5/edit", everything))
+        assertEquals(listOf("<a href=\"/to-do\" aria-current=\"true\">Work items</a>", "<a href=\"/work-items\" aria-current=\"true\">Work items</a>"), marks(edit))
+        assertEquals(listOf("To do", "Work items", "Categorise", "Themes"), entries(edit, "subtabs"))
+        val draft = flat(header("/release-notes/3", everything))
+        assertEquals(listOf("<a href=\"/milestones\" aria-current=\"true\">Releases</a>", "<a href=\"/release-notes\" aria-current=\"true\">Release notes</a>"), marks(draft))
+        // An address that only starts like a page is not under it.
+        for (outside in listOf("", "/login", "/themesque", "/work-items.csv")) {
+            val html = flat(header(outside, everything))
+            assertEquals(emptyList(), marks(html), outside)
+            assertFalse("subtabs" in html, outside)
+            assertEquals(6, entries(html, "tabs").size, outside)
+        }
     }
 
     /** application-theme R7: a shared view marks its header, the stylesheet hides under that mark the forms that write and the links to an edit page, keeping a table that a form wraps, and the banner follows the header. */
@@ -138,7 +253,13 @@ class ThemeTest {
         val shared = header("/links", Viewer(null, SHARED_RIGHTS, open = false, shared = true))
         assertTrue("<header class=\"app-bar\" data-shared=\"true\">" in shared, shared)
         assertTrue(shared.trimEnd().endsWith("</header>\n  <p role=\"note\">Read-only view, shared by a link.</p>\n</div>"), shared)
-        assertEquals(listOf("Home", "Work items", "Milestones", "Links", "Report", "Themes"), Regex("<li>(.*?)</li>").findAll(shared).map { visible(it.groupValues[1]) }.toList())
+        // The five pages under their headings: a heading left with one page is that page, without a second row.
+        assertEquals(listOf("Home", "Work items", "Releases", "Links", "Report"), entries(flat(shared), "tabs"))
+        assertEquals(listOf("<a href=\"/links\" aria-current=\"page\">Links</a>"), marks(shared))
+        assertFalse("subtabs" in shared)
+        val items = flat(header("/work-items", Viewer(null, SHARED_RIGHTS, open = false, shared = true)))
+        assertEquals(listOf("Work items", "Themes"), entries(items, "subtabs"))
+        assertTrue("<li><a href=\"/work-items\" aria-current=\"true\">Work items</a></li><li><a href=\"/milestones\">Releases</a></li>" in items, items)
         val sheet = ThemeTest::class.java.getResource("/assets/app.css")!!.readText()
         for (rule in listOf("form[method=\"post\"]:not(:has(table))", "form[method=\"post\"] :is(fieldset, input)", "a[href*=\"/edit\"]")) {
             assertTrue(".app-bar[data-shared] ~ $rule" in sheet && ".app-bar[data-shared] ~ * $rule" in sheet, rule)

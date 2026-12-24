@@ -27,6 +27,7 @@ import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
+import io.ktor.server.request.path
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -149,7 +150,7 @@ internal fun Application.releaseNotesPages(
     fun BODY.header(current: String, heading: String, viewer: Viewer?) {
         pagesNav(current, viewer)
         h1 { +heading }
-        p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+        p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
         notice.take()?.let {
             p {
                 role = "status"
@@ -198,7 +199,7 @@ internal fun Application.releaseNotesPages(
                                 textInput(name = "title") { maxLength = "$TITLE_LENGTH" }
                             }
                         }
-                        p { button(type = ButtonType.submit) { +message("releaseNotes.create") } }
+                        p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("releaseNotes.create") } }
                     }
                 }
             }
@@ -228,7 +229,7 @@ internal fun Application.releaseNotesPages(
             call.respondHtml {
                 pageHead(message("releaseNote.pageTitle"))
                 body {
-                    header("", note.title, call.viewer)
+                    header(call.request.path(), note.title, call.viewer)
                     p { +message("releaseNote.line", note.parents.joinToString { "#$it" }, note.sections.size, localTime(Instant.ofEpochMilli(note.updatedAt))) }
                     editForm(note)
                     form(action = "/release-notes/${note.id}/refresh", method = FormMethod.post) {
@@ -375,5 +376,5 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
     }
     h2 { +message("releaseNote.extra") }
     area("releaseNote.extra.hint", "extra", note.extra, 6)
-    p { button(type = ButtonType.submit) { +message("releaseNote.save") } }
+    p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("releaseNote.save") } }
 }

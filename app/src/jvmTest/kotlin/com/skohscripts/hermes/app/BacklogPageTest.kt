@@ -270,7 +270,7 @@ class BacklogPageTest {
         val nothing = empty.bodyAsText()
         for (part in listOf(
             "<html lang=\"en\">", "<title>Work items · HERMES</title>", "name=\"viewport\"", "<h1>Work items</h1>",
-            "<p>example-group/example-project on gitlab.example.org</p>", "<p>0 work items in the cache.</p>", "Never refreshed.",
+            "<p class=\"muted\">example-group/example-project on gitlab.example.org</p>", "<p>0 work items in the cache.</p>", "Never refreshed.",
             "<form action=\"/refresh?back=%2Fwork-items\" method=\"post\">", "<p>The cache holds no work item: refresh the backlog.</p>",
             "<a href=\"/work-items\" aria-current=\"page\">Work items</a>", "<a href=\"/to-do\">To do</a>",
         )) assertTrue(part in nothing, part)

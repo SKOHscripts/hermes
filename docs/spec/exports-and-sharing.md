@@ -102,9 +102,10 @@ reader expects, and the reader must know which selection the document shows.
   token, or any token while no link exists, answers 404 (EXP-05).
 - **R11.** A shared view reads the links with their exports, the work items with their CSV file, the milestones,
   the themes and the report, from what the application has in its database: no page of the view reads a tracker
-  (EXP-15, EXP-16, RPT-16, SUB-25). Its navigation has these five pages, each at its ordinary address, and says
-  "Read-only view, shared by a link." (EXP-20). Its pages show no form that writes, and do not say the state of the
-  dry run (`dry-run.md` R5). Any other address, and any
+  (EXP-15, EXP-16, RPT-16, SUB-25). Its navigation has these five pages, each at its ordinary address, under the
+  headings that still hold one ("Work items" for the work items and the themes, "Releases" for the milestones,
+  "Links", "Report"; `application-theme.md` R4), and says "Read-only view, shared by a link." (EXP-20). Its pages
+  show no form that writes, and do not say the state of the dry run (`dry-run.md` R5). Any other address, and any
   form sent, answers 403 "A shared view only reads: this address is not part of it." A shared view lasts
   fourteen days, or until its link is replaced or stopped.
 - **R12.** While a link exists, the links page shows "Link to share this view (read only)" to who may read the

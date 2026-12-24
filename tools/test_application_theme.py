@@ -25,6 +25,26 @@ class ApplicationThemeTest(unittest.TestCase):
         # A value written in the sheet is found, with its line.
         self.assertEqual([(1, "color: #123456")], make_theme.literals("p { color: #123456; }"))
 
+    def test_navigation_rows_come_from_the_theme(self):
+        """application-theme R5: the two rows of the navigation are components of the suite theme at the pin, and the application's stylesheet only draws the line under them."""
+        theme = (ROOT / "wip" / "tools" / "suite" / "theme.css").read_text(encoding="utf-8")
+        for selector in (".tabs ul, .subtabs ul", ".tabs a[aria-current]", ".subtabs a[aria-current]", '.tabs [aria-disabled="true"]'):
+            self.assertIn(selector, theme)
+        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
+        rules = [(selector.strip(), body) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet) if re.search(r"\.(?:sub)?tabs\b", selector)]
+        self.assertEqual([".app-bar > .subtabs, .app-row:not(:has(+ .subtabs))"], [selector for selector, _ in rules])
+        self.assertEqual(["border-bottom"], re.findall(r"([a-z-]+)\s*:", rules[0][1]))
+
+    def test_narrow_screen_keeps_a_table_in_its_card(self):
+        """application-theme R5: under 40rem a table scrolls sideways inside its card, but for a table with inline styles, whose block scrolls as a whole."""
+        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
+        block = re.search(r"@media \(max-width: 40rem\) \{((?:[^{}]*\{[^{}]*\})+)\s*\}", sheet).group(1)
+        narrow = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", block)}
+        self.assertEqual({"display": "block", "max-width": "100%", "overflow-x": "auto"}, narrow["table:not([style])"])
+        self.assertEqual({"overflow-x": "auto"}, narrow["#plan-copy, #release-copy"])
+        self.assertEqual(2, len(narrow))
+        self.assertRegex(sheet, r"label \{[^}]*max-width: 100%;")
+
 
 if __name__ == "__main__":
     unittest.main()

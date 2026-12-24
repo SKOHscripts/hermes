@@ -100,7 +100,7 @@ internal fun Application.categorisationPage(
                 body {
                     pagesNav("/categorisation", call.viewer)
                     h1 { +message("categorise.heading") }
-                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     shown?.let {
                         p {
                             role = "status"

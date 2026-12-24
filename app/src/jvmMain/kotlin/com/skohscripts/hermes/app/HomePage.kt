@@ -10,6 +10,7 @@ import kotlinx.html.body
 import kotlinx.html.div
 import kotlinx.html.h1
 import kotlinx.html.h2
+import kotlinx.html.h3
 import kotlinx.html.li
 import kotlinx.html.p
 import kotlinx.html.section
@@ -17,7 +18,7 @@ import kotlinx.html.ul
 
 internal const val DOCUMENTATION = "https://skohscripts.github.io/hermes/"
 
-/** The home page (skeleton R11): one tile per page that the navigation shows to the viewer. */
+/** The home page (skeleton R11): one tile per page that the navigation shows to the viewer, under its heading. */
 internal fun Application.homePage() {
     routing {
         get("/") {
@@ -28,16 +29,22 @@ internal fun Application.homePage() {
                     pagesNav("/", viewer)
                     h1 { +message("home.heading") }
                     p { +message("home.intro") }
-                    div("tiles") {
-                        for ((address, key) in pagesFor(viewer).drop(1)) {
-                            val needed = permissionFor(HttpMethod.Get, address)?.takeIf { viewer != null && it !in viewer.permissions }
-                            section("card") {
-                                h2 { if (needed == null) a(href = address) { +message(key) } else +message(key) }
-                                p { +message("home.${key.removePrefix("nav.")}.what") }
-                                if (needed == null) {
-                                    ul { for (action in message("home.${key.removePrefix("nav.")}.do").split(';')) li { +action.trim() } }
-                                } else {
-                                    p { +message("nav.needs", message("permission.${needed.key}")) }
+                    // The tiles stand under the headings of the navigation, the home page itself aside.
+                    for (heading in headingsFor(viewer).drop(1)) {
+                        section("tile-group") {
+                            h2 { +message(heading.key) }
+                            div("tiles") {
+                                for ((address, key) in heading.pages) {
+                                    val needed = permissionFor(HttpMethod.Get, address)?.takeIf { viewer != null && it !in viewer.permissions }
+                                    section("card") {
+                                        h3 { if (needed == null) a(href = address) { +message(key) } else +message(key) }
+                                        p { +message("home.${key.removePrefix("nav.")}.what") }
+                                        if (needed == null) {
+                                            ul { for (action in message("home.${key.removePrefix("nav.")}.do").split(';')) li { +action.trim() } }
+                                        } else {
+                                            p { +message("nav.needs", message("permission.${needed.key}")) }
+                                        }
+                                    }
                                 }
                             }
                         }

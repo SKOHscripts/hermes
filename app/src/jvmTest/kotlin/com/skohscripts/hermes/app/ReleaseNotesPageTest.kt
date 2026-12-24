@@ -85,7 +85,7 @@ class ReleaseNotesPageTest {
         assertParts(
             empty, "<title>Release notes · HERMES</title>", "<a href=\"/release-notes\" aria-current=\"page\">Release notes</a>", "<h1>Release notes</h1>", "No draft yet.",
             "<form action=\"/release-notes\" method=\"post\">", "<input type=\"text\" name=\"parents\" required=\"required\">", "<input type=\"text\" name=\"title\" maxlength=\"500\">",
-            "<button type=\"submit\">Create the draft</button>",
+            "<button type=\"submit\" class=\"button-primary\">Create the draft</button>",
         )
         assertEquals(0, rows(empty).size)
         store.createReleaseNote(API, PROJECT, ReleaseNote(listOf(1L, 2L), "First <note>", listOf(NoteSection(1, "#1", "", 0), NoteSection(2, "#2", "", 1))))
@@ -169,7 +169,7 @@ class ReleaseNotesPageTest {
             "<input type=\"text\" name=\"version\" value=\"2.1.0\">", "<legend>New component</legend>", "<input type=\"text\" name=\"releaseNoteUrl\" value=\"\">", "<h2>Sections (2)</h2>",
             "<input type=\"checkbox\" name=\"included-12\" checked=\"checked\">", "<input type=\"text\" name=\"heading-12\" value=\"#12 First\" size=\"80\">",
             "<textarea rows=\"8\" cols=\"100\" name=\"body-12\">One &amp; two</textarea>", "<input type=\"checkbox\" name=\"included-13\">", "<textarea rows=\"8\" cols=\"100\" name=\"body-13\">Second\ntext</textarea>",
-            "<textarea rows=\"6\" cols=\"100\" name=\"extra\">Thanks</textarea>", "<button type=\"submit\">Save</button>",
+            "<textarea rows=\"6\" cols=\"100\" name=\"extra\">Thanks</textarea>", "<button type=\"submit\" class=\"button-primary\">Save</button>",
             "<form action=\"/release-notes/1/refresh\" method=\"post\">", "<button type=\"submit\">Resync</button>",
             "<form action=\"/release-notes/1/delete\" method=\"post\">", "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\">", "<a href=\"/release-notes/1/export.pdf\">Export as PDF</a>",
             "<a href=\"/release-notes\">Back to the drafts</a>",

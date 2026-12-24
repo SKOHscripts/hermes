@@ -77,7 +77,9 @@ set of rights, and a page that a role may not use says so instead of acting.
   answered 403 with "The role <role> cannot do this: it lacks the right "<right>"." and nothing is done (CFG-07,
   CFG-20).
 - **R11.** The navigation shows every page to everybody. The entry of a page the role may not read is not a link:
-  it is greyed, marked as disabled, and says "Needs the right: <right>" (CFG-08).
+  it is greyed, marked as disabled, and says "Needs the right: <right>" (CFG-08). A heading of the navigation
+  (`application-theme.md` R4) is greyed the same way only when the role may read none of its pages, and then says
+  the right of the first; otherwise it leads to the first of its pages that the role may read.
 
 #### The roles page
 

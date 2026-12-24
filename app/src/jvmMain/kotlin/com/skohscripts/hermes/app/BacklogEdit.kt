@@ -25,6 +25,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.Application
 import io.ktor.server.html.respondHtml
+import io.ktor.server.request.path
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
@@ -152,7 +153,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
             call.respondHtml {
                 pageHead(message("edit.title", "${item.number}"))
                 body {
-                    pagesNav("", call.viewer)
+                    pagesNav(call.request.path(), call.viewer)
                     h1 { +"#${item.number} ${item.title}" }
                     editForm(profile, item, milestones, members, membersError, known, blockers, back)
                     p { a(href = back) { +message("edit.back") } }

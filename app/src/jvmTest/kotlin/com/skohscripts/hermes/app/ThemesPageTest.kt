@@ -96,7 +96,7 @@ class ThemesPageTest {
         page("/themes") { html ->
             assertParts(
                 html, "<html lang=\"en\">", "<title>Themes · HERMES</title>", "<h1>Themes</h1>", "<a href=\"/themes\" aria-current=\"page\">Themes</a>",
-                "<p>$PROJECT on gitlab.example.org</p>", "<p>Last refresh: ", "<p>3 themes.</p>",
+                "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<p>Last refresh: ", "<p>3 themes.</p>",
                 "<td><a href=\"/themes/billing\">billing</a> (theme:billing)</td>", "<a href=\"/themes/billing:invoices\">invoices</a> (theme:billing:invoices)</td>", "<td style=\"padding-left: 1.5em;\">",
                 "<progress max=\"100\" value=\"50\" aria-label=\"Progress\"></progress> 50 % (25 % closed)",
             )

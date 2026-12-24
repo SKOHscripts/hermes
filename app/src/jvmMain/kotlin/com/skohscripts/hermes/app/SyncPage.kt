@@ -187,7 +187,7 @@ internal fun Application.syncPage(
                 body {
                     pagesNav("/sync", call.viewer)
                     h1 { +message("sync.heading") }
-                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     shown?.let {
                         p {
                             role = "status"
@@ -198,7 +198,7 @@ internal fun Application.syncPage(
                     p { +message("sync.intro") }
                     if (profile.dependencies == null) p { +message("sync.noRun") }
                     form(action = "/sync", method = FormMethod.post) {
-                        p { button(type = ButtonType.submit) { +message("sync.button") } }
+                        p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") } }
                     }
                     // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
                     if (!dry && (profile.dependencies != null || sync.requests != null)) p { a(href = "/sync/preview") { +message("sync.preview") } }
@@ -219,7 +219,7 @@ internal fun Application.syncPage(
                 body {
                     pagesNav("/sync/preview", call.viewer)
                     h1 { +message("preview.heading") }
-                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     plannedWrites(planned, delivery.project) { number -> titles[number]?.let { it.webUrl to it.title } }
                     p { a(href = "/sync") { +message("preview.back") } }
                 }

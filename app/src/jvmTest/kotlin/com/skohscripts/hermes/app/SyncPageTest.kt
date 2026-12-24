@@ -87,7 +87,7 @@ class SyncPageTest {
             val page = client.get("/sync").bodyAsText()
             for (part in listOf(
                 "<title>Synchronise · HERMES</title>", "<h1>Synchronise everything</h1>", "<a href=\"/sync\" aria-current=\"page\">Synchronise</a>",
-                "<form action=\"/sync\" method=\"post\">", "<button type=\"submit\">Synchronise everything</button>",
+                "<form action=\"/sync\" method=\"post\">", "<button type=\"submit\" class=\"button-primary\">Synchronise everything</button>",
                 "<a href=\"/sync/preview\">Preview the synchronisation</a>",
             )) assertTrue(part in page, "$part\n$page")
             assertEquals(HttpStatusCode.Forbidden, client.post("/sync") { header(HttpHeaders.Origin, "https://elsewhere.example.org") }.status)

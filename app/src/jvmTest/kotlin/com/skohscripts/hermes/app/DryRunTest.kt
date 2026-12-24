@@ -441,7 +441,7 @@ class DryRunTest {
         assertEquals(written(preview), written(whole))
         assertTrue(written(whole).size > 3 && listOf("#12 Export", "marked as related to #13") in written(whole), "${written(whole)}")
         for (part in listOf(
-            "<title>Writes held back · HERMES</title>", "<p>$PROJECT on gitlab.example.org</p>", "<p>Dry run: nothing was sent.</p>", "<p>${written(whole).size} writes held back.</p>",
+            "<title>Writes held back · HERMES</title>", "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<p>Dry run: nothing was sent.</p>", "<p>${written(whole).size} writes held back.</p>",
             "<p>Synchronised: 2 requests read, 0 failed, 1 sub-request discovered.</p>", "<h2>Dependency run</h2>", "<p><a href=\"/sync\">Back</a></p>",
         )) assertTrue(part in whole, "$part\n$whole")
         assertTrue(Regex("<p>Synchronise everything, [^<]+</p>").containsMatchIn(whole), whole)

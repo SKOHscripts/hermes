@@ -24,9 +24,13 @@ class HomePageTest {
     @AfterTest
     fun close() = store.close()
 
+    /** The headings of the tiles, each with the count of its tiles. */
+    private fun groups(html: String) = Regex("<section class=\"tile-group\">\\s*<h2>(.*?)</h2>(.*?)(?=<section class=\"tile-group\">|<p><a href=\"https)", RegexOption.DOT_MATCHES_ALL)
+        .findAll(html).map { it.groupValues[1] to tiles(it.groupValues[2]).size }.toList()
+
     private fun tiles(html: String) = Regex("<section class=\"card\">(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { it.groupValues[1] }.toList()
 
-    /** skeleton R11: the home page has one tile per page of the navigation, in its order, each with what the page is for and what can be done there, and a link to the documentation; the tile of a page that the role may not read names the right it needs, and a shared view has the tiles of its pages only. */
+    /** skeleton R11: the home page has one tile per page of the navigation, in its order and under its heading, each with what the page is for and what can be done there, and a link to the documentation; the tile of a page that the role may not read names the right it needs, and a shared view has the tiles of its pages only. */
     @Test
     fun showsTheHomePage() = testApplication {
         application {
@@ -39,17 +43,19 @@ class HomePageTest {
         val client = createClient { followRedirects = false }
         val html = client.get("/").bodyAsText()
         for (part in listOf(
-            "<title>HERMES</title>", "<h1>HERMES</h1>", "<li><a href=\"/\" aria-current=\"page\">Home</a></li>", "<li><a href=\"/work-items\">Work items</a></li>",
+            "<title>HERMES</title>", "<h1>HERMES</h1>", "<li><a href=\"/\" aria-current=\"page\">Home</a></li>", "<li><a href=\"/to-do\">Work items</a></li>",
             "<a href=\"https://skohscripts.github.io/hermes/\">Documentation</a>",
         )) assertTrue(part in html, "$part\n$html")
         val all = tiles(html)
         // Every page of the navigation but the home page itself, in its order.
-        assertEquals(PAGES.drop(1).map { (address, key) -> "<a href=\"$address\">${message(key)}</a>" }, all.map { Regex("<h2>(.*?)</h2>").find(it)!!.groupValues[1] })
+        assertEquals(PAGES.drop(1).map { (address, key) -> "<a href=\"$address\">${message(key)}</a>" }, all.map { Regex("<h3>(.*?)</h3>").find(it)!!.groupValues[1] })
         assertEquals(12, all.size)
+        // The tiles stand under the headings of the navigation, the home page aside.
+        assertEquals(listOf("Work items" to 4, "Releases" to 2, "Links" to 3, "Report" to 1, "Settings" to 2), groups(html))
         assertTrue(all.all { Regex("<p>[^<]+</p>\\s*<ul>\\s*(<li>[^<]+</li>\\s*)+</ul>").containsMatchIn(it) }, html)
         assertEquals(
             listOf("The work items of the project, as the last refresh read them.", "Filter by state, milestone and label", "Read the team flow and the hygiene of the backlog", "Edit one work item, or several at once", "Export the list as CSV"),
-            Regex("<(?:p|li)>([^<]+)</(?:p|li)>").findAll(all.first()).map { it.groupValues[1] }.toList(),
+            Regex("<(?:p|li)>([^<]+)</(?:p|li)>").findAll(all[1]).map { it.groupValues[1] }.toList(),
         )
 
         // A role sees every tile; the one of a page it may not read is no link and names the right.
@@ -57,14 +63,15 @@ class HomePageTest {
         assertEquals(HttpStatusCode.SeeOther, client.get("/").status)
         val reader = tiles(client.get("/") { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie("reader")}") }.bodyAsText())
         assertEquals(12, reader.size)
-        assertEquals(listOf("<a href=\"/links\">Links</a>"), reader.mapNotNull { Regex("<h2>(<a .*?)</h2>").find(it)?.groupValues?.get(1) })
-        val closed = reader.first()
-        assertTrue("<h2>Work items</h2>" in closed && "<p>Needs the right" in closed && "<ul>" !in closed, closed)
+        assertEquals(listOf("<a href=\"/links\">Links</a>"), reader.mapNotNull { Regex("<h3>(<a .*?)</h3>").find(it)?.groupValues?.get(1) })
+        val closed = reader[1]
+        assertTrue("<h3>Work items</h3>" in closed && "<p>Needs the right" in closed && "<ul>" !in closed, closed)
 
         // A shared view has the tiles of its five pages.
         share.create()
         val shared = client.get("/") { header(HttpHeaders.Cookie, "$SHARED_COOKIE=${share.cookie()}") }.bodyAsText()
-        assertEquals(listOf("Work items", "Milestones", "Links", "Report", "Themes"), tiles(shared).map { Regex("<h2><a [^>]*>(.*?)</a></h2>").find(it)!!.groupValues[1] })
+        assertEquals(listOf("Work items", "Themes", "Milestones", "Links", "Report"), tiles(shared).map { Regex("<h3><a [^>]*>(.*?)</a></h3>").find(it)!!.groupValues[1] })
+        assertEquals(listOf("Work items" to 2, "Releases" to 1, "Links" to 1, "Report" to 1), groups(shared))
         assertFalse("Settings" in shared)
     }
 }

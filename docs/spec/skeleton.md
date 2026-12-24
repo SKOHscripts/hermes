@@ -85,8 +85,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   opens its local store (`storage.md` R14). While the dry run is on, by the choice kept or by `--dry-run`, a second line
   says so (`dry-run.md` R2, R3). A second launch on the same data folder starts nothing (`desktop.md` R3).
 - **R11.** When `GET /` is requested, HERMES answers the home page "HERMES": one tile per page of the navigation, in
-  its order, with the name of the page, which links to it, one sentence that says what the page is for, and the list
-  of what can be done there; then a link "Documentation" to the documentation site. The tile of a page that the role
+  its order and under the headings of the navigation (`application-theme.md` R4), with the name of the page, which
+  links to it, one sentence that says what the page is for, and the list of what can be done there; then a link
+  "Documentation" to the documentation site. The tile of a page that the role
   may not read is not a link and names the right it needs (`roles-permissions.md` R11); a shared view has the tiles
   of its pages only (`exports-and-sharing.md` R11). The navigation of every page starts with "Home". Any path or
   method that no page answers gets 404 (CFG-12, CFG-33).
@@ -229,8 +230,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`.
 - R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
   `LaunchTest.kt::refusesUnknownOptions`.
-- R11: the tiles in the order of the navigation, the tile of a page that a role may not read, the tiles of a shared
-  view, the documentation link (`HomePageTest.kt::showsTheHomePage`); the unknown paths
+- R11: the tiles in the order of the navigation, under its headings, the tile of a page that a role may not read,
+  the tiles of a shared view, the documentation link (`HomePageTest.kt::showsTheHomePage`); the unknown paths
   (`BacklogPageTest.kt::othersAreNotFound`).
 - R14: `DemoTest.kt::demoServesTheDemoProjectOverHttp`.
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
@@ -332,8 +333,9 @@ withdrawn in the index.
   starts the Ktor CIO server; `main` reads the token line with `System.console().readPassword` on a terminal and as a
   plain line otherwise. `Token.kt` resolves and stores the token through a `Keyring` interface (get, set), implemented
   with java-keyring (`SystemKeyring`) in the application and in memory in `TokenTest.kt`, since CI has no Secret
-  Service (R8, R9); `HomePage.kt` holds the home page, and `PAGES` of `ToDoView.kt` the pages of the navigation (R11). `--demo`
-  reads the example profile from the image's resources, copied from `profiles/example.json` at build time. SLF4J
+  Service (R8, R9); `HomePage.kt` holds the home page, and `HEADINGS` of `ToDoView.kt` the headings and the pages
+  of the navigation (R11). `--demo` reads the example profile from the image's resources, copied from
+  `profiles/example.json` at build time. SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
   `KnownHosts`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
 - **`wall-e`**: moved to `ci-robot.md` § Design.

@@ -151,7 +151,8 @@ class SharePagesTest {
         assertEquals(HttpStatusCode.OK, links.status)
         val html = links.bodyAsText()
         assertParts(html, "<p role=\"note\">Read-only view, shared by a link.</p>", "<header class=\"app-bar\" data-shared=\"true\">", "<a href=\"/links\" aria-current=\"page\">Links</a>")
-        assertEquals(listOf("Home", "Work items", "Milestones", "Links", "Report", "Themes"), Regex("<nav[^>]*>(.*?)</nav>", RegexOption.DOT_MATCHES_ALL).find(html)!!.groupValues[1].let { nav -> Regex(">([^<>]+)</a>").findAll(nav).map { it.groupValues[1] }.toList() })
+        // The five pages stand under their headings: "Releases" is the milestones, and "Work items" holds the themes too.
+        assertEquals(listOf("Home", "Work items", "Releases", "Links", "Report"), Regex("<nav[^>]*>(.*?)</nav>", RegexOption.DOT_MATCHES_ALL).find(html)!!.groupValues[1].let { nav -> Regex(">([^<>]+)</a>").findAll(nav).map { it.groupValues[1] }.toList() })
         // The view does not show its own link.
         assertFalse("Link to share this view" in html)
         for (read in listOf("/", "/work-items", "/work-items.csv", "/report", "/links/export.csv", "/links/export.html", "/links/export.pdf")) {

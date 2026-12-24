@@ -2,8 +2,8 @@
 
 _Role: run the checks that keep HERMES releasable and its specs bijective, and publish the documentation site. Files
 covered:
-`.github/workflows/checks.yml`, `.github/workflows/release.yml`, `.github/workflows/pages.yml`,
-`.github/pull_request_template.md`. Tests: the workflow runs themselves._
+`.github/workflows/checks.yml`, `.github/workflows/release.yml`, `.github/workflows/release-please.yml`,
+`.github/workflows/pages.yml`, `.github/pull_request_template.md`. Tests: the workflow runs themselves._
 
 Status: implemented on 2026-11-25; application job switched from `pytest` to Gradle on 2026-12-04 (#2); Pages
 publishes the documentation site since 2026-12-04 (#31); the `jvm` and `native` jobs and the release workflow of
@@ -52,7 +52,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 
 ### Out of scope / deferred
 
-- The release workflow and its gate are specified in `build.md` (R10, R11).
+- The release workflow, its gate and the release pull request are specified in `build.md` (R10 to R14).
 - Linting and formatting: no tool is chosen yet.
 
 ## 2. Technical solution
@@ -73,6 +73,9 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - `checks.yml`, jobs `jvm` ("Application (JVM)") and `native` ("WALL-E (linuxX64)"): the application's checks, its
   packaged start and the native binary, as `build.md` § Design describes them.
 - `release.yml` ("HERMES release"): the gate, the builds and the publication of `build.md` R10 and R11.
+- `release-please.yml` ("HERMES release PR"): the release pull request of `build.md` R12, which writes `CHANGELOG.md`.
+  It starts `checks.yml` on that pull request's branch, since a pull request opened with the workflow's own token
+  starts no workflow.
 - `pages.yml`: checkout with the `wip` submodule, the same pinned installation, `python3 wip/tools/make_site.py --out "$RUNNER_TEMP/site" --stamp "$GITHUB_SHA"`, then
   `actions/upload-pages-artifact` and `actions/deploy-pages`.
 

@@ -347,7 +347,7 @@ internal fun Application.linksPage(
                 body {
                     pagesNav("/links", call.viewer)
                     h1 { +message("links.heading") }
-                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     shown?.let {
                         p {
                             role = "status"
@@ -380,7 +380,7 @@ internal fun Application.linksPage(
                             workItemsField("")
                             +" "
                             ratingFields(null)
-                            button(type = ButtonType.submit) { +message("links.record") }
+                            button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("links.record") }
                         }
                         p { +message("links.projectHint", delivery.project) }
                     }

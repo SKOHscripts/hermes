@@ -106,7 +106,7 @@ internal fun Application.milestonesPage(
                 body {
                     pagesNav("/milestones", call.viewer)
                     h1 { +message("milestones.heading") }
-                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     shown?.let {
                         p {
                             role = "status"
