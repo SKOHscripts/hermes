@@ -84,9 +84,9 @@ no value of its own and nothing fetched from elsewhere.
   again (an outline, `collaborative-priorities.md` R14), and, on "Synchronise", the dry run while it is on (an
   outline, `dry-run.md` R4), and, on "History", the outcome of an entry and the notes and failures of a run (green
   for "done", an outline for a note, red for a failure, `history.md` R5), and, on "Report", the state of a work item
-  to raise (green when closed, `weekly-report.md` R9). The bar of a release on the roadmap is red when the release
-  is late or overloaded, green when it is done, and of the colour of the text otherwise (parts of FCS-29 and
-  RPT-07).
+  to raise (green when closed, `weekly-report.md` R9), and, on "Roles", a role that is not enabled (an outline,
+  `roles-permissions.md` R12). The bar of a release on the roadmap is red when the release is late or overloaded,
+  green when it is done, and of the colour of the text otherwise (parts of FCS-29 and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
   team" on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links",
   "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
@@ -106,7 +106,8 @@ no value of its own and nothing fetched from elsewhere.
   title in the same block, with "Synchronise the requests" beside it, a neutral button, when the key of the request
   tracker is known (`links.md` R3, R10). "Synchronise" has its title in that block too, and its two other pages
   their way back beside the title: "Back to "Synchronise everything"" on the preview (`dependencies.md` R30, R31),
-  "Back" on the page of what was held back (`dry-run.md` R8).
+  "Back" on the page of what was held back (`dry-run.md` R8). The file of the roles is such a link too, under their
+  list, as "Roles" has no line under its title (R5, `roles-permissions.md` R12).
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
   monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
   figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
@@ -139,7 +140,8 @@ no value of its own and nothing fetched from elsewhere.
   there a filter of several values is a menu (R13), the views are the segmented row, without counts, and the words
   that name the row stay with it when the line wraps. "Report" chooses its period on such a line, made of two forms:
   its sliding windows as the segmented row, without counts, then the two dates of a free range; its tables and its
-  lists follow the rule of the monospace and of the chips (`weekly-report.md` R1, R5, R7, R9, R10).
+  lists follow the rule of the monospace and of the chips (`weekly-report.md` R1, R5, R7, R9, R10). On "Roles" each
+  right of a role is a plain chip, as a label is (`roles-permissions.md` R12).
 - **R13.** When a page offers several values of one filter, or the forms of one row of a table, it puts them in a
   menu, which works without script: a name that opens a panel over what follows, under the name, or against the end
   of the line for the menu of a row. In the line of the filters the name is drawn as a field, followed by the values
@@ -223,13 +225,14 @@ no value of its own and nothing fetched from elsewhere.
   better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
   `forecast.md` R20; the chips of "Links", by the tests of `links.md` R10 and R16; the chip of the dry run, by the
   test of `dry-run.md` R4; the chips of "History", by the test of `history.md` R5; the chips of "To raise", by the
-  test of `weekly-report.md` R9.
+  test of `weekly-report.md` R9; the chips of a role, by the test of `roles-permissions.md` R12.
 - R9: the main button of each page of the demo, of a draft, of the sign-in page and of the settings of a profile
   kept in a file, and none on the pages that only read (`ThemeTest.kt::showsOneMainButtonAtMost`).
-- R10: the title, its line and the buttons of the five pages, "Refresh" as a text button on three of them, and
-  the last refresh in the monospace once the cache was refreshed (`ThemeTest.kt::showsTheTitleOfAPage`); the
-  stylesheet lets the buttons go under the title
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_title_and_buttons_wrap`).
+- R10: the title, its line and the buttons of the five pages, "Refresh" as a text button on three of them, and the
+  last refresh in the monospace once the cache was refreshed (`ThemeTest.kt::showsTheTitleOfAPage`); the stylesheet
+  lets the buttons go under the title
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_title_and_buttons_wrap`). The file of the roles as a
+  neutral button, by the test of `roles-permissions.md` R12.
 - R11: a card of figures and a folded panel as the theme's components, with the number, its name, its note, the note
   that is a chip, the day that is marked as one, the title of the panel and its line
   (`ThemeTest.kt::showsFiguresAndFoldedPanels`); the stylesheet sets what the figures rest on apart, under a
@@ -311,11 +314,11 @@ None. The script keeps the path and the position of the page in the session stor
 | R5 | `assets/app.css`, `Theme.kt`, the pages that read the project | `tools/test_application_theme.py`, `ThemeTest.kt` |
 | R6 | `assets/app.js` | manual |
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
-| R8 | `Theme.kt`, `ReleasePages.kt`, `MilestonesPage.kt`, `BacklogPage.kt`, `ToDoView.kt`, `DependencyPanels.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `DryRun.kt`, `HistoryPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
+| R8 | `Theme.kt`, `ReleasePages.kt`, `MilestonesPage.kt`, `BacklogPage.kt`, `ToDoView.kt`, `DependencyPanels.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `DryRun.kt`, `HistoryPage.kt`, `RolesPages.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 | R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
-| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `DryRun.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `DryRun.kt`, `HistoryPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`, `versionDashboard`), `CategorisationPage.kt`, `ThemesPage.kt`, `TeamFlowPanel.kt`, `DependencyPanels.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `LinkExports.kt`, `SyncPage.kt`, `DryRun.kt` (`dryRunState`, `plannedWrites`), `HistoryPage.kt`, `ReportPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `HistoryPage.kt`, `ReportPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `HistoryPage.kt`, `ReportPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R13 | `Theme.kt` (`menu`), `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls

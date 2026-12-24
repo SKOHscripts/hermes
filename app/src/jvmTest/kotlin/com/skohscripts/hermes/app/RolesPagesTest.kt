@@ -186,7 +186,7 @@ class RolesPagesTest {
         assertFalse("aria-disabled" in client.page("/links", admin).bodyAsText())
     }
 
-    /** roles-permissions R12, R13, R14, R15: the roles page lists the roles and who can do what; its form creates a role from a preset, from the boxes or as a reader, and replaces one; the last administrator is neither deleted nor demoted; the roles are exported without any password. */
+    /** roles-permissions R12, R13, R14, R15: the roles page lists the roles, their rights and their state in chips, and who can do what; its form creates a role from a preset, from the boxes or as a reader, and replaces one; the last administrator is neither deleted nor demoted; the roles are exported without any password. */
     @Test
     fun managesTheRoles() = pages { client ->
         assertParts(client.get("/roles").bodyAsText(), "<p>No role yet.</p>", "<option value=\"fullEditor\">Full editor</option>", "<input type=\"checkbox\" name=\"permission\" value=\"links.write\">")
@@ -222,7 +222,7 @@ class RolesPagesTest {
         assertEquals(
             listOf(
                 listOf("Role", "Rights", "State", "Delete"),
-                listOf("Boss", "Links: read, Delivery pages: read, Release notes: read, History: read, Links: write, Work items: write, Project: manage the milestones, the themes and the sync, Release notes: write, Own settings, Settings and roles", "enabled", "Delete Boss Delete"),
+                listOf("Boss", "Links: read Delivery pages: read Release notes: read History: read Links: write Work items: write Project: manage the milestones, the themes and the sync Release notes: write Own settings Settings and roles", "enabled", "Delete Boss Delete"),
             ),
             rows(page).take(2),
         )
@@ -232,8 +232,14 @@ class RolesPagesTest {
         assertEquals(listOf("Settings and roles", "yes", "–", "–", "–"), matrix[10])
         assertParts(
             page, "<h2>Who can do what</h2>", "<p>A role restricts this application only. Give a person who must only read a tracker token that can only read.</p>",
-            "<a href=\"/roles/export.json\">Export the roles as a file</a>", "<form action=\"/roles/delete\" method=\"post\"><input type=\"hidden\" name=\"name\" value=\"Boss\">",
+            "<a href=\"/roles/export.json\" class=\"button button-secondary\">Export the roles as a file</a>", "<form action=\"/roles/delete\" method=\"post\"><input type=\"hidden\" name=\"name\" value=\"Boss\">",
+            // Each right of a role is a chip, and so is its state.
+            "<td><span class=\"chips\"><span class=\"chip\">Links: read</span><span class=\"chip\">Delivery pages: read</span>", "<td><span class=\"chip\">enabled</span></td>",
         )
+        // A role that is not enabled is the one to look at: its state is outlined.
+        roles.save(roles.roles() + ("Off" to roles.role(READER, "off-pass", enabled = false)))
+        assertParts(client.page("/roles", boss).bodyAsText(), "<td><span class=\"chip chip-watch\">not enabled</span></td>")
+        roles.save(roles.roles() - "Off")
 
         suspend fun deleted(vararg fields: Pair<String, String>): String? {
             assertEquals(HttpStatusCode.SeeOther to "/roles", client.form("/roles/delete", *fields, cookie = boss).goesTo())
