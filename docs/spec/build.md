@@ -192,8 +192,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   (`./gradlew :<module>:dependencies`) with their licences.
 - **Version numbers.** `X.Y.Z`, final releases only (the versions script of wip reads only `vX.Y.Z` tags). HERMES stays on `0.y.z`
   until it replaces the reference implementation: the walking skeleton is `0.1.0`, each slice of Phase 5 raises the
-  minor, and `1.0.0` is the cutover release (Phase 6). `main` carries the next version to release: after a release,
-  a pull request raises `hermes.version` and, to the same number, `release-as` in `release-please-config.json` (R13).
+  minor, as does what Phase 6 releases before the cutover, and `1.0.0` is the cutover release (Phase 6). `main`
+  carries the next version to release: after a release, a pull request raises `hermes.version` and, to the same
+  number, `release-as` in `release-please-config.json` (R13).
 - **Changelog.** `CHANGELOG.md` is written by Release Please, in its release pull request, from the commit subjects:
   the subject of a commit is its line, and its type its heading. Listed: `feat` ("Features"), `fix` ("Bug fixes"),
   `perf` ("Performance"), `revert` ("Reverts"), `refactor` ("Refactoring"), `docs` ("Specs and documentation"),
