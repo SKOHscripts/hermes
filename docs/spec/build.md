@@ -12,8 +12,9 @@ suite. Files covered: `settings.gradle.kts`, `build.gradle.kts`, `gradle.propert
 `skeleton.md` that print the version._
 
 Status: implemented on 2026-12-18; the release workflow (R10, R11) published `v0.1.0`, its first run, on 2026-12-22;
-no run has been refused by the gate yet (§ Success criteria). The changelog and the release pull request (R12 to R14,
-#208) are implemented on 2026-12-24, and the release of `0.2.0` still has to prove them on GitHub. Ticket: #27.
+no run has been refused yet, by the gate or for a missing changelog section (§ Success criteria). The changelog and
+the release pull request (R12 to R14, #208) are implemented on 2026-12-24, and the release of `0.2.0` proved them on
+GitHub the same day. Ticket: #27.
 
 ## 1. Business need
 
@@ -266,12 +267,14 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - R9: `ConformanceReplayTest.kt::replaysEveryFixture`, on the JVM and on linuxX64.
 - R10, R11: the release `v0.1.0` is published by "HERMES release" with its three files, after a pull request that
   moves the `wip` pin; before it, one run started with a version other than `hermes.version` is refused by the gate
-  and creates no tag. The notes taken from `CHANGELOG.md` and the refusal of a missing section are checked on the
-  release of `0.2.0`.
+  and creates no tag. The notes of the release `v0.2.0` are its section of `CHANGELOG.md`, line for line (compared on
+  2026-12-24); the refusal of a missing section has not been exercised by a run yet.
 - R12: `tools/test_release.py::ReleaseTest.test_release_please_proposes_the_version_of_main` on the configuration, and
-  the release pull request of `0.2.0`, opened by "HERMES release PR" (checked on GitHub, not by a unit test).
+  the release pull request of `0.2.0`, opened by "HERMES release PR" (seen on GitHub on 2026-12-24, not by a unit
+  test).
 - R13: `tools/test_release.py::ReleaseTest.test_release_files_name_the_last_release`.
-- R14: the release pull request of `0.2.0` carries `autorelease: tagged` after its release (checked on GitHub).
+- R14: the release pull request of `0.2.0` carries `autorelease: tagged` since its release (seen on GitHub on
+  2026-12-24).
 
 ### Out of scope / deferred
 
