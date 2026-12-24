@@ -58,9 +58,17 @@ data class Forecast(
     val sampleWeeks: Int,
     val activeWeeks: Int,
     val beyondHorizon: Int = 0,
+    /** The trials that ended within the weeks asked (forecast R33); `null` when no chance was asked or no trial ran. */
+    val endedWithin: Int? = null,
 ) {
     /** False under [MIN_ACTIVE_WEEKS] weeks above 0: the forecast is given, and not to be trusted. */
     val reliable: Boolean get() = activeWeeks >= MIN_ACTIVE_WEEKS
+
+    /**
+     * The chance to end within the weeks asked, a whole percentage (forecast R33). Rounded down: 85 or more exactly when
+     * the P85 is in time, as both then say that the trial of rank 0.85 × n is, and 100 only when every trial is.
+     */
+    val chance: Int? get() = endedWithin?.let { (100L * it / trials).toInt() }
 }
 
 /** True when [item] is closed or in one of [nearFinalStates], compared without case (forecast R1). */
@@ -108,9 +116,10 @@ private fun day(today: String, weeks: Int): Long {
 /**
  * The weeks needed to cover [remaining] when each week delivers one of [samples], drawn with replacement
  * (forecast R4 to R6). Each trial has its own generator, derived from [seed] and its number: a trial draws the same
- * weeks whatever [remaining], so more work never gives fewer weeks.
+ * weeks whatever [remaining], so more work never gives fewer weeks. With [within], the forecast also counts the trials
+ * that took at most that many weeks (forecast R33).
  */
-fun monteCarloForecast(samples: List<Int>, remaining: Double, trials: Int = FORECAST_TRIALS, seed: Long = FORECAST_SEED): Forecast {
+fun monteCarloForecast(samples: List<Int>, remaining: Double, trials: Int = FORECAST_TRIALS, seed: Long = FORECAST_SEED, within: Int? = null): Forecast {
     require(samples.none { it < 0 }) { "a negative sample" }
     val active = samples.count { it > 0 }
     if (remaining <= 0) return Forecast(0, 0, 0, 0, seed, samples.size, active)
@@ -127,7 +136,9 @@ fun monteCarloForecast(samples: List<Int>, remaining: Double, trials: Int = FORE
     }
     weeks.sort()
     fun percentile(percent: Int) = weeks[percentileRank(trials, percent) - 1].takeIf { it != BEYOND }
-    return Forecast(percentile(50), percentile(85), percentile(95), trials, seed, samples.size, active, weeks.count { it == BEYOND })
+    // A trial beyond the horizon has no week to compare: it is never in time, whatever is asked.
+    val inTime = within?.let { limit -> weeks.count { it != BEYOND && it <= limit } }
+    return Forecast(percentile(50), percentile(85), percentile(95), trials, seed, samples.size, active, weeks.count { it == BEYOND }, inTime)
 }
 
 /** The nearest rank, from 1 to [n], of the percentile [percent] among [n] sorted results; 0 for none (forecast R4). */

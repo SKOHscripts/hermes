@@ -8,6 +8,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ReadinessTest {
     private val states = listOf("analysis", "ready", "in-progress", "review", "integration", "delivered")
@@ -166,6 +167,37 @@ class ReadinessTest {
         for (none in listOf(readiness(), readiness(samples = listOf(0, 0)), readiness(samples = listOf(1), trials = 0), readiness(items = items.take(2), samples = listOf(1)))) {
             assertEquals(listOf(null, null, null), none.single().let { listOf(it.forecastP50, it.forecastP85, it.forecastP95) })
         }
+    }
+
+    /**
+     * forecast R34: the chance to be done by the due date is the share of the trials whose date is on or before it, each
+     * trial dated as a percentile is; 0 % for a due date before the start point, none without due date or without trial.
+     */
+    @Test
+    fun givesTheChanceToBeDoneByTheDueDate() {
+        fun chance(due: String?, samples: List<Int>? = listOf(1, 1, 1, 1), start: String? = null, holidays: Set<LocalDate> = emptySet(), trials: Int = 1_000) =
+            readiness(release(due, start), samples = samples, holidays = holidays, trials = trials).single().onTimeChance
+        // 3 items at 1 a week, whatever the draw: done on 2026-04-08, a day later with a holiday on the way.
+        assertEquals(listOf<Int?>(0, 100, 100), listOf("2026-04-07", "2026-04-08", "2026-05-29").map { chance(it) })
+        assertEquals(listOf<Int?>(0, 100), listOf("2026-04-08", "2026-04-09").map { chance(it, holidays = setOf(LocalDate(2026, 4, 6))) })
+        // The weeks are counted from the start of the milestone when it is still to come.
+        assertEquals(listOf<Int?>(0, 0, 100), listOf("2026-04-01", "2026-05-01", "2026-05-04").map { chance(it, start = "2026-04-13") })
+        // A due date in the past, and one further than the horizon of the trials.
+        assertEquals(listOf<Int?>(0, 100), listOf("2026-03-10", "2040-01-01").map { chance(it) })
+        // Uneven weeks: 5 weeks end on 2026-04-22, so the trials in time are those of 5 weeks or fewer, and of 4 a day earlier.
+        val uneven = listOf(1, 0, 2, 0, 1, 3, 0, 0)
+        fun within(weeks: Int) = monteCarloForecast(uneven, 3.0, trials = 1_000, within = weeks).chance
+        assertEquals(listOf(within(5), within(4)), listOf("2026-04-22", "2026-04-21").map { chance(it, uneven) })
+        assertTrue(within(4)!! in 1..<within(5)!! && within(5)!! < 100, "${within(4)} then ${within(5)}")
+        // The chance and the cautious date never disagree: 85 % or more exactly when the P85 date is not after the due date.
+        for (days in 0..120 step 3) {
+            val due = LocalDate.fromEpochDays(today.toEpochDays() + days)
+            val row = readiness(release("$due"), samples = uneven, trials = 999).single()
+            assertEquals(row.forecastP85!! <= due, row.onTimeChance!! >= 85, "due $due: P85 ${row.forecastP85}, ${row.onTimeChance} %")
+        }
+        // No chance without a due date, without samples, without a usable one, without trial or without item remaining.
+        assertEquals(listOf<Int?>(null, null, null, null), listOf(chance(null), chance("2026-05-29", null), chance("2026-05-29", listOf(0, 0)), chance("2026-05-29", trials = 0)))
+        assertNull(readiness(items = items.take(2), samples = listOf(1)).single().onTimeChance)
     }
 
     /** forecast R13: the first rule that matches: empty, done, overdue, due within a week, the slip, no throughput with a due date, ok. */

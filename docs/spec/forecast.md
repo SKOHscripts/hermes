@@ -20,8 +20,8 @@ its gaps and its overloads, shown on the page "Milestones". Files covered:
 
 Status: the core of the forecast implemented on 2026-12-19 (#103), the working days taken from the shared module
 on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123), the dashboard of a version
-on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12-19 (#131). Tickets: #18, #38,
-#103, #123, #126, #129, #131.
+on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12-19 (#131), the chance to be done
+by the due date on 2026-12-24 (#204). Tickets: #18, #38, #103, #123, #126, #129, #131, #204.
 
 ## 1. Business need
 
@@ -85,6 +85,12 @@ random computation owes its reader: the number of trials, the seed, the history 
   absent, not a number. The forecast carries what it rests on: the trials run, the seed, the number of weekly
   samples and the number of them above 0, the active weeks; with fewer than 4 active weeks it says that it is
   unreliable, and is given all the same (FCS-14).
+- **R33.** When the forecast of R4 is asked the chance to end within a number of weeks, it counts the trials whose
+  result is at most that number; a trial beyond the horizon (R6) is never one of them. The chance is that count over
+  the trials run, as a whole percentage, rounded down: it says 100 % only when every trial ends in time, and it is
+  85 % or more exactly when the P85 is at most that number of weeks, and so for each percentile. A forecast without
+  a trial (R4) has no chance. With the same seed, a larger remaining effort never gives a higher chance, and a
+  larger number of weeks never a lower one (R5).
 
 #### The order of versions
 
@@ -143,6 +149,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   remaining effort (R4) and gives P50, P85 and P95 as dates: the start point of R11 plus 5 working days for each
   week, and the slip of the P85 date against the due date. A percentile without weeks, for want of a usable sample
   or of a trial (R4) or beyond the horizon (R6), has no date (FCS-14).
+- **R34.** When a release has a forecast (R12) and a due date, HERMES gives the chance that it is done by the due
+  date: the chance of R33 within the largest number of weeks whose date, counted as in R12, is on or before the due
+  date. A due date before the start point of R11 leaves no such number: the chance is 0 %. Without a due date, or
+  without a trial (R4), there is no chance. The risk of R13 does not read it.
 - **R13.** When HERMES rates the risk of a release, it takes the first rule that matches: "empty" without work
   item; "done" without open item; "overdue" when the due date is before the day; "at risk" when the due date is
   in under 7 days and items remain; with a slip (R11), "at risk" when it is above 0 and "ok" otherwise; "at risk"
@@ -340,6 +350,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   `IllegalArgumentException`; no user can type one before the settings slice, which will bound them.
 - Samples that are all 0 with work remaining: no forecast (R4), never an endless loop.
 - Sparse samples and a large remainder, further than 520 weeks: beyond the horizon (R6), in bounded time.
+- A due date further than 520 weeks after the start point: the chance counts every trial that is not beyond the
+  horizon (R33, R34), and no date is looked for after the horizon.
 - A done day after the day of the measure, from a clock ahead or a tracker in another time zone: counted by the
   window of R2, ignored by the samples of R3, as in the reference.
 - A workflow state written in another case than the profile's: read as that state (R1, R8, R10).
@@ -382,6 +394,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   (`ForecastTest.kt::neverEndsEarlierWithMoreWorkOrLessThroughput`).
 - R6: every trial beyond the horizon, some of them, what the forecast carries, the reliability floor
   (`ForecastTest.kt::stopsAtTheHorizon`).
+- R33: the chance of constant samples, 0 % a week short and 100 % in time; of a known law; the same twice; never
+  higher with more work, never lower with more weeks; 85 % or more exactly when the P85 is in time; a trial beyond
+  the horizon never in time; no chance without a trial or when none is asked
+  (`ForecastTest.kt::givesTheChanceToEndInTime`).
 - R7: numbers as numbers, a prefix first, no number last, ties in their order (`ForecastTest.kt::ordersVersions`).
 - R9: a working day, a weekend day and a holiday, days added over a weekend, days counted between two days, the
   holidays of France for a year with an extra date (`WorkingDaysTest.kt::takesTheWorkingDaysFromTheSharedModule`);
@@ -396,6 +412,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   (`ReadinessTest.kt::projectsTheEnd`).
 - R12: the three dates from constant samples, the P85 slip, a start in the future, and no date without samples,
   without a usable one, without trial or without item remaining (`ReadinessTest.kt::datesTheForecast`).
+- R34: the chance by the due date against the trials counted by hand, 85 % or more exactly when the cautious date is
+  not after the due date, 0 % for a due date before the start point, a due date beyond the horizon, and no chance
+  without a due date, without samples or without item remaining
+  (`ReadinessTest.kt::givesTheChanceToBeDoneByTheDueDate`).
 - R13: each rule, in order, with the 7th day and the open items that are all near-final
   (`ReadinessTest.kt::ratesTheRisk`).
 - R14: an overlap flagged on both releases, the order of the versions, two releases of the same version, an end on
@@ -527,7 +547,7 @@ None.
 | `doneDay(item, nearFinalStates)` | the same | the day it became done, counted from 1970-01-01, or `null` (R1) |
 | `teamThroughput(items, nearFinalStates, today, weeks = 12)` | `today` as `YYYY-MM-DD` | `Throughput(perWeek, basis)`, `basis` one of `RECENT`, `EXTENDED`, `NONE` (R2) |
 | `weeklyThroughputSamples(items, nearFinalStates, today, weeks = 26)` | the same | the counts, most recent week first (R3) |
-| `monteCarloForecast(samples, remaining, trials = 10_000, seed = 1234)` | the samples of R3, an effort | `Forecast(p50, p85, p95, trials, seed, sampleWeeks, activeWeeks, beyondHorizon)`, the percentiles in weeks or `null`, and `reliable` (R4 to R6) |
+| `monteCarloForecast(samples, remaining, trials = 10_000, seed = 1234, within = null)` | the samples of R3, an effort, the weeks of which the chance is asked | `Forecast(p50, p85, p95, trials, seed, sampleWeeks, activeWeeks, beyondHorizon, endedWithin)`, the percentiles in weeks or `null`, `reliable` (R4 to R6), and `chance`, the whole percentage of the trials that ended within the weeks asked, or `null` (R33) |
 | `percentileRank(n, percent)` | a count of results, a whole percentage | the rank, from 1 to n; 0 for no result (R4) |
 | `versionOrder(titles)` | release titles | the titles in the order of their versions (R7) |
 | `remainingEffort(workflowState, costs, workflowStates)` | the item's state, a cost by state, the profile's states | the share that remains, from 0 to 1 (R8) |
@@ -567,7 +587,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R1 | `Forecast.kt` | `ForecastTest.kt` |
 | R2, R3 | `Forecast.kt` | `ForecastTest.kt`, `ConformanceReplayTest.kt` |
 | R4 | `Forecast.kt` | `ForecastTest.kt`, `ForecastBudgetTest.kt`, `ConformanceReplayTest.kt` |
-| R5, R6 | `Forecast.kt` | `ForecastTest.kt` |
+| R5, R6, R33 | `Forecast.kt` | `ForecastTest.kt` |
 | R7, R8 | `Forecast.kt` | `ForecastTest.kt`, `ConformanceReplayTest.kt` |
 | R9 | `core/build.gradle.kts` | `WorkingDaysTest.kt`, `ConformanceReplayTest.kt` |
 | R10 to R14 | `Readiness.kt` | `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
@@ -579,7 +599,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
 | R25 to R27 | `Roadmap.kt`, `Readiness.kt` | `RoadmapTest.kt`, `ConformanceReplayTest.kt` |
 | R28 | `ReleasePages.kt`, `MilestonesPage.kt` | `MilestonesPageTest.kt` |
-| R29, R30 | `Readiness.kt` | `ReadinessTest.kt` |
+| R29, R30, R34 | `Readiness.kt` | `ReadinessTest.kt` |
 | R31 | `VersionDashboard.kt`, `ReleasePages.kt`, `BacklogPage.kt` | `VersionDashboardTest.kt`, `BacklogPageTest.kt` |
 | R32 | `ReleasePages.kt`, `MilestonesPage.kt`, `BacklogPage.kt`, `ReportPage.kt` | `BacklogPageTest.kt`, `MilestonesPageTest.kt` |
 
@@ -594,6 +614,17 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   ranks. The parity fixtures do not pin the rank: their drawn cases allow one week, as the generators differ, and
   their constant cases, exact, give the same week under both rules; all pass. Rejected: the reference's index,
   which would keep nothing more, since the draws of another generator already differ.
+- **The chance to be done by the due date is counted on the trials, and rounded down** (2026-12-24, #204): the
+  screen approved for the look of HERMES gives a release its chance to be on time, which the reference never
+  computed. It is the share of the trials of R4 that end by the due date, each trial dated as a percentile is (R12),
+  so the chance and the cautious date never disagree: 85 % or more means that the P85 date is not after the due
+  date. Rounding down keeps that true for every percentile, where rounding to the nearest would say 85 % for 84.6 %
+  of the trials, and it never says 100 % while one trial is late. The count is asked of the simulation with the
+  number of weeks (`within`), not read from a list of results kept in the forecast: a forecast stays a few numbers,
+  equal when its inputs are. Kairos counts the late draws of a task against its deadline the same way
+  (`DeadlineOutlook`), on its effort model; nothing is shared yet (SKOHscripts/wip#26). Rejected: a normal
+  approximation from the P50 and the P85, which the weeks at 0 make wrong; and a chance that feeds the risk of R13,
+  whose rules are the reference's and are pinned by the parity fixtures.
 - **What is taken from Kairos, and what is not** (2026-12-19, #103, for #29): read
   `kmp/core/.../team/forecast/` and `docs/spec/equipe-simulation.md` of Kairos. Taken, as rules: the nearest rank
   on whole numbers (`Percentiles.rank`), the horizon of 520 weeks, the floor of 4 active weeks under which a
