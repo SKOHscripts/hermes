@@ -352,7 +352,16 @@ class ThemeTest {
         }
     }
 
-    /** application-theme R7: a shared view marks its header, the stylesheet hides under that mark the forms that write and the links to an edit page, keeping a table that a form wraps, and the banner follows the header. */
+    /** application-theme R13: a menu is written as a name that opens a panel, with the name that the menus of a page share, the label that says its row, and its place at the end of the line. */
+    @Test
+    fun writesAMenu() {
+        val filter = flat(createHTML().div { menu({ +"Batches" }) { +"its boxes" } })
+        assertEquals("<div><details class=\"menu\" name=\"menu\"><summary>Batches</summary><div>its boxes</div></details></div>", filter)
+        val row = flat(createHTML().div { menu({ +"Edit" }, label = "Edit the link of request #7", atEnd = true) { +"its forms" } })
+        assertEquals("<div><details class=\"menu menu-end\" name=\"menu\"><summary aria-label=\"Edit the link of request #7\">Edit</summary><div>its forms</div></details></div>", row)
+    }
+
+    /** application-theme R7: a shared view marks its header, the stylesheet hides under that mark the forms that write and the links to an edit page, keeping a table that a form wraps, with the panels and the menus that hold nothing else, and the banner follows the header. */
     @Test
     fun hidesTheFormsOfASharedView() {
         val shared = header("/links", Viewer(null, SHARED_RIGHTS, open = false, shared = true))
@@ -370,5 +379,8 @@ class ThemeTest {
             assertTrue(".app-bar[data-shared] ~ $rule" in sheet && ".app-bar[data-shared] ~ * $rule" in sheet, rule)
         }
         assertTrue(Regex("\\.app-bar\\[data-shared] ~ \\* a\\[href\\*=\"/edit\"] \\{ display: none; }").containsMatchIn(sheet))
+        // A panel or a menu with such forms and nothing to read is hidden too; one with a link or a table stays.
+        val emptied = ":is(.fold, .menu):has(form[method=\"post\"]):not(:has(a, table))"
+        assertTrue(".app-bar[data-shared] ~ $emptied,\n.app-bar[data-shared] ~ * $emptied { display: none; }" in sheet, sheet)
     }
 }

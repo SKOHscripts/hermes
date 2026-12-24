@@ -130,20 +130,23 @@ the solvable state when every request of a work item is resolved, the labels of 
 and a "related" mark between the work items of one request. It needs the key of the request tracker, given once
 with `hermes token set --request-tracker`.
 
-The same page is the dashboard of the links. Above the list, it counts the requests resolved, the links whose work
-remains, those "to close", whose request is resolved while the work is still open, and those "reopened", whose
-work is closed while the request is not resolved; each count opens the list filtered to it. "Filter" narrows the
-list by batch, status and version, and groups it by batch or by version; "Synchronise" on a row reads that request
-alone. Grouped by work item, the page lists each linked work item with the requests that target it, and marks the
-ones to check: a work item shared by several requests, and one whose requests are all resolved, where another
-request may still be to link. The rules are in the [links specification](../spec/links.md).
+The same page is the dashboard of the links. It opens on a card of figures: the links, those "to synchronise", which
+no sync has read yet, the requests resolved, the links whose work remains, those "to close", whose request is resolved
+while the work is still open, and the drifts, which add the links "reopened", whose work is closed while the request
+is not resolved; the name of a figure opens the list filtered to it. Under the card, the filters stand on one line: a
+menu of boxes for the batches, the statuses and the versions, four boxes, and the three ways to group the list, by
+batch, by version or by work item. In a row, the status of the request is a chip, green once it is resolved, and
+"Synchronise" reads that request alone. Grouped by work item, the page lists each linked work item with the requests
+that target it, and marks the ones to check: a work item shared by several requests, and one whose requests are all
+resolved, where another request may still be to link. The forms that change the links come after the tables, folded:
+"New link", the workbook and the exports. The rules are in the [links specification](../spec/links.md).
 
 The people who wait for the product rate the requests there. Declare them in your profile, each with a name and a
 weight (`"priorities": {"stakeholders": ["amy=Amy Lind*2", "bo=Bo Chen"], "owner": "amy"}`); without that, HERMES
-starts with a lead and three reviewers. "Edit" on a row takes your priority, 0 for the most urgent, your comment,
-and an arbitration when you settle the request yourself. Each table shows the rating of everyone, the weighted mean
-and the arbitration, and orders the requests of a batch by the result, the ones nobody rated last; "My priority"
-in the filter finds those you have not rated yet.
+starts with a lead and three reviewers. "Edit" on a row takes your priority, 0 for the most urgent, your comment, and
+an arbitration when you settle the request yourself. Each table shows the rating of everyone, then the priority that
+results, with what it comes from: the weighted mean, or your arbitration. It orders the requests of a batch by that
+priority, the ones nobody rated last; "My priority" in the filters finds those you have not rated yet.
 
 The others rate in a workbook. "Export the links as a workbook" gives the view you filtered as a spreadsheet, with a
 pair of columns per person; send it, and import each file that comes back with "Import the workbook". An import

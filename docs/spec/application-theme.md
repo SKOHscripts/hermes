@@ -11,8 +11,8 @@ SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs
 owner asked for after the first real use (#204) comes in steps: the navigation on two rows is implemented on
 2026-12-24, with the main button of a page, the project line in the secondary colour and the tables that scroll in
 their card on a narrow screen; the title of a page with its line and its buttons, the card of figures and the
-folded panel on 2026-12-24 too, the last two on "To do" first. The chips of the tables and the filters on one line
-are not implemented yet, and this spec does not describe them.
+folded panel on 2026-12-24 too, the last two on "To do" first, then the chips of the tables and the filters on one
+line, page by page; the menu of a filter of several values and of the forms of a row came with "Links".
 Tickets: #37, #204.
 
 ## 1. Business need
@@ -61,9 +61,10 @@ no value of its own and nothing fetched from elsewhere.
   tracker in one line, in the secondary colour.
 - **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
   followed, it is shown at the scroll position it was left at (CFG-35).
-- **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and
-  loses its boxes and its fields, and the links to an edit page go with them. The gate refuses them in any case
-  (`exports-and-sharing.md` R11).
+- **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and loses
+  its boxes and its fields, and the links to an edit page go with them. A folded panel or a menu (R13) that holds
+  such forms and neither a link nor a table goes with them: its name would open on nothing. The gate refuses them in
+  any case (`exports-and-sharing.md` R11).
 - **R8.** When a page tells what needs attention, it writes the word in a chip of the suite theme, and the word is
   always there: the risk of a release (green for "done", red for "overdue", an outline for "at risk", a plain chip
   otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release in the load
@@ -96,7 +97,9 @@ no value of its own and nothing fetched from elsewhere.
   R26). The pages that say no refresh write their title and the line under it in the same block: "Categorise"
   (`categorisation.md` R10), "Release notes" and a draft (`release-notes.md` R5, R7). The links that leave a page
   stand beside its title as neutral buttons too: "All themes" and "Its work items" on the report of a theme
-  (`themes.md` R8), "Export as PDF" and "Back to the drafts" on a draft (`release-notes.md` R7).
+  (`themes.md` R8), "Export as PDF" and "Back to the drafts" on a draft (`release-notes.md` R7). "Links" has its
+  title in the same block, with "Synchronise the requests" beside it, a neutral button, when the key of the request
+  tracker is known (`links.md` R3, R10).
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
   monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
   figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
@@ -107,7 +110,11 @@ no value of its own and nothing fetched from elsewhere.
   theme: a title, then a line in the secondary colour that says what the panel holds. The folded panels come after
   the content ("To do", `work-queues.md` R22, R38 to R40; "Milestones", `backlog.md` R15, `forecast.md` R28), or
   above the list when the content is a list without an end in sight: between the figures and the filters on "Work
-  items" (`backlog.md` R1, R3, R6), above the table on "Themes" (`dependencies.md` R37).
+  items" (`backlog.md` R1, R3, R6), above the table on "Themes" (`dependencies.md` R37). On "Links" the name of a
+  figure is the link to the list that the figure counts (`links.md` R17), and three panels follow the tables: the
+  form of a new link, the workbook and the exports (`links.md` R3, `collaborative-priorities.md` R14,
+  `exports-and-sharing.md` R1). A panel may say on its closed line what calls for attention, in a chip (R8): the
+  workbook to import again.
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
   count in the monospace and the active one pressed; the other filters are lists, then the search field when the
@@ -116,7 +123,18 @@ no value of its own and nothing fetched from elsewhere.
   is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4); "Milestones" follows for its
   table (`backlog.md` R15), "Categorise" for both (`categorisation.md` R10), the pages of the themes for the labels
   and the numbers outside the block that is copied (`themes.md` R4, R5, R8), those of the release notes for the
-  parents, the sections and the last save (`release-notes.md` R5, R7).
+  parents, the sections and the last save (`release-notes.md` R5, R7), and "Links" for both (`links.md` R3, R18):
+  there a filter of several values is a menu (R13), the views are the segmented row, without counts, and the words
+  that name the row stay with it when the line wraps.
+- **R13.** When a page offers several values of one filter, or the forms of one row of a table, it puts them in a
+  menu, which works without script: a name that opens a panel over what follows, under the name, or against the end
+  of the line for the menu of a row. In the line of the filters the name is drawn as a field, followed by the values
+  that are chosen, in the secondary colour; the panel lists one box per value, and scrolls when the list is long.
+  The menus of a page share a name, so that a browser that knows it keeps one of them open at a time; the others
+  let several stay open. An open panel is drawn above the header of a table. The name of the menu of a row is a
+  short word, with a label that says the row for who does not see it ("Edit the link of request #<number>"). On a
+  narrow screen the menu of a row opens inside its cell, which the table scrolls to. "Links" is the first page with
+  both (`links.md` R3, R18).
 
 ### Business rules and data
 
@@ -151,6 +169,8 @@ no value of its own and nothing fetched from elsewhere.
   label and its field are never wider than their line. The page itself does not scroll sideways.
 - **An address that only starts like a page** (`/themesque` for `/themes`, `/work-items.csv`): it is not under
   that page, and marks nothing.
+- A browser that does not know the shared name of the menus (R13) leaves several of them open; each one still closes
+  from its name, and nothing else changes.
 
 ### Non-functional requirements
 
@@ -181,8 +201,9 @@ no value of its own and nothing fetched from elsewhere.
   (manual check, listed in the pull request).
 - R6: the position kept after a form and after a link to the same page, not after a link to another page
   (manual check with the script run on a stand-in page, listed in the pull request).
-- R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it,
-  and the banner follows the header (`ThemeTest.kt::hidesTheFormsOfASharedView`).
+- R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it, with
+  a folded panel and a menu that hold nothing else, and the banner follows the header
+  (`ThemeTest.kt::hidesTheFormsOfASharedView`).
 - R8: a done release, one at risk, a late end and an overload with their chips, the two coloured bars and the
   third left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its outlined chip, one for
   the better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
@@ -198,13 +219,20 @@ no value of its own and nothing fetched from elsewhere.
   (`ThemeTest.kt::showsFiguresAndFoldedPanels`); the stylesheet sets what the figures rest on apart, under a
   separator, and keeps a day whole, on two columns on a narrow screen
   (`tools/test_application_theme.py::ApplicationThemeTest.test_method_under_the_figures`); "To do", "Work items",
-  "Milestones", the dashboard of a version, "Categorise", "Themes" and the report of a theme looked at in Chromium
-  at 1280 and 360 px, light and dark, on the demo (manual check, listed in the pull request).
+  "Milestones", the dashboard of a version, "Categorise", "Themes", the report of a theme and "Links" looked at in
+  Chromium at 1280 and 360 px, light and dark, on the demo (manual check, listed in the pull request); a figure
+  whose name is a link, by the test of `links.md` R17.
 - R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
   the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the day a text starts with in
   the monospace, the rest as text (`ThemeTest.kt::writesTheDayOfATextInTheMonospace`); the stylesheet lets the line
   wrap, keeps a day on one line and never shows a hidden button
   (`tools/test_application_theme.py::ApplicationThemeTest.test_filters_wrap`).
+- R13: a menu as it is written, with the name its kind shares, its label and its panel, at the start and at the end
+  of the line (`ThemeTest.kt::writesAMenu`); the stylesheet draws the panel over what follows, above the header of a
+  table, at the end of the line for the menu of a row, and inside the cell on a narrow screen
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_menu_opens_over_what_follows`); a menu of filters
+  and the forms of a row opened in Chromium at 1280 and 360 px, light and dark, on the demo, one open at a time
+  (manual check, listed in the pull request).
 
 ### Out of scope
 
@@ -266,9 +294,10 @@ None. The script keeps the path and the position of the page in the session stor
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
 | R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 | R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
-| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ReleaseNotesPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`, `versionDashboard`), `CategorisationPage.kt`, `ThemesPage.kt`, `TeamFlowPanel.kt`, `DependencyPanels.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`, `versionDashboard`), `CategorisationPage.kt`, `ThemesPage.kt`, `TeamFlowPanel.kt`, `DependencyPanels.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `LinkExports.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R13 | `Theme.kt` (`menu`), `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls
 
@@ -334,6 +363,17 @@ None. The script keeps the path and the position of the page in the session stor
   lists made to be copied keep their inline styles on a light sheet.
 - **Pitfall**: the shared components set the margins of headings and paragraphs to zero; the application's
   stylesheet gives the flow its spacing.
+- **A menu is a `details` element, without script** (2026-12-24, #204): the values of a filter are boxes of the form
+  that asks the page again, and the forms of a row are forms, so a panel that opens and closes is all that was
+  missing. Rejected: the list boxes of several values that the page had, four tall boxes in the line of the filters;
+  a page per link for its two forms, which adds a route for a text and two numbers; a panel opened by a script, when
+  nothing else on the page needs one. The same panel serves both uses, as the suite theme has no menu; it moves to
+  SKOHscripts/wip the day Kairos's site needs one.
+- **Pitfall**: the header of a table is sticky, with an order above the page; an open panel takes a higher one, or
+  the header of the next table is drawn over it. On a narrow screen a table is the box that scrolls (R5), and it
+  cuts what stands over it: there the menu of a row opens in its cell.
+- **Pitfall**: a `summary` shown as a flex box loses its marker; the name of a filter is one, and the stylesheet
+  writes its mark after the name.
 
 ### Open questions
 

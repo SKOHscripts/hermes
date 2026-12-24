@@ -30,12 +30,12 @@ reader expects, and the reader must know which selection the document shows.
 
 #### The exports of a view
 
-- **R1.** When the profile names a request tracker, the links page offers, under "Exports", the CSV file, the
-  PDF report and the table to copy, each link carrying the filters and the grouping of the view. Every export
-  lists the links that pass these filters, in the order of the dashboard (`links.md` R18, R19), and has one
-  column per followed field of the profile, in the order of the profile, right after the version (EXP-04,
-  EXP-08). The CSV file and the PDF report are downloaded as `priorities.csv` and `priorities.pdf`; the table to
-  copy is a page. An export reads the local database only.
+- **R1.** When the profile names a request tracker, the links page offers, in the folded panel "Exports" after its
+  tables (`links.md` R3), the CSV file, the PDF report and the table to copy, each link carrying the filters and the
+  grouping of the view. Every export lists the links that pass these filters, in the order of the dashboard
+  (`links.md` R18, R19), and has one column per followed field of the profile, in the order of the profile, right
+  after the version (EXP-04, EXP-08). The CSV file and the PDF report are downloaded as `priorities.csv` and
+  `priorities.pdf`; the table to copy is a page. An export reads the local database only.
 
 #### The CSV file
 

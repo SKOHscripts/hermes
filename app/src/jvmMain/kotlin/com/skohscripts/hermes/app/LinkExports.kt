@@ -102,8 +102,7 @@ internal fun Application.linkExports(profile: Profile, store: LocalStore, links:
 }
 
 /** The exports the links page offers (exports-and-sharing R1), each on the view of [query]. */
-internal fun FlowContent.exportsSection(query: String) {
-    h2 { +message("exports.heading") }
+internal fun FlowContent.exportsSection(query: String) = fold(message("exports.heading"), message("exports.holds")) {
     ul { for (format in listOf("csv", "pdf", "html")) li { a(href = "/links/export.$format" + if (query.isEmpty()) "" else "?$query") { +message("exports.$format") } } }
 }
 

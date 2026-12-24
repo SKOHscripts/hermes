@@ -71,13 +71,14 @@ class LinkExportsTest {
         )
     }
 
-    /** exports-and-sharing R1: the links page offers the three exports on the view it shows, and none without request tracker. */
+    /** exports-and-sharing R1: the links page offers the three exports on the view it shows, in a folded panel, and none without request tracker. */
     @Test
     fun offersTheExports() {
         pages { client ->
             assertParts(
                 client.get("/links?batch=Batch+A&view=version").bodyAsText(),
-                "<h2>Exports</h2>", "<a href=\"/links/export.csv?batch=Batch+A&amp;view=version\">Export the links as CSV</a>",
+                "<details class=\"fold\"><summary>Exports <span class=\"muted\">CSV, PDF, a table for an e-mail</span></summary>",
+                "<a href=\"/links/export.csv?batch=Batch+A&amp;view=version\">Export the links as CSV</a>",
                 "<a href=\"/links/export.pdf?batch=Batch+A&amp;view=version\">Export the report as PDF</a>",
                 "<a href=\"/links/export.html?batch=Batch+A&amp;view=version\">Open the table to copy into an e-mail</a>",
             )

@@ -54,6 +54,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.ThScope
@@ -61,21 +62,17 @@ import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
-import kotlinx.html.details
+import kotlinx.html.classes
 import kotlinx.html.div
+import kotlinx.html.dl
 import kotlinx.html.form
-import kotlinx.html.h1
-import kotlinx.html.h2
 import kotlinx.html.hiddenInput
 import kotlinx.html.input
 import kotlinx.html.label
-import kotlinx.html.li
-import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
-import kotlinx.html.select
+import kotlinx.html.section
 import kotlinx.html.span
-import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -83,7 +80,6 @@ import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.tr
 import kotlinx.html.textInput
-import kotlinx.html.ul
 import kotlinx.serialization.json.Json
 import java.time.Instant
 
@@ -346,8 +342,12 @@ internal fun Application.linksPage(
                 pageHead(message("links.pageTitle"))
                 body {
                     pagesNav("/links", call.viewer)
-                    h1 { +message("links.heading") }
-                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    pageTitle(
+                        message("links.heading"),
+                        line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
+                        // The sync of every request stands beside the title, as the refresh of the other pages.
+                        actions = if (requests == null) null else ({ form(action = "/links/sync", method = FormMethod.post) { button(type = ButtonType.submit) { +message("links.sync") } } }),
+                    )
                     shown?.let {
                         p {
                             role = "status"
@@ -358,62 +358,58 @@ internal fun Application.linksPage(
                         p { +message("links.noTracker") }
                         return@body
                     }
-                    if (requests == null) {
-                        p { +message("links.noKey") }
+                    if (requests == null) p { +message("links.noKey") }
+                    if (recorded.isEmpty()) {
+                        p { +message("links.empty") }
                     } else {
-                        form(action = "/links/sync", method = FormMethod.post) {
-                            p { button(type = ButtonType.submit) { +message("links.sync") } }
+                        figures(linkStats(rows), recorded.count { it.syncedAt == null }, query)
+                        filterForm(rows, query)
+                        if (!query.filters.none) {
+                            p {
+                                +message("links.shown", "${listed.size}", "${rows.size}")
+                                +" "
+                                a(href = query.with(LinkFilters())) { +message("links.all") }
+                            }
+                        }
+                        if (listed.isEmpty()) p { +message("links.noMatch") }
+                        if (query.view == LinkView.WORK_ITEMS) {
+                            val targeted = linkedWorkItems(recorded, listed.map { it.link }, profile.requestTracker?.solvableStatuses.orEmpty())
+                            if (targeted.isNotEmpty()) {
+                                workItemTable(targeted, cached, profile.dependencies?.requestAddress)
+                            } else if (listed.isNotEmpty()) {
+                                p { +message("links.workItems.none") }
+                            }
+                        } else {
+                            for ((name, group) in groupRows(listed, query.byVersion)) {
+                                val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
+                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders)
+                            }
                         }
                     }
-                    h2 { +message("links.new") }
-                    form(action = "/links", method = FormMethod.post) {
-                        p {
-                            label {
-                                +message("links.request")
-                                +" "
-                                input(type = InputType.number, name = "request") {
-                                    min = "1"
-                                    required = true
+                    // What changes the links comes after them, folded: the page opens on what it knows.
+                    fold(message("links.new"), message("links.new.holds")) {
+                        form(action = "/links", method = FormMethod.post) {
+                            p {
+                                label {
+                                    +message("links.request")
+                                    +" "
+                                    input(type = InputType.number, name = "request") {
+                                        min = "1"
+                                        required = true
+                                    }
                                 }
+                                +" "
+                                workItemsField("")
+                                +" "
+                                ratingFields(null)
+                                button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("links.record") }
                             }
-                            +" "
-                            workItemsField("")
-                            +" "
-                            ratingFields(null)
-                            button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("links.record") }
+                            p(SECONDARY) { +message("links.projectHint", delivery.project) }
                         }
-                        p { +message("links.projectHint", delivery.project) }
                     }
                     workbookSection(profile, importedAt, query.query, now())
                     exportsSection(query.query)
                     shareAddress?.let { address -> p { a(href = address + if (query.query.isEmpty()) "" else "?${query.query}") { +message("share.thisView") } } }
-                    if (recorded.isEmpty()) {
-                        p { +message("links.empty") }
-                        return@body
-                    }
-                    counts(linkStats(rows), query)
-                    filterForm(rows, query)
-                    if (!query.filters.none) {
-                        p {
-                            +message("links.shown", "${listed.size}", "${rows.size}")
-                            +" "
-                            a(href = query.with(LinkFilters())) { +message("links.all") }
-                        }
-                    }
-                    if (listed.isEmpty()) p { +message("links.noMatch") }
-                    if (query.view == LinkView.WORK_ITEMS) {
-                        val targeted = linkedWorkItems(recorded, listed.map { it.link }, profile.requestTracker?.solvableStatuses.orEmpty())
-                        if (targeted.isNotEmpty()) {
-                            workItemTable(targeted, cached, profile.dependencies?.requestAddress)
-                        } else if (listed.isNotEmpty()) {
-                            p { +message("links.workItems.none") }
-                        }
-                        return@body
-                    }
-                    for ((name, group) in groupRows(listed, query.byVersion)) {
-                        val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
-                        linkTable(group, caption, cached, profile.dependencies?.requestAddress, query.query, requests != null, stakeholders)
-                    }
                 }
             }
         }
@@ -526,19 +522,22 @@ private fun FlowContent.workItemsField(value: String) = label {
     input(type = InputType.text, name = "workItems") { if (value.isNotEmpty()) this.value = value }
 }
 
-/** The counts of every link, each a way into the list filtered to it (links R17). */
-private fun FlowContent.counts(stats: LinkStats, query: LinkQuery) {
-    fun FlowContent.count(text: String, filters: LinkFilters) {
-        +" · "
-        a(href = query.with(filters)) { +text }
-    }
-    p {
-        +message("links.count.total", stats.total)
-        count(message("links.count.resolved", "${stats.resolved}", "${stats.resolvedPercent}"), LinkFilters(resolvedOnly = true))
-        count(message("links.count.remaining", "${stats.remaining}"), LinkFilters(remainingOnly = true))
-        count(message("links.count.toClose", "${stats.toClose}"), LinkFilters(remainingOnly = true, resolvedOnly = true))
-        count(message("links.count.drifts", stats.drifted), LinkFilters(driftOnly = true))
-        count(message("links.count.unlinked", "${stats.withoutWorkItem}"), LinkFilters(withoutWorkItem = true))
+/**
+ * The counts of every link in a card of figures, whatever the filters (links R17): each but the first two is the way
+ * into the list filtered to it, and the versions follow on a line. [unread] links were never synchronised.
+ */
+private fun FlowContent.figures(stats: LinkStats, unread: Int, query: LinkQuery) {
+    section("card") {
+        attributes["aria-label"] = message("figures.label")
+        dl("figures") {
+            figure(message("links.figure.total", stats.total), "${stats.total}")
+            figure(message("links.figure.toSync"), "$unread")
+            figure(message("links.figure.resolved"), "${stats.resolved}", message("readiness.percent", "${stats.resolvedPercent}"), href = query.with(LinkFilters(resolvedOnly = true)))
+            figure(message("links.figure.remaining"), "${stats.remaining}", href = query.with(LinkFilters(remainingOnly = true)))
+            figure(message("links.figure.toClose"), "${stats.toClose}", href = query.with(LinkFilters(remainingOnly = true, resolvedOnly = true)))
+            figure(message("links.figure.drifts", stats.drifted), "${stats.drifted}", href = query.with(LinkFilters(driftOnly = true)))
+            figure(message("links.figure.unlinked"), "${stats.withoutWorkItem}", href = query.with(LinkFilters(withoutWorkItem = true)))
+        }
     }
     if (stats.byVersion.isEmpty()) return
     p {
@@ -552,73 +551,91 @@ private fun FlowContent.counts(stats: LinkStats, query: LinkQuery) {
     }
 }
 
-/** The form of the filters and of the view, with the current choice (links R18, R19). */
+/**
+ * The filters and the view on one line, a form that asks the page again with the current choice (links R18, R19):
+ * a menu of boxes per filter of several values, the four flags, the views as segments, then "Filter".
+ */
 private fun FlowContent.filterForm(rows: List<LinkRow>, query: LinkQuery) = form(action = "/links", method = FormMethod.get) {
-    fun FlowContent.choices(name: String, chosen: List<String>, value: (RequestLink) -> String?) = label {
-        +message("links.filter.$name")
-        +" "
-        select {
-            this.name = name
-            multiple = true
-            for (known in rows.mapNotNull { value(it.link)?.takeIf(String::isNotEmpty) }.distinct().sorted()) {
-                option {
-                    selected = known in chosen
-                    +known
+    classes = setOf("filters")
+    /** The values of one filter, as boxes, the chosen ones said beside its name; a filter with nothing to offer is not shown. */
+    fun FlowContent.choices(name: String, chosen: List<String>, values: List<Pair<String, String>>) {
+        if (values.isEmpty()) return
+        menu({
+            +message("links.filter.$name")
+            val said = values.filter { it.first in chosen }.joinToString(", ") { it.second }
+            if (said.isNotEmpty()) {
+                +" "
+                span(SECONDARY) { +said }
+            }
+        }) {
+            for ((value, text) in values) {
+                label {
+                    input(type = InputType.checkBox, name = name) {
+                        this.value = value
+                        checked = value in chosen
+                    }
+                    +" $text"
                 }
             }
         }
-        +" "
     }
+    fun held(value: (RequestLink) -> String?) = rows.mapNotNull { value(it.link)?.takeIf(String::isNotEmpty) }.distinct().sorted().map { it to it }
     fun FlowContent.flag(name: String, set: Boolean) = label {
         input(type = InputType.checkBox, name = name) {
             value = "1"
             checked = set
         }
-        +" ${message("links.filter.$name")} "
+        +" ${message("links.filter.$name")}"
     }
-    p {
-        choices("batch", query.filters.batches) { it.batch }
-        choices("status", query.filters.statuses) { it.status }
-        choices("version", query.filters.versions) { it.version }
-        label {
-            +message("links.filter.mine")
-            +" "
-            select {
-                name = "mine"
-                multiple = true
-                for (rating in rows.mapNotNull { it.myPriority }.distinct().sorted().map { "$it" } + NOT_RATED) {
-                    option {
-                        value = rating
-                        selected = rating in query.filters.myPriorities
-                        +(if (rating == NOT_RATED) message("links.notRated") else rating)
-                    }
+    choices("batch", query.filters.batches, held { it.batch })
+    choices("status", query.filters.statuses, held { it.status })
+    choices("version", query.filters.versions, held { it.version })
+    val ratings = rows.mapNotNull { it.myPriority }.distinct().sorted().map { "$it" to "$it" } + (NOT_RATED to message("links.notRated"))
+    choices("mine", query.filters.myPriorities, ratings)
+    flag("remaining", query.filters.remainingOnly)
+    flag("resolved", query.filters.resolvedOnly)
+    flag("drift", query.filters.driftOnly)
+    flag("unlinked", query.filters.withoutWorkItem)
+    // The views stay with the words that name them when the line wraps.
+    span("grouped") {
+        span(SECONDARY) { +message("links.filter.view") }
+        span("segmented") {
+            role = "group"
+            attributes["aria-label"] = message("links.filter.view")
+            for (view in LinkView.entries) {
+                button(type = ButtonType.submit, name = "view") {
+                    value = view.value
+                    attributes["aria-pressed"] = "${view == query.view}"
+                    +message("links.view.${view.value}")
                 }
             }
         }
-        +" "
     }
-    p {
-        flag("remaining", query.filters.remainingOnly)
-        flag("resolved", query.filters.resolvedOnly)
-        flag("drift", query.filters.driftOnly)
-        flag("unlinked", query.filters.withoutWorkItem)
-        label {
-            +message("links.filter.view")
-            +" "
-            select {
-                name = "view"
-                for (view in LinkView.entries) {
-                    option {
-                        value = view.value
-                        selected = view == query.view
-                        +message("links.view.${view.value}")
-                    }
-                }
-            }
-        }
-        +" "
-        button { +message("filter.submit") }
+    // "Filter" keeps the view that the row shows as pressed.
+    button(type = ButtonType.submit, name = "view") {
+        value = query.view.value
+        +message("filter.submit")
     }
+}
+
+/** A request of a table: its number in the monospace, linked when the profile gives the address of a request. */
+private fun FlowOrPhrasingContent.request(number: Long, requestAddress: String?) = span(MONO) { linked("#$number", requestAddress?.replace("{id}", "$number")) }
+
+/** A work item that links target (links R3, R26): its number, linked when the cache holds it, its title, and the chip "closed". */
+private fun FlowOrPhrasingContent.target(number: Long, item: WorkItem?) {
+    span(MONO) { linked("#$number", item?.webUrl) }
+    if (item == null) return
+    +" ${item.title}"
+    if (item.state != WorkItemState.OPEN) {
+        +" "
+        chip(message("state.closed"), "done")
+    }
+}
+
+/** The mark of a sub-request, before its number; the words that say it follow in the row. */
+private fun FlowOrPhrasingContent.subRequestMark() = span {
+    attributes["aria-hidden"] = "true"
+    +"↳\u00A0"
 }
 
 /**
@@ -626,7 +643,7 @@ private fun FlowContent.filterForm(rows: List<LinkRow>, query: LinkQuery) = form
  * it and what to check, after the sentence that says why. A row is a work item, so it has no form of a link.
  */
 private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: Map<Long, WorkItem>, requestAddress: String?) {
-    p { +message("links.workItems.hint") }
+    p(SECONDARY) { +message("links.workItems.hint") }
     table {
         caption { +message("links.workItems.caption", workItems.size) }
         thead {
@@ -637,21 +654,12 @@ private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: M
         tbody {
             for (workItem in workItems) {
                 tr {
-                    td {
-                        val item = cached[workItem.number]
-                        linked("#${workItem.number}", item?.webUrl)
-                        if (item != null) +" ${if (item.state == WorkItemState.OPEN) item.title else message("links.closed", item.title)}"
-                    }
+                    td { target(workItem.number, cached[workItem.number]) }
                     td {
                         for (link in workItem.links) {
                             div {
-                                if (link.parent != null) {
-                                    span {
-                                        attributes["aria-hidden"] = "true"
-                                        +"↳\u00A0"
-                                    }
-                                }
-                                linked("#${link.request}", requestAddress?.replace("{id}", "${link.request}"))
+                                if (link.parent != null) subRequestMark()
+                                request(link.request, requestAddress)
                                 +" (${if (link.syncedAt == null) message("links.workItems.notSynced") else link.status})"
                                 link.parent?.let { +" · ${message("links.subRequest", "$it")}" }
                             }
@@ -669,7 +677,8 @@ private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: M
 }
 
 /**
- * One table of links (links R10, R16); its forms come back to the view of [back], [canSync] gives each row its sync (links R20), and
+ * One table of links (links R3, R10, R16), without the column that its caption already says: the batch by batch, the
+ * version by version. Its forms come back to the view of [query], [canSync] gives each row its sync (links R20), and
  * [stakeholders] its ratings (collaborative-priorities R6).
  */
 private fun FlowContent.linkTable(
@@ -677,17 +686,18 @@ private fun FlowContent.linkTable(
     caption: String,
     cached: Map<Long, WorkItem>,
     requestAddress: String?,
-    back: String,
+    query: LinkQuery,
     canSync: Boolean,
     stakeholders: List<Stakeholder>,
 ) = table {
     val owner = stakeholders.first { it.owner }.id
+    val back = query.query
     caption { +caption }
     thead {
         tr {
-            for (column in listOf("request", "status", "batch", "version", "fields", "synced", "workItems")) th(ThScope.col) { +message("links.column.$column") }
+            for (column in listOf("request", "status", if (query.byVersion) "batch" else "version", "fields", "synced", "workItems")) th(ThScope.col) { +message("links.column.$column") }
             for (stakeholder in stakeholders) th(ThScope.col) { +stakeholder.name }
-            for (column in listOf("mean", "arbitration", "edit")) th(ThScope.col) { +message("links.column.$column") }
+            for (column in listOf("priority", "edit")) th(ThScope.col) { +message("links.column.$column") }
         }
     }
     tbody {
@@ -695,19 +705,32 @@ private fun FlowContent.linkTable(
             val link = row.link
             tr {
                 td {
-                    linked("#${link.request}", requestAddress?.replace("{id}", "${link.request}"))
+                    if (link.parent != null) subRequestMark()
+                    request(link.request, requestAddress)
                     if (link.subject.isNotEmpty()) +" ${link.subject}"
-                    link.parent?.let { +" · ${message("links.subRequest", "$it")}" }
-                    link.error?.let { +" · ${message("links.error", it)}" }
-                    val comments = stakeholders.mapNotNull { stakeholder -> link.reviews[stakeholder.id]?.comment?.takeIf(String::isNotEmpty)?.let { "${stakeholder.name}: $it" } }
-                    if (comments.isNotEmpty()) ul { for (comment in comments) li { +comment } }
+                    link.parent?.let { parent -> under { +message("links.subRequest", "$parent") } }
+                    for (stakeholder in stakeholders) {
+                        link.reviews[stakeholder.id]?.comment?.takeIf(String::isNotEmpty)?.let { comment -> under { +"${stakeholder.name}: $comment" } }
+                    }
                 }
                 td {
-                    +link.status
-                    row.drift?.let { +" · ${message("links.drift.${it.name}")}" }
+                    // The state of the request: its status, green once it is resolved, and the words that say nothing was read yet.
+                    when {
+                        link.status.isNotEmpty() -> chip(link.status, if (row.resolved) "done" else null)
+                        link.syncedAt == null -> span(SECONDARY) { +message("links.workItems.notSynced") }
+                    }
+                    row.drift?.let {
+                        +" "
+                        chip(message("links.drift.chip.${it.name}"), "watch")
+                        under { +message("links.drift.${it.name}") }
+                    }
+                    link.error?.let {
+                        +" "
+                        chip(message("links.failed"), "error")
+                        under { +it }
+                    }
                 }
-                td { +link.batch }
-                td { +link.version.orEmpty() }
+                td { if (query.byVersion) +link.batch else span(MONO) { +link.version.orEmpty() } }
                 td {
                     +link.followed.entries.joinToString(" · ") { (name, value) ->
                         val before = link.followedBefore[name]
@@ -716,11 +739,11 @@ private fun FlowContent.linkTable(
                     }
                 }
                 td {
-                    +link.syncedAt?.let { localTime(Instant.parse(it)) }.orEmpty()
+                    link.syncedAt?.let { span(MONO) { +localTime(Instant.parse(it)) } }
                     if (canSync) {
                         form(action = "/links/${link.request}/sync", method = FormMethod.post) {
                             hiddenInput(name = "back") { value = back }
-                            button(type = ButtonType.submit) {
+                            button(type = ButtonType.submit, classes = TEXT_BUTTON) {
                                 attributes["aria-label"] = message("links.syncOneLabel", "${link.request}")
                                 +message("links.syncOne")
                             }
@@ -728,26 +751,29 @@ private fun FlowContent.linkTable(
                     }
                 }
                 td {
-                    if (link.workItems.isEmpty()) {
-                        +message("links.none")
+                    if (link.workItems.isEmpty()) span(SECONDARY) { +message("links.none") }
+                    for (number in link.workItems) div { target(number, cached[number]) }
+                }
+                for (stakeholder in stakeholders) td { span(MONO) { +(link.reviews[stakeholder.id]?.priority?.toString() ?: "·") } }
+                td {
+                    // The final priority (collaborative-priorities R4), and what it comes from.
+                    val mean = shownPriority(weightedMean(link.reviews, stakeholders))
+                    val arbitration = link.arbitration
+                    if (arbitration == null && mean.isEmpty()) {
+                        +NO_VALUE
                     } else {
-                        ul {
-                            for (number in link.workItems) {
-                                li {
-                                    val item = cached[number]
-                                    linked("#$number", item?.webUrl)
-                                    if (item != null) +" ${if (item.state == WorkItemState.OPEN) item.title else message("links.closed", item.title)}"
-                                }
+                        span("chip $MONO") { +(arbitration?.toString() ?: mean) }
+                        under {
+                            +when {
+                                arbitration == null -> message("links.priority.mean")
+                                mean.isEmpty() -> message("links.priority.arbitrated")
+                                else -> message("links.priority.arbitratedOver", mean)
                             }
                         }
                     }
                 }
-                for (stakeholder in stakeholders) td { +(link.reviews[stakeholder.id]?.priority?.toString() ?: "·") }
-                td { +shownPriority(weightedMean(link.reviews, stakeholders)).ifEmpty { "–" } }
-                td { +(link.arbitration?.toString() ?: "–") }
                 td {
-                    details {
-                        summary { +message("links.editOne", "${link.request}") }
+                    menu({ +message("links.column.edit") }, label = message("links.editOne", "${link.request}"), atEnd = true) {
                         form(action = "/links/${link.request}", method = FormMethod.post) {
                             hiddenInput(name = "back") { value = back }
                             p {

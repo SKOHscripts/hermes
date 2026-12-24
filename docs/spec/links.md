@@ -16,8 +16,8 @@ version or by work item. Files covered:
 
 Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105), its
 labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112),
-the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117). Tickets: #11, #102, #105, #108,
-#112, #116, #117.
+the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117), the look of the page approved for
+the application on 2026-12-24 (#204). Tickets: #11, #102, #105, #108, #112, #116, #117, #204.
 
 ## 1. Business need
 
@@ -56,14 +56,19 @@ the machine does everything.
 #### The page
 
 - **R3.** When `GET /links` is requested, HERMES answers the page "Links · HERMES": the navigation
-  (`application-theme.md` R4), the project line, the notice of the last change, shown once, and the links in tables,
-  grouped and ordered as R19 says: the request, "#<number>", linked to its address when the profile gives one
-  (`dependencies.requestAddress`); its work items, each "#<number>" linked to the cached item's address and followed
-  by its title, and by "(closed)" when it is closed, a number the cache does not hold shown alone, and "no work
-  item" for none; and "Edit", which opens the two forms of that link (R5, R6). Above the table, "New link" is the
-  form of R4, and a sentence names the project the work items belong to (LNK-01). Without a link, the page says "No
-  link recorded.". When the profile names no request tracker, the page says "The profile names no request tracker:
-  links need one." and shows no form (LNK-27, the part of the profile).
+  (`application-theme.md` R4), the title with the project line, the notice of the last change, shown once, and the
+  links in tables, grouped and ordered as R19 says. A row gives the request, "#<number>" in the monospace, linked to
+  its address when the profile gives one (`dependencies.requestAddress`); its work items, one per line, each
+  "#<number>" in the monospace, linked to the cached item's address and followed by its title, and by the green chip
+  "closed" when it is closed, a number the cache does not hold shown alone, and "no work item", in the secondary
+  colour, for none; and "Edit", a menu (`application-theme.md` R13) named "Edit the link of request #<number>" for
+  who does not see the row, which opens the two forms of that link (R5, R6). A table has no column for what its
+  caption says: the batch in the tables by batch, the version in those by version. After the tables come three
+  folded panels (`application-theme.md` R11): "New link", the form of R4 with the sentence that names the project
+  the work items belong to (LNK-01), then the workbook (`collaborative-priorities.md` R14) and the exports
+  (`exports-and-sharing.md` R1). Without a link, the page says "No link recorded." and keeps the three panels. When
+  the profile names no request tracker, the page says "The profile names no request tracker: links need one." and
+  shows no form (LNK-27, the part of the profile).
 - **R4.** When `POST /links` is requested, HERMES records the link of the request whose number the form gives, with
   the work items read from its text (R2), redirects (303) to the page, and says "Link of request #<number>
   recorded.". A number that is not a positive whole number records nothing and says "A link needs the number of a
@@ -108,10 +113,13 @@ the machine does everything.
   standard error after "sync: " and is tried again at the next sync; outside a sync it is not an error of the form.
   After a form, the notice goes on with "Sub-requests linked: #<a>, #<b>." when some were.
 - **R10.** When the page lists links that were synchronised, each row also shows the subject after the request's
-  number, "sub-request of #<parent>" for a discovered link, the status, the batch, the target version, the
-  followed fields as "<name>: <value>", followed by "(was <old>)", or "(was empty)", when the value changed at the
-  last sync, the time of the last sync in the machine's time zone, and "Error: <message>" for a link whose last
-  read or write failed. When the key is known, "Synchronise the requests" is the button of R8.
+  number; for a discovered link, the mark "↳" before the number and "sub-request of #<parent>" on a line under it;
+  the status in a chip, green once the request is resolved (R16), or "not synchronised", in the secondary colour,
+  for a link without status that was never read; the batch or the target version (R3); the followed fields as
+  "<name>: <value>", followed by "(was <old>)", or "(was empty)", when the value changed at the last sync; the time
+  of the last sync in the machine's time zone, in the monospace; and, for a link whose last read or write failed,
+  the red chip "failed" after the status, with the message on a line under it. When the key is known, "Synchronise
+  the requests", the button of R8, stands beside the title of the page.
 
 #### What the sync writes on the work items
 
@@ -151,24 +159,30 @@ the machine does everything.
   date, its work is *closed* when it has work items and the cache holds every one of them as closed, it is
   *remaining* when its work is not closed, and *to close* when it is resolved and remaining. A link with work
   items drifts in two ways: "to close", and "reopened" when its work is closed while its request is not resolved;
-  a link without work item never drifts (LNK-23). The row of a link that drifts says, after its status, "To close:
-  the request is resolved, the work is open." or "Reopened: the work is closed, the request is not resolved.".
-- **R17.** When the page lists links, it counts them all, whatever the filters, above the list: "<n> links", "<r>
-  resolved (<p> %)", the percentage rounded to the nearest whole number, a half to the even one, "<m> remaining",
-  "<a> to close", "<d> drifts", "<u> without work item", "link" and "drift" in the singular for one, then one count
-  per target version, sorted by name, as "<version>: <m> of <t> remaining", and "No version: <m> of <t> remaining"
-  last when a link has none (LNK-10). Each count but the number of links and that of the links without version
-  links to the list filtered to it (R18), in the current view (R19), "to close" being resolved and remaining.
-- **R18.** When `GET /links` is requested with filters, HERMES lists the links that pass them all: `batch`,
-  `status` and `version`, each given once or several times, a link passing one of them when its value is one of
-  those given; and the flags `remaining`, `resolved`, `drift` and `unlinked`, set by any non-empty value, which
-  keep the links that are remaining, resolved, drifting and without work item (R16) (LNK-25). The form "Filter"
-  above the list offers the batches, the statuses and the versions that the links hold, the four flags and the
-  view (R19), with the current choice selected; with a filter the page says "<n> of <t> links shown.", offers "Show
-  all links", and says "No link matches the filters." when none passes. The forms of the page, R5, R6 and R20, come
-  back to the same filtered view (the return of LNK-16). `mine`, given once or several times, keeps the links by the
-  owner's own rating (`collaborative-priorities.md` R4), a number, or "none" for a link the owner did not rate; the
-  form offers, under "My priority", the ratings that the links hold and "not rated by me".
+  a link without work item never drifts (LNK-23). The row of a link that drifts says it after its status, in an
+  outlined chip, "to close" or "reopened", with the sentence on a line under it: "The request is resolved, the work
+  is open." or "The work is closed, the request is not resolved.".
+- **R17.** When the page lists links, it counts them all, whatever the filters, in a card of figures above the list
+  (`application-theme.md` R11): "links", "to synchronise", the links that were never read, "resolved", with the
+  percentage beside it, rounded to the nearest whole number, a half to the even one, "remaining", "to close",
+  "drifts" and "without work item", "link" and "drift" in the singular for one; then, on a line under the card, one
+  count per target version, sorted by name, as "<version>: <m> of <t> remaining", and "No version: <m> of <t>
+  remaining" last when a link has none (LNK-10). The name of each figure but the first two, and each count of a
+  version but that of the links without version, links to the list filtered to it (R18), in the current view (R19),
+  "to close" being resolved and remaining.
+- **R18.** When `GET /links` is requested with filters, HERMES lists the links that pass them all: `batch`, `status`
+  and `version`, each given once or several times, a link passing one of them when its value is one of those given;
+  and the flags `remaining`, `resolved`, `drift` and `unlinked`, set by any non-empty value, which keep the links
+  that are remaining, resolved, drifting and without work item (R16) (LNK-25). The filters are one form on one line
+  above the list (`application-theme.md` R12): a menu (`application-theme.md` R13) per filter of several values,
+  "Batches", "Statuses" and "Versions", each with one box per value that the links hold and, beside its name, the
+  values chosen, a filter with no value to offer having no menu; the four flags; the views (R19) as a segmented row
+  named "Group by", the current one pressed, each segment asking the page in its view with the filters of the form;
+  then "Filter", which keeps the view. With a filter the page says "<n> of <t> links shown.", offers "Show all
+  links", and says "No link matches the filters." when none passes. The forms of the page, R5, R6 and R20, come back
+  to the same filtered view (the return of LNK-16). `mine`, given once or several times, keeps the links by the
+  owner's own rating (`collaborative-priorities.md` R4), a number, or "none" for a link the owner did not rate; its
+  menu, "My priority", offers the ratings that the links hold and "not rated by me".
 - **R19.** When the page lists links, it orders them by batch, a link without batch first, then by final priority,
   the lowest number first and a link without priority last, then by request number; a sub-request directly follows
   its parent, in the same order between sisters, and a sub-request whose parent is not listed goes last. It shows
@@ -184,23 +198,24 @@ the machine does everything.
 - **R26.** When `GET /links` is requested with `view=work-items`, HERMES shows, in place of the tables of links, one
   table of the work items that the listed links target (R18), captioned "Work items of the links: <n> work items"
   ("1 work item"), each with every link that targets it, whatever the filters (R25). A row gives the work item,
-  "#<number>" linked to the cached item's address and followed by its title, and by "(closed)" when it is closed, a
-  number the cache does not hold shown alone; its requests, one per line: "#<number>", linked to its address when
-  the profile gives one, then its status between brackets, "(not synchronised)" for a link never read, a
-  sub-request having the mark "↳" before it and "sub-request of #<parent>" after; and, under "To check", an
+  "#<number>" linked to the cached item's address and followed by its title, and by the chip "closed" when it is
+  closed, a number the cache does not hold shown alone; its requests, one per line: "#<number>", linked to its
+  address when the profile gives one, then its status between brackets, "(not synchronised)" for a link never read,
+  a sub-request having the mark "↳" before it and "sub-request of #<parent>" after; and, under "To check", an
   outlined chip "shared by <n> requests" and a green chip "all resolved". Above the table, a sentence says what the
-  two marks ask: to check that a shared work item answers each of its requests, and, when all the requests of a
-  work item are resolved, that no other request is still to link to it (the notices and the reminder of LNK-09).
-  The rows have no form: a link is changed in the two other views. The form "Filter" offers the three views, and
-  the counts, the filters and their sentences stay those of the links (R17, R18). When no listed link has a work
-  item, the page says "No work item is linked.".
+  two marks ask: to check that a shared work item answers each of its requests, and, when all the requests of a work
+  item are resolved, that no other request is still to link to it (the notices and the reminder of LNK-09). The rows
+  have no form: a link is changed in the two other views. The row of the views offers the three, and the counts, the
+  filters and their sentences stay those of the links (R17, R18). When no listed link has a work item, the page says
+  "No work item is linked.".
 - **R20.** When `POST /links/<request>/sync` is requested for a recorded link and the key is known, HERMES
   synchronises that link alone: the discovery of its sub-requests (R9), the read of its request and of the
   sub-requests just discovered (R8), then the labels and the related marks of its work items only (R11 to R14),
-  planned with every link that targets them. It says the sentence of R8, with that of R14 when the delivery
-  tracker is there, and comes back to the list (LNK-17), or goes to `/sync/held` when its writes are held back
-  (`dry-run.md` R7, R9). Each row has the button "Synchronise" for it when the key
-  is known. An unknown request, or no key, gets 404; a form sent from another origin 403.
+  planned with every link that targets them. It says the sentence of R8, with that of R14 when the delivery tracker
+  is there, and comes back to the list (LNK-17), or goes to `/sync/held` when its writes are held back (`dry-run.md`
+  R7, R9). Each row has the button "Synchronise" for it, a text button under the time of its last sync, named
+  "Synchronise request #<number>" for who does not see the row, when the key is known. An unknown request, or no
+  key, gets 404; a form sent from another origin 403.
 
 #### The steering block and the "to arbitrate" label
 
@@ -288,7 +303,9 @@ the machine does everything.
   (`LinksPageTest.kt::recordsALink`).
 - R2: the separators, the values dropped and the duplicates (`LinksTest.kt::readsWorkItemNumbers`).
 - R3: the navigation, the order, the cells for a cached open item, a closed one and an unknown one, a link without
-  work item, the forms, the empty list, a profile without request tracker (`LinksPageTest.kt::listsTheLinks`).
+  work item, the menu of the forms and its label, the panel of the new link after the tables, the empty list with
+  its form, a profile without request tracker (`LinksPageTest.kt::listsTheLinks`); the column that a table leaves
+  out, by batch and by version (`LinksPageTest.kt::showsTheDashboard`).
 - R4: a link recorded, a bad number, a request that has a link, 403, 404 without request tracker
   (`LinksPageTest.kt::recordsALink`).
 - R5: work items replaced and emptied, an unknown request (`LinksPageTest.kt::changesALink`).
@@ -304,8 +321,9 @@ the machine does everything.
   sub-requests (`LinkSyncTest.kt::discoversSubRequests`); the discovery at a sync
   (`LinkSyncTest.kt::synchronisesTheLinks`); the discovery after the two forms
   (`LinksPageTest.kt::discoversAfterAForm`).
-- R10: the cells of a synchronised link, of a sub-request and of a failed one
-  (`LinksPageTest.kt::synchronisesTheRequests`).
+- R10: the cells of a synchronised link, of a sub-request with its mark and of a failed one with its chip
+  (`LinksPageTest.kt::synchronisesTheRequests`); the error of a write, said with the status
+  (`LinksPageTest.kt::writesAtSync`); a link never read (`LinksPageTest.kt::showsTheDashboard`).
 
 - R11: a status that triggers, by prefix, without case or accents (`LinksTest.kt::tellsASolvableStatus`, and the
   replay of `conformance.md`); the state given, an item with a workflow state,
@@ -319,13 +337,14 @@ the machine does everything.
   notice (`LinksPageTest.kt::writesAtSync`).
 
 - R16: to close, reopened, both open, both finished, no work item, a work item the cache does not know
-  (`LinksTest.kt::tellsTheDrift`, and the replay of `conformance.md`); the sentences of a row
+  (`LinksTest.kt::tellsTheDrift`, and the replay of `conformance.md`); the chips and the sentences of a row
   (`LinksPageTest.kt::showsTheDashboard`).
-- R17: the counts, the percentage, the versions, no link (`LinksTest.kt::countsTheLinks`, and the replay); the counts
-  of the page and their links (`LinksPageTest.kt::showsTheDashboard`).
+- R17: the counts, the percentage, the versions, no link (`LinksTest.kt::countsTheLinks`, and the replay); the
+  figures of the page, their links, the links to synchronise, the singular (`LinksPageTest.kt::showsTheDashboard`).
 - R18: several values of one field, two fields together, each flag, the owner's rating
-  (`LinksTest.kt::filtersAndOrdersTheLinks`, and the replay); the form, its selected choices, the sentence of a
-  filtered list, no link matched, the return of a form to the filtered view (`LinksPageTest.kt::filtersTheLinks`).
+  (`LinksTest.kt::filtersAndOrdersTheLinks`, and the replay); the form, its menus with the choice ticked and
+  named, a filter without a value to offer, the row of the views, the sentence of a filtered list, no link matched,
+  the return of a form to the filtered view (`LinksPageTest.kt::filtersTheLinks`).
 - R19: the order, the sub-requests, the groups by batch and by version (`LinksTest.kt::filtersAndOrdersTheLinks`,
   and the replay); the tables of the page in both views (`LinksPageTest.kt::showsTheDashboard`).
 - R20: one request read and the others left, its work items written with every link that targets them, an unknown
@@ -515,6 +534,19 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
   which the two other views give.
 - **The exports keep their two groupings** (2026-12-23, #117): asked from the view by work item, a file or the
   table to copy groups the links by batch, as from the view by batch (`exports-and-sharing.md`).
+- **The page opens on the links** (2026-12-24, #204): the figures, the filters and the tables come first, and what
+  changes the links, the new link, the workbook and the exports, follows in folded panels, as "Milestones" does with
+  its new milestone. Rejected: the three forms above the tables, as before, which pushed the first link under a
+  screen of fields.
+- **"To synchronise" counts the links never read** (2026-12-24, #204): a link just recorded, or imported from a
+  workbook, has no status until a sync reads its request, and the figure says how many wait. It has no filter of its
+  own: the rows say "not synchronised". Rejected: counting what a sync would write, which asks the trackers at each
+  display of a page that reads the local store only.
+- **A table leaves out the column of its caption** (2026-12-24, #204): by batch every row of a table has the same
+  batch, by version the same version. The table had ten columns before the stakeholders; the final priority in one
+  column (`collaborative-priorities.md` R6) and this one bring it to eight.
+- **Pitfall**: the mark of a sub-request is hidden from assistive technologies, as the line under the request says
+  the same in words; it ends with a no-break space, so that the mark never stands alone at the end of a line.
 
 ### Open questions
 

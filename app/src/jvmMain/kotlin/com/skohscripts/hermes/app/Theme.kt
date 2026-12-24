@@ -7,6 +7,8 @@ import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.P
 import kotlinx.html.SPAN
+import kotlinx.html.SUMMARY
+import kotlinx.html.a
 import kotlinx.html.br
 import kotlinx.html.dd
 import kotlinx.html.details
@@ -65,12 +67,13 @@ internal fun FlowContent.pageTitle(heading: String, line: P.() -> Unit, actions:
 
 /**
  * A figure of a card of figures (application-theme R11): [value] in the monospace over its [name], with its [note],
- * which is a chip of that [tone] when the note calls for attention (application-theme R8).
+ * which is a chip of that [tone] when the note calls for attention (application-theme R8). With [href], the name
+ * is the link to what the figure counts.
  */
-internal fun DL.figure(name: String, value: String, note: String? = null, tone: String? = null) {
+internal fun DL.figure(name: String, value: String, note: String? = null, tone: String? = null, href: String? = null) {
     val figures = this
     div {
-        figures.dt { +name }
+        figures.dt { if (href == null) +name else a(href = href) { +name } }
         figures.dd {
             // A day is never cut in two: the stylesheet gives it the room (application-theme R11).
             span(if (LEADING_DAY.matchEntire(value) != null) "figure figure-day" else "figure") { +value }
@@ -109,6 +112,23 @@ internal fun FlowContent.fold(title: String, holds: String, content: DETAILS.() 
     }
     content()
 }
+
+/** The name that the menus of a page share (application-theme R13): a browser keeps one of them open at a time. */
+private const val MENU = "menu"
+
+/**
+ * A menu without script (application-theme R13): its [name] opens [content] over what follows, under the name, or
+ * against the end of the line with [atEnd]. [label] names it for who does not see what is around it.
+ */
+internal fun FlowContent.menu(name: SUMMARY.() -> Unit, label: String? = null, atEnd: Boolean = false, content: DIV.() -> Unit) =
+    details(if (atEnd) "menu menu-end" else "menu") {
+        attributes["name"] = MENU
+        summary {
+            if (label != null) attributes["aria-label"] = label
+            name()
+        }
+        div { content() }
+    }
 
 /** Serves the theme: the suite's files of the `wip` pin and the application's stylesheet and script (application-theme R1). */
 internal fun Application.themeAssets() {

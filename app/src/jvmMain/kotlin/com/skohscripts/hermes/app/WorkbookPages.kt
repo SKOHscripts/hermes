@@ -39,6 +39,7 @@ import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
+import kotlinx.html.details
 import kotlinx.html.fileInput
 import kotlinx.html.form
 import kotlinx.html.h1
@@ -46,6 +47,8 @@ import kotlinx.html.h2
 import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.p
+import kotlinx.html.span
+import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -184,8 +187,23 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
  * The section of the links page on the workbook (collaborative-priorities R14): the export of the view of [query],
  * the import form, and when the last import was, as the store of [profile]'s project says.
  */
-internal fun FlowContent.workbookSection(profile: Profile, importedAt: String?, query: String, now: Instant) {
-    h2 { +message("workbook.heading") }
+internal fun FlowContent.workbookSection(profile: Profile, importedAt: String?, query: String, now: Instant) = details("fold") {
+    // The last import is said on the closed panel: it is what tells to import again.
+    summary {
+        +message("workbook.heading")
+        +" "
+        if (importedAt == null) {
+            span(SECONDARY) { +message("workbook.never") }
+        } else {
+            val imported = Instant.parse(importedAt)
+            val days = Duration.between(imported, now).toDays().toInt()
+            span(SECONDARY) { +message("workbook.last", localTime(imported), days) }
+            if (days >= (profile.priorities?.reimportAfterDays ?: 5)) {
+                +" "
+                chip(message("workbook.again"), "watch")
+            }
+        }
+    }
     p { a(href = "/links/export.xlsx" + if (query.isEmpty()) "" else "?$query") { +message("workbook.export") } }
     form(action = "/links/import", method = FormMethod.post, encType = FormEncType.multipartFormData) {
         p {
@@ -199,16 +217,6 @@ internal fun FlowContent.workbookSection(profile: Profile, importedAt: String?, 
             }
             +" "
             button(type = ButtonType.submit) { +message("workbook.import") }
-        }
-    }
-    p {
-        if (importedAt == null) {
-            +message("workbook.never")
-        } else {
-            val imported = Instant.parse(importedAt)
-            val days = Duration.between(imported, now).toDays().toInt()
-            +message("workbook.last", localTime(imported), days)
-            if (days >= (profile.priorities?.reimportAfterDays ?: 5)) +" ${message("workbook.again")}"
         }
     }
 }

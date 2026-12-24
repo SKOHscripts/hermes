@@ -78,6 +78,26 @@ button[hidden] { display: none; }
 /* A segment of the row holds its name and its count, kept apart; the segments touch. */
 .segmented button { gap: var(--space-2); }
 .segmented button + button { margin-left: 0; }
+/* A menu without script (R13): its name opens a panel over what follows, the header of a table included, under
+   the name, or against the end of the line. A long list scrolls in its panel; the forms of a row are shown whole.
+   In the line of the filters the name is drawn as a field. */
+.menu { position: relative; margin: 0; }
+.menu > summary { font-weight: var(--weight-regular); white-space: nowrap; }
+.menu > div {
+  position: absolute; z-index: 3; top: 100%; left: 0; display: grid; gap: var(--space-2); width: max-content;
+  max-width: var(--card-min); max-height: var(--card-min); overflow-y: auto; margin-top: var(--space-1);
+  padding: var(--space-3) var(--space-4); background: var(--raised); border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+}
+.menu-end > div { left: auto; right: 0; max-height: none; }
+.menu > div > form { margin: 0; }
+.filters .menu > summary {
+  display: flex; align-items: center; gap: var(--space-2); min-height: var(--button-height); padding: 0 var(--space-3);
+  background: var(--card); border: var(--line-width) solid var(--outline); border-radius: var(--radius-field);
+}
+.filters .menu > summary::after { content: "▾"; color: var(--text-2); }
+/* The words that name a row of segments stay with it when the line of the filters wraps. */
+.grouped { display: inline-flex; align-items: center; gap: var(--space-2); }
 /* A number, a version or a day of a table stays on one line, and so does a bar with its percentage. */
 td .mono { white-space: nowrap; }
 td:has(> progress) { white-space: nowrap; }
@@ -120,6 +140,8 @@ table:not([style]) caption { padding: var(--space-3) var(--space-3) var(--space-
 }
 /* There a day shown as a figure takes the width of two figures (R11). */
 @media (max-width: 40rem) { .figures > div:has(.figure-day) { grid-column: span 2; } }
+/* There the menu of a row opens in its cell, which the table scrolls to: over the table, the table would cut it (R13). */
+@media (max-width: 40rem) { td .menu > div { position: static; padding: var(--space-2) 0 0; background: none; box-shadow: none; } }
 
 /* ---- Buttons as pills, fields, groups of fields as cards -------------------------------------------------------- */
 button {
@@ -172,6 +194,9 @@ legend + * { clear: both; }
 .app-bar[data-shared] ~ form[method="post"]:not(:has(table)), .app-bar[data-shared] ~ * form[method="post"]:not(:has(table)),
 .app-bar[data-shared] ~ form[method="post"] :is(fieldset, input), .app-bar[data-shared] ~ * form[method="post"] :is(fieldset, input),
 .app-bar[data-shared] ~ a[href*="/edit"], .app-bar[data-shared] ~ * a[href*="/edit"] { display: none; }
+/* A folded panel or a menu that holds such forms and nothing to read goes with them: its name would open on nothing. */
+.app-bar[data-shared] ~ :is(.fold, .menu):has(form[method="post"]):not(:has(a, table)),
+.app-bar[data-shared] ~ * :is(.fold, .menu):has(form[method="post"]):not(:has(a, table)) { display: none; }
 
 /* ---- What a copy takes is shown as a mail shows it: on a light sheet in both themes, with its inline styles. The
    one place that names a system colour: the tokens have no colour that stays light. ------------------------------ */

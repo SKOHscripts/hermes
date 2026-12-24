@@ -50,8 +50,8 @@ class DemoTest {
                 assertEquals(HttpStatusCode.SeeOther, client.submitForm("$address/sync").status)
                 val html = visible(client.get(address).bodyAsText())
                 for (part in listOf(
-                    "Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 1 changed, 0 failed; related marks added: 0.", "#4021 Export the work items In progress Batch A 0.2 Customer: Team A",
-                    "#4022 Export the work items as CSV · sub-request of #4021 Resolved", "#4023 Export the work items as PDF · sub-request of #4021 New",
+                    "Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 1 changed, 0 failed; related marks added: 0.", "Batch A: 3 links", "#4021 Export the work items In progress 0.2 Customer: Team A",
+                    "#4022 Export the work items as CSV sub-request of #4021 Resolved", "#4023 Export the work items as PDF sub-request of #4021 New",
                 )) assertTrue(part in html, "$part\n$html")
             }
             // The demo profile gives a prefix to the version labels: the sync wrote the one of the requests.

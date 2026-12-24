@@ -69,6 +69,25 @@ class ApplicationThemeTest(unittest.TestCase):
         # A hidden button stays hidden, whatever the rule of the buttons says of their display.
         self.assertEqual({"display": "none"}, rules["button[hidden]"])
 
+    def test_menu_opens_over_what_follows(self):
+        """application-theme R13: the panel of a menu is drawn over what follows, above the header of a table, at the end of the line for the menu of a row, and inside its cell on a narrow screen."""
+        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
+        rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
+        self.assertEqual("relative", rules[".menu"]["position"])
+        panel = rules[".menu > div"]
+        self.assertEqual(("absolute", "100%", "0"), (panel["position"], panel["top"], panel["left"]))
+        self.assertEqual("auto", panel["overflow-y"])
+        # Above the header of a table, which is sticky with an order of its own, here and in the theme.
+        headers = [int(order) for order in re.findall(r"position: sticky;[^}]*?z-index: (\d+);", sheet + (ROOT / "wip" / "tools" / "suite" / "theme.css").read_text(encoding="utf-8"))]
+        self.assertTrue(headers)
+        self.assertGreater(int(panel["z-index"]), max(headers))
+        self.assertEqual({"left": "auto", "right": "0", "max-height": "none"}, rules[".menu-end > div"])
+        # The name of a filter is drawn as a field, with the mark that a flex box takes from a summary.
+        self.assertEqual("flex", rules[".filters .menu > summary"]["display"])
+        self.assertIn("content", rules[".filters .menu > summary::after"])
+        narrow = re.search(r"@media \(max-width: 40rem\) \{ td \.menu > div \{([^}]*)\} \}", sheet).group(1)
+        self.assertIn("position: static;", narrow)
+
     def test_method_under_the_figures(self):
         """application-theme R11: what the figures of a card rest on stands under them, after a separator."""
         sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
