@@ -106,7 +106,7 @@ internal fun themeName(text: String?, themes: ThemeSettings): String? {
  * overview create, rename and delete theme labels in [tracker], or say what they would have written while [dryRun] is
  * on (dry-run R13).
  */
-internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun) {
+internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun, record: Record? = null) {
     val delivery = profile.deliveryTracker
 
     suspend fun themes(live: Boolean = false): Themes {
@@ -155,7 +155,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             }
             if (planning != null) return notice.set(planning.projectNotice())
             // The work items of the cache bear the labels as the tracker now has them.
-            if (written > 0) refreshCache(tracker, store, delivery, profile.tracking())
+            if (written > 0) refreshCache(tracker, store, delivery, profile.tracking(), record)
         } catch (e: TrackerException) {
             failures += e.message.orEmpty()
         }

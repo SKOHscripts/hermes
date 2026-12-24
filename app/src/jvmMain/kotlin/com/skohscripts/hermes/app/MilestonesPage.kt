@@ -70,6 +70,7 @@ internal fun Application.milestonesPage(
     notice: Notice,
     err: (String) -> Unit,
     dryRun: DryRun,
+    record: Record? = null,
     today: () -> String = { java.time.LocalDate.now().toString() },
 ) {
     val delivery = profile.deliveryTracker
@@ -86,7 +87,7 @@ internal fun Application.milestonesPage(
             try {
                 val planning = dryRun.planning(tracker)
                 val saved = (planning ?: tracker).write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty()))
-                if (planning == null) refreshCache(tracker, store, delivery, profile.tracking())
+                if (planning == null) refreshCache(tracker, store, delivery, profile.tracking(), record)
                 notice.set(planning?.projectNotice() ?: message(done, saved.title))
             } catch (e: TrackerException) {
                 val failed = message("milestones.failed", e.message.orEmpty())

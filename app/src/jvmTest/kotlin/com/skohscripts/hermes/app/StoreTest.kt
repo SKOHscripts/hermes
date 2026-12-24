@@ -121,7 +121,7 @@ class StoreTest {
         val tracker = GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake))
         LocalStore.open(dir.resolve("refresh.db")).use { store ->
             store.replaceProjectCache(settings.apiUrl, settings.project, listOf(WorkItem(98, "Gone", WorkItemState.OPEN, ""), WorkItem(99, "Gone too", WorkItemState.CLOSED, "")), emptyList())
-            val counts = refreshCache(tracker, store, settings, NO_TRACKING)
+            val counts = refreshCache(tracker, store, settings, NO_TRACKING, null)
             val open = DemoData.workItems.count { it.state == WorkItemState.OPEN }
             assertEquals(RefreshCounts(items = 12, open = open, closed = 12 - open, pruned = 2), counts)
             assertEquals(tracker.workItems(), store.workItems(settings.apiUrl, settings.project))
@@ -131,13 +131,13 @@ class StoreTest {
             // A tracker without the milestones capability is not asked for them.
             val milestone = Milestone(3, "Q1", open = true)
             val plain = InMemoryTracker(listOf(WorkItem(1, "Only", WorkItemState.OPEN, "")), listOf(milestone))
-            assertEquals(RefreshCounts(1, 1, 0, 11), refreshCache(plain, store, settings, NO_TRACKING))
+            assertEquals(RefreshCounts(1, 1, 0, 11), refreshCache(plain, store, settings, NO_TRACKING, null))
             assertEquals(listOf(milestone), store.milestones(settings.apiUrl, settings.project))
             val without = object : DeliveryTracker by plain {
                 override val capabilities = plain.capabilities - Capability.MILESTONES
                 override suspend fun milestones(): List<Milestone> = error("not asked")
             }
-            assertEquals(RefreshCounts(1, 1, 0, 0), refreshCache(without, store, settings, NO_TRACKING))
+            assertEquals(RefreshCounts(1, 1, 0, 0), refreshCache(without, store, settings, NO_TRACKING, null))
             assertEquals(emptyList(), store.milestones(settings.apiUrl, settings.project))
         }
     }
@@ -150,11 +150,11 @@ class StoreTest {
         val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-03-18T10:00:00Z"), java.time.ZoneOffset.UTC)
         LocalStore.open(dir.resolve("tracked.db"), clock).use { store ->
             fun cached() = store.workItems(settings.apiUrl, settings.project).single()
-            refreshCache(InMemoryTracker(listOf(item)), store, settings, profile.tracking())
+            refreshCache(InMemoryTracker(listOf(item)), store, settings, profile.tracking(), null)
             // First sight: the creation for the release, the last update for the state.
             assertEquals(item.copy(releaseSince = "2026-01-05", stateSince = "2026-03-10"), cached())
             val moved = item.copy(labels = listOf("state::blocked"), updatedAt = "2026-03-18T08:00:00Z")
-            refreshCache(InMemoryTracker(listOf(moved)), store, settings, profile.tracking())
+            refreshCache(InMemoryTracker(listOf(moved)), store, settings, profile.tracking(), null)
             assertEquals(moved.copy(releaseSince = "2026-01-05", stateSince = "2026-03-18", blockedSince = "2026-03-18"), cached())
             assertEquals(listOf(StateDuration("state::doing", 8)), store.stateDurations(settings.apiUrl, settings.project))
         }
@@ -227,7 +227,7 @@ class StoreTest {
         val address = "https://gitlab.example.org/${DemoData.PROJECT}/-/issues"
         LocalStore.open(dir.resolve("hierarchy.db")).use { store ->
             assertNull(store.hierarchy(settings))
-            val counts = refreshCache(tracker, store, settings, NO_TRACKING)
+            val counts = refreshCache(tracker, store, settings, NO_TRACKING, null)
             val read = Hierarchy(
                 parents = mapOf(3L to 2L),
                 tasks = mapOf(1L to listOf(ChildTask(101, "Describe the installation", false, "$address/101"), ChildTask(102, "List the known limits", true, "$address/102"))),
@@ -239,13 +239,13 @@ class StoreTest {
 
             // The comments refused: the hierarchy is kept, with what the tracker said.
             fake.failingQueries = setOf("LastComments")
-            assertEquals(counts, refreshCache(tracker, store, settings, NO_TRACKING))
+            assertEquals(counts, refreshCache(tracker, store, settings, NO_TRACKING, null))
             val refusal = "unexpected answer from the tracker: the query endpoint answered: the field of"
             assertEquals(read.copy(lastComments = emptyMap(), commentsFailure = "$refusal LastComments does not exist"), store.hierarchy(settings))
 
             // The hierarchy refused: the refresh succeeds all the same, and nothing of the hierarchy is known.
             fake.failingQueries = setOf("Hierarchy", "LastComments")
-            assertEquals(counts, refreshCache(tracker, store, settings, NO_TRACKING))
+            assertEquals(counts, refreshCache(tracker, store, settings, NO_TRACKING, null))
             assertEquals(Hierarchy(failure = "$refusal Hierarchy does not exist"), store.hierarchy(settings))
             assertEquals(12, store.workItems(settings.apiUrl, settings.project).size)
 
@@ -255,7 +255,7 @@ class StoreTest {
         }
         // A tracker without hierarchy is not asked.
         LocalStore.open(dir.resolve("flat.db")).use { store ->
-            refreshCache(InMemoryTracker(listOf(WorkItem(1, "Only", WorkItemState.OPEN, ""))), store, settings, NO_TRACKING)
+            refreshCache(InMemoryTracker(listOf(WorkItem(1, "Only", WorkItemState.OPEN, ""))), store, settings, NO_TRACKING, null)
             assertNull(store.hierarchy(settings))
         }
     }
@@ -266,11 +266,11 @@ class StoreTest {
         val fake = DemoData.fake(TEST_TOKEN)
         val tracker = GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
         LocalStore.open(dir.resolve("failed.db")).use { store ->
-            refreshCache(tracker, store, settings, NO_TRACKING)
+            refreshCache(tracker, store, settings, NO_TRACKING, null)
             val cached = store.workItems(settings.apiUrl, settings.project)
             val time = store.refreshedAt(settings.apiUrl, settings.project)
             fake.fault = Fault.Status(500)
-            assertFailsWith<TrackerException> { refreshCache(tracker, store, settings, NO_TRACKING) }
+            assertFailsWith<TrackerException> { refreshCache(tracker, store, settings, NO_TRACKING, null) }
             assertEquals(cached, store.workItems(settings.apiUrl, settings.project))
             assertEquals(time, store.refreshedAt(settings.apiUrl, settings.project))
         }

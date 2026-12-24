@@ -35,6 +35,7 @@ data class Profile(
     val forecast: ForecastSettings? = null,
     val weeklyReport: WeeklyReportSettings? = null,
     val priorities: PrioritySettings? = null,
+    val learning: LearningSettings? = null,
 ) {
     /** The stakeholders who rate the requests, the owner marked (collaborative-priorities R2, R3). */
     val stakeholders: List<Stakeholder> get() = stakeholders(priorities?.stakeholders.orEmpty().mapNotNull(::stakeholderOf), priorities?.owner)
@@ -78,6 +79,13 @@ data class SteeringBlockSettings(
 /** What the weekly report reads of a profile: the label of the work items to raise at another meeting (weekly-report R9). */
 @Serializable
 data class WeeklyReportSettings(val flagLabel: String? = null)
+
+/**
+ * What the learning base reads of a profile (machine-learning R36, R38): whether the history of the project is
+ * recorded, which it is without the key, and the projects kept out of the base, each by its path.
+ */
+@Serializable
+data class LearningSettings(val record: Boolean = true, val excluded: List<String> = emptyList())
 
 /** The holidays the projections skip: the national ones of a country of the shared module, and the team's own days (forecast R15). */
 @Serializable
@@ -321,6 +329,9 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("forecast", ValueType.OBJECT, required = false),
     ProfileRule("forecast.holidayCountry", ValueType.STRING, required = false, pattern = "^[A-Z]{2}$"),
     ProfileRule("forecast.extraHolidays", ValueType.STRINGS, required = false, pattern = "^\\d{4}-\\d{2}-\\d{2}$", minLength = 1, minItems = 0),
+    ProfileRule("learning", ValueType.OBJECT, required = false),
+    ProfileRule("learning.record", ValueType.BOOLEAN, required = false),
+    ProfileRule("learning.excluded", ValueType.STRINGS, required = false, minLength = 1, minItems = 0),
     ProfileRule("weeklyReport", ValueType.OBJECT, required = false),
     ProfileRule("weeklyReport.flagLabel", ValueType.STRING, required = false, minLength = 1),
     ProfileRule("priorities", ValueType.OBJECT, required = false),

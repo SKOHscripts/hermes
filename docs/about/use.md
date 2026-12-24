@@ -227,6 +227,16 @@ you save applies at the next start of HERMES. When a start says that a token is 
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
 [settings specification](../spec/settings.md).
 
+From version 0.4.0, HERMES keeps the **history of your work items**. At each refresh it records, in the file
+`learning.db` of your data directory (`~/.local/share/hermes`), every work item of your project, open or closed, and
+what changed since the refresh before: its release, its workflow state, whether it is blocked, its labels, its weight,
+its assignees, its blockers, its closing. Nothing of it is shown yet, and nothing leaves your machine: this history is
+what the learned forecasts will read when they arrive, and what is not recorded today cannot be learned later. HERMES
+says at each start that it records, and in which file. To turn the record off, set `learning.record` to "no" on the
+"Settings" page; to keep one project out of it, list its path under `learning.excluded`. The file is yours: copy it
+while HERMES is stopped to back it up, delete it to forget everything. The rules are in the [machine learning
+specification](../spec/machine-learning.md).
+
 To show the state of the requests to a person who has no role, the administrator creates a share link on the
 "Roles" page. Whoever opens it reads the links, the work items, the milestones, the themes and the report, and
 changes nothing; the links page gives the link of its current view, filters included. "Create a new link" ends

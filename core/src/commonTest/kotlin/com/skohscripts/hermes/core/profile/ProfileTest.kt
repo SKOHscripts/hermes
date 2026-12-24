@@ -329,6 +329,26 @@ class ProfileTest {
         )
     }
 
+    /**
+     * machine-learning R36: the `learning` object of a profile is optional; its keys have their defaults, the record
+     * on and no project excluded, and a value of another form or an unknown key is refused, with the key named.
+     */
+    @Test
+    fun checksTheLearningKeys() {
+        fun with(keys: String) = valid.dropLast(1) + ", \"learning\": {$keys}}"
+        assertNull(parseProfile(valid).learning)
+        assertEquals(LearningSettings(record = true, excluded = emptyList()), parseProfile(with("")).learning)
+        assertEquals(
+            LearningSettings(false, listOf("example-group/archive", "example-group/sandbox")),
+            parseProfile(with(""""record": false, "excluded": ["example-group/archive", "example-group/sandbox"]""")).learning,
+        )
+        assertEquals(
+            listOf("learning.other: unknown key", "learning.record: expected true or false", "learning.excluded[1]: must have at least 1 character(s)"),
+            assertFailsWith<ProfileException> { parseProfile(with(""""other": 1, "record": "yes", "excluded": ["example-group/archive", ""]""")) }.problems,
+        )
+        assertEquals(listOf("learning.excluded: expected a list of strings"), assertFailsWith<ProfileException> { parseProfile(with(""""excluded": "example-group/archive"""")) }.problems)
+    }
+
     /** weekly-report R9: the flag label of the report is optional, and refused empty or under another key. */
     @Test
     fun readsTheWeeklyReportSettings() {

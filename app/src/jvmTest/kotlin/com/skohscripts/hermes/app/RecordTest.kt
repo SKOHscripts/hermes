@@ -1,0 +1,202 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.conformance.DemoData
+import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.learning.RecordedItem
+import com.skohscripts.hermes.core.profile.LearningSettings
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.BaseCounts
+import com.skohscripts.hermes.storage.LearningStore
+import com.skohscripts.hermes.storage.LocalStore
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.nio.file.Files
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.exists
+import kotlin.io.path.readBytes
+import kotlin.io.path.writeText
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class RecordTest {
+    private val dir = createTempDirectory("record-test")
+    private val err = mutableListOf<String>()
+    // The example profile without its `learning` object: the record is on without a word of the profile.
+    private val example = parseProfile(File("../profiles/example.json").readText()).copy(learning = null)
+    private val settings = example.deliveryTracker
+
+    private fun clock(day: String) = Clock.fixed(Instant.parse("${day}T10:00:00Z"), ZoneOffset.UTC)
+
+    private fun base() = LearningStore.open(dir.resolve(LEARNING_FILE))
+
+    /** A refresh of [day] with the record of [profile]; whether the profile has one. */
+    private suspend fun refresh(profile: Profile, day: String, vararg items: WorkItem): Boolean =
+        LocalStore.open(dir.resolve("hermes.db"), clock(day)).use { store ->
+            val record = openRecord(profile, dir, err::add, clock(day))
+            record.use { refreshCache(InMemoryTracker(items.toList()), store, settings, profile.tracking(), it) }
+            record != null
+        }
+
+    /**
+     * machine-learning R38: without a word of the profile, the history is recorded at each refresh, in the base of
+     * the data directory: every work item, open or closed, and what changed since the refresh before; the
+     * application says at its start that it records, and a demo records nothing.
+     */
+    @Test
+    fun recordsWithLearningOff() = runTest {
+        val one = WorkItem(1, "One", WorkItemState.OPEN, "", labels = listOf("state::ready"), milestone = "0.2", createdAt = "2026-01-05T09:00:00Z")
+        val two = WorkItem(2, "Two", WorkItemState.CLOSED, "", closedAt = "2025-11-03T09:00:00Z")
+        assertTrue(refresh(example, "2026-03-10", one, two))
+        refresh(example, "2026-03-18", one.copy(labels = listOf("state::doing")), two)
+        base().use { base ->
+            assertEquals(listOf("state::doing" to WorkItemState.OPEN, null to WorkItemState.CLOSED), base.items(settings.apiUrl, settings.project).map { it.workflowState to it.state })
+            assertEquals(
+                listOf(
+                    RecordedEvent(2, "2025-11-03", EventKind.CLOSED, fromTracker = true),
+                    RecordedEvent(1, "2026-03-18", EventKind.STATE_LEFT, "state::ready"), RecordedEvent(1, "2026-03-18", EventKind.STATE_ENTERED, "state::doing"),
+                    RecordedEvent(1, "2026-03-18", EventKind.LABEL_REMOVED, "state::ready"), RecordedEvent(1, "2026-03-18", EventKind.LABEL_ADDED, "state::doing"),
+                ),
+                base.events(settings.apiUrl, settings.project),
+            )
+            assertEquals(BaseCounts(1, 2, 1, 5, "2026-03-10"), base.counts())
+        }
+        assertEquals(emptyList(), err)
+
+        // The application opens the base of its data directory and says so; a demo has none.
+        val out = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN)
+        val running = assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()), env, MemoryKeyring(), out::add, err::add) { null })
+        running.stop()
+        val file = dir.resolve("xdg/hermes/$LEARNING_FILE")
+        assertTrue(file.exists())
+        assertTrue("The history of the work items is recorded in $file at each refresh (profile key learning.record)." in out, out.toString())
+        out.clear()
+        assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), out::add, err::add) { null }).stop()
+        assertTrue(out.none { "recorded" in it }, out.toString())
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R5: the record keeps the parent that the hierarchy of a refresh gives, and the one it knew
+     * when the tracker refuses the hierarchy.
+     */
+    @Test
+    fun recordsTheParentsOfTheHierarchy() = runTest {
+        val demo = settings.copy(project = DemoData.PROJECT)
+        val profile = example.copy(deliveryTracker = demo)
+        val fake = DemoData.fake(TEST_TOKEN)
+        val tracker = GitLabTracker(demo.apiUrl, demo.project, TEST_TOKEN, mockClient(fake), retries = 0)
+        LocalStore.open(dir.resolve("hermes.db")).use { store ->
+            openRecord(profile, dir, err::add)!!.use { record ->
+                refreshCache(tracker, store, demo, profile.tracking(), record)
+                fake.failingQueries = setOf("Hierarchy", "LastComments")
+                refreshCache(tracker, store, demo, profile.tracking(), record)
+            }
+        }
+        base().use { base ->
+            val kept = base.items(demo.apiUrl, demo.project)
+            assertEquals(12, kept.size)
+            assertEquals(mapOf(3L to 2L), kept.filter { it.parent != null }.associate { it.number to it.parent!! })
+            assertEquals(0, fake.writeAttempts)
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R38: a profile that turns the record off adds nothing to the base, which stays as it is, and
+     * creates none; the application then says nothing of a record.
+     */
+    @Test
+    fun recordsNothingWhenOff() = runTest {
+        val off = example.copy(learning = LearningSettings(record = false))
+        assertFalse(refresh(off, "2026-03-10", WorkItem(1, "One", WorkItemState.OPEN, "")))
+        assertFalse(dir.resolve(LEARNING_FILE).exists())
+        // A base recorded before stays, byte for byte.
+        refresh(example, "2026-03-10", WorkItem(1, "One", WorkItemState.OPEN, ""))
+        val bytes = dir.resolve(LEARNING_FILE).readBytes()
+        assertFalse(refresh(off, "2026-03-18", WorkItem(1, "One", WorkItemState.CLOSED, ""), WorkItem(2, "Two", WorkItemState.OPEN, "")))
+        assertContentEquals(bytes, dir.resolve(LEARNING_FILE).readBytes())
+
+        val file = File(exampleProfile())
+        file.writeText(file.readText().replace("\"record\": true", "\"record\": false").also { assertTrue("\"record\": false" in it) })
+        val out = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN)
+        assertIs<Launch.Running>(launch(listOf("--profile", file.path), env, MemoryKeyring(), out::add, err::add) { null }).stop()
+        assertTrue(dir.resolve("xdg/hermes/hermes.db").exists() && !dir.resolve("xdg/hermes/$LEARNING_FILE").exists())
+        assertTrue(out.none { "recorded" in it }, out.toString())
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R8: a project that the profile excludes leaves the base at the next refresh, with its events,
+     * and is not recorded; the other projects stay.
+     */
+    @Test
+    fun anExcludedProjectLeavesTheBase() = runTest {
+        val item = WorkItem(1, "One", WorkItemState.OPEN, "")
+        refresh(example, "2026-03-10", item)
+        refresh(example, "2026-03-11", item.copy(labels = listOf("a")))
+        base().use { it.recordRefresh(settings.apiUrl, "group/other", listOf(RecordedItem(1, "Other", "", WorkItemState.OPEN)), "2026-03-11") }
+        // Another project excluded: it leaves, and the project of the profile is recorded as before.
+        base().use { assertEquals(BaseCounts(2, 2, 0, 1, "2026-03-10"), it.counts()) }
+        refresh(example.copy(learning = LearningSettings(excluded = listOf("group/other"))), "2026-03-12", item.copy(labels = listOf("a", "b")))
+        base().use { assertEquals(BaseCounts(1, 1, 0, 2, "2026-03-10"), it.counts()) }
+        // The project of the profile excluded: nothing of it stays.
+        refresh(example.copy(learning = LearningSettings(excluded = listOf(settings.project))), "2026-03-13", item)
+        base().use { base ->
+            assertEquals(emptyList(), base.items(settings.apiUrl, settings.project))
+            assertEquals(emptyList(), base.events(settings.apiUrl, settings.project))
+            assertEquals(BaseCounts(0, 0, 0, 0, "2026-03-10"), base.counts())
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R41: a base that does not open, or that fails during a refresh, stops nothing: the reason
+     * goes to the error output, the cache is refreshed, and the file is left as it is.
+     */
+    @Test
+    fun aBaseThatFailsStopsNothing() = runTest {
+        val file = dir.resolve(LEARNING_FILE)
+        file.writeText("This is not a database, and it is longer than the header of one: ".repeat(8))
+        val bytes = file.readBytes()
+        assertNull(openRecord(example, dir, err::add))
+        assertEquals(2, err.size, err.toString())
+        assertTrue(err[0].startsWith("learning base $file: "), err[0])
+        assertEquals("The history of the work items is not recorded during this run.", err[1])
+        assertContentEquals(bytes, file.readBytes())
+        val env = mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN)
+        Files.createDirectories(dir.resolve("xdg/hermes"))
+        dir.resolve("xdg/hermes/$LEARNING_FILE").writeText("This is not a database, and it is longer than the header of one: ".repeat(8))
+        assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()), env, MemoryKeyring(), {}, err::add) { null }).stop()
+        assertEquals(4, err.size, err.toString())
+
+        // A base that fails once open: the refresh ends, and says why nothing was recorded.
+        err.clear()
+        Files.delete(file)
+        LocalStore.open(dir.resolve("hermes.db")).use { store ->
+            openRecord(example, dir, err::add)!!.use { record ->
+                file.writeText("This is not a database, and it is longer than the header of one: ".repeat(8))
+                val counts = refreshCache(InMemoryTracker(listOf(WorkItem(1, "One", WorkItemState.OPEN, ""))), store, settings, example.tracking(), record)
+                assertEquals(RefreshCounts(1, 1, 0, 0), counts)
+                assertEquals(1, store.workItems(settings.apiUrl, settings.project).size)
+            }
+        }
+        assertEquals(1, err.size, err.toString())
+        assertTrue(err.single().startsWith("learning base: "), err.single())
+    }
+}

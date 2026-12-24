@@ -78,6 +78,8 @@ sealed interface Launch {
         private val demoServer: FakeGitLabServer?,
         private val demoRequests: FakeRedmineServer?,
         private val demoStoreFile: Path?,
+        /** The record of the learning base, open until [stop] (machine-learning R38); a demo has none. */
+        private val record: AutoCloseable? = null,
         /** Frees the lock of the instance (desktop R3). */
         private val release: () -> Unit = {},
     ) : Launch {
@@ -90,6 +92,7 @@ sealed interface Launch {
             demoServer?.stop()
             demoRequests?.stop()
             store.close()
+            record?.close()
             demoStoreFile?.let(Files::deleteIfExists)
         }
     }
@@ -213,7 +216,8 @@ suspend fun launch(
     val store = openStore(env, err) ?: return Launch.Exit(2).also { lock?.release() }
     // The roles of the data folder, or else those handed with the image (desktop R7).
     val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
-    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock, outbound, dryRun)
+    val record = openRecord(profile, folder, err)
+    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock, outbound, dryRun, record)
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -313,6 +317,8 @@ private suspend fun serve(
     outbound: Outbound = Outbound.DIRECT,
     /** Whether the command line keeps the dry run on (dry-run R3). */
     forceDryRun: Boolean = false,
+    /** What each refresh adds to the learning base (machine-learning R38); a demo records nothing. */
+    record: Record? = null,
 ): Launch {
     useLanguage(profile.language)
     val settings = profile.deliveryTracker
@@ -324,7 +330,7 @@ private suspend fun serve(
     if (demo != null) {
         // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.
         try {
-            refreshCache(tracker, store, settings, profile.tracking())
+            refreshCache(tracker, store, settings, profile.tracking(), record)
         } catch (e: TrackerException) {
             err("refresh: ${e.message}")
         }
@@ -352,11 +358,11 @@ private suspend fun serve(
         rolesPages(roles, notice, share, network)
         sharePages(share, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice)
-        refreshRoute(profile, tracker, store, notice, err)
+        refreshRoute(profile, tracker, store, notice, err, record)
         backlogPage(profile, store, notice)
         backlogEdit(profile, tracker, store, notice, err, dryRun)
         categorisationPage(profile, tracker, store, notice, err, dryRun)
-        milestonesPage(profile, tracker, store, notice, err, dryRun)
+        milestonesPage(profile, tracker, store, notice, err, dryRun, record)
         // Without its key the request tracker is not read (links R7).
         val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, outbound.client(tracker.apiUrl)) } }
         val journal = Journal(store, profile)
@@ -364,19 +370,21 @@ private suspend fun serve(
         linksPage(profile, store, notice, linkSync, share = share)
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
-        syncPage(profile, store, notice, linkSync, tracker, err, dryRun, journal)
+        syncPage(profile, store, notice, linkSync, tracker, err, dryRun, journal, record)
         dryRunPages(profile, store, notice, dryRun)
         historyPage(profile, store)
         toDoPage(profile, store, notice)
         reportPage(profile, store)
-        themesPages(profile, tracker, store, notice, err, dryRun)
+        themesPages(profile, tracker, store, notice, err, dryRun, record)
         releaseNotesPages(profile, tracker, store, notice, err)
     }.start(wait = false)
     out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
+    // Said at each start: a tool that keeps a history says so, and where (machine-learning R38).
+    if (record != null && dataFolder != null) out("The history of the work items is recorded in ${dataFolder.resolve(LEARNING_FILE)} at each refresh (profile key learning.record).")
     if (withContext(Dispatchers.IO) { dryRun.on }) out("Dry run: nothing is written to the tracker.")
     outbound.lines(listOfNotNull(settings.apiUrl, profile.requestTracker?.apiUrl)).forEach(out)
     if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
-    val running = Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile) { lock?.release() }
+    val running = Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile, record) { lock?.release() }
     lock?.port(port)
     if (desktop.window) {
         server.application.quitRoute(running.quit)

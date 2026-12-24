@@ -84,6 +84,7 @@ internal fun Application.syncPage(
     err: (String) -> Unit,
     dryRun: DryRun,
     journal: Journal = Journal(store, profile),
+    record: Record? = null,
 ) {
     val delivery = profile.deliveryTracker
 
@@ -104,7 +105,7 @@ internal fun Application.syncPage(
 
     /** Refreshes the cache; the sentence of its notice, and whether it succeeded. Its entry goes to [entries], a success only when [said] (history R3). */
     suspend fun refresh(entries: Journal.Run, said: Boolean = true): Pair<String, Boolean> = try {
-        val counts = refreshCache(tracker, store, delivery, profile.tracking())
+        val counts = refreshCache(tracker, store, delivery, profile.tracking(), record)
         val done = message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned)
         if (said) entries.ok(done)
         done to true

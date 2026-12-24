@@ -105,7 +105,14 @@ class LaunchTest {
         val running = assertIs<Launch.Running>(run("--profile", exampleProfile()))
         try {
             assertTrue(running.port in 8000..8019, "${running.port}")
-            assertEquals(listOf("HERMES ${com.skohscripts.hermes.core.HermesBuild.VERSION} is running at http://127.0.0.1:${running.port}/work-items (profile example). Press Ctrl+C to stop.", "Dry run: nothing is written to the tracker."), out)
+            assertEquals(
+                listOf(
+                    "HERMES ${com.skohscripts.hermes.core.HermesBuild.VERSION} is running at http://127.0.0.1:${running.port}/work-items (profile example). Press Ctrl+C to stop.",
+                    "The history of the work items is recorded in ${env["XDG_DATA_HOME"]}/hermes/learning.db at each refresh (profile key learning.record).",
+                    "Dry run: nothing is written to the tracker.",
+                ),
+                out,
+            )
             assertEquals(listOf("127.0.0.1"), running.server.engine.resolvedConnectors().map { it.host })
             HttpClient().use { client ->
                 assertEquals(HttpStatusCode.NotFound, client.get("http://127.0.0.1:${running.port}/other").status)

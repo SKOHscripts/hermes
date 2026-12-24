@@ -552,6 +552,23 @@
         }
       }
     },
+    "learning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "record": {
+          "type": "boolean"
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      }
+    },
     "weeklyReport": {
       "type": "object",
       "additionalProperties": false,
