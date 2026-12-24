@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.queues.Initiative
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.reports.PRINT_COLOURS
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
@@ -31,6 +32,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+// The colours of the copied list, as the theme gives them (application-theme R14).
+private val ACCENT = PRINT_COLOURS.getValue("accent")
+private val RED = PRINT_COLOURS.getValue("red")
 
 private const val API = "https://gitlab.example.org/api/v4"
 private const val PROJECT = DemoData.PROJECT
@@ -229,7 +234,7 @@ class ToDoPageTest {
         assertEquals(listOf("#15", "Title 15", "2026-12-31", "in its state for 8 days"), rowOf(plain, "#15"))
         assertTrue("&lt;b&gt;Bold&lt;/b&gt; &amp; co" in plain)
         assertTrue(Regex("<strong style=\"[^\"]+\">2026-03-01</strong>").containsMatchIn(plain))
-        assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/10\" style=\"color: #335780;\">#10</a>" in plain, plain)
+        assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/10\" style=\"color: $ACCENT;\">#10</a>" in plain, plain)
         assertTrue("Next to start (5)" in visible(plain))
         assertFalse("more, in the same order" in plain)
 
@@ -264,9 +269,9 @@ class ToDoPageTest {
             assertEquals(listOf("Blocker", "Items held"), rows(html).first { "Blocker" in it })
             assertEquals(listOf("Request #101", "#20 Title 20 #22 Title 22"), rowOf(html, "Request #101"))
             assertEquals(listOf("#77", "#21 Title 21"), rowOf(html, "#77"))
-            assertTrue("<a href=\"https://requests.example.org/issues/101\" style=\"color: #892e31;\">Request #101</a>" in html, html)
-            assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/77\" style=\"color: #892e31;\">#77</a>" in html, html)
-            assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/23\" style=\"color: #892e31;\">#23</a>" in html, html)
+            assertTrue("<a href=\"https://requests.example.org/issues/101\" style=\"color: $RED;\">Request #101</a>" in html, html)
+            assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/77\" style=\"color: $RED;\">#77</a>" in html, html)
+            assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/23\" style=\"color: $RED;\">#23</a>" in html, html)
             assertTrue("+ 3 more blockers." in visible(client.get("/to-do?limit=1").bodyAsText()))
 
             settings().initiatives = listOf(Initiative("Platform", listOf("core"), 1))
@@ -430,6 +435,13 @@ class ToDoPageTest {
         assertFalse(Regex("<(th|td|table|caption)\\b(?![^>]*style=)[^>]*>").containsMatchIn(list))
         assertFalse("class=" in list)
         assertTrue(Regex("<caption style=\"[^\"]+\">Development \\(1\\)</caption>").containsMatchIn(list))
+        // Its colours are the light ones of the theme: the text, the lines of a table and the head on the colour of the page.
+        val light = PRINT_COLOURS
+        assertTrue(html.contains("<div id=\"plan-copy\" style=\"font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: ${light["text"]};\">"), html)
+        assertTrue("<th scope=\"col\" style=\"border: 1px solid ${light["separator"]}; background: ${light["page"]}; padding: 3px 6px; text-align: left;\">" in list, list)
+        assertTrue("style=\"color: $ACCENT;\">#" in list && "color: ${light["text-2"]};" in list)
+        val typed = Regex("#[0-9A-Fa-f]{6}\\b").findAll(list).map { it.value }.toSet()
+        assertEquals(emptySet(), typed - light.values.toSet())
     }
 
     /** work-queues R40: the card of figures counts the open items, each queue and the waiting items, outside what a copy takes. */
@@ -548,10 +560,10 @@ class ToDoPageTest {
             lines,
         )
         assertTrue("Title &lt;1&gt;" in view)
-        assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\" style=\"color: #335780;\">#2</a>" in view, view)
+        assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\" style=\"color: $ACCENT;\">#2</a>" in view, view)
         // A blocker that the cache does not hold links to the address of the profile; a request to its own.
-        assertTrue("<a href=\"https://gitlab.example.org/example-group/example-project/-/issues/9\" style=\"color: #892e31;\">#9</a>" in view, view)
-        assertTrue("<a href=\"https://requests.example.org/issues/101\" style=\"color: #892e31;\">Request #101</a>" in view, view)
+        assertTrue("<a href=\"https://gitlab.example.org/example-group/example-project/-/issues/9\" style=\"color: $RED;\">#9</a>" in view, view)
+        assertTrue("<a href=\"https://requests.example.org/issues/101\" style=\"color: $RED;\">Request #101</a>" in view, view)
         // A mail client keeps inline styles only.
         assertFalse("class=" in view)
         assertFalse(Regex("<(p|ol|li)\\b(?![^>]*style=)[^>]*>").containsMatchIn(view), view)

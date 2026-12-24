@@ -52,8 +52,9 @@ private val FACES = listOf(
 )
 
 /**
- * The colours a PDF prints with (release-notes R12): those of the suite theme in its light scheme, by the name of
- * their token, read from the tokens the build takes from the `wip` pin. The light scheme is the first block of the file.
+ * The colours a PDF prints with (release-notes R12), and those of every document that leaves the application
+ * (application-theme R14): those of the suite theme in its light scheme, by the name of their token, read from the
+ * tokens the build takes from the `wip` pin. The light scheme is the first block of the file.
  */
 val PRINT_COLOURS: Map<String, String> by lazy {
     val light = ImageCounts::class.java.getResource("/print/tokens.css")!!.readText().substringAfter(":root {").substringBefore("}")

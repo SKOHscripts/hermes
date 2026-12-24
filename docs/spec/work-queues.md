@@ -224,10 +224,11 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R33.** When the user presses "Copy for the team", the browser copies the list of R26 to R29 and R32 as rich text
   and as plain text (QUE-15); when they press "Copy next developments and analyses", it copies the same with the
   title "Next developments and analyses, by priority: as of <today>", without the summary line, with the rules that
-  apply to them only, and with the queues "next to start" and "to specify" only (QUE-16). The copied list carries its
-  styles on each element, so that a mail client keeps them. The button says "Copied" for two seconds; when the
-  clipboard refuses, the browser falls back to copying the selected list, and the button says "Copy failed: select
-  the list and copy it." when that fails too (QUE-26).
+  apply to them only, and with the queues "next to start" and "to specify" only (QUE-16). The copied list carries
+  its styles on each element, so that a mail client keeps them, in the light colours of the suite theme
+  (`application-theme.md` R14): its links in the accent, what is quieter in the secondary colour, what is wrong in
+  red. The button says "Copied" for two seconds; when the clipboard refuses, the browser falls back to copying the
+  selected list, and the button says "Copy failed: select the list and copy it." when that fails too (QUE-26).
 - **R34.** When a form of the page (R25, R30, R31) reaches HERMES with an `Origin` header that names another origin than
   the one it was sent to, HERMES answers 403 and does nothing, so that another site open in the user's browser cannot
   change the settings or start a refresh. A site that passes for the application's own origin by its name is
@@ -457,7 +458,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R32: the initiatives with their shares, a weight of 0, the rules, with and without initiatives
   (`ToDoPageTest.kt::explainsHowTheListIsBuilt`).
 - R33: the two buttons, the parts marked for the full copy and for the short one, inline styles on the copied
-  elements, the script (`ToDoPageTest.kt::marksWhatEachCopyTakes`); the copy itself is the acceptance step A1.
+  elements, in no colour but those of the theme, the script (`ToDoPageTest.kt::marksWhatEachCopyTakes`); the copy
+  itself is the acceptance step A1.
 - R34: a POST from another origin answers 403 and changes nothing; one from the page's origin, and one without the
   header, pass (`ToDoPageTest.kt::refusesAPostFromAnotherOrigin`).
 - R35: every pattern of the catalogue formats, every queue and every inconsistency has its name, one and several,

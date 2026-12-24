@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.reports.PRINT_COLOURS
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -130,11 +131,19 @@ class LinkExportsTest {
             rows(html),
         )
         assertParts(
-            html, "<a href=\"https://requests.example.org/issues/101\">#101</a>", "<a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a>, #14 (open)",
+            html, "<a href=\"https://requests.example.org/issues/101\" style=\"color:${PRINT_COLOURS["accent"]};\">#101</a>",
+            "<a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\" style=\"color:${PRINT_COLOURS["accent"]};\">#12</a>, #14 (open)",
             // No space before the comma: the helper above puts one where a tag ends.
             "<td colspan=\"14\" style=\"", ">3 requests · order = final priority (the arbitration if given, else the weighted mean) · exported on ${localTime(now)}</p>",
         )
         for (dropped in listOf("<style", "class=", "<script", "<link", "<img", "<nav")) assertFalse(dropped in html, dropped)
+        // The colours are the light ones of the theme: the head on the colour of the page, a group on the fill, the line in the secondary colour.
+        val light = PRINT_COLOURS
+        assertParts(
+            html, "color:${light["text"]};\">", "border:1px solid ${light["separator"]};background:${light["page"]};font-weight:bold;", "background:${light["fill"]};font-weight:bold;\">Batch: Batch A (2)</td>",
+            "font-size:12px;color:${light["text-2"]};\">3 requests",
+        )
+        assertEquals(emptySet(), Regex("#[0-9A-Fa-f]{6}\\b").findAll(html).map { it.value }.toSet() - light.values.toSet())
 
         val byVersion = client.get("/links/export.html?view=version&status=New&mine=none&drift=1&unlinked=1&remaining=1&resolved=1").bodyAsText()
         assertEquals(listOf("No request."), rows(byVersion)[1])
@@ -161,6 +170,13 @@ class LinkExportsTest {
             "<div class=\"small\">sub-request of #101</div>", "<span class=\"badge\">closed</span>", "<span class=\"badge\">open</span>", "<td colspan=\"8\">", "<div>Amy Lind: =now</div>", "<div>Bo Chen: Later</div>",
             "counter(page) \" / \" counter(pages)",
         )
+        // The report is in the light colours of the theme: the highlight is the tint of a selection, the shade the colour of the page.
+        val light = PRINT_COLOURS
+        assertParts(
+            html, ".to-close td { background: ${light["select"]}; }", ".sub td { background: ${light["page"]}; }", "a { color: ${light["accent"]}; text-decoration: none; }",
+            "th, td { border: 1px solid ${light["separator"]};", "th { background: ${light["page"]}; }",
+        )
+        assertEquals(emptySet(), Regex("#[0-9A-Fa-f]{3,6}\\b(?=[;\\s])").findAll(html.substringAfter("<style>").substringBefore("</style>")).map { it.value }.toSet() - light.values.toSet())
         assertEquals(
             listOf(
                 listOf("Priority", "Mean", "Request", "Subject", "Status", "Version", "Customer", "Work items"),

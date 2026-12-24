@@ -153,6 +153,15 @@ no value of its own and nothing fetched from elsewhere.
   short word, with a label that says the row for who does not see it ("Edit the link of request #<number>"). On a
   narrow screen the menu of a row opens inside its cell, which the table scrolls to. "Links" is the first page with
   both (`links.md` R3, R18).
+- **R14.** When something leaves the application, a list copied into a mail (`work-queues.md` R33), the table for an
+  e-mail or the PDF of the links (`exports-and-sharing.md` R4 to R7), it is written on a light sheet in the light
+  colours of the suite theme, as a mail or a PDF has no dark theme to follow: the colour of the text, the secondary
+  colour for what is quieter, the separator for the lines of a table, the colour of the page behind the head of a
+  table and a shaded row, the fill behind the row that names a group, the accent for a link, red for what is wrong,
+  and the tint of a selection behind a highlighted row. The values are read by the name of their token from the
+  tokens of the `wip` pin, as the PDF of a release note reads them (`release-notes.md` R12): no file of the
+  application types a colour of a page or of a document by hand. The colour of a theme label created on the tracker
+  is data, not a style (`themes.md` R12).
 
 ### Business rules and data
 
@@ -259,6 +268,11 @@ no value of its own and nothing fetched from elsewhere.
   (`tools/test_application_theme.py::ApplicationThemeTest.test_menu_opens_over_what_follows`); a menu of filters
   and the forms of a row opened in Chromium at 1280 and 360 px, light and dark, on the demo, one open at a time
   (manual check, listed in the pull request).
+- R14: no source of the application writes a colour in a style but the default colour of a theme label
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_documents_type_no_colour`); the colours of the copied
+  list, by the test of `work-queues.md` R33; those of the table for an e-mail and of the PDF of the links, by the
+  tests of `exports-and-sharing.md` R5 and R7; the copies pasted into a mail client and the PDF read on a page
+  (manual check by the owner, #172).
 
 ### Out of scope
 
@@ -274,8 +288,6 @@ no value of its own and nothing fetched from elsewhere.
 - **Chips in the lists that are copied** (the to-do lists, the list of a theme with the states and the importance
   of its items, a part of SUB-20): a copy keeps no stylesheet, so these lists keep their own inline styles and
   their words (§ Decisions).
-- **The colours of what leaves the application** (the copied lists, the table for an e-mail, the PDF of the
-  links): literal values of their own, to be taken from the light values of the tokens, #172.
 - **The font of the PDF files**: Noto Sans, the print font of the suite, embedded by the `reports` module
   (`release-notes.md` R12).
 - **Pages that render only what the role may do**, instead of hiding in a shared view: when a role without the
@@ -324,6 +336,7 @@ None. The script keeps the path and the position of the page in the session stor
 | R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`, `versionDashboard`), `CategorisationPage.kt`, `ThemesPage.kt`, `TeamFlowPanel.kt`, `DependencyPanels.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `LinkExports.kt`, `SyncPage.kt`, `DryRun.kt` (`dryRunState`, `plannedWrites`), `HistoryPage.kt`, `ReportPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `HistoryPage.kt`, `ReportPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R13 | `Theme.kt` (`menu`), `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R14 | `Theme.kt` (`lightColour`), `ToDoView.kt`, `LinkExports.kt`, `ReleaseNotePdf.kt` (`PRINT_COLOURS`) | `tools/test_application_theme.py`, `ToDoPageTest.kt`, `LinkExportsTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -394,6 +407,13 @@ None. The script keeps the path and the position of the page in the session stor
   tokens now, at the nearest value: the burn-up keeps its height, four times the largest space, and is as wide as a
   document at most; the bar is as tall as a line of text and never narrower than a card. A test names the three
   pages that may still write an inline style, those that hold a copy (#172).
+- **What leaves the application takes the light colours of the theme** (2026-12-24, #172): the copies and the PDF of
+  the links carried the slate grey and the blue links of the former charter. They read the tokens of the pin now, by
+  name, through the map that the PDF of a release note already reads. The head of a table is the colour of the page
+  with bold text, as on the pages, where it was a dark band; the row to look at in the PDF of the links has the tint
+  of a selection, as the theme has no amber. The fonts of a copy stay those a mail client has. Rejected: values
+  generated into a Kotlin file at build, one more generated source for a dozen colours that a resource of the pin
+  already gives.
 - **A menu is a `details` element, without script** (2026-12-24, #204): the values of a filter are boxes of the form
   that asks the page again, and the forms of a row are forms, so a panel that opens and closes is all that was
   missing. Rejected: the list boxes of several values that the page had, four tall boxes in the line of the filters;

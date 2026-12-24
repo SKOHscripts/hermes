@@ -128,14 +128,16 @@ private fun groupName(name: String?, byVersion: Boolean, count: Int): String {
 
 private fun state(row: LinkRow) = message(if (row.closed) "workbook.closed" else "workbook.open")
 
-// An e-mail program keeps the style attributes only: no style sheet, no class, and colours as literal values (R5).
+// An e-mail program keeps the style attributes only: no style sheet, no class, and colours as literal values (R5),
+// which are the light ones of the suite theme, by the name of their token (application-theme R14).
 private const val FONT = "font-family:Arial,Helvetica,sans-serif;"
-private const val TABLE = "border-collapse:collapse;${FONT}font-size:13px;color:#1f2933;"
-private const val CELL = "padding:5px 8px;border:1px solid #c9ced6;vertical-align:top;"
-private const val HEAD = "padding:6px 8px;border:1px solid #c9ced6;background:#1f2937;color:#ffffff;text-align:left;white-space:nowrap;"
-private const val NUMBER = CELL + "text-align:center;white-space:nowrap;"
-private const val GROUP = CELL + "background:#e5e7eb;font-weight:bold;"
-private const val FOOT = "${FONT}font-size:12px;color:#555555;"
+private val TABLE = "border-collapse:collapse;${FONT}font-size:13px;color:${lightColour("text")};"
+private val CELL = "padding:5px 8px;border:1px solid ${lightColour("separator")};vertical-align:top;"
+private val HEAD = "padding:6px 8px;border:1px solid ${lightColour("separator")};background:${lightColour("page")};font-weight:bold;text-align:left;white-space:nowrap;"
+private val NUMBER = CELL + "text-align:center;white-space:nowrap;"
+private val GROUP = CELL + "background:${lightColour("fill")};font-weight:bold;"
+private val FOOT = "${FONT}font-size:12px;color:${lightColour("text-2")};"
+private val LINK = "color:${lightColour("accent")};"
 
 private fun TR.cell(text: String, cellStyle: String = CELL) = td {
     style = cellStyle
@@ -184,7 +186,7 @@ internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE ht
                             td {
                                 style = CELL + "white-space:nowrap;"
                                 if (link.parent != null) +"\u21b3 "
-                                linked("#${link.request}", view.requestAddress?.replace("{id}", "${link.request}"))
+                                linked("#${link.request}", view.requestAddress?.replace("{id}", "${link.request}"), LINK)
                             }
                             cell(link.subject)
                             cell(if (row.resolved) message("links.closed", link.status.ifEmpty { "-" }) else link.status)
@@ -196,7 +198,7 @@ internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE ht
                                 if (link.workItems.isEmpty()) +"-"
                                 link.workItems.forEachIndexed { index, number ->
                                     if (index > 0) +", "
-                                    linked("#$number", view.cached[number]?.webUrl)
+                                    linked("#$number", view.cached[number]?.webUrl, LINK)
                                 }
                                 if (link.workItems.isNotEmpty()) +" (${state(row)})"
                             }
@@ -226,22 +228,24 @@ internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE ht
     }
 }
 
+// Every colour of the report is a light one of the suite theme, by the name of its token (application-theme R14).
 private val REPORT_STYLE = """
-    @page { size: A4; margin: 16mm 12mm 18mm 12mm; @bottom-center { content: "page " counter(page) " / " counter(pages); font-family: $PDF_FONT; font-size: 8pt; color: #555; } }
-    body { font-family: $PDF_FONT; font-size: 9pt; line-height: 1.35; }
+    @page { size: A4; margin: 16mm 12mm 18mm 12mm; @bottom-center { content: "page " counter(page) " / " counter(pages); font-family: $PDF_FONT; font-size: 8pt; color: ${lightColour("text-2")}; } }
+    body { font-family: $PDF_FONT; font-size: 9pt; line-height: 1.35; color: ${lightColour("text")}; }
+    a { color: ${lightColour("accent")}; text-decoration: none; }
     .cover { page-break-after: always; padding-top: 60mm; }
     h1 { font-size: 24pt; margin: 0; }
-    .subtitle { font-size: 13pt; color: #555; margin: 4pt 0 24pt 0; }
-    h2 { font-size: 13pt; border-bottom: 1px solid #888; padding-bottom: 2pt; margin: 14pt 0 6pt 0; }
+    .subtitle { font-size: 13pt; color: ${lightColour("text-2")}; margin: 4pt 0 24pt 0; }
+    h2 { font-size: 13pt; border-bottom: 1px solid ${lightColour("separator")}; padding-bottom: 2pt; margin: 14pt 0 6pt 0; }
     table { border-collapse: collapse; width: 100%; }
-    th, td { border: 1px solid #888; padding: 3pt 5pt; text-align: left; vertical-align: top; }
-    th { background: #1f2937; color: #fff; }
+    th, td { border: 1px solid ${lightColour("separator")}; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+    th { background: ${lightColour("page")}; }
     .number { text-align: center; white-space: nowrap; }
-    .to-close td { background: #fff3cd; }
-    .sub td { background: #f2f2f2; }
-    .comments td { color: #444; font-size: 8pt; }
-    .badge { border: 1px solid #888; border-radius: 3pt; padding: 0 3pt; font-size: 7.5pt; }
-    .small, .empty { color: #666; }
+    .to-close td { background: ${lightColour("select")}; }
+    .sub td { background: ${lightColour("page")}; }
+    .comments td { color: ${lightColour("text-2")}; font-size: 8pt; }
+    .badge { border: 1px solid ${lightColour("outline")}; border-radius: 3pt; padding: 0 3pt; font-size: 7.5pt; }
+    .small, .empty { color: ${lightColour("text-2")}; }
 """.trimIndent()
 
 /**

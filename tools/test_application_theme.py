@@ -37,6 +37,17 @@ class ApplicationThemeTest(unittest.TestCase):
             self.assertEqual(["100%"], [size["width"] for size in sizes if "width" in size], selector)
             self.assertTrue(any(size.get("height", "").startswith(("var(", "calc(var(")) for size in sizes), selector)
 
+    def test_documents_type_no_colour(self):
+        """application-theme R14: no source of the application types a colour in a style; the one colour written is the default of a theme label, which is data."""
+        colour = re.compile(r"#[0-9A-Fa-f]{6}\b|(?:color|background|border[a-z-]*)\s*:[^;\"]*#[0-9A-Fa-f]{3}\b")
+        typed = {}
+        for module in ("app", "reports"):
+            for source in (ROOT / module / "src" / "jvmMain" / "kotlin").rglob("*.kt"):
+                found = [line.strip() for line in source.read_text(encoding="utf-8").splitlines() if colour.search(line) and "Regex(" not in line]
+                if found:
+                    typed[source.name] = found
+        self.assertEqual({"ThemesPage.kt": ['private const val THEME_COLOR = "#6699cc"']}, typed)
+
     def test_navigation_rows_come_from_the_theme(self):
         """application-theme R5: the two rows of the navigation are components of the suite theme at the pin, and the application's stylesheet only draws the line under them."""
         theme = (ROOT / "wip" / "tools" / "suite" / "theme.css").read_text(encoding="utf-8")

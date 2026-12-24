@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.reports.PRINT_COLOURS
 import kotlinx.html.DETAILS
 import kotlinx.html.DIV
 import kotlinx.html.DL
@@ -52,6 +53,12 @@ internal const val NO_VALUE = "–"
 
 /** The class of a text button of the suite theme: "Refresh" beside the title of a page (application-theme R10). */
 internal const val TEXT_BUTTON = "button-text"
+
+/**
+ * A colour of what leaves the application, a copy for a mail or a PDF (application-theme R14): the light value of the
+ * [token] of the suite theme, read from the tokens of the `wip` pin.
+ */
+internal fun lightColour(token: String): String = PRINT_COLOURS.getValue(token)
 
 /**
  * The title of a page (application-theme R10): its [heading], the [line] under it in the secondary colour, and
