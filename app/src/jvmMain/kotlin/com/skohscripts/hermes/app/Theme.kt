@@ -45,6 +45,9 @@ internal const val LINK_BUTTON = "button button-secondary"
 /** The class of the monospace of the suite theme: a number, a day, a version (application-theme R12). */
 internal const val MONO = "mono"
 
+/** What a figure shows when it has no value. */
+internal const val NO_VALUE = "–"
+
 /** The class of a text button of the suite theme: "Refresh" beside the title of a page (application-theme R10). */
 internal const val TEXT_BUTTON = "button-text"
 
@@ -69,7 +72,8 @@ internal fun DL.figure(name: String, value: String, note: String? = null, tone: 
     div {
         figures.dt { +name }
         figures.dd {
-            span("figure") { +value }
+            // A day is never cut in two: the stylesheet gives it the room (application-theme R11).
+            span(if (LEADING_DAY.matchEntire(value) != null) "figure figure-day" else "figure") { +value }
             if (note != null) if (tone != null) chip(note, tone) else span(SECONDARY) { +note }
         }
     }

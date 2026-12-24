@@ -73,6 +73,20 @@ class BacklogPageTest {
 
     private fun numbers(html: String) = rows(html).mapNotNull { it.getOrNull(1)?.takeIf { cell -> cell.startsWith("#") } }
 
+    /** The dashboard of a version on a page, from its section to the panels that follow it; empty without one. */
+    private fun dashboard(html: String) = html.substringAfter("<section class=\"dashboard\">", "").substringBefore("<details class=\"fold\">")
+
+    /** The figures of a dashboard, "name: value", followed by the note in parentheses, or in brackets when it is a chip. */
+    private fun dashboardFigures(section: String) =
+        Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure[^\"]*\">([^<]+)</span>(?:<span class=\"(muted|chip chip-watch)\">([^<]+)</span>)?</dd>").findAll(section).map {
+            val (name, value, kind, note) = it.destructured
+            "$name: $value" + when (kind) {
+                "" -> ""
+                "muted" -> " ($note)"
+                else -> " [$note]"
+            }
+        }.toList()
+
     /**
      * forecast R31, R32: the dashboard draws the snapshots of the refreshes, and says the effort that remains by the costs of the
      * states, what the costs rest on and, once the history of the tracker was read, the scope growth and the end with its margin.
@@ -102,11 +116,11 @@ class BacklogPageTest {
         val holidays = Workdays.holidaysFor(today, "FR", "2026-05-15")
         val due = kotlinx.datetime.LocalDate(2026, 4, 15)
         val end = Workdays.addBusinessDays(today, 50, holidays)
-        suspend fun section() = client.get("/work-items?milestone=0.2").bodyAsText().substringAfter("<section>").substringBefore("</section>")
+        suspend fun section() = dashboard(client.get("/work-items?milestone=0.2").bodyAsText())
         // The history was never read: the end alone, although an item entered the release after its start.
         val before = section()
         assertFalse("cope growth" in before || "scope margin" in before, before)
-        assertEquals(listOf(listOf("Projected end", "$end (+${due.daysUntil(end)} d)")), rows(before).filter { it[0] == "Projected end" })
+        assertTrue("projected end: $end [+${due.daysUntil(end)} d]" in dashboardFigures(before), before)
 
         store.saveSetting(API, PROJECT, "historyReadAt", "2026-03-18T09:00:00Z")
         val section = section()
@@ -117,10 +131,8 @@ class BacklogPageTest {
             // The item without creation date is in the snapshots, and in no rebuilt point.
             "role=\"img\" aria-label=\"Burn-up of 0.2: scope 4, delivered 2 on 2026-03-18\"",
         )) assertTrue(part in section, "$part\n$section")
-        assertEquals(
-            listOf(listOf("Remaining", "2 (≈ 1.7 units)"), listOf("Projected end", "$end (+${due.daysUntil(end)} d); with scope margin: ${Workdays.addBusinessDays(today, 67, holidays)}")),
-            rows(section).filter { it[0] == "Remaining" || it[0] == "Projected end" },
-        )
+        assertEquals(listOf("work items remaining: 2 (≈ 1.7 units)", "projected end: $end [+${due.daysUntil(end)} d]"), dashboardFigures(section).subList(1, 3))
+        assertTrue("<p>Projected end with scope margin: ${Workdays.addBusinessDays(today, 67, holidays)}.</p>" in section, section)
     }
 
     /**
@@ -146,17 +158,37 @@ class BacklogPageTest {
         val holidays = Workdays.holidaysFor(today, "FR", "2026-05-15")
         val due = kotlinx.datetime.LocalDate(2026, 4, 15)
         val end = Workdays.addBusinessDays(today, 52, holidays)
-        val cautious = Workdays.addBusinessDays(today, monteCarloForecast(listOf(0, 1, 1) + List(23) { 0 }, 1.75).p85!! * 5, holidays)
+        fun after(weeks: Int) = Workdays.addBusinessDays(today, weeks * 5, holidays)
+        // The trials that end by the due date are those of the weeks that do: 3 of them, Easter Monday pushing the 4th a day too far.
+        val inTime = (0..8).last { after(it) <= due }
+        val forecast = monteCarloForecast(listOf(0, 1, 1) + List(23) { 0 }, 1.75, within = inTime)
+        val cautious = after(forecast.p85!!)
 
         val html = client.get("/work-items?milestone=0.2").bodyAsText()
-        val section = html.substringAfter("<section>").substringBefore("</section>")
+        val section = dashboard(html)
+        val flat = section.replace(Regex(">\\s+<"), "><")
         for (part in listOf(
             "<h2>Version 0.2</h2>", "<p>Second &lt;b&gt;release&lt;/b&gt;</p>",
-            "<p><a href=\"https://gitlab.example.org/$PROJECT/-/milestones/2\">Open in the tracker</a></p>",
-            "<p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
+            // Under the title: the risk, the dates of the milestone and the way to the tracker.
+            "<p class=\"muted\"><span class=\"chip chip-watch\">at risk</span> · starts on <span class=\"mono\">2026-03-02</span> · due on <span class=\"mono\">2026-04-15</span> (in 28 days) · " +
+                "<a href=\"https://gitlab.example.org/$PROJECT/-/milestones/2\">Open in the tracker</a></p>",
+            "<section class=\"card\" aria-label=\"Figures of 0.2\"><dl class=\"figures\">", "<span class=\"figure figure-day\">$end</span>",
+            // Under the figures: the dates of the trials, then what the figures rest on.
+            "</dl><div class=\"method muted\"><p>Chance to be done by a date: 50 % <span class=\"mono\">${after(forecast.p50!!)}</span> · 85 % <span class=\"mono\">$cautious</span> · " +
+                "95 % <span class=\"mono\">${after(forecast.p95!!)}</span></p><p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
             "<p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>",
-            "drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>",
-            "<caption>Figures of 0.2</caption>", "<progress max=\"100\" value=\"60\" aria-label=\"Progress\"></progress> 60 %",
+            "<p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p></div></section>",
+        )) assertTrue(part in flat, "$part\n$flat")
+        assertEquals(3, inTime)
+        assertEquals(
+            listOf(
+                "progress: 60 % (3 of 5 done)", "work items remaining: 2 (≈ 1.8 units)", "projected end: $end [+${due.daysUntil(end)} d]",
+                "cautious date (P85): $cautious [+${due.daysUntil(cautious)} d]", "chance to be done by 2026-04-15: ${forecast.chance} %",
+            ),
+            dashboardFigures(section),
+        )
+        assertFalse("<caption>Figures" in section || "Cautious dates:" in section, section)
+        for (part in listOf(
             "<h3>Open work items by state</h3>", "<progress max=\"3\" value=\"1\" aria-label=\"Share\"></progress> 33 %",
             "<h3>Burn-up</h3>", "role=\"img\" aria-label=\"Burn-up of 0.2: scope 5, delivered 2 on 2026-03-18\"", "<polyline points=\"",
             "Thin line: the scope, 5 on 2026-03-18. Thick line: what is delivered, 2. Dashed line: the projection, to $end. Dotted lines: ",
@@ -166,28 +198,23 @@ class BacklogPageTest {
             "<li>no: no open work item is blocked (#4)</li>", "<li>no: the open work items are in a near-final state (2 upstream)</li>",
             "<li>ok: the version has a due date (2026-04-15)</li>", "<li>no: no projected slip (projected end ${due.daysUntil(end)} days after the due date)</li>",
         )) assertTrue(part in section, "$part\n$section")
-        assertEquals(
-            listOf(
-                listOf("Progress", "60 %"), listOf("Done", "3 of 5"), listOf("Remaining", "2 (≈ 1.8 units)"), listOf("Start date", "2026-03-02"), listOf("Due date", "2026-04-15 (in 28 days)"),
-                listOf("Projected end", "$end (+${due.daysUntil(end)} d)"), listOf("Cautious date (P85)", "$cautious (+${due.daysUntil(cautious)} d)"), listOf("Risk", "at risk"),
-                listOf("State", "Open", "Share"), listOf("state::doing", "1", "33 %"), listOf("state::review (near-final)", "1", "33 %"),
-            ),
-            rows(section),
-        )
+        assertEquals(listOf(listOf("State", "Open", "Share"), listOf("state::doing", "1", "33 %"), listOf("state::review (near-final)", "1", "33 %")), rows(section))
         // The figures are those of the whole release, whatever else is filtered; the inventory under them is filtered.
         val closed = client.get("/work-items?milestone=0.2&state=closed").bodyAsText()
-        assertTrue("<th scope=\"row\">Done</th><td>3 of 5</td>" in closed.replace(Regex(">\\s+<"), "><"), closed)
+        assertEquals(dashboardFigures(section), dashboardFigures(dashboard(closed)))
         assertEquals(listOf("#1", "#2"), numbers(closed))
 
-        // A release without work item: nothing to draw, and nothing fails but the due date.
-        val empty = client.get("/work-items?milestone=0.3").bodyAsText().substringAfter("<section>").substringBefore("</section>")
+        // A release without work item: nothing to project or to draw, and nothing fails but the due date.
+        val empty = dashboard(client.get("/work-items?milestone=0.3").bodyAsText())
         for (part in listOf(
-            "<h2>Version 0.3</h2>", "<p>No open work item has a workflow state.</p>", "<p>No work item of this version has a creation date: no burn-up.</p>",
+            "<h2>Version 0.3</h2>", "<p class=\"muted\"><span class=\"chip\">empty</span> · no due date</p>",
+            "<p>No open work item has a workflow state.</p>", "<p>No work item of this version has a creation date: no burn-up.</p>",
             "<li>ok: every work item of the version is closed</li>", "<li>no: the version has a due date</li>", "<li>ok: no projected slip</li>",
         )) assertTrue(part in empty, "$part\n$empty")
-        assertFalse("<svg" in empty || "Open in the tracker" in empty, empty)
+        assertEquals(listOf("progress: 0 % (0 of 0 done)", "work items remaining: 0", "projected end: –", "cautious date (P85): –"), dashboardFigures(empty))
+        assertFalse("<svg" in empty || "Open in the tracker" in empty || "Chance to be done" in empty, empty)
         // No dashboard without a release in the filter, nor for a title that names none.
-        for (address in listOf("/work-items", "/work-items?state=open", "/work-items?milestone=9.9")) assertFalse("<section>" in client.get(address).bodyAsText(), address)
+        for (address in listOf("/work-items", "/work-items?state=open", "/work-items?milestone=9.9")) assertEquals("", dashboard(client.get(address).bodyAsText()), address)
     }
 
     /** forecast R24: the panel "Team flow" gives the cadence, the delivery time, the bottlenecks and the stuck work items, rated against the delivery time. */
@@ -257,8 +284,10 @@ class BacklogPageTest {
     @Test
     fun showsTheDashboardWithoutWorkflow() = pages(example.copy(dependencies = null, workQueues = null)) { client ->
         store.replaceProjectCache(API, PROJECT, listOf(item(1, "state::doing", milestone = "0.2").copy(createdAt = "2026-03-02T09:00:00Z")), emptyList())
-        val section = client.get("/work-items?milestone=0.2").bodyAsText().substringAfter("<section>").substringBefore("</section>")
+        val section = dashboard(client.get("/work-items?milestone=0.2").bodyAsText())
         for (part in listOf("<h2>Version 0.2</h2>", "<p>No open work item has a workflow state.</p>", "<svg", "<p>Team throughput: undetermined")) assertTrue(part in section, "$part\n$section")
+        // Items remain and nothing says when they end: the dash of the projected end says why.
+        assertEquals(listOf("progress: 0 % (0 of 1 done)", "work item remaining: 1", "projected end: – (undetermined)", "cautious date (P85): –"), dashboardFigures(section))
         assertFalse("Go / no-go" in section || "Open in the tracker" in section, section)
     }
 
@@ -369,7 +398,7 @@ class BacklogPageTest {
     fun countsTheFilteredList() = pages { client ->
         cache(item(1, milestone = "1.0"), item(2, open = false, milestone = "1.0"), item(3, open = false, milestone = "1.0"), item(4))
         linked(2)
-        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
+        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html.substringAfter("aria-label=\"Figures\">").substringBefore("</section>")).map {
             it.groupValues[1] + " " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " ($note)" }
         }.toList()
         val all = client.get("/work-items").bodyAsText()

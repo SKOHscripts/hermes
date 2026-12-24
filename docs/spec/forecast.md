@@ -189,33 +189,45 @@ random computation owes its reader: the number of trials, the seed, the history 
 - **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
   durations the store recorded, and with the scope growth of R30, both over the whole cache. The scope growth is 0
   until the history of the tracker has been read once (`storage.md` R25), so neither the margin nor its sentence is
-  shown before, nor ever for a tracker that gives no history. After the remaining count comes "(≈ N units)", the
-  remaining effort of R11 to one decimal, when it is not the count. After the projected end comes "; with scope
-  margin: <date>", the second projection of R11, when it is another day. After the throughput sentence, or under the
-  figures of the page of the milestones (`backlog.md` R15), when the profile has workflow states, a sentence says
-  what the effort rests on: "Remaining effort: an open work item weighs the share of the workflow still ahead of it,
-  " followed, by the source of R29, by "each state costing the median of the durations recorded for it.", "each
-  state costing the median age of its open work items, for want of 3 recorded durations a state.", "every state
-  costing the same, for want of recorded durations." or "each state costing the median of its recorded durations
-  from 3 of them, else the median age of its open work items, else the mean of the other states."; and, when the
-  growth is above 0, "Scope growth: N %, the work items that entered a release after its start over those that were
-  there. The ends "with scope margin" count it.", N a whole number. The weekly report (`weekly-report.md`) projects
-  with the same costs and writes neither the units nor the margin.
+  shown before, nor ever for a tracker that gives no history. In the table of R16, after the remaining count comes
+  "(≈ N units)", the remaining effort of R11 to one decimal, when it is not the count, and after the projected end
+  comes "; with scope margin: <date>", the second projection of R11, when it is another day. The dashboard of R17
+  writes the first beside the remaining count, "≈ N units", and the second as a sentence under its figures,
+  "Projected end with scope margin: <date>.". After the throughput sentence, or under the figures of the page of the
+  milestones (`backlog.md` R15), when the profile has workflow states, a sentence says what the effort rests on:
+  "Remaining effort: an open work item weighs the share of the workflow still ahead of it, " followed, by the source
+  of R29, by "each state costing the median of the durations recorded for it.", "each state costing the median age
+  of its open work items, for want of 3 recorded durations a state.", "every state costing the same, for want of
+  recorded durations." or "each state costing the median of its recorded durations from 3 of them, else the median
+  age of its open work items, else the mean of the other states."; and, when the growth is above 0, "Scope growth: N
+  %, the work items that entered a release after its start over those that were there. The ends "with scope margin"
+  count it.", N a whole number. The weekly report (`weekly-report.md`) projects with the same costs and writes
+  neither the units nor the margin.
 
 #### The dashboard of a version
 
 - **R17.** When the page of work items is filtered on a release (`backlog.md` R2) that a milestone or a work item
   names, HERMES shows the dashboard of that version under the figures of the page, above its panels and its filters
-  (`backlog.md` R1), whatever the other filters (FCS-07):
-  "Version <title>", the description of the milestone, "Open in the tracker" linked to its address, the two
-  sentences of R16, and a table of its figures on the current day, written as in R16: progress, done, remaining,
-  start date, due date, projected end, cautious date and risk (FCS-20). Then "Open work items by state", one row
-  per workflow state that has open items (R10), a near-final one marked "(near-final)", with its count and its
-  share of the open items as a bar and a whole percentage, or "No open work item has a workflow state."
-  (FCS-24); "Burn-up", the chart of R19 drawn from the series of R31, or "No work item of this version has a
-  creation date: no burn-up." when the series is empty; and, when the profile has its `dependencies`, "Go / no-go" (R20). The milestone
-  comes from the cache, which a refresh fills with the work items: nothing is read from the tracker to show the
-  dashboard (FCS-37). A title that names no release shows no dashboard.
+  (`backlog.md` R1), whatever the other filters (FCS-07): "Version <title>"; under it, a line in the secondary
+  colour: the risk in its chip, with the overlaps of R16, "starts on <start date>" when the milestone has one, "due
+  on <due date>" with the days as in R16, or "no due date", and "Open in the tracker" linked to the address of the
+  milestone; the description of the milestone; and a card of its figures on the current day (`application-theme.md`
+  R11, FCS-20): "progress", the percentage of R10, with "<done> of <total> done"; "work items remaining" ("work item
+  remaining" for one), with "≈ N units" when the effort is not the count (R32); "projected end", the day of R11, or
+  a dash, with "undetermined" when items remain; "cautious date (P85)", the day of R12, or a dash; and, when the
+  release has one, "chance to be done by <due date>", the percentage of R34. A day that has a slip is followed by
+  "+N d" in an outlined chip when it is late, by "on time" otherwise. Under the figures, after a separator and in
+  the secondary colour: "Chance to be done by a date:" followed by "50 %", "85 %" and "95 %" each with its date of
+  R12, those that have one; "The projection starts on <date>, the start date of the milestone." when the start point
+  of R11 is after the day; the sentence of R32 on the scope margin; the sentence of the team throughput (R16) and
+  those of R32; and, when a cautious date is shown, the sentence of R16 on the trials, which starts here with
+  "Chances and cautious date:". Then "Open work items by state", one row per workflow state that has open items
+  (R10), a near-final one marked "(near-final)", with its count and its share of the open items as a bar and a whole
+  percentage, or "No open work item has a workflow state." (FCS-24); "Burn-up", the chart of R19 drawn from the
+  series of R31, or "No work item of this version has a creation date: no burn-up." when the series is empty; and,
+  when the profile has its `dependencies`, "Go / no-go" (R20). The milestone comes from the cache, which a refresh
+  fills with the work items: nothing is read from the tracker to show the dashboard (FCS-37). A title that names no
+  release shows no dashboard.
 - **R18.** When HERMES rebuilds the burn-up of a release on a day, it gives one point a day from the earliest
   creation day of its work items to that day: the items created by that day, counted as delivered from the day
   they were closed and as open before, the scope being their sum. A work item without creation date is in no
@@ -427,10 +439,11 @@ random computation owes its reader: the number of trials, the seed, the history 
   undetermined throughput and the one measured since the first work item done
   (`MilestonesPageTest.kt::showsTheReadiness`).
 - R10 to R14: the fixtures `releaseReadiness` and `versionOverlaps`, replayed (the replay of `conformance.md`).
-- R17: the dashboard of a release with its sentences, its figures, its states, its chart and its failed checks;
-  the same figures under another filter; a release without work item; no dashboard without a release in the
-  filter or for an unknown title (`BacklogPageTest.kt::showsTheDashboardOfAVersion`); a profile without
-  `dependencies` (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`).
+- R17: the dashboard of a release with the line under its title, its figures, their slips and its chance, the dates
+  of the trials and the sentences under them, its states, its chart and its failed checks; the same figures under
+  another filter; a release without work item, with its dashes; no dashboard without a release in the filter or for
+  an unknown title (`BacklogPageTest.kt::showsTheDashboardOfAVersion`); a profile without `dependencies`, and the
+  projected end that nothing gives (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`).
 - R18: a point a day, an item without creation date, a long history sampled, a release born on the day, no
   series (`VersionDashboardTest.kt::rebuildsTheBurnUp`).
 - R19: the window and its right edge, the two lines, the projection, the forecast lines, the months and the due
@@ -625,6 +638,18 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   (`DeadlineOutlook`), on its effort model; nothing is shared yet (SKOHscripts/wip#26). Rejected: a normal
   approximation from the P50 and the P85, which the weeks at 0 make wrong; and a chance that feeds the risk of R13,
   whose rules are the reference's and are pinned by the parity fixtures.
+- **The dashboard of a version is a line and a card of figures, not a table of eight rows** (2026-12-24, #204): the
+  approved screen opens a release on its key numbers. The risk, the start date and the due date say where the
+  release stands before any number: they go on the line under the title, with the way to the tracker. Five figures
+  are left: progress, remaining, projected end, cautious date, chance. The bar of the progress is not drawn there:
+  the percentage is the figure, and the table of the milestones keeps the bar, where it compares releases. The slip
+  is a chip beside its date only when it is late, as a chip tells what needs attention (`application-theme.md` R8).
+  Rejected: the risk as a figure, a word among numbers; and the chance in the table of the milestones, a twelfth
+  column on a page that is too wide on a phone.
+- **The dates of the three percentiles are a line under the figures** (2026-12-24, #204): the P85 is the figure, as
+  the date to commit to; the P50 and the P95 say how wide the forecast is and stand under it with the same P85,
+  written as chances ("50 %", "85 %", "95 %"), which is what a percentile means to who reads the page. The sentence
+  on the trials names the chances there, as the chance to be done by the due date rests on the same trials.
 - **What is taken from Kairos, and what is not** (2026-12-19, #103, for #29): read
   `kmp/core/.../team/forecast/` and `docs/spec/equipe-simulation.md` of Kairos. Taken, as rules: the nearest rank
   on whole numbers (`Percentiles.rank`), the horizon of 520 weeks, the floor of 4 active weeks under which a

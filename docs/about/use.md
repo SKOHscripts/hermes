@@ -92,25 +92,27 @@ was last done and asks for it again after 30 days. Under the table, the folded p
 releases on one time axis and tells which ones overlap, where the plan has a gap, and which release holds more than
 the team delivers in its window, with what to carry over to the next one; its line says how many releases are placed,
 and how many are overloaded or late. "New milestone", folded under it, creates one. The title of a release opens its
-dashboard, above the work items of that release: the same figures, the open items by workflow state, a burn-up chart
-of the scope and of what is delivered with the projection, drawn from what each refresh saw of the release from the
-first one on, and a go/no-go list of six checks before the release. The panel "Team flow" of the page of work items
-gives the pace of the team, its delivery time (the days within which 85 % of the closed work items were delivered) and
-the open work items that have been waiting longer than that. The page "Themes" lists every theme of the project with
-its progress and the open work items that have none, and, in its panel "Dependencies", the order to treat the themes
-in when the items of one block those of another; the report of a theme gives the list of its open work items in the
-order to handle them, with a button that copies it into a mail. The same page creates a theme, renames one with its
-sub-themes, and deletes one: the work items stay. The page "Release notes" drafts a release note from one or several
-parent work items: one section per parent and per child task, with its description and the remarks people wrote, that
-you then rewrite, leave out or complete; "Resync" adds the tasks created since and keeps what you wrote. "Export as
-PDF" gives the note to send: the title, the table of the components delivered, the summary, the sections you kept and
-the images of the tracker, embedded so that the file reads without access to it. Nothing is written to the tracker.
-The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates: what was created and closed,
-what got blocked, what joined a release, each figure against the previous period, then the releases still ahead. A
-label named in the profile lists the work items to raise at another meeting. HERMES notes, at each refresh, the day a
-work item entered its release, its workflow state and its blocked state: the first refresh starts from the dates of
-the tracker, and the ages get exact from then on. Give your profile a country, and the days your team does not work,
-for the projections to skip them.
+dashboard, above the work items of that release: its risk and its dates under its title, then its figures: the
+progress, what remains, the projected end, the cautious date and, when the release has a due date, the chance to be
+done by it, counted on the same simulations as the cautious date. Under them come the open items by workflow state, a
+burn-up chart of the scope and of what is delivered with the projection, drawn from what each refresh saw of the
+release from the first one on, and a go/no-go list of six checks before the release. The panel "Team flow" of the page
+of work items gives the pace of the team, its delivery time (the days within which 85 % of the closed work items were
+delivered) and the open work items that have been waiting longer than that. The page "Themes" lists every theme of the
+project with its progress and the open work items that have none, and, in its panel "Dependencies", the order to treat
+the themes in when the items of one block those of another; the report of a theme gives the list of its open work
+items in the order to handle them, with a button that copies it into a mail. The same page creates a theme, renames
+one with its sub-themes, and deletes one: the work items stay. The page "Release notes" drafts a release note from one
+or several parent work items: one section per parent and per child task, with its description and the remarks people
+wrote, that you then rewrite, leave out or complete; "Resync" adds the tasks created since and keeps what you wrote.
+"Export as PDF" gives the note to send: the title, the table of the components delivered, the summary, the sections
+you kept and the images of the tracker, embedded so that the file reads without access to it. Nothing is written to
+the tracker. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates: what was created
+and closed, what got blocked, what joined a release, each figure against the previous period, then the releases still
+ahead. A label named in the profile lists the work items to raise at another meeting. HERMES notes, at each refresh,
+the day a work item entered its release, its workflow state and its blocked state: the first refresh starts from the
+dates of the tracker, and the ages get exact from then on. Give your profile a country, and the days your team does
+not work, for the projections to skip them.
 
 The "Links" page records which work items answer a request of a stakeholder: give the number of the request and
 the numbers of its work items, change them as the work is split, and delete a link recorded by mistake; neither

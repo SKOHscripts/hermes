@@ -179,7 +179,7 @@ private fun FlowContent.figures(releases: Releases, history: String?) = section(
     dl("figures") {
         val basis = throughput.basis.name.lowercase()
         // Two decimals under one item a week, where one would hide a slow team behind "0.0".
-        val perWeek = if (throughput.basis == ThroughputBasis.NONE) "–" else (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
+        val perWeek = if (throughput.basis == ThroughputBasis.NONE) NO_VALUE else (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
         figure(
             message("milestones.figure.throughput.$basis", "$THROUGHPUT_WEEKS"), perWeek,
             // A pace that the last weeks do not confirm, or that nothing gives, is to watch.

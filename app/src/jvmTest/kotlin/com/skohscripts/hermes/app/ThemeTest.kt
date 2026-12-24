@@ -246,6 +246,9 @@ class ThemeTest {
             "<dl class=\"figures\"><div><dt>work items a week</dt><dd><span class=\"figure\">0.11</span><span class=\"chip chip-watch\">none in the last 12 weeks</span></dd></div></dl>",
             flat(createHTML().dl("figures") { figure("work items a week", "0.11", "none in the last 12 weeks", "watch") }),
         )
+        // A day is marked as one, for the stylesheet to keep it whole; a text that only starts with a day is not.
+        val days = flat(createHTML().dl("figures") { figure("projected end", "2026-04-15"); figure("projected end", "2026-04-15 or later") })
+        assertEquals(listOf("figure figure-day", "figure"), Regex("<span class=\"(figure[^\"]*)\">").findAll(days).map { it.groupValues[1] }.toList())
         val panel = flat(createHTML().div { fold("Capacity", "no dated release") { p { +"What it holds." } } })
         assertEquals("<div><details class=\"fold\"><summary>Capacity <span class=\"muted\">no dated release</span></summary><p>What it holds.</p></details></div>", panel)
         // A panel is closed when the page opens.

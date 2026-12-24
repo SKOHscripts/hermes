@@ -75,6 +75,9 @@ class ApplicationThemeTest(unittest.TestCase):
         rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
         self.assertEqual("var(--line-width) solid var(--separator)", rules[".method"]["border-top"])
         self.assertEqual("var(--measure)", rules[".method p"]["max-width"])
+        # A day shown as a figure is never cut in two, and takes two columns on a narrow screen.
+        self.assertEqual("nowrap", rules[".figures .figure-day"]["white-space"])
+        self.assertIn("@media (max-width: 40rem) { .figures > div:has(.figure-day) { grid-column: span 2; } }", sheet)
 
 
 if __name__ == "__main__":

@@ -43,7 +43,10 @@ import kotlinx.datetime.LocalDate
 import kotlinx.html.FlowContent
 import kotlinx.html.ThScope
 import kotlinx.html.a
+import kotlinx.html.DL
 import kotlinx.html.caption
+import kotlinx.html.div
+import kotlinx.html.dl
 import kotlinx.html.h2
 import kotlinx.html.h3
 import kotlinx.html.li
@@ -51,6 +54,7 @@ import kotlinx.html.p
 import kotlinx.html.progress
 import kotlinx.html.role
 import kotlinx.html.section
+import kotlinx.html.span
 import kotlinx.html.strong
 import kotlinx.html.svg
 import kotlinx.html.table
@@ -96,19 +100,17 @@ internal fun FlowContent.throughputLine(throughput: Throughput) {
     p { +message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "$THROUGHPUT_WEEKS") }
 }
 
-/** The team throughput, what the remaining effort and the scope margin rest on (forecast R32), and what the cautious dates rest on when [cautious] (forecast R16). */
-internal fun FlowContent.throughputLines(releases: Releases, cautious: Boolean) {
-    throughputLine(releases.throughput)
-    methodLines(releases, cautious)
-}
 
-/** What the remaining effort and the scope margin rest on (forecast R32), and what the cautious dates rest on when [cautious] (forecast R16). */
-internal fun FlowContent.methodLines(releases: Releases, cautious: Boolean) {
+/**
+ * What the remaining effort and the scope margin rest on (forecast R32), and what the cautious dates rest on when
+ * [cautious] (forecast R16), in the sentence [trials]: the dashboard of a version names its chances too (forecast R17).
+ */
+internal fun FlowContent.methodLines(releases: Releases, cautious: Boolean, trials: String = "readiness.forecast") {
     releases.costs?.let { p { +message("readiness.costs.${it.source.name.lowercase()}", "$MIN_COST_SAMPLES") } }
     if (releases.scopeGrowth > 0) p { +message("readiness.scopeGrowth", "${Math.round(releases.scopeGrowth * 100)}") }
     if (cautious) {
         p {
-            +message("readiness.forecast", "$FORECAST_TRIALS", "$FORECAST_SEED", "$SAMPLE_WEEKS", "${releases.activeWeeks}")
+            +message(trials, "$FORECAST_TRIALS", "$FORECAST_SEED", "$SAMPLE_WEEKS", "${releases.activeWeeks}")
             if (releases.activeWeeks < MIN_ACTIVE_WEEKS) +" ${message("readiness.unreliable", "$MIN_ACTIVE_WEEKS")}"
         }
     }
@@ -187,31 +189,72 @@ internal fun versionDashboard(
 
 private fun points(line: List<ChartPoint>) = line.joinToString(" ") { "${it.x},${it.y}" }
 
+/** A date of the readiness as a figure: the day, or a dash, and its slip, in a chip when it is late (application-theme R8). */
+private fun DL.dateFigure(name: String, row: Readiness, date: LocalDate?, none: String? = null) {
+    val slip = row.slip(date)
+    when {
+        date == null -> figure(message(name), NO_VALUE, none)
+        slip == null -> figure(message(name), "$date")
+        slip > 0 -> figure(message(name), "$date", message("readiness.late", "$slip"), "watch")
+        else -> figure(message(name), "$date", message("readiness.onTime"))
+    }
+}
+
+/** The figures of the version of [dashboard], and what they rest on under them (forecast R17, R32). */
+private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section("card") {
+    val row = dashboard.row
+    val releases = dashboard.releases
+    attributes["aria-label"] = message("dashboard.figures", row.release)
+    dl("figures") {
+        figure(message("dashboard.figure.progress"), message("readiness.percent", "${row.progressPercent}"), message("dashboard.figure.done", "${row.done}", "${row.total}"))
+        val units = "%.1f".format(Locale.ROOT, row.remainingEffort)
+        figure(message("dashboard.figure.remaining", row.remaining), "${row.remaining}", message("readiness.effort", units).takeIf { units != "${row.remaining}.0" })
+        dateFigure("dashboard.figure.projectedEnd", row, row.projectedEnd, message("readiness.undetermined").takeIf { row.remaining > 0 })
+        dateFigure("dashboard.figure.cautious", row, row.forecastP85)
+        row.onTimeChance?.let { figure(message("dashboard.figure.chance", "${row.dueDate}"), message("readiness.percent", "$it")) }
+    }
+    div("method $SECONDARY") {
+        val percentiles = listOf(50 to row.forecastP50, 85 to row.forecastP85, 95 to row.forecastP95).filter { it.second != null }
+        if (percentiles.isNotEmpty()) {
+            p {
+                +message("dashboard.doneBy")
+                for ((index, percentile) in percentiles.withIndex()) {
+                    +"${if (index == 0) " " else " · "}${message("readiness.percent", "${percentile.first}")} "
+                    span(MONO) { +"${percentile.second}" }
+                }
+            }
+        }
+        if (row.projectedEnd != null && row.projectedFrom > releases.today) p { +message("dashboard.from", "${row.projectedFrom}") }
+        row.projectedEndWithScopeMargin?.takeIf { it != row.projectedEnd }?.let { p { +message("dashboard.margin", "$it") } }
+        throughputLine(releases.throughput)
+        methodLines(releases, row.forecastP85 != null, "dashboard.forecast")
+    }
+}
+
 /** The section of [dashboard] on the page of work items (forecast R17 to R20). */
-internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section {
+internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section("dashboard") {
     val row = dashboard.row
     val milestone = row.milestone
     h2 { +message("dashboard.heading", row.release) }
-    milestone?.description?.takeIf { it.isNotBlank() }?.let { p { +it } }
-    milestone?.webUrl?.takeIf { it.isNotEmpty() }?.let { p { linked(message("dashboard.tracker"), it) } }
-    throughputLines(dashboard.releases, row.forecastP85 != null)
-    table {
-        caption { +message("dashboard.figures", row.release) }
-        tbody {
-            fun figure(name: String, value: FlowContent.() -> Unit) = tr {
-                th(ThScope.row) { +message(name) }
-                td { value() }
-            }
-            figure("readiness.progress") { progressBar(row) }
-            figure("readiness.done") { +message("readiness.doneOf", "${row.done}", "${row.total}") }
-            figure("readiness.remaining") { +remainingText(row) }
-            figure("milestones.startDate") { +milestone?.startDate.orEmpty() }
-            figure("milestones.dueDate") { +dueText(row) }
-            figure("readiness.projectedEnd") { +projectedWithMargin(row, dashboard.releases.today) }
-            figure("readiness.cautiousDate") { +cautiousText(row) }
-            figure("readiness.risk") { risk(row, dashboard.releases.overlaps[row.release]) }
+    // The line under the title: the risk first, then the dates of the milestone and the way to the tracker.
+    p(SECONDARY) {
+        risk(row, dashboard.releases.overlaps[row.release])
+        row.startDate?.let {
+            +" · ${message("dashboard.start")} "
+            span(MONO) { +"$it" }
+        }
+        +" · "
+        if (row.dueDate == null) +message("dashboard.due.none") else {
+            +"${message("dashboard.due")} "
+            dated(dueText(row))
+        }
+        milestone?.webUrl?.takeIf { it.isNotEmpty() }?.let {
+            +" · "
+            linked(message("dashboard.tracker"), it)
         }
     }
+    milestone?.description?.takeIf { it.isNotBlank() }?.let { p { +it } }
+    dashboardFigures(dashboard)
 
     h3 { +message("dashboard.states") }
     if (row.breakdown.isEmpty()) {

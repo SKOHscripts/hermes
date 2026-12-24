@@ -73,9 +73,10 @@ no value of its own and nothing fetched from elsewhere.
   throughput (an outline, `work-queues.md` R38), and a work item of the links that is shared by several requests (an
   outline) or whose requests are all resolved (green, `links.md` R26), in the inventory, a closed work item (green)
   and a completeness that lacks points (an outline, `backlog.md` R4, R5), and, on the page of the milestones, a
-  closed milestone (green) and a team throughput that the last weeks do not give (an outline, `forecast.md` R16).
-  The bar of a release on the roadmap is red when the release is late or overloaded, green when it is done, and of
-  the colour of the text otherwise (parts of FCS-29 and RPT-07).
+  closed milestone (green) and a team throughput that the last weeks do not give (an outline, `forecast.md` R16),
+  and, on the dashboard of a version, a projected end or a cautious date that is late (an outline, `forecast.md`
+  R17). The bar of a release on the roadmap is red when the release is late or overloaded, green when it is done,
+  and of the colour of the text otherwise (parts of FCS-29 and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
   team" on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links",
   "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
@@ -90,13 +91,14 @@ no value of its own and nothing fetched from elsewhere.
   items" (`backlog.md` R7). "Read the history" follows "Refresh" on "Milestones", a neutral button (`storage.md`
   R26).
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
-  monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8).
-  What the figures rest on is said under them in the same card, after a separator, in the secondary colour
-  ("Milestones", `backlog.md` R15). When a page folds a part, the part is a folded panel of the theme: a title, then
-  a line in the secondary colour that says what the panel holds. The folded panels come after the content ("To do",
-  `work-queues.md` R22, R38 to R40; "Milestones", `backlog.md` R15, `forecast.md` R28), or above the list when the
-  content is a list without an end in sight: between the figures and the filters on "Work items" (`backlog.md` R1,
-  R3, R6), above the table on "Themes" (`dependencies.md` R37).
+  monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
+  figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
+  rest on is said under them in the same card, after a separator, in the secondary colour ("Milestones",
+  `backlog.md` R15; the dashboard of a version, `forecast.md` R17). When a page folds a part, the part is a folded
+  panel of the theme: a title, then a line in the secondary colour that says what the panel holds. The folded panels
+  come after the content ("To do", `work-queues.md` R22, R38 to R40; "Milestones", `backlog.md` R15, `forecast.md`
+  R28), or above the list when the content is a list without an end in sight: between the figures and the filters on
+  "Work items" (`backlog.md` R1, R3, R6), above the table on "Themes" (`dependencies.md` R37).
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
   count in the monospace and the active one pressed; the other filters are lists, then the search field when the
@@ -181,11 +183,12 @@ no value of its own and nothing fetched from elsewhere.
   stylesheet lets the buttons go under the title
   (`tools/test_application_theme.py::ApplicationThemeTest.test_title_and_buttons_wrap`).
 - R11: a card of figures and a folded panel as the theme's components, with the number, its name, its note, the
-  note that is a chip, the title of the panel and its line (`ThemeTest.kt::showsFiguresAndFoldedPanels`); the
-  stylesheet sets what the figures rest on apart, under a separator
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_method_under_the_figures`); "To do", "Work items" and
-  "Milestones" looked at in Chromium at 1280 and 360 px, light and dark, on the demo (manual check, listed in the
-  pull request).
+  note that is a chip, the day that is marked as one, the title of the panel and its line
+  (`ThemeTest.kt::showsFiguresAndFoldedPanels`); the stylesheet sets what the figures rest on apart, under a
+  separator, and keeps a day whole, on two columns on a narrow screen
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_method_under_the_figures`); "To do", "Work items",
+  "Milestones" and the dashboard of a version looked at in Chromium at 1280 and 360 px, light and dark, on the demo
+  (manual check, listed in the pull request).
 - R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
   the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the day a text starts with in
   the monospace, the rest as text (`ThemeTest.kt::writesTheDayOfATextInTheMonospace`); the stylesheet lets the line
@@ -253,7 +256,7 @@ None. The script keeps the path and the position of the page in the session stor
 | R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 | R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
 | R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`), `TeamFlowPanel.kt`, `DependencyPanels.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`, `versionDashboard`), `TeamFlowPanel.kt`, `DependencyPanels.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls
