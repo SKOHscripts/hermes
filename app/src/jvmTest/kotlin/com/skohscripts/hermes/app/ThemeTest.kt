@@ -188,6 +188,35 @@ class ThemeTest {
         assertEquals("<p> · last refresh <span class=\"mono\">2026-03-18 09:30</span></p>", flat(createHTML().p { refreshed("2026-03-18 09:30") }))
     }
 
+    /** application-theme R12: the filters of a list are one form, the state a segmented row with its counts in the monospace; a table of work items writes numbers, versions and days in the monospace and each label as a chip. */
+    @Test
+    fun showsFiltersOnOneLine() = runTest {
+        val err = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-filters").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        try {
+            HttpClient().use { client ->
+                val html = flat(client.get("http://127.0.0.1:${running.port}/work-items?state=open").bodyAsText())
+                val form = html.substringAfter("<form action=\"/work-items\" method=\"get\" class=\"filters\">").substringBefore("</form>")
+                // One row for the state, the pressed segment the one of the address, each with its count.
+                val segments = Regex("<button name=\"state\" type=\"submit\" value=\"[a-z]*\" aria-pressed=\"(true|false)\">([A-Za-z]+) <span class=\"$MONO\">\\d+</span></button>")
+                    .findAll(form.substringAfter("<div class=\"segmented\" role=\"group\" aria-label=\"State\">").substringBefore("</div>")).map { it.groupValues[2] to it.groupValues[1] }.toList()
+                assertEquals(listOf("All" to "false", "Open" to "true", "Closed" to "false"), segments)
+                // Then the lists and "Filter", in the same form.
+                assertEquals(listOf("milestone", "label", "type"), Regex("<select name=\"([a-z]+)\">").findAll(form).map { it.groupValues[1] }.toList())
+                assertTrue(form.endsWith(">Filter</button>"), form)
+                // The inventory, after the tables that the folded panels hold.
+                val table = html.substringAfter("<form action=\"/work-items/bulk?state=open\"").substringBefore("</table>")
+                for (part in listOf(
+                    "<span class=\"$MONO\"><a href=", "<td><span class=\"$MONO\">0.2</span></td>", "<td><span class=\"$MONO\">2026-",
+                    "<span class=\"chips\"><span class=\"chip\">", "<td><span class=\"chip\">open</span></td>",
+                )) assertTrue(part in table, part)
+            }
+        } finally {
+            running.stop()
+        }
+    }
+
     /** application-theme R11: the figures and the folded panel are written as the theme's components: the number over its name with its note, the title of a panel with the line that says what it holds. */
     @Test
     fun showsFiguresAndFoldedPanels() {

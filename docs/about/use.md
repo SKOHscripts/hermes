@@ -61,8 +61,10 @@ The page of work items is the inventory of the backlog: every item of the projec
 label or type, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody
 has touched for a month, and an export of the list as CSV. The type tells an item that answers a request, a "tracked
 request", from a "development": an item is a tracked request as soon as a request is linked to it on the links page.
-The counters above the table give how many there are of each and the share of the tracked requests, and each counter
-opens the list filtered to it. When the tracker links work items as parent and children, a child is listed under its
+The figures at the top of the page give how many items the cache holds, then how many of the list are open, closed,
+developments and tracked requests, with the share of the tracked requests. Under them, the panels "Team flow",
+"Dependencies" and "Backlog hygiene" stay folded until you open them, and the filters stand on one line: the state as
+three buttons that say how many items each would list, then the milestone, the label and the type. When the tracker links work items as parent and children, a child is listed under its
 parent, the tasks of an item too, and the last comment a person wrote on an item is under its title; the page says
 when the tracker could not be read for it. An open item is edited from its row: its workflow state, its
 priority, its milestone, its assignee, its labels and its themes, sent to the tracker in one change, and the items

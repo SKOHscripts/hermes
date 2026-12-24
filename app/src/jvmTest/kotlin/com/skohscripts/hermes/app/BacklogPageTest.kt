@@ -199,10 +199,10 @@ class BacklogPageTest {
             dated(item(3, "state::doing", milestone = "0.2"), "2026-02-25T10:00:00Z"), dated(item(4, "state::ready"), "2026-03-17T10:00:00Z"),
             dated(item(5, "state::review"), "2026-01-10T10:00:00Z"), dated(item(6), "2026-01-10T10:00:00Z"),
         )
-        fun panel(address: String) = runBlocking { client.get(address).bodyAsText() }.substringAfter("<details>").substringBefore("</details>")
+        fun panel(address: String) = runBlocking { client.get(address).bodyAsText() }.substringAfter("<details class=\"fold\">").substringBefore("</details>")
         val flow = panel("/work-items")
         for (part in listOf(
-            "<summary>Team flow</summary>", "<p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
+            "<summary>Team flow <span class=\"muted\">throughput, delivery time, where the work waits</span></summary>", "<p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
             "<p>Delivery time: 85 % of the closed work items were delivered within 12.3 days (median 8.2 days, over 2 work items).</p>",
             "<p>Bottlenecks: no open work item listed below has the day it entered its state, tracking has not started yet.</p>",
             "<p>Stuck work items: 1 beyond the 85th percentile of the delivery time (12.3 d), 0 beyond its median (8.2 d), 1 within bounds.</p>",
@@ -248,8 +248,8 @@ class BacklogPageTest {
     @Test
     fun showsTheTeamFlowWithoutWorkflow() = pages(example.copy(dependencies = null, workQueues = null)) { client ->
         cache(item(1, open = false).copy(createdAt = "2026-01-05T09:00:00Z", closedAt = "2026-01-07T21:00:00Z"), item(3, "state::doing").copy(createdAt = "2026-02-25T10:00:00Z"))
-        val flow = client.get("/work-items").bodyAsText().substringAfter("<details>").substringBefore("</details>")
-        for (part in listOf("<summary>Team flow</summary>", "<p>Team throughput: 0.08 work items a week", "within 2.5 days (median 2.5 days, over 1 work item).</p>")) assertTrue(part in flow, "$part\n$flow")
+        val flow = client.get("/work-items").bodyAsText().substringAfter("<details class=\"fold\">").substringBefore("</details>")
+        for (part in listOf("<summary>Team flow <span class=\"muted\">throughput, delivery time, where the work waits</span></summary>", "<p>Team throughput: 0.08 work items a week", "within 2.5 days (median 2.5 days, over 1 work item).</p>")) assertTrue(part in flow, "$part\n$flow")
         assertFalse("Bottlenecks" in flow || "Stuck" in flow || "<table" in flow, flow)
     }
 
@@ -270,17 +270,18 @@ class BacklogPageTest {
         val nothing = empty.bodyAsText()
         for (part in listOf(
             "<html lang=\"en\">", "<title>Work items · HERMES</title>", "name=\"viewport\"", "<h1>Work items</h1>",
-            "<p class=\"muted\">example-group/example-project on gitlab.example.org · never refreshed</p>", "<p>0 work items in the cache.</p>",
+            "<p class=\"muted\">example-group/example-project on gitlab.example.org · never refreshed</p>",
             "<form action=\"/refresh?back=%2Fwork-items\" method=\"post\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>", "<p>The cache holds no work item: refresh the backlog.</p>",
             "<a href=\"/work-items\" aria-current=\"page\">Work items</a>", "<a href=\"/to-do\">To do</a>",
         )) assertTrue(part in nothing, part)
-        for (absent in listOf("<table", "action=\"/work-items\"", "work-items.csv", "<details")) assertFalse(absent in nothing, absent)
+        for (absent in listOf("<table", "action=\"/work-items\"", "work-items.csv", "<details", "class=\"figures\"")) assertFalse(absent in nothing, absent)
+        fun cached(html: String) = Regex("<dt>in the cache</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>").find(html)?.groupValues?.get(1)
 
         cache(item(1))
-        assertTrue("<p>1 work item in the cache.</p>" in client.get("/work-items").bodyAsText())
+        assertEquals("1", cached(client.get("/work-items").bodyAsText()))
         cache(item(2, open = false), item(1), item(3))
         val html = client.get("/work-items").bodyAsText()
-        assertTrue("<p>3 work items in the cache.</p>" in html, html)
+        assertEquals("3", cached(html), html)
         assertEquals(listOf("#1", "#2", "#3"), numbers(html))
         assertTrue("<caption>Work items of example-group/example-project</caption>" in html, html)
         assertTrue(Regex(" · last refresh <span class=\"mono\">\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}</span></p>").containsMatchIn(html), html)
@@ -313,14 +314,22 @@ class BacklogPageTest {
         assertEquals(listOf("#1", "#2", "#3", "#4"), shown("?state=opened"))
 
         val html = client.get("/work-items?state=open&milestone=1.0").bodyAsText()
-        assertTrue("<form action=\"/work-items\" method=\"get\">" in html, html)
+        assertTrue("<form action=\"/work-items\" method=\"get\" class=\"filters\">" in html, html)
+        // The state is a segmented row of the theme: each segment sends its state with the other filters, and counts what it would list.
+        fun segments(page: String) = Regex("<button name=\"state\" type=\"submit\" value=\"([^\"]*)\" aria-pressed=\"(true|false)\">([^<]+) <span class=\"mono\">(\\d+)</span></button>")
+            .findAll(page).map { it.groupValues.drop(1) }.toList()
+        assertTrue("<div class=\"segmented\" role=\"group\" aria-label=\"State\">" in html, html)
+        assertEquals(listOf(listOf("", "false", "All", "2"), listOf("open", "true", "Open", "1"), listOf("closed", "false", "Closed", "1")), segments(html))
+        assertEquals(listOf(listOf("", "true", "All", "4"), listOf("open", "false", "Open", "3"), listOf("closed", "false", "Closed", "1")), segments(client.get("/work-items").bodyAsText()))
+        // "Filter" keeps the state of the row.
+        assertTrue("<button name=\"state\" type=\"submit\" value=\"open\">Filter</button>" in html, html)
         fun options(name: String) = Regex("<option value=\"([^\"]*)\"( selected=\"selected\")?>").findAll(html.substringAfter("<select name=\"$name\">").substringBefore("</select>"))
             .map { it.groupValues[1] + if (it.groupValues[2].isEmpty()) "" else "*" }.toList()
-        assertEquals(listOf("", "open*", "closed"), options("state"))
         assertEquals(listOf("", "1.0*", "Next &amp; &lt;later&gt;"), options("milestone"))
         assertEquals(listOf("", "bug", "theme:core"), options("label"))
         assertEquals(listOf("", "development", "tracked"), options("type"))
-        assertTrue(Regex("<label>State\\s").containsMatchIn(html) && Regex("<label>Milestone\\s").containsMatchIn(html) && Regex("<label>Label\\s").containsMatchIn(html), html)
+        assertTrue(Regex("<label>Milestone\\s").containsMatchIn(html) && Regex("<label>Label\\s").containsMatchIn(html), html)
+        assertFalse("<select name=\"state\">" in html)
         assertTrue(Regex("<label>Type\\s").containsMatchIn(html), html)
         val typed = client.get("/work-items?state=open&type=tracked").bodyAsText()
         assertTrue("<a href=\"/work-items?state=open\">Type: tracked request</a>" in typed, typed)
@@ -339,20 +348,24 @@ class BacklogPageTest {
         assertFalse("Backlog hygiene" in none)
     }
 
-    /** backlog R3: the counters count the filtered list by state and by type, and each links to its own filter only. */
+    /** backlog R3: the card of figures counts the cache, then the filtered list by state and by type; the line above the table counts the list. */
     @Test
     fun countsTheFilteredList() = pages { client ->
         cache(item(1, milestone = "1.0"), item(2, open = false, milestone = "1.0"), item(3, open = false, milestone = "1.0"), item(4))
         linked(2)
-        fun counters(total: String, open: Int, closed: Int, development: String, tracked: String) =
-            "<a href=\"/work-items\">$total</a> · <a href=\"/work-items?state=open\">$open open</a> · <a href=\"/work-items?state=closed\">$closed closed</a> · " +
-                "<a href=\"/work-items?type=development\">$development</a> · <a href=\"/work-items?type=tracked\">$tracked</a> · "
+        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
+            it.groupValues[1] + " " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " ($note)" }
+        }.toList()
         val all = client.get("/work-items").bodyAsText()
-        assertTrue(counters("4 work items", 2, 2, "3 developments", "1 tracked request (25 %)") in all, all)
+        assertTrue("<section class=\"card\" aria-label=\"Figures\">" in all, all)
+        assertEquals(listOf("in the cache 4", "open 2", "closed 2", "developments 3", "tracked request 1 (25 %)"), figures(all))
+        assertTrue("<p class=\"muted\">4 work items · Completeness counts" in all, all)
         val filtered = client.get("/work-items?milestone=1.0").bodyAsText()
-        assertTrue(counters("3 work items", 1, 2, "2 developments", "1 tracked request (33 %)") in filtered, filtered)
+        assertEquals(listOf("in the cache 4", "open 1", "closed 2", "developments 2", "tracked request 1 (33 %)"), figures(filtered))
+        assertTrue("<p class=\"muted\">3 work items · " in filtered, filtered)
         val one = client.get("/work-items?milestone=1.0&state=open").bodyAsText()
-        assertTrue(counters("1 work item", 1, 0, "1 development", "0 tracked requests (0 %)") in one, one)
+        assertEquals(listOf("in the cache 4", "open 1", "closed 0", "development 1", "tracked requests 0 (0 %)"), figures(one))
+        assertTrue("<p class=\"muted\">1 work item · " in one, one)
     }
 
     /** backlog R18: a work item that a link of the project names is a tracked request, any other a development; links that cannot be read name none. */
@@ -372,7 +385,7 @@ class BacklogPageTest {
         assertEquals(HttpStatusCode.OK, client.get("/work-items?type=tracked").status)
     }
 
-    /** backlog R4, R5: one row per item, by number, with its columns and its completeness as text. */
+    /** backlog R4, R5: one row per item, by number, with its columns: the state, the labels and the completeness as chips, the numbers and the days in the monospace. */
     @Test
     fun listsEachWorkItemInARow() {
         cache(
@@ -386,24 +399,31 @@ class BacklogPageTest {
             assertEquals(
                 listOf(
                     listOf("", "Item", "Title", "State", "Type", "Milestone", "Assignees", "Labels", "Completeness", "Updated", "Edit"),
-                    listOf("", "#1", "Title 1", "closed", "development", "", "", "", "0/4: no workflow state, no theme, no milestone, no assignee", "", ""),
-                    listOf("", "#2", "<b>Bold</b> & co", "open", "tracked request", "1.0", "ana, ben", "state::doing, theme:core, bug", "4/4", "2026-03-10", "Edit #2"),
-                    listOf("", "#3", "Title 3", "open", "development", "1.0", "", "state::Ready, state::doing", "2/4: no theme, no assignee", "2026-03-10", "Edit #3"),
+                    listOf("", "#1", "Title 1", "closed", "development", "", "", "", "0/4 no workflow state, no theme, no milestone, no assignee", "", ""),
+                    listOf("", "#2", "<b>Bold</b> & co", "open", "tracked request", "1.0", "ana, ben", "state::doing theme:core bug", "4/4", "2026-03-10", "Edit #2"),
+                    listOf("", "#3", "Title 3", "open", "development", "1.0", "", "state::Ready state::doing", "2/4 no theme, no assignee", "2026-03-10", "Edit #3"),
                 ),
                 rows(html),
             )
             assertTrue("<th scope=\"col\">Item</th>" in html, html)
-            assertTrue("<td><a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\">#2</a></td>" in html, html)
-            assertTrue("<td>#1</td>" in html, html)
+            assertTrue("<td><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\">#2</a></span></td>" in html, html)
+            assertTrue("<td><span class=\"mono\">#1</span></td>" in html, html)
+            // Green says closed, an outline says incomplete, and the word or the figure is always there.
+            for (part in listOf(
+                "<td><span class=\"chip chip-done\">closed</span></td>", "<td><span class=\"chip\">open</span></td>",
+                "<td><span class=\"chips\"><span class=\"chip\">state::doing</span><span class=\"chip\">theme:core</span><span class=\"chip\">bug</span></span></td>",
+                "<td><span class=\"chip\">4/4</span></td>", "<span class=\"chip chip-watch\">2/4</span><br><span class=\"muted\">no theme, no assignee</span>",
+                "<td><span class=\"mono\">1.0</span></td>", "<td><span class=\"mono\">2026-03-10</span></td>",
+            )) assertTrue(part in html, part)
             assertFalse("javascript:" in html)
             assertTrue("&lt;b&gt;Bold&lt;/b&gt; &amp; co" in html)
-            assertTrue("<p>Completeness counts one point for each of: workflow state, theme, milestone, assignee.</p>" in html, html)
+            assertTrue(" · Completeness counts one point for each of: workflow state, theme, milestone, assignee.</p>" in html, html)
         }
         // A profile that cannot tell a state or a theme does not count them.
         pages(example.copy(dependencies = null)) { client ->
             val html = client.get("/work-items").bodyAsText()
-            assertEquals(listOf("0/2: no milestone, no assignee", "2/2", "1/2: no assignee"), rows(html).drop(1).map { it[8] })
-            assertTrue("<p>Completeness counts one point for each of: milestone, assignee.</p>" in html, html)
+            assertEquals(listOf("0/2 no milestone, no assignee", "2/2", "1/2 no assignee"), rows(html).drop(1).map { it[8] })
+            assertTrue(" · Completeness counts one point for each of: milestone, assignee.</p>" in html, html)
         }
     }
 
@@ -438,8 +458,8 @@ class BacklogPageTest {
         assertEquals(listOf("open", "closed"), table.filter { it[1] == "↳\u00A0 #40" || it[1] == "↳\u00A0 #41" }.map { it[3] })
         // A task has no box and no edit link; its number and its parent link where they have an address.
         assertEquals(4, Regex("<input type=\"checkbox\" name=\"item\"").findAll(html).count())
-        assertTrue("<td><span aria-hidden=\"true\">↳\u00A0</span><a href=\"https://gitlab.example.org/$PROJECT/-/work_items/40\">#40</a></td>" in html, html)
-        assertTrue("<td><span aria-hidden=\"true\">↳\u00A0</span>#41</td>" in html, html)
+        assertTrue("<td><span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/work_items/40\">#40</a></span></td>" in html, html)
+        assertTrue("<td><span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\">#41</span></td>" in html, html)
         assertTrue("<br><span class=\"muted\">child of <a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">#1</a></span>" in html, html)
         assertTrue("<span class=\"muted\">child of #3</span>" in html, html)
         assertTrue("A &lt;task&gt;" in html && "Looks &lt;fine&gt;." in html, html)
@@ -492,9 +512,9 @@ class BacklogPageTest {
             item(4, open = false, updated = "2025-01-01T10:00:00Z"),
         )
         val html = client.get("/work-items").bodyAsText()
-        val panel = "<summary>Backlog hygiene" + html.substringAfter("<details><summary>Backlog hygiene").substringBefore("</details>")
+        val panel = "<summary>Backlog hygiene" + html.substringAfter("<details class=\"fold\"><summary>Backlog hygiene").substringBefore("</details>")
         assertFalse("<details open" in html)
-        assertTrue("<summary>Backlog hygiene</summary>" in panel, html)
+        assertTrue("<summary>Backlog hygiene <span class=\"muted\">1 without milestone · 2 without assignee · 1 without label · 2 not updated for 30 days</span></summary>" in panel, html)
         assertTrue("Among the 3 open work items: 1 without milestone · 2 without assignee · 1 without label · 2 not updated for 30 days or more." in visible(panel), visible(panel))
         assertTrue("#2 Title 2 · last updated on 2026-02-16 #3 Title 3 · last updated on 2026-01-02" in visible(panel), visible(panel))
         assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/3\">#3</a>" in panel, panel)
@@ -539,9 +559,9 @@ class BacklogPageTest {
         assertEquals(2, client.get("/work-items.csv?state=open").bodyAsText().trim().lines().size - 1)
         // The type filters the export as it filters the page, and the link of the page carries it.
         assertEquals(listOf("1"), client.get("/work-items.csv?type=development").bodyAsText().trim().lines().drop(1).map { it.substringBefore(";") })
-        assertTrue("<a href=\"/work-items.csv?type=tracked\">Export as CSV</a>" in client.get("/work-items?type=tracked").bodyAsText())
-        assertTrue("<a href=\"/work-items.csv?state=open&amp;milestone=1.0\">Export as CSV</a>" in client.get("/work-items?state=open&milestone=1.0").bodyAsText())
-        assertTrue("<a href=\"/work-items.csv\">Export as CSV</a>" in client.get("/work-items").bodyAsText())
+        assertTrue("<a href=\"/work-items.csv?type=tracked\" class=\"button button-secondary\">Export as CSV</a>" in client.get("/work-items?type=tracked").bodyAsText())
+        assertTrue("<a href=\"/work-items.csv?state=open&amp;milestone=1.0\" class=\"button button-secondary\">Export as CSV</a>" in client.get("/work-items?state=open&milestone=1.0").bodyAsText())
+        assertTrue("<a href=\"/work-items.csv\" class=\"button button-secondary\">Export as CSV</a>" in client.get("/work-items").bodyAsText())
     }
 
     /** skeleton R11: a path or a method that no page answers is 404. */

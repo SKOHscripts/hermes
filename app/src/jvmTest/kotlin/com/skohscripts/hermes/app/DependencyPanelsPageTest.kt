@@ -60,7 +60,7 @@ class DependencyPanelsPageTest {
         check(createClient { followRedirects = false }.get("/themes").bodyAsText())
     }
 
-    private fun panel(html: String) = html.substringAfter("<details><summary>Dependencies", "").substringBefore("</details>")
+    private fun panel(html: String) = html.substringAfter("<details class=\"fold\"><summary>Dependencies", "").substringBefore("</details>")
 
     /**
      * dependencies R37: the folded panel lists the open items that declare a blocker, over the whole cache, with what
@@ -71,7 +71,7 @@ class DependencyPanelsPageTest {
         cache()
         workItems(address = "/work-items?label=theme:accounts") { html ->
             val panel = panel(html)
-            assertContains(panel, " · 4 blocked items · cycle</summary>")
+            assertContains(panel, " <span class=\"muted\">4 blocked items · cycle</span></summary>")
             assertContains(panel, "Read from the &quot;Blocked by&quot; section of the open work items.")
             assertContains(panel, "<caption>5 open work items with blockers</caption>")
             val rows = rows(panel)
@@ -129,7 +129,7 @@ class DependencyPanelsPageTest {
         cache(listOf(item(1, "theme:billing", blockedBy = "#2"), item(2, "theme:billing")))
         themes { html ->
             val panel = panel(html)
-            assertContains(panel, " · 1 blocked item</summary>")
+            assertContains(panel, " <span class=\"muted\">1 blocked item</span></summary>")
             assertFalse("block each other" in panel)
             assertFalse("Recommended order" in panel)
             assertContains(panel, "<caption>1 open work item with blockers</caption>")

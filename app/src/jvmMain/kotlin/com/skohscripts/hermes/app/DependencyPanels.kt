@@ -17,13 +17,11 @@ import kotlinx.html.FlowContent
 import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.caption
-import kotlinx.html.details
 import kotlinx.html.h2
 import kotlinx.html.h3
 import kotlinx.html.li
 import kotlinx.html.ol
 import kotlinx.html.p
-import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -92,13 +90,8 @@ internal fun FlowContent.dependencyPanel(panels: DependencyPanels, withOrder: Bo
     if (panels.blocked.isEmpty()) return
     val order = panels.themeOrder
     val withThemes = panels.settings.themes != null
-    details {
-        summary {
-            +listOfNotNull(
-                message("dependencyPanel.heading"), message("dependencyPanel.blocked", panels.blocked.count { it.active }),
-                message("dependencyPanel.cycle").takeIf { order.cycles.isNotEmpty() },
-            ).joinToString(" · ")
-        }
+    val holds = listOfNotNull(message("dependencyPanel.blocked", panels.blocked.count { it.active }), message("dependencyPanel.cycle").takeIf { order.cycles.isNotEmpty() })
+    fold(message("dependencyPanel.heading"), holds.joinToString(" · ")) {
         p { +message("dependencyPanel.hint", panels.settings.headings.first()) }
         if (order.cycles.isNotEmpty()) p { +message("dependencyPanel.cycles", order.cycles.joinToString(", ")) }
         if (withOrder && order.order.isNotEmpty()) {

@@ -78,7 +78,7 @@ class ThemesPageTest {
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/themes").bodyAsText())?.groupValues?.get(1)?.let(::visible)
 
     /** The rows of the tables of the themes: those of the dependencies panel, which comes first, have their own tests (`DependencyPanelsPageTest`). */
-    private fun themeRows(html: String) = rows(html.replace(Regex("<details><summary>Dependencies.*?</details>", RegexOption.DOT_MATCHES_ALL), ""))
+    private fun themeRows(html: String) = rows(html.replace(Regex("<details class=\"fold\"><summary>Dependencies.*?</details>", RegexOption.DOT_MATCHES_ALL), ""))
 
     private fun cachedLabels() = store.workItems(API, PROJECT).associate { it.number to it.labels }
 

@@ -59,6 +59,15 @@ summary { cursor: pointer; font-weight: var(--weight-medium); }
 section.card:has(> .figures) { margin-top: var(--space-5); }
 :not(.fold) + .fold { margin-top: var(--space-5); }
 .fold > p { max-width: var(--measure); }
+/* The filters of a page on one line that wraps: the state as a segmented row, then the lists (R12). */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
+/* A segment of the row holds its name and its count, kept apart; the segments touch. */
+.segmented button { gap: var(--space-2); }
+.segmented button + button { margin-left: 0; }
+/* A number, a version or a day of a table stays on one line. */
+td .mono { white-space: nowrap; }
+/* The labels of a row, each a chip, wrap inside their cell. */
+.chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
 /* The line that says what a copied block is stands apart from what precedes it, and close to the block. */
 .sheet-label { margin-top: var(--space-6); }
 .sheet-label + div { margin-top: var(--space-2); }

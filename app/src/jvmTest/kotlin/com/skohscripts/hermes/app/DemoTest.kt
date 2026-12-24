@@ -26,7 +26,7 @@ class DemoTest {
                 val response = client.get("http://127.0.0.1:${running.port}/work-items")
                 assertEquals(HttpStatusCode.OK, response.status)
                 val html = response.bodyAsText()
-                assertTrue("<p>12 work items in the cache.</p>" in html, html)
+                assertTrue(Regex("<dt>in the cache</dt>\\s*<dd><span class=\"figure\">12</span>").containsMatchIn(html), html)
                 assertTrue("<p class=\"muted\">example-group/example-project on 127.0.0.1 · last refresh " in html, html)
                 for (item in DemoData.workItems) assertTrue(">${item.title}<" in html, item.title)
             }

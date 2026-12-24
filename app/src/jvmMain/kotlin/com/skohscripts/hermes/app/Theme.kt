@@ -37,6 +37,12 @@ internal const val MAIN_BUTTON = "button-primary"
 /** The class of a line in the secondary colour, a component of the suite theme: the project line under a title (application-theme R5). */
 internal const val SECONDARY = "muted"
 
+/** The classes of the suite theme that give a link the look of a neutral button: a download beside a title (application-theme R10). */
+internal const val LINK_BUTTON = "button button-secondary"
+
+/** The class of the monospace of the suite theme: a number, a day, a version (application-theme R12). */
+internal const val MONO = "mono"
+
 /** The class of a text button of the suite theme: "Refresh" beside the title of a page (application-theme R10). */
 internal const val TEXT_BUTTON = "button-text"
 

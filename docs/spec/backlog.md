@@ -1,7 +1,7 @@
 # Backlog steering
 
 _Role: the page of work items of the application, the inventory of the backlog read from the local cache: its
-filters, its counters, its columns, the type and the completeness of each item, the children under their parent
+filters, its figures, its columns, the type and the completeness of each item, the children under their parent
 with the last comment of each, the hygiene panel and the CSV export; and the
 edit of one work item, the first write the application sends, of several and of its blockers; and the page of the
 milestones, which creates and changes them. Files covered:
@@ -16,7 +16,8 @@ milestones, which creates and changes them. Files covered:
 
 Status: the inventory implemented on 2026-12-19 (#90), the edit of one item (#94), of several (#96) and of the
 blockers of one item (#98) and the milestones (#100) on 2026-12-19, the type of an item (#175), the hierarchy and the
-last comment (#176) on 2026-12-23. Tickets: #13, #90, #94, #96, #98, #100, #175, #176.
+last comment (#176) on 2026-12-23, the head of the page, its figures, its filters on one line and the chips of its
+table (#204) on 2026-12-24. Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204.
 
 ## 1. Business need
 
@@ -43,45 +44,55 @@ then the one user of the machine sees everything.
 
 #### The page
 
-- **R1.** When `GET /work-items` is requested, HERMES answers 200 with a page titled "Work items · HERMES" that shows
-  the heading "Work items", the line "<project> on <host>", "<n> work items in the cache." ("1 work item in the
-  cache."), the refresh line and the notice of `work-queues.md` R25, and the inventory of the cached work items of
-  the profile's project (`storage.md` R13), open and closed (BKL-01, the header of BKL-18). Above the inventory it
-  also shows the alert of the releases out of order and the panel of the dependencies, when they have something to
-  say (`dependencies.md` R37, R39). The page reads nothing
-  from the tracker. When the cache holds no work item of the project, it shows "The cache holds no work item: refresh
-  the backlog." in place of the inventory.
+- **R1.** When `GET /work-items` is requested, HERMES answers 200 with a page titled "Work items · HERMES" that
+  shows the heading "Work items" with, under it, the line "<project> on <host>" and when the cache was last
+  refreshed (`application-theme.md` R10) and, beside them, "Refresh" (`work-queues.md` R25) and "Export as CSV"
+  (R7); then the notice of `work-queues.md` R25, the card of figures (R3), the panels, the filters (R2) and the
+  inventory of the cached work items of the profile's project (`storage.md` R13), open and closed (BKL-01, the
+  header of BKL-18). The panels stand between the figures and the filters, in this order, each only when it has
+  something to say: the dashboard of a release (`forecast.md` R17), the alert of the releases out of order
+  (`dependencies.md` R39), then, folded, "Team flow" (`forecast.md` R24), "Dependencies" (`dependencies.md` R37) and
+  "Backlog hygiene" (R6). The page reads nothing from the tracker. When the cache holds no work item of the project,
+  it shows the heading with "Refresh", then "The cache holds no work item: refresh the backlog." and nothing else.
 - **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12):
   `state`, "open" or "closed"; `milestone`, the exact title of the item's milestone; `label`, one of the item's
   labels, exactly; `type`, "tracked" or "development" (R18). An empty value, another parameter or another value of
-  `state` or `type` filters nothing. A form gives the four filters as lists: the two states, the milestones and the
-  labels that the cached items carry, in alphabetical order (the correction of BKL-13), then the two types,
-  "development" and "tracked request", each list with "all" first and the active value selected. When a filter is active,
-  the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear all" linking to the
-  page without filters. When the milestone filter names a release, its dashboard comes above the counts
-  (`forecast.md` R17), and the panel "Team flow" stands above them on every display (`forecast.md` R24). When no item passes, the page shows "No work item passes these filters." in place of the
-  table.
-- **R3.** When the inventory is shown, five counters count the filtered list (BKL-14): "<n> work items" ("1 work
-  item"), linking to the page without filters; "<o> open" and "<c> closed", each linking to the page with that state
-  as its only filter; "<d> developments" ("1 development") and "<t> tracked requests (<p> %)" ("1 tracked request"),
-  each linking to the page with that type as its only filter (R18). The share <p> is the tracked requests among the
-  list, rounded to the nearest whole number, a half going to the even one, and 0 for an empty list: it is the split
-  between the two types (the rest of BKL-01).
-- **R4.** When the inventory has items, it lists them by number, children under their parent (R20), in a table (BKL-15, BKL-16): "Item", "#<number>"
-  linking to its web address; "Title", as text (markup in a title is shown, never interpreted); "State", "open" or
-  "closed"; "Type", "tracked request" or "development" (R18); "Milestone"; "Assignees" and "Labels", each separated
-  by ", "; "Completeness" (R5); "Updated", the day of the last update.
+  `state` or `type` filters nothing. A form gives the four filters on one line that wraps (`application-theme.md`
+  R12). The state is a segmented row, "All", "Open" and "Closed": each segment sends its state with the lists as
+  they are set, the one of the address is pressed, and each says how many cached items it would list with the other
+  filters of the address. Then come three lists: the milestones and the labels that the cached items carry, in
+  alphabetical order (the correction of BKL-13), and the two types, "development" and "tracked request", each list
+  with "all" first and the active value selected. "Filter" sends the lists and keeps the state of the address. When
+  a filter is active, the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear
+  all" linking to the page without filters. When no item passes, the page shows "No work item passes these filters."
+  in place of the table.
+- **R3.** When the cache holds work items, a card of figures (`application-theme.md` R11) says, in this order
+  (BKL-14): "in the cache", the work items of the project, whatever the filters; then, of the filtered list, "open",
+  "closed", "developments" ("development" for one) and "tracked requests" ("tracked request" for one, R18), with the
+  note "<p> %" beside its number. The share <p> is the tracked requests among the list, rounded to the nearest whole
+  number, a half going to the even one, and 0 for an empty list: it is the split between the two types (the rest of
+  BKL-01). A line above the table says how many items the list has, "<n> work items" ("1 work item"), then what the
+  completeness counts (R5).
+- **R4.** When the inventory has items, it lists them by number, children under their parent (R20), in a table
+  (BKL-15, BKL-16): "Item", "#<number>" linking to its web address, in the monospace; "Title", as text (markup in a
+  title is shown, never interpreted); "State", "open" or "closed" in a chip, green when closed
+  (`application-theme.md` R8); "Type", "tracked request" or "development" (R18); "Milestone", in the monospace;
+  "Assignees", separated by ", "; "Labels", each in a plain chip; "Completeness" (R5); "Updated", the day of the
+  last update, in the monospace.
 - **R5.** When the page shows an item, its completeness counts one point for each of what the item has, among what
   the profile can tell (BKL-17, corrected): a workflow state of the profile, compared without case; a theme, a label
   that starts with the theme prefix of the profile; a milestone; an assignee. The state counts only when the profile
-  has a `dependencies` object, the theme only when that object has `themes`. The cell says "<points>/<possible>",
-  followed by ": no <what is missing>, …" when points are missing, in the order state, theme, milestone, assignee.
-  A line above the table says what the score counts.
-- **R6.** When the filtered list has open items, a folded panel "Backlog hygiene" counts, among them (BKL-09): the
-  items without milestone, without assignee, without label, and the stale ones, not updated for 30 days or more
-  today, the day of the machine. Under the counts it lists the stale items by number, "#<number>" linked, the title
-  and "last updated on <day>", the first 20, then "+ <h> more." when some are left out. An item whose update day is
-  unknown is not stale.
+  has a `dependencies` object, the theme only when that object has `themes`. The cell says "<points>/<possible>" in
+  a chip; when points are missing the chip is outlined (`application-theme.md` R8) and "no <what is missing>, …" is
+  written under it, in the order state, theme, milestone, assignee. The line above the table says what the score
+  counts (R3).
+- **R6.** When the filtered list has open items, a folded panel "Backlog hygiene" (`application-theme.md` R11)
+  counts, among them (BKL-09): the items without milestone, without assignee, without label, and the stale ones, not
+  updated for 30 days or more today, the day of the machine. The line of its title gives the four counts, "<m>
+  without milestone · <a> without assignee · <l> without label · <s> not updated for 30 days"; unfolded, the panel
+  repeats them in a sentence that says among how many open items, then lists the stale items by number, "#<number>"
+  linked, the title and "last updated on <day>", the first 20, then "+ <h> more." when some are left out. An item
+  whose update day is unknown is not stale.
 - **R18.** When HERMES tells the type of a work item, the item is a "tracked request" when a link of the project's
   store names its number among the work items of a request (`links.md` R1), whatever the request and however many
   name it, and a "development" otherwise (the rest of BKL-01). The type is read when the page or the export is
@@ -131,7 +142,8 @@ then the one user of the machine sees everything.
   (R18); the two blocker columns give the numbers declared in the item's blocked-by section (`dependencies.md`
   R1), lifted requests left out, separated by a space, and are empty when the profile has no `dependencies` object.
   A text field that starts with "=", "+", "-" or "@" is preceded by an apostrophe, so that a spreadsheet does not
-  run it as a formula. The page links to the export with its current filters.
+  run it as a formula. Beside its title, the page links to the export with its current filters, "Export as CSV", a
+  link with the look of a neutral button (`application-theme.md` R10).
 
 #### Editing one work item
 
@@ -262,11 +274,12 @@ then the one user of the machine sees everything.
 
 ### Errors and edge cases
 
-- An empty cache: the message of R1, with the refresh line; no filter form, no counters, no export link.
+- An empty cache: the message of R1, with the heading and "Refresh"; no figures, no panel, no filter form, no export
+  link.
 - A filter value that no cached item carries (a milestone renamed since): no item passes; the active filter is shown
   and can be removed (R2).
-- A profile without request tracker, or a project without any link: every item is a development, the counter of
-  the tracked requests says "0 tracked requests (0 %)", and the filter `type=tracked` keeps no item (R2).
+- A profile without request tracker, or a project without any link: every item is a development, the figure of
+  the tracked requests says 0 with "0 %", and the filter `type=tracked` keeps no item (R2).
 - A link that names a work item the cache does not hold: it changes nothing. A link added or removed on the page of
   the links: the type follows at the next display, without a refresh (R18).
 - Links that cannot be read: every item is a development (R18); the page of the links is the one that says what is
@@ -314,13 +327,15 @@ then the one user of the machine sees everything.
 
 - R1: the demo items from the cache with the header, nothing read from the tracker; the empty cache
   (`BacklogPageTest.kt::showsTheCachedWorkItems`).
-- R2: each filter, the type included, their combination, the ignored values, the lists of the form, the active
-  filters and their links, no item passing (`BacklogTest.kt::filtersTheBacklog`,
+- R2: each filter, the type included, their combination, the ignored values, the segmented row of the state with
+  its counts and its pressed segment, the lists of the form, "Filter" keeping the state, the active filters and their
+  links, no item passing (`BacklogTest.kt::filtersTheBacklog`,
   `BacklogPageTest.kt::filtersByTheAddress`).
 - R3: the counts by state and by type, the share rounded, a half included, an empty list
-  (`BacklogTest.kt::countsTheBacklog`); the five counters of a filtered list and their links
-  (`BacklogPageTest.kt::countsTheFilteredList`); the fixture `backlogCounters` replays.
-- R4: the columns of a row, the type included, the order, an item without web address, markup in a title
+  (`BacklogTest.kt::countsTheBacklog`); the card of figures of the whole list and of a filtered one, and the count
+  above the table (`BacklogPageTest.kt::countsTheFilteredList`); the fixture `backlogCounters` replays.
+- R4: the columns of a row, the type included, the order, the chips of the state and of the labels, the monospace
+  of the number, the milestone and the day, an item without web address, markup in a title
   (`BacklogPageTest.kt::listsEachWorkItemInARow`).
 - R19: the parents kept and left out, the tasks, the comment as a day and one line, comments that could not be read
   (`HierarchyTest.kt::makesTheHierarchyOfTheCachedItems`); a refresh that reads the demo's hierarchy, one whose
@@ -561,7 +576,26 @@ catalogue.
   to keep in step. The links name the numbers of the profile's own project (`links.md`), so no project is compared.
 - **The type is a word in its column, without a chip** (2026-12-23, #175): the reference shows a coloured badge.
   In the theme of the application a chip tells what needs attention (`application-theme.md` R8), and neither type
-  does; the counters and the filter are what makes the split readable.
+  does; the figures and the filter are what makes the split readable.
+- **The figures are not links any more** (2026-12-24, #204): each of the five counters opened the list filtered to
+  it, which hid a filter under a number and left the form saying something else. The segmented row of the state and
+  the list of the types do it, with the other filters kept, and a card of figures of the theme has nothing to click.
+  Rejected: figures as links, a second way to filter beside the form.
+- **The figures count the filtered list, "in the cache" the whole project** (2026-12-24, #204): the sentence "<n>
+  work items in the cache." became the first figure, and the four others still follow the filters, as the counters
+  did. The count of the list itself is the line above the table, where the list starts.
+- **The state is a row of submit buttons of the form, without script** (2026-12-24, #204): each segment is a button
+  named `state` that sends its value with the lists, so that one click changes the state and keeps the rest.
+  "Filter" is a button named `state` too, with the state of the address: without it, sending the lists would drop
+  the state. A segment counts what it would list, over the items that pass the other filters, not over the whole
+  cache.
+- **The panels stand above the filters, not after the table** (2026-12-24, #204): the inventory has hundreds of rows
+  and no end in sight, so a panel after it would never be seen. Folded, the three panels take one line each, and
+  their line says what the reader would open them for. The dashboard of a release and the alert of the releases out
+  of order stay open: they are what the page was asked for.
+- **A closed item is green, an incomplete one outlined** (2026-12-24, #204): "closed" is "done" in the theme, and an
+  item that lacks a milestone or an assignee is to watch, never an error. An open item and a complete one are plain
+  chips: the word and the figure are always there, the colour only repeats them. The type stays a word (above).
 - **The split rate is the share written in the counter of the tracked requests** (2026-12-23, #175), as in the
   reference, whose header has no other figure for it; a half goes to the even number, as the reference rounds and
   as the other shares of the application do (`themes.md`, `forecast.md`).

@@ -310,8 +310,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   release. The pairs are sorted by the version of the blocked item's release, then by its number, then in the order
   declared (DEP-17).
 - **R37.** When the work items page or the themes page is shown and an open work item of the cache declares a blocker
-  (R35), whatever the filter of the page, it shows a folded panel "Dependencies" (DEP-16). Its summary says how many
-  items are blocked, and "cycle" when themes are on a cycle (R34). Unfolded, it says which section the blockers are
+  (R35), whatever the filter of the page, it shows a folded panel "Dependencies" (DEP-16), a folded panel of the
+  theme (`application-theme.md` R11). The line of its title says how many items are blocked, "<n> blocked items",
+  and "cycle" after " · " when themes are on a cycle (R34). Unfolded, it says which section the blockers are
   read from and when a blocker no longer blocks, then lists the items of R35 in a table "<n> open work items with
   blockers": the item, "#<number>" linked; its title; its themes, when the profile names theme labels; what still
   blocks, then what is lifted, each work item as "#<number>" linked, followed by "(not in the cache)" when it was

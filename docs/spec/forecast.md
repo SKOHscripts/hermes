@@ -192,7 +192,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 #### The dashboard of a version
 
 - **R17.** When the page of work items is filtered on a release (`backlog.md` R2) that a milestone or a work item
-  names, HERMES shows the dashboard of that version above the inventory, whatever the other filters (FCS-07):
+  names, HERMES shows the dashboard of that version under the figures of the page, above its panels and its filters
+  (`backlog.md` R1), whatever the other filters (FCS-07):
   "Version <title>", the description of the milestone, "Open in the tracker" linked to its address, the two
   sentences of R16, and a table of its figures on the current day, written as in R16: progress, done, remaining,
   start date, due date, projected end, cautious date and risk (FCS-20). Then "Open work items by state", one row
@@ -250,19 +251,17 @@ random computation owes its reader: the number of trials, the seed, the history 
   without a delivery time every item is within bounds. It gives the count of each level over them all, their
   total, and the oldest of them first, 20 by default. This is the correction of FCS-27: the reference compares
   with statistics that carry no 85th percentile, so that level never shows there.
-- **R24.** When the page of work items is shown with a cache that is not empty, a closed panel "Team flow" stands
-  above the counts (FCS-08). It holds the sentence on the team throughput of R16; "Delivery time: 85 % of the
-  closed work items were delivered within <n> days (median <m> days, over <k> work items).", absent without a
-  sample; and, when the profile has its `dependencies`, the bottlenecks of the listed work items (R22) as a
-  table of state, a near-final one marked and the bottleneck tagged, count, median age, oldest age and oldest
-  work item, linked, or "Bottlenecks: no open work item listed below has the day it entered its state, tracking
-  has not started yet."; and the stuck work items of the whole cache (R23): their counts by level with the two
-  thresholds, "The <n> oldest of <total> are listed." when some are not, and a table of work item, linked,
-  state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". The day an
-  item entered its state is the one the cache recorded (`storage.md` R19).
-
-#### The roadmap
-
+- **R24.** When the page of work items is shown with a cache that is not empty, a folded panel "Team flow" stands
+  among the panels above the filters (`backlog.md` R1), a folded panel of the theme (`application-theme.md` R11)
+  whose line says "throughput, delivery time, where the work waits" (FCS-08). It holds the sentence on the team
+  throughput of R16; "Delivery time: 85 % of the closed work items were delivered within <n> days (median <m> days,
+  over <k> work items).", absent without a sample; and, when the profile has its `dependencies`, the bottlenecks of
+  the listed work items (R22) as a table of state, a near-final one marked and the bottleneck tagged, count, median
+  age, oldest age and oldest work item, linked, or "Bottlenecks: no open work item listed below has the day it
+  entered its state, tracking has not started yet."; and the stuck work items of the whole cache (R23): their counts
+  by level with the two thresholds, "The <n> oldest of <total> are listed." when some are not, and a table of work
+  item, linked, state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.".
+  The day an item entered its state is the one the cache recorded (`storage.md` R19). #### The roadmap
 - **R25.** When HERMES places the releases on the roadmap on a day, it keeps those that have a start date or a
   due date and are not empty (R13). A release starts on its start date; without one, on that day, or on its due
   date when it is past. It ends on its due date; without one, on its start. The releases are sorted by start,

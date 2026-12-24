@@ -64,31 +64,40 @@ no value of its own and nothing fetched from elsewhere.
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and
   loses its boxes and its fields, and the links to an edit page go with them. The gate refuses them in any case
   (`exports-and-sharing.md` R11).
-- **R8.** When a page tells what needs attention, it writes the word in a chip of the suite theme, and the word
-  is always there: the risk of a release (green for "done", red for "overdue", an outline for "at risk", a plain
-  chip otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release
-  in the load of the roadmap (red), a change for the worse in the weekly report (an outline), a blocked item
-  in the panel of the dependencies (an outline, `dependencies.md` R37), a hierarchy or last comments that the
-  last refresh could not read (an outline, `backlog.md` R21), a release of the capacity panel that is overdue
-  (red) or above the team throughput (an outline, `work-queues.md` R38), and a work item of the links that is
-  shared by several requests (an outline) or whose requests are all resolved (green, `links.md` R26). The bar of a
-  release on the roadmap is red when the release is late or overloaded, green when it is done, and of the colour
-  of the text otherwise (parts of FCS-29 and RPT-07).
+- **R8.** When a page tells what needs attention, it writes the word in a chip of the suite theme, and the word is
+  always there: the risk of a release (green for "done", red for "overdue", an outline for "at risk", a plain chip
+  otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release in the load
+  of the roadmap (red), a change for the worse in the weekly report (an outline), a blocked item in the panel of the
+  dependencies (an outline, `dependencies.md` R37), a hierarchy or last comments that the last refresh could not
+  read (an outline, `backlog.md` R21), a release of the capacity panel that is overdue (red) or above the team
+  throughput (an outline, `work-queues.md` R38), and a work item of the links that is shared by several requests (an
+  outline) or whose requests are all resolved (green, `links.md` R26), and, in the inventory, a closed work item
+  (green) and a completeness that lacks points (an outline, `backlog.md` R4, R5). The bar of a release on the
+  roadmap is red when the release is late or overloaded, green when it is done, and of the colour of the text
+  otherwise (parts of FCS-29 and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
   team" on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links",
   "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
   "Sign in" on the sign-in page and "Create the administrator" on the first start. Every other button is
   neutral. A page that only reads has no main button, and a button that deletes is never the main one.
 - **R10.** On a page that says when the cache was last refreshed ("To do", "Work items", "Themes", "Milestones",
-  "Report"), the title stands with the line under it and, beside them, the buttons of the page, which go under
-  them when the width lacks. The line names the project and its tracker (R5), then says " · last refresh
-  <yyyy-MM-dd HH:mm>", the time in the monospace, or " · never refreshed". Where the page can refresh the cache
-  ("To do", "Work items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme
-  (`work-queues.md` R25).
+  "Report"), the title stands with the line under it and, beside them, the buttons of the page, which go under them
+  when the width lacks. The line names the project and its tracker (R5), then says " · last refresh <yyyy-MM-dd
+  HH:mm>", the time in the monospace, or " · never refreshed". Where the page can refresh the cache ("To do", "Work
+  items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme (`work-queues.md` R25). A
+  download of the page stands there too, as a link with the look of a neutral button: "Export as CSV" on "Work
+  items" (`backlog.md` R7).
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
-  monospace over its name, a note beside the number when it has one. When a page folds a part, the part is a
-  folded panel of the theme, after the content: a title, then a line in the secondary colour that says what the
-  panel holds. "To do" is the first page that does both (`work-queues.md` R22, R38 to R40).
+  monospace over its name, a note beside the number when it has one. When a page folds a part, the part is a folded
+  panel of the theme: a title, then a line in the secondary colour that says what the panel holds. The folded panels
+  come after the content ("To do", `work-queues.md` R22, R38 to R40), or above the list when the content is a list
+  without an end in sight: between the figures and the filters on "Work items" (`backlog.md` R1, R3, R6), above the
+  table on "Themes" (`dependencies.md` R37).
+- **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
+  lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
+  count in the monospace and the active one pressed; the other filters are lists, then "Filter". In a table of work
+  items, a number, a version and a day are in the monospace and stay on one line, and each label is a plain chip.
+  "Work items" is the first page that does both (`backlog.md` R2, R4).
 
 ### Business rules and data
 
@@ -166,8 +175,11 @@ no value of its own and nothing fetched from elsewhere.
   stylesheet lets the buttons go under the title
   (`tools/test_application_theme.py::ApplicationThemeTest.test_title_and_buttons_wrap`).
 - R11: a card of figures and a folded panel as the theme's components, with the number, its name, its note, the
-  title of the panel and its line (`ThemeTest.kt::showsFiguresAndFoldedPanels`); "To do" looked at in Chromium at
-  1280 and 360 px, light and dark, on the demo (manual check, listed in the pull request).
+  title of the panel and its line (`ThemeTest.kt::showsFiguresAndFoldedPanels`); "To do" and "Work items" looked at
+  in Chromium at 1280 and 360 px, light and dark, on the demo (manual check, listed in the pull request).
+- R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
+  the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the stylesheet lets the line
+  wrap and keeps a day on one line (`tools/test_application_theme.py::ApplicationThemeTest.test_filters_wrap`).
 
 ### Out of scope
 
@@ -230,7 +242,8 @@ None. The script keeps the path and the position of the page in the session stor
 | R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 | R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
 | R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `assets/app.css` | `ThemeTest.kt` |
+| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `TeamFlowPanel.kt`, `DependencyPanels.kt`, `assets/app.css` | `ThemeTest.kt` |
+| R12 | `Theme.kt` (`MONO`, `chip`), `BacklogPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls
 
@@ -247,7 +260,9 @@ None. The script keeps the path and the position of the page in the session stor
   none on a page that only reads, never a deletion (R9, 2026-12-24). The button carries the theme's class
   `button-primary`; the stylesheet keeps its accent under the pointer, where the rule of the plain buttons would
   grey it. The other class a page writes for a button is `button-text`, for "Refresh" beside a title (R10): it is
-  asked on every visit and must not weigh as much as the buttons of the page.
+  asked on every visit and must not weigh as much as the buttons of the page. A link that downloads carries
+  `button button-secondary`, the theme's classes: a link is not a button for the stylesheet, and a download beside
+  a title must look like the action it is (R10).
 - **One line under the title, not two** (owner, 2026-12-22, #204): the project and the last refresh were two
   paragraphs in the text colour, and "Refresh" a grey button in the second. The sentences "Last refresh: <time>."
   and "Never refreshed." became the end of the line. Rejected: keeping the button in the line, which a phone

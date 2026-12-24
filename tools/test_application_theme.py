@@ -56,6 +56,17 @@ class ApplicationThemeTest(unittest.TestCase):
         # The form of "Refresh" brings no margin of its own among the buttons.
         self.assertEqual({"margin": "0"}, rules[".actions > form"])
 
+    def test_filters_wrap(self):
+        """application-theme R12: the filters share a line that wraps, the labels of a row wrap in their cell, and a day stays on one line."""
+        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
+        rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
+        self.assertEqual("flex", rules[".filters"]["display"])
+        self.assertEqual("wrap", rules[".filters"]["flex-wrap"])
+        self.assertEqual("wrap", rules[".chips"]["flex-wrap"])
+        self.assertEqual({"white-space": "nowrap"}, rules["td .mono"])
+        # The segments of a row touch: the margin between two buttons of the application is not theirs.
+        self.assertEqual({"margin-left": "0"}, rules[".segmented button + button"])
+
 
 if __name__ == "__main__":
     unittest.main()
