@@ -19,7 +19,9 @@ import com.skohscripts.hermes.storage.BaseCopy
 import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.storage.NewerStoreException
 import com.skohscripts.hermes.storage.RecordCounts
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
@@ -66,7 +68,7 @@ internal class ItemEvents(val number: Long, val milestoneEvents: List<HistoryEve
 internal class Record(
     private val base: LearningStore,
     private val profile: Profile,
-    directory: Path,
+    private val directory: Path,
     private val err: (String) -> Unit,
     private val clock: Clock = Clock.systemUTC(),
 ) : AutoCloseable {
@@ -215,7 +217,8 @@ internal class Record(
     /**
      * The automatic copy of the day (machine-learning R42): written when the day has none, the profile would keep
      * it and the base changed since its last copy; the base is read between two writes, and compressed and checked
-     * beside them. The copies that the profile does not keep are then deleted. A copy that fails is said, leaves no
+     * beside them. The copies that the profile does not keep are then deleted, unless a base set aside waits
+     * (R43). A copy that fails is said, leaves no
      * file and deletes no other; the record goes on (R41). A base whose last refresh could not be recorded is not
      * copied, and no copy is deleted: what failed is already said.
      */
@@ -231,7 +234,8 @@ internal class Record(
                     turn.withLock { io { base.copied(snapshot.revision) } }
                 }
             }
-            io { copies.prune(copiesToKeep(copies.list().map { it.day }, keeps.backupDays, keeps.backupWeeks)) }
+            // A base set aside waits: its copies are what it can be restored from, and none is deleted (R43).
+            io { if (basesSetAside(directory).isEmpty()) copies.prune(copiesToKeep(copies.list().map { it.day }, keeps.backupDays, keeps.backupWeeks)) }
             copyFailure = null
             written
         } catch (e: CancellationException) {
@@ -257,19 +261,60 @@ internal class Record(
     }
 }
 
+/** The name a damaged base is set aside under, with its day, in the data directory (machine-learning R43). */
+internal const val DAMAGED_PREFIX = "learning-damaged-"
+
+/** The bases set aside in the data [directory], which wait for the administrator (machine-learning R43). */
+internal fun basesSetAside(directory: Path): List<Path> {
+    if (!Files.isDirectory(directory)) return emptyList()
+    return Files.list(directory).use { files -> files.toList() }.filter { it.fileName.toString().let { name -> name.startsWith(DAMAGED_PREFIX) && name.endsWith(".db") } }.sorted()
+}
+
 /**
- * Opens the record of [profile] in the data [directory] (machine-learning R38, R41): `null` for a profile that turns
- * the record off, whose base is then left as it is, and, after printing why, when the base does not open.
+ * Sets the base [file] aside under a name of the [day] that no file bears; the new name (machine-learning R43). A
+ * journal or a write-ahead log that SQLite left beside it goes with it: SQLite deletes the stale ones itself, and
+ * one it kept would be replayed into the base that replaces this one.
+ */
+private fun setAside(file: Path, day: String): Path {
+    val directory = file.parent
+    val aside = generateSequence(1) { it + 1 }.map { directory.resolve(DAMAGED_PREFIX + day + (if (it == 1) "" else "-$it") + ".db") }.first { !Files.exists(it) }
+    Files.move(file, aside)
+    for (suffix in listOf("-journal", "-wal", "-shm")) {
+        val beside = directory.resolve(file.fileName.toString() + suffix)
+        if (Files.exists(beside)) Files.move(beside, directory.resolve(aside.fileName.toString() + suffix))
+    }
+    return aside
+}
+
+/**
+ * Opens the record of [profile] in the data [directory] (machine-learning R38, R41, R43): `null` for a profile that
+ * turns the record off, whose base is then left as it is. A base that a newer HERMES wrote is left as it is too,
+ * and nothing is recorded during the run. A base that does not open otherwise, or that fails its check, is set
+ * aside, unchanged, and an empty one records in its place. Each case is said on the error output.
  */
 internal fun openRecord(profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC()): Record? {
     if (profile.learning?.record == false) return null
     val file = directory.resolve(LEARNING_FILE)
-    return try {
-        createDataDirectory(directory)
-        Record(LearningStore.open(file), profile, directory, err, clock)
-    } catch (e: Exception) {
+    fun notRecorded(e: Exception): Record? {
         err("learning base $file: ${e.message}")
         err("The history of the work items is not recorded during this run.")
-        null
+        return null
     }
+    val base = try {
+        createDataDirectory(directory)
+        LearningStore.open(file)
+    } catch (e: NewerStoreException) {
+        return notRecorded(e)
+    } catch (e: Exception) {
+        if (!Files.isRegularFile(file)) return notRecorded(e)
+        try {
+            val aside = setAside(file, LocalDate.now(clock.withZone(ZoneId.systemDefault())).toString())
+            err("learning base $file: ${e.message}")
+            err("The base was set aside as ${aside.fileName}, and an empty one records again; the copies of $COPIES_DIRECTORY/ are kept until it is dealt with.")
+            LearningStore.open(file)
+        } catch (second: Exception) {
+            return notRecorded(e)
+        }
+    }
+    return Record(base, profile, directory, err, clock)
 }

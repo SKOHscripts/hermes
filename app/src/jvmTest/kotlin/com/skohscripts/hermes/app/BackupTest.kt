@@ -134,4 +134,64 @@ class BackupTest {
         }
         LearningStore.open(dir.resolve("learning.db")).use { assertEquals(1L, it.content().items) }
     }
+
+    private fun damaged() = Files.list(dir).use { files -> files.map { it.fileName.toString() }.filter { it.startsWith("learning-damaged-") }.sorted().toList() }
+
+    /**
+     * machine-learning R43: a base that does not open as a learning base, or that fails its check, is set aside
+     * under a dated name, unchanged; an empty base records again, and no copy is
+     * deleted while a base set aside waits. A base of a newer HERMES is not damaged: it stays where it is, and
+     * nothing is recorded during the run.
+     */
+    @Test
+    fun setsADamagedBaseAside() = runTest {
+        val keeps = keeping(days = 1, weeks = 0)
+        val base = dir.resolve("learning.db")
+        day("2026-03-02", keeps, count = 2)
+        assertEquals(listOf("2026-03-02"), copies().map { it.day })
+
+        // The file is no longer a database.
+        Files.writeString(base, "This is not a database, and it is longer than the header of one: ".repeat(8))
+        val bytes = Files.readAllBytes(base)
+        val errors = mutableListOf<String>()
+        LocalStore.open(dir.resolve("hermes.db")).use { store ->
+            openRecord(keeps, dir, errors::add, noon("2026-03-03"))!!.use { record ->
+                assertEquals(2, errors.size, errors.toString())
+                assertTrue(errors[0].startsWith("learning base $base: "), errors[0])
+                assertEquals("The base was set aside as learning-damaged-2026-03-03.db, and an empty one records again; the copies of backups/ are kept until it is dealt with.", errors[1])
+                assertEquals(listOf("learning-damaged-2026-03-03.db"), damaged())
+                assertContentEquals(bytes, Files.readAllBytes(dir.resolve("learning-damaged-2026-03-03.db")))
+                refreshCache(InMemoryTracker(listOf(WorkItem(7, "Seven", WorkItemState.OPEN, ""))), store, settings, keeps.tracking(), record)
+                record.backUp().join()
+            }
+        }
+        LearningStore.open(base).use { assertEquals(BaseContent(1, 0, 0, "2026-03-03", "2026-03-03"), it.content()) }
+        // One day is kept, and yet the copy of the day before stays: it is what the base can be restored from.
+        assertEquals(listOf("2026-03-02", "2026-03-03"), copies().map { it.day })
+        assertEquals(listOf("learning base $base: ", "The base was set aside"), errors.map { it.take(if (it.startsWith("The")) 22 else "learning base $base: ".length) })
+
+        // A base that opens and fails the check of SQLite: a page of it was overwritten. A second one of the day gets another name.
+        LearningStore.open(base).use { store ->
+            store.recordRefresh(settings.apiUrl, settings.project, (1..400L).map { com.skohscripts.hermes.core.learning.RecordedItem(it, "Item $it", "Text ".repeat(200), WorkItemState.OPEN) }, "2026-03-03", "2026-03-03T13:00:00Z")
+        }
+        java.io.RandomAccessFile(base.toFile(), "rw").use { file -> file.seek(8192); file.write(ByteArray(4096) { 0x5A }) }
+        errors.clear()
+        openRecord(keeps, dir, errors::add, noon("2026-03-03"))!!.close()
+        assertEquals(2, errors.size, errors.toString())
+        assertEquals(listOf("learning-damaged-2026-03-03-2.db", "learning-damaged-2026-03-03.db"), damaged())
+
+        // The bases set aside are dealt with: the next copy deletes those the profile does not keep.
+        damaged().forEach { Files.delete(dir.resolve(it)) }
+        day("2026-03-04", keeps, count = 3)
+        assertEquals(listOf("2026-03-04"), copies().map { it.day })
+
+        // A base of a newer HERMES is sound: it is left where it is, and this run records nothing.
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$base").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 99") } }
+        val newer = Files.readAllBytes(base)
+        errors.clear()
+        assertNull(openRecord(keeps, dir, errors::add, noon("2026-03-05")))
+        assertEquals("The history of the work items is not recorded during this run.", errors[1])
+        assertContentEquals(newer, Files.readAllBytes(base))
+        assertEquals(emptyList(), damaged())
+    }
 }

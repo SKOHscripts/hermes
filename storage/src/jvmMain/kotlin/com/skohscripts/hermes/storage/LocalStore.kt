@@ -33,7 +33,10 @@ data class DescriptionBackup(val text: String, val savedAt: Instant)
 private val TEXTS = ListSerializer(String.serializer())
 
 /** Why a file was not opened (storage R3, R4). */
-class StoreOpenException(message: String) : Exception(message)
+open class StoreOpenException(message: String) : Exception(message)
+
+/** A file that a newer HERMES wrote: sound, and not to be touched by this one (machine-learning R43). */
+class NewerStoreException(message: String) : StoreOpenException(message)
 
 /**
  * The local store, one SQLite file (docs/spec/storage.md). Its functions are blocking: a caller in a coroutine runs

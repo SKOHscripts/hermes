@@ -375,7 +375,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     `WorkItem` and `Milestone`. Labels and assignees are each one column, a JSON array of texts.
   - `refreshedAt(tracker, project)` (R12): the time of the project's last refresh, or `null`.
   - `setting(tracker, project, key)` and `saveSetting(tracker, project, key, value)` (R17).
-  - `close()`: closes the driver. `StoreOpenException` carries the messages of R3 and R4.
+  - `close()`: closes the driver. `StoreOpenException` carries the messages of R3 and R4; `NewerStoreException`,
+    one of them, is what the learning base throws for a file of a newer HERMES (`machine-learning.md` R43).
 - The SQL is in `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`: the migrations `0.sqm`,
   `1.sqm`, `2.sqm` and `3.sqm`, and the queries `DescriptionBackup.sq`, `Cache.sq`, `Setting.sq` and `ReleaseNote.sq`; SQLDelight generates the database class
   `HermesDatabase` and its queries into `storage/build/`, and derives the schema from the migrations.

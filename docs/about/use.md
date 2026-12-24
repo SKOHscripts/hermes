@@ -239,10 +239,12 @@ that it records, and in which file. To turn the record off, set `learning.record
 keep one project out of it, list its path under `learning.excluded`. Once a day, after the first refresh, HERMES also
 writes a compressed copy of that file into `backups/` of the data directory, checks that the copy reads back, and keeps
 the copies of the last 7 days and the first copy of each of the last 4 weeks (`learning.backupDays` and
-`learning.backupWeeks` on the "Settings" page; 0 for both writes none). The files are yours: delete `learning.db` and
-`backups/` while HERMES is stopped to forget everything. Neither the base nor its copies are encrypted yet: your data
-directory is readable by your user only, and a backup of your home directory copies them as they are. The rules are in
-the [machine learning specification](../spec/machine-learning.md).
+`learning.backupWeeks` on the "Settings" page; 0 for both writes none). If `learning.db` is damaged, HERMES sets it
+aside as `learning-damaged-<day>.db`, starts a new one, says so at its start, and deletes no copy until you have deleted
+the file set aside. To restore a copy, stop HERMES and unpack `backups/learning-<day>.db.gz` over `learning.db`. The
+files are yours: delete `learning.db` and `backups/` while HERMES is stopped to forget everything. Neither the base nor
+its copies are encrypted yet: your data directory is readable by your user only, and a backup of your home directory
+copies them as they are. The rules are in the [machine learning specification](../spec/machine-learning.md).
 
 To show the state of the requests to a person who has no role, the administrator creates a share link on the
 "Roles" page. Whoever opens it reads the links, the work items, the milestones, the themes and the report, and

@@ -170,13 +170,17 @@ class RecordTest {
     }
 
     /**
-     * machine-learning R41: a base that does not open, or that fails during a refresh, stops nothing: the reason
-     * goes to the error output, the cache is refreshed, and the file is left as it is.
+     * machine-learning R41: a base that this HERMES cannot read, written by a newer one, or that fails during a
+     * refresh, stops nothing: the reason goes to the error output, the cache is refreshed, and the file is left as
+     * it is.
      */
     @Test
     fun aBaseThatFailsStopsNothing() = runTest {
+        fun newer(file: java.nio.file.Path) = java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { c ->
+            c.createStatement().use { s -> s.execute("CREATE TABLE learning_item (number INTEGER)"); s.execute("PRAGMA user_version = 99") }
+        }
         val file = dir.resolve(LEARNING_FILE)
-        file.writeText("This is not a database, and it is longer than the header of one: ".repeat(8))
+        newer(file)
         val bytes = file.readBytes()
         assertNull(openRecord(example, dir, err::add))
         assertEquals(2, err.size, err.toString())
@@ -185,7 +189,7 @@ class RecordTest {
         assertContentEquals(bytes, file.readBytes())
         val env = mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN)
         Files.createDirectories(dir.resolve("xdg/hermes"))
-        dir.resolve("xdg/hermes/$LEARNING_FILE").writeText("This is not a database, and it is longer than the header of one: ".repeat(8))
+        newer(dir.resolve("xdg/hermes/$LEARNING_FILE"))
         assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()), env, MemoryKeyring(), {}, err::add) { null }).stop()
         assertEquals(4, err.size, err.toString())
 

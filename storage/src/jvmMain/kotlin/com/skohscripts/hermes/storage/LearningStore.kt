@@ -207,7 +207,8 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
 
         /**
          * Opens [file], creating it or upgrading its schema in one transaction, or refuses it without writing: a
-         * base of a newer HERMES, or a file that is no learning base (the rules of [LocalStore.open], storage R1 to R4).
+         * base of a newer HERMES ([NewerStoreException]), a file that is no learning base (the rules of
+         * [LocalStore.open], storage R1 to R4), or a base that fails the check of SQLite (machine-learning R43).
          */
         fun open(file: Path): LearningStore {
             val driver = JdbcSqliteDriver("jdbc:sqlite:$file")
@@ -217,7 +218,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
                 database.transaction {
                     val version = driver.long("PRAGMA user_version")
                     when {
-                        version > schema.version -> throw StoreOpenException(
+                        version > schema.version -> throw NewerStoreException(
                             "The learning base $file has schema version $version, newer than version ${schema.version} " +
                                 "that this HERMES knows: open it with a newer HERMES.",
                         )
@@ -230,6 +231,9 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
                         }
                     }
                 }
+                // SQLite's own check of the file, which reads it once: a quarter of a second for 100,000 work items.
+                val check = driver.text("PRAGMA quick_check(1)")
+                if (check != "ok") throw StoreOpenException("The learning base $file fails the check of SQLite: $check")
                 return LearningStore(driver, database)
             } catch (e: Throwable) {
                 driver.close()
@@ -239,5 +243,8 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
 
         private fun JdbcSqliteDriver.long(sql: String): Long =
             executeQuery(null, sql, { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L) }, 0).value
+
+        private fun JdbcSqliteDriver.text(sql: String): String =
+            executeQuery(null, sql, { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getString(0).orEmpty() else "") }, 0).value
     }
 }

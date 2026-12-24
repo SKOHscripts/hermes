@@ -18,8 +18,9 @@ Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, ex
 the history of the tracker, on 2026-12-24 (#218): the base in its own file (R41), the work items and the events that
 a refresh shows (R5, R6), the history of the tracker with its real days and its first reading in the background, the
 closed work items first (R6, R57, but the older comments, which come with R39), the forecast of each open release at
-each refresh (the second sentence of R19), the automatic copies of the base (R42, but their error on the learning
-page, which comes with R35), the switch of the record (R38), the exclusion of a project (R8) and the keys `record`,
+each refresh (the second sentence of R19), the automatic copies of the base and a damaged base set aside (R42,
+R43, but what the learning page says and offers of them, which comes with R35 and R44), the switch of the record
+(R38), the exclusion of a project (R8) and the keys `record`,
 `excluded`, `backupDays` and `backupWeeks` (R36); § What a refresh records, § What the history of the tracker gives
 and § The automatic copies say exactly what. Tickets: #215 and #30; one by wave: #218 (the
 record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
@@ -158,7 +159,8 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
 - **R43.** When the base cannot be opened, or fails its check at start, HERMES moves it aside under a dated name,
   starts an empty base that records again, shows the current figures on every page, and says so on the learning
   page, where the administrator finds "Restore the copy of <day>" for each automatic copy. HERMES restores nothing
-  by itself.
+  by itself, and deletes no automatic copy while a base set aside waits. A base that a newer HERMES wrote is not
+  damaged: it stays where it is, and nothing is recorded during the run (R41).
 - **R44.** When the administrator asks "Save the base to a file", HERMES answers the file
   `hermes-learning-<day>.db.gz`, a copy as R42 makes them, which carries the version of its format. When the
   administrator gives such a file, or chooses an automatic copy, to restore, HERMES refuses a file it cannot read
@@ -480,6 +482,14 @@ background: no page waits for it, and one copy is written at a time.
   each copy, and after a refresh that had no copy to write; only the files named as copies are touched. With
   `backupDays` at 0, the first copy of a week is the only one written: a copy that would be deleted at once is not
   written. With both at 0, none is written and those that exist are deleted at the next refresh.
+- **A damaged base** (R43) is one that SQLite does not open, a file that is no learning base, or a base that fails
+  the check SQLite runs at each start (`quick_check`). It is renamed `learning-damaged-<day>.db` in the data
+  directory (`-2`, `-3` for another one of the day), unchanged, with the journal or the write-ahead log SQLite left
+  beside it when there is one; an empty `learning.db` records in its place. Two lines say so on the error output:
+  "learning base <file>: <message>", then "The base was set aside as <name>, and an empty one records again; the
+  copies of backups/ are kept until it is dealt with." While a file so named is in the data directory, copies are
+  written and none is deleted: they are what the base can be restored from. The administrator deals with it by
+  deleting the file set aside, or, with R44, by restoring a copy.
 - **A copy made before a project was excluded still holds it**, until it is deleted in its turn. "Forget what was
   learned" deletes every copy at once (R8, planned).
 - **The copies are not encrypted**, as the base is not: the directory is readable by its user only (`storage.md`
@@ -563,15 +573,15 @@ changes nothing is not accepted.
   nothing.
 - **A proposal whose ground changed** (the blocker was declared, the item got a release, the work item moved): it is
   withdrawn at the next refresh, without an answer recorded.
-- **A base that does not open** (a file that is no learning base, a base of a newer HERMES, a directory that
-  cannot be written), or that fails during a refresh: HERMES says why on its error output ("learning base <file>:
+- **A base that this HERMES must not touch or cannot replace** (a base of a newer HERMES, a directory that cannot
+  be written), or that fails during a refresh: HERMES says why on its error output ("learning base <file>:
   <message>", then "The history of the work items is not recorded during this run.", or "learning base:
-  <message>" for one refresh), leaves the file as it is, refreshes the cache and answers every page (R41). Setting
-  a damaged base aside is R43.
+  <message>" for one refresh), leaves the file as it is, refreshes the cache and answers every page (R41).
 - **A demo**: its trackers are synthetic; no base is opened and nothing is recorded.
-- **A damaged base**: R43. **A copy that cannot be written** (a full disk, a directory that cannot be created):
-  "learning base: the copy of <day> failed: <message>" on the error output and, with R35, on the learning page; the
-  record goes on, and the next refresh tries again.
+- **A damaged base** (a file that is no learning base, a base SQLite does not open or that fails its check): set aside,
+  and an empty one records (R43, § The automatic copies). **A copy that cannot be written** (a full disk, a directory
+  that cannot be created): "learning base: the copy of <day> failed: <message>" on the error output and, with R35, on
+  the learning page; the record goes on, and the next refresh tries again.
 - **No automatic copy asked** (`backupDays` and `backupWeeks` at 0): none is written, the existing ones are deleted
   at the next refresh, and the learning page says that the base has no copy.
 - **A restored base that holds projects the installation does not follow**: they stay in the base as other projects
@@ -649,9 +659,10 @@ the others are planned.
   `LearningCopiesTest.kt::aCopyThatFailsIsDeletedAndLeavesTheOthers`,
   `LearningCopiesTest.kt::deletesTheCopiesThatAreNotKept`, `BackupTest.kt::copiesOnceADayAndPrunes`,
   `BackupTest.kt::aCopyThatFailsStopsNothing`).
-- R43, R44: a damaged base set aside; a restore that replaces and never merges; a newer format refused
-  (`BackupTest.kt::setsADamagedBaseAside`, `BackupTest.kt::aRestoreReplacesAndNeverMerges`,
-  `BackupTest.kt::refusesANewerFormat`, planned).
+- R43: a damaged base set aside, unchanged, the copies kept while it waits, a newer base left where it is
+  (`BackupTest.kt::setsADamagedBaseAside`).
+- R44: a restore that replaces and never merges; a newer format refused
+  (`BackupTest.kt::aRestoreReplacesAndNeverMerges`, `BackupTest.kt::refusesANewerFormat`, planned).
 - R11: a model worse than the current method is not shown, with its sentence
   (`GateTest.kt::keepsTheCurrentMethodWhenNotBeaten`).
 - R12, R13: the range, its examples and its reliability; "unreliable" outside 70 to 90 %
@@ -746,8 +757,9 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
   copies).
 - `LearningStore.kt` of `storage`: the base, a second SQLDelight database, `LearningDatabase`, whose migrations and
   queries live in `storage/src/commonMain/sqldelight-learning/`, apart from those of the cache. `open(file)` follows the
-  rules of the cache (`storage.md` R1 to R4): the schema version in `user_version`, a newer base and a file without
-  version refused unchanged, with `StoreOpenException`. `recordRefresh(tracker, project, items, day, at, parentsRead)`
+  rules of the cache (`storage.md` R1 to R4): the schema version in `user_version`, a newer base
+  (`NewerStoreException`) and a file without version refused unchanged, with `StoreOpenException`, as is a base that
+  fails `PRAGMA quick_check` (R43). `recordRefresh(tracker, project, items, day, at, parentsRead)`
   reads the base's copies, inserts the events of each work item, then inserts or updates the work item and marks every
   work item listed with the instant of the refresh, in one transaction, and returns `RecordCounts`; `waiting(tracker,
   project, limit)` lists the work items whose history was not read, in the order of R57; `recordHistory(tracker,
@@ -766,7 +778,9 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
   deletes the copies that are not kept (`prune`).
 - `Record.kt` of `app`: `openRecord(profile, directory, err, clock)` opens `learning.db` (`LEARNING_FILE`) in the
   data directory, or gives no record: for a profile whose `learning.record` is false, without touching the file,
-  and for a base that does not open, after two lines on the error output. `Record.refreshed(items, hierarchy)`
+  and for a base of a newer HERMES (`NewerStoreException`) or one it cannot replace, after two lines on the error
+  output. A base that does not open otherwise is set aside under `DAMAGED_PREFIX` and replaced by an empty one
+  (R43); `basesSetAside(directory)` lists those that wait. `Record.refreshed(items, hierarchy)`
   removes the excluded projects, then records the work items of the profile's project, on `Dispatchers.IO`, one
   refresh at a time: two pages may refresh at once, and each record reads the base's copies before it writes. What
   the base throws is caught there and printed, so that no refresh fails for the base (R41).
@@ -856,10 +870,11 @@ refused, day; "Not unusual" is one of them). None is in an export of `exports-an
 
 ### Traceability
 
-The first five rows exist; the others are planned.
+The first six rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
+| R43 (a damaged base set aside) | `app/Record.kt`, `LearningStore.kt` | `BackupTest.kt` |
 | R42 (the automatic copies), R36 (their two keys) | `core/learning/Copies.kt`, `LearningCopies.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt`, `Profile.kt` | `CopyRulesTest.kt`, `LearningCopiesTest.kt`, `BackupTest.kt`, `ProfileTest.kt` |
 | R19 (the forecasts of a refresh) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt` |
 | R5, R6, R8, R57 (the record of a refresh, the history of the tracker) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt` |
@@ -979,7 +994,7 @@ The first five rows exist; the others are planned.
   - *The record is a parameter of the refresh*, never a listener nor a global: `refreshCache` cannot be called
     without saying which record it feeds, `null` included, so a new page that refreshes cannot forget it silently.
   - *The base opens once, at start*, and a base that does not open is not retried during the run: the error output
-    says so once, and R43 will set a damaged base aside.
+    says so once, and R43 sets a damaged base aside.
   - *`learning.enabled` waits for the first learned wave* (#220): a key that changes nothing is not accepted, so
     the refusal of "learning on, record off" (R38) is tested with it.
   - *An excluded path is compared as written*, on the tracker of the profile: the base names a project as the
@@ -1055,6 +1070,17 @@ The first five rows exist; the others are planned.
     failed would only fail again, and say so twice.
   - *A whole number of the profile can have a maximum*: `backupDays` and `backupWeeks` are the first keys bounded
     above, so `ProfileRule` gained `maximum`, and the schema its keyword.
+
+- **A damaged base** (#218, 2026-12-24). What must not be decided again:
+  - *Set aside means renamed, never deleted*, and HERMES restores nothing by itself: which copy is the right one is
+    the administrator's call.
+  - *A base of a newer HERMES is not damaged*: setting it aside would start an empty base beside a sound one, after
+    a downgrade. It stays, and the run records nothing.
+  - *No copy is deleted while a base set aside waits* (R43, one clause added): the base that replaces it starts
+    empty, and its daily copies would push the good ones out within a month.
+  - *The check at start is SQLite's `quick_check`*: 0.27 s on a base of 100,000 work items and a million events
+    (308 MB), measured with SQLite on 2026-12-24; `integrity_check`, 1.0 s on the same base, was left out of the
+    start. On that base a snapshot took 0.5 s and its compression 1.9 s, for a copy of 16 MB.
 
 ### Open questions
 
