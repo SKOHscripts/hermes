@@ -54,7 +54,8 @@ no value of its own and nothing fetched from elsewhere.
   page frame, headings, tables as data tables (on a card, a separator between rows, the header kept in view, the
   veil on the row under the pointer), buttons as pills, fields, groups of fields as cards, the notices (a status,
   an alert in the error colours, a note), the tiles of the home page. It writes no colour, length or font of its
-  own: every value reads a token.
+  own: every value reads a token. No page is wider than a screen of 360 px: under 40rem of width, a table wider
+  than the page scrolls sideways inside its card.
 - **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
   followed, it is shown at the scroll position it was left at (CFG-35).
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and
@@ -99,7 +100,9 @@ no value of its own and nothing fetched from elsewhere.
 - **The `wip` submodule is not initialised at build**: the build fails and says to run
   `git submodule update --init`.
 - **A browser without scripts, or private browsing without session storage**: the page is shown from its top.
-- **A narrow screen**: each row of the navigation wraps, and a wide table scrolls with the page.
+- **A narrow screen**: each row of the navigation wraps. A wide table scrolls sideways inside its card, with its
+  header; a block that a copy takes scrolls as a whole, and its tables keep the display that the copy takes; a
+  label and its field are never wider than their line. The page itself does not scroll sideways.
 - **An address that only starts like a page** (`/themesque` for `/themes`, `/work-items.csv`): it is not under
   that page, and marks nothing.
 
@@ -122,8 +125,12 @@ no value of its own and nothing fetched from elsewhere.
 - R5: the application's stylesheet reads only tokens, and every token it reads exists
   (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); the rows of the
   navigation are components of the theme at the pin, and the stylesheet only draws the line under them
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the pages
-  looked at in Firefox at 1280 and 360 px, light and dark (manual check, listed in the pull request).
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the rule
+  of the narrow screen is in the stylesheet, and leaves a table with inline styles alone
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_narrow_screen_keeps_a_table_in_its_card`); the
+  thirteen pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider
+  than the screen, and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the pages looked at in Firefox at 1280 and 360 px, light and dark
+  (manual check, listed in the pull request).
 - R6: the position kept after a form and after a link to the same page, not after a link to another page
   (manual check with the script run on a stand-in page, listed in the pull request).
 - R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it,
@@ -218,6 +225,13 @@ None. The script keeps the path and the position of the page in the session stor
 - **The header's name is not a link**: "Home" is the first entry of the navigation (`skeleton.md` R11).
 - **A table keeps its header in view against the page**, not in a card that scrolls (the preview's choice): the
   pages hold several tables, and a box that scrolls inside a page that scrolls is hard to use with a keyboard.
+  **Amended on 2026-12-24 (#204)** for a narrow screen only: under 40rem a wide table made the whole page scroll
+  sideways, header and navigation included (up to 728 px too wide at 360 px on the demo). There the table scrolls
+  sideways in its card, and its header stays with it; the card never scrolls downwards, so the page stays the
+  only thing that does. Nothing changes on a desktop.
+- **The narrow screen is a rule on the element, not a wrapper** (2026-12-24): the table itself becomes the box
+  that scrolls (`display: block`), which asks for no markup around the tables of thirteen pages. Rejected: the
+  theme's `.table-card` around each table, which limits the height and needs every page rewritten first.
 - **One system colour, for the sheet of a copy**: the tokens have no colour that stays light in both themes, and
   the copied list carries dark inline colours. Its block declares a light colour scheme and takes the system's
   canvas colour; the check of R5 reads it as a keyword. The view by release of the "To do" page, copied the same

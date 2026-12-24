@@ -67,6 +67,12 @@ table:not([style]) tbody tr + tr > * { border-top: var(--line-width) solid var(-
 table:not([style]) tbody tr:hover > * { background: var(--veil-hover); }
 table:not([style]) tbody th { font-weight: var(--weight-medium); }
 table:not([style]) caption { padding: var(--space-3) var(--space-3) var(--space-1); text-align: left; font-weight: var(--weight-bold); }
+/* On a narrow screen a wide table scrolls sideways inside its card, and the page does not; its header then stays
+   with the table. A block that a copy takes scrolls as a whole: its tables keep the display that the copy takes. */
+@media (max-width: 40rem) {
+  table:not([style]) { display: block; max-width: 100%; overflow-x: auto; }
+  #plan-copy, #release-copy { overflow-x: auto; }
+}
 
 /* ---- Buttons as pills, fields, groups of fields as cards -------------------------------------------------------- */
 button {
@@ -86,7 +92,9 @@ input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), se
 }
 input:is([type="checkbox"], [type="radio"]) { accent-color: var(--accent); }
 /* A label and its field stay together; the labels of a line wrap as units. */
-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+label {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); max-width: 100%;
+}
 label:has(textarea) { flex-direction: column; align-items: flex-start; }
 p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); max-width: none; }
 /* A setting of the profile: its name, what it changes, then its field, one under the other (settings R7). */
