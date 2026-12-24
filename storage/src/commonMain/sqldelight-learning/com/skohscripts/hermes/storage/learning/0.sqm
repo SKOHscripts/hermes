@@ -1,6 +1,7 @@
 -- Version 1: the learning base, a file of its own (docs/spec/machine-learning.md R5, R41).
--- What is known of a work item, open or closed; labels, assignees and blockers are JSON arrays of texts; first_seen is
--- the day it entered the base.
+-- What is known of a work item, open or closed; labels, assignees and blockers are JSON arrays of texts. first_seen is
+-- the day it entered the base, seen_at the instant of the last refresh that listed it, read_at the day its history
+-- was read from the tracker, null while it waits for that first reading (R57).
 CREATE TABLE learning_item (
     tracker TEXT NOT NULL,
     project TEXT NOT NULL,
@@ -21,6 +22,8 @@ CREATE TABLE learning_item (
     blocked INTEGER NOT NULL,
     blockers TEXT NOT NULL,
     first_seen TEXT NOT NULL,
+    seen_at TEXT NOT NULL,
+    read_at TEXT,
     PRIMARY KEY (tracker, project, number)
 );
 

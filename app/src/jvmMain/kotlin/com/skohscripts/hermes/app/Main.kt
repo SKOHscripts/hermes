@@ -88,11 +88,12 @@ sealed interface Launch {
 
         fun stop() {
             server.stop(0, 0)
+            // First, so that its reading in the background ends before what it reads from closes.
+            record?.close()
             release()
             demoServer?.stop()
             demoRequests?.stop()
             store.close()
-            record?.close()
             demoStoreFile?.let(Files::deleteIfExists)
         }
     }

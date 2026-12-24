@@ -38,7 +38,7 @@ class BackupTest {
             assertEquals(emptyList(), store.workItems(settings.apiUrl, settings.project))
         }
         fun held() = LearningStore.open(dir.resolve("learning.db")).use { it.counts() to it.items(settings.apiUrl, settings.project).map { item -> item.title } }
-        val recorded = BaseCounts(1, 2, 1, 1, "2026-03-18") to listOf("One", "Two")
+        val recorded = BaseCounts(1, 2, 1, 1, "2026-03-18", 2) to listOf("One", "Two")
         assertEquals(recorded, held())
         // The cache deleted and rebuilt.
         Files.delete(cache)

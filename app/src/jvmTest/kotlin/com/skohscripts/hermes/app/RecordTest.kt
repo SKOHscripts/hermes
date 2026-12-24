@@ -72,7 +72,7 @@ class RecordTest {
                 ),
                 base.events(settings.apiUrl, settings.project),
             )
-            assertEquals(BaseCounts(1, 2, 1, 5, "2026-03-10"), base.counts())
+            assertEquals(BaseCounts(1, 2, 1, 5, "2026-03-10", 2), base.counts())
         }
         assertEquals(emptyList(), err)
 
@@ -150,17 +150,17 @@ class RecordTest {
         val item = WorkItem(1, "One", WorkItemState.OPEN, "")
         refresh(example, "2026-03-10", item)
         refresh(example, "2026-03-11", item.copy(labels = listOf("a")))
-        base().use { it.recordRefresh(settings.apiUrl, "group/other", listOf(RecordedItem(1, "Other", "", WorkItemState.OPEN)), "2026-03-11") }
+        base().use { it.recordRefresh(settings.apiUrl, "group/other", listOf(RecordedItem(1, "Other", "", WorkItemState.OPEN)), "2026-03-11", "2026-03-11T10:00:00Z") }
         // Another project excluded: it leaves, and the project of the profile is recorded as before.
-        base().use { assertEquals(BaseCounts(2, 2, 0, 1, "2026-03-10"), it.counts()) }
+        base().use { assertEquals(BaseCounts(2, 2, 0, 1, "2026-03-10", 2), it.counts()) }
         refresh(example.copy(learning = LearningSettings(excluded = listOf("group/other"))), "2026-03-12", item.copy(labels = listOf("a", "b")))
-        base().use { assertEquals(BaseCounts(1, 1, 0, 2, "2026-03-10"), it.counts()) }
+        base().use { assertEquals(BaseCounts(1, 1, 0, 2, "2026-03-10", 1), it.counts()) }
         // The project of the profile excluded: nothing of it stays.
         refresh(example.copy(learning = LearningSettings(excluded = listOf(settings.project))), "2026-03-13", item)
         base().use { base ->
             assertEquals(emptyList(), base.items(settings.apiUrl, settings.project))
             assertEquals(emptyList(), base.events(settings.apiUrl, settings.project))
-            assertEquals(BaseCounts(0, 0, 0, 0, "2026-03-10"), base.counts())
+            assertEquals(BaseCounts(0, 0, 0, 0, "2026-03-10", 0), base.counts())
         }
         assertEquals(emptyList(), err)
     }

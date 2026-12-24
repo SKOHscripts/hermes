@@ -73,7 +73,7 @@ internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             refreshing.withLock {
                 try {
-                    val counts = backfillHistory(tracker, store, profile.deliveryTracker, profile.dependencies)
+                    val counts = backfillHistory(tracker, store, profile.deliveryTracker, profile.dependencies, record)
                     notice.set(
                         if (counts.items + counts.skipped == 0) message("backfill.empty") else message("backfill.done", counts.items, counts.releases, counts.stays, counts.skipped),
                     )

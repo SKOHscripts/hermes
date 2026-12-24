@@ -1,0 +1,201 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.LearningStore
+import com.skohscripts.hermes.storage.LocalStore
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** The history of the tracker in the learning base: the first reading, in the background, and the reading on request. */
+class CatchUpTest {
+    private val dir = createTempDirectory("catch-up-test")
+    private val err = mutableListOf<String>()
+    private val example = parseProfile(File("../profiles/example.json").readText())
+    private val settings = example.deliveryTracker
+
+    private fun clock(day: String) = Clock.fixed(Instant.parse("${day}T10:00:00Z"), ZoneOffset.UTC)
+
+    private fun base() = LearningStore.open(dir.resolve(LEARNING_FILE))
+
+    private val one = WorkItem(1, "One", WorkItemState.OPEN, "", labels = listOf("state::doing"), milestone = "0.2")
+    private val two = WorkItem(2, "Two", WorkItemState.CLOSED, "", closedAt = "2026-01-10T09:00:00Z")
+    private val three = WorkItem(3, "Three", WorkItemState.CLOSED, "", closedAt = "2026-02-20T09:00:00Z")
+
+    /** A tracker that holds [one], [two] and [three], with the history of the first and of the last. */
+    private fun history() = FakeGitLab(TEST_TOKEN).apply {
+        addProject(settings.project, listOf(one, two, three))
+        addHistory(
+            settings.project, 1,
+            labels = listOf(
+                HistoryEvent(1, true, "2026-02-03T08:00:00Z", "state::ready"), HistoryEvent(2, false, "2026-02-10T08:00:00Z", "state::ready"),
+                HistoryEvent(3, true, "2026-02-10T08:00:01Z", "state::doing"),
+                // One second after the refresh of the tests: the next refresh shows it.
+                HistoryEvent(4, true, "2026-03-18T10:00:01Z", "state::review"),
+            ),
+            milestones = listOf(HistoryEvent(5, true, "2026-02-01T08:00:00Z", "0.2")),
+        )
+        addHistory(settings.project, 3, labels = listOf(HistoryEvent(6, true, "2026-02-01T08:00:00Z", "state::ready"), HistoryEvent(7, false, "2026-02-20T08:59:00Z", "state::ready")))
+    }
+
+    private fun tracker(fake: FakeGitLab, token: String = TEST_TOKEN) = GitLabTracker(settings.apiUrl, settings.project, token, mockClient(fake), retries = 0)
+
+    private fun read(number: Long, day: String, kind: EventKind, value: String = "") = RecordedEvent(number, day, kind, value, fromTracker = true)
+
+    /**
+     * machine-learning R57: after a refresh, the history of the work items that wait is read from the tracker in
+     * the background, by reads only: the closed ones first, the last closed first, then the open ones, each event
+     * with its real day; what came after the refresh is left to the next one.
+     */
+    @Test
+    fun readsClosedItemsFirstAndOnce() = runTest {
+        val fake = history()
+        // One work item at most: the last closed.
+        openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+            record.refreshed(tracker(fake).workItems(), null)
+            assertEquals(FirstReading(1), record.readWaiting(tracker(fake), limit = 1))
+        }
+        val closings = listOf(read(2, "2026-01-10", EventKind.CLOSED), read(3, "2026-02-20", EventKind.CLOSED))
+        val ofThree = listOf(
+            read(3, "2026-02-01", EventKind.LABEL_ADDED, "state::ready"), read(3, "2026-02-01", EventKind.STATE_ENTERED, "state::ready"),
+            read(3, "2026-02-20", EventKind.LABEL_REMOVED, "state::ready"), read(3, "2026-02-20", EventKind.STATE_LEFT, "state::ready"),
+        )
+        base().use { base ->
+            assertEquals(listOf(2L, 1L), base.waiting(settings.apiUrl, settings.project, 500))
+            assertEquals(closings + ofThree, base.events(settings.apiUrl, settings.project))
+        }
+
+        // A refresh starts the reading of what still waits, and no page waits for it.
+        LocalStore.open(dir.resolve("hermes.db"), clock("2026-03-18")).use { store ->
+            openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+                refreshCache(tracker(fake), store, settings, example.tracking(), record)
+                record.catchUp(tracker(fake)).join()
+                // Once: nothing waits, and nothing is read again.
+                assertEquals(FirstReading(0), record.readWaiting(tracker(fake)))
+            }
+        }
+        base().use { base ->
+            assertEquals(0, base.counts().waiting)
+            assertEquals(
+                closings + ofThree + listOf(
+                    read(1, "2026-02-01", EventKind.RELEASE_ENTERED, "0.2"),
+                    read(1, "2026-02-03", EventKind.LABEL_ADDED, "state::ready"), read(1, "2026-02-03", EventKind.STATE_ENTERED, "state::ready"),
+                    read(1, "2026-02-10", EventKind.LABEL_REMOVED, "state::ready"), read(1, "2026-02-10", EventKind.STATE_LEFT, "state::ready"),
+                    read(1, "2026-02-10", EventKind.LABEL_ADDED, "state::doing"), read(1, "2026-02-10", EventKind.STATE_ENTERED, "state::doing"),
+                ),
+                base.events(settings.apiUrl, settings.project),
+            )
+        }
+        assertEquals(0, fake.writeAttempts)
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R57: a reading that the tracker refuses stops until the next refresh and says why on the
+     * error output; a tracker without history is not asked; a work item that the tracker no longer has waits no
+     * more and keeps its events.
+     */
+    @Test
+    fun stopsWhenTheTrackerRefuses() = runTest {
+        val fake = history()
+        val gone = WorkItem(9, "Gone", WorkItemState.CLOSED, "", closedAt = "2026-03-01T09:00:00Z")
+        openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+            record.refreshed(tracker(fake).workItems() + gone, null)
+            assertEquals(FirstReading(0, "the token was refused (HTTP 401)"), record.readWaiting(tracker(fake, "another-token")))
+            assertEquals(listOf("learning base: the reading of the history stopped at work item #9: the token was refused (HTTP 401)"), err)
+            err.clear()
+            assertEquals(FirstReading(0), record.readWaiting(InMemoryTracker(listOf(one))))
+            base().use { assertEquals(listOf(9L, 3L, 2L, 1L), it.waiting(settings.apiUrl, settings.project, 500)) }
+
+            assertEquals(FirstReading(4), record.readWaiting(tracker(fake)))
+        }
+        base().use { base ->
+            assertEquals(0, base.counts().waiting)
+            assertEquals(listOf(read(9, "2026-03-01", EventKind.CLOSED)), base.events(settings.apiUrl, settings.project).filter { it.number == 9L })
+        }
+        assertEquals(0, fake.writeAttempts)
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R6: the history read on request gives its events to the base as the first reading does: the
+     * real days replace those that the refreshes dated, and a second reading adds nothing.
+     */
+    @Test
+    fun theHistoryReadOnRequestReachesTheBase() = runTest {
+        val fake = history()
+        // The first refresh saw the work item ready, the second one doing: the change bears the day of the second.
+        openRecord(example, dir, err::add, clock("2026-03-10"))!!.use { it.refreshed(listOf(one.copy(labels = listOf("state::ready"))), null) }
+        openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { it.refreshed(listOf(one), null) }
+        base().use { base ->
+            assertEquals(
+                listOf(EventKind.STATE_LEFT, EventKind.STATE_ENTERED, EventKind.LABEL_REMOVED, EventKind.LABEL_ADDED),
+                base.events(settings.apiUrl, settings.project).onEach { assertEquals("2026-03-18", it.day) }.map { it.kind },
+            )
+        }
+        LocalStore.open(dir.resolve("hermes.db"), clock("2026-03-18")).use { store ->
+            store.replaceProjectCache(settings.apiUrl, settings.project, listOf(one), emptyList())
+            openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+                repeat(2) { backfillHistory(tracker(fake), store, settings, example.dependencies, record) }
+            }
+        }
+        base().use { base ->
+            assertEquals(
+                listOf(
+                    read(1, "2026-02-01", EventKind.RELEASE_ENTERED, "0.2"),
+                    read(1, "2026-02-03", EventKind.LABEL_ADDED, "state::ready"), read(1, "2026-02-03", EventKind.STATE_ENTERED, "state::ready"),
+                    read(1, "2026-02-10", EventKind.LABEL_REMOVED, "state::ready"), read(1, "2026-02-10", EventKind.STATE_LEFT, "state::ready"),
+                    read(1, "2026-02-10", EventKind.LABEL_ADDED, "state::doing"), read(1, "2026-02-10", EventKind.STATE_ENTERED, "state::doing"),
+                ),
+                base.events(settings.apiUrl, settings.project),
+            )
+            assertEquals(0, base.counts().waiting)
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R6: a history that the tracker was asked for before the last refresh of the work item is
+     * not recorded, as it may lack what that refresh saw: the events stay, and the work item waits for another
+     * reading.
+     */
+    @Test
+    fun aHistoryOlderThanTheRefreshWaits() = runTest {
+        val added = listOf(HistoryEvent(1, true, "2026-02-03T08:00:00Z", "state::doing"))
+        openRecord(example, dir, err::add, clock("2026-03-10"))!!.use { it.refreshed(listOf(one.copy(labels = emptyList())), null) }
+        openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+            record.refreshed(listOf(one), null)
+            val dated = base().use { it.events(settings.apiUrl, settings.project) }
+            assertEquals(listOf("2026-03-18"), dated.map { it.day }.distinct())
+            // Asked one second before the refresh.
+            record.histories(listOf(ItemEvents(1, emptyList(), added, record.now().minusSeconds(1))))
+            base().use { base ->
+                assertEquals(dated, base.events(settings.apiUrl, settings.project))
+                assertEquals(listOf(1L), base.waiting(settings.apiUrl, settings.project, 500))
+            }
+            // Asked at the refresh, or after: recorded.
+            record.histories(listOf(ItemEvents(1, emptyList(), added, record.now())))
+            base().use { base ->
+                assertEquals(
+                    listOf(read(1, "2026-02-03", EventKind.LABEL_ADDED, "state::doing"), read(1, "2026-02-03", EventKind.STATE_ENTERED, "state::doing")),
+                    base.events(settings.apiUrl, settings.project),
+                )
+                assertEquals(emptyList(), base.waiting(settings.apiUrl, settings.project, 500))
+            }
+        }
+        assertEquals(emptyList(), err)
+    }
+}

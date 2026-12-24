@@ -9,12 +9,14 @@ refresh: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`, the migrations and queries of
 `storage/src/commonMain/sqldelight-learning/`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Record.kt`;
 § Design names the planned ones. Tests: `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`,
-`BackupTest.kt`, `ProfileTest.kt`; § Success criteria names the planned ones._
+`CatchUpTest.kt`, `BackupTest.kt`, `ProfileTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the record of a refresh, on
-2026-12-24 (#218): the base in its own file (R41), the work items and the events that a refresh shows (R5, R6, the
-first sentence of R57), the switch of the record (R38), the exclusion of a project (R8) and the keys `record` and
-`excluded` (R36); § What a refresh records says exactly what. Tickets: #215 and #30; one by wave: #218 (the
+Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the record of a refresh and
+the history of the tracker, on 2026-12-24 (#218): the base in its own file (R41), the work items and the events that
+a refresh shows (R5, R6), the history of the tracker with its real days and its first reading in the background, the
+closed work items first (R6, R57, but the older comments, which come with R39), the switch of the record (R38), the
+exclusion of a project (R8) and the keys `record` and `excluded` (R36); § What a refresh records and § What the
+history of the tracker gives say exactly what. Tickets: #215 and #30; one by wave: #218 (the
 record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
 
 Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
@@ -405,6 +407,41 @@ by refresh.
   leaves the base at each refresh, with its events; when it is the project of the profile, the refresh records
   nothing of it (R8).
 
+#### What the history of the tracker gives
+
+Implemented (#218), but the older comments of R39. The rule is pure, `trackerHistory` in `Record.kt` of
+`core/learning/`.
+
+- **The first reading**: every work item of the base waits for one reading of its history. After each refresh, in
+  the background, HERMES reads from the tracker the milestone events and the label events of the work items that
+  wait (`providers.md` R8: two requests a work item, one work item at a time), 500 work items at most: the closed
+  ones first, the last closed first, a closed one without closing date after them, then the open ones, by number.
+  No page waits for it; a refresh that ends while a reading runs starts no second one; stopping HERMES ends it, and
+  what was read stays.
+- **The events**: a release entered or left for each milestone event; for each label event, the label added or
+  removed, then the workflow state entered or left when the label is a workflow state of the profile, and blocked or
+  unblocked when it is its blocked label, both read without case. Each bears the day the tracker gives and is
+  marked as the tracker's; they are kept oldest first, the releases of a day before its labels.
+- **What is left out**: an event without a day to read, one whose label or milestone the tracker no longer names,
+  and one that came after the last refresh that listed the work item: the next refresh shows that one, so no change
+  is recorded twice.
+- **A history asked before a refresh**: when a refresh lists the work item between the moment the tracker is asked
+  for its history and the moment the base records it, the history may lack what that refresh saw: nothing is
+  recorded, the events stay, and the work item waits for the next reading.
+- **What they replace**: the milestone events, when one is kept, replace every release event that the base held for
+  the work item; the label events, every label event, every workflow-state event and, for a profile with a blocked
+  label, every blocked or unblocked event. A history that gives nothing replaces nothing: the events of the
+  refreshes stay. The other events (weight, assignees, blockers, closing, reopening) are never replaced.
+- **Once**: a work item whose history was read waits no more; what happens to it afterwards is what the refreshes
+  show, dated their day. The reading on request of `storage.md` R25 reads every cached work item again and gives
+  its events to the base in the same way: the real days replace the days of the refreshes recorded since.
+- **A work item that the tracker no longer has** waits no more and keeps its events.
+- **A refusal**, whatever else the tracker or the network answers, stops the reading until the next refresh, and
+  the error output says "learning base: the reading of the history stopped at work item #<number>: <message>".
+- **A tracker without history** is not asked, and its work items wait; **an excluded project** is not read.
+- **The cache stays as it is**: the entry days and the state durations of the pages are those of `storage.md` R24
+  and R25, read on request; the first reading feeds the base only.
+
 #### Measures
 
 The replay of R11 compares the learned method with the current one on one measure by use.
@@ -465,6 +502,8 @@ changes nothing is not accepted.
   uses that need states say "needs workflow states".
 - **A tracker without history**: the events are those of the refreshes, dated the day of each refresh; the learning
   page says "days read at refresh, not from the tracker".
+- **A first reading that the tracker refuses, or a work item it no longer has**: § What the history of the tracker
+  gives.
 - **A tracker without comments, or `comments` off**: the texts are the titles and the descriptions; the signs and
   the mentions that come from comments are missing, and the learning page says so.
 - **A training that fails or is stopped**: the previous models stay, with their day; the learning page gives the
@@ -519,7 +558,8 @@ changes nothing is not accepted.
 
 ### Success criteria
 
-The tests of the record of a refresh exist (§ Traceability lists their files); the others are planned.
+The tests of the record of a refresh and of the history of the tracker exist (§ Traceability lists their files);
+the others are planned.
 
 - R1: with learning off, nothing is trained or shown and the conformance outputs are identical
   (`LearningSwitchTest.kt::showsAndTrainsNothingWhenOff`).
@@ -533,8 +573,10 @@ The tests of the record of a refresh exist (§ Traceability lists their files); 
   `ProfileTest.kt::refusesLearningWithoutTheRecord`, the last one planned with the key `enabled`).
 - R5: what is kept of a work item, its parent included (`RecordRulesTest.kt::keepsWhatTheProfileReadsOfAnItem`,
   `LearningBaseTest.kt::keepsTheParentARefreshDidNotRead`, `RecordTest.kt::recordsTheParentsOfTheHierarchy`).
-- R6: the events a refresh shows, in their order, and the day of a closing
-  (`RecordRulesTest.kt::showsTheEventsOfARefresh`, `RecordRulesTest.kt::datesAClosingFromTheTracker`).
+- R6: the events a refresh shows, in their order, and the day of a closing; the events that the history of the
+  tracker gives, and the reading on request feeding the base (`RecordRulesTest.kt::showsTheEventsOfARefresh`,
+  `RecordRulesTest.kt::datesAClosingFromTheTracker`, `RecordRulesTest.kt::readsTheEventsOfTheTrackersHistory`,
+  `CatchUpTest.kt::theHistoryReadOnRequestReachesTheBase`, `CatchUpTest.kt::aHistoryOlderThanTheRefreshWaits`).
 - R5, R6: the events of a refresh, then those of the tracker's history replacing them
   (`LearningBaseTest.kt::recordsTheEventsOfARefresh`, `LearningBaseTest.kt::theTrackerHistoryReplacesRefreshDays`).
 - R7: a source is read and never written, an unreadable one skipped
@@ -547,8 +589,9 @@ The tests of the record of a refresh exist (§ Traceability lists their files); 
   `MentionsTest.kt::keepsAMentionWithItsSentence`).
 - R57: the closed work items of a project enter the base, their history is read once, the closed ones first, and a
   training reads them whatever their age (`LearningBaseTest.kt::holdsTheClosedItemsOfAProject`,
-  `CatchUpTest.kt::readsClosedItemsFirstAndOnce`, `CatchUpTest.kt::stopsWhenTheTrackerRefuses`,
-  `ExamplesTest.kt::trainsOnClosedItemsWhateverTheirAge`).
+  `LearningBaseTest.kt::theLastClosedWaitFirst`, `CatchUpTest.kt::readsClosedItemsFirstAndOnce`,
+  `CatchUpTest.kt::stopsWhenTheTrackerRefuses`, `ExamplesTest.kt::trainsOnClosedItemsWhateverTheirAge`, the last one
+  planned).
 - R9, R10: states compared by rank, other projects weighing half (`ExamplesTest.kt::poolsProjectsBelowTheMinimum`).
 - R41: the base is a file of its own, which the cache takes nothing from; a file it cannot read is refused
   unchanged, and a base that fails stops neither a start nor a refresh
@@ -632,31 +675,46 @@ The tests of the record of a refresh exist (§ Traceability lists their files); 
 
 ## 2. Technical solution
 
-The record of a refresh exists (#218); everything else below is planned.
+The record of a refresh and the reading of the tracker's history exist (#218); everything else below is planned.
 
 ### The record of a refresh, as built
 
 - `Record.kt` of `core/learning/`, common code without clock nor storage: `RecordedItem`, `RecordedEvent` and
   `EventKind`; `recording(dependencies, workItemLink, parents)` turns a work item of the neutral model into what the
   base keeps, with `holding` of `EntryDays.kt` for its state and its blocked state and `declaredBlockers` for its
-  blockers; `eventsOf(previous, now, today)` gives the events of § What a refresh records.
+  blockers; `eventsOf(previous, now, today)` gives the events of § What a refresh records, and
+  `trackerHistory(number, milestoneEvents, labelEvents, workflowStates, blockedLabel, until)` those of § What the
+  history of the tracker gives, as `TrackerHistory(events, replaced)`: the events, and the kinds they replace.
 - `LearningStore.kt` of `storage`: the base, a second SQLDelight database, `LearningDatabase`, whose migrations and
-  queries live in `storage/src/commonMain/sqldelight-learning/`, apart from those of the cache. `open(file)` follows
-  the rules of the cache (`storage.md` R1 to R4): the schema version in `user_version`, a newer base and a file
-  without version refused unchanged, with `StoreOpenException`. `recordRefresh(tracker, project, items, day,
-  parentsRead)` reads the base's copies, inserts the events of each work item, then inserts or updates the work
-  item, in one transaction, and returns `RecordCounts`; `items`, `events`, `removeProject` and `counts`
-  (`BaseCounts`: projects, work items, closed ones, events, the day the record began) read and prune it.
+  queries live in `storage/src/commonMain/sqldelight-learning/`, apart from those of the cache. `open(file)` follows the
+  rules of the cache (`storage.md` R1 to R4): the schema version in `user_version`, a newer base and a file without
+  version refused unchanged, with `StoreOpenException`. `recordRefresh(tracker, project, items, day, at, parentsRead)`
+  reads the base's copies, inserts the events of each work item, then inserts or updates the work item and marks every
+  work item listed with the instant of the refresh, in one transaction, and returns `RecordCounts`; `waiting(tracker,
+  project, limit)` lists the work items whose history was not read, in the order of R57; `recordHistory(tracker,
+  project, number, day, history)` hands `history` the instant of the last refresh that listed the work item, deletes the
+  events of the kinds it replaces, inserts its events and marks the work item read, in one transaction, or does nothing
+  for a work item the base does not hold and for a history that is not to be recorded, `null`; `skipHistory` only marks
+  it read; `items`, `events`, `removeProject` and `counts` (`BaseCounts`: projects, work items, closed ones, events, the
+  day the record began, work items that wait) read and prune it.
 - `Record.kt` of `app`: `openRecord(profile, directory, err, clock)` opens `learning.db` (`LEARNING_FILE`) in the
   data directory, or gives no record: for a profile whose `learning.record` is false, without touching the file,
   and for a base that does not open, after two lines on the error output. `Record.refreshed(items, hierarchy)`
   removes the excluded projects, then records the work items of the profile's project, on `Dispatchers.IO`, one
   refresh at a time: two pages may refresh at once, and each record reads the base's copies before it writes. What
   the base throws is caught there and printed, so that no refresh fails for the base (R41).
+  `Record.histories(read)` records the history of work items, each an `ItemEvents` that bears the instant noted
+  before the tracker was asked (`Record.now`), and passes over one that a refresh listed since;
+  `Record.readWaiting(tracker,
+  limit)` is the first reading, 500 work items at most (`FIRST_READING_LIMIT`), and answers `FirstReading(read,
+  refused)`; `Record.catchUp(tracker)` starts it in a scope of the record, on `Dispatchers.Default`, unless one
+  runs, and answers its job; `Record.close` cancels it and waits for its end before the base closes.
 - `refreshCache` of `Store.kt` takes the record, or `null`, as its last parameter, and calls it once the cache is
-  replaced and the hierarchy read. `launch` of `Main.kt` opens the record after the store, `serve` hands it to the
-  four pages that refresh (`refreshRoute`, `milestonesPage`, `syncPage`, `themesPages`) and prints the line of R38,
-  and `Launch.Running.stop` closes it. A demo is served without record.
+  replaced and the hierarchy read, then starts the first reading with `catchUp`; `backfillHistory` takes the
+  record the same way and hands it the events it read. `launch` of `Main.kt` opens the record after the store,
+  `serve` hands it to the four pages that refresh (`refreshRoute`, `milestonesPage`, `syncPage`, `themesPages`) and
+  prints the line of R38, and `Launch.Running.stop` closes it first, so that a reading ends before what it reads
+  from closes. A demo is served without record.
 - The profile: `LearningSettings(record, excluded)` in `Profile.kt`, its three rules in `PROFILE_RULES`, mirrored in
   `profiles/profile.schema.json`, and the sentences of the settings page (`settings.md` R7) in both languages.
 
@@ -695,7 +753,8 @@ The record of a refresh exists (#218); everything else below is planned.
 
 The base is a database of its own, `learning.db`, with its own migrations, numbered from 1. Version 1, which exists:
 `learning_item` (tracker, project, number, and what is known of the item, its labels, assignees and blockers as JSON
-lists, with the day it entered the base), `learning_event` (item, day, kind, value, whether the day comes from the
+lists, with the day it entered the base, the instant of the last refresh that listed it and the day its history was
+read, empty while it waits), `learning_event` (item, day, kind, value, whether the day comes from the
 tracker; kept in the order of their recording) and `learning_meta` (the day the record began). Planned, each in the
 migration of its wave: `learning_comment` (item, the tracker's identifier of the note, day, text),
 `learning_mention` (item, what is named, day, sentence, whether it comes from the description or from a comment),
@@ -724,7 +783,7 @@ The first three rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R5, R6, R8, R57 (the record of a refresh) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt` |
+| R5, R6, R8, R57 (the record of a refresh, the history of the tracker) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt` |
 | R38, R41 (the switch, the file) | `app/Record.kt`, `Main.kt`, `LearningStore.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt` |
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R1 to R4, R38 | `core/learning/`, `app` (switches, pages) | `LearningSwitchTest.kt`, `RecordTest.kt`, `LearningPagesTest.kt`, `SuggestionsTest.kt` |
@@ -838,6 +897,38 @@ The first three rows exist; the others are planned.
     page exists to show it. A demo, whose trackers are synthetic, records nothing.
   - *SQLDelight's SQLite dialect has no upsert*: the base inserts a new work item and updates a known one whose
     content changed, so the day it entered the base stays.
+
+- **The history of the tracker, read second** (#218, 2026-12-24). What must not be decided again:
+  - *The history stops at the last refresh that listed the work item*, to the second: what came after is left to
+    the next refresh, which shows it by comparison. Without that line, a label added between a refresh and the
+    reading would be recorded twice, once by the history and once by the next refresh. The price: such a change
+    bears the day of a refresh, as every change after the first reading does.
+  - *Two clocks meet on that line*: the instant of a refresh is the machine's, the time of an event the
+    tracker's. A machine whose clock is off by some seconds may record twice, or miss, a change made within those
+    seconds of a refresh. Reading the tracker's own clock on each answer would close it; it waits for a need.
+  - *A history asked before a refresh is not recorded*: both instants are the machine's there, so the rule is
+    exact. The work item waits, and the next reading, asked after that refresh, records it whole.
+  - *A history that gives nothing replaces nothing*, family by family (milestone events for the releases, label
+    events for the labels, the workflow states and the blocked state): a tracker that kept no history of an old
+    work item does not erase what the refreshes saw.
+  - *A workflow state of the history is a label event*, one event for each label, where a refresh records the one
+    state the profile reads of the work item (`holding`): a work item that bore two workflow labels at once has both
+    in its history, and the examples will have to choose (the first wave, #220).
+  - *The blocked state comes from the history only for a profile with a blocked label*; a work item blocked by what
+    its description declares has no history of it, and keeps the events of the refreshes.
+  - *The first reading feeds the base only*: it does not correct the entry days of the cache, which stay read on
+    request (`storage.md` R24, R25). A page whose figures moved after a refresh, without anyone asking, would not
+    be explained; the reading on request, which the user starts, feeds both.
+  - *One work item at a time, two requests each*, as the reading on request: 500 work items are 1,000 reads, spread
+    behind a refresh. Reading several at once waits for a measured need, with the rate limits of #113.
+  - *A work item that the tracker no longer has is passed over*, not retried: it would stop every reading at the
+    same place. Any other refusal stops the reading: a token refused or a tracker out of reach will refuse the
+    next work item too.
+  - *The reading belongs to the record*, in a scope it cancels when it closes, and the application closes the record
+    before the store and the trackers: a reading never outlives what it reads from, and never writes to a base
+    that is closing.
+  - *The base's first format changed before any release*: the two columns of the reading joined version 1, which no
+    released HERMES ever wrote. From the first release that records, a change of format is a migration.
 
 ### Open questions
 

@@ -186,7 +186,7 @@ class StoreTest {
         LocalStore.open(dir.resolve("history.db"), clock).use { store ->
             fun days() = store.workItems(settings.apiUrl, settings.project).associate { it.number to EntryDays(it.releaseSince, it.stateSince, it.blockedSince) }
             // Nothing cached: nothing read, nothing dated.
-            assertEquals(BackfillCounts(0, 0, 0, 0), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies))
+            assertEquals(BackfillCounts(0, 0, 0, 0), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, null))
             assertNull(store.historyReadAt(settings.apiUrl, settings.project))
 
             // What the refreshes recorded: the same days for the three items, the third one gone from the tracker since.
@@ -195,12 +195,12 @@ class StoreTest {
                 TrackedItem(item.copy(releaseSince = recorded.release, stateSince = recorded.state, blockedSince = recorded.blocked), StateDuration("state::doing", 99))
             }
             // A token that is refused is an error of the project: nothing is written.
-            assertFailsWith<TrackerException> { backfillHistory(tracker("another-token"), store, settings, profile.dependencies) }
+            assertFailsWith<TrackerException> { backfillHistory(tracker("another-token"), store, settings, profile.dependencies, null) }
             assertEquals(mapOf(1L to recorded, 2L to recorded, 3L to recorded), days())
             assertEquals(3, store.stateDurations(settings.apiUrl, settings.project).size)
             assertNull(store.historyReadAt(settings.apiUrl, settings.project))
 
-            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies))
+            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, null))
             assertEquals(
                 mapOf(
                     // The events settle the release and the state; no item bears the blocked label of the profile.
@@ -214,7 +214,7 @@ class StoreTest {
             assertEquals(listOf(StateDuration("state::ready", 7)), store.stateDurations(settings.apiUrl, settings.project))
             assertEquals(clock.instant(), store.historyReadAt(settings.apiUrl, settings.project))
             // Read again: the same.
-            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies))
+            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, null))
             assertEquals(listOf(StateDuration("state::ready", 7)), store.stateDurations(settings.apiUrl, settings.project))
         }
     }

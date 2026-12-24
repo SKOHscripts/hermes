@@ -173,7 +173,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   reading. An item whose events cannot be read is skipped and counted. When the tracker cannot be reached,
   refuses the token, denies the access or does not know the project, the reading fails with that error and
   nothing is written; nothing is written either when no item was read. A second reading gives the same store
-  (PRV-06, PRV-26).
+  (PRV-06, PRV-26). The events read also go to the record of the learning base, when there is one, which keeps
+  them with their real days (`machine-learning.md` R6) and never fails the reading.
 - **R26.** When the page "Milestones" is shown and the tracker has a history, the page says, under its figures, or
   under its title while it lists no release (`backlog.md` R15), "The history of the tracker was never read: the days
   a work item entered its release and its state are those the refreshes saw, its creation at first sight.", or
@@ -431,7 +432,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
 | `replaceHistory` | `tracker`, `project`, `days: Map<Long, EntryDays>`, `stays: List<Stay>` | nothing; one transaction (R25) |
 | `historyReadAt` | `tracker`, `project` | `Instant?`, kept as the setting `historyReadAt` of the project (R25) |
-| `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?` | `BackfillCounts(items, releases, stays, skipped)`; throws `TrackerException` for an error of the project (R25) |
+| `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?`, the record of the learning base or `null` | `BackfillCounts(items, releases, stays, skipped)`; throws `TrackerException` for an error of the project (R25) |
 | `POST /refresh/history` | none | 303 to `/milestones` (R26) |
 | `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
 | `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |

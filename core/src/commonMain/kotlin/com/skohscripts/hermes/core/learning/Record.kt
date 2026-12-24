@@ -1,11 +1,13 @@
 package com.skohscripts.hermes.core.learning
 
+import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.holding
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.profile.DependencySettings
+import kotlin.time.Instant
 
 /**
  * What the learning base knows of a work item, open or closed (machine-learning R5). Dates are the tracker's ISO 8601
@@ -107,4 +109,63 @@ fun eventsOf(previous: RecordedItem?, now: RecordedItem, today: String): List<Re
         if (now.state == WorkItemState.CLOSED) closing() else add(EventKind.REOPENED)
     }
     return events
+}
+
+/**
+ * What the history of the tracker gives for a work item (machine-learning R6): its [events], with their real days,
+ * and the kinds of events that they replace in the base.
+ */
+data class TrackerHistory(val events: List<RecordedEvent>, val replaced: Set<EventKind>)
+
+private val RELEASE_KINDS = setOf(EventKind.RELEASE_LEFT, EventKind.RELEASE_ENTERED)
+private val LABEL_KINDS = setOf(EventKind.STATE_LEFT, EventKind.STATE_ENTERED, EventKind.LABEL_REMOVED, EventKind.LABEL_ADDED)
+private val BLOCKED_KINDS = setOf(EventKind.BLOCKED, EventKind.UNBLOCKED)
+
+/**
+ * The events that the history of the tracker gives for the work item [number], oldest first, each with its real
+ * day and marked as the tracker's (machine-learning R6): a release entered or left for each of the
+ * [milestoneEvents]; for each of the [labelEvents], the label added or removed, then the workflow state entered or
+ * left when the label is one of the [workflowStates], or the blocked state when it is the [blockedLabel], both read
+ * without case. An event without a readable day, or whose name the tracker lost, is left out, and so is one that
+ * came after [until], the instant of the last refresh that listed the work item: the next refresh shows it.
+ *
+ * The milestone events, when one is kept, replace the releases of the base; the label events, its labels, its
+ * workflow states and, for a profile with a blocked label, its blocked state. Without that label a work item is
+ * blocked by what its description declares, which no history gives; and a history that gives nothing replaces
+ * nothing.
+ */
+fun trackerHistory(
+    number: Long,
+    milestoneEvents: List<HistoryEvent>,
+    labelEvents: List<HistoryEvent>,
+    workflowStates: List<String>,
+    blockedLabel: String?,
+    until: String,
+): TrackerHistory {
+    val limit = Instant.parseOrNull(until)
+    fun before(event: HistoryEvent): Boolean {
+        val at = Instant.parseOrNull(event.createdAt)
+        // A time that cannot be read is compared by its day.
+        return if (at != null && limit != null) at <= limit else event.createdAt.take(10) <= until.take(10)
+    }
+    fun kept(events: List<HistoryEvent>) = events.filter { DAY.matches(it.createdAt.take(10)) && it.name.isNotEmpty() && before(it) }
+    fun event(source: HistoryEvent, kind: EventKind, value: String = "") = RecordedEvent(number, source.createdAt.take(10), kind, value, fromTracker = true)
+    val releases = kept(milestoneEvents).map { it to listOf(event(it, if (it.added) EventKind.RELEASE_ENTERED else EventKind.RELEASE_LEFT, it.name)) }
+    val labels = kept(labelEvents).map { source ->
+        val state = workflowStates.firstOrNull { it.equals(source.name, ignoreCase = true) }
+        source to listOfNotNull(
+            event(source, if (source.added) EventKind.LABEL_ADDED else EventKind.LABEL_REMOVED, source.name),
+            state?.let { event(source, if (source.added) EventKind.STATE_ENTERED else EventKind.STATE_LEFT, it) },
+            blockedLabel?.takeIf { it.equals(source.name, ignoreCase = true) }?.let { event(source, if (source.added) EventKind.BLOCKED else EventKind.UNBLOCKED) },
+        )
+    }
+    val replaced = buildSet {
+        if (releases.isNotEmpty()) addAll(RELEASE_KINDS)
+        if (labels.isNotEmpty()) {
+            addAll(LABEL_KINDS)
+            if (blockedLabel != null) addAll(BLOCKED_KINDS)
+        }
+    }
+    // A stable order: by day, the releases before the labels of the same day, then as the tracker lists them.
+    return TrackerHistory((releases + labels).sortedBy { it.first.createdAt.take(10) }.flatMap { it.second }, replaced)
 }

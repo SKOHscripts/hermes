@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.RecordedItem
+import com.skohscripts.hermes.core.learning.TrackerHistory
 import com.skohscripts.hermes.core.learning.eventsOf
 import com.skohscripts.hermes.storage.learning.LearningDatabase
 import java.nio.file.Path
@@ -18,8 +19,11 @@ private val TEXTS = ListSerializer(String.serializer())
 /** What a refresh added to the learning base: the work items it read, those the base saw for the first time, and the events recorded. */
 data class RecordCounts(val items: Int, val added: Int, val events: Int)
 
-/** What the learning base holds: its projects, its work items, the closed ones among them, its events, and the day its record began. */
-data class BaseCounts(val projects: Int, val items: Long, val closed: Long, val events: Long, val since: String?)
+/**
+ * What the learning base holds: its projects, its work items, the closed ones among them, its events, the day its
+ * record began, and the work items that wait for the first reading of their history (machine-learning R57).
+ */
+data class BaseCounts(val projects: Int, val items: Long, val closed: Long, val events: Long, val since: String?, val waiting: Long)
 
 /**
  * The learning base, one SQLite file apart from the cache (docs/spec/machine-learning.md R5, R41): what is known of
@@ -29,12 +33,12 @@ data class BaseCounts(val projects: Int, val items: Long, val closed: Long, val 
 class LearningStore private constructor(private val driver: JdbcSqliteDriver, private val database: LearningDatabase) : AutoCloseable {
 
     /**
-     * Records what a refresh of [day], `YYYY-MM-DD`, read of a project, in one transaction (machine-learning R5,
-     * R6): each work item as it is now, and the events that the base's own copy of it shows. A work item that the
-     * refresh no longer lists keeps what the base holds of it (R8). When the refresh did not read the parents
-     * ([parentsRead] false), each item keeps the parent the base knew.
+     * Records what a refresh of [day], `YYYY-MM-DD`, read of a project at the instant [at], in ISO 8601, in one
+     * transaction (machine-learning R5, R6): each work item as it is now, and the events that the base's own copy
+     * of it shows. A work item that the refresh no longer lists keeps what the base holds of it (R8). When the
+     * refresh did not read the parents ([parentsRead] false), each item keeps the parent the base knew.
      */
-    fun recordRefresh(tracker: String, project: String, items: List<RecordedItem>, day: String, parentsRead: Boolean = true): RecordCounts = database.transactionWithResult {
+    fun recordRefresh(tracker: String, project: String, items: List<RecordedItem>, day: String, at: String, parentsRead: Boolean = true): RecordCounts = database.transactionWithResult {
         val q = database.learningQueries
         if (q.meta(SINCE).executeAsOneOrNull() == null) q.saveMeta(SINCE, day)
         val before = items(tracker, project).associateBy { it.number }
@@ -53,7 +57,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
             if (known == null) {
                 q.insertItem(
                     tracker, project, item.number, item.title, item.description, item.state.name, labels, assignees, item.weight?.toLong(),
-                    item.author, item.release, item.parent, item.createdAt, item.closedAt, item.dueDate, item.workflowState, blocked, blockers, day,
+                    item.author, item.release, item.parent, item.createdAt, item.closedAt, item.dueDate, item.workflowState, blocked, blockers, day, at,
                 )
             } else if (known != item) {
                 q.updateItem(
@@ -62,8 +66,37 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
                 )
             }
         }
+        // The variables of one statement are bounded: the work items the refresh listed are marked by groups.
+        items.map { it.number }.chunked(500).forEach { q.markSeen(at, tracker, project, it) }
         RecordCounts(items.size, items.count { it.number !in before }, events)
     }
+
+    /**
+     * The work items of a project that wait for the first reading of their history, [limit] at most: the closed ones
+     * first, the last closed first, then the open ones (machine-learning R57).
+     */
+    fun waiting(tracker: String, project: String, limit: Int): List<Long> =
+        database.learningQueries.waiting(tracker, project, limit.toLong()).executeAsList()
+
+    /**
+     * Records what the history of the tracker gives for a work item, read on [day], in one transaction
+     * (machine-learning R6): [history] receives the instant of the last refresh that listed the work item, and its
+     * events, with their real days, replace every event of the kinds it names, those a refresh dated and those of an
+     * earlier reading. The work item no longer waits. False, and nothing recorded, for a work item the base does not
+     * hold and when [history] gives nothing to record, `null`.
+     */
+    fun recordHistory(tracker: String, project: String, number: Long, day: String, history: (seenAt: String) -> TrackerHistory?): Boolean = database.transactionWithResult {
+        val q = database.learningQueries
+        val seenAt = q.seenAt(tracker, project, number).executeAsOneOrNull() ?: return@transactionWithResult false
+        val read = history(seenAt) ?: return@transactionWithResult false
+        if (read.replaced.isNotEmpty()) q.deleteEventsOfKinds(tracker, project, number, read.replaced.map { it.name })
+        for (event in read.events) q.insertEvent(tracker, project, number, event.day, event.kind.name, event.value, if (event.fromTracker) 1 else 0)
+        q.markRead(day, tracker, project, number)
+        true
+    }
+
+    /** The work item no longer waits for its history, which the tracker no longer has: its events stay as they are. */
+    fun skipHistory(tracker: String, project: String, number: Long, day: String) = database.learningQueries.markRead(day, tracker, project, number)
 
     /** The work items the base holds for a project, by number (machine-learning R5). */
     fun items(tracker: String, project: String): List<RecordedItem> =
@@ -91,7 +124,10 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
     /** What the base holds, for the learning page (machine-learning R35). */
     fun counts(): BaseCounts {
         val q = database.learningQueries
-        return BaseCounts(q.projects().executeAsList().size, q.countItems().executeAsOne(), q.countClosedItems().executeAsOne(), q.countEvents().executeAsOne(), q.meta(SINCE).executeAsOneOrNull())
+        return BaseCounts(
+            q.projects().executeAsList().size, q.countItems().executeAsOne(), q.countClosedItems().executeAsOne(), q.countEvents().executeAsOne(),
+            q.meta(SINCE).executeAsOneOrNull(), q.countWaiting().executeAsOne(),
+        )
     }
 
     override fun close() = driver.close()

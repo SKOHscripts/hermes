@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.learning
 
+import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -106,5 +107,66 @@ class RecordRulesTest {
         assertEquals(listOf(RecordedEvent(5, "2019-06-03", EventKind.CLOSED, fromTracker = true)), eventsOf(null, closed("2019-06-03T10:00:00Z"), today))
         assertEquals(emptyList(), eventsOf(null, closed(null), today))
         assertEquals(emptyList(), eventsOf(null, open.copy(release = "1.0", labels = listOf("a")), today))
+    }
+
+    /**
+     * machine-learning R6: the history of the tracker gives each event with its real day, oldest first: the
+     * releases, the labels, the workflow states and the blocked state read in them; it leaves out what it cannot
+     * date or name and what came after the last refresh, and replaces only the kinds it gives.
+     */
+    @Test
+    fun readsTheEventsOfTheTrackersHistory() {
+        val states = listOf("state::ready", "state::doing", "state::review")
+        val until = "2026-03-10T10:00:00Z"
+        val milestones = listOf(
+            HistoryEvent(5, true, "2026-02-01T08:00:00Z", "0.1"), HistoryEvent(6, false, "2026-02-12T08:00:00Z", "0.1"),
+            HistoryEvent(7, true, "2026-02-12T08:00:00Z", "0.2"),
+            // The tracker lost the name of the milestone: left out.
+            HistoryEvent(8, false, "2026-02-13T08:00:00Z", ""),
+        )
+        val labels = listOf(
+            HistoryEvent(1, true, "2026-02-03T08:00:00Z", "state::ready"), HistoryEvent(2, false, "2026-02-12T09:00:00Z", "state::ready"),
+            HistoryEvent(3, true, "2026-02-12T09:00:01Z", "State::Doing"), HistoryEvent(4, true, "2026-02-14T08:00:00Z", "Blocked"),
+            HistoryEvent(9, true, "2026-02-15T08:00:00Z", "type::feature"), HistoryEvent(10, false, "2026-02-16T08:00:00Z", "blocked"),
+            // No day to read: left out.
+            HistoryEvent(11, true, "yesterday", "state::review"),
+            // The same instant as the refresh, written in another offset: kept. One second later: the next refresh shows it.
+            HistoryEvent(12, false, "2026-03-10T12:00:00+02:00", "type::feature"), HistoryEvent(13, true, "2026-03-10T10:00:01Z", "state::review"),
+        )
+        fun event(day: String, kind: EventKind, value: String = "") = RecordedEvent(4, day, kind, value, fromTracker = true)
+        val releases = listOf(
+            event("2026-02-01", EventKind.RELEASE_ENTERED, "0.1"), event("2026-02-12", EventKind.RELEASE_LEFT, "0.1"), event("2026-02-12", EventKind.RELEASE_ENTERED, "0.2"),
+        )
+        val all = TrackerHistory(
+            listOf(
+                releases[0],
+                event("2026-02-03", EventKind.LABEL_ADDED, "state::ready"), event("2026-02-03", EventKind.STATE_ENTERED, "state::ready"),
+                // The releases of a day before its labels.
+                releases[1], releases[2],
+                event("2026-02-12", EventKind.LABEL_REMOVED, "state::ready"), event("2026-02-12", EventKind.STATE_LEFT, "state::ready"),
+                // The label as the tracker writes it, the workflow state as the profile does.
+                event("2026-02-12", EventKind.LABEL_ADDED, "State::Doing"), event("2026-02-12", EventKind.STATE_ENTERED, "state::doing"),
+                event("2026-02-14", EventKind.LABEL_ADDED, "Blocked"), event("2026-02-14", EventKind.BLOCKED),
+                event("2026-02-15", EventKind.LABEL_ADDED, "type::feature"),
+                event("2026-02-16", EventKind.LABEL_REMOVED, "blocked"), event("2026-02-16", EventKind.UNBLOCKED),
+                event("2026-03-10", EventKind.LABEL_REMOVED, "type::feature"),
+            ),
+            setOf(
+                EventKind.RELEASE_LEFT, EventKind.RELEASE_ENTERED, EventKind.STATE_LEFT, EventKind.STATE_ENTERED, EventKind.LABEL_REMOVED, EventKind.LABEL_ADDED,
+                EventKind.BLOCKED, EventKind.UNBLOCKED,
+            ),
+        )
+        assertEquals(all, trackerHistory(4, milestones, labels, states, "blocked", until))
+
+        // Without a blocked label, an item is blocked by what its description declares: the history says nothing of it.
+        val plain = trackerHistory(4, milestones, labels, states, null, until)
+        assertEquals(all.events.filter { it.kind != EventKind.BLOCKED && it.kind != EventKind.UNBLOCKED }, plain.events)
+        assertEquals(all.replaced - setOf(EventKind.BLOCKED, EventKind.UNBLOCKED), plain.replaced)
+
+        // A history that gives no label replaces no label, and one that gives nothing replaces nothing.
+        assertEquals(TrackerHistory(releases, setOf(EventKind.RELEASE_LEFT, EventKind.RELEASE_ENTERED)), trackerHistory(4, milestones, emptyList(), states, "blocked", until))
+        assertEquals(TrackerHistory(emptyList(), emptySet()), trackerHistory(4, emptyList(), labels.takeLast(1), states, "blocked", until))
+        // A refresh whose instant cannot be read is compared by its day.
+        assertEquals(listOf("2026-02-01"), trackerHistory(4, milestones, emptyList(), states, null, "2026-02-11").events.map { it.day })
     }
 }

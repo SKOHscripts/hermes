@@ -3,14 +3,38 @@ SELECT number, title, description, state, labels, assignees, weight, author, rel
 FROM learning_item WHERE tracker = ? AND project = ? ORDER BY number;
 
 insertItem:
-INSERT INTO learning_item (tracker, project, number, title, description, state, labels, assignees, weight, author, release, parent, created_at, closed_at, due_date, workflow_state, blocked, blockers, first_seen)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO learning_item (tracker, project, number, title, description, state, labels, assignees, weight, author, release, parent, created_at, closed_at, due_date, workflow_state, blocked, blockers, first_seen, seen_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- The day of the first sight stays.
 updateItem:
 UPDATE learning_item SET title = ?, description = ?, state = ?, labels = ?, assignees = ?, weight = ?, author = ?, release = ?, parent = ?,
     created_at = ?, closed_at = ?, due_date = ?, workflow_state = ?, blocked = ?, blockers = ?
 WHERE tracker = ? AND project = ? AND number = ?;
+
+-- The work items a refresh listed, whether they changed or not.
+markSeen:
+UPDATE learning_item SET seen_at = ? WHERE tracker = ? AND project = ? AND number IN ?;
+
+seenAt:
+SELECT seen_at FROM learning_item WHERE tracker = ? AND project = ? AND number = ?;
+
+-- The work items that wait for the first reading of their history: the closed ones first, the last closed first, then
+-- the open ones (R57).
+waiting:
+SELECT number FROM learning_item
+WHERE tracker = ? AND project = ? AND read_at IS NULL
+ORDER BY state = 'CLOSED' DESC, closed_at DESC, number
+LIMIT ?;
+
+countWaiting:
+SELECT count(*) FROM learning_item WHERE read_at IS NULL;
+
+markRead:
+UPDATE learning_item SET read_at = ? WHERE tracker = ? AND project = ? AND number = ?;
+
+deleteEventsOfKinds:
+DELETE FROM learning_event WHERE tracker = ? AND project = ? AND number = ? AND kind IN ?;
 
 insertEvent:
 INSERT INTO learning_event (tracker, project, number, day, kind, value, from_tracker) VALUES (?, ?, ?, ?, ?, ?, ?);
