@@ -150,7 +150,7 @@ internal fun Application.releaseNotesPages(
     fun BODY.header(current: String, heading: String, viewer: Viewer?) {
         pagesNav(current, viewer)
         h1 { +heading }
-        p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+        p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
         notice.take()?.let {
             p {
                 role = "status"

@@ -217,7 +217,7 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
     body {
         pagesNav("/to-do", viewer)
         h1 { +message("toDo.heading") }
-        p { +model.projectLine }
+        p(SECONDARY) { +model.projectLine }
         val plan = model.plan
         if (plan == null) {
             for (missing in model.lacks) p { +message("toDo.profileLacks", model.profile.name, missing) }

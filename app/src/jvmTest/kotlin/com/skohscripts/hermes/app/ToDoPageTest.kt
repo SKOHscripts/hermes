@@ -106,7 +106,7 @@ class ToDoPageTest {
         val html = response.bodyAsText()
         for (part in listOf(
             "<html lang=\"en\">", "<title>To do · HERMES</title>", "name=\"viewport\"", "<h1>To do</h1>",
-            "<p>example-group/example-project on gitlab.example.org</p>", "<a href=\"/work-items\">Work items</a>",
+            "<p class=\"muted\">example-group/example-project on gitlab.example.org</p>", "<a href=\"/work-items\">Work items</a>",
             "<a href=\"/to-do\" aria-current=\"page\">To do</a>",
         )) assertTrue(part in html, part)
         val seen = visible(html)

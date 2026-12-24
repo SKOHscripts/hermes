@@ -9,8 +9,9 @@ the scroll of a page across its forms. Files covered: `app/src/jvmMain/kotlin/co
 Status: implemented on 2026-12-19 (#37). The theme itself (tokens, shared components, fonts) is specified in
 SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs-site.md`. The softer look that the
 owner asked for after the first real use (#204) comes in steps: the navigation on two rows is implemented on
-2026-12-24, with the main button of a page and the tables that scroll in their card on a narrow screen; the line under
-the title, the figures and the chips of the tables are not implemented yet, and this spec does not describe them.
+2026-12-24, with the main button of a page, the project line in the secondary colour and the tables that scroll in
+their card on a narrow screen; the last refresh on that line, the figures and the chips of the tables are not
+implemented yet, and this spec does not describe them.
 Tickets: #37, #204.
 
 ## 1. Business need
@@ -55,7 +56,8 @@ no value of its own and nothing fetched from elsewhere.
   veil on the row under the pointer), buttons as pills, fields, groups of fields as cards, the notices (a status,
   an alert in the error colours, a note), the tiles of the home page. It writes no colour, length or font of its
   own: every value reads a token. No page is wider than a screen of 360 px: under 40rem of width, a table wider
-  than the page scrolls sideways inside its card.
+  than the page scrolls sideways inside its card. Under its title, a page that reads the project names it and its
+  tracker in one line, in the secondary colour.
 - **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
   followed, it is shown at the scroll position it was left at (CFG-35).
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and
@@ -134,7 +136,9 @@ no value of its own and nothing fetched from elsewhere.
   of the narrow screen is in the stylesheet, and leaves a table with inline styles alone
   (`tools/test_application_theme.py::ApplicationThemeTest.test_narrow_screen_keeps_a_table_in_its_card`); the
   thirteen pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider
-  than the screen, and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the pages looked at in Firefox at 1280 and 360 px, light and dark
+  than the screen, and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the project
+  line under the title of the pages that read the project, and none on the home page, the settings and the roles
+  (`ThemeTest.kt::mutesTheProjectLine`); the pages looked at in Firefox at 1280 and 360 px, light and dark
   (manual check, listed in the pull request).
 - R6: the position kept after a form and after a link to the same page, not after a link to another page
   (manual check with the script run on a stand-in page, listed in the pull request).
@@ -181,7 +185,8 @@ no value of its own and nothing fetched from elsewhere.
   navigation that its own address equals or starts with, up to a "/". The first row is a `nav` of class `tabs`,
   the second one of class `subtabs`, named by its heading; `aria-current` is `page` on the page shown and `true`
   on its heading and on a page it is under.
-  `MAIN_BUTTON` is the class of the main button of a page (R9), which each page gives to its one button.
+  `MAIN_BUTTON` is the class of the main button of a page (R9), which each page gives to its one button, and
+  `SECONDARY` the class of the project line under a title (R5); both are classes of the theme.
 - `RoleGate.kt`: `/assets/` passes the gate for a reading (R2).
 
 ### Data model and migrations
@@ -201,7 +206,7 @@ None. The script keeps the path and the position of the page in the session stor
 |---|---|---|
 | R1, R2, R3 | `Theme.kt`, `RoleGate.kt`, `app/build.gradle.kts` | `ThemeTest.kt` |
 | R4 | `ToDoView.kt`, `assets/app.css` | `ThemeTest.kt` |
-| R5 | `assets/app.css` | `tools/test_application_theme.py` |
+| R5 | `assets/app.css`, `Theme.kt`, the pages that read the project | `tools/test_application_theme.py`, `ThemeTest.kt` |
 | R6 | `assets/app.js` | manual |
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
 | R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |

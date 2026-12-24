@@ -109,7 +109,7 @@ internal fun Application.reportPage(profile: Profile, store: LocalStore, today: 
                 body {
                     pagesNav("/report", call.viewer)
                     h1 { +message("report.heading") }
-                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     p { +(refreshedAt?.let { message("refresh.last", it) } ?: message("refresh.never")) }
                     report(report)
                 }

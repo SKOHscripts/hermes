@@ -129,6 +129,27 @@ class ThemeTest {
         assertEquals(emptyList(), err)
     }
 
+    /** application-theme R5: the line under the title of a page that reads the project names the project and its tracker in the secondary colour of the theme, and the other pages have none. */
+    @Test
+    fun mutesTheProjectLine() = runTest {
+        val err = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-line").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        try {
+            HttpClient().use { client ->
+                val without = setOf("/", "/settings", "/roles")
+                for (page in PAGES.map { it.first } + listOf("/sync/preview", "/sync/held")) {
+                    val html = client.get("http://127.0.0.1:${running.port}$page").bodyAsText()
+                    val lines = Regex("</h1>\\s*<p class=\"$SECONDARY\">([^<]*)</p>").findAll(html).map { it.groupValues[1] }.toList()
+                    assertEquals(if (page in without) emptyList() else listOf("example-group/example-project on 127.0.0.1"), lines, page)
+                }
+            }
+        } finally {
+            running.stop()
+        }
+        assertEquals(emptyList(), err)
+    }
+
     /** application-theme R9: a page has one main button at most, the action it is for, and a page that only reads has none; the buttons that delete, refresh or resynchronise are never the main one. */
     @Test
     fun showsOneMainButtonAtMost() = runTest {

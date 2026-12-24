@@ -90,7 +90,7 @@ class MilestonesPageTest {
             "<html lang=\"en\">", "<title>Milestones · HERMES</title>", "<h1>Milestones</h1>",
             "<li><a href=\"/to-do\">Work items</a></li>", "<li><a href=\"/milestones\" aria-current=\"true\">Releases</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Milestones</a></li>",
             "<li><a href=\"/release-notes\">Release notes</a></li>",
-            "<p>$PROJECT on gitlab.example.org</p>", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\">",
+            "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\">",
             "<caption>Milestones of $PROJECT</caption>", "<td><a href=\"/work-items?milestone=0.2\">0.2</a></td>", "<td><a href=\"/work-items?milestone=0.3\">0.3</a></td>",
             "<td>Second &lt;b&gt;release&lt;/b&gt;</td>", "<summary>Edit 0.2</summary>", "<h2>New milestone</h2>",
             // The form of an open milestone, with what it holds.

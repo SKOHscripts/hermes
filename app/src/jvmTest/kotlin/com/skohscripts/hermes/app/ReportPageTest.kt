@@ -84,7 +84,7 @@ class ReportPageTest {
         page("/report") { html ->
             assertParts(
                 html, "<html lang=\"en\">", "<title>Weekly report · HERMES</title>", "<h1>Weekly report</h1>", "<a href=\"/report\" aria-current=\"page\">Report</a>",
-                "<p>$PROJECT on gitlab.example.org</p>", "<p>Last refresh: ", "<p>From 2026-03-11 to 2026-03-18, 8 days.</p>",
+                "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<p>Last refresh: ", "<p>From 2026-03-11 to 2026-03-18, 8 days.</p>",
                 "<a href=\"/report?days=7\" aria-current=\"true\">7 days</a> · <a href=\"/report?days=14\">14 days</a> · <a href=\"/report?days=30\">30 days</a>",
                 "<form action=\"/report\" method=\"get\">", "<input type=\"date\" name=\"since\" required=\"required\" max=\"2026-03-18\">", "<input type=\"date\" name=\"until\" max=\"2026-03-18\">",
             )

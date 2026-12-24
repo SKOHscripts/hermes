@@ -163,7 +163,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
         body {
             pagesNav("/themes", viewer)
             h1 { +heading }
-            p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+            p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
             themes.notice?.let {
                 p {
                     role = "status"

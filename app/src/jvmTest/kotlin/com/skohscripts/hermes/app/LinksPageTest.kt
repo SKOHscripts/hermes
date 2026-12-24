@@ -90,7 +90,7 @@ class LinksPageTest {
             for (part in listOf(
                 "<html lang=\"en\">", "<title>Links · HERMES</title>", "<h1>Links</h1>",
                 "<li><a href=\"/milestones\">Releases</a></li>", "<li><a href=\"/links\" aria-current=\"page\">Links</a></li>",
-                "<p>$PROJECT on gitlab.example.org</p>", "<caption>No batch: 2 links</caption>",
+                "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<caption>No batch: 2 links</caption>",
                 "<a href=\"https://requests.example.org/issues/205\">#205</a>",
                 "<li><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a> Export &lt;the&gt; list</li>",
                 "<li><a href=\"https://gitlab.example.org/$PROJECT/-/issues/13\">#13</a> Old import (closed)</li>", "<li>#99</li>",

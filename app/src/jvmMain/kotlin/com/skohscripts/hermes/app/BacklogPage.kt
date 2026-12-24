@@ -196,7 +196,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
     val delivery = model.profile.deliveryTracker
     pagesNav("/work-items", viewer)
     h1 { +message("backlog.heading") }
-    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
     p { +message("backlog.cached", model.cached.size) }
     model.notice?.let { notice ->
         p {

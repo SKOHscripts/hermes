@@ -187,7 +187,7 @@ internal fun Application.syncPage(
                 body {
                     pagesNav("/sync", call.viewer)
                     h1 { +message("sync.heading") }
-                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     shown?.let {
                         p {
                             role = "status"
@@ -219,7 +219,7 @@ internal fun Application.syncPage(
                 body {
                     pagesNav("/sync/preview", call.viewer)
                     h1 { +message("preview.heading") }
-                    p { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
                     plannedWrites(planned, delivery.project) { number -> titles[number]?.let { it.webUrl to it.title } }
                     p { a(href = "/sync") { +message("preview.back") } }
                 }
