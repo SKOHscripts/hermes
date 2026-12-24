@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.3.0](https://github.com/SKOHscripts/hermes/compare/v0.2.0...v0.3.0) (2026-12-24)
+
+
+### Features
+
+* **app:** add hermes shadow, the shadow run of the connector [[#214](https://github.com/SKOHscripts/hermes/issues/214)] ([b063b75](https://github.com/SKOHscripts/hermes/commit/b063b75228ea7548844e35b44fd06e14ef9a7e2f))
+* **app:** count planned writes by kind, the dry run in a card [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([8e35270](https://github.com/SKOHscripts/hermes/commit/8e35270adad734b12391448facfe2bfe2a889aa2))
+* **app:** fold the runs of History, their outcomes in chips [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([8466cfa](https://github.com/SKOHscripts/hermes/commit/8466cfa05ba240c33ed1301bab75b127198f5b91))
+* **app:** give copies and the links PDF the colours of the theme [[#172](https://github.com/SKOHscripts/hermes/issues/172)] ([2b6e524](https://github.com/SKOHscripts/hermes/commit/2b6e524d52cab02a759f063b174de4bb40b17cad))
+* **app:** open a version on its figures, with its chance [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([7d94260](https://github.com/SKOHscripts/hermes/commit/7d94260e07da722740a2ba671b746d517286ef7f))
+* **app:** open Categorise on its figures, choices on one line [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([6939d54](https://github.com/SKOHscripts/hermes/commit/6939d54b2dafabe4990b8dc1d0d1fae4b4a76e63))
+* **app:** open Links on its figures, filters and forms in menus [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([381f907](https://github.com/SKOHscripts/hermes/commit/381f907e516649b540324c44e0ab65e1e2cd495c))
+* **app:** open Milestones on its figures, fold its roadmap [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([0a7a594](https://github.com/SKOHscripts/hermes/commit/0a7a594dc0d2603739eb9300aaf5d31511e4e665))
+* **app:** open Report on the figures of its period [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([3f10336](https://github.com/SKOHscripts/hermes/commit/3f103365e2e92b780d5b9159988ee9b416f07e00))
+* **app:** open the Themes pages on figures, states in chips [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([e533633](https://github.com/SKOHscripts/hermes/commit/e5336334452dd785749c59cfdac4e3ed6ece7976))
+* **app:** open Work items on its figures, filters on one line [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([cea4c7f](https://github.com/SKOHscripts/hermes/commit/cea4c7f7ac1f7f0da28f28e25888b4495dbf396e))
+* **app:** show the rights and the state of a role as chips [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([f069120](https://github.com/SKOHscripts/hermes/commit/f069120eef21786ac7f1cb9b7dbca185a1dd93f1))
+* **app:** tell what the PDF of a release note draft would lack [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([2c75d97](https://github.com/SKOHscripts/hermes/commit/2c75d9709c8763a347ada3abd3cc85cebcc8a1f3))
+* **app:** the approved look page by page, and richer release notes ([7d65368](https://github.com/SKOHscripts/hermes/commit/7d65368ea3c54a2748da8749b6216aa9b9035185))
+* **backlog:** search the work items by number or title [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([31a4676](https://github.com/SKOHscripts/hermes/commit/31a467670c297ce4bb975f2b9747305ac29af321))
+* **forecast:** give the chance to be done by the due date [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([a0accce](https://github.com/SKOHscripts/hermes/commit/a0acccec4377a00be385df2619966f645090c14e))
+* **release-notes:** add parents to a draft, save it as you type [[#213](https://github.com/SKOHscripts/hermes/issues/213)] ([cc654ea](https://github.com/SKOHscripts/hermes/commit/cc654ea66afa32d0a969836614cac00d974095c0))
+* **release-notes:** print the PDF in the look of the suite [[#213](https://github.com/SKOHscripts/hermes/issues/213)] ([280a712](https://github.com/SKOHscripts/hermes/commit/280a71293c521ee24b8f70d4edef84a048d9fa5d))
+
+
+### Bug fixes
+
+* **ci:** resolve the Gradle plugins first, again when that fails [[#64](https://github.com/SKOHscripts/hermes/issues/64)] ([7e27935](https://github.com/SKOHscripts/hermes/commit/7e27935ace76a64bd954251df9b8dd3d8bd85123))
+
+
+### Refactoring
+
+* **app:** size the burn-up and the roadmap bars from tokens [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([2c50cbe](https://github.com/SKOHscripts/hermes/commit/2c50cbe7fbd256ee58c709cecfa4d6167627cf91))
+
+
+### Specs and documentation
+
+* **spec:** point four pages to the navigation of the theme spec [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([42fad41](https://github.com/SKOHscripts/hermes/commit/42fad41be10623dc4a88e54215ddbfd77e7d1903))
+* **spec:** record what the release of 0.2.0 proved [[#208](https://github.com/SKOHscripts/hermes/issues/208)] ([02d4043](https://github.com/SKOHscripts/hermes/commit/02d4043f6833aa7f4ab02acf3f2fe5bfc9d5f7ae))
+* **spec:** say why History keeps its three outcomes [[#204](https://github.com/SKOHscripts/hermes/issues/204)] ([1f20d71](https://github.com/SKOHscripts/hermes/commit/1f20d71b5809f2e4c2d95ddcea8bb3ab0b4e0408))
+* **spec:** specify machine learning across steering [[#215](https://github.com/SKOHscripts/hermes/issues/215)] ([03d5aa2](https://github.com/SKOHscripts/hermes/commit/03d5aa21ed36bed663bd94c2925d4c1dcd8af93c))
+* **spec:** specify the recorder of writes and its shadow run [[#25](https://github.com/SKOHscripts/hermes/issues/25)] ([6d07aa3](https://github.com/SKOHscripts/hermes/commit/6d07aa3387a85b739024a4df3da080632a2a674d))
+
+
+### CI
+
+* refuse an image whose launcher prints a C++ runtime message [[#166](https://github.com/SKOHscripts/hermes/issues/166)] ([38d12bf](https://github.com/SKOHscripts/hermes/commit/38d12bff7c9f32191141650cb1c8f9e685abec89))
+
 ## [0.2.0](https://github.com/SKOHscripts/hermes/compare/v0.1.1...v0.2.0) (2026-12-24)
 
 
