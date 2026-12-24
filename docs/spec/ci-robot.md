@@ -276,19 +276,19 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 
 #### Acceptance step (the owner's)
 
-- **A1. Shadow run of the dependency run.** On the owner's side, against the reference tracker and one project of the
-  reference profile, from one live state that nobody changes meanwhile: the reference's script runs in write mode with
-  `--force`, its transport replaced by a recorder that answers the reads from the tracker and records each write
-  instead of sending it (the write recorder of the journal kind, deferred in `conformance.md`); then `wall-e --dry-run
-  --force --profile <the reference profile, translated>` runs on the same project. **What is compared**: the writes,
-  as method, path and body, in the comparison of the journal kind (in order within a path, as a multiset across
-  paths), and the exit codes, with question 6 of `dependencies.md` as the one difference known beforehand. **Pass**:
-  zero difference; only that verdict and the number of writes compared are written in #28, never the tracker's data
-  (decision 0006). **The owner provides**, at that time: the reference tracker and a token, the reference profile's
-  `dependencies` settings, the recorder in the reference repository, and a place to run the binary (a pipeline of a
-  scratch project, or a machine that reaches the tracker). What this repository proves with invented data is
-  `WallETest.kt::dryRunPlansWhatTheRealRunSends`: on the synthetic tracker, the dry run's requests are the ones the
-  real run sends.
+- **A1. Shadow run of the dependency run.** On the owner's side, against the reference tracker and one project of
+  the reference profile, from one live state that nobody changes meanwhile: the reference's script runs in write
+  mode with `--force`, its transport replaced by a recorder that answers the reads from the tracker and records each
+  write instead of sending it (`conformance.md` R12, R13: `python -m oracle.shadow ci-robot`); then `wall-e
+  --dry-run --force --profile <the reference profile, translated>` runs on the same project. **What is compared**:
+  the writes, as method, path and body, in the comparison of the journal kind (in order within a path, as a multiset
+  across paths), by `python -m oracle.shadow compare`, and the exit codes, with question 6 of `dependencies.md` as
+  the one difference known beforehand. **Pass**: zero difference; only that verdict and the number of writes
+  compared are written in #28, never the tracker's data (decision 0006). **The owner provides**, at that time: the
+  reference tracker and a token, the reference profile's `dependencies` settings, the recorder in the reference
+  repository, and a place to run the binary (a pipeline of a scratch project, or a machine that reaches the
+  tracker). What this repository proves with invented data is `WallETest.kt::dryRunPlansWhatTheRealRunSends`: on the
+  synthetic tracker, the dry run's requests are the ones the real run sends.
 
 ### Out of scope / deferred
 

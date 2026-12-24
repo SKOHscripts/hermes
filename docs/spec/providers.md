@@ -460,17 +460,17 @@ configured address.
 #### Acceptance step (the owner's)
 
 - **A1. Shadow run of the guards and of the writes.** On the owner's machine, against the reference tracker, with a
-  read-only role nowhere involved (no role: the lock lets writes pass, and the plan sends none). For each work item of
-  the reference profile's project, one change is planned twice, from the same live state: by the reference's client,
-  with a recorder in place of its transport that records each write instead of sending it (the write recorder of the
-  journal kind, deferred in `conformance.md`), and by the GitLab connector built with a plan (R15) and the profile's
-  managed regions. The change is the one the next caller will make: the steering block of the item rewritten with a
-  fixed neutral block (`guards.md` R7), and one label added and one removed. **What is compared**, item by item: the
-  guard's verdict (written or refused, and the kinds of problems of `guards.md` R5), and the planned writes (method,
-  path, body), in the comparison of the journal kind. **Pass**: zero difference on every item; only that verdict and
-  the number of items compared are written in #28, never the tracker's data (decision 0006). **The owner provides**,
-  at that time: the reference tracker, a token, the reference profile's managed regions, and the recorder in the
-  reference repository. What this repository proves with invented data is R15 and the guards' fixtures.
+  read-only role nowhere involved (no role: the lock lets writes pass, and the plan sends none). For each work item
+  of the reference profile's project, one change is planned twice, from the same live state: by the reference's
+  client, with a recorder in place of its transport that records each write instead of sending it (`conformance.md`
+  R12), and by the GitLab connector built with a plan (R15) and the profile's managed regions. The change is the one
+  the next caller will make: the steering block of the item rewritten with a fixed neutral block (`guards.md` R7),
+  and one label added and one removed. **What is compared**, item by item: the guard's verdict (written or refused,
+  and the kinds of problems of `guards.md` R5), and the planned writes (method, path, body), in the comparison of
+  the journal kind. **Pass**: zero difference on every item; only that verdict and the number of items compared are
+  written in #28, never the tracker's data (decision 0006). **The owner provides**, at that time: the reference
+  tracker, a token, the reference profile's managed regions, and the recorder in the reference repository. What this
+  repository proves with invented data is R15 and the guards' fixtures.
 
 ### Out of scope / deferred
 

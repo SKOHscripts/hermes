@@ -91,8 +91,8 @@ One file per domain in `docs/inventory/`, each with stable feature IDs: [guards]
 
 ### Phase 2: Parity oracle
 
-- Export golden fixtures from the reference implementation (#25). What is left, the recorder of the writes, is done with
-  Phase 6, whose shadow runs need it.
+- Export golden fixtures from the reference implementation (#25). The recorder of the writes, which the shadow runs of
+  Phase 6 need, is in the reference repository since 2026-12-24.
 
 ### Phase 3: Specifications
 

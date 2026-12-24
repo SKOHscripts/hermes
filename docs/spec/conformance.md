@@ -7,7 +7,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
 ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing,
-settings, desktop, backlog and themes domains; the write recorder of the journal kind is deferred. Ticket: #25.
+settings, desktop, backlog and themes domains; the write recorder is in the reference repository since 2026-12-24
+(R12, R13), and no case of the journal kind is exported. Ticket: #25.
 
 ## 1. Business need
 
@@ -21,7 +22,8 @@ must say which features of the inventory they prove, so that the missing ones ar
 
 ### Users and roles
 
-- **Owner**: runs the exporter in the reference repository, copies its output here, reviews the fixtures.
+- **Owner**: runs the exporter in the reference repository, copies its output here, reviews the fixtures; runs the
+  shadow runs before the cutover (R13).
 - **Contributor or coding agent writing a Kotlin domain**: reads the fixtures of the domain and writes the replay.
 - **CI**: validates the fixtures on every pull request and prints the coverage.
 
@@ -80,6 +82,27 @@ must say which features of the inventory they prove, so that the missing ones ar
   reserved example domain".
 - **R11.** On every pull request and push, the `tools` job of "HERMES checks" runs `check`, which can fail the job, and
   `coverage`, which only reports.
+
+- **R12.** When the recorder of the reference repository is given a journal, it records each write, which is any
+  request but a GET, a HEAD, an OPTIONS and the POST to the GraphQL endpoint (a read), as its method, its path
+  without host or query, and its JSON body, in the order they are sent. It plugs in three ways: on the synthetic
+  tracker, which applies the write and records it, accepted or refused; in place of the transport of the reference's
+  client; and in place of the transport of the reference's CI script. In the last two nothing but reads reaches the
+  tracker, and a write is answered instead of sent: a PUT with the resource as it reads at that instant, a POST with
+  its body and an invented negative ID, anything else with no content. An ID that the tracker creates, the `id` of
+  the answer to a POST, is written `{{created:<n>}}` where it comes back: the segment after its collection in a path
+  ("/milestones/<id>"), or the key `<singular>_id` of a body.
+- **R13.** When the owner runs the shadow run of the CI robot (`ci-robot.md` A1) in the reference repository,
+  `python -m oracle.shadow ci-robot --script <the deployed script> --out <file> -- <the script's options>` runs the
+  script in write mode whatever `TRIAGE_DRY_RUN` says, with the recorder as its transport, while a second lock
+  refuses any request that is not a read. Each write is recorded with the part of the run that sends it, the
+  dependency run or the reminders, and the journal is written with the exit code to a file that only its owner can
+  read. `python -m oracle.shadow compare <file> <the output of wall-e --dry-run> [--exit-code N]` then keeps the
+  dependency run on both sides (in the output of WALL-E, the requests printed under an action that is not one of
+  `ci-robot.md` R16), cuts each path after its project, and compares the writes in order within a path and as a
+  multiset across paths, and the exit codes when N is given. It prints one line per path that differs, then "<d>
+  écart(s), <n> écriture(s) du moteur comparée(s)", the reference's tools being in French, and exits 1 when anything
+  differs. Both files hold tracker data: they stay on the owner's machine (decision 0006).
 
 ### Business rules and data
 
@@ -338,13 +361,21 @@ must say which features of the inventory they prove, so that the missing ones ar
 - R10: a fixture with a URL on another host fails
   (`tools/test_conformance.py::ConformanceTest.test_foreign_host_rejected`).
 - R11: the runs of "HERMES checks" on the implementing pull request.
+- R12: a write applied and recorded on the synthetic tracker, a read and a GraphQL request left out, a created ID
+  numbered, and the reference's client that reads, guards and sends no write (the recorder's own tests, in the
+  reference repository).
+- R13: the shadow run of the script on the synthetic tracker records the writes of the real run and sends none, the
+  second lock refuses a write, and the comparison keeps the dependency run, in order within a path (the same tests).
 
 ### Out of scope / deferred
 
-- **The write recorder of the synthetic tracker** (journal kind): the format is settled above and checked; the
-  recorder in the reference's mock server and the first journal cases come with the domain that first writes (links
-  and sync, or the dependency engine's writes). Until then no feature of class `writes` or `scenario` has a journal
-  case, and `coverage` lists them as left for end-to-end scenarios.
+- **Cases of the journal kind**: the format is settled (R7) and checked, and the recorder can write them (R12), but
+  none is exported. What is left of #25 is the recorder for the shadow runs (owner, 2026-12-22): the writes are
+  compared on the real state by the two shadow runs (`providers.md` A1, `ci-robot.md` A1), and each write is proven
+  on the synthetic tracker by the tests of its domain. `coverage` goes on listing the features of class `writes` or
+  `scenario` as left for end-to-end scenarios.
+- **The shadow run of the connector's writes** (`providers.md` A1): the recorder is ready for the reference's client
+  (R12); the commands that plan the change of A1 on both sides are #214.
 - **The other domains**: exported and classified one by one, in the order of the specs (plan, Phase 3).
 - **The Kotlin replay**: written by the walking skeleton (#27) and by each slice of Phase 5.
 - **Failing CI on coverage**: the report becomes a failure once every domain is classified and exported (Phase 2 exit
@@ -387,6 +418,7 @@ None: files only.
 | R6, R7 | `tools/conformance.py`, `conformance/fixture.schema.json` | `tools/test_conformance.py::ConformanceTest.test_tolerance_names_numeric_expected_fields`, `tools/test_conformance.py::ConformanceTest.test_journal_case` |
 | R8 | `tools/conformance.py`, `conformance/features.json` | `tools/test_conformance.py::ConformanceTest.test_coverage_report`, `tools/test_conformance.py::ConformanceTest.test_features_file_checked` |
 | R9 | the exporter, in the reference repository | its own test there |
+| R12, R13 | the recorder and the shadow run of the CI robot, in the exporter of the reference repository | their own tests there |
 | R10 | `tools/conformance.py` | `tools/test_conformance.py::ConformanceTest.test_foreign_host_rejected` |
 | R11 | `.github/workflows/checks.yml` | the workflow runs |
 
@@ -447,6 +479,16 @@ None: files only.
   other domain wait for ever, and "domains not rewritten yet" was no longer true of any. The test now names each
   file it does not replay. Rejected: removing the files of dropped features, which the next export would write
   again; a `status` key in each file, which the exporter of the reference would have to know.
+- **The recorder answers a write it does not send** (2026-12-24, #25): the reference's code reads the answer of a
+  write, so a PUT gets the resource as it reads at that instant, unchanged, which is what the connector's plan
+  answers (`providers.md` R15). A run that sends nothing therefore reads the sync marker of a description without
+  the link that the same run would have created just before; WALL-E's dry run has the same limit
+  (`WallETest.kt::dryRunPlansWhatTheRealRunSends` seeds the link for that reason), so the two compare without
+  difference.
+- **The comparison reads WALL-E's output, not a second journal** (2026-12-24, #25): the dry run already prints each
+  request under its action (`ci-robot.md` R5), so WALL-E needs no option for the shadow run. The reminders are left
+  out by the text of their action; their requests carry texts in another language than the reference's. Rejected: a
+  JSON output of WALL-E, one more format for one use before the cutover.
 - **`dropped` is a class** (2026-12-20, #156): a feature that the rewrite leaves out by decision is neither
   "without a case" nor display-only; the coverage report counts it apart.
 
