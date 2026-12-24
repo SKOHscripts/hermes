@@ -8,7 +8,8 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
 ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing,
 settings, desktop, backlog and themes domains; the write recorder is in the reference repository since 2026-12-24
-(R12, R13), and no case of the journal kind is exported. Ticket: #25.
+(R12, R13), with the shadow run of the connector (R14, #214), and no case of the journal kind is exported. Ticket:
+#25.
 
 ## 1. Business need
 
@@ -23,7 +24,7 @@ must say which features of the inventory they prove, so that the missing ones ar
 ### Users and roles
 
 - **Owner**: runs the exporter in the reference repository, copies its output here, reviews the fixtures; runs the
-  shadow runs before the cutover (R13).
+  shadow runs before the cutover (R13, R14).
 - **Contributor or coding agent writing a Kotlin domain**: reads the fixtures of the domain and writes the replay.
 - **CI**: validates the fixtures on every pull request and prints the coverage.
 
@@ -103,6 +104,18 @@ must say which features of the inventory they prove, so that the missing ones ar
   multiset across paths, and the exit codes when N is given. It prints one line per path that differs, then "<d>
   écart(s), <n> écriture(s) du moteur comparée(s)", the reference's tools being in French, and exits 1 when anything
   differs. Both files hold tracker data: they stay on the owner's machine (decision 0006).
+- **R14.** When the owner runs the shadow run of the connector (`providers.md` A1) in the reference repository,
+  `python -m oracle.shadow connector --out <file>` reads every issue of the project that the reference's settings
+  name, with the reference's client as the application builds it, its transport replaced by the recorder, and plans
+  for each, in the order of their numbers, the change of `providers.md` R33, with the reference's own writer of the
+  steering block and its own update, while a second lock on that client refuses any request that is not a read. It
+  writes the records of that requirement, in the same format, to a file that only its owner can read, and prints the
+  number of issues planned, written and refused; without a tracker, a token or a project in the settings, it says so
+  and exits 2. `python -m oracle.shadow compare-connector <reference file> <rewrite file>` then compares the two
+  files work item by work item: an item that one file lacks, the description read (`live`), the verdict, the kinds
+  of problems, and the writes, each path cut after its project. It prints one line per work item that differs,
+  naming what differs without copying a description, then "<d> écart(s), <n> fiche(s) comparée(s)", and exits 1 when
+  anything differs, 2 when a file cannot be read.
 
 ### Business rules and data
 
@@ -366,6 +379,9 @@ must say which features of the inventory they prove, so that the missing ones ar
   reference repository).
 - R13: the shadow run of the script on the synthetic tracker records the writes of the real run and sends none, the
   second lock refuses a write, and the comparison keeps the dependency run, in order within a path (the same tests).
+- R14: the command on the synthetic tracker plans every issue, a refusal with its kinds, and sends no write; the
+  comparison reports an item that is missing, read differently, judged differently or written differently, and
+  nothing for two equal files (the same tests). The file of `hermes shadow` on the same state is `providers.md` R33's.
 
 ### Out of scope / deferred
 
@@ -374,8 +390,6 @@ must say which features of the inventory they prove, so that the missing ones ar
   compared on the real state by the two shadow runs (`providers.md` A1, `ci-robot.md` A1), and each write is proven
   on the synthetic tracker by the tests of its domain. `coverage` goes on listing the features of class `writes` or
   `scenario` as left for end-to-end scenarios.
-- **The shadow run of the connector's writes** (`providers.md` A1): the recorder is ready for the reference's client
-  (R12); the commands that plan the change of A1 on both sides are #214.
 - **The other domains**: exported and classified one by one, in the order of the specs (plan, Phase 3).
 - **The Kotlin replay**: written by the walking skeleton (#27) and by each slice of Phase 5.
 - **Failing CI on coverage**: the report becomes a failure once every domain is classified and exported (Phase 2 exit
@@ -418,7 +432,7 @@ None: files only.
 | R6, R7 | `tools/conformance.py`, `conformance/fixture.schema.json` | `tools/test_conformance.py::ConformanceTest.test_tolerance_names_numeric_expected_fields`, `tools/test_conformance.py::ConformanceTest.test_journal_case` |
 | R8 | `tools/conformance.py`, `conformance/features.json` | `tools/test_conformance.py::ConformanceTest.test_coverage_report`, `tools/test_conformance.py::ConformanceTest.test_features_file_checked` |
 | R9 | the exporter, in the reference repository | its own test there |
-| R12, R13 | the recorder and the shadow run of the CI robot, in the exporter of the reference repository | their own tests there |
+| R12, R13, R14 | the recorder and the two shadow runs, in the exporter of the reference repository | their own tests there |
 | R10 | `tools/conformance.py` | `tools/test_conformance.py::ConformanceTest.test_foreign_host_rejected` |
 | R11 | `.github/workflows/checks.yml` | the workflow runs |
 

@@ -357,6 +357,7 @@ None: nothing is stored.
 | `hermes --check-keyring [--profile PATH]` | The keyring diagnostic (`settings.md` R6). |
 | `hermes token set [--request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
 | `hermes import FILE [--profile PATH] [--write]` | Imports the export of the reference implementation (`cutover-import.md` R3). |
+| `hermes shadow FILE [--profile PATH]` | Plans the shadow run of the connector's writes, and sends none (`providers.md` R33). |
 | `hermes --version` | `HERMES <version>` (`build.md` R5). |
 | `wall-e ...` | In `ci-robot.md` § Interfaces. |
 

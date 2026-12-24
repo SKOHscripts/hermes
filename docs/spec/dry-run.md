@@ -273,7 +273,7 @@ the key is on (R2).
 
 | Interface | Detail |
 |---|---|
-| `hermes [--dry-run]` | R3. Refused, as an unknown option, by `hermes token set` and `hermes import`. |
+| `hermes [--dry-run]` | R3. Refused, as an unknown option, by `hermes token set`, `hermes import` and `hermes shadow`. |
 | `POST /sync/dry-run` | `state`: `on` or `off`. Right: `project.manage`. 303 to `/sync`, 400, 403. |
 | `GET /sync/held` | The page of R8. Right: `delivery.read`. |
 | `POST /sync`, `POST /links/sync`, `POST /links/<request>/sync` | `confirmed`: the number of R9, a whole number of 1 or more, optional. 303 to `/sync/held` when nothing was sent, else to the page the synchronisation came from. |
