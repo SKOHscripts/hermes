@@ -66,6 +66,8 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"white-space": "nowrap"}, rules["td .mono"])
         # The segments of a row touch: the margin between two buttons of the application is not theirs.
         self.assertEqual({"margin-left": "0"}, rules[".segmented button + button"])
+        # A hidden button stays hidden, whatever the rule of the buttons says of their display.
+        self.assertEqual({"display": "none"}, rules["button[hidden]"])
 
 
 if __name__ == "__main__":

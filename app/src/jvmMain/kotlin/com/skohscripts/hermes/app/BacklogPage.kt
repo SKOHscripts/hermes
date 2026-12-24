@@ -119,6 +119,7 @@ internal fun Parameters.backlogFilter() = BacklogFilter(
         "development" -> ItemType.DEVELOPMENT
         else -> null
     },
+    search = this["search"]?.trim()?.takeIf { it.isNotEmpty() },
 )
 
 private fun WorkItemState.word() = if (this == WorkItemState.OPEN) "open" else "closed"
@@ -136,6 +137,7 @@ private fun trackedNumbers(store: LocalStore, delivery: DeliveryTrackerSettings)
 internal fun address(filter: BacklogFilter, path: String = "/work-items"): String {
     val query = listOfNotNull(
         filter.state?.let { "state" to it.word() }, filter.milestone?.let { "milestone" to it }, filter.label?.let { "label" to it }, filter.type?.let { "type" to it.word() },
+        filter.search?.let { "search" to it },
     ).formUrlEncode()
     return if (query.isEmpty()) path else "$path?$query"
 }
@@ -231,6 +233,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
         filter.milestone?.let { Triple("filter.milestone", it, filter.copy(milestone = null)) },
         filter.label?.let { Triple("filter.label", it, filter.copy(label = null)) },
         filter.type?.let { Triple("filter.type", message("type.${it.word()}"), filter.copy(type = null)) },
+        filter.search?.let { Triple("filter.search", it, filter.copy(search = null)) },
     )
     if (active.isNotEmpty()) {
         p {
@@ -404,6 +407,12 @@ private fun FlowContent.filterForm(model: BacklogModel) = form(action = "/work-i
         +" "
     }
     classes = setOf("filters")
+    // The Enter key in the search sends the form as its first submit button would: this one keeps the state, where
+    // the first segment would drop it.
+    button(type = ButtonType.submit, name = "state") {
+        hidden = true
+        value = model.filter.state?.word().orEmpty()
+    }
     // The counts of the row: what each state would list with the other filters as they are.
     val others = filterBacklog(model.cached, model.filter.copy(state = null), model.tracked)
     div("segmented") {
@@ -424,6 +433,11 @@ private fun FlowContent.filterForm(model: BacklogModel) = form(action = "/work-i
         choice("milestone", model.filter.milestone, model.cached.mapNotNull { it.milestone?.takeIf(String::isNotEmpty) }.distinct().sorted().map { it to it })
         choice("label", model.filter.label, model.cached.flatMap { it.labels }.distinct().sorted().map { it to it })
         choice("type", model.filter.type?.word(), listOf("development", "tracked").map { it to message("type.$it") })
+        input(InputType.search, name = "search") {
+            value = model.filter.search.orEmpty()
+            placeholder = message("filter.search.hint")
+            attributes["aria-label"] = message("filter.search.label")
+        }
         // "Filter" keeps the state that the row shows as pressed.
         button(type = ButtonType.submit, name = "state") {
             value = model.filter.state?.word().orEmpty()

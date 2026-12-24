@@ -56,16 +56,19 @@ then the one user of the machine sees everything.
   it shows the heading with "Refresh", then "The cache holds no work item: refresh the backlog." and nothing else.
 - **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12):
   `state`, "open" or "closed"; `milestone`, the exact title of the item's milestone; `label`, one of the item's
-  labels, exactly; `type`, "tracked" or "development" (R18). An empty value, another parameter or another value of
-  `state` or `type` filters nothing. A form gives the four filters on one line that wraps (`application-theme.md`
-  R12). The state is a segmented row, "All", "Open" and "Closed": each segment sends its state with the lists as
-  they are set, the one of the address is pressed, and each says how many cached items it would list with the other
-  filters of the address. Then come three lists: the milestones and the labels that the cached items carry, in
-  alphabetical order (the correction of BKL-13), and the two types, "development" and "tracked request", each list
-  with "all" first and the active value selected. "Filter" sends the lists and keeps the state of the address. When
-  a filter is active, the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear
-  all" linking to the page without filters. When no item passes, the page shows "No work item passes these filters."
-  in place of the table.
+  labels, exactly; `type`, "tracked" or "development" (R18); `search`, a text, which an item passes when its title
+  holds the text, without case, or when the text is its number, with or without "#", the spaces at the ends of the
+  text left out. An empty value, another parameter or another value of `state` or `type` filters nothing. A form
+  gives the five filters on one line that wraps (`application-theme.md` R12). The state is a segmented row, "All",
+  "Open" and "Closed": each segment sends its state with the rest of the form as it is set, the one of the address
+  is pressed, and each says how many cached items it would list with the other filters of the address. Then come
+  three lists: the milestones and the labels that the cached items carry, in alphabetical order (the correction of
+  BKL-13), and the two types, "development" and "tracked request", each list with "all" first and the active value
+  selected; then the search field, "Number or title", with the text of the address. "Filter" sends the lists and the
+  search and keeps the state of the address, and so does the Enter key in the search field. When a filter is active,
+  the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear all" linking to the
+  page without filters. When no item passes, the page shows "No work item passes these filters." in place of the
+  table.
 - **R3.** When the cache holds work items, a card of figures (`application-theme.md` R11) says, in this order
   (BKL-14): "in the cache", the work items of the project, whatever the filters; then, of the filtered list, "open",
   "closed", "developments" ("development" for one) and "tracked requests" ("tracked request" for one, R18), with the
@@ -327,9 +330,9 @@ then the one user of the machine sees everything.
 
 - R1: the demo items from the cache with the header, nothing read from the tracker; the empty cache
   (`BacklogPageTest.kt::showsTheCachedWorkItems`).
-- R2: each filter, the type included, their combination, the ignored values, the segmented row of the state with
-  its counts and its pressed segment, the lists of the form, "Filter" keeping the state, the active filters and their
-  links, no item passing (`BacklogTest.kt::filtersTheBacklog`,
+- R2: each filter, the type and the search included, their combination, the ignored values, the segmented row of
+  the state with its counts and its pressed segment, the lists and the search field of the form, "Filter" and the
+  Enter key keeping the state, the active filters and their links, no item passing (`BacklogTest.kt::filtersTheBacklog`,
   `BacklogPageTest.kt::filtersByTheAddress`).
 - R3: the counts by state and by type, the share rounded, a half included, an empty list
   (`BacklogTest.kt::countsTheBacklog`); the card of figures of the whole list and of a filtered one, and the count
@@ -589,6 +592,14 @@ catalogue.
   "Filter" is a button named `state` too, with the state of the address: without it, sending the lists would drop
   the state. A segment counts what it would list, over the items that pass the other filters, not over the whole
   cache.
+- **The search reads the title and the number, nothing else** (2026-12-24, #204): the line of filters approved for
+  the page ends with a search, which the application lacked. A title is what one remembers of an item and a number
+  what one is given; the labels, the milestone and the type have their own filters, and the description is not in
+  what the page shows. The number is compared whole, so that "12" finds #12 and the titles that hold "12", not #120
+  to #129. The export takes the search with the other filters (R7).
+- **A hidden button comes first in the form of the filters** (2026-12-24, #204): the Enter key in a field sends a
+  form as its first submit button would, and the first one is the segment "All", which would drop the state at each
+  search. The hidden button carries the state of the address, as "Filter" does.
 - **The panels stand above the filters, not after the table** (2026-12-24, #204): the inventory has hundreds of rows
   and no end in sight, so a panel after it would never be seen. Folded, the three panels take one line each, and
   their line says what the reader would open them for. The dashboard of a release and the alert of the releases out

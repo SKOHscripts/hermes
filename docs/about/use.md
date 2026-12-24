@@ -58,22 +58,23 @@ To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the 
 ## What each page does
 
 The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone,
-label or type, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open items nobody
-has touched for a month, and an export of the list as CSV. The type tells an item that answers a request, a "tracked
-request", from a "development": an item is a tracked request as soon as a request is linked to it on the links page.
-The figures at the top of the page give how many items the cache holds, then how many of the list are open, closed,
-developments and tracked requests, with the share of the tracked requests. Under them, the panels "Team flow",
-"Dependencies" and "Backlog hygiene" stay folded until you open them, and the filters stand on one line: the state as
-three buttons that say how many items each would list, then the milestone, the label and the type. When the tracker links work items as parent and children, a child is listed under its
-parent, the tasks of an item too, and the last comment a person wrote on an item is under its title; the page says
-when the tracker could not be read for it. An open item is edited from its row: its workflow state, its
+label, type or a search, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open
+items nobody has touched for a month, and an export of the list as CSV. The type tells an item that answers a request,
+a "tracked request", from a "development": an item is a tracked request as soon as a request is linked to it on the
+links page. The figures at the top of the page give how many items the cache holds, then how many of the list are
+open, closed, developments and tracked requests, with the share of the tracked requests. Under them, the panels "Team
+flow", "Dependencies" and "Backlog hygiene" stay folded until you open them, and the filters stand on one line: the
+state as three buttons that say how many items each would list, then the milestone, the label and the type, then a
+search by number or by a part of the title. When the tracker links work items as parent and children, a child is
+listed under its parent, the tasks of an item too, and the last comment a person wrote on an item is under its title;
+the page says when the tracker could not be read for it. An open item is edited from its row: its workflow state, its
 priority, its milestone, its assignee, its labels and its themes, sent to the tracker in one change, and the items
 that block it: HERMES then updates the "blocked by" links of the tracker and the section of the description, whose
-previous text it keeps. To change
-several items at once, tick their rows and fill the form under the table: a milestone to set or to remove, labels
-to add or to remove, a theme to add or to remove. The page then says how many items changed and which ones failed.
-Above the list, a folded panel "Dependencies" names every open item that declares a blocker, what still blocks it
-and what is already lifted, and the page warns when an open item waits for an item planned for a later release.
+previous text it keeps. To change several items at once, tick their rows and fill the form under the table: a
+milestone to set or to remove, labels to add or to remove, a theme to add or to remove. The page then says how many
+items changed and which ones failed. Above the list, a folded panel "Dependencies" names every open item that declares
+a blocker, what still blocks it and what is already lifted, and the page warns when an open item waits for an item
+planned for a later release.
 
 The "Milestones" page lists the releases of the project and lets you create one, change its dates and its
 description, close it or reopen it. For each release it shows where it stands: the progress, what is done and what

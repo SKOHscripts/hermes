@@ -309,8 +309,14 @@ class BacklogPageTest {
         assertEquals(listOf("#2", "#3"), shown("?type=tracked"))
         assertEquals(listOf("#1", "#4"), shown("?type=development"))
         assertEquals(listOf("#3"), shown("?state=open&type=tracked"))
+        // The search: a part of the title, or the whole number; it combines with the other filters.
+        assertEquals(listOf("#1", "#2", "#3", "#4"), shown("?search=TITLE"))
+        assertEquals(listOf("#3"), shown("?search=%233"))
+        assertEquals(listOf("#3"), shown("?search=+title+3+"))
+        assertEquals(listOf("#1", "#3", "#4"), shown("?state=open&search=title"))
+        assertEquals(emptyList(), shown("?search=nothing"))
         // Ignored: an empty value, another state, another parameter.
-        assertEquals(listOf("#1", "#2", "#3", "#4"), shown("?state=&milestone=&label=&type=dev"))
+        assertEquals(listOf("#1", "#2", "#3", "#4"), shown("?state=&milestone=&label=&type=dev&search=+"))
         assertEquals(listOf("#1", "#2", "#3", "#4"), shown("?state=opened"))
 
         val html = client.get("/work-items?state=open&milestone=1.0").bodyAsText()
@@ -321,6 +327,16 @@ class BacklogPageTest {
         assertTrue("<div class=\"segmented\" role=\"group\" aria-label=\"State\">" in html, html)
         assertEquals(listOf(listOf("", "false", "All", "2"), listOf("open", "true", "Open", "1"), listOf("closed", "false", "Closed", "1")), segments(html))
         assertEquals(listOf(listOf("", "true", "All", "4"), listOf("open", "false", "Open", "3"), listOf("closed", "false", "Closed", "1")), segments(client.get("/work-items").bodyAsText()))
+        // The search field holds the text of the address, which the counts of the row, the active filters and the export follow.
+        val searched = client.get("/work-items?state=open&search=title+1").bodyAsText()
+        assertTrue("<input type=\"search\" name=\"search\" value=\"title 1\" placeholder=\"Number or title\" aria-label=\"Search by number or title\">" in searched, searched)
+        assertEquals(listOf(listOf("", "false", "All", "1"), listOf("open", "true", "Open", "1"), listOf("closed", "false", "Closed", "0")), segments(searched))
+        assertTrue("<a href=\"/work-items?state=open\">Search: title 1</a>" in searched, searched)
+        assertTrue("<a href=\"/work-items.csv?state=open&amp;search=title+1\" class=\"button button-secondary\">Export as CSV</a>" in searched, searched)
+        assertTrue("<input type=\"search\" name=\"search\" value=\"\" placeholder=" in html, html)
+        // The Enter key in the search sends the first submit button of the form: a hidden one, with the state of the address.
+        val form = html.substringAfter("<form action=\"/work-items\" method=\"get\" class=\"filters\">")
+        assertTrue(form.trimStart().startsWith("<button name=\"state\" type=\"submit\" hidden=\"hidden\" value=\"open\"></button>"), form.take(200))
         // "Filter" keeps the state of the row.
         assertTrue("<button name=\"state\" type=\"submit\" value=\"open\">Filter</button>" in html, html)
         fun options(name: String) = Regex("<option value=\"([^\"]*)\"( selected=\"selected\")?>").findAll(html.substringAfter("<select name=\"$name\">").substringBefore("</select>"))

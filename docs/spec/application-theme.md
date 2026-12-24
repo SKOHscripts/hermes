@@ -95,9 +95,9 @@ no value of its own and nothing fetched from elsewhere.
   table on "Themes" (`dependencies.md` R37).
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
-  count in the monospace and the active one pressed; the other filters are lists, then "Filter". In a table of work
-  items, a number, a version and a day are in the monospace and stay on one line, and each label is a plain chip.
-  "Work items" is the first page that does both (`backlog.md` R2, R4).
+  count in the monospace and the active one pressed; the other filters are lists, then the search field when the
+  page has one, then "Filter". In a table of work items, a number, a version and a day are in the monospace and stay
+  on one line, and each label is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4).
 
 ### Business rules and data
 
@@ -179,7 +179,8 @@ no value of its own and nothing fetched from elsewhere.
   in Chromium at 1280 and 360 px, light and dark, on the demo (manual check, listed in the pull request).
 - R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
   the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the stylesheet lets the line
-  wrap and keeps a day on one line (`tools/test_application_theme.py::ApplicationThemeTest.test_filters_wrap`).
+  wrap, keeps a day on one line and never shows a hidden button
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_filters_wrap`).
 
 ### Out of scope
 
