@@ -151,6 +151,11 @@ The table `history_entry`, version 7 of the schema (`storage.md`).
   hold yet is said "updated".
 - **The history is never pruned**: an entry is a few hundred bytes, and a run a few dozen entries. To revisit if
   a database grows.
+- **The chips are the three outcomes that an entry records** (2026-12-24, #204): "done" in green, "note" outlined,
+  "failed" in red. The design named "written, held back, refused": a write that was made is an entry "done", writes
+  held back are one entry "note" of their run, and a write that the tracker or the guard refuses is an entry
+  "failed" (R2). Rejected: three new outcomes, which no entry stores and which would split what a reader already
+  tells apart.
 
 ### Open questions
 
