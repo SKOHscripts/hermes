@@ -1,7 +1,8 @@
-# HERMES release (docs/spec/build.md R10, R11): started by hand from the Actions tab on main with the version X.Y.Z.
+# HERMES release (docs/spec/build.md R10, R11): started by hand from the Actions tab on main with the version X.Y.Z,
+# once the release pull request that wrote its CHANGELOG.md section is merged (R12).
 # The gate checks the run before any build; the application image and WALL-E are then built and tested on the commit
 # it checked, and the last job publishes the tag vX.Y.Z and the GitHub release in one step, so a refused or failed run
-# leaves no tag and no release behind.
+# leaves no tag and no release behind. Last, it marks the release pull request as tagged (R14).
 name: HERMES release
 
 on:
@@ -57,6 +58,19 @@ jobs:
             echo "::error::The tag v$VERSION already exists: release the next version."
             exit 1
           fi
+          # The merged release pull request wrote the section of this version: it becomes the notes of the release.
+          notes="$RUNNER_TEMP/release-notes.md"
+          : > "$notes"
+          if [ -f CHANGELOG.md ]; then
+            awk -v v="$VERSION" '
+              /^##+ \[?[0-9]/ { if (on) exit; on = index($0, "[" v "]") > 0; next }
+              on { print }
+            ' CHANGELOG.md > "$notes"
+          fi
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::CHANGELOG.md has no section for $VERSION: merge the release pull request of $VERSION first."
+            exit 1
+          fi
           if [ ! -f wip/tools/versions.py ]; then
             echo "::error::wip/ is empty: check out the submodule (git submodule update --init)."
             exit 1
@@ -64,6 +78,12 @@ jobs:
           # The wip pin is the latest wip release of its major; the ranges of suite.json hold a final Kairos release.
           python3 wip/tools/versions.py release --tool hermes
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+          retention-days: 1
+          if-no-files-found: error
 
   jvm:
     name: Application (JVM)
@@ -156,6 +176,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -174,4 +195,16 @@ jobs:
           sha256sum "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" > SHA256SUMS
           cat SHA256SUMS
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "HERMES $VERSION" \
-            --generate-notes "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" SHA256SUMS
+            --notes-file release-notes.md "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" SHA256SUMS
+      # Release Please creates no release (skip-github-release), and opens no release pull request while a merged one is
+      # still marked pending.
+      - name: Mark the release pull request as tagged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # This job has no checkout: gh reads the repository here.
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create "autorelease: tagged" --color EDEDED --force >/dev/null
+          for pr in $(gh pr list --state merged --label "autorelease: pending" --json number --jq '.[].number'); do
+            gh pr edit "$pr" --remove-label "autorelease: pending" --add-label "autorelease: tagged"
+          done

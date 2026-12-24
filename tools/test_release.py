@@ -1,0 +1,48 @@
+"""Tests of the release files (docs/spec/build.md): python3 -m unittest discover -s tools -p 'test_*.py'."""
+import json
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+VERSION = re.compile(r"\d+\.\d+\.\d+")
+HEADING = re.compile(r"###? \[(\d+\.\d+\.\d+)\]")
+
+
+def read(name: str) -> str:
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+class ReleaseTest(unittest.TestCase):
+    def test_release_please_proposes_the_version_of_main(self):
+        """build R12: Release Please is given hermes.version, tags nothing, and lists the types Kairos lists."""
+        config = json.loads(read("release-please-config.json"))
+        declared = re.search(r"^hermes\.version=(.+)$", read("gradle.properties"), re.MULTILINE)[1]
+        self.assertEqual(config["packages"], {".": {"release-as": declared}})
+        self.assertIs(config["skip-github-release"], True)
+        self.assertIs(config["include-component-in-tag"], False)
+        self.assertEqual(config["release-type"], "simple")
+        self.assertEqual(config["pull-request-title-pattern"], "chore(release): HERMES ${version}")
+        hidden = {section["type"] for section in config["changelog-sections"] if section.get("hidden")}
+        listed = {section["type"] for section in config["changelog-sections"]} - hidden
+        self.assertEqual(hidden, {"chore", "test", "style"})
+        self.assertEqual(listed, {"feat", "fix", "perf", "revert", "refactor", "docs", "build", "ci", "deps"})
+
+    def test_release_files_name_the_last_release(self):
+        """build R13: version.txt, the manifest and the first section of CHANGELOG.md name the same released version."""
+        manifest = json.loads(read(".release-please-manifest.json"))
+        self.assertEqual(list(manifest), ["."])
+        released = manifest["."]
+        self.assertRegex(released, VERSION)
+        self.assertEqual(read("version.txt").strip(), released)
+        declared = re.search(r"^hermes\.version=(.+)$", read("gradle.properties"), re.MULTILINE)[1]
+        self.assertGreaterEqual(tuple(map(int, declared.split("."))), tuple(map(int, released.split("."))))
+        changelog = ROOT / "CHANGELOG.md"
+        if changelog.exists():  # written by the first release pull request
+            sections = [match[1] for line in changelog.read_text(encoding="utf-8").splitlines()
+                        if (match := HEADING.match(line))]
+            self.assertEqual(sections[:1], [released])
+
+
+if __name__ == "__main__":
+    unittest.main()

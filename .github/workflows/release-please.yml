@@ -1,0 +1,59 @@
+# HERMES release PR (docs/spec/build.md R12): Release Please keeps the pull request "chore(release): HERMES X.Y.Z" open
+# on main. It writes the section of the version main carries (hermes.version, given as release-as) in CHANGELOG.md,
+# from the commits since the last release, grouped by type. It tags nothing and publishes nothing
+# (skip-github-release): merge its pull request, then start "HERMES release" with the version.
+# Needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings -> Actions ->
+# General).
+name: HERMES release PR
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: hermes-release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Right after a release, main still carries the released version: nothing to propose until it is raised.
+      - name: Version of main
+        id: version
+        run: |
+          set -euo pipefail
+          name=$(sed -n 's/^hermes\.version=//p' gradle.properties)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$name")" ]; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "HERMES $name is already released: no release pull request until a pull request raises \`hermes.version\` and \`release-as\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        id: release
+        if: steps.version.outputs.published == 'false'
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      # A pull request opened or updated with the workflow's own token starts no workflow: its checks are started here.
+      - name: Checks of the release pull request
+        if: steps.release.outputs.pr
+        env:
+          PR: ${{ steps.release.outputs.pr }}
+          NAME: ${{ steps.version.outputs.name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=$(jq -r '.headBranchName' <<<"$PR")
+          number=$(jq -r '.number' <<<"$PR")
+          gh workflow run checks.yml --ref "$branch"
+          echo "Release pull request #$number (\`$branch\`) for HERMES $NAME: merge it, then start \"HERMES release\" with $NAME." >> "$GITHUB_STEP_SUMMARY"
