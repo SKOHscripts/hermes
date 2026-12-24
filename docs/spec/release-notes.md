@@ -10,8 +10,8 @@ embedded. Files covered:
 `ReleaseNotePdfTest.kt`, `ReleaseNotesPageTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: the drafts implemented on 2026-12-19 (#141), the export as a PDF and its embedded images on 2026-12-19
-(#142); the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24. Tickets: #20, #141,
-#142, #204.
+(#142); the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24; the PDF in the look
+of the suite (#213), on 2026-12-24. Tickets: #20, #141, #142, #204, #213.
 
 ## 1. Business need
 
@@ -114,15 +114,24 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 - **R11.** When `GET /release-notes/<id>/export.pdf` is requested, HERMES answers the draft as last saved as a
   PDF, `application/pdf`, to download under the name `release-note-<id>.pdf`; 404 for an unknown draft. The PDF
   is built at each request and kept nowhere (REL-04, REL-21).
-- **R12.** When HERMES lays a draft out, the PDF is A4, each page ending with "Release Note - page <n> / <total>".
-  It prints the title, then "Generated on <day>"; the header table when the draft has components, one row per
-  field in the order of R7 and one column per component, the name of the field first; under "Summary", the
-  summary, when it is not blank; under "Details", each included section in their order, its heading then its
+- **R12.** When HERMES lays a draft out, the PDF is A4, in the look of the suite. Each page ends with "Release Note
+  · <title>" on the left, a title of more than 60 characters being cut there and ended with "…", and with "page <n>
+  / <total>" on the right. The first page opens on the title block: "Release Note" in small spaced capitals in the
+  accent colour, the title, "Generated on <day>", and a rule in the accent colour. Then come the header table when
+  the draft has components, in a tinted card that is never cut between two pages, one row per field in the order of
+  R7 and one column per component, the name of the field first, the names of the components in bold; under
+  "Summary", the summary, when it is not blank; under "Details", each included section in their order, a fine line
+  between two of them, its heading, where the number of the work item that starts it is shown as a label, then its
   text, or "No content for this item." when the text is blank, and "No section is included." when none is; under
   "Additional elements", the final section, when it is not blank. A section left out is not printed (REL-04,
-  REL-19). The text is set in Noto Sans, the print font of the suite (`docs/spec/theme.md` R10 of SKOHscripts/wip),
-  embedded in the file with its bold and its italics, so that it prints the same on every machine; code keeps the
-  monospace built into the format.
+  REL-19). A heading is never the last line of a page. In a text (R13), a heading is printed in small spaced
+  capitals, smaller than the headings of the note; a table has a tinted header row and fine lines, and none of its
+  rows is cut between two pages; a code block is on a tinted background; a quote has a bar in the accent colour; a
+  link is in the accent colour. Every colour is one of the suite theme in its light scheme (`docs/spec/theme.md` R1
+  of SKOHscripts/wip), read from the `wip` pin when HERMES is built: the page colour for the tints, the text, the
+  secondary text, the separator, the fill and the accent. The text is set in Noto Sans, the print font of the suite
+  (`docs/spec/theme.md` R10 of SKOHscripts/wip), embedded in the file with its bold and its italics, so that it
+  prints the same on every machine; code keeps the monospace built into the format.
 - **R13.** When HERMES prints a text of a draft, the summary, the text of a section or the final section, it
   renders its Markdown: headings, lists, bold, links, tables, code blocks, quotes, and a line end inside a
   paragraph as a line break; the HTML the text holds is kept as it is, as the texts come from the owner's own
@@ -203,11 +212,12 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   (`ReleaseNotesPageTest.kt::resyncsADraft`).
 - R11: the status, the type, the file name, the first bytes of a PDF, an unknown draft, no write attempt
   (`ReleaseNotesPageTest.kt::exportsADraftAsAPdf`).
-- R12: the texts of the page in their order, the header table by rows, the placeholders, the parts left out when
-  blank, the page rule (`ReleaseNotePdfTest.kt::laysOutTheNote`); the PDF, its texts, its footer with the page
-  count, a section left out, and one image of the size embedded (`ReleaseNotePdfTest.kt::rendersThePdf`); the four
-  faces embedded, and a ligature, a typographic apostrophe, Greek and Cyrillic printed as written
-  (`ReleaseNotePdfTest.kt::embedsThePrintFont`).
+- R12: the texts of the page in their order, the title block, the header table by rows in its card, the number of a
+  work item as a label, the placeholders, the parts left out when blank, the two feet of a page, a long title cut,
+  and no colour but those of the light scheme (`ReleaseNotePdfTest.kt::laysOutTheNote`); the PDF, its texts, its
+  feet with the page count, a section left out, and one image of the size embedded
+  (`ReleaseNotePdfTest.kt::rendersThePdf`); the four faces embedded, and a ligature, a typographic apostrophe, Greek
+  and Cyrillic printed as written (`ReleaseNotePdfTest.kt::embedsThePrintFont`).
 - R13: each construct and the HTML kept (`ReleaseNotePdfTest.kt::rendersTheMarkdown`); a link in a cell of the
   header table (`ReleaseNotePdfTest.kt::laysOutTheNote`).
 - R14: the fixture `release-notes/imageSources.json`, replayed; a Markdown and an HTML image embedded, the second
@@ -229,6 +239,7 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 - **The capabilities that read and write the release notes** (REL-18): they come with the roles, in the slice
   "Settings, secrets, roles, sharing, history".
 - **Changing the order of the sections**: the reference does not offer it either.
+- **A cover page and a table of contents in the PDF**: the owner chose the sober layout on 2026-12-24 (#213).
 
 ## 2. Technical solution
 
@@ -246,8 +257,10 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   `NotePdfTexts`, the texts the application gives it from its catalogue; `markdown` renders a text with commonmark
   and its tables extension (R13); `pdf` hands the page to OpenHTMLtoPDF through jsoup, which reads HTML as a
   browser does, with the four faces of the print font, which `reports/build.gradle.kts` takes from the `wip` pin
-  into the resources of the module, under `print/`, with their licence; `PDF_FONT` is the family a page names; `embedImages` rewrites the image references of a text from the sources and the read it is given,
-  and counts them in `ImageCounts` (R14).
+  into the resources of the module, under `print/`, with their licence and with `tokens.css`, the tokens of the
+  theme, whose light scheme `PRINT_COLOURS` reads by token name; `PDF_FONT` is the family a page names, and
+  `FOOTER_TITLE_LENGTH` the longest title of a foot; `embedImages` rewrites the image references of a text from
+  the sources and the read it is given, and counts them in `ImageCounts` (R14).
 - `app`, `ReleaseNotesPage.kt`: the route of R11 embeds the images through `DeliveryTracker.attachment`, logs
   their counts, and renders.
 - The demo tracker gives work item 1 an image, a comment and two child tasks (`skeleton.md` R19).
@@ -321,6 +334,20 @@ its creation and of its last save beside it.
 - **The headings of a text are printed smaller than those of the page** (2026-12-19, #142): the "## Comments" of a
   section would else look like a part of the note.
 - **The export prints the draft as saved**: an edit that is not saved is not in the PDF, and the page says so.
+- **The PDF takes the look of the suite, sober and without cover page** (2026-12-24, #213, the owner's choice): the
+  layout no longer follows the reference, parity staying on content. Rejected: a table of contents; a cover page
+  with a table of contents.
+- **The colours of the PDF are the tokens of the pin, read when HERMES is built** (2026-12-24, #213): the reports
+  module writes no colour, and a change of the theme reaches the PDF with the pin. The light scheme, as a PDF is
+  printed.
+- **The foot of a page names the note** (2026-12-24, #213): a page printed alone says where it comes from. A long
+  title is cut at 60 characters, so that it never meets the page count.
+- **Pitfall: the line between two sections of the PDF belongs to the heading of the second**: drawn under the first,
+  it would stay alone at the foot of a page.
+- **Pitfall: capitals spaced wide are copied one letter per word** by a reader that searches or copies the PDF: the
+  capitals of the title block and of the headings of a text are spaced lightly, and the test reads them as words.
+- **Pitfall: the title is written in the stylesheet of the PDF**, for the foot of the pages: its quotes and its
+  backslashes are escaped, and a "</" in it cannot end the stylesheet.
 - **Pitfall: the renderer logs on the error output**, one line per font; its log is turned off.
 - **Pitfall: the fallback path reads no comment**, even for the parent, whose comments the first read may have
   given: the fixture `fallbackSource` pins it.

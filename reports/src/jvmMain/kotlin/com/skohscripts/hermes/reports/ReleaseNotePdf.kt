@@ -51,47 +51,108 @@ private val FACES = listOf(
     Triple("Italic", 400, FontStyle.ITALIC), Triple("BoldItalic", 700, FontStyle.ITALIC),
 )
 
-private val STYLE = """
-    body { font-family: $PDF_FONT; font-size: 10.5pt; line-height: 1.4; }
-    h1 { font-size: 20pt; margin: 0; }
-    .subtitle { color: #555; margin: 2pt 0 14pt 0; }
-    h2 { font-size: 14pt; border-bottom: 1px solid #888; padding-bottom: 2pt; margin-top: 18pt; }
-    h3 { font-size: 12pt; margin-top: 14pt; }
-    .text h1, .text h2, .text h3, .text h4 { font-size: 11pt; border: 0; margin-top: 8pt; }
-    table { border-collapse: collapse; width: 100%; margin: 8pt 0; }
-    th, td { border: 1px solid #888; padding: 3pt 6pt; text-align: left; vertical-align: top; }
-    img { max-width: 100%; }
-    pre { background: #f2f2f2; padding: 6pt; white-space: pre-wrap; }
-    blockquote { border-left: 3px solid #888; margin-left: 0; padding-left: 8pt; color: #444; }
-    .empty { color: #777; font-style: italic; }
-""".trimIndent()
+/**
+ * The colours a PDF prints with (release-notes R12): those of the suite theme in its light scheme, by the name of
+ * their token, read from the tokens the build takes from the `wip` pin. The light scheme is the first block of the file.
+ */
+val PRINT_COLOURS: Map<String, String> by lazy {
+    val light = ImageCounts::class.java.getResource("/print/tokens.css")!!.readText().substringAfter(":root {").substringBefore("}")
+    Regex("--([a-z0-9-]+):\\s*(#[0-9A-Fa-f]{6});").findAll(light).associate { it.groupValues[1] to it.groupValues[2] }
+}
+
+/** The longest title the foot of a page carries (release-notes R12): a longer one is cut and ends with "…". */
+const val FOOTER_TITLE_LENGTH = 60
+
+// A heading that starts with the number of its work item shows it as a label.
+private val LEADING_NUMBER = Regex("^(#\\d+)\\s*(.*)$", RegexOption.DOT_MATCHES_ALL)
+
+/**
+ * The stylesheet of a release note (release-notes R12): every colour is a token of the suite theme. The capitals are
+ * spaced lightly: spaced wide, a reader that copies or searches the file gets one word per letter.
+ */
+private fun style(): String {
+    val colours = PRINT_COLOURS
+    val text = colours.getValue("text")
+    val muted = colours.getValue("text-2")
+    val line = colours.getValue("separator")
+    val card = colours.getValue("page")
+    val fill = colours.getValue("fill")
+    val accent = colours.getValue("accent")
+    return """
+        body { font-family: $PDF_FONT; font-size: 10.5pt; line-height: 1.5; color: $text; }
+        a { color: $accent; text-decoration: none; }
+        .head { border-bottom: 2pt solid $accent; padding-bottom: 12pt; margin-bottom: 16pt; }
+        .eyebrow { color: $accent; font-size: 8.5pt; font-weight: bold; letter-spacing: 0.6pt; text-transform: uppercase; margin: 0 0 4pt 0; }
+        h1 { font-size: 22pt; line-height: 1.2; margin: 0; }
+        .subtitle { color: $muted; font-size: 9.5pt; margin: 6pt 0 0 0; }
+        .card { background: $card; border-radius: 6pt; padding: 4pt 12pt; page-break-inside: avoid; }
+        .components { border-collapse: collapse; width: 100%; margin: 0; }
+        .components th, .components td { border-bottom: 0.5pt solid $line; padding: 5pt 0; text-align: left; vertical-align: top; }
+        .components th { width: 26%; color: $muted; font-size: 9pt; font-weight: normal; padding-right: 10pt; }
+        .components td { padding-right: 10pt; }
+        .components tr.last th, .components tr.last td { border-bottom: 0; }
+        .components tr.first td { font-weight: bold; }
+        h2 { font-size: 13pt; line-height: 1.3; margin: 22pt 0 10pt 0; padding-bottom: 4pt; border-bottom: 0.5pt solid $line; page-break-after: avoid; }
+        .section { margin-top: 12pt; }
+        h3 { font-size: 11.5pt; line-height: 1.3; margin: 0 0 5pt 0; page-break-after: avoid; }
+        /* The line between two sections belongs to the heading of the second: it follows it to the next page. */
+        .section + .section h3 { border-top: 0.5pt solid $line; padding-top: 12pt; }
+        .tag { display: inline-block; background: $fill; color: $muted; font-size: 8.5pt; font-weight: bold; padding: 0 5pt; border-radius: 3pt; margin-right: 3pt; }
+        .text p { margin: 0 0 6pt 0; }
+        .text h1, .text h2, .text h3, .text h4, .text h5, .text h6 {
+            font-size: 8.5pt; font-weight: bold; line-height: 1.3; letter-spacing: 0.4pt; text-transform: uppercase; color: $muted;
+            border: 0; margin: 10pt 0 4pt 0; padding: 0; page-break-after: avoid;
+        }
+        .text ul, .text ol { margin: 0 0 6pt 0; padding-left: 16pt; }
+        .text table { border-collapse: collapse; width: 100%; margin: 8pt 0; font-size: 9.5pt; }
+        .text th { background: $card; font-weight: bold; text-align: left; padding: 4pt 6pt; border-bottom: 0.75pt solid $line; }
+        .text td { padding: 4pt 6pt; border-bottom: 0.5pt solid $line; vertical-align: top; }
+        .text tr { page-break-inside: avoid; }
+        .text img { max-width: 100%; margin: 4pt 0; }
+        .text pre { background: $card; border-radius: 4pt; padding: 8pt; font-size: 9pt; line-height: 1.35; white-space: pre-wrap; page-break-inside: avoid; }
+        .text code { font-size: 9pt; }
+        .text blockquote { border-left: 2pt solid $accent; margin: 6pt 0; padding: 1pt 0 1pt 10pt; color: $muted; }
+        .empty { color: $muted; font-style: italic; margin: 0; }
+    """.trimIndent()
+}
 
 /**
  * The page a release note PDF is rendered from (release-notes R12): the title block, the header table with one
- * column per component, the summary, one part per included section in their order, and the final section.
+ * column per component, the summary, one part per included section in their order, and the final section, in the
+ * colours of the suite theme; the foot of each page names the note and counts the pages.
  */
 fun releaseNoteHtml(note: ReleaseNote, texts: NotePdfTexts): String = buildString {
-    val footer = texts.name.replace("\\", "\\\\").replace("\"", "\\\"")
+    // A text in a string of the stylesheet: its quotes and backslashes escaped, and no end of the style element.
+    fun quoted(text: String) = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("</", "<\\/")
+    val title = if (note.title.length > FOOTER_TITLE_LENGTH) note.title.take(FOOTER_TITLE_LENGTH).trimEnd() + "…" else note.title
+    val foot = "font-family: $PDF_FONT; font-size: 8.5pt; color: ${PRINT_COLOURS.getValue("text-2")}; vertical-align: top; padding-top: 8pt;"
     append("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"/><title>${escape(note.title)}</title>\n<style>\n")
-    append("@page { size: A4; margin: 20mm 18mm 22mm 18mm; @bottom-center { content: \"$footer - page \" counter(page) \" / \" counter(pages); font-family: $PDF_FONT; font-size: 9pt; color: #555; } }\n")
-    append(STYLE).append("\n</style></head>\n<body>\n")
-    append("<h1>${escape(note.title)}</h1>\n<p class=\"subtitle\">${escape(texts.generated)}</p>\n")
+    append("@page { size: A4; margin: 20mm 18mm 22mm 18mm;\n")
+    append("  @bottom-left { content: \"${quoted(texts.name)} · ${quoted(title)}\"; $foot }\n")
+    append("  @bottom-right { content: \"page \" counter(page) \" / \" counter(pages); $foot }\n}\n")
+    append(style()).append("\n</style></head>\n<body>\n")
+    append("<div class=\"head\">\n<p class=\"eyebrow\">${escape(texts.name)}</p>\n<h1>${escape(note.title)}</h1>\n<p class=\"subtitle\">${escape(texts.generated)}</p>\n</div>\n")
     if (note.components.isNotEmpty()) {
-        append("<table class=\"components\">\n")
-        for (field in COMPONENT_FIELDS) {
-            append("<tr><th>${escape(texts.fields[field] ?: field)}</th>")
+        append("<div class=\"card\"><table class=\"components\">\n")
+        for ((index, field) in COMPONENT_FIELDS.withIndex()) {
+            // The first row names the components, and the last one closes the card without a line.
+            val row = listOfNotNull("first".takeIf { index == 0 }, "last".takeIf { index == COMPONENT_FIELDS.lastIndex }).joinToString(" ")
+            append(if (row.isEmpty()) "<tr>" else "<tr class=\"$row\">").append("<th>${escape(texts.fields[field] ?: field)}</th>")
             for (component in note.components) append("<td>${inlineMarkdown(component[field].orEmpty())}</td>")
             append("</tr>\n")
         }
-        append("</table>\n")
+        append("</table></div>\n")
     }
     if (note.intro.isNotBlank()) append("<h2>${escape(texts.summary)}</h2>\n<div class=\"text\">${markdown(note.intro)}</div>\n")
     append("<h2>${escape(texts.details)}</h2>\n")
     val included = note.sections.filter { it.included }.sortedBy { it.order }
     if (included.isEmpty()) append("<p class=\"empty\">${escape(texts.noSection)}</p>\n")
     for (section in included) {
-        append("<h3>${escape(section.heading)}</h3>\n")
+        val numbered = LEADING_NUMBER.find(section.heading)
+        val heading = if (numbered == null) escape(section.heading) else "<span class=\"tag\">${numbered.groupValues[1]}</span> ${escape(numbered.groupValues[2])}"
+        append("<div class=\"section\">\n<h3>$heading</h3>\n")
         append(if (section.body.isBlank()) "<p class=\"empty\">${escape(texts.noContent)}</p>\n" else "<div class=\"text\">${markdown(section.body)}</div>\n")
+        append("</div>\n")
     }
     if (note.extra.isNotBlank()) append("<h2>${escape(texts.extra)}</h2>\n<div class=\"text\">${markdown(note.extra)}</div>\n")
     append("</body></html>\n")
