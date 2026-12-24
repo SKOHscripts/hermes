@@ -26,6 +26,17 @@ body {
 /* The note of the dry run stands out by its weight, on top of its sentence (dry-run R5). */
 .app-bar > .dry-run { color: var(--text); font-weight: var(--weight-medium); }
 
+/* ---- The title of a page: its name and the line under it, then its buttons, which go under them when the width
+   lacks (R10) ------------------------------------------------------------------------------------------------------ */
+.title-row {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: var(--space-3) var(--space-6); margin-top: var(--space-6);
+}
+.title-row h1 { margin-top: 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.actions > form { margin: 0; }
+.actions button + button { margin-left: 0; }
+
 /* ---- Flow: the shared components set the margins to zero ------------------------------------------------------- */
 h1 { margin-top: var(--space-6); }
 /* The line under a title, which names the project and its tracker, stays close to it. */
@@ -43,6 +54,14 @@ pre { padding: var(--space-3); background: var(--card); border-radius: var(--rad
 /* The lines of a description in a table wrap: a long one must not widen the page (dry-run R10). */
 td pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 summary { cursor: pointer; font-weight: var(--weight-medium); }
+/* The figures and the folded panels are the theme's components (R11); what follows places them in the flow. */
+.figures :is(dt, dd) { margin: 0; }
+section.card:has(> .figures) { margin-top: var(--space-5); }
+:not(.fold) + .fold { margin-top: var(--space-5); }
+.fold > p { max-width: var(--measure); }
+/* The line that says what a copied block is stands apart from what precedes it, and close to the block. */
+.sheet-label { margin-top: var(--space-6); }
+.sheet-label + div { margin-top: var(--space-2); }
 /* Bars are neutral: the accent is for links and the current page (theme, direction point 2). */
 progress, meter { accent-color: var(--text-2); }
 

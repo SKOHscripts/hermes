@@ -50,17 +50,17 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 #### The overview
 
 - **R4.** When `GET /themes` is requested, HERMES answers the page "Themes · HERMES", read from the cache: the
-  navigation, where "Themes" follows "Report", the project line, "Last refresh: <time>." or
-  "Never refreshed.", and "<n> themes." (SUB-07); then a table with one row per theme, in the order of R1, a row a
-  step further to the right for each level of depth (SUB-10): its short name, linked to its report (SUB-26),
-  followed by its full label in brackets; its work items, closed, open, must-have and optional counts; its progress
-  as a bar followed by "<p> % (<c> % closed)"; its open items by state, "<state>: <n>" separated by " · ", a
-  near-final state followed by "(development done)"; and its open items without state (SUB-01, SUB-08). When no
-  cached work item bears a theme, the page says "No work item of the cache bears a theme." and has no table. Above
-  the table, the page shows the panel of the dependencies, with the order to treat the themes in
-  (`dependencies.md` R37, R38). When
-  the profile has no `dependencies.themes`, the page says "The profile <name> names no theme labels:
-  `dependencies.themes` gives their prefix and their separator." and nothing else under its header.
+  navigation, where "Themes" follows "Report", the line under the title, which names the project and ends with the
+  refresh line (`work-queues.md` R25, `application-theme.md` R10), and "<n> themes." (SUB-07); then a table with one
+  row per theme, in the order of R1, a row a step further to the right for each level of depth (SUB-10): its short
+  name, linked to its report (SUB-26), followed by its full label in brackets; its work items, closed, open,
+  must-have and optional counts; its progress as a bar followed by "<p> % (<c> % closed)"; its open items by state,
+  "<state>: <n>" separated by " · ", a near-final state followed by "(development done)"; and its open items without
+  state (SUB-01, SUB-08). When no cached work item bears a theme, the page says "No work item of the cache bears a
+  theme." and has no table. Above the table, the page shows the panel of the dependencies, with the order to treat
+  the themes in (`dependencies.md` R37, R38). When the profile has no `dependencies.themes`, the page says "The
+  profile <name> names no theme labels: `dependencies.themes` gives their prefix and their separator." and nothing
+  else under its header.
 - **R5.** When the page of R4 is shown, HERMES lists under "Open work items without theme (<n>)" every open work
   item that bears no theme, in the order of the cache: its number, linked to the tracker, its title, and the link
   "Assign a theme" to its edit form on the page of work items (`backlog.md` R8), which holds the themes; "Every

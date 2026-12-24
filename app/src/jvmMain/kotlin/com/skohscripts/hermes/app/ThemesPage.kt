@@ -162,15 +162,19 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
         pageHead(title)
         body {
             pagesNav("/themes", viewer)
-            h1 { +heading }
-            p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+            pageTitle(
+                heading,
+                line = {
+                    +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
+                    refreshed(themes.refreshedAt)
+                },
+            )
             themes.notice?.let {
                 p {
                     role = "status"
                     +it
                 }
             }
-            p { +(themes.refreshedAt?.let { message("refresh.last", it) } ?: message("refresh.never")) }
             val plan = themes.plan
             val rules = themes.rules
             if (plan == null || rules == null) p { +message("themes.noProfile", profile.name) } else content(plan, rules)

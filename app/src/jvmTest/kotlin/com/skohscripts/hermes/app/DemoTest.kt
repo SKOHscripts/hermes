@@ -27,7 +27,7 @@ class DemoTest {
                 assertEquals(HttpStatusCode.OK, response.status)
                 val html = response.bodyAsText()
                 assertTrue("<p>12 work items in the cache.</p>" in html, html)
-                assertTrue("<p class=\"muted\">example-group/example-project on 127.0.0.1</p>" in html, html)
+                assertTrue("<p class=\"muted\">example-group/example-project on 127.0.0.1 · last refresh " in html, html)
                 for (item in DemoData.workItems) assertTrue(">${item.title}<" in html, item.title)
             }
             assertEquals(0, running.demo!!.writeAttempts)

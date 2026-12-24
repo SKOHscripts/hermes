@@ -195,8 +195,13 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
 private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
     val delivery = model.profile.deliveryTracker
     pagesNav("/work-items", viewer)
-    h1 { +message("backlog.heading") }
-    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+    pageTitle(
+        message("backlog.heading"),
+        line = {
+            +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
+            refreshed(model.refreshedAt)
+        },
+    ) { refreshButton("/work-items") }
     p { +message("backlog.cached", model.cached.size) }
     model.notice?.let { notice ->
         p {
@@ -204,7 +209,6 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
             +notice
         }
     }
-    refreshLine(model.refreshedAt, "/work-items")
     if (model.cached.isEmpty()) {
         p { +message("backlog.empty") }
         return

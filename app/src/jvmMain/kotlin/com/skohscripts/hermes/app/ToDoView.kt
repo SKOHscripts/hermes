@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.queues.InitiativeLine
 import com.skohscripts.hermes.core.queues.InitiativePlan
 import com.skohscripts.hermes.core.queues.InitiativeQueue
 import com.skohscripts.hermes.core.queues.Queue
+import com.skohscripts.hermes.core.queues.ReleaseLoad
 import com.skohscripts.hermes.core.queues.ReleasePlan
 import com.skohscripts.hermes.core.roles.Permission
 import io.ktor.http.HttpMethod
@@ -24,8 +25,8 @@ import kotlinx.html.br
 import kotlinx.html.button
 import kotlinx.html.caption
 import kotlinx.html.dataList
-import kotlinx.html.details
 import kotlinx.html.div
+import kotlinx.html.dl
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.header
@@ -40,10 +41,10 @@ import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
 import kotlinx.html.script
+import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.strong
 import kotlinx.html.style
-import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -216,12 +217,29 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
     pageHead(message("toDo.title"))
     body {
         pagesNav("/to-do", viewer)
-        h1 { +message("toDo.heading") }
-        p(SECONDARY) { +model.projectLine }
         val plan = model.plan
         if (plan == null) {
+            pageTitle(message("toDo.heading"), line = { +model.projectLine })
             for (missing in model.lacks) p { +message("toDo.profileLacks", model.profile.name, missing) }
             return@body
+        }
+        pageTitle(
+            message("toDo.heading"),
+            line = {
+                +model.projectLine
+                refreshed(model.refreshedAt)
+            },
+        ) {
+            refreshButton("/to-do")
+            // The list for the team is what the page is for: its button is the main one, the last (application-theme R9).
+            if (plan.total > 0) for ((id, key) in listOf("copy-brief" to "copy.brief", "copy-plan" to "copy.full")) {
+                button(type = ButtonType.button, classes = MAIN_BUTTON.takeIf { id == "copy-plan" }) {
+                    this.id = id
+                    attributes["data-done"] = message("copy.done")
+                    attributes["data-failed"] = message("copy.failed")
+                    +message(key)
+                }
+            }
         }
         model.notice?.let { notice ->
             p {
@@ -229,31 +247,39 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
                 +notice
             }
         }
-        refreshLine(model.refreshedAt, "/to-do")
-        limitForm(model)
-        initiativesForm(model)
         if (plan.total == 0) {
             p { +message("toDo.empty") }
+            settingsPanel(model)
             return@body
         }
-        val releases = model.releases
-        if (releases != null && model.throughput != null) capacityPanel(releases, model.throughput)
-        p {
-            for ((id, key) in listOf("copy-plan" to "copy.full", "copy-brief" to "copy.brief")) {
-                // The list for the team is what the page is for: its button is the main one (application-theme R9).
-                button(type = ButtonType.button, classes = MAIN_BUTTON.takeIf { id == "copy-plan" }) {
-                    this.id = id
-                    attributes["data-done"] = message("copy.done")
-                    attributes["data-failed"] = message("copy.failed")
-                    +message(key)
-                }
-                +" "
-            }
-        }
+        figures(plan)
+        p("$SECONDARY sheet-label") { +message("list.sheet", message("copy.full")) }
         list(model, plan)
+        val releases = model.releases
         if (releases != null) releaseView(model, releases)
+        if (releases != null && model.throughput != null) capacityPanel(releases, model.throughput)
+        settingsPanel(model)
         script { unsafe { +COPY_SCRIPT } }
     }
+}
+
+/**
+ * The card of figures (work-queues R40): the open work items, each queue of the plan, the waiting items. The same
+ * counts as the summary line of the list, outside what a copy takes.
+ */
+private fun FlowContent.figures(plan: InitiativePlan) = section("card") {
+    attributes["aria-label"] = message("figures.label")
+    dl("figures") {
+        figure(message("figures.open", plan.total), "${plan.total}", message("figures.optional", plan.optionalCount).takeIf { plan.optionalCount > 0 })
+        for (queue in plan.queues) figure(message("queue.${queue.queue.name}").lowercase(), "${queue.count}")
+        figure(message("figures.waiting"), "${plan.waitingCount}")
+    }
+}
+
+/** The settings of the page, folded under its content (work-queues R22): the queue limit and the initiatives. */
+private fun FlowContent.settingsPanel(model: ToDoModel) = fold(message("toDo.settings"), message("toDo.settings.holds")) {
+    limitForm(model)
+    initiativesForm(model)
 }
 
 /** A figure with one decimal, as the fixtures of the plan write it. */
@@ -264,15 +290,17 @@ private fun decimal(value: Double) = "%.1f".format(Locale.ROOT, value)
  * against it. The dated releases come by due date, the order in which the rate accumulates; the sort keeps the order
  * of the plan for those due the same day.
  */
-private fun FlowContent.capacityPanel(plan: ReleasePlan, throughput: Throughput) = details {
+private fun FlowContent.capacityPanel(plan: ReleasePlan, throughput: Throughput) {
     val (dated, others) = plan.releases.partition { it.dueDate != null }
     val overdue = dated.count { it.overdue }
     val above = dated.count { it.aboveThroughput && !it.overdue }
-    summary {
-        +message("capacity.summary", dated.size)
-        if (overdue > 0) +message("capacity.summary.overdue", overdue)
-        if (above > 0) +message("capacity.summary.above", above)
-    }
+    val holds = message("capacity.summary", dated.size) +
+        (if (overdue > 0) message("capacity.summary.overdue", overdue) else "") +
+        (if (above > 0) message("capacity.summary.above", above) else "")
+    fold(message("capacity.title"), holds) { capacityTable(dated, others, throughput) }
+}
+
+private fun FlowContent.capacityTable(dated: List<ReleaseLoad>, others: List<ReleaseLoad>, throughput: Throughput) {
     throughputLine(throughput)
     p { +message("capacity.rule") }
     table {
@@ -312,8 +340,7 @@ private fun FlowContent.capacityPanel(plan: ReleasePlan, throughput: Throughput)
  * The view by release and theme (work-queues R39): the open items in the order to handle them, with a copy button of
  * its own. Like the list, it carries its styles on each element, for the mail client it is pasted in.
  */
-private fun FlowContent.releaseView(model: ToDoModel, plan: ReleasePlan) = details {
-    summary { +message("releaseView.summary") }
+private fun FlowContent.releaseView(model: ToDoModel, plan: ReleasePlan) = fold(message("releaseView.fold"), message("releaseView.summary")) {
     p {
         button(type = ButtonType.button) {
             id = "copy-releases"
@@ -408,9 +435,8 @@ private fun FlowContent.limitForm(model: ToDoModel) = form(action = "/to-do/limi
     p { +if (model.limit > 0) message("limit.limited", model.limit) else message("limit.all") }
 }
 
-private fun FlowContent.initiativesForm(model: ToDoModel) = details {
-    if (model.initiatives.isEmpty()) attributes["open"] = "open"
-    summary {
+private fun FlowContent.initiativesForm(model: ToDoModel) {
+    p {
         strong { +message("initiatives.heading") }
         +": "
         +if (model.initiatives.isEmpty()) {
