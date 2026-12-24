@@ -1,15 +1,19 @@
 # Machine learning
 
-_Role: the learning base that pools the history of every project an installation follows, the rules every learned
-figure obeys, and the catalogue of the uses of machine learning in steering, ML1 to ML12: forecasts, reliable
-progress, stuck items, effort, scope growth, anomalies, suggested categorisation, similar work items, suggested
-links, load by person. Files covered: none yet; § Design names the planned ones. Tests: none yet; § Success criteria
-names the planned ones._
+_Role: the learning base that pools the history of every project an installation follows, its record and its
+backups, the rules every learned figure obeys, and the catalogue of the uses of machine learning in steering, ML1 to
+ML17: forecasts and their fine statistics, reliable progress, stuck items, effort, scope growth, anomalies, suggested
+categorisation, similar work items, suggested links, load by person, suggested blockers, suggested release and
+priority, work items that look finished, suggested order, drift of the forecasts. Files covered: none yet; § Design
+names the planned ones. Tests: none yet; § Success criteria names the planned ones._
 
-Status: specified on 2026-12-24, not implemented; to approve by the owner before any code. Tickets: #215, #30.
+Status: specified on 2026-12-24 and refined with the owner the same day (decision 0013), not implemented; to approve
+by the owner before any code. Tickets: #215, #30, #218.
 
-Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles) and
-[0012](../decisions/0012-machine-learning-across-steering.md) (the pooled base, the other uses, the text model).
+Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
+[0012](../decisions/0012-machine-learning-across-steering.md) (the pooled base, the other uses, the text model) and
+[0013](../decisions/0013-learning-record-and-proposals.md) (the record from now on, the backups, the comments, the
+proposals, the drift).
 
 ## 1. Business need
 
@@ -18,63 +22,92 @@ Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the pr
 HERMES holds large bases: work items, their processing history (workflow states, blocked periods, releases),
 milestones and dates, for every project it follows. Today each figure is computed project by project, from the
 latest columns of the cache: the weekly throughput, the median duration of each workflow state, a Monte Carlo on top
-(`forecast.md`). Four things are lost:
+(`forecast.md`). Five things are lost:
 
 - **what makes one work item different from another**: theme, type, priority, size, dependencies, age in its state;
 - **the history of the other projects**: a young or small project has too little history of its own, and its figures
   rest on a handful of items;
-- **how far a figure can be trusted**: a progress of "62 %" or an end date says nothing of its own reliability, so
-  the steering person cannot tell a sound figure from a fragile one;
-- **what the texts say**: categorising, spotting a duplicate or the work item a request speaks of is done by eye.
+- **how far a figure can be trusted**: a progress of "62 %" or an end date says nothing of its own reliability, of
+  its usual error or of the way it moves week after week, so the steering person cannot tell a sound figure from a
+  fragile one;
+- **what the texts say**: categorising, spotting a duplicate, the work item a request speaks of, a blocker named in a
+  comment or a work item that its last comment says finished is done by eye;
+- **the history itself**: what HERMES does not record while it happens (a weight that changed, a comment as it was,
+  the forecast of a given day) cannot be read again later.
 
-The goal: one learning base per installation, fed by every project, and a learned version of every steering figure
-that can profit from it, each with its range and its **measured** reliability, shown next to the current figure and
-only when it has proven better on the installation's own history. The first figures wanted are the progress of the
-releases and their end dates, statistically sound.
+The goal: one learning base per installation, fed by every project, recorded from now on and backed up; and a
+learned version of every steering figure that can profit from it, each with its range, its **measured** reliability
+and its usual error, shown next to the current figure and only when it has proven better on the installation's own
+history. From the texts and the history, HERMES also **proposes**: links, blockers, a release, a priority, the labels
+of the criteria, the next step of a work item that looks finished, the closing of a milestone, an order of work. A
+person applies each proposal, or refuses it, and the models learn from both. The first figures wanted are the
+progress of the releases and their end dates, statistically sound.
 
 ### Users and roles
 
 - **Whoever reads a delivery page** (the right "delivery") reads the learned figures that the page shows.
-- **Whoever may write on a page** (the rights "work items", "links") applies a suggestion made on that page.
+- **Whoever may write on a page** (the rights to write the links or the work items, or to manage the project)
+  applies a proposal made on that page, or refuses it.
 - **Whoever has the new right "load by person"** reads the load page (R33).
-- **The administrator** (the right "settings and roles") turns learning on, chooses the projects, starts a training
-  and forgets what was learned.
+- **The administrator** (the right "settings and roles") turns the record and learning on or off, chooses the
+  projects, starts a training, saves the base to a file, restores it and forgets what was learned.
 - **WALL-E**, the CI robot, takes no part: it gets no machine learning.
 
 ### Requirements
 
 Each use keeps the number it has in decision 0008 (ML1 to ML6); the uses added by decision 0012 follow (ML7 to
-ML12). "Learned" is said of a figure that comes from this spec, "current" of the figure HERMES gives without it.
+ML12), then those of decision 0013 (ML13 to ML17). "Learned" is said of a figure that comes from this spec, "current"
+of the figure HERMES gives without it. A "proposal" is a change that HERMES suggests and a person applies.
 
-#### Switch and limits
+#### Switches and limits
 
-- **R1.** When the profile does not turn learning on, HERMES records nothing in the learning base, trains nothing,
-  loads no text model, and every page, export and conformance output is what it is without this spec.
+- **R1.** When the profile does not turn learning on, HERMES trains nothing, loads no text model, shows no learned
+  figure and no proposal, and every page, export and conformance output is what it is without this spec. The record
+  of the base has a switch of its own (R38).
 - **R2.** When learning is on, a learned figure is shown **next to** the current figure, marked "learned", and
   never in its place.
-- **R3.** When learning is on, HERMES sends nothing more out of the machine: its only requests are the readings of
-  its connectors (R7 included), and the text model is in the package, never downloaded.
-- **R4.** When a learned figure suggests a change (a label, a link), HERMES changes nothing by itself: the change is
-  made by a person, with the page's own action, through the guards, the role lock and the dry run (`guards.md`,
-  `dry-run.md`). The weight of a work item is never written (GRD-08).
+- **R3.** With the record or learning on, HERMES sends nothing more out of the machine: its only requests are the
+  readings of its connectors (R7 and R39 included), and the text model is in the package, never downloaded.
+- **R4.** When HERMES proposes a change (a label, a link, a blocker, a release, a priority, a move to another
+  workflow state, the closing of a milestone), it changes nothing by itself: the change is made by a person, with
+  the page's own action, through the guards, the role lock and the dry run (`guards.md`, `dry-run.md`). The weight
+  of a work item is never written (GRD-08).
+- **R38.** When the profile does not turn the record off, HERMES records the base (R5 to R7, R19, R39, R40) from the
+  first version that ships the record, whether learning is on or off, so that the history is there the day learning
+  is turned on. With the record off, HERMES adds nothing to the base, and learning cannot be on: a profile that
+  turns learning on and the record off is refused when it is checked. The learning page says, even with learning
+  off, that the record is on, what it holds and since when (R35).
 
 #### The learning base
 
-- **R5.** When learning is on, HERMES keeps one learning base for the installation. For each work item of each
+- **R5.** When the record is on, HERMES keeps one learning base for the installation. For each work item of each
   project it follows, the base holds what identifies it (tracker, project, number), what is known of it (title,
-  description, labels, weight, author, assignees, release, the days of its creation, closing and due date) and its
-  **events**, each with its day: entered or left a workflow state, blocked or unblocked, entered or left a release,
-  closed or reopened, label added or removed, weight changed, assignee changed.
+  description, labels, weight, author, assignees, release, parent, the days of its creation, closing and due date),
+  its **events**, each with its day (entered or left a workflow state, blocked or unblocked, entered or left a
+  release, closed or reopened, label added or removed, weight changed, assignee changed, blocker declared or
+  lifted), the **comments** people wrote on it (R39) and the **mentions** its texts make (R40). For each open
+  release it holds the forecasts of each day (R19).
 - **R6.** When a refresh of a project ends, HERMES adds to the base the events that the refresh shows, dated the day
   of the refresh; when the history of the tracker is read (`storage.md` R24 and R25), the events it gives, with
   their real days, replace the events of the same kind that a refresh dated for the same work item.
 - **R7.** When the profile lists learning sources, other projects of the delivery tracker, HERMES reads their work
-  items and their history for the base only: read-only, at most once a day, in the background; they appear on no
-  page and nothing is ever written to them. None by default, 50 at most; a source that cannot be read is skipped
-  and named on the learning page (R35).
+  items, their history and their comments for the base only: read-only, at most once a day, in the background; they
+  appear on no page and nothing is ever written to them. None by default, 50 at most; a source that cannot be read
+  is skipped and named on the learning page (R35).
 - **R8.** When an event enters the base, it stays: the base has no age limit. When a project is excluded in the
-  settings, or removed, its work items leave the base at the next training. When the administrator confirms "Forget
-  what was learned", HERMES deletes the base, the models and the recorded predictions, and nothing else.
+  settings, or removed, its work items leave the base at the next refresh. When the administrator confirms "Forget
+  what was learned", HERMES deletes the base, the models, the recorded predictions and answers, and the automatic
+  copies (R42), and nothing else: a file saved on request (R44) is the administrator's.
+- **R39.** When a refresh of a project ends and its tracker has comments, HERMES adds to the base the comments
+  people wrote among the last 20 notes of each work item (the request of `providers.md` R32), each with its text
+  and its day; the author is not kept, and the notes the tracker wrote itself are left out. The older comments of a
+  work item are read once, in the background, the work items changed last first, 500 work items at most after each
+  refresh (the request of `providers.md` R28, within its bounds). A comment that was edited replaces its text; a
+  comment the tracker no longer gives leaves the base at the next read of its work item. With `comments` off in the
+  profile, or on a tracker without comments, the base holds none and the learning page says so.
+- **R40.** When a description or a comment of a work item names another work item of a followed project (its number
+  after `#`, or its web address) or a request of the links (`links.md`), HERMES keeps the mention in the base: what
+  is named, the day of the text, and the sentence around it, 200 characters at most.
 - **R9.** When work items of several projects are compared, a workflow state counts by its rank among the workflow
   states of the profile, and a criterion (theme, type, priority) by its name in the profile (`categorisation.md`
   R1). A work item whose labels match no workflow state gives its creation and its closing only.
@@ -82,6 +115,29 @@ ML12). "Learned" is said of a figure that comes from this spec, "current" of the
   other projects are added, each weighing 0.5 of an example of its own, while its project has fewer than the
   minimum of examples (300 by default, at least 30). The figure says how many examples it rests on and how many
   come from other projects.
+
+#### Keeping the base
+
+- **R41.** The base lives in its own file of the data directory, `learning.db`, apart from the cache (`storage.md`
+  R14): emptying or rebuilding the cache takes nothing from the base, and a damaged base stops no page (R43).
+- **R42.** When the first refresh of a day ends and the base has changed since its last copy, HERMES writes a
+  compressed copy of the base, taken between two writes, into `backups/` of the data directory; it checks that the
+  copy opens and counts the same work items, events, comments and predictions as the base, then deletes the copies
+  beyond those of the last 7 days and the first copy of each of the last 4 weeks (by default). A copy holds what
+  cannot be computed again (work items, events, comments, mentions, recorded forecasts and predictions, answers),
+  not the vectors of the texts nor the models. A copy that fails is deleted, leaves the others, and the learning
+  page gives the error; the record goes on.
+- **R43.** When the base cannot be opened, or fails its check at start, HERMES moves it aside under a dated name,
+  starts an empty base that records again, shows the current figures on every page, and says so on the learning
+  page, where the administrator finds "Restore the copy of <day>" for each automatic copy. HERMES restores nothing
+  by itself.
+- **R44.** When the administrator asks "Save the base to a file", HERMES answers the file
+  `hermes-learning-<day>.db.gz`, a copy as R42 makes them, which carries the version of its format. When the
+  administrator gives such a file, or chooses an automatic copy, to restore, HERMES refuses a file it cannot read
+  ("This file is not a learning base of HERMES.") or of a newer format ("This base was saved by a newer HERMES."),
+  shows what the file holds next to what the base holds (work items, events, first and last day) and, once
+  confirmed, replaces the base with it, the replaced base being kept as the automatic copy of the day. A restore
+  replaces: it never merges two bases. The models are trained again at the next training.
 
 #### What every learned figure obeys
 
@@ -94,46 +150,84 @@ ML12). "Learned" is said of a figure that comes from this spec, "current" of the
   (<n> of <minimum> examples)."
 - **R12.** When a learned figure is shown, it is a range and never a single value: P50 · P85 for a duration or a
   date, P10–P90 for a quantity or a share. With it come the number of examples (R10), the day of the model, the
-  seed, and its measured reliability, "<x> of the last <y> fell inside the range".
+  seed, its measured reliability, "<x> of the last <y> fell inside the range", and, for a duration or a date, its
+  usual relative error (R45).
 - **R13.** When a model is trained, its ranges are adjusted on the replay of R11 so that the P10–P90 range holds
   80 % of the past cases. When, over the last 50 predictions that reality has settled, fewer than 70 % or more than
   90 % fell inside, the figure is marked "unreliable", with an icon and the two numbers.
-- **R14.** When a learned figure concerns a work item, the page gives, on request, the comparable work items it
-  rests on, 5 at most, each with its own outcome, and the 3 factors that weighed most.
+- **R14.** When a learned figure or a proposal concerns a work item, the page gives, on request, the comparable work
+  items it rests on, 5 at most, each with its own outcome, and the 3 factors that weighed most.
 - **R15.** When a case is replayed or an example built for a day, only the events of that day and before are read:
   no information from the future.
 - **R16.** When the same base, the same settings and the same seed (1234 by default) are given again, on the same
   version, every learned figure is the same, to the bit.
 - **R17.** When durations are learned, the open work items count: an item still in a state after 40 days says that
   its stay lasts more than 40 days (a censored observation).
-- **R18.** When a refresh ends, a training starts in the background, one at a time; a page never waits for it. A
-  figure whose model is older than the base says "from <day>"; a first training shows "Learning… (<n> of <m>)"; a
-  training is stopped when the application closes and starts again at the next refresh.
+- **R18.** When a refresh ends with learning on, a training starts in the background, one at a time, so that every
+  model follows the history and the answers (R47) as they arrive; a page never waits for it. A figure whose model is
+  older than the base says "from <day>"; a first training shows "Learning… (<n> of <m>)"; a training is stopped
+  when the application closes and starts again at the next refresh.
 - **R19.** When a learned figure is shown for the first time on a day, HERMES records the prediction (use, work
-  item or release, range, day) so that R13 measures real predictions and not replays alone.
+  item or release, range, day) so that R13 measures real predictions and not replays alone. When a refresh ends
+  with the record on, HERMES also records, for each open release, its current forecast (`forecast.md` R12), its
+  scope and its done items, and its learned forecast when there is one: the forecasts of a release, day after day
+  (R50).
+- **R45.** When a learned duration or date is shown, it says its usual **relative error**: the median, over the
+  replay of R11 and then over the predictions that reality has settled once there are 30, of the gap between the
+  P50 and what happened, divided by the real duration (1 working day at least), as a whole percentage, with its
+  85th percentile: "usually within 18 % (P85: 41 %)". The current figure next to it gets the same two numbers,
+  computed the same way.
+- **R46.** When, over the last 50 settled predictions of a use, the relative error (R45) is more than 1.5 times (by
+  default, 1.1 at least) the one of the replay at training, the use is marked "model drifting", with the two numbers
+  and the day it started, on its figures and on the learning page. The next training, like the one that follows a
+  figure marked "unreliable" (R13), also tries the model with ageing examples, an example weighing half after 180
+  days (by default, 30 at least), and keeps whichever is better on the latest fifth of the replay (R11); the
+  learning page says which is in use.
+- **R47.** When a person applies a proposal, or refuses it with "Not this", HERMES records the answer and its day.
+  An applied proposal is a resolved case from then on. A refused one is not made again for that work item and counts
+  as a wrong proposal in the measure of its use. At each training, the share of comparable cases that a use asks
+  for is set to the lowest value, from the one its requirement gives up by steps of 5 points, at which its replayed
+  proposals, the answers included, reach the minimum of its measure (§ Measures). The learning page gives, for each
+  use, the proposals made, applied, refused and left without answer.
 
 #### Forecasts and progress (first wave)
 
 - **R20.** (ML1) When an open work item has a workflow state, HERMES gives the working days that remain until it
-  leaves that state and until it is done, as a range, from the stays of comparable work items and from its age in
-  the state: a stay already longer than usual lengthens what remains.
+  leaves that state, until it enters a near-final state (`forecast.md` R1) and until it is closed, each as a range
+  and as dates, from the stays of comparable work items and from its age in the state: a stay already longer than
+  usual lengthens what remains.
 - **R21.** (ML2) When a release has open work items, HERMES gives its end date as a range: each trial draws the
   remaining time of every open item (R20), starts an item when its blockers are done (`dependencies.md`) and a
   place is free, the places being the median number of items in progress at once over the last 12 weeks (at least
   1), and ends the release with its last item; 10,000 trials by default. This is the model "by effort", next to the
   model "by throughput" of `forecast.md` R12.
+- **R48.** (ML2) When the end of a release is shown (R21), the page gives, on request, the trials themselves: the
+  share that ends in each week, as bars with their value written; P10, P50, P85 and P95 as dates; the chance of
+  being done by a date the person enters; the number of trials, the number beyond the horizon, and the seed.
+- **R49.** (ML2) When the person asks "What if" on a release, HERMES replays R21 with the same draws under one
+  change, and gives the end and the chance of being late next to those of the release as it is: without the work
+  items the person unticks; with one place more, or one less; with the usual additions (R27); with another due
+  date. A scenario is computed for the page and written nowhere.
 - **R22.** (ML3) When a release or a work item has a due date, HERMES gives the chance that it is late: the share of
-  the trials of R21 that end after it. For a work item it also gives the share of the trials in which the item is
-  the last of its release to end.
+  the trials of R21 that end after it. For each open work item of a release that has a due date, it gives the chance
+  that the item is done by that date, and, for the release, the number of its items done by that date, as a range.
+  For a work item it also gives the share of the trials in which its release **waits for it**: the item is the last
+  to end, or blocks, directly or not, the last one.
 - **R23.** (ML7) When a release or a theme has work items, HERMES gives its **progress by effort** as a range: the
   effort done over the effort done and remaining, the effort of an item being its weight, else its learned effort
   (R25), and what remains of an open item its share of R20. It stands next to the current progress, closed items
   over all. On the burn-up, the range draws a cone up to the end date of R21.
-- **R24.** (ML7) When releases were delivered while learning was on, the page "Milestones" gives the record of the
+- **R24.** (ML7) When releases were delivered while the record was on, the page "Milestones" gives the record of the
   forecasts: over the last 12 delivered releases, the median gap, in working days, between the end forecast at the
-  middle of the release and its real end, for the learned figure and for the current one.
+  middle of the release and its real end, and the relative error of R45, for the learned figure and for the current
+  one.
+- **R50.** (ML17) When a release has forecasts recorded (R19) over 2 weeks or more, HERMES gives the **drift of its
+  forecast**: the working days by which its P50 and P85 ends moved over the last 4 weeks (by default, 2 to 12), in
+  all and by week, for the learned forecast and for the current one, and the page "Milestones" draws both ends week
+  after week, next to the due date. A release whose P85 end moved back by 5 working days or more a week over that
+  time is marked "end receding as fast as time passes", outlined with an icon.
 
-#### Flow (second and third waves)
+#### Flow and order (second and third waves)
 
 - **R25.** (ML6) When a work item has no weight, HERMES suggests its effort as a range, from the weights of
   comparable work items. It is shown as a suggestion and never written (R4).
@@ -146,9 +240,25 @@ ML12). "Learned" is said of a figure that comes from this spec, "current" of the
 - **R28.** (ML10) When learning is on, the weekly report and "To do" list what is **unusual**, each line with its
   reason and its figures: a stay unusually long (R26); a week whose number of closed items is outside the P5–P95 of
   the resampled history; additions to a release in a week above the P95 of R27; a weight outside the P5–P95 of
-  R25; a due date before the P10 of the end of R20 or R21; a work item closed without the workflow states that
-  95 % of the comparable items go through; a criterion missing that R29 suggests. "Not unusual" removes a line for
-  that work item and that reason, and is remembered.
+  R25; a due date before the P10 of the end of R20 or R21; a release whose end recedes (R50); a work item closed
+  without the workflow states that 95 % of the comparable items go through; a criterion missing that R29 suggests;
+  a blocker that R51 suggests; a work item that looks finished (R53). "Not unusual" removes a line for that work
+  item and that reason, and is remembered as an answer (R47).
+- **R55.** (ML16) When "To do" is shown, HERMES lists, under the initiatives of the page (`work-queues.md` R12),
+  which are the topics the person chose, the themes it **detects** as topics to prioritise and that no initiative
+  holds, each with its reason: a theme that holds an open work item whose release is late in half or more of its
+  trials and waits for that item in half or more of them (R22); a theme whose open work items block 5 or more open
+  work items of other themes (`dependencies.md` R33). "Add as initiative" fills the form of the initiatives with
+  the theme, and the person sends it.
+- **R56.** (ML16) When a queue of "To do" is shown and the forecast by effort is shown for the project (R21), HERMES
+  gives a **suggested order** next to the order of `work-queues.md` R7: the same comparison with one key added
+  before the urgency, the **stake** of the item, highest first, which is the chance that its release is late (R22)
+  times the share of the trials in which the release waits for it, as a whole percentage. The sharing between the
+  initiatives (`work-queues.md` R15 and R16) applies to it as to the current order. Each line says its stake and its
+  move against the current order, with the reason: "3 places up: its release is late in 62 % of the trials and waits
+  for it in 41 % of them". The page keeps the current order until the person turns "Suggested order" on, a choice
+  kept with the settings of the page; HERMES reorders nothing in the tracker, and the copies of the page stay in the
+  current order.
 
 #### Texts (fourth wave)
 
@@ -160,11 +270,44 @@ ML12). "Learned" is said of a figure that comes from this spec, "current" of the
   most, with a resemblance of 0.6 or more (from 0 to 1); one of 0.9 or more with an item that is open, or closed for
   less than 90 days, is a "probable duplicate". HERMES closes, merges and links nothing.
 - **R31.** (ML11) When a request has no link on the links page, HERMES suggests the work items most similar to it, 3
-  at most, with a resemblance of 0.6 or more. "Link" records the link as the page does (`links.md` R4).
-- **R32.** When texts are compared, HERMES uses the text model shipped with it, which reads at least French and
-  English, where it beats the resemblance by words on the replay of R11, and the resemblance by words elsewhere,
-  and when the model cannot be loaded; the learning page says which. A text is read by the model once, in the
-  background, and again when it changes.
+  at most, with a resemblance of 0.6 or more; a work item whose description or comments mention the request (R40)
+  comes first, with the sentence. "Link" records the link as the page does (`links.md` R4).
+- **R51.** (ML13) When an open work item mentions (R40) another open work item that is neither among its blockers
+  nor blocked by it, and such mentions were followed by a declared blocker for 60 % or more of at least 5
+  comparable past mentions, HERMES suggests the blocker, with the sentence, its day and "right <x> times out of <y>
+  on your history". "Add as blocker" plans the tracker's "is blocked by" link as the mirror of the dependencies
+  does (`dependencies.md` R17), through the guards and the dry run; on a tracker without links, HERMES shows the
+  row to add to the blocked-by section and writes nothing. A blocker that would close a cycle is not suggested.
+- **R52.** (ML14) When an open work item has no priority level, or no release, on the work items page, HERMES
+  suggests one: the priority level that 60 % or more of at least 5 comparable work items bear; the open release
+  that holds 60 % or more of at least 5 comparable open work items, and only when the item, added to it, is done by
+  its due date in half or more of the trials (R22). Each comes with its examples and "right <x> times out of <y> on
+  your history". "Apply" sends the form of the work item (`backlog.md` R9). A priority or a release that the
+  dependencies propagate (`dependencies.md` R10 and R11) is not suggested again.
+- **R32.** When texts are compared, the text of a work item is its title, its description and the comments people
+  wrote on it (R39). HERMES uses the text model shipped with it, which reads at least French and English, where it
+  beats the resemblance by words on the replay of R11, and the resemblance by words elsewhere, and when the model
+  cannot be loaded; the learning page says which. A text is read by the model once, in the background, and again
+  when it changes. HERMES writes no text of its own: what it shows of a text is a sentence quoted from a work item.
+
+#### Proposed ends (first and fourth waves)
+
+The end of a release and of a work item is first a date: R21 for a release, R20 for the day a work item enters a
+near-final state and the day it is closed, each next to the due date. The two requirements below add the actions.
+
+- **R53.** (ML15) When an open work item **looks finished**, HERMES proposes its next step, on the work items page
+  and in "To do": to move it to the first near-final state of the profile when it is in an earlier state, to close
+  it when it is in a near-final state. It looks finished when it bears a sign of completion and has waited since
+  that sign longer than 85 % of the comparable work items did before they moved. The signs: its child work items
+  are all closed, when it has some; every work item that blocked it is done; its last comment resembles, by 0.6 or
+  more, last comments that were followed by such a move within 7 days for 80 % or more of at least 5 comparable
+  work items. The proposal gives its sign, the wait and "right <x> times out of <y> on your history". "Move to
+  <state>" sends the form of the work item (`backlog.md` R9). For a closing, HERMES gives the link to the work item
+  in the tracker: closing a work item is not a write HERMES has (§ Open questions).
+- **R54.** When every work item of an open milestone is done (`forecast.md` R1), and none entered it for 7 days or
+  its due date has passed, HERMES proposes to close it, on the page "Milestones" and in "To do". "Close" sends the
+  form of the milestone (`backlog.md` R17). This is a rule and not a learned figure: it has no gate, and shows with
+  learning on only (R1).
 
 #### Load by person (fifth wave)
 
@@ -176,17 +319,19 @@ ML12). "Learned" is said of a figure that comes from this spec, "current" of the
   assignee has its own line.
 - **R34.** The load by person is off by default, even when learning is on. It appears on no other page, in no
   export and on no shared page. HERMES ranks no one and gives no speed, throughput or delay by person, and the
-  identity of an assignee, an author or a participant is never a factor of a learned figure: only the number of
-  open work items of the assignee is.
+  identity of an assignee, an author or a participant is never a factor of a learned figure or of a proposal: only
+  the number of open work items of the assignee is.
 
 #### Settings and the learning page
 
-- **R35.** When `GET /learning` is requested with learning on, HERMES answers the page "Learning · HERMES": the
-  state of the base (projects and sources, work items, events, oldest day), the state of the text model, and for
-  each use its state ("shown", "not shown" with the sentence of R11, "unreliable", "waiting for history"), its
-  measures, its reliability (R13) and the day and duration of its last training. The administrator has "Train now"
-  and "Forget what was learned", the latter after a confirmation that names what is deleted. With learning off the
-  page says so and how to turn it on.
+- **R35.** When `GET /learning` is requested, HERMES answers the page "Learning · HERMES": the state of the record
+  (on or off, since when) and of the base (projects and sources, work items, events, comments, oldest day, size),
+  its automatic copies with their day and size (R42), the state of the text model, and, with learning on, for each
+  use its state ("shown", "not shown" with the sentence of R11, "unreliable", "model drifting", "waiting for
+  history"), its measures, its reliability (R13), its relative error (R45), the answers it got (R47) and the day and
+  duration of its last training. The administrator has "Train now", "Save the base to a file", "Restore" and
+  "Forget what was learned", the last two after a confirmation that names what is replaced or deleted. With
+  learning off the page says so and how to turn it on.
 - **R36.** When the profile has a `learning` object, HERMES reads its keys (§ Settings), each with its default and
   its bounds; a value out of bounds is refused when the profile is checked (`settings.md` R3), with the key named.
 - **R37.** When a use is added to HERMES, it enters through the base (R5) and obeys R1 to R4 and R11 to R19, by an
@@ -202,7 +347,13 @@ ML12). "Learned" is said of a figure that comes from this spec, "current" of the
   1, weighs the same type, the same theme, the same priority, the same project, the same rank of workflow state,
   close weights, and the resemblance of the texts (R32). The weights of these factors are fixed, in § Design.
 - **Resolved case**: an example whose outcome is known: a stay that ended, a release that was delivered, a
-  categorised work item, a recorded link.
+  categorised work item, a recorded link, a declared blocker, a proposal that a person applied or refused (R47).
+- **Mention**: a text of a work item that names another work item or a request (R40).
+- **Sign of completion**: what R53 reads to say that a work item looks finished.
+- **Stake**: how much the end of a release hangs on a work item (R56).
+- **Topic to prioritise**: a theme that the person chose, as an initiative of "To do", or that HERMES detects (R55).
+- **Drift**: of a forecast, the way its end moves week after week (R50); of a model, its error growing with time
+  (R46). The slip of `forecast.md` R12 is another figure: the days from the due date to the forecast.
 - **Working days**: those of `forecast.md` R9 and R15, with the holidays of the profile.
 
 #### Measures
@@ -219,9 +370,12 @@ The replay of R11 compares the learned method with the current one on one measur
 | ML6, effort (R25) | the median weight of the project | gap between the P50 and the real weight |
 | ML8, categorisation (R29) | the most frequent value of the criterion | share of right suggestions, higher is better; 0.8 at least, on 20 % of the cases or more |
 | ML9, ML11, resemblance (R30 to R32) | the resemblance by words | share of the recorded links found in the first 3 suggestions, and of the 5 nearest items that share the theme; higher is better |
+| ML13, blockers (R51) | every mention read as a blocker | share of right suggestions, higher is better; 0.8 at least |
+| ML14, priority and release (R52) | the most frequent priority level; the open release with the most items of the theme | share of right suggestions, higher is better; 0.8 at least, on 20 % of the cases or more |
+| ML15, looks finished (R53) | the level "beyond the 85th percentile" of `forecast.md` R23 | share of the proposals followed by the move within 14 days, higher is better; 0.8 at least |
 
-ML7 (progress), ML10 (unusual) and ML12 (load) have no measure of their own: each is shown when the uses it rests
-on are (ML1 and ML6; the use of each reason; ML1).
+ML7 (progress), ML10 (unusual), ML12 (load), ML16 (order) and ML17 (drift of a forecast) have no measure of their
+own: each is shown when the uses it rests on are (ML1 and ML6; the use of each reason; ML1; ML2 and ML3; ML2).
 
 #### Settings
 
@@ -229,15 +383,22 @@ The keys of the `learning` object of the profile.
 
 | Key | Meaning | Default | Bounds |
 |---|---|---|---|
-| `enabled` | learning is on (R1) | `false` | |
+| `record` | the base is recorded (R38) | `true` | |
+| `enabled` | learning is on (R1) | `false` | needs `record` |
 | `excluded` | projects kept out of the base (R8) | none | |
 | `sources` | learning sources (R7) | none | 50 at most |
+| `comments` | the comments are read (R39) | `true` | |
+| `backupDays` | days whose automatic copy is kept (R42) | 7 | 0 to 30 |
+| `backupWeeks` | weeks whose first copy is kept (R42) | 4 | 0 to 52 |
 | `minimumExamples` | examples below which other projects help (R10) and a use waits | 300 | 30 or more |
 | `replay` | resolved cases replayed (R11) | 300 | 50 or more |
 | `margin` | how much better the learned method must be (R11) | 0.05 | 0 to 0.5 |
 | `seed` | seed of every draw (R16) | 1234 | |
 | `trials` | trials of R21 | 10,000 | 1,000 to 100,000 |
 | `stuckDays` | days of R26 | 7 | 1 or more |
+| `driftFactor` | growth of the error that marks a model as drifting (R46) | 1.5 | 1.1 or more |
+| `ageingDays` | days after which an ageing example weighs half (R46) | 180 | 30 or more |
+| `driftWeeks` | weeks over which the drift of a forecast is given (R50) | 4 | 2 to 12 |
 | `textModel` | use the text model (R32) | `true` | |
 | `load` | the load by person is on (R34) | `false` | |
 | `loadWeeks` | weeks of R33 | 4 | 1 to 12 |
@@ -245,12 +406,16 @@ The keys of the `learning` object of the profile.
 
 ### Errors and edge cases
 
-- **Learning off**: nothing of this spec shows, except the learning page, which says how to turn it on (R35).
+- **Learning off, the record on**: the base grows and is copied; nothing of this spec shows, except the learning
+  page, which says what is recorded and how to turn learning on (R35).
+- **The record off**: the base stays as it is, the learning page says so, and learning cannot be turned on (R38).
 - **An empty base, or too little history**: every use is "waiting for history"; the pages show the current figures.
 - **A project without workflow states in its profile**: ML1 and ML4 give the time from creation to closing only; the
   uses that need states say "needs workflow states".
 - **A tracker without history**: the events are those of the refreshes, dated the day of each refresh; the learning
   page says "days read at refresh, not from the tracker".
+- **A tracker without comments, or `comments` off**: the texts are the titles and the descriptions; the signs and
+  the mentions that come from comments are missing, and the learning page says so.
 - **A training that fails or is stopped**: the previous models stay, with their day; the learning page gives the
   error; the next refresh starts another.
 - **A work item that changes project, or a project renamed**: its events follow the identity the tracker gives it;
@@ -259,8 +424,20 @@ The keys of the `learning` object of the profile.
   open again.
 - **Duplicates in the base** (a learning source that is also a followed project): the project is read once.
 - **The text model missing or unreadable**: the resemblance by words is used, and the learning page says so (R32).
+- **A mention of a work item of a project that is not followed, or of an unknown number**: kept as text; it suggests
+  nothing.
+- **A proposal whose ground changed** (the blocker was declared, the item got a release, the work item moved): it is
+  withdrawn at the next refresh, without an answer recorded.
+- **A damaged base**: R43. **A copy that cannot be written** (a full disk): the error on the learning page; the
+  record goes on, and the next day tries again.
+- **No automatic copy asked** (`backupDays` and `backupWeeks` at 0): none is written, the existing ones are deleted
+  at the next refresh, and the learning page says that the base has no copy.
+- **A restored base that holds projects the installation does not follow**: they stay in the base as other projects
+  (R10) until the administrator excludes them.
 - **A person without the right "load by person"** asking `/load`: the refusal of `roles-permissions.md` R10.
 - **A due date in the past, a release without open item**: no end date, no chance; the progress is 100 %.
+- **A release without due date**: no chance of being late, no stake; its end and the drift of its forecast are given.
+- **A scenario that unticks every work item**: the end is the day, and the chance of being late 0 %.
 - **Every trial beyond the horizon** (520 weeks, as `forecast.md` R6): "beyond the horizon", with the number of
   trials that hit the bound.
 
@@ -268,34 +445,49 @@ The keys of the `learning` object of the profile.
 
 - **Performance**, on the JVM with 4 cores and 8 GB of memory: a training on 100,000 closed work items in less than
   60 s; the learned figures of 10,000 open work items in less than 1 s once the model is trained; 10,000 trials of
-  R21 on 500 work items in less than 2 s; the text model reads 20 work items or more a second, in the background,
-  on half of the cores at most. No page waits for any of them (R18).
+  R21 on 500 work items in less than 2 s, a scenario of R49 the same; the text model reads 20 work items or more a
+  second, in the background, on half of the cores at most; a copy of a base of 100,000 work items in less than
+  60 s, in the background. No page waits for any of them (R18).
+- **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
+  makes; the older comments cost one request by work item, 500 at most after a refresh (R39).
 - **Size**: the text model adds 150 MB at most to the installer; the base takes less than 1 GB for 100,000 work
-  items.
-- **Privacy**: the base, the models and the predictions stay in the local database, readable by the application
-  alone, as the cache is. Nothing is sent (R3). The load by person obeys R34.
-- **Accessibility**: a range, a chance and "unreliable" are written in text, never said by colour alone; a chart
-  has its description in text (`application-theme.md`).
-- **Observability**: the learning page (R35) is the record of what was learned, when, and how well.
+  items, comments included, and its automatic copies less than 3 GB together.
+- **Privacy**: the base, its copies, the models and the predictions stay in the data directory, readable by the
+  application alone, as the cache is. Nothing is sent (R3). The comments are kept without their authors (R39). A
+  file saved on request holds the texts of the work items: the confirmation says so. The load by person obeys R34.
+- **Accessibility**: a range, a chance, "unreliable" and "model drifting" are written in text, never said by colour
+  alone; a chart has its description in text (`application-theme.md`).
+- **Observability**: the learning page (R35) is the record of what was recorded, copied, learned, when, and how well.
 
 ### Success criteria
 
 The tests below are planned: none exists while the status says "not implemented".
 
-- R1: with learning off, the base stays empty and the conformance outputs are identical
-  (`LearningSwitchTest.kt::recordsAndChangesNothingWhenOff`).
+- R1: with learning off, nothing is trained or shown and the conformance outputs are identical
+  (`LearningSwitchTest.kt::showsAndTrainsNothingWhenOff`).
 - R2: a learned figure stands next to the current one
   (`LearningPagesTest.kt::showsTheLearnedFigureNextToTheCurrentOne`).
 - R3: a training and a page make no request (`LearningSwitchTest.kt::makesNoRequest`).
-- R4: a suggestion writes nothing until applied, and is held by the dry run
+- R4: a proposal writes nothing until applied, and is held by the dry run
   (`SuggestionsTest.kt::appliesNothingByItself`, `SuggestionsTest.kt::isHeldByTheDryRun`).
+- R38: the base is recorded with learning off, nothing with the record off, and learning without the record is
+  refused (`RecordTest.kt::recordsWithLearningOff`, `RecordTest.kt::recordsNothingWhenOff`,
+  `ProfileTest.kt::refusesLearningWithoutTheRecord`).
 - R5, R6: the events of a refresh, then those of the tracker's history replacing them
   (`LearningBaseTest.kt::recordsTheEventsOfARefresh`, `LearningBaseTest.kt::theTrackerHistoryReplacesRefreshDays`).
 - R7: a source is read and never written, an unreadable one skipped
   (`LearningBaseTest.kt::readsASourceWithoutWriting`).
-- R8: no age limit, an excluded project leaves, forgetting deletes the three
+- R8: no age limit, an excluded project leaves, forgetting deletes the base and its copies
   (`LearningBaseTest.kt::forgetsWhatWasLearned`).
+- R39, R40: the comments without their authors, an edited and a deleted comment, a mention with its sentence
+  (`CommentsTest.kt::keepsCommentsWithoutAuthors`, `CommentsTest.kt::followsAnEditedOrDeletedComment`,
+  `MentionsTest.kt::keepsAMentionWithItsSentence`).
 - R9, R10: states compared by rank, other projects weighing half (`ExamplesTest.kt::poolsProjectsBelowTheMinimum`).
+- R41 to R44: the cache takes nothing from the base; one checked copy a day, the older ones pruned; a damaged base
+  set aside; a restore that replaces and never merges; a newer format refused
+  (`BackupTest.kt::theCacheTakesNothingFromTheBase`, `BackupTest.kt::copiesOnceADayAndPrunes`,
+  `BackupTest.kt::setsADamagedBaseAside`, `BackupTest.kt::aRestoreReplacesAndNeverMerges`,
+  `BackupTest.kt::refusesANewerFormat`).
 - R11: a model worse than the current method is not shown, with its sentence
   (`GateTest.kt::keepsTheCurrentMethodWhenNotBeaten`).
 - R12, R13: the range, its examples and its reliability; "unreliable" outside 70 to 90 %
@@ -305,38 +497,66 @@ The tests below are planned: none exists while the status says "not implemented"
 - R16: twice the same figures; expected values written out in a common test
   (`ReproducibilityTest.kt::givesTheSameFigures`).
 - R17: ignoring open items shortens the durations, counting them does not (`SurvivalTest.kt::countsOpenItems`).
-- R18, R19: a page answers during a training; a prediction is recorded once a day
-  (`LearningJobsTest.kt::aPageNeverWaits`, `LearningBaseTest.kt::recordsAPredictionOnceADay`).
-- R20: a constant stay gives it exactly; a known law gives its percentiles within a justified tolerance
-  (`RemainingTimeTest.kt::givesAConstantStay`, `RemainingTimeTest.kt::convergesOnAKnownLaw`).
-- R21, R22: without randomness the end is the deterministic plan; more work never ends earlier
-  (`EffortForecastTest.kt::equalsThePlanWithoutRandomness`, `EffortForecastTest.kt::moreWorkNeverEndsEarlier`,
-  `EffortForecastTest.kt::givesTheChanceOfBeingLate`).
+- R18, R19: a page answers during a training; a prediction is recorded once a day, the forecasts of a release at
+  each refresh (`LearningJobsTest.kt::aPageNeverWaits`, `LearningBaseTest.kt::recordsAPredictionOnceADay`,
+  `LearningBaseTest.kt::recordsTheForecastsOfARelease`).
+- R45, R46: the relative error of a known case; a model marked as drifting, and the ageing examples kept only when
+  better (`RelativeErrorTest.kt::givesTheMedianAndTheP85`, `DriftTest.kt::marksAModelDrifting`,
+  `DriftTest.kt::keepsAgeingExamplesOnlyWhenBetter`).
+- R47: a refused proposal is not made again, and refusals raise the share a use asks for
+  (`AnswersTest.kt::aRefusalIsNotMadeAgain`, `AnswersTest.kt::refusalsRaiseTheShare`).
+- R20: a constant stay gives it exactly; a known law gives its percentiles within a justified tolerance; the days
+  of the near-final state and of the closing (`RemainingTimeTest.kt::givesAConstantStay`,
+  `RemainingTimeTest.kt::convergesOnAKnownLaw`, `RemainingTimeTest.kt::givesNearFinalAndClosing`).
+- R21, R22: without randomness the end is the deterministic plan; more work never ends earlier; the chance of each
+  item and the items a release waits for (`EffortForecastTest.kt::equalsThePlanWithoutRandomness`,
+  `EffortForecastTest.kt::moreWorkNeverEndsEarlier`, `EffortForecastTest.kt::givesTheChanceOfBeingLate`,
+  `EffortForecastTest.kt::givesTheChanceOfEachItem`).
+- R48, R49: the bars add up to the trials; a scenario that changes nothing gives the same end, and removing work
+  never ends later (`EffortForecastTest.kt::givesTheTrialsByWeek`, `ScenarioTest.kt::changesNothingWhenNothingChanges`,
+  `ScenarioTest.kt::removingWorkNeverEndsLater`).
 - R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
   `ProgressTest.kt::givesTheRecordOfTheForecasts`).
+- R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`).
 - R25 to R27: `EffortEstimateTest.kt::suggestsWithoutWriting`, `StuckTest.kt::givesTheChanceOfLeaving`,
   `ScopeGrowthTest.kt::givesTheUsualAdditions`.
 - R28: each reason and its dismissal (`UnusualTest.kt::listsEachReason`, `UnusualTest.kt::remembersNotUnusual`).
+- R55, R56: the detected topics and their reasons; the order by stake, the current order by default
+  (`OrderTest.kt::detectsTheTopicsToPrioritise`, `OrderTest.kt::ordersByStake`,
+  `OrderTest.kt::keepsTheCurrentOrderByDefault`).
 - R29 to R32: `SuggestionsTest.kt::suggestsACriterion`, `ResemblanceTest.kt::flagsAProbableDuplicate`,
-  `SuggestionsTest.kt::suggestsALink`, `TextModelTest.kt::fallsBackToWords`.
+  `SuggestionsTest.kt::suggestsALink`, `SuggestionsTest.kt::putsAMentionedItemFirst`,
+  `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`.
+- R51, R52: `SuggestionsTest.kt::suggestsABlockerFromAMention`, `SuggestionsTest.kt::neverClosesACycle`,
+  `SuggestionsTest.kt::suggestsAPriorityAndARelease`.
+- R53, R54: `FinishedTest.kt::proposesTheNextStep`, `FinishedTest.kt::linksToTheTrackerForAClosing`,
+  `FinishedTest.kt::proposesToCloseADoneMilestone`.
 - R33, R34: the page, its right, and the absence of any figure by person elsewhere (`LoadTest.kt::givesTheLoad`,
   `LoadTest.kt::neverUsesAPersonAsAFactor`, `RolesTest.kt`, the inventory tests of the rights).
-- R35 to R37: `LearningPagesTest.kt::showsTheStateOfEachUse`, `ProfileTest.kt::checksTheLearningKeys`,
+- R35 to R37: `LearningPagesTest.kt::showsTheRecordAndTheStateOfEachUse`, `ProfileTest.kt::checksTheLearningKeys`,
   `GateTest.kt::everyUseGoesThroughTheGate`.
 - Performance: budgets measured by tests kept out of the default run (`LearningBudgetTest.kt`).
 
 ### Out of scope / deferred
 
-- **Exchanging the base or the models between installations**, and any external language service: decision 0012.
+- **Exchanging or merging the bases of several installations**, and any external language service: decisions 0012
+  and 0013. A file saved on request restores one base; it pools nothing.
+- **A text that HERMES would write** (a summary, an answer, a reasoning in sentences): the text model compares
+  texts and writes none (R32).
 - **Machine learning in WALL-E**, and smarter suggested themes in its reminders (BOT-04): the robot is native and
   ships no model.
 - **Learned figures in the exports and on the shared pages**: not before they have proven themselves on the pages;
   the exports stay those of the conformance fixtures.
-- **Applying a suggestion without a person**, closing or merging a duplicate, writing a weight.
+- **Applying a proposal without a person**, closing or merging a duplicate, writing a weight.
+- **Writing a due date from a forecast**: the forecast dates stand next to the due date (the owner's answer of
+  2026-12-24).
+- **Labels outside the criteria of the categorisation**: no page of HERMES writes them; a family of labels becomes
+  suggestible once the profile names it as a criterion (`categorisation.md` R1).
+- **A passphrase on the saved file**: the file is protected as the data directory is.
 - **Time spent in Kairos as training data**: private by default (decision 0008); it comes with the exchange
   contract (#200).
-- **Other candidates**, each to enter by R37 once the first waves have proven themselves: suggested priorities,
-  suggested blockers, grouping of release notes by subject.
+- **Other candidates**, each to enter by R37 once the first waves have proven themselves: grouping of release notes
+  by subject, suggested assignee.
 - **Gradient boosting, forests and any deep model beyond the text model**: not while the comparable-items method
   passes the replay within the budgets (§ Decisions and pitfalls).
 
@@ -349,52 +569,69 @@ Planned: nothing below exists yet.
 - **Pure rules** in `core`, common code, without clock, database or network (skill `monte-carlo`): a package
   `core/learning/` with the examples built from events as of a day (`Examples.kt`), the resemblance and the
   comparable items (`Resemblance.kt`), the stays with censored observations (`Survival.kt`), the replay, the gate
-  and the adjustment of the ranges (`Gate.kt`, `Calibration.kt`), and one file by use (`RemainingTime.kt`,
-  `EffortForecast.kt`, `Progress.kt`, `Stuck.kt`, `ScopeGrowth.kt`, `EffortEstimate.kt`, `Unusual.kt`,
-  `Suggestions.kt`, `Load.kt`).
+  and the adjustment of the ranges (`Gate.kt`, `Calibration.kt`), the relative error and the two drifts
+  (`RelativeError.kt`, `Drift.kt`), the mentions read in a text (`Mentions.kt`), the answers and the share they set
+  (`Answers.kt`), and one file by use (`RemainingTime.kt`, `EffortForecast.kt`, `Scenario.kt`, `Progress.kt`,
+  `Stuck.kt`, `ScopeGrowth.kt`, `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`, `Finished.kt`, `Order.kt`,
+  `Load.kt`).
 - **Remaining time** (R20): a Kaplan–Meier curve of the stays of the comparable examples, each weighing its
   resemblance, censored stays included; what remains at age `a` is read on the curve cut at `a`. Percentiles by
   nearest rank.
-- **Forecast by effort** (R21): the existing plan of `work-queues.md` replayed with drawn durations, one scheduling
-  engine; each trial and each item draws from a generator derived from the seed, the trial and the identity of the
-  item, so that two scenarios see the same draws.
+- **Forecast by effort** (R21, R48, R49): the existing plan of `work-queues.md` replayed with drawn durations, one
+  scheduling engine; each trial and each item draws from a generator derived from the seed, the trial and the
+  identity of the item, so that a scenario sees the same draws as the release as it is. In each trial, the items a
+  release waits for (R22) are found by walking back from its last item along the blockers that ended last.
 - **Ranges** (R13): the gaps between the replayed ranges and reality, on the latest fifth of the replay, widen or
   narrow both ends by their 80 % quantile.
+- **Ageing examples** (R46): an example of age `d` days weighs 0.5 to the power `d / ageingDays`, times its
+  resemblance.
 - **Resemblance of texts** (R32): by words, in common code (words and groups of two words, weighed by rarity); by
   the text model, on the JVM, in `app`, which turns a text into a vector kept in the base.
-- **Storage** in `storage`: the base in the local database (§ Data model). **Application** in `app`: the learning
-  page, the load page, the background training on `Dispatchers.Default`, the columns and panels added to the
-  existing pages.
+- **Storage** in `storage`: the base in its own database file, with its copies, their check and the restore
+  (§ Data model). **Application** in `app`: the learning page, the load page, the record at the end of a refresh,
+  the background reading of the older comments, the background training on `Dispatchers.Default`, the columns and
+  panels added to the existing pages.
 - **Shared with Kairos**: the method (a gate on the person's own history, ranges checked against reality, a
   Monte Carlo by effort) is the one of Kairos's duration model. Whether code moves to SKOHscripts/wip is the
   analysis of #30, made before the first wave is coded.
 
 ### Data model and migrations
 
-One migration, the next of `storage.md`, adds: `learning_item` (tracker, project, number, and what is known of the
-item), `learning_event` (item, day, kind, value, whether the day comes from the tracker), `learning_vector` (item,
+The base is a database of its own, `learning.db`, with its own migrations, numbered from 1: `learning_item`
+(tracker, project, number, and what is known of the item), `learning_event` (item, day, kind, value, whether the day
+comes from the tracker), `learning_comment` (item, the tracker's identifier of the note, day, text),
+`learning_mention` (item, what is named, day, sentence, whether it comes from the description or from a comment),
+`learning_forecast` (release, day, the current and the learned ends, scope, done items), `learning_vector` (item,
 fingerprint of its text, vector), `learning_model` (use, project, day, measures, state), `learning_prediction` (use,
-item or release, day, range) and `learning_dismissal` (item, reason). None is in an export. The state durations of
-`storage.md` R20, limited to 550 days, stay what the current figures read.
+item or release, day, range) and `learning_answer` (use, item, what was proposed, applied or refused, day; "Not
+unusual" is one of them). None is in an export of `exports-and-sharing.md`. The state durations of `storage.md` R20,
+limited to 550 days, stay what the current figures read. The copies are `backups/learning-<day>.db.gz`.
 
 ### Interfaces
 
-- `GET /learning` (the right "delivery"); `POST /learning/train`, `POST /learning/forget` ("settings and roles").
+- `GET /learning` (the right "delivery"); `POST /learning/train`, `POST /learning/forget`, `GET /learning/backup`,
+  `POST /learning/restore` and its confirmation ("settings and roles").
 - `GET /load` (the new right `load.read`, which no existing role gets by itself).
-- `POST /learning/dismiss` ("work items"), for "Not unusual" (R28).
-- The suggestions use the existing `POST /categorisation/<number>` and `POST /links`.
+- `POST /learning/answer` (the right of the page the proposal is on), for "Not this" and "Not unusual" (R47, R28).
+- `GET /milestones/<id>/what-if` ("delivery"), for the scenarios of R49: a read.
+- `POST /work-items/<number>/blockers` (the right to write the work items), for "Add as blocker" (R51): the one
+  new write, which plans the link the mirror already plans (`dependencies.md` R17).
+- The other proposals use the existing `POST /categorisation/<number>`, `POST /links`, `POST /work-items/<number>`,
+  `POST /milestones/<id>` and `POST /to-do/initiatives`; "Suggested order" is kept with the settings of "To do".
 - The profile: the `learning` object (§ Settings).
 
 ### Traceability
 
 | Req. | Code (planned) | Tests (planned) |
 |------|------|-------|
-| R1 to R4 | `core/learning/`, `app` (switch, pages) | `LearningSwitchTest.kt`, `LearningPagesTest.kt`, `SuggestionsTest.kt` |
-| R5 to R10 | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
-| R11 to R19 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt` |
-| R20 to R24 | `RemainingTime.kt`, `EffortForecast.kt`, `Progress.kt` | `RemainingTimeTest.kt`, `EffortForecastTest.kt`, `ProgressTest.kt` |
-| R25 to R28 | `EffortEstimate.kt`, `Stuck.kt`, `ScopeGrowth.kt`, `Unusual.kt` | `EffortEstimateTest.kt`, `StuckTest.kt`, `ScopeGrowthTest.kt`, `UnusualTest.kt` |
-| R29 to R32 | `Suggestions.kt`, `Resemblance.kt`, `app` (text model) | `SuggestionsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
+| R1 to R4, R38 | `core/learning/`, `app` (switches, pages) | `LearningSwitchTest.kt`, `RecordTest.kt`, `LearningPagesTest.kt`, `SuggestionsTest.kt` |
+| R5 to R10, R39, R40 | `storage` (the base), `Examples.kt`, `Mentions.kt`, `app` (record, comments) | `LearningBaseTest.kt`, `ExamplesTest.kt`, `CommentsTest.kt`, `MentionsTest.kt` |
+| R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
+| R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
+| R20 to R24, R48 to R50 | `RemainingTime.kt`, `EffortForecast.kt`, `Scenario.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `EffortForecastTest.kt`, `ScenarioTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
+| R25 to R28, R55, R56 | `EffortEstimate.kt`, `Stuck.kt`, `ScopeGrowth.kt`, `Unusual.kt`, `Order.kt` | `EffortEstimateTest.kt`, `StuckTest.kt`, `ScopeGrowthTest.kt`, `UnusualTest.kt`, `OrderTest.kt` |
+| R29 to R32, R51, R52 | `Suggestions.kt`, `Resemblance.kt`, `Mentions.kt`, `app` (text model) | `SuggestionsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
+| R53, R54 | `Finished.kt`, `app` (work items, milestones, "To do") | `FinishedTest.kt` |
 | R33, R34 | `Load.kt`, `app` (load page), the roles | `LoadTest.kt`, `RolesTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
@@ -402,9 +639,41 @@ item or release, day, range) and `learning_dismissal` (item, reason). None is in
 
 - **The owner's three answers** (2026-12-24, decision 0012): one base per installation with every project; every
   steering figure that can profit; a small text model shipped, offline.
+- **The owner's refinements** (2026-12-24, decision 0013): the comments are read; HERMES proposes links, blockers, a
+  release, a priority and the labels of the criteria; the end of a release and of a work item is given as dates
+  and as actions to carry out, not as due dates to write; the drift is followed for the forecasts and for the
+  models; the base is recorded from now on, copied every day and saved to a file on request; the order of work
+  follows the topics the person chose and those HERMES detects.
 - **One spec for the base, the rules and the uses** (2026-12-24): decision 0008 named `forecast-ml.md`; the
   forecasts are here with the other uses, so that the base and the rules are written once. Rejected: one spec by
   use, which would repeat R1 to R19 or leave them without an owner.
+- **The record is on by default, learning is not** (2026-12-24): the owner asked that nothing be lost, and a record
+  that waits for someone to turn it on loses the history of exactly those who discover learning later. It shows
+  nothing, sends nothing and changes no output (R1); the settings and the learning page say what it holds. R1 lost
+  "records nothing" on that day. Rejected: recording only once learning is on.
+- **The base in its own file** (2026-12-24): the cache can be rebuilt by a refresh, the base cannot. Apart, a
+  rebuilt cache loses nothing, a damaged base stops no page, and a copy holds the base alone. Rejected: tables in
+  `hermes.db`, as the first draft said.
+- **A copy holds what cannot be computed again** (2026-12-24): the vectors and the models are rebuilt by a training;
+  leaving them out keeps eleven copies within three times the base.
+- **A restore replaces and never merges** (2026-12-24): merging two bases would be the pooling between
+  installations that decision 0012 rejected. The file exists for a damaged disk and a new machine.
+- **Comments without their authors; a deleted comment leaves the base** (2026-12-24): what a figure needs of a
+  comment is its text and its day. Keeping the author would open the door to a figure by person (R34), and keeping
+  what its author deleted would make the base say more than the tracker does.
+- **HERMES writes no text** (2026-12-24): the text model compares; every reason shown is a count over the history
+  or a sentence quoted from a work item, which a reader can check. A model that writes would not fit in the
+  installer, could not be proven by replay, and decision 0012 rejected the external ones.
+- **The topics the person chose are the initiatives of "To do"** (2026-12-24): they exist, ranked and weighted
+  (`work-queues.md` R12 to R16). A second list of priority themes would say the same thing twice.
+- **The suggested order has no gate and is never the default** (2026-12-24): no reality says what the right order
+  was. It adds one key, the stake, to the readable order of `work-queues.md`, and each line says why it moved.
+- **Two drifts, and the slip** (2026-12-24): the drift of a forecast is a steering signal, the drift of a model a
+  warning on a figure; `forecast.md` already calls "slip" the days from the due date to the forecast.
+- **Proposals reuse the actions of the pages** (2026-12-24): a criterion, a link, a priority, a release, a workflow
+  state, the closing of a milestone and an initiative already have their form and their guards. "Add as blocker" is
+  the one new action, and plans what the mirror already plans. Closing a work item has no action in HERMES: the
+  proposal links to the tracker until the owner decides (§ Open questions).
 - **Comparable items first, heavier models only if needed** (2026-12-24): decision 0008 starts with a similarity
   model and names gradient boosting and survival forests for large bases. The comparable-items method is
   explainable by construction (R14) and runs in common code. A heavier model enters only if this one fails the
@@ -428,8 +697,9 @@ item or release, day, range) and `learning_dismissal` (item, reason). None is in
 - **Exports and shared pages unchanged** (2026-12-24): their content is frozen by the conformance fixtures, and a
   figure that has not proven itself should not leave the application.
 - **Thresholds are starting values** (2026-12-24): 0.6 and 0.9 of resemblance, 60 % of 5 comparable items, 0.8 of
-  right suggestions, 70 to 90 % of reliability, the 5 % margin: each is measured on the reference base before its
-  wave ships, and the measured value is recorded here.
+  right suggestions, 70 to 90 % of reliability, the 5 % margin, the factor 1.5 and the 180 days of the drift, the 5
+  working days a week of a receding end, the 85 % of the wait of a finished item: each is measured on the reference
+  base before its wave ships, and the measured value is recorded here.
 
 ### Open questions
 
@@ -440,13 +710,18 @@ To answer before the status changes; each has a recommended answer.
    at the fourth wave, when the resemblance by words has given its baseline.
 2. **Is 150 MB more in the installer acceptable?** Recommended: yes, with a build without the model kept possible.
 3. **May a learning source be a whole group of projects?** Recommended: a list of projects at first, 50 at most.
-4. **Should HERMES record the events of R5 before learning ships**, from 1.0.x, with learning off? The tracker's
-   history rebuilds states, releases and labels; it does not rebuild the days of weights and of texts. Recommended:
-   no, R1 stays whole until the first wave.
+4. **Which version ships the record and the backups** (R5 to R8, R38 to R44, the first form of R35; #218)? The
+   owner asked for the record from now on. Recommended: the next minor version, before the cutover, once this part
+   of the spec is approved, even if the rest is still discussed.
 5. **Does a person see their own line of the load without the right?** Recommended: no; the right decides alone.
-6. **Order of the waves after the first** (ML1, ML2, ML3 and ML7): the flow (ML4, ML6, then ML5 and ML10), the texts
-   (ML8, ML9, ML11), the load (ML12). Recommended: this order, which is that of decision 0008 with the new uses
-   after.
+6. **Order of the waves** after the record: the forecasts (ML1, ML2, ML3, ML7 and ML17, with R45 to R50 and R54);
+   the flow and the order (ML4, ML6 and ML16, then ML5 and ML10); the texts (ML8, ML9, ML11, ML13, ML14, ML15); the
+   load (ML12). Recommended: this order, which is that of decision 0008 with the new uses after.
+7. **Should HERMES close a work item?** It closes and reopens milestones, not work items. Recommended: yes, as an
+   action of the work item form with its guards, in an issue of its own; until then R53 links to the tracker.
+8. **Is the record on by default right for every installation**, not only the owner's? Recommended: yes, since it
+   is local and shows nothing; the user page of the settings says so in its first lines.
+9. **Is one copy a day, kept 7 days and 4 weeks, enough?** Recommended: yes; the file on request covers the rest.
 
 ### Impacts on existing specs
 
@@ -454,12 +729,17 @@ To report when a wave is implemented:
 
 - `forecast.md`: the learned figures next to R12, R13, R23, R30 and R34; the estimator behind an interface and the
   Monte Carlo accepting durations by item (the constraints of decision 0008).
-- `storage.md`: the tables of the base and their migration; the events recorded at a refresh and at a backfill.
-- `roles-permissions.md`: the right `load.read`, the addresses `/learning` and `/load`, the inventory tests.
+- `storage.md`: the second database file, its copies and its restore; the events recorded at a refresh and at a
+  backfill.
+- `providers.md`: R32 answers every comment a person wrote among the notes it reads, where it answers the latest
+  one today; the older comments are read in the background (R28).
+- `roles-permissions.md`: the right `load.read`, the addresses `/learning`, `/load` and the new ones of
+  § Interfaces, the inventory tests.
 - `settings.md`: the `learning` object and the sentences of its keys.
-- `categorisation.md`, `links.md`, `work-queues.md`, `weekly-report.md`, `backlog.md`: the suggestions and the
-  panel "Unusual".
+- `dependencies.md`, `guards.md`, `dry-run.md`: the action "Add as blocker" (R51).
+- `categorisation.md`, `links.md`, `backlog.md`, `work-queues.md`, `weekly-report.md`: the proposals, the
+  suggested order and the panel "Unusual".
 - `application-theme.md`: the navigation entries "Learning" and "Load".
-- `conformance.md`: the outputs frozen with learning off (R1).
+- `conformance.md`: the outputs frozen with learning off, the record on (R1, R38).
 - `build.md`: the text model in the package, and the build without it.
-- `docs/about/`: the user pages of each wave.
+- `docs/about/`: the user pages of each wave, the first saying what the record holds and how to turn it off.

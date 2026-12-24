@@ -192,6 +192,10 @@ then shadow run with zero difference, then done.
   the message that the packaged application prints when it starts or is stopped (#166), and the progress page of
   "Synchronise everything", if a real run is long enough to need it (#113).
 - The CI job that sometimes fails to resolve the Kotlin plugin (#64).
+- The record of the history of the work items for learning, and its backups (#218): the owner asked on 2026-12-24
+  that nothing be lost from now on ([decision 0013](../decisions/0013-learning-record-and-proposals.md)), so the
+  record comes before the learned figures of Phase 8, once its part of
+  [`machine-learning.md`](../spec/machine-learning.md) is approved. The cutover does not wait for it.
 
 ### Phase 7: Second provider
 
@@ -210,6 +214,9 @@ then shadow run with zero difference, then done.
 - [Machine learning across steering](../decisions/0012-machine-learning-across-steering.md) (#215): one learning
   base for every project of an installation, and the uses beyond forecasts, specified in
   [`machine-learning.md`](../spec/machine-learning.md).
+- [The learning base recorded from now on and backed up, and proposals from the
+  texts](../decisions/0013-learning-record-and-proposals.md) (#215): the comments read, the proposals a person
+  applies, the two drifts, the suggested order. The record and the backups come first, in Phase 6 (#218).
 
 ## Risks
 
