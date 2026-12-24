@@ -34,7 +34,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.BODY
 import kotlinx.html.ButtonType
+import kotlinx.html.DIV
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.ThScope
@@ -45,6 +47,7 @@ import kotlinx.html.checkBoxInput
 import kotlinx.html.colorInput
 import kotlinx.html.details
 import kotlinx.html.div
+import kotlinx.html.dl
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
@@ -57,6 +60,8 @@ import kotlinx.html.p
 import kotlinx.html.progress
 import kotlinx.html.role
 import kotlinx.html.script
+import kotlinx.html.section
+import kotlinx.html.span
 import kotlinx.html.style
 import kotlinx.html.summary
 import kotlinx.html.table
@@ -158,7 +163,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
         notice.set(listOfNotNull(message(done, written, label), failures.takeIf { it.isNotEmpty() }?.let { message("themes.failed", it.size, it.first()) }).joinToString(" "))
     }
 
-    fun HTML.page(title: String, heading: String, themes: Themes, viewer: Viewer?, content: BODY.(List<PlanItem>, ThemeRules) -> Unit) {
+    fun HTML.page(title: String, heading: String, themes: Themes, viewer: Viewer?, actions: (DIV.() -> Unit)? = null, content: BODY.(List<PlanItem>, ThemeRules) -> Unit) {
         pageHead(title)
         body {
             pagesNav("/themes", viewer)
@@ -168,6 +173,8 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
                     +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
                     refreshed(themes.refreshedAt)
                 },
+                // The links of a report stand beside its title, when the profile names the themes they lead to.
+                actions = actions.takeIf { themes.rules != null && themes.plan != null },
             )
             themes.notice?.let {
                 p {
@@ -232,7 +239,11 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             val themes = themes()
             val name = call.parameters["name"].orEmpty()
             call.respondHtml {
-                page(message("theme.pageTitle", themes.prefix + name), message("theme.heading", themes.prefix + name), themes, call.viewer) { plan, rules ->
+                val links: DIV.() -> Unit = {
+                    a(href = "/themes", classes = LINK_BUTTON) { +message("theme.back") }
+                    a(href = address(BacklogFilter(label = themes.prefix + name)), classes = LINK_BUTTON) { +message("theme.items") }
+                }
+                page(message("theme.pageTitle", themes.prefix + name), message("theme.heading", themes.prefix + name), themes, call.viewer, links) { plan, rules ->
                     report(themes, themeReport(plan, name, rules), plan.associateBy { it.id }, rules)
                 }
             }
@@ -249,12 +260,24 @@ private fun FlowContent.progress(figures: ThemeFigures) {
     +" ${message("themes.progress", "${figures.progress}", "${figures.closedPercent}")}"
 }
 
-private fun states(figures: ThemeFigures) =
-    figures.byState.joinToString(" · ") { message(if (it.nearFinal) "themes.state.nearFinal" else "themes.state", it.state, "${it.count}") }
+/** The open items of a theme by state, each state in a chip with its count; a near-final one says so, in green (themes R4, R8). */
+private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: Int = 0) = span("chips") {
+    for (state in figures.byState) {
+        span("chip") {
+            +"${state.state} "
+            span(MONO) { +"${state.count}" }
+        }
+        if (state.nearFinal) chip(message("themes.nearFinal"), "done")
+    }
+    if (withoutState > 0) chip(message("theme.noState", "$withoutState"), "watch")
+}
 
-private fun FlowContent.item(themes: Themes, number: Long) {
+private fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {
     linked("#$number", themes.items[number]?.webUrl ?: themes.dependencies?.workItemAddress?.replace("{id}", "$number"))
 }
+
+/** The number of a work item in the monospace, outside the block that is copied (application-theme R12). */
+private fun FlowOrPhrasingContent.number(themes: Themes, number: Long) = span(MONO) { item(themes, number) }
 
 /** The forms that rename and delete the theme [name] and its sub-themes (themes R13, R14), folded. */
 private fun FlowContent.editForms(themes: Themes, name: String) = details {
@@ -296,10 +319,20 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
     val empty = themes.labels.orEmpty().filter { it.startsWith(themes.prefix) }.map { it.substring(themes.prefix.length) }
         .filter { it.isNotEmpty() && !it.startsWith(rules.separator) && it !in borne }.distinct().sorted()
     val rows = themesOverview(plan, rules, empty)
-    p { +message("themes.count", rows.size) }
+    val orphans = itemsWithoutTheme(plan)
+    section("card") {
+        attributes["aria-label"] = message("figures.label")
+        dl("figures") {
+            figure(message("themes.figure.themes"), "${rows.size}")
+            figure(message("themes.figure.empty"), if (themes.labels == null) NO_VALUE else "${empty.size}")
+            figure(message("themes.figure.orphans"), "${orphans.size}")
+        }
+    }
     // The order to treat the themes in, by their dependencies (dependencies R37, R38).
     dependencyPanels(themes.items.values.toList(), themes.dependencies)?.let { dependencyPanel(it, withOrder = true) }
-    if (rows.isNotEmpty()) {
+    if (rows.isEmpty()) {
+        p { +message("themes.none") }
+    } else {
         table {
             thead {
                 tr {
@@ -309,6 +342,20 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
             tbody { for (row in rows) overviewRow(themes, row) }
         }
     }
+    h2 { +message("themes.orphans", "${orphans.size}") }
+    if (orphans.isEmpty()) {
+        p { +message("themes.orphans.none") }
+    } else {
+        ul {
+            for (orphan in orphans) {
+                li {
+                    number(themes, orphan.id)
+                    +" ${themes.items[orphan.id]?.title.orEmpty()} · "
+                    a(href = "/work-items/${orphan.id}/edit") { +message("themes.assign") }
+                }
+            }
+        }
+    }
     h2 { +message("themes.empty", "${empty.size}") }
     when {
         themes.labels == null -> p { +message("themes.empty.unread") }
@@ -316,37 +363,26 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
         else -> ul {
             for (name in empty) {
                 li {
-                    +"${themes.prefix}$name"
+                    span(MONO) { +"${themes.prefix}$name" }
                     editForms(themes, name)
                 }
             }
         }
     }
-    h2 { +message("themes.new") }
-    form(action = "/themes", method = FormMethod.post) {
-        p {
-            label {
-                +"${message("themes.name", themes.prefix)} "
-                textInput(name = "name") { required = true }
-            }
-            +" "
-            label {
-                +"${message("themes.color")} "
-                colorInput(name = "color") { value = THEME_COLOR }
-            }
-            +" "
-            button(type = ButtonType.submit) { +message("themes.create") }
-        }
-    }
-    val orphans = itemsWithoutTheme(plan)
-    h2 { +message("themes.orphans", "${orphans.size}") }
-    if (orphans.isEmpty()) return p { +message("themes.orphans.none") }
-    ul {
-        for (orphan in orphans) {
-            li {
-                item(themes, orphan.id)
-                +" ${themes.items[orphan.id]?.title.orEmpty()} · "
-                a(href = "/work-items/${orphan.id}/edit") { +message("themes.assign") }
+    fold(message("themes.new"), message("themes.new.holds")) {
+        form(action = "/themes", method = FormMethod.post) {
+            p {
+                label {
+                    +"${message("themes.name", themes.prefix)} "
+                    textInput(name = "name") { required = true }
+                }
+                +" "
+                label {
+                    +"${message("themes.color")} "
+                    colorInput(name = "color") { value = THEME_COLOR }
+                }
+                +" "
+                button(type = ButtonType.submit) { +message("themes.create") }
             }
         }
     }
@@ -357,12 +393,12 @@ private fun kotlinx.html.TBODY.overviewRow(themes: Themes, row: ThemeRow) = tr {
         // The tree of the themes: a level deeper, a step to the right.
         if (row.depth > 0) style = "padding-left: ${row.depth * 1.5}em;"
         a(href = reportAddress(row.name)) { +row.shortName }
-        +" (${themes.prefix}${row.name})"
+        under { span(MONO) { +"${themes.prefix}${row.name}" } }
     }
     val figures = row.figures
     for (count in listOf(figures.total, figures.closed, figures.open, figures.mustHave, figures.optional)) td { +"$count" }
     td { progress(figures) }
-    td { +states(figures) }
+    td { states(figures) }
     td { +"${row.withoutState}" }
     td { editForms(themes, row.name) }
 }
@@ -409,38 +445,29 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
 private fun BODY.report(themes: Themes, report: ThemeReport, planned: Map<Long, PlanItem>, rules: ThemeRules) {
     val figures = report.figures
     val label = themes.prefix + report.name
-    p {
-        a(href = "/themes") { +message("theme.back") }
-        +" · "
-        a(href = address(BacklogFilter(label = label))) { +message("theme.items") }
-    }
     if (figures.total == 0) return p { +message("theme.empty", label) }
-    p {
-        +listOfNotNull(
-            message("theme.total", figures.total), message("theme.closed", "${figures.closed}"), message("theme.open", "${figures.open}"),
-            message("theme.mustHave", "${figures.mustHave}"), message("theme.optional", "${figures.optional}"),
-            message("theme.withoutState", "${report.withoutState.size}").takeIf { report.withoutState.isNotEmpty() },
-            message("theme.blocked", "${report.blockedCount}").takeIf { report.blockedCount > 0 },
-        ).joinToString(" · ")
+    section("card") {
+        attributes["aria-label"] = message("figures.label")
+        dl("figures") {
+            figure(message("theme.figure.progress"), message("readiness.percent", "${figures.progress}"), message("theme.figure.closedShare", "${figures.closedPercent}"))
+            figure(message("theme.figure.total"), "${figures.total}", message("theme.closed", "${figures.closed}"))
+            figure(message("theme.figure.open"), "${figures.open}", "${message("theme.mustHave", "${figures.mustHave}")} · ${message("theme.optional", "${figures.optional}")}")
+            if (report.withoutState.isNotEmpty()) figure(message("theme.figure.withoutState"), "${report.withoutState.size}")
+            if (report.blockedCount > 0) figure(message("theme.figure.blocked"), "${report.blockedCount}")
+        }
     }
-    p { progress(figures) }
 
     h2 { +message("theme.byState") }
     if (figures.open == 0) {
         p { +message("theme.byState.none") }
     } else {
-        ul {
-            for (state in figures.byState) li { +message(if (state.nearFinal) "themes.state.nearFinal" else "themes.state", state.state, "${state.count}") }
-            if (report.withoutState.isNotEmpty()) {
-                li {
-                    +message("theme.noState", "${report.withoutState.size}")
-                    ul {
-                        for (number in report.withoutState) {
-                            li {
-                                item(themes, number)
-                                +" ${themes.items[number]?.title.orEmpty()} · ${themes.items[number]?.assignees?.joinToString().orEmpty().ifEmpty { message("report.unassigned") }}"
-                            }
-                        }
+        p { states(figures, report.withoutState.size) }
+        if (report.withoutState.isNotEmpty()) {
+            ul {
+                for (number in report.withoutState) {
+                    li {
+                        number(themes, number)
+                        +" ${themes.items[number]?.title.orEmpty()} · ${themes.items[number]?.assignees?.joinToString().orEmpty().ifEmpty { message("report.unassigned") }}"
                     }
                 }
             }
@@ -483,7 +510,7 @@ private fun BODY.report(themes: Themes, report: ThemeReport, planned: Map<Long, 
     ul {
         for (number in report.closedItems) {
             li {
-                item(themes, number)
+                number(themes, number)
                 +" ${themes.items[number]?.title.orEmpty()} · ${themes.items[number]?.assignees?.joinToString().orEmpty().ifEmpty { message("report.unassigned") }}"
             }
         }

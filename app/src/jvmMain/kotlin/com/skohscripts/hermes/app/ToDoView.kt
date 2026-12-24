@@ -13,6 +13,7 @@ import com.skohscripts.hermes.core.roles.Permission
 import io.ktor.http.HttpMethod
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.InputType
@@ -783,7 +784,7 @@ private fun FlowContent.request(model: ToDoModel, number: Long) {
 }
 
 // Only a web address becomes a link: a tracker cannot slip a javascript: link into the page.
-internal fun FlowContent.linked(label: String, address: String?, linkStyle: String? = null) {
+internal fun FlowOrPhrasingContent.linked(label: String, address: String?, linkStyle: String? = null) {
     if (address != null && (address.startsWith("https://") || address.startsWith("http://"))) {
         a(href = address) {
             if (linkStyle != null) style = linkStyle

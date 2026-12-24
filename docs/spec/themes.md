@@ -9,7 +9,8 @@ in the tracker. Files covered:
 `ConformanceReplayTest.kt`._
 
 Status: the overview and the report of a theme implemented on 2026-12-19 (#137), the writes of the theme labels and
-the themes without work item on 2026-12-19 (#138). Tickets: #17, #137, #138.
+the themes without work item on 2026-12-19 (#138); the figures of the two pages, the states in chips and the folded
+form of a new theme (#204) on 2026-12-24. Tickets: #17, #137, #138, #204.
 
 ## 1. Business need
 
@@ -50,21 +51,23 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 #### The overview
 
 - **R4.** When `GET /themes` is requested, HERMES answers the page "Themes · HERMES", read from the cache: the
-  navigation, where "Themes" follows "Report", the line under the title, which names the project and ends with the
-  refresh line (`work-queues.md` R25, `application-theme.md` R10), and "<n> themes." (SUB-07); then a table with one
-  row per theme, in the order of R1, a row a step further to the right for each level of depth (SUB-10): its short
-  name, linked to its report (SUB-26), followed by its full label in brackets; its work items, closed, open,
-  must-have and optional counts; its progress as a bar followed by "<p> % (<c> % closed)"; its open items by state,
-  "<state>: <n>" separated by " · ", a near-final state followed by "(development done)"; and its open items without
-  state (SUB-01, SUB-08). When no cached work item bears a theme, the page says "No work item of the cache bears a
-  theme." and has no table. Above the table, the page shows the panel of the dependencies, with the order to treat
-  the themes in (`dependencies.md` R37, R38). When the profile has no `dependencies.themes`, the page says "The
-  profile <name> names no theme labels: `dependencies.themes` gives their prefix and their separator." and nothing
-  else under its header.
-- **R5.** When the page of R4 is shown, HERMES lists under "Open work items without theme (<n>)" every open work
-  item that bears no theme, in the order of the cache: its number, linked to the tracker, its title, and the link
-  "Assign a theme" to its edit form on the page of work items (`backlog.md` R8), which holds the themes; "Every
-  open work item bears a theme." when there is none (SUB-02).
+  navigation (`application-theme.md` R4), the line under the title, which names the project and ends with the
+  refresh line (`work-queues.md` R25, `application-theme.md` R10), then a card of figures (`application-theme.md`
+  R11): "themes", those of R1 (SUB-07); "themes without work item", those of R10, "–" when the labels could not be
+  read; and "open work items without theme", those of R5. Then comes a table with one row per theme, in the order of
+  R1, a row a step further to the right for each level of depth (SUB-10): its short name, linked to its report
+  (SUB-26), with its full label under it, in the monospace; its work items, closed, open, must-have and optional
+  counts; its progress as a bar followed by "<p> % (<c> % closed)"; its open items by state, each state in a chip
+  with its count, a near-final state followed by the chip "development done", in green (`application-theme.md` R8);
+  and its open items without state (SUB-01, SUB-08). When no cached work item bears a theme, the page says "No work
+  item of the cache bears a theme." and has no table. Above the table, the page shows the panel of the dependencies,
+  with the order to treat the themes in (`dependencies.md` R37, R38). When the profile has no `dependencies.themes`,
+  the page says "The profile <name> names no theme labels: `dependencies.themes` gives their prefix and their
+  separator." and nothing else under its header.
+- **R5.** When the page of R4 is shown, HERMES lists under the table, under "Open work items without theme (<n>)",
+  every open work item that bears no theme, in the order of the cache: its number, in the monospace and linked to
+  the tracker, its title, and the link "Assign a theme" to its edit form on the page of work items (`backlog.md`
+  R8), which holds the themes; "Every open work item bears a theme." when there is none (SUB-02).
 
 #### The report of a theme
 
@@ -84,15 +87,17 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   most advanced workflow state, to finish what is started, an item without state or in the blocked state after
   them and an item in a near-final state last; then the lowest number (SUB-22).
 - **R8.** When `GET /themes/<name>` is requested, the name being the theme without its prefix, HERMES answers the
-  page "<label> · HERMES", headed "Theme <label>", with the header of R4 and the links "All themes", to the
-  overview, and "Its work items", to the page of work items filtered on the label, where an item is edited and
-  several are changed at once (SUB-04, SUB-26). It gives the figures in one line, "<n> work items · <n> closed ·
-  <n> open · <n> must-have · <n> optional", followed by "<n> without state" and "<n> blocked" when there are
-  some, and the progress as in R4 (SUB-15); under "Progress by state", the states of R3 and "no state: <n>" with
-  the stateless items, each with its number, its title and its assignees or "unassigned", or "No open work item."
-  (SUB-16); the list of R9; and under "Closed work items (<n>)" each closed item with its number, its title and
-  its assignees or "unassigned", or "None." (SUB-23). For a theme no work item bears it says "No work item bears
-  <label>." and nothing else (SUB-24).
+  page "<label> · HERMES", headed "Theme <label>", with the header of R4 and, beside the title, the links "All
+  themes", to the overview, and "Its work items", to the page of work items filtered on the label, where an item is
+  edited and several are changed at once (SUB-04, SUB-26). It gives a card of figures (`application-theme.md` R11):
+  "progress", "<p> %" with "<c> % closed" (SUB-15); "work items", with "<n> closed"; "open", with "<n> must-have ·
+  <n> optional"; and, when there are some, "without state" and "blocked". Under "Progress by state", it gives the
+  states of R3, each in a chip with its count, a near-final one followed by the chip "development done", as in R4,
+  then "no state: <n>" in an outlined chip, with the stateless items, each with its number, its title and its
+  assignees or "unassigned", or "No open work item." (SUB-16); the list of R9; and under "Closed work items (<n>)"
+  each closed item with its number, in the monospace as that of a stateless item, its title and its assignees or
+  "unassigned", or "None." (SUB-23). For a theme no work item bears it says "No work item bears <label>." and
+  nothing else (SUB-24).
 - **R9.** When a theme has open work items, HERMES shows under "Open work items (<n>), in the order to handle
   them" the button "Copy" and the block it copies, as rich text and as plain text, with the script and the
   fallbacks of the page "To do" (`work-queues.md` R33, SUB-19): the title "<label>: <n> work items, <p> % done";
@@ -108,16 +113,18 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 
 #### The theme labels
 
-- **R10.** When the page of R4 is shown, HERMES reads the labels of the tracker and lists under "Themes without
-  work item (<n>)" the theme labels (R1) that no cached work item bears, by name, each with the forms of R11; they
-  count among the known themes that give a parent its children (R1). "Every theme of the tracker has a work item."
-  when there is none. When the labels cannot be read, the page says "The labels of the tracker could not be read:
-  the themes without work item are not listed.", shows the rest, and the failure is logged (SUB-11).
+- **R10.** When the page of R4 is shown, HERMES reads the labels of the tracker and lists after the items of R5,
+  under "Themes without work item (<n>)", the theme labels (R1) that no cached work item bears, by name, each with
+  the forms of R11; they count among the known themes that give a parent its children (R1). "Every theme of the
+  tracker has a work item." when there is none. When the labels cannot be read, the page says "The labels of the
+  tracker could not be read: the themes without work item are not listed.", shows the rest, and the failure is
+  logged (SUB-11).
 - **R11.** When the page of R4 lists a theme, in its table or under R10, it gives it a folded part "Edit <label>"
   with two forms: one with the name of the theme, to change, and the button "Rename"; one with a box to tick,
-  "Delete <label> and its sub-themes; the work items stay, without them.", and the button "Delete". Under "New
-  theme" the page has a form with the name of the theme, to type after the prefix, its colour, `#6699cc` at first,
-  and the button "Create the theme" (BKL-07).
+  "Delete <label> and its sub-themes; the work items stay, without them.", and the button "Delete". At its end the
+  page has the folded panel "New theme", "its name and its colour" (`application-theme.md` R11), with a form that
+  has the name of the theme, to type after the prefix, its colour, `#6699cc` at first, and the button "Create the
+  theme" (BKL-07).
 - **R12.** When the form "New theme" is sent (`POST /themes`), HERMES reads the name: the prefix of the theme
   labels is taken off when it was typed, in any case, and each level is trimmed. When a level is empty, it says "A
   theme needs a name, and each of its levels, separated by "<separator>", needs one too." and sends nothing. Else
@@ -187,23 +194,26 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   blocked item, and of a theme wholly closed (`ThemesTest.kt::weighsTheProgressOfATheme`).
 - R3: the states in workflow order, only those that have items, the near-final one marked
   (`ThemesTest.kt::countsTheOpenItemsByState`).
-- R4: the title, the navigation, the header, the count, each column of each row, the step of a sub-theme, the link
-  of a report, a cache without theme, one theme, a profile without theme labels on both pages
-  (`ThemesPageTest.kt::showsTheOverviewOfTheThemes`).
+- R4: the title, the navigation, the header, the three figures, each column of each row, the states in their chips,
+  the step of a sub-theme, the link of a report, a cache without theme, one theme, a profile without theme labels on
+  both pages (`ThemesPageTest.kt::showsTheOverviewOfTheThemes`).
 - R5: the open items without theme and none (`ThemesTest.kt::findsTheItemsWithoutTheme`); the list with its two
-  links, a label of another family, and the sentence without any (`ThemesPageTest.kt::listsTheItemsWithoutTheme`).
+  links, its place under the table, a label of another family, and the sentence without any
+  (`ThemesPageTest.kt::listsTheItemsWithoutTheme`).
 - R6: the items of a theme and of a sub-theme, the stateless items, what an item still waits for, the blocked
   count with a request, an unknown theme (`ThemesTest.kt::reportsOneTheme`).
 - R7: each key of the order in turn, a blocker inside and outside the theme, the states, a cycle
   (`ThemesTest.kt::ordersTheOpenItemsOfATheme`).
-- R8: the title, the links, the figures with and without stateless and blocked items, the progress by state, the
-  closed items, a sub-theme, an unknown theme, a theme without open item
+- R8: the title, the links beside it, the figures with and without stateless and blocked items, the progress by
+  state in its chips, the closed items, a sub-theme, an unknown theme, a theme without open item
   (`ThemesPageTest.kt::showsTheReportOfATheme`).
 - R9: the button, the block, its title, its bullets, each part of a line, a request and a work item waited for
   (`ThemesPageTest.kt::showsTheListToCopy`).
-- R10: no theme without work item, two of them sorted with their forms, a label of another family left out, a
-  parent that gains a child, and a tracker that fails (`ThemesPageTest.kt::listsTheThemesWithoutWorkItem`).
-- R11: the three forms and their fields, one folded part per theme (`ThemesPageTest.kt::showsTheFormsOfTheThemes`).
+- R10: no theme without work item, two of them sorted with their forms, a label of another family left out, a parent
+  that gains a child, their figure, their place on the page, and a tracker that fails
+  (`ThemesPageTest.kt::listsTheThemesWithoutWorkItem`).
+- R11: the three forms and their fields, one folded part per theme, the folded panel of a new theme at the end of
+  the page (`ThemesPageTest.kt::showsTheFormsOfTheThemes`).
 - R12: the label and the colour sent, the prefix typed, a colour that is none, each kind of empty level, a refusal
   of the tracker, a form of another site (`ThemesPageTest.kt::createsATheme`).
 - R13: the two requests, the cache after them, an unchanged name, an empty level, an unknown theme, a name taken,
@@ -276,6 +286,20 @@ None.
 
 ### Decisions and pitfalls
 
+- **The figures of a theme are a card, and its bar is gone from its report** (2026-12-24, #204): the report gave one
+  line of seven counts and a bar. It now gives three figures, each with what details it (the progress with the share
+  closed, the work items with the closed ones, the open ones with the must-have and the optional), and two more only
+  when there is something to say, the stateless and the blocked. The bar stays in the table of the overview, where
+  it compares the themes; on a report it repeated the figure beside it, as on the dashboard of a version
+  (`forecast.md` R17).
+- **A state is a chip, and "development done" a second one** (2026-12-24, #204): the overview wrote "<state>: <n>
+  (development done)" in a sentence. The word that matters, that the development of these items is done, is now a
+  green chip after the state it qualifies, and "no state" an outlined one (`application-theme.md` R8). The block
+  that is copied keeps its sentences (R9): it is read in a mail, without the stylesheet.
+- **The open work items without theme come before the themes without work item, and the form last** (2026-12-24,
+  #204): an item without theme is work to do, a theme without item rarely is, and a theme is created a few times in
+  the life of a project. The form of a new theme is folded at the end, as that of a new milestone (`backlog.md`
+  R15).
 - **A blocked item is never without state** (2026-12-19, #137): the overview of the reference counts it so, its
   report does not. The owner ruled that reference defects are fixed (`docs/inventory/themes.md` § Decisions): both
   count the same, and the fixture keeps blocked items out of its overview cases.
