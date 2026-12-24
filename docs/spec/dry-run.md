@@ -53,14 +53,16 @@ still asks first.
   on at a start, HERMES prints, after the line that gives its address, "Dry run: nothing is written to the tracker."
   When a HERMES already runs on the data folder, the option changes nothing to it, and the message of `desktop.md` R3
   goes on with "Its dry run is unchanged: --dry-run is ignored."
-- **R4.** The page "Synchronise" says the state of the mode and changes it:
-  - on: "The dry run is on: HERMES reads everything, and lists what it would write instead of writing it.", then
-    "Once it is off, the synchronisations and the edits are written to <project> on <host>, and the tracker notifies
-    the people concerned." and the button "Turn the dry run off"; the link "Preview the synchronisation" is not shown,
-    as the button of the page does the same;
-  - off: "The dry run is off: HERMES writes to the tracker." and the button "Turn the dry run on";
-  - on by R3: "HERMES was started with --dry-run: the dry run stays on until HERMES is started without it.", and no
-    button.
+- **R4.** The page "Synchronise" says the state of the mode in a card, "Dry run" with a chip beside it, and changes
+  it:
+  - on: the outlined chip "on", "The dry run is on: HERMES reads everything, and lists what it would write instead of
+    writing it.", then, in the secondary colour, "Once it is off, the synchronisations and the edits are written to
+    <project> on <host>, and the tracker notifies the people concerned." and the button "Turn the dry run off"; the
+    link "Preview the synchronisation" is not shown, as the button of the page does the same;
+  - off: the plain chip "off", "The dry run is off: HERMES writes to the tracker." and the button "Turn the dry run
+    on";
+  - on by R3: the outlined chip "on", "HERMES was started with --dry-run: the dry run stays on until HERMES is
+    started without it.", and no button.
 
   The buttons send `POST /sync/dry-run`, which comes back to the page (303) with "The dry run is now on." or "The dry
   run is now off." as notice. Under R3 it changes nothing and gives the sentence above. A state that is neither "on"
@@ -91,11 +93,13 @@ still asks first.
   (`collaborative-priorities.md` R15), which starts such a synchronisation, says the note in place of the sentence of
   the sync, with a link to the page of R8, "Read what would be written", for who may read it.
 - **R8.** `GET /sync/held`, the page "Writes held back", shows the last operation that HERMES held back since it
-  started: its name, its time, "Dry run: nothing was sent.", "<n> writes held back." or "Nothing to write.", then what
-  the preview shows (`links.md` R24, `dependencies.md` R31): the sentence of the requests, each failure, the notes, and
-  one row for each write, with its work item, what would change, and its step for a write of the run. It ends with a
-  link back to the page that asked, with its filters. Without such an operation it says "Nothing was held back since
-  HERMES started."
+  started: its name and its time, the time in the monospace, and "Dry run: nothing was sent."; then what the preview
+  shows (`links.md` R24, `dependencies.md` R31): the card of figures, whose total is named "writes held back" ("write
+  held back" for one) and which has the kinds of the writes only for an operation with a dependency run, what was read
+  under the figures, each failure, the notes, and one row for each write, with its work item, what would change, and
+  its step for a write of the run; an operation that would write nothing says "Nothing to write." Beside the title,
+  the neutral button "Back" leads to the page that asked, with its filters. Without such an operation the page says
+  "Nothing was held back since HERMES started.", and the button leads back to "Synchronise everything".
 - **R9.** When a synchronisation plans more than 50 writes while the mode is off, HERMES sends none and does as in
   R7, but the page of R8 says "Nothing was sent yet: more than 50 writes are planned. Read the list, then confirm; the
   tracker notifies the people concerned." in place of the sentence of the dry run, and ends with the button "Write
@@ -182,7 +186,8 @@ still asks first.
   (`ImportCommandTest.kt::turnsTheDryRunOn`).
 - R3: the option forces the mode and leaves the kept choice; each option it goes with; the line of the start; the
   message of a second launch (`DryRunTest.kt::theOptionForcesTheMode`).
-- R4: the three states of the page, the notices, 400 and 403 (`DryRunTest.kt::theSyncPageTurnsItOnAndOff`).
+- R4: the states of the page with their chips, the notices, 400 and 403
+  (`DryRunTest.kt::theSyncPageTurnsItOnAndOff`); the state under R3, by the test of R3.
 - R5: the sentence on each page of the navigation and on none of a shared view, the link for who may read
   (`DryRunTest.kt::everyPageSaysTheDryRun`).
 - R6: nothing is sent before the last read of the plan, and the work items end as with the order of version 0.1.0
@@ -194,8 +199,9 @@ still asks first.
 - R7: for the three synchronisations, no write, the data of the requests kept, the time of the last sync and the
   cached work items unchanged, the entries of the history (`DryRunTest.kt::keepsWhatItReadAndSendsNothing`); the
   report of an import (`WorkbookPagesTest.kt::saysWhatTheSyncOfAnImportHeldBack`).
-- R8: the page after each of the three, its rows equal to those of the preview on the same data, the way back with its
-  filters, and the page without operation (`DryRunTest.kt::showsWhatWasHeldBack`).
+- R8: the page after each of the three, its rows and its figures equal to those of the preview on the same data, the
+  total alone for an operation without run, the way back with its filters, and the page without operation
+  (`DryRunTest.kt::showsWhatWasHeldBack`).
 - R9: 50 writes are sent and 51 are not; the confirmation sends them; a plan that grew past the number asks again; one
   that shrank is sent (`DryRunTest.kt::asksAboveFiftyWrites`).
 - R10: a block replaced in the middle of a text, a text added at the end, an empty text before

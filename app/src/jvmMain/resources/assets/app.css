@@ -57,6 +57,11 @@ summary { cursor: pointer; font-weight: var(--weight-medium); }
 /* The figures and the folded panels are the theme's components (R11); what follows places them in the flow. */
 .figures :is(dt, dd) { margin: 0; }
 section.card:has(> .figures) { margin-top: var(--space-5); }
+/* The numbers of a row stay on one line when a name takes several: the theme stacks a figure from its end. */
+.figures > div { justify-content: flex-end; }
+/* A card that says a state in words is as wide as a text, its chip in the middle of the line of its title. */
+.state { max-width: var(--measure); }
+.state > h2 > .chip { vertical-align: middle; }
 :not(.fold) + .fold { margin-top: var(--space-5); }
 .fold > p { max-width: var(--measure); }
 /* The dashboard of a version: its risk and its dates on a line close under its title (forecast R17). */

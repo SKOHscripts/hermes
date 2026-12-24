@@ -170,23 +170,24 @@ a table to copy into an e-mail. The table opens as a page that holds nothing els
 it in your message, where it keeps its layout. Each export says which filters it shows. The rules are in the
 [exports specification](../spec/exports-and-sharing.md).
 
-"Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run
-on the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it
-once it is resolved. "Preview the synchronisation" shows, without writing anything, what the whole operation
-would write: the labels, the steering block and the related marks that the requests would change on each linked work
-item, then each change the dependency run would make and why, with the lines of the description that would change.
-When the run sets the blocked label on a work item, it removes the state that this label replaces, the other labels
-that share its text up to the last "::", whether your tracker has exclusive scoped labels or not. The
-rules are in the [dependencies specification](../spec/dependencies.md).
+"Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run on
+the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it once it
+is resolved. The page lists these three steps, and says which one your profile leaves out, and why. "Preview the
+synchronisation" shows, without writing anything, what the whole operation would write: first the count of the writes,
+in all and by kind, then the labels, the steering block and the related marks that the requests would change on each
+linked work item, then each change the dependency run would make and why, with the lines of the description that would
+change. When the run sets the blocked label on a work item, it removes the state that this label replaces, the other
+labels that share its text up to the last "::", whether your tracker has exclusive scoped labels or not. The rules are
+in the [dependencies specification](../spec/dependencies.md).
 
 While the **dry run** is on, HERMES writes nothing to the tracker, so nobody is notified: the synchronisations read as
-usual and lead to the list of what they would have written, and an edit answers with what it would have changed. The
-top of every page says so. It holds for whatever tracker your profile names, and it is on for a new project and after an
-import from the Python version, until you turn it off on the page "Synchronise". A profile whose words differ from your
+usual and lead to the list of what they would have written, counted by kind, and an edit answers with what it would
+have changed. The top of every page says so, and the page "Synchronise" shows the state in a card, with the button
+that changes it. It holds for whatever tracker your profile names, and it is on for a new project and after an import
+from the Python version, until you turn it off on the page "Synchronise". A profile whose words differ from your
 descriptions shows in the list as one rewrite per work item: correct it before you turn the dry run off. `hermes
 --dry-run` keeps it on whatever was chosen. Once it is off, a synchronisation that would write more than 50 changes
-shows them first and waits for your confirmation. The rules are in the
-[dry-run specification](../spec/dry-run.md).
+shows them first and waits for your confirmation. The rules are in the [dry-run specification](../spec/dry-run.md).
 
 The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
 description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).

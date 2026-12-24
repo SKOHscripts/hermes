@@ -89,7 +89,7 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertIn("position: static;", narrow)
 
     def test_method_under_the_figures(self):
-        """application-theme R11: what the figures of a card rest on stands under them, after a separator."""
+        """application-theme R11: what the figures of a card rest on stands under them, after a separator; the numbers of a row stand on one line, and a card of state is as wide as a text."""
         sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
         rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
         self.assertEqual("var(--line-width) solid var(--separator)", rules[".method"]["border-top"])
@@ -97,6 +97,10 @@ class ApplicationThemeTest(unittest.TestCase):
         # A day shown as a figure is never cut in two, and takes two columns on a narrow screen.
         self.assertEqual("nowrap", rules[".figures .figure-day"]["white-space"])
         self.assertIn("@media (max-width: 40rem) { .figures > div:has(.figure-day) { grid-column: span 2; } }", sheet)
+        # The theme stacks a figure from its end: packed the other way, the numbers of a row stand on one line.
+        self.assertEqual({"justify-content": "flex-end"}, rules[".figures > div"])
+        # A card that says a state in words is as wide as a text.
+        self.assertEqual({"max-width": "var(--measure)"}, rules[".state"])
 
 
 if __name__ == "__main__":

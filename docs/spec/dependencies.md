@@ -265,21 +265,27 @@ reference's order and applies them, so that native WALL-E replaces the generated
   redirects (303) to `/sync`, whose notice holds the sentence of the request sync, the sentence of the refresh, then
   "Dependency run: <w> writes sent, <f> failed (<a> request blockers, <b> ancestor labels and must-have milestone, <c>
   native links, <d> propagation, <e> blocked-by sections, <g> derived states)." or "Dependency run: nothing to write."
-  (the summary of DEP-28). A form sent from another origin gets 403. `GET /sync` is the page of the operation: what
-  it does, the state of the dry run and its button (`dry-run.md` R4), the button "Synchronise everything", the link
-  "Preview the synchronisation" when the dry run is off and the profile has dependency settings or a request tracker,
-  and the sentence "The profile
-  has no dependency settings: the dependency run is left out." when it has none; the navigation of every page gains
-  "Synchronise".
+  (the summary of DEP-28). A form sent from another origin gets 403. `GET /sync` is the page of the operation: the
+  state of the dry run in its card (`dry-run.md` R4); under "What it does", the three steps in order, the requests,
+  the refresh and the run, a step that the profile leaves out saying why on a line under it, in the secondary
+  colour: "No key for the request tracker: …" (`links.md` R7) or "The profile names no request tracker: the requests
+  are left out." for the first, "The profile has no dependency settings: the dependency run is left out." for the
+  third; then "Synchronise everything", the main button of the page, and beside it "Preview the synchronisation", a
+  neutral button, when the dry run is off and the profile has dependency settings or a request tracker. The
+  navigation of every page gains "Synchronise".
 - **R31.** When `GET /sync/preview` is requested, HERMES plans the run (R15, R29) and writes nothing; with a request
   tracker, it first plans the sync of the links, and the run on what that sync would leave, under the heading
-  "Dependency run" (`links.md` R24). The page, "Preview of the synchronisation", says
-  "<n> work items read, <w> writes planned.", lists the notes, and shows the planned writes in order, one row each:
-  the work item, "#<n>" linking to its web address and followed by its title when the cache knows it, the step, and
-  what would change with its cause, the journal text of R16 to R20 and R28 (DEP-14, DEP-29), the lines of a
-  description that would change being folded in the row (`dry-run.md` R10). Nothing planned shows
-  "Nothing to write."; a read that fails shows "Dependency run impossible: <error>"; a profile without the
-  `dependencies` object shows the sentence of R30 in place of the run.
+  "Dependency run" (`links.md` R24). The page, "Preview of the synchronisation", has "Back to "Synchronise
+  everything"" beside its title, a neutral button. It counts the planned writes in a card of figures
+  (`application-theme.md` R11): "writes planned" ("write planned" for one), then by kind, "writes of the links" with
+  a request tracker, and one figure per step of the run, in their order, a step without a write showing 0; under the
+  figures, in the secondary colour, what was read: the sentence of the requests, then "<n> work items read." ("1
+  work item read.", "No work item read."). It lists the notes under "Notes", and shows the planned writes in order,
+  one row each: the work item, "#<n>" in the monospace, linking to its web address and followed by its title when
+  the cache knows it, the step, and what would change with its cause, the journal text of R16 to R20 and R28
+  (DEP-14, DEP-29), the lines of a description that would change being folded in the row (`dry-run.md` R10). Nothing
+  planned shows "Nothing to write."; a read that fails shows "Dependency run impossible: <error>"; a profile without
+  the `dependencies` object shows the sentence of R30 in place of the run.
 - **R32.** When the application shows a note or a write of the run, in the preview (R31), on the page of what was held
   back (`dry-run.md` R8) or in the history (`history.md` R4), it words it in the language of the profile
   (`work-queues.md` R35), from its kind and its values, with its causes. The standard error (R30) and WALL-E
@@ -477,10 +483,10 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - R29: a request known from its link, resolved by its date or its status, a link never read, a request read from
   the request tracker, one that cannot be read (`SyncPageTest.kt::gathersWhatIsKnownOfTheRequests`).
 - R30: the three phases in order and their notice, the cache after the writes, the notes on the standard error, a
-  failed refresh, the page and its button, a profile without dependency settings, 403
-  (`SyncPageTest.kt::synchronisesEverything`).
-- R31: the rows of the preview, the notes, nothing written, nothing to write, a failed read
-  (`SyncPageTest.kt::previewsTheRun`).
+  failed refresh, the page with its steps and its buttons, a profile without dependency settings, without the key
+  of the request tracker and without request tracker, 403 (`SyncPageTest.kt::synchronisesEverything`).
+- R31: the figures by kind and what was read, the rows of the preview, the notes, nothing written, nothing to
+  write, a failed read (`SyncPageTest.kt::previewsTheRun`).
 - R32: every kind of text has its sentence in both catalogues, the English one being the run's own, and a note and a
   composed write with its causes are worded in French once the profile says so
   (`TextsTest.kt::wordsTheTextsOfTheRun`); the preview and the history of a profile in French show the writes in
@@ -647,7 +653,7 @@ string has at least one character, and every list holds strings of at least one 
 | R15 to R24 | `Run.kt` | `DependencyRunTest.kt` |
 | R26, R27 | `Section.kt`, `Run.kt` | `DependenciesTest.kt`, `DependencyRunTest.kt` |
 | R28 | `Run.kt` | `DependencyRunTest.kt` |
-| R29 to R31 | `SyncPage.kt` | `SyncPageTest.kt` |
+| R29 to R31 | `SyncPage.kt`, `DryRun.kt` (`plannedWrites`) | `SyncPageTest.kt` |
 | R32 | `Run.kt` (`RunText`, `RunTextKind`), `DryRun.kt::worded`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt::wordsTheTextsOfTheRun`, `SyncPageTest.kt::wordsTheWritesInTheLanguageOfTheProfile`, `DependencyRunTest.kt::fillsTheSentenceOfANoteOnce` |
 | R33 to R36 | `Panels.kt`, `Propagation.kt` (`cycleMembers`, `higher`, `RELEASE_ORDER`) | `DependencyPanelsTest.kt`, `ConformanceReplayTest.kt` |
 | R37 to R39 | `DependencyPanels.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `messages.properties`, `messages_fr.properties` | `DependencyPanelsPageTest.kt` |

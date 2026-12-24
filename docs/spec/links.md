@@ -246,9 +246,10 @@ the machine does everything.
   LNK-20).
 - **R24.** When `GET /sync/preview` is requested and the profile has a request tracker, HERMES reads the requests
   as a sync of every link does (R8, R9) and plans its writes on the work items (R11 to R14, R22, R23) without
-  sending one and without saving the links: under "Requests and their work items", the page gives the sentence of
-  the sync (R8), each failure, "<w> writes planned on the work items of the links.", and one row per planned write,
-  in order: the work item, as in the preview of the run, and what would change, in the words of the history
+  sending one and without saving the links: the card of figures of the preview counts them as "writes of the
+  links", with the sentence of the sync (R8) under the figures; then come each failure and, under "Requests and
+  their work items", one row per planned write, or "Nothing to write.", in order: the work item, as in the preview
+  of the run, and what would change, in the words of the history
   (`history.md` R2) for its labels and its description, whose lines that would change are folded in the row
   (`dry-run.md` R10), or "marked as related to #<m>" (R13). The dependency run
   that follows on the page is planned on what these writes would leave: the descriptions, the labels and the related

@@ -79,7 +79,10 @@ no value of its own and nothing fetched from elsewhere.
   on "Categorise", a criterion that is missing, a theme to specify and a score short of its criteria (an outline,
   `categorisation.md` R10), and, on the pages of the themes, a state whose development is done (green) and the open
   items without state (an outline, `themes.md` R4, R8), and, on the pages of the release notes, a draft or a section
-  whose PDF would lack a text (an outline, `release-notes.md` R15). The bar of a release on the roadmap is red when
+  whose PDF would lack a text (an outline, `release-notes.md` R15), and, on "Links", the status of a resolved
+  request (green), a drift (an outline), a sync that failed (red, `links.md` R10, R16) and the workbook to import
+  again (an outline, `collaborative-priorities.md` R14), and, on "Synchronise", the dry run while it is on (an
+  outline, `dry-run.md` R4). The bar of a release on the roadmap is red when
   the release is late or overloaded, green when it is done, and of the colour of the text otherwise (parts of FCS-29
   and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
@@ -99,7 +102,9 @@ no value of its own and nothing fetched from elsewhere.
   stand beside its title as neutral buttons too: "All themes" and "Its work items" on the report of a theme
   (`themes.md` R8), "Export as PDF" and "Back to the drafts" on a draft (`release-notes.md` R7). "Links" has its
   title in the same block, with "Synchronise the requests" beside it, a neutral button, when the key of the request
-  tracker is known (`links.md` R3, R10).
+  tracker is known (`links.md` R3, R10). "Synchronise" has its title in that block too, and its two other pages
+  their way back beside the title: "Back to "Synchronise everything"" on the preview (`dependencies.md` R30, R31),
+  "Back" on the page of what was held back (`dry-run.md` R8).
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
   monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
   figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
@@ -114,7 +119,10 @@ no value of its own and nothing fetched from elsewhere.
   figure is the link to the list that the figure counts (`links.md` R17), and three panels follow the tables: the
   form of a new link, the workbook and the exports (`links.md` R3, `collaborative-priorities.md` R14,
   `exports-and-sharing.md` R1). A panel may say on its closed line what calls for attention, in a chip (R8): the
-  workbook to import again.
+  workbook to import again. The preview of a synchronisation and the page of what was held back count the planned
+  writes by kind (`dependencies.md` R31, `dry-run.md` R8); their names are long, and the numbers of a row of figures
+  stay on one line when a name takes several. A card that says a state in words, the dry run on "Synchronise"
+  (`dry-run.md` R4), is as wide as a text, with its chip beside its title.
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
   count in the monospace and the active one pressed; the other filters are lists, then the search field when the
@@ -207,7 +215,8 @@ no value of its own and nothing fetched from elsewhere.
 - R8: a done release, one at risk, a late end and an overload with their chips, the two coloured bars and the
   third left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its outlined chip, one for
   the better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
-  `forecast.md` R20.
+  `forecast.md` R20; the chips of "Links", by the tests of `links.md` R10 and R16; the chip of the dry run, by the
+  test of `dry-run.md` R4.
 - R9: the main button of each page of the demo, of a draft, of the sign-in page and of the settings of a profile
   kept in a file, and none on the pages that only read (`ThemeTest.kt::showsOneMainButtonAtMost`).
 - R10: the title, its line and the buttons of the five pages, "Refresh" as a text button on three of them, and
@@ -217,11 +226,12 @@ no value of its own and nothing fetched from elsewhere.
 - R11: a card of figures and a folded panel as the theme's components, with the number, its name, its note, the note
   that is a chip, the day that is marked as one, the title of the panel and its line
   (`ThemeTest.kt::showsFiguresAndFoldedPanels`); the stylesheet sets what the figures rest on apart, under a
-  separator, and keeps a day whole, on two columns on a narrow screen
+  separator, keeps a day whole, on two columns on a narrow screen, keeps the numbers of a row on one line and a card
+  of state as wide as a text
   (`tools/test_application_theme.py::ApplicationThemeTest.test_method_under_the_figures`); "To do", "Work items",
-  "Milestones", the dashboard of a version, "Categorise", "Themes", the report of a theme and "Links" looked at in
-  Chromium at 1280 and 360 px, light and dark, on the demo (manual check, listed in the pull request); a figure
-  whose name is a link, by the test of `links.md` R17.
+  "Milestones", the dashboard of a version, "Categorise", "Themes", the report of a theme, "Links", "Synchronise",
+  its preview and "Writes held back" looked at in Chromium at 1280 and 360 px, light and dark, on the demo (manual
+  check, listed in the pull request); a figure whose name is a link, by the test of `links.md` R17.
 - R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
   the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the day a text starts with in
   the monospace, the rest as text (`ThemeTest.kt::writesTheDayOfATextInTheMonospace`); the stylesheet lets the line
@@ -294,8 +304,8 @@ None. The script keeps the path and the position of the page in the session stor
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
 | R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 | R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
-| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`, `versionDashboard`), `CategorisationPage.kt`, `ThemesPage.kt`, `TeamFlowPanel.kt`, `DependencyPanels.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `LinkExports.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R10 | `Theme.kt` (`pageTitle`), `RefreshRoute.kt` (`refreshed`, `refreshButton`), `ToDoView.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `MilestonesPage.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `DryRun.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R11 | `Theme.kt` (`figure`, `fold`), `ToDoView.kt`, `BacklogPage.kt`, `MilestonesPage.kt`, `ReleasePages.kt` (`roadmap`, `versionDashboard`), `CategorisationPage.kt`, `ThemesPage.kt`, `TeamFlowPanel.kt`, `DependencyPanels.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `LinkExports.kt`, `SyncPage.kt`, `DryRun.kt` (`dryRunState`, `plannedWrites`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R13 | `Theme.kt` (`menu`), `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 
@@ -372,6 +382,14 @@ None. The script keeps the path and the position of the page in the session stor
 - **Pitfall**: the header of a table is sticky, with an order above the page; an open panel takes a higher one, or
   the header of the next table is drawn over it. On a narrow screen a table is the box that scrolls (R5), and it
   cuts what stands over it: there the menu of a row opens in its cell.
+- **The page "Synchronise" reads nothing when it is shown** (2026-12-24, #204): the figures of what a
+  synchronisation would write, by kind, are on its preview and on the page of what was held back, which plan it.
+  Rejected: the figures on the page of the button, which would ask both trackers at each display, as slowly as a
+  sync of every link (`links.md`, § Decisions). The button comes after the state of the dry run and the steps: the
+  page is read before it is used.
+- **Pitfall**: the theme stacks a figure from its end, the name first in the markup and shown under the number; in a
+  row where one name takes three lines, the numbers stood at three heights. The application's stylesheet packs each
+  figure towards the start of its cell.
 - **Pitfall**: a `summary` shown as a flex box loses its marker; the name of a filter is one, and the stylesheet
   writes its mark after the name.
 
