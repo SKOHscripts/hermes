@@ -1,0 +1,24 @@
+# The resolution of the build's plugins sometimes fails without saying why, and passes when run again (#64). This step
+# resolves them before the first task with the info log, which holds the cause, and tries again when that fails
+# (docs/spec/continuous-integration.md R9).
+name: Resolve the build plugins
+description: Resolves the plugins of the Gradle build with the info log, up to three times.
+runs:
+  using: composite
+  steps:
+    - name: Resolve the build plugins
+      shell: bash
+      run: |
+        log="$RUNNER_TEMP/gradle-plugins.log"
+        for try in 1 2 3; do
+          # A retry asks the repositories again, in case a lookup that failed was kept as "missing".
+          if ./gradlew --no-daemon --info $([ "$try" -gt 1 ] && echo --refresh-dependencies) help > "$log" 2>&1; then
+            exit 0
+          fi
+          echo "::group::Try $try failed: the end of its info log"
+          tail -n 300 "$log"
+          echo "::endgroup::"
+          echo "::warning title=Gradle plugins: try $try failed::Its info log is in the step \"Resolve the build plugins\": record it in issue 64."
+          [ "$try" -lt 3 ] && sleep 30
+        done
+        exit 1

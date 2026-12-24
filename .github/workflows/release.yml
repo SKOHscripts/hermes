@@ -99,6 +99,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v5
+      - uses: ./.github/actions/resolve-plugins
       - name: Checks but the linuxX64 tests
         run: ./gradlew --no-daemon check -x linuxX64Test
       - name: Application image
@@ -149,6 +150,7 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - uses: ./.github/actions/resolve-plugins
       - name: linuxX64 tests and the release binary
         run: ./gradlew --no-daemon linuxX64Test :wall-e:linkReleaseExecutableLinuxX64
       - name: Version and libraries of the binary
