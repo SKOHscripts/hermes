@@ -43,6 +43,19 @@ class ReleaseTest(unittest.TestCase):
                         if (match := HEADING.match(line))]
             self.assertEqual(sections[:1], [released])
 
+    def test_packaged_start_refuses_the_launcher_message(self):
+        """build R8: the start of the packaged application fails, in the checks and the release, on the launcher's message."""
+        for workflow in ("checks.yml", "release.yml"):
+            with self.subTest(workflow=workflow):
+                text = read(f".github/workflows/{workflow}")
+                step = text.split("      - name: Start the packaged application\n", 1)[1].split("\n      - ", 1)[0]
+                step = step.split("\n\n  ", 1)[0]  # the last step of a job ends at the next job
+                served, refused = step.index('kill "$pid"'), step.index('grep -q "pure virtual method called"')
+                self.assertIn('> "$RUNNER_TEMP/hermes.log" 2>&1 &', step)
+                self.assertLess(served, refused)
+                self.assertLess(refused, step.index("exit 1"))
+                self.assertLess(step.index("exit 1"), step.index("exit 0"))
+
 
 if __name__ == "__main__":
     unittest.main()

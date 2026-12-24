@@ -82,7 +82,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   parallel with the `tools` job:
   - `jvm`: every check of R1 except the linuxX64 tests, R3 included; then the application image of R6, whose
     `profiles/` is the repository's and which, started with `--demo`, answers `GET /work-items` with the demo work
-    items (`skeleton.md`) within 60 s;
+    items (`skeleton.md`) within 60 s, its launcher having printed no "pure virtual method called" (§ Decisions);
   - `native`: the linuxX64 tests of every module, then the release binary of R7, whose `--version` runs and whose
     `ldd` output names no libcurl, OpenSSL or libcrypto. The binary is kept as the run's artefact `wall-e-linux-x64`
     for 7 days.
@@ -261,6 +261,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `hermes.version`.
 - R6, R7, R8: the `jvm` and `native` jobs of "HERMES checks" are green on the implementing pull request, including the
   start of the packaged application and the `ldd` step.
+- R8: the start of the packaged application refuses the launcher's message, in the checks and in the release
+  (`tools/test_release.py::ReleaseTest.test_packaged_start_refuses_the_launcher_message`).
 - R9: `ConformanceReplayTest.kt::replaysEveryFixture`, on the JVM and on linuxX64.
 - R10, R11: the release `v0.1.0` is published by "HERMES release" with its three files, after a pull request that
   moves the `wip` pin; before it, one run started with a version other than `hermes.version` is refused by the gate
@@ -398,7 +400,7 @@ None.
 | R5 | `gradle.properties`, `core/build.gradle.kts`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `LaunchTest.kt::versionPrintsHermesVersion`, `WallETest.kt::versionPrintsWallEVersion` |
 | R6 | `app/build.gradle.kts` | the `jvm` job |
 | R7 | `wall-e/build.gradle.kts` | the `native` job |
-| R8 | `.github/workflows/checks.yml` | the workflow runs |
+| R8 | `.github/workflows/checks.yml` | the workflow runs; `tools/test_release.py::ReleaseTest.test_packaged_start_refuses_the_launcher_message` |
 | R9 | `ConformanceReplayTest.kt` | `ConformanceReplayTest.kt::replaysEveryFixture` |
 | R10, R11 | `.github/workflows/release.yml` | the release `v0.1.0` and one refused run |
 | R12 | `.github/workflows/release-please.yml`, `release-please-config.json` | `tools/test_release.py::ReleaseTest.test_release_please_proposes_the_version_of_main`, the release pull request of `0.2.0` |
@@ -460,9 +462,22 @@ None.
   the 80 MB of decision 0003; with it, 77 MB (54 MB as `.tar.gz`), measured with the JDK 21 of an Arch Linux machine.
   Rejected: dropping `java.desktop`, which `jdeps` reports for the libraries of the keyring (a class missing at run
   time would only show on that path).
-- **Pitfall: "pure virtual method called"**: the jpackage launcher of the JDK 21 packaged by Arch Linux prints these
-  two lines on its standard error at each start, even for an empty program, and the program runs normally. Temurin's,
-  which CI uses, is the reference.
+- **Pitfall: "pure virtual method called", a defect of the launcher that jpackage writes** (cause found on
+  2026-12-24, #166). An image built with the JDK 21 that Arch Linux packages prints "pure virtual method called"
+  then "terminate called without an active exception" once at each start, and nothing more when it is stopped; the
+  released image does not. The launcher starts a helper process that loads `lib/libapplauncher.so`, works out how to
+  start the Java runtime and hands it over through a pipe. When that process exits, the library's unload function
+  (`dcon`, in `LinuxLauncherLib.cpp` of the JDK) logs "unload" through a logger whose appender is already destroyed:
+  the call lands on a pure virtual method and the helper is killed by SIGABRT, after the launcher has what it needs,
+  which is why the application starts and its exit code is unaffected. Whether the call lands there depends on the
+  compiler that built the JDK, not on the machine that runs the image: the library of Arch's JDK 21.0.13 (GCC 16)
+  prints the message with the C++ library of GCC 14 and with that of GCC 16 alike, and the one of Temurin 21 (GCC
+  11, its C++ runtime linked in, so that it loads none from the machine) and the one of Ubuntu's JDK 21 (GCC 13)
+  print nothing with either. Releases are built with Temurin, so nothing changes in HERMES, and the start of the
+  packaged application fails in the checks and in the release if a JDK brings the message to the image (R8). An
+  image built on a machine whose JDK does it keeps the two lines, with no other effect. Rejected: a shell script in
+  place of the native launchers, one more launcher to keep in step with jpackage for two lines that no release
+  prints.
 - **`jdk.crypto.ec` added to the runtime by hand** (2026-12-17): `jdeps` does not report it, and without it a TLS
   handshake with an elliptic-curve certificate fails at run time in the packaged application only.
 - **Release by a dispatched workflow, not by a pushed tag** (2026-12-17). The issue says "a release workflow on a

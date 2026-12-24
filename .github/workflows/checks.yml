@@ -90,6 +90,11 @@ jobs:
             if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items"; then
               echo "The packaged application serves the demo work items."
               kill "$pid"
+              if grep -q "pure virtual method called" "$RUNNER_TEMP/hermes.log"; then
+                cat "$RUNNER_TEMP/hermes.log"
+                echo "::error::The launcher of the image prints a message of the C++ runtime at its start (docs/spec/build.md R8)."
+                exit 1
+              fi
               exit 0
             fi
             sleep 1
