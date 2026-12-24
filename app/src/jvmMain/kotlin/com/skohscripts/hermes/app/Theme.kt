@@ -19,6 +19,9 @@ internal const val ASSETS = "/assets"
 /** The stylesheets of a page, in the order it loads them (application-theme R3): the suite's tokens and components, then the application's own. */
 internal val STYLESHEETS = listOf("tokens.css", "theme.css", "app.css")
 
+/** The class of the main button of a page, a component of the suite theme; a page has one at most (application-theme R9). */
+internal const val MAIN_BUTTON = "button-primary"
+
 /** Serves the theme: the suite's files of the `wip` pin and the application's stylesheet and script (application-theme R1). */
 internal fun Application.themeAssets() {
     routing { staticResources(ASSETS, "assets", index = null) }

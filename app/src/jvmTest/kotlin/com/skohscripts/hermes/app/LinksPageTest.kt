@@ -95,7 +95,7 @@ class LinksPageTest {
                 "<li><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a> Export &lt;the&gt; list</li>",
                 "<li><a href=\"https://gitlab.example.org/$PROJECT/-/issues/13\">#13</a> Old import (closed)</li>", "<li>#99</li>",
                 "<h2>New link</h2>", "<form action=\"/links\" method=\"post\">", "<input type=\"number\" name=\"request\" min=\"1\" required=\"required\">",
-                "<input type=\"text\" name=\"workItems\">", "<button type=\"submit\">Record the link</button>", "<p>The work items are those of $PROJECT.</p>",
+                "<input type=\"text\" name=\"workItems\">", "<button type=\"submit\" class=\"button-primary\">Record the link</button>", "<p>The work items are those of $PROJECT.</p>",
                 "<summary>Edit the link of request #205</summary>", "<form action=\"/links/205\" method=\"post\">",
                 "<input type=\"text\" name=\"workItems\" value=\"13, 12, 99\">", "<form action=\"/links/205/delete\" method=\"post\">",
                 "<input type=\"checkbox\" name=\"confirm\" required=\"required\"> Delete the link of request #205; neither tracker is touched",

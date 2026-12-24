@@ -103,7 +103,7 @@ private fun HTML.signIn(roles: Map<String, Role>, problem: String?) = frame(mess
                     }
                 }
             }
-            p { button(type = ButtonType.submit) { +message("setup.submit") } }
+            p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("setup.submit") } }
         }
     } else {
         form(action = "/login", method = FormMethod.post) {
@@ -125,7 +125,7 @@ private fun HTML.signIn(roles: Map<String, Role>, problem: String?) = frame(mess
                     }
                 }
             }
-            p { button(type = ButtonType.submit) { +message("login.submit") } }
+            p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("login.submit") } }
         }
     }
 }
@@ -266,7 +266,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                                 }
                             }
                         }
-                        p { button(type = ButtonType.submit) { +message("roles.save") } }
+                        p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("roles.save") } }
                     }
                     if (all.isNotEmpty()) {
                         h2 { +message("roles.matrix") }

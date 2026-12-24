@@ -9,8 +9,8 @@ the scroll of a page across its forms. Files covered: `app/src/jvmMain/kotlin/co
 Status: implemented on 2026-12-19 (#37). The theme itself (tokens, shared components, fonts) is specified in
 SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs-site.md`. The softer look that the
 owner asked for after the first real use (#204) comes in steps: the navigation on two rows is implemented on
-2026-12-24; the line under the title, the figures, the chips of the tables, the main button and the tables on a phone
-are not implemented yet, and this spec does not describe them.
+2026-12-24, with the main button of a page and the tables that scroll in their card on a narrow screen; the line under
+the title, the figures and the chips of the tables are not implemented yet, and this spec does not describe them.
 Tickets: #37, #204.
 
 ## 1. Business need
@@ -71,6 +71,11 @@ no value of its own and nothing fetched from elsewhere.
   shared by several requests (an outline) or whose requests are all resolved (green, `links.md` R26). The bar of a
   release on the roadmap is red when the release is late or overloaded, green when it is done, and of the colour
   of the text otherwise (parts of FCS-29 and RPT-07).
+- **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
+  team" on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links",
+  "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
+  "Sign in" on the sign-in page and "Create the administrator" on the first start. Every other button is
+  neutral. A page that only reads has no main button, and a button that deletes is never the main one.
 
 ### Business rules and data
 
@@ -139,6 +144,8 @@ no value of its own and nothing fetched from elsewhere.
   third left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its outlined chip, one for
   the better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
   `forecast.md` R20.
+- R9: the main button of each page of the demo, of a draft, of the sign-in page and of the settings of a profile
+  kept in a file, and none on the pages that only read (`ThemeTest.kt::showsOneMainButtonAtMost`).
 
 ### Out of scope
 
@@ -174,6 +181,7 @@ no value of its own and nothing fetched from elsewhere.
   navigation that its own address equals or starts with, up to a "/". The first row is a `nav` of class `tabs`,
   the second one of class `subtabs`, named by its heading; `aria-current` is `page` on the page shown and `true`
   on its heading and on a page it is under.
+  `MAIN_BUTTON` is the class of the main button of a page (R9), which each page gives to its one button.
 - `RoleGate.kt`: `/assets/` passes the gate for a reading (R2).
 
 ### Data model and migrations
@@ -197,6 +205,7 @@ None. The script keeps the path and the position of the page in the session stor
 | R6 | `assets/app.js` | manual |
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
 | R8 | `Theme.kt`, `ReleasePages.kt`, `ReportPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
+| R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -210,7 +219,11 @@ None. The script keeps the path and the position of the page in the session stor
   step by step, starting with the navigation (2026-12-24); the elements keep their look until their page is done.
 - **No primary button**: the theme wants one per screen; the pages do not say which of their buttons it is, so
   all are secondary. To revisit page by page. **Reopened the same day (#204)**: one main button per page at most,
-  none on a page that only reads, never a deletion; not done yet.
+  none on a page that only reads, never a deletion (R9, 2026-12-24). The button carries the theme's class
+  `button-primary`, the one class a page writes for a button; the stylesheet keeps its accent under the pointer,
+  where the rule of the plain buttons would grey it.
+- **No main button on the pages that edit a list in place** ("Work items", "Categorise", "Themes", "Milestones"):
+  each row or panel has its own "Save", and none of them is what the page is for.
 - **The navigation on two rows** (owner, 2026-12-22, approved on the preview on 2026-12-24, #204): thirteen entries
   of equal weight became "Home" and five headings. Rejected: a menu that opens under the pointer or by a script
   (it hides the pages and asks for a script on every page); a side panel that folds (CFG-35).

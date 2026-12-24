@@ -199,7 +199,7 @@ internal fun Application.releaseNotesPages(
                                 textInput(name = "title") { maxLength = "$TITLE_LENGTH" }
                             }
                         }
-                        p { button(type = ButtonType.submit) { +message("releaseNotes.create") } }
+                        p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("releaseNotes.create") } }
                     }
                 }
             }
@@ -376,5 +376,5 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
     }
     h2 { +message("releaseNote.extra") }
     area("releaseNote.extra.hint", "extra", note.extra, 6)
-    p { button(type = ButtonType.submit) { +message("releaseNote.save") } }
+    p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("releaseNote.save") } }
 }

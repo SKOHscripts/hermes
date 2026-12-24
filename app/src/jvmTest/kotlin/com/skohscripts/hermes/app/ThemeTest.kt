@@ -1,8 +1,10 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -12,11 +14,14 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.parameters
 import io.ktor.server.application.install
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.test.runTest
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
+import java.io.File
+import java.nio.file.Files
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -122,6 +127,45 @@ class ThemeTest {
             running.stop()
         }
         assertEquals(emptyList(), err)
+    }
+
+    /** application-theme R9: a page has one main button at most, the action it is for, and a page that only reads has none; the buttons that delete, refresh or resynchronise are never the main one. */
+    @Test
+    fun showsOneMainButtonAtMost() = runTest {
+        val err = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-buttons").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        fun main(html: String) = Regex("<button[^>]* class=\"$MAIN_BUTTON\"[^>]*>(.*?)</button>").findAll(html).map { it.groupValues[1] }.toList()
+        try {
+            HttpClient { followRedirects = false }.use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                val expected = mapOf(
+                    "/to-do" to "Copy for the team", "/release-notes" to "Create the draft", "/links" to "Record the link", "/sync" to "Synchronise everything",
+                    "/roles" to "Save the role", "/login" to "Create the administrator",
+                )
+                for (page in PAGES.map { it.first } + listOf("/login", "/sync/preview", "/themes/connector", "/work-items/5/edit", "/links/import")) {
+                    assertEquals(listOfNotNull(expected[page]), main(client.get("$address$page").bodyAsText()), page)
+                }
+                // A draft of release notes: "Save" is the main button, not "Resync" nor the deletion.
+                val created = client.submitForm("$address/release-notes", parameters { append("parents", "1") })
+                val draft = client.get("$address${created.headers[HttpHeaders.Location]}").bodyAsText()
+                assertEquals(listOf("Save"), main(draft), created.headers[HttpHeaders.Location])
+                assertTrue("<button type=\"submit\">Resync</button>" in draft && "/delete\" method=\"post\">" in draft, draft)
+                // Once the administrator exists, the sign-in page has "Sign in".
+                assertEquals(HttpStatusCode.SeeOther, client.submitForm("$address/login/setup", parameters { append("password", "long enough"); append("confirmation", "long enough") }).status)
+                assertEquals(listOf("Sign in"), main(client.get("$address/login").bodyAsText()))
+            }
+        } finally {
+            running.stop()
+        }
+        assertEquals(emptyList(), err)
+        // The settings of a profile kept in a file, which a demo has not: "Save the profile".
+        val folder = createTempDirectory("theme-settings")
+        val text = File("../profiles/example.json").readText()
+        testApplication {
+            application { settingsPage(parseProfile(text), folder.resolve("profile.json").also { Files.writeString(it, text) }, folder, emptyMap(), MemoryKeyring(), Notice()) }
+            assertEquals(listOf("Save the profile"), main(client.get("/settings").bodyAsText()))
+        }
     }
 
     /** application-theme R4: the header of a page has the name, the headings of the navigation as a labelled list, each leading to its first page, the heading of the page shown marked, the pages of that heading as a second list with the page shown as current, an entry the role may not read greyed with the right it needs, a heading greyed only when all its pages are, and the session: the open note, who is signed in with "Sign out", "Quit" in a window. */

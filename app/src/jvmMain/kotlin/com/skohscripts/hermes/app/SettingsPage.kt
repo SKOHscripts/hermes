@@ -304,7 +304,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                         }
                     }
                 }
-                p { button(type = ButtonType.submit) { +message("settings.save") } }
+                p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("settings.save") } }
             }
             p { a(href = "/roles") { +message("nav.roles") } }
         }

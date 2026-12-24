@@ -380,7 +380,7 @@ internal fun Application.linksPage(
                             workItemsField("")
                             +" "
                             ratingFields(null)
-                            button(type = ButtonType.submit) { +message("links.record") }
+                            button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("links.record") }
                         }
                         p { +message("links.projectHint", delivery.project) }
                     }

@@ -198,7 +198,7 @@ internal fun Application.syncPage(
                     p { +message("sync.intro") }
                     if (profile.dependencies == null) p { +message("sync.noRun") }
                     form(action = "/sync", method = FormMethod.post) {
-                        p { button(type = ButtonType.submit) { +message("sync.button") } }
+                        p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") } }
                     }
                     // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
                     if (!dry && (profile.dependencies != null || sync.requests != null)) p { a(href = "/sync/preview") { +message("sync.preview") } }

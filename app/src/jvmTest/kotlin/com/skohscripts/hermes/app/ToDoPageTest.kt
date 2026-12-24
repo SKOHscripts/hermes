@@ -406,7 +406,7 @@ class ToDoPageTest {
             item(4),
         )
         val html = client.get("/to-do").bodyAsText()
-        assertTrue(Regex("<button type=\"button\" id=\"copy-plan\" data-done=\"Copied\" data-failed=\"Copy failed: select the list and copy it.\">Copy for the team</button>").containsMatchIn(html), html)
+        assertTrue(Regex("<button type=\"button\" class=\"button-primary\" id=\"copy-plan\" data-done=\"Copied\" data-failed=\"Copy failed: select the list and copy it.\">Copy for the team</button>").containsMatchIn(html), html)
         assertTrue(Regex("<button type=\"button\" id=\"copy-brief\" data-done=\"Copied\" data-failed=\"[^\"]+\">Copy next developments and analyses</button>").containsMatchIn(html), html)
         assertTrue("navigator.clipboard.write" in html && "data-brief-only" in html.substringAfter("<script>"))
         val list = html.substringAfter("<div id=\"plan-copy\" style=\"").substringBefore("<script>")

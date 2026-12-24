@@ -82,6 +82,8 @@ button {
   font-weight: var(--weight-medium); cursor: pointer;
 }
 button:hover { background: var(--veil-press); }
+/* The main button of a page is the theme's (.button-primary, R9): it keeps its accent under the pointer. */
+button.button-primary:hover { background: var(--accent); }
 button:active, button:disabled { opacity: var(--press-opacity); }
 button:disabled { cursor: not-allowed; }
 button + button { margin-left: var(--space-2); }

@@ -240,7 +240,8 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
         if (releases != null && model.throughput != null) capacityPanel(releases, model.throughput)
         p {
             for ((id, key) in listOf("copy-plan" to "copy.full", "copy-brief" to "copy.brief")) {
-                button(type = ButtonType.button) {
+                // The list for the team is what the page is for: its button is the main one (application-theme R9).
+                button(type = ButtonType.button, classes = MAIN_BUTTON.takeIf { id == "copy-plan" }) {
                     this.id = id
                     attributes["data-done"] = message("copy.done")
                     attributes["data-failed"] = message("copy.failed")
