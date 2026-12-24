@@ -459,20 +459,12 @@ private fun FlowContent.figures(model: BacklogModel) = section("card") {
     }
 }
 
-/** The state of a row as a chip (backlog R4): green says closed, and the word is always there. */
-private fun FlowContent.stateChip(open: Boolean) = if (open) chip(message("state.open")) else chip(message("state.closed"), "done")
 
 /** The mark of a row listed under its parent (backlog R20): the caption of the title says it in words. */
 private fun FlowContent.childMark() = span {
     attributes["aria-hidden"] = "true"
     // A no-break space: the mark stays on the line of the number in a narrow column.
     +"↳\u00A0"
-}
-
-/** A line of smaller, quieter text under the title of a row (backlog R20). */
-private fun FlowContent.under(text: kotlinx.html.SPAN.() -> Unit) {
-    br
-    span("muted") { text() }
 }
 
 /** How the last refresh read the hierarchy (backlog R21): its counts, or what stopped it. */

@@ -217,6 +217,16 @@ class ThemeTest {
         }
     }
 
+    /** application-theme R12: a text that starts with a day has that day alone in the monospace; any other text is written as it is. */
+    @Test
+    fun writesTheDayOfATextInTheMonospace() {
+        fun written(text: String) = flat(createHTML().p { dated(text) })
+        assertEquals("<p><span class=\"$MONO\">2026-04-15</span> (in 28 days)</p>", written("2026-04-15 (in 28 days)"))
+        assertEquals("<p><span class=\"$MONO\">2026-04-16</span> (on time), from 2026-04-01</p>", written("2026-04-16 (on time), from 2026-04-01"))
+        assertEquals("<p>undetermined</p>", written("undetermined"))
+        assertEquals("<p></p>", written(""))
+    }
+
     /** application-theme R11: the figures and the folded panel are written as the theme's components: the number over its name with its note, the title of a panel with the line that says what it holds. */
     @Test
     fun showsFiguresAndFoldedPanels() {
@@ -230,6 +240,11 @@ class ThemeTest {
             "<dl class=\"figures\"><div><dt>open work items</dt><dd><span class=\"figure\">8</span><span class=\"muted\">1 optional</span></dd></div>" +
                 "<div><dt>waiting</dt><dd><span class=\"figure\">1</span></dd></div></dl>",
             figures,
+        )
+        // A note that calls for attention is a chip.
+        assertEquals(
+            "<dl class=\"figures\"><div><dt>work items a week</dt><dd><span class=\"figure\">0.11</span><span class=\"chip chip-watch\">none in the last 12 weeks</span></dd></div></dl>",
+            flat(createHTML().dl("figures") { figure("work items a week", "0.11", "none in the last 12 weeks", "watch") }),
         )
         val panel = flat(createHTML().div { fold("Capacity", "no dated release") { p { +"What it holds." } } })
         assertEquals("<div><details class=\"fold\"><summary>Capacity <span class=\"muted\">no dated release</span></summary><p>What it holds.</p></details></div>", panel)

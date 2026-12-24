@@ -69,6 +69,13 @@ class ApplicationThemeTest(unittest.TestCase):
         # A hidden button stays hidden, whatever the rule of the buttons says of their display.
         self.assertEqual({"display": "none"}, rules["button[hidden]"])
 
+    def test_method_under_the_figures(self):
+        """application-theme R11: what the figures of a card rest on stands under them, after a separator."""
+        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
+        rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
+        self.assertEqual("var(--line-width) solid var(--separator)", rules[".method"]["border-top"])
+        self.assertEqual("var(--measure)", rules[".method p"]["max-width"])
+
 
 if __name__ == "__main__":
     unittest.main()

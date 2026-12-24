@@ -76,37 +76,41 @@ items changed and which ones failed. Above the list, a folded panel "Dependencie
 a blocker, what still blocks it and what is already lifted, and the page warns when an open item waits for an item
 planned for a later release.
 
-The "Milestones" page lists the releases of the project and lets you create one, change its dates and its
-description, close it or reopen it. For each release it shows where it stands: the progress, what is done and what
-remains, the end projected from the pace of the team, counted in working days, and how late or early that is
-against the due date; a cautious date, which 85 % of the simulated futures meet; a risk; and a warning when a
-version would still be running at the start of the next one. The sentence above the table says how the pace was
-measured. What remains is weighed: a work item far in the workflow counts for less than one that has not started,
-by the days the team spends in each state, which HERMES records at each refresh; the weighed figure follows the
-count when it differs, and a second sentence says what it rests on. Once the history of the tracker has been read,
-and when work items entered releases after their start, the projected end is followed by a second one, with a scope
-margin that counts on as much growth again.
-A refresh only sees what changed since the one before: "Read the history", under the title of the page, asks the tracker
-when each work item entered its release and its states, and corrects these figures; the page says when it was last
-done and asks for it again after 30 days. Under the table, the roadmap places the dated releases on one time axis and tells which ones overlap,
-where the plan has a gap, and which release holds more than the team delivers in its window, with what to carry
-over to the next one. The title of a release opens its dashboard, above the work items of that release: the same figures, the
-open items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, drawn
-from what each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel "Team flow" of the page of work items gives the pace of
-the team, its delivery time (the days within which 85 % of the closed work items were delivered) and the open work
-items that have been waiting longer than that. The page "Themes" lists every theme of the project with its progress and the open work items that have none, and,
-in its panel "Dependencies", the order to treat the themes in when the items of one block those of another; the
-report of a theme gives the list of its open work items in the order to handle them, with a button that copies it
-into a mail. The same page creates a theme, renames one with its sub-themes, and deletes one: the work items stay. The page
-"Release notes" drafts a release note from one or several parent work items: one section per parent and per child
-task, with its description and the remarks people wrote, that you then rewrite, leave out or complete; "Resync"
-adds the tasks created since and keeps what you wrote. "Export as PDF" gives the note to send: the title, the
-table of the components delivered, the summary, the sections you kept and the images of the tracker, embedded so
-that the file reads without access to it. Nothing is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates: what was created and
-closed, what got blocked, what joined a release, each figure against the previous period, then the releases still
-ahead. A label named in the profile lists the work items to raise at another meeting. HERMES notes, at each refresh, the day a work item entered its
-release, its workflow state and its blocked state: the first refresh starts from the dates of the tracker, and the
-ages get exact from then on. Give your profile a country, and the days your team does not work, for the projections to skip them.
+The "Milestones" page lists the releases of the project and lets you create one, change its dates and its description,
+close it or reopen it. For each release it shows where it stands: the progress, what is done and what remains, the end
+projected from the pace of the team, counted in working days, and how late or early that is against the due date; a
+cautious date, which 85 % of the simulated futures meet; a risk; and a warning when a version would still be running
+at the start of the next one. The figures above the table give the pace of the team and how it was measured, the
+effort that remains in all the releases, and how many milestones are open and dated. What remains is weighed: a work
+item far in the workflow counts for less than one that has not started, by the days the team spends in each state,
+which HERMES records at each refresh; the weighed figure follows the count when it differs, and a sentence under the
+figures says what it rests on. Once the history of the tracker has been read, and when work items entered releases
+after their start, the projected end is followed by a second one, with a scope margin that counts on as much growth
+again. A refresh only sees what changed since the one before: "Read the history", beside the title of the page, asks
+the tracker when each work item entered its release and its states, and corrects these figures; the page says when it
+was last done and asks for it again after 30 days. Under the table, the folded panel "Roadmap" places the dated
+releases on one time axis and tells which ones overlap, where the plan has a gap, and which release holds more than
+the team delivers in its window, with what to carry over to the next one; its line says how many releases are placed,
+and how many are overloaded or late. "New milestone", folded under it, creates one. The title of a release opens its
+dashboard, above the work items of that release: the same figures, the open items by workflow state, a burn-up chart
+of the scope and of what is delivered with the projection, drawn from what each refresh saw of the release from the
+first one on, and a go/no-go list of six checks before the release. The panel "Team flow" of the page of work items
+gives the pace of the team, its delivery time (the days within which 85 % of the closed work items were delivered) and
+the open work items that have been waiting longer than that. The page "Themes" lists every theme of the project with
+its progress and the open work items that have none, and, in its panel "Dependencies", the order to treat the themes
+in when the items of one block those of another; the report of a theme gives the list of its open work items in the
+order to handle them, with a button that copies it into a mail. The same page creates a theme, renames one with its
+sub-themes, and deletes one: the work items stay. The page "Release notes" drafts a release note from one or several
+parent work items: one section per parent and per child task, with its description and the remarks people wrote, that
+you then rewrite, leave out or complete; "Resync" adds the tasks created since and keeps what you wrote. "Export as
+PDF" gives the note to send: the title, the table of the components delivered, the summary, the sections you kept and
+the images of the tracker, embedded so that the file reads without access to it. Nothing is written to the tracker.
+The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates: what was created and closed,
+what got blocked, what joined a release, each figure against the previous period, then the releases still ahead. A
+label named in the profile lists the work items to raise at another meeting. HERMES notes, at each refresh, the day a
+work item entered its release, its workflow state and its blocked state: the first refresh starts from the dates of
+the tracker, and the ages get exact from then on. Give your profile a country, and the days your team does not work,
+for the projections to skip them.
 
 The "Links" page records which work items answer a request of a stakeholder: give the number of the request and
 the numbers of its work items, change them as the work is split, and delete a link recorded by mistake; neither

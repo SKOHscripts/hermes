@@ -6,6 +6,8 @@ import kotlinx.html.DL
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.P
+import kotlinx.html.SPAN
+import kotlinx.html.br
 import kotlinx.html.dd
 import kotlinx.html.details
 import kotlinx.html.div
@@ -58,16 +60,37 @@ internal fun FlowContent.pageTitle(heading: String, line: P.() -> Unit, actions:
     if (actions != null) div("actions") { actions() }
 }
 
-/** A figure of a card of figures (application-theme R11): [value] in the monospace over its [name], with its [note]. */
-internal fun DL.figure(name: String, value: String, note: String? = null) {
+/**
+ * A figure of a card of figures (application-theme R11): [value] in the monospace over its [name], with its [note],
+ * which is a chip of that [tone] when the note calls for attention (application-theme R8).
+ */
+internal fun DL.figure(name: String, value: String, note: String? = null, tone: String? = null) {
     val figures = this
     div {
         figures.dt { +name }
         figures.dd {
             span("figure") { +value }
-            if (note != null) span(SECONDARY) { +note }
+            if (note != null) if (tone != null) chip(note, tone) else span(SECONDARY) { +note }
         }
     }
+}
+
+/** The state of a row as a chip (backlog R4, R15): green says closed, and the word is always there. */
+internal fun FlowOrPhrasingContent.stateChip(open: Boolean) = if (open) chip(message("state.open")) else chip(message("state.closed"), "done")
+
+/** A line in the secondary colour under what a cell says: a last comment, a description, what is missing. */
+internal fun FlowOrPhrasingContent.under(text: SPAN.() -> Unit) {
+    br
+    span(SECONDARY) { text() }
+}
+
+private val LEADING_DAY = Regex("""^\d{4}-\d{2}-\d{2}""")
+
+/** [text] with the day it starts with in the monospace (application-theme R12): "2026-04-15 (in 28 days)". */
+internal fun FlowOrPhrasingContent.dated(text: String) {
+    val day = LEADING_DAY.find(text)?.value ?: return +text
+    span(MONO) { +day }
+    +text.substring(day.length)
 }
 
 /**

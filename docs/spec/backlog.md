@@ -17,7 +17,7 @@ milestones, which creates and changes them. Files covered:
 Status: the inventory implemented on 2026-12-19 (#90), the edit of one item (#94), of several (#96) and of the
 blockers of one item (#98) and the milestones (#100) on 2026-12-19, the type of an item (#175), the hierarchy and the
 last comment (#176) on 2026-12-23, the head of the page, its figures, its filters on one line and the chips of its
-table (#204) on 2026-12-24. Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204.
+table, and the figures and the folded panels of the milestones (#204) on 2026-12-24. Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204.
 
 ## 1. Business need
 
@@ -227,17 +227,24 @@ then the one user of the machine sees everything.
 
 #### The milestones
 
-- **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES", whose table is followed by the roadmap of the releases (`forecast.md` R28): the navigation, where
-  "Milestones" follows "Work items", "To do" and "Categorise", the project line, the refresh line, whose button returns to this
-  page, the notice, and the cached milestones in a table, the open ones first, then by due date, those without one
-  last, then by title: the title, linked to the inventory filtered on that milestone, the state, "open" or "closed",
-  the start date, the due date, the readiness of the release (`forecast.md` R16, which also lists the releases
-  that only work items name), the description, and "Edit", which opens the form of that milestone: its title, its
-  start date and its due date as dates, its description, and its state, a list of "unchanged" and "close" for an
-  open milestone, "reopen" for a closed one (BKL-06). Under the table, "New milestone" is the form of a creation:
-  title, required, start date, due date and description (BKL-31). An empty cache says "No milestone in the cache."
-  above the creation form: the refresh line fills it, and nothing is read from the tracker to show the page
-  (BKL-33).
+- **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES": the navigation, where
+  "Milestones" follows "Work items", "To do" and "Categorise"; the heading with the project line and the last
+  refresh and, beside them, "Refresh", which returns to this page, and "Read the history" when the tracker has one
+  (`storage.md` R26); the notice; a card of figures (`application-theme.md` R11); the cached milestones in a table;
+  then two folded panels, "Roadmap" (`forecast.md` R28) and "New milestone". The figures are the team throughput
+  (`forecast.md` R16); "units of remaining effort", the weighed work that remains in all the releases (`forecast.md`
+  R32), written "≈ N" with one decimal; "open milestones" ("open milestone" for one); and, among them, those "with a
+  due date". Under them, after a separator and in the secondary colour, the card says what was read of the history
+  of the tracker (`storage.md` R26) and what the dates of the table rest on (`forecast.md` R16, R32). The table
+  lists the open milestones first, then by due date, those without one last, then by title: the title in the
+  monospace, linked to the inventory filtered on that milestone, with the description on a line under it; the state,
+  "open" or "closed" in a chip, green when closed; the start date and the due date, a day in the monospace; the
+  readiness of the release (`forecast.md` R16, which also lists the releases that only work items name); and "Edit",
+  which opens the form of that milestone: its title, its start date and its due date as dates, its description, and
+  its state, a list of "unchanged" and "close" for an open milestone, "reopen" for a closed one (BKL-06). The panel
+  "New milestone", whose line says "its title, its dates and its description", holds the form of a creation: title,
+  required, start date, due date and description (BKL-31). An empty cache says "No milestone in the cache." above
+  that panel, without figures: "Refresh" fills it, and nothing is read from the tracker to show the page (BKL-33).
 - **R16.** When `POST /milestones` is requested, HERMES creates the milestone through the connector (`providers.md`
   R25) with the title, the dates and the description of the form, the title and the dates trimmed, then refreshes
   the cache (`storage.md` R16) and redirects (303) to the page, whose notice says "Milestone <title> created.". A
@@ -604,6 +611,16 @@ catalogue.
   and no end in sight, so a panel after it would never be seen. Folded, the three panels take one line each, and
   their line says what the reader would open them for. The dashboard of a release and the alert of the releases out
   of order stay open: they are what the page was asked for.
+- **The description of a milestone is a line under its title, not a column** (2026-12-24, #204): few milestones have
+  one, and a column of blanks widened a table that already has eleven. It is said where the last comment of a work
+  item is, in the same quieter colour.
+- **"Roadmap" and "New milestone" are folded, the roadmap even when releases are placed** (2026-12-24, #204): the
+  table of the releases is what the page is opened for, and the roadmap is long. Its line says what would make one
+  open it: how many releases are placed, between which days, and how many are overloaded or late. Rejected: a
+  roadmap open as soon as one release is dated, which pushes the creation off the screen.
+- **"Read the history" stands beside the title, as a neutral button** (2026-12-24, #204): it was in the sentence
+  that says when the history was read, above the table. The sentence went under the figures it explains; the button
+  is asked once a month, so it is neither the main button nor a text button like "Refresh".
 - **A closed item is green, an incomplete one outlined** (2026-12-24, #204): "closed" is "done" in the theme, and an
   item that lacks a milestone or an assignee is to watch, never an error. An open item and a complete one are plain
   chips: the word and the figure are always there, the colour only repeats them. The type stays a word (above).

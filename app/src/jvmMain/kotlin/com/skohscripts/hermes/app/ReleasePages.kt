@@ -99,6 +99,11 @@ internal fun FlowContent.throughputLine(throughput: Throughput) {
 /** The team throughput, what the remaining effort and the scope margin rest on (forecast R32), and what the cautious dates rest on when [cautious] (forecast R16). */
 internal fun FlowContent.throughputLines(releases: Releases, cautious: Boolean) {
     throughputLine(releases.throughput)
+    methodLines(releases, cautious)
+}
+
+/** What the remaining effort and the scope margin rest on (forecast R32), and what the cautious dates rest on when [cautious] (forecast R16). */
+internal fun FlowContent.methodLines(releases: Releases, cautious: Boolean) {
     releases.costs?.let { p { +message("readiness.costs.${it.source.name.lowercase()}", "$MIN_COST_SAMPLES") } }
     if (releases.scopeGrowth > 0) p { +message("readiness.scopeGrowth", "${Math.round(releases.scopeGrowth * 100)}") }
     if (cautious) {
@@ -295,7 +300,20 @@ private fun FlowContent.inventory(release: String) = a(href = address(BacklogFil
 
 /** The roadmap of the page "Milestones" (forecast R28): the placed releases on one axis, their overlaps, their gaps and their overloads. */
 internal fun FlowContent.roadmap(releases: Releases, project: String) {
-    h2 { +message("roadmap.heading") }
+    val placed = releases.roadmap
+    val holds = if (placed == null) {
+        message("roadmap.holds.none")
+    } else {
+        listOfNotNull(
+            message("roadmap.holds", placed.rows.size, "${placed.axisStart}", "${placed.axisEnd}"),
+            placed.rows.count { it.excess > 0 }.takeIf { it > 0 }?.let { message("roadmap.holds.overloaded", it) },
+            placed.rows.count { it.late }.takeIf { it > 0 }?.let { message("roadmap.holds.late", it) },
+        ).joinToString(" · ")
+    }
+    fold(message("roadmap.heading"), holds) { roadmapBody(releases, project) }
+}
+
+private fun FlowContent.roadmapBody(releases: Releases, project: String) {
     val roadmap = releases.roadmap ?: return p { +message("roadmap.none") }
     val readiness = releases.rows.associateBy { it.release }
     val today = roadmap.place(releases.today)

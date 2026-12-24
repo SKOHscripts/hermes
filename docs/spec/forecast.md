@@ -158,36 +158,39 @@ random computation owes its reader: the number of trials, the seed, the history 
   with an empty one, only the weekends are skipped. A country the shared module does not know makes the profile
   invalid: "forecast.holidayCountry: no holiday calendar for <code>" (FCS-04).
 - **R16.** When `GET /milestones` is requested, the table of the page (`backlog.md` R15) holds one row per release
-  of R10 on the current day, a release that only work items name included, without state, description or form:
-  after the due date, followed by "(today)", "(in N days)" or "(N days ago)", come the progress, a bar named
-  "Progress" and "N %"; "Done", "N of M"; "Remaining"; "Projected end", the date of R11 followed by "(+N d)" for a slip above 0
-  and "(on time)" for another, and by ", from <date>" when the start point is after the day, or "undetermined"
-  when items remain without a projected end; "Cautious date (P85)", the date of R12 with its slip written the
-  same way; and "Risk", one of "empty", "done", "overdue", "at risk", "ok", followed by "overlaps <release> by N
-  days" and "overlapped by <release> by N days" (R14), separated by " · " (FCS-17). Above the table a sentence
-  gives the team throughput and its measurement period (FCS-01): "Team throughput: N work items a week, over the
-  last 12 weeks.", or "…, since the first work item done: none was done in the last 12 weeks.", or "Team
-  throughput: undetermined, no work item has a done day yet. No end is projected."; N has one decimal, two under
-  1. When a cautious date is shown, a second sentence says what it rests on: "Cautious dates: 10000 trials with
-  the seed 1234, drawn from the last 26 weeks, N of them with work done.", followed under 4 such weeks by "Under
-  4 such weeks, they are not to be trusted." (R6). The title of a release leads to the page of work items
-  filtered on it, where its dashboard is (R17). The remaining count, the projected end and the sentences are
-  completed as R32 says.
+  of R10 on the current day, a release that only work items name included, without state, description or form: after
+  the due date, followed by "(today)", "(in N days)" or "(N days ago)", come the progress, a bar named "Progress"
+  and "N %"; "Done", "N of M"; "Remaining"; "Projected end", the date of R11 followed by "(+N d)" for a slip above 0
+  and "(on time)" for another, and by ", from <date>" when the start point is after the day, or "undetermined" when
+  items remain without a projected end; "Cautious date (P85)", the date of R12 with its slip written the same way;
+  and "Risk", one of "empty", "done", "overdue", "at risk", "ok", followed by "overlaps <release> by N days" and
+  "overlapped by <release> by N days" (R14), separated by " · " (FCS-17). Above the table, the first figure of the
+  page (`backlog.md` R15) gives the team throughput and its measurement period (FCS-01): N named "work items a week,
+  over the last 12 weeks"; or N named "work items a week, since the first one done", with "none in the last 12
+  weeks" in an outlined chip; or "–" named "work items a week", with "no work item done yet: no end is projected" in
+  an outlined chip. N has one decimal, two under 1. Where the throughput is a sentence (R17, R24, `work-queues.md`
+  R38), it says "Team throughput: N work items a week, over the last 12 weeks.", or "…, since the first work item
+  done: none was done in the last 12 weeks.", or "Team throughput: undetermined, no work item has a done day yet. No
+  end is projected.". When a cautious date is shown, a sentence under the figures says what it rests on: "Cautious
+  dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, N of them with work done.", followed under 4
+  such weeks by "Under 4 such weeks, they are not to be trusted." (R6). The title of a release leads to the page of
+  work items filtered on it, where its dashboard is (R17). A date of the table starts with its day in the monospace
+  (`application-theme.md` R12). The remaining count, the projected end and the sentences are completed as R32 says.
 - **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
   durations the store recorded, and with the scope growth of R30, both over the whole cache. The scope growth is 0
   until the history of the tracker has been read once (`storage.md` R25), so neither the margin nor its sentence is
-  shown before, nor ever for a tracker that gives no history. After the remaining
-  count comes "(≈ N units)", the remaining effort of R11 to one decimal, when it is not the count. After the
-  projected end comes "; with scope margin: <date>", the second projection of R11, when it is another day. After
-  the throughput sentence, when the profile has workflow states, a sentence says what the effort rests on:
-  "Remaining effort: an open work item weighs the share of the workflow still ahead of it, " followed, by the
-  source of R29, by "each state costing the median of the durations recorded for it.", "each state costing the
-  median age of its open work items, for want of 3 recorded durations a state.", "every state costing the same,
-  for want of recorded durations." or "each state costing the median of its recorded durations from 3 of them,
-  else the median age of its open work items, else the mean of the other states."; and, when the growth is above
-  0, "Scope growth: N %, the work items that entered a release after its start over those that were there. The
-  ends "with scope margin" count it.", N a whole number. The weekly report (`weekly-report.md`) projects with the
-  same costs and writes neither the units nor the margin.
+  shown before, nor ever for a tracker that gives no history. After the remaining count comes "(≈ N units)", the
+  remaining effort of R11 to one decimal, when it is not the count. After the projected end comes "; with scope
+  margin: <date>", the second projection of R11, when it is another day. After the throughput sentence, or under the
+  figures of the page of the milestones (`backlog.md` R15), when the profile has workflow states, a sentence says
+  what the effort rests on: "Remaining effort: an open work item weighs the share of the workflow still ahead of it,
+  " followed, by the source of R29, by "each state costing the median of the durations recorded for it.", "each
+  state costing the median age of its open work items, for want of 3 recorded durations a state.", "every state
+  costing the same, for want of recorded durations." or "each state costing the median of its recorded durations
+  from 3 of them, else the median age of its open work items, else the mean of the other states."; and, when the
+  growth is above 0, "Scope growth: N %, the work items that entered a release after its start over those that were
+  there. The ends "with scope margin" count it.", N a whole number. The weekly report (`weekly-report.md`) projects
+  with the same costs and writes neither the units nor the margin.
 
 #### The dashboard of a version
 
@@ -278,22 +281,23 @@ random computation owes its reader: the number of trials, the seed, the history 
   the window included, given as a whole number. The release is overloaded when what remains of it (R10) exceeds
   that capacity, by an excess of their difference, rounded, at least 0; without such a window it has no
   capacity, is not overloaded and has no excess (FCS-31).
-- **R28.** When the page "Milestones" lists releases, a section "Roadmap" follows their table (FCS-09). Without
-  a roadmap it says "No release that has work items has a start date or a due date: give one a date to place it
-  on the roadmap." (FCS-32, whose throughput is the sentence of R16). Otherwise it holds a sentence with the two
-  ends of the axis, the reading of a bar and the current day; a table of the placed releases: the title, linked
-  to the inventory filtered on it, the start and the end, followed by "(assumed)" when the release does not
-  declare it, the bar, the progress and the load; "Overlaps" and "Gaps", each a list of sentences or "No
-  overlap.", "No gap."; and "Rebalancing". A bar is a box from the start to the end, filled as far as the
-  progress, with the month ticks, a line on the current day and, for a late release, a dashed line from the due
-  date to the projected end; its label says the release, its dates, its progress and that projected end
-  (FCS-29). The load reads "remaining <n>", then "window capacity <c>" when there is one, after "overloaded
-  +<excess>" for an excess above 0, else "spills to <projected end>" for a late release; that first part is a
-  chip, and the bar takes its colour (`application-theme.md` R8). "Rebalancing" gives the
-  rule of R27 and a table of the releases whose excess is above 0: title, remaining, window capacity, excess,
-  and "Carry about <excess> work items over to <next release>", linked to the inventory of that release, or
-  "Move the due date or add capacity: no later release is placed." for the last one; or "No release is
-  overloaded." (FCS-31).
+- **R28.** When the page "Milestones" lists releases, a folded panel "Roadmap" follows their table (FCS-09,
+  `application-theme.md` R11). Its line says "no release has a start date or a due date" without a roadmap, and
+  otherwise "N releases, from <start> to <end>" ("1 release"), the two ends of the axis, followed by " · N
+  overloaded" and " · N late" when releases are. Unfolded, without a roadmap it says "No release that has work items
+  has a start date or a due date: give one a date to place it on the roadmap." (FCS-32, whose throughput is the
+  sentence of R16). Otherwise it holds a sentence with the two ends of the axis, the reading of a bar and the
+  current day; a table of the placed releases: the title, linked to the inventory filtered on it, the start and the
+  end, followed by "(assumed)" when the release does not declare it, the bar, the progress and the load; "Overlaps"
+  and "Gaps", each a list of sentences or "No overlap.", "No gap."; and "Rebalancing". A bar is a box from the start
+  to the end, filled as far as the progress, with the month ticks, a line on the current day and, for a late
+  release, a dashed line from the due date to the projected end; its label says the release, its dates, its progress
+  and that projected end (FCS-29). The load reads "remaining <n>", then "window capacity <c>" when there is one,
+  after "overloaded +<excess>" for an excess above 0, else "spills to <projected end>" for a late release; that
+  first part is a chip, and the bar takes its colour (`application-theme.md` R8). "Rebalancing" gives the rule of
+  R27 and a table of the releases whose excess is above 0: title, remaining, window capacity, excess, and "Carry
+  about <excess> work items over to <next release>", linked to the inventory of that release, or "Move the due date
+  or add capacity: no later release is placed." for the last one; or "No release is overloaded." (FCS-31).
 
 ### Business rules and data
 

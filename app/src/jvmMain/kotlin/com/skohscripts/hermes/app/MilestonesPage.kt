@@ -34,7 +34,6 @@ import kotlinx.html.caption
 import kotlinx.html.details
 import kotlinx.html.form
 import kotlinx.html.h1
-import kotlinx.html.h2
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.option
@@ -50,6 +49,13 @@ import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.title
 import kotlinx.html.tr
+import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
+import com.skohscripts.hermes.core.forecast.ThroughputBasis
+import java.util.Locale
+import kotlinx.html.span
+import kotlinx.html.div
+import kotlinx.html.dl
+import kotlinx.html.section
 
 private val DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
@@ -101,6 +107,8 @@ internal fun Application.milestonesPage(
             }
             val releases = withContext(Dispatchers.Default) { releases(profile, cached.first, cached.second, LocalDate.parse(today()), durations, historyRead = historyReadAt != null) }
             val shown = notice.take()
+            // What the page says of the history of the tracker, when the tracker has one (storage R26).
+            val history = if (Capability.HISTORY in tracker.capabilities) historySentence(historyReadAt, java.time.LocalDate.parse(today())) else null
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))
                 body {
@@ -111,24 +119,25 @@ internal fun Application.milestonesPage(
                             +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
                             refreshed(refreshedAt)
                         },
-                    ) { refreshButton("/milestones") }
+                    ) {
+                        refreshButton("/milestones")
+                        if (history != null) historyButton()
+                    }
                     shown?.let {
                         p {
                             role = "status"
                             +it
                         }
                     }
-                    if (Capability.HISTORY in tracker.capabilities) historyLine(historyReadAt, java.time.LocalDate.parse(today()))
                     if (releases.rows.isEmpty()) {
+                        history?.let { p(SECONDARY) { +it } }
                         p { +message("milestones.empty") }
                     } else {
-                        // What the cautious dates rest on (forecast R4, R6) is said as soon as one is shown.
-                        throughputLines(releases, releases.rows.any { it.forecastP85 != null })
+                        figures(releases, history)
                         releaseTable(releases, delivery.project)
                         roadmap(releases, delivery.project)
                     }
-                    h2 { +message("milestones.new") }
-                    milestoneForm("/milestones", null)
+                    fold(message("milestones.new"), message("milestones.new.holds")) { milestoneForm("/milestones", null) }
                 }
             }
         }
@@ -158,30 +167,61 @@ internal fun Application.milestonesPage(
     }
 }
 
+/**
+ * The card of figures of the page (backlog R15): the team throughput, the effort that remains in the releases, the open
+ * milestones and those with a due date; under them, what the dates of the table rest on (forecast R16, R32) and what
+ * was read of the [history] of the tracker (storage R26).
+ */
+private fun FlowContent.figures(releases: Releases, history: String?) = section("card") {
+    attributes["aria-label"] = message("figures.label")
+    val throughput = releases.throughput
+    val open = releases.rows.filter { it.milestone?.open == true }
+    dl("figures") {
+        val basis = throughput.basis.name.lowercase()
+        // Two decimals under one item a week, where one would hide a slow team behind "0.0".
+        val perWeek = if (throughput.basis == ThroughputBasis.NONE) "–" else (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
+        figure(
+            message("milestones.figure.throughput.$basis", "$THROUGHPUT_WEEKS"), perWeek,
+            // A pace that the last weeks do not confirm, or that nothing gives, is to watch.
+            note = if (throughput.basis == ThroughputBasis.RECENT) null else message("milestones.figure.throughput.$basis.note", "$THROUGHPUT_WEEKS"), tone = "watch",
+        )
+        figure(message("milestones.figure.effort"), "≈ " + "%.1f".format(Locale.ROOT, releases.rows.sumOf { it.remainingEffort }))
+        figure(message("milestones.figure.open", open.size), "${open.size}")
+        figure(message("milestones.figure.dated"), "${open.count { it.dueDate != null }}")
+    }
+    div("method $SECONDARY") {
+        history?.let { p { +it } }
+        // What the cautious dates rest on (forecast R4, R6) is said as soon as one is shown.
+        methodLines(releases, releases.rows.any { it.forecastP85 != null })
+    }
+}
+
 private fun FlowContent.releaseTable(releases: Releases, project: String) = table {
     caption { +message("milestones.caption", project) }
     thead {
         tr {
             for (column in listOf("title", "state", "startDate", "dueDate")) th(ThScope.col) { +message("milestones.$column") }
             for (column in listOf("progress", "done", "remaining", "projectedEnd", "cautiousDate", "risk")) th(ThScope.col) { +message("readiness.$column") }
-            for (column in listOf("description", "edit")) th(ThScope.col) { +message("milestones.$column") }
+            th(ThScope.col) { +message("milestones.edit") }
         }
     }
     tbody {
         for (row in releases.rows) {
             val milestone = row.milestone
             tr {
-                td { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
-                td { if (milestone != null) +message(if (milestone.open) "state.open" else "state.closed") }
-                td { +milestone?.startDate.orEmpty() }
-                td { +dueText(row) }
+                td {
+                    span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
+                    milestone?.description?.takeIf { it.isNotBlank() }?.let { under { +it } }
+                }
+                td { if (milestone != null) stateChip(milestone.open) }
+                td { milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { span(MONO) { +it } } }
+                td { dated(dueText(row)) }
                 td { progressBar(row) }
                 td { +message("readiness.doneOf", "${row.done}", "${row.total}") }
                 td { +remainingText(row) }
-                td { +projectedWithMargin(row, releases.today) }
-                td { +cautiousText(row) }
+                td { dated(projectedWithMargin(row, releases.today)) }
+                td { dated(cautiousText(row)) }
                 td { risk(row, releases.overlaps[row.release]) }
-                td { +milestone?.description.orEmpty() }
                 td {
                     if (milestone != null) {
                         details {
