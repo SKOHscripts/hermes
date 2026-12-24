@@ -9,7 +9,8 @@ and fixes one work item at a time. Files covered:
 `CategorisationPageTest.kt`, `ProfileTest.kt`, and the replay of `conformance.md`._
 
 Status: implemented on 2026-12-19 (#119); the author reminders of WALL-E, which read the same criteria, are in
-`ci-robot.md` (#120). Tickets: #14, #119.
+`ci-robot.md` (#120); the figures of the page, its choices on one line and the chips of its table (#204) on
+2026-12-24. Tickets: #14, #119, #204.
 
 ## 1. Business need
 
@@ -72,22 +73,25 @@ page and fixes a row.
 #### The page
 
 - **R10.** When `GET /categorisation` is requested, HERMES answers the page "Categorise · HERMES": the navigation,
-  where "Categorise" follows "To do", the project line, the notice of the last change, shown once, then the view
-  of the cache (R4 to R7): "<c> of <t> open work items complete (<p> %)."; "All: <i> to complete", then one count
-  per criterion, "<name>: <m> to complete", which links to the page filtered to that criterion (TRI-04); after
-  "Created in the last:", the windows "7 days", "14 days", "30 days" and "all"; "Show the complete ones" or "Hide
-  the complete ones"; and "Least filled first" or "Most recent first"; each a link that keeps the other choices,
-  the current window and the current criterion, or "All", not being links; and the table of the rows: the work
-  item, "#<number>" linked to its address and followed by its title; its author, "unknown" without one; the day
-  it was created; one column per criterion, with the values the item has, "missing" without any, "(to specify)"
-  after a theme that is (R3), and the list of R11; its score, "<s>/<n>" (TRI-12); and "Save", the button of R11,
-  on a row that has a list. The
-  address reads `days` (0 by default, kept between 0 and 365), `missing`, `complete` (any non-empty value) and
-  `sort` ("least", anything else being the most recent first). Without a row the page says "Nothing to
-  categorise."; under the table it names the criteria that no label of the project fills yet, "No label yet
-  under: <prefix>, …" (TRI-13), and the state labels of R9, "State labels that the workflow of the profile does
-  not name: <label> (<n>), …" (TRI-06). When the profile has no `categorisation` object, the page says "The profile
-  has no categorisation criteria." and nothing else (TRI-18).
+  where "Categorise" follows "To do", the title with the project line, the notice of the last change, shown once,
+  then the view of the cache (R4 to R7). A card of figures (`application-theme.md` R11) counts the window, before
+  the filters: "open work items complete", the percentage of R5, with "<c> of <t>"; "to complete", the work items
+  that are not; and one figure per criterion, "<name> to complete", those that lack it (TRI-04). The choices stand
+  on one line (`application-theme.md` R12), a form that asks the page again: a segmented row "Missing", "All" then
+  one segment per criterion, each with the count of its figure, a segment sending its criterion with the rest of the
+  form; "Created in the last", a list of "all", "7 days", "14 days" and "30 days", and of the window of the address
+  when it is another one; "Order", a list of "most recent first" and "least filled first"; the box "Show the
+  complete ones"; and "Filter", which keeps the criterion of the row. Then the table of the rows: the work item,
+  "#<number>" in the monospace, linked to its address and followed by its title; its author, "unknown" without one;
+  the day it was created, in the monospace; one column per criterion, with the values the item has, each in a chip,
+  "missing" in an outlined chip without any, "to specify" in an outlined chip after a theme that is (R3), and the
+  list of R11; its score, "<s>/<n>" in a chip, outlined while a criterion is missing (TRI-12); and "Save", the
+  button of R11, on a row that has a list. The address reads `days` (0 by default, kept between 0 and 365),
+  `missing`, `complete` (any non-empty value) and `sort` ("least", anything else being the most recent first).
+  Without a row the page says "Nothing to categorise."; under the table it names the criteria that no label of the
+  project fills yet, "No label yet under: <prefix>, …" (TRI-13), and the state labels of R9, "State labels that the
+  workflow of the profile does not name: <label> (<n>), …" (TRI-06). When the profile has no `categorisation`
+  object, the page says "The profile has no categorisation criteria." and nothing else (TRI-18).
 - **R11.** When `POST /categorisation/<number>` is requested for an open work item of the cache, HERMES takes the
   labels the form gives, one list per criterion on the row, which offers the values of R7 that the item lacks
   after "no change" for an exclusive criterion and "add none" for another, a criterion with nothing to offer
@@ -142,8 +146,8 @@ page and fixes a row.
   (`CategorisationTest.kt::plansScopedLabels`, and the replay).
 - R9: the labels counted and ordered, no common prefix (`CategorisationTest.kt::listsUnknownStateLabels`, and the
   replay).
-- R10: the page, its counts, its links, its rows, its hints, and a profile without criteria
-  (`CategorisationPageTest.kt::listsWhatToCategorise`).
+- R10: the page, its figures, its choices and what each sends, its rows and their chips, its hints, a window that
+  the list does not offer, and a profile without criteria (`CategorisationPageTest.kt::listsWhatToCategorise`).
 - R11: an exclusive value replaced, a value added, nothing to change, a label that is no value, a failure, the
   return address, 404 and 403 (`CategorisationPageTest.kt::fixesARow`).
 
@@ -218,6 +222,18 @@ fun unknownStateLabels(items: List<WorkItem>, prefix: String?, workflowStates: L
 - **The criteria are in the profile, one text each** (2026-12-19, #119): "<name>=<prefix>" keeps the profile's
   validation to strings, lists and objects, and the pair on one line; the settings page of the reference comes
   with its slice, if it comes.
+- **The choices are a form, not links** (2026-12-24, #204): the page had three lines of links, each of which kept
+  the other choices in its address. They are now one line, as on "Work items" (`application-theme.md` R12): the
+  criterion is a segmented row of submit buttons, each with its count, the window and the order are lists, the
+  complete ones a box. Nothing needs a script. "Filter" carries the criterion of the address, so that changing a
+  list keeps it. The form sends its lists even at their default (`days=0`, `sort=`, `missing=`), which read as the
+  defaults; the address a fix comes back to is still written without them. Rejected: the links kept beside the form,
+  two ways to do the same thing.
+- **The figures count the window, not the filtered list** (2026-12-24, #204): they are the counts of R5, which the
+  segments repeat. A criterion filter that changed them would hide what is left for the other criteria.
+- **"to specify" is a chip of its own, after the theme** (2026-12-24, #204): it was a word in parentheses in the
+  list of the values. What a row lacks is what the page is read for, so "missing", "to specify" and a score short of
+  its criteria are outlined chips (`application-theme.md` R8), and the values a row has are plain ones.
 - **The fix has its own route** (2026-12-19, #119): the reference posts to the edit route of the backlog with a
   return address; here the edit route plans a whole form (`backlog.md` R9), and a fix is one label change that
   must come back to the filtered page.

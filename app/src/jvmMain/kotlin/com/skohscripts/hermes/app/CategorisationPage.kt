@@ -33,19 +33,25 @@ import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
+import kotlinx.html.InputType
 import kotlinx.html.ThScope
-import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
+import kotlinx.html.classes
+import kotlinx.html.div
+import kotlinx.html.dl
 import kotlinx.html.form
-import kotlinx.html.h1
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
+import kotlinx.html.input
+import kotlinx.html.label
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
+import kotlinx.html.section
 import kotlinx.html.select
+import kotlinx.html.span
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -99,8 +105,7 @@ internal fun Application.categorisationPage(
                 pageHead(message("categorise.pageTitle"))
                 body {
                     pagesNav("/categorisation", call.viewer)
-                    h1 { +message("categorise.heading") }
-                    p(SECONDARY) { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }
+                    pageTitle(message("categorise.heading"), { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) })
                     shown?.let {
                         p {
                             role = "status"
@@ -112,6 +117,7 @@ internal fun Application.categorisationPage(
                         return@body
                     }
                     val view = triageView(items, criteria, themes, query, today())
+                    figures(view, criteria)
                     choices(view, criteria, query)
                     if (view.rows.isEmpty()) p { +message("categorise.empty") } else rowsTable(view, criteria, query, delivery.project)
                     val unfilled = criteria.filterIndexed { rank, _ -> view.choices[rank].isEmpty() }
@@ -150,27 +156,64 @@ internal fun Application.categorisationPage(
     }
 }
 
-/** The counts and the links that change one choice and keep the others (categorisation R10). */
-private fun FlowContent.choices(view: TriageView, criteria: List<Criterion>, query: TriageQuery) {
-    fun FlowContent.choice(text: String, to: TriageQuery) = if (to == query) +text else a(href = to.address) { +text }
-    p { +message("categorise.counts", "${view.counts.complete}", "${view.counts.total}", "${view.counts.percentComplete}") }
-    p {
-        choice(message("categorise.all", "${view.counts.incomplete}"), query.copy(missing = null))
-        criteria.forEachIndexed { rank, criterion ->
-            +" · "
-            choice(message("categorise.criterion", criterion.name, "${view.counts.missingByCriterion[rank]}"), query.copy(missing = rank))
+/** The figures of the window, before the filters: the share that is complete, then what lacks, by criterion (categorisation R10). */
+private fun FlowContent.figures(view: TriageView, criteria: List<Criterion>) = section("card") {
+    attributes["aria-label"] = message("figures.label")
+    val counts = view.counts
+    dl("figures") {
+        figure(message("categorise.figure.complete"), message("readiness.percent", "${counts.percentComplete}"), message("categorise.figure.share", "${counts.complete}", "${counts.total}"))
+        figure(message("categorise.figure.incomplete"), "${counts.incomplete}")
+        criteria.forEachIndexed { rank, criterion -> figure(message("categorise.figure.criterion", criterion.name), "${counts.missingByCriterion[rank]}") }
+    }
+}
+
+/** The choices of the page on one line, a form that asks it again: a segment sends its criterion with the rest (categorisation R10). */
+private fun FlowContent.choices(view: TriageView, criteria: List<Criterion>, query: TriageQuery) = form(action = "/categorisation", method = FormMethod.get) {
+    fun FlowContent.choice(name: String, title: String, current: String, values: List<Pair<String, String>>) = label {
+        +"${message(title)} "
+        select {
+            this.name = name
+            for ((value, text) in values) {
+                option {
+                    this.value = value
+                    selected = value == current
+                    +text
+                }
+            }
+        }
+        +" "
+    }
+    classes = setOf("filters")
+    div("segmented") {
+        role = "group"
+        attributes["aria-label"] = message("categorise.filter.missing")
+        val segments = listOf(Triple(null, message("categorise.filter.all"), view.counts.incomplete)) +
+            criteria.mapIndexed { rank, criterion -> Triple(rank, criterion.name, view.counts.missingByCriterion[rank]) }
+        for ((rank, name, count) in segments) {
+            button(type = ButtonType.submit, name = "missing") {
+                value = rank?.toString().orEmpty()
+                attributes["aria-pressed"] = "${rank == query.missing}"
+                +"$name "
+                span(MONO) { +"$count" }
+            }
         }
     }
-    p {
-        +message("categorise.window")
-        for (days in listOf(7, 14, 30, 0)) {
-            +" "
-            choice(if (days == 0) message("categorise.window.all") else message("categorise.window.days", "$days"), query.copy(days = days))
+    // The window of the address is offered even when it is none of the usual ones: the list says what the page shows.
+    val windows = (listOf(0, 7, 14, 30) + query.days).distinct().sorted()
+    choice("days", "categorise.filter.window", "${query.days}", windows.map { "$it" to if (it == 0) message("categorise.window.all") else message("categorise.window.days", "$it") })
+    choice("sort", "categorise.filter.sort", if (query.leastFilled) "least" else "", listOf("" to message("categorise.sort.recent"), "least" to message("categorise.sort.least")))
+    label {
+        input(type = InputType.checkBox, name = "complete") {
+            value = "1"
+            checked = query.showComplete
         }
-        +" · "
-        a(href = query.copy(showComplete = !query.showComplete).address) { +message(if (query.showComplete) "categorise.hideComplete" else "categorise.showComplete") }
-        +" · "
-        a(href = query.copy(leastFilled = !query.leastFilled).address) { +message(if (query.leastFilled) "categorise.mostRecent" else "categorise.leastFilled") }
+        +" ${message("categorise.showComplete")}"
+    }
+    +" "
+    // "Filter" keeps the criterion that the row shows as pressed.
+    button(type = ButtonType.submit, name = "missing") {
+        value = query.missing?.toString().orEmpty()
+        +message("filter.submit")
     }
 }
 
@@ -190,13 +233,13 @@ private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, q
             val offered = criteria.indices.map { rank -> view.choices[rank] - row.values[rank].toSet() }
             tr {
                 td {
-                    linked("#${item.number}", item.webUrl)
+                    span(MONO) { linked("#${item.number}", item.webUrl) }
                     +" ${item.title}"
                 }
                 td { +(item.author ?: message("categorise.unknownAuthor")) }
-                td { +item.createdAt?.take(10).orEmpty() }
+                td { span(MONO) { +item.createdAt?.take(10).orEmpty() } }
                 criteria.forEachIndexed { rank, criterion -> td { cell(row, rank, criterion, offered[rank]) } }
-                td { +"${row.score}/${criteria.size}" }
+                td { chip("${row.score}/${criteria.size}", "watch".takeIf { row.score < criteria.size }) }
                 td {
                     if (offered.any { it.isNotEmpty() }) {
                         form(action = "/categorisation/${item.number}", method = FormMethod.post) {
@@ -217,7 +260,14 @@ private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, q
 /** What a row has for one criterion, and the list of the values it could get. */
 private fun FlowContent.cell(row: Categorised, rank: Int, criterion: Criterion, offered: List<String>) {
     val values = row.values[rank]
-    +if (values.isEmpty()) message("categorise.missing") else values.joinToString(", ") { if (it in row.imprecise) "$it (${message("categorise.toSpecify")})" else it }
+    // What the row has, each value in a chip; what it lacks stands out in an outlined one (application-theme R8).
+    span("chips") {
+        if (values.isEmpty()) chip(message("categorise.missing"), "watch")
+        for (value in values) {
+            chip(value)
+            if (value in row.imprecise) chip(message("categorise.toSpecify"), "watch")
+        }
+    }
     if (offered.isEmpty()) return
     +" "
     select {
