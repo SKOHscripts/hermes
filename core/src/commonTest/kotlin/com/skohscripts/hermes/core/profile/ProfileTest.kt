@@ -331,8 +331,9 @@ class ProfileTest {
 
     /**
      * machine-learning R36: the `learning` object of a profile is optional; its keys have their defaults, the record
-     * on, no project excluded, the comments read and the copies of 7 days and 4 weeks, and a value of another form, a
-     * number out of its bounds or an unknown key is refused, with the key named.
+     * on, no project excluded, no learning source, the comments read and the copies of 7 days and 4 weeks, and a
+     * value of another form, a number out of its bounds, more than 50 sources or an unknown key is refused, with the
+     * key named.
      */
     @Test
     fun checksTheLearningKeys() {
@@ -355,6 +356,14 @@ class ProfileTest {
             assertFailsWith<ProfileException> { parseProfile(with(""""other": 1, "record": "yes", "excluded": ["example-group/archive", ""]""")) }.problems,
         )
         assertEquals(listOf("learning.excluded: expected a list of strings"), assertFailsWith<ProfileException> { parseProfile(with(""""excluded": "example-group/archive"""")) }.problems)
+        // The learning sources: other projects of the tracker, 50 at most.
+        assertEquals(LearningSettings(sources = listOf("example-group/library")), parseProfile(with(""""sources": ["example-group/library"]""")).learning)
+        val many = (1..51).joinToString { "\"example-group/p$it\"" }
+        assertEquals(
+            listOf("learning.sources: must hold from 0 to 50 items"),
+            assertFailsWith<ProfileException> { parseProfile(with(""""sources": [$many]""")) }.problems,
+        )
+        assertEquals(listOf("learning.sources[0]: must have at least 1 character(s)"), assertFailsWith<ProfileException> { parseProfile(with(""""sources": [""]""")) }.problems)
     }
 
     /** weekly-report R9: the flag label of the report is optional, and refused empty or under another key. */

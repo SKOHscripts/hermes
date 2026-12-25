@@ -159,3 +159,6 @@ SELECT number FROM learning_item WHERE tracker = ? AND project = ?;
 
 deleteMeta:
 DELETE FROM learning_meta WHERE key = ?;
+
+metaKeys:
+SELECT key FROM learning_meta WHERE instr(key, ?) = 1 ORDER BY key;

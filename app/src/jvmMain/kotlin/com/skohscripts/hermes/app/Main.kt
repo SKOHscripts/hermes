@@ -41,6 +41,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 import io.ktor.client.engine.cio.CIO as ClientCIO
@@ -124,10 +125,13 @@ internal class Stores(val store: LocalStore, val record: Record?, val saidOfTheB
 /** Opens the stores of the data [folder], with the [key] of an encrypted installation; `null` after saying why the cache did not open. */
 internal fun openStores(profile: Profile, env: Map<String, String>, folder: Path, key: InstallationKey?, err: (String) -> Unit): Stores? {
     val store = openStore(env, err, key = key?.of(KeyUse.CACHE)) ?: return null
-    // What the start says of the base is kept for the learning page (machine-learning R35).
+    // What the start says of the base is kept for the learning page (machine-learning R35); what the record says
+    // later, at each refresh and from the background, goes to the error output only.
+    val starting = AtomicBoolean(true)
     val saidOfTheBase = mutableListOf<String>()
-    val record = openRecord(profile, folder, { saidOfTheBase += it; err(it) }, key = key)
-    return Stores(store, record, saidOfTheBase)
+    val record = openRecord(profile, folder, { if (starting.get()) saidOfTheBase += it; err(it) }, key = key)
+    starting.set(false)
+    return Stores(store, record, saidOfTheBase.toList())
 }
 
 fun main(args: Array<String>) {
@@ -388,6 +392,8 @@ private suspend fun serve(
         val dryRun = DryRun(stores.store, settings, forceDryRun, byDefault = demo == null)
         // The one place that builds a connector that can write: the pages know it behind the lock of the dry run only, whichever it is
         // (dry-run R1). The connector of `hermes shadow` is built with a plan, and sends none (providers R33).
+        // The connector of a learning source refuses every write, whatever the dry run says (machine-learning R7).
+        stores.record?.connect = sourceConnector { source -> GitLabTracker(settings.apiUrl, source, token, outbound.client(settings.apiUrl)) }
         return Ready(stores, dryRun, dryRun.lock(GitLabTracker(settings.apiUrl, settings.project, token, outbound.client(settings.apiUrl), descriptionWrites(profile, stores.store))))
     }
 

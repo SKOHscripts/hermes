@@ -68,7 +68,8 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
      * [mentions], the mentions of a description are read when the work item enters the base and when its
      * description changes (R40), and those of every description when the rule no longer reads as it did: a mention
      * keeps the day it was first read on, the day of the refresh, or the day the work item was created for one
-     * that enters or is read again.
+     * that enters or is read again. A project that a profile follows is marked [followed]; a learning source (R7)
+     * is not, and its reading is not the last refresh the base says it recorded.
      */
     fun recordRefresh(
         tracker: String,
@@ -78,12 +79,16 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         at: String,
         parentsRead: Boolean = true,
         mentions: MentionRules? = null,
+        followed: Boolean = true,
     ): RecordCounts = database.transactionWithResult {
         val q = database.learningQueries
         val read = "$DESCRIPTIONS_READ $tracker $project"
         val again = mentions != null && q.meta(read).executeAsOneOrNull() != mentions.signature
         if (q.meta(SINCE).executeAsOneOrNull() == null) q.saveMeta(SINCE, day)
-        q.saveMeta(LAST, day)
+        if (followed) {
+            q.saveMeta(LAST, day)
+            q.saveMeta("$FOLLOWED $tracker $project", day)
+        }
         changed()
         val before = items(tracker, project).associateBy { it.number }
         var events = 0
@@ -265,9 +270,35 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         database.learningQueries.deleteMentionsOfProject(tracker, project)
         database.learningQueries.deleteMeta("$DESCRIPTIONS_READ $tracker $project")
         database.learningQueries.deleteMeta("$COMMENTS_READ $tracker $project")
+        database.learningQueries.deleteMeta("$FOLLOWED $tracker $project")
         database.learningQueries.deleteItemsOfProject(tracker, project)
         if (held > 0) changed()
         held
+    }
+
+    /**
+     * The learning sources that the profile of the project [owner] had read into the base, with the day of the last
+     * reading of each (machine-learning R7), by path.
+     */
+    fun sources(tracker: String, owner: String): Map<String, String> {
+        val prefix = "$SOURCE $tracker $owner "
+        return database.learningQueries.metaKeys(prefix).executeAsList().associate { key -> key.removePrefix(prefix) to database.learningQueries.meta(key).executeAsOne() }
+    }
+
+    /** Notes that the learning [source] of the profile of [owner] was read on [day] (machine-learning R7). */
+    fun markSource(tracker: String, owner: String, source: String, day: String) = database.learningQueries.saveMeta("$SOURCE $tracker $owner $source", day)
+
+    /**
+     * Forgets that [source] was a learning source of the profile of [owner], and takes the project out of the base
+     * (machine-learning R7, R8) unless a profile follows it or another one lists it as a source. The work items
+     * that left.
+     */
+    fun removeSource(tracker: String, owner: String, source: String): Int = database.transactionWithResult {
+        val q = database.learningQueries
+        q.deleteMeta("$SOURCE $tracker $owner $source")
+        val followed = q.meta("$FOLLOWED $tracker $source").executeAsOneOrNull() != null
+        val listed = q.metaKeys("$SOURCE $tracker ").executeAsList().any { it.endsWith(" $source") }
+        if (followed || listed) 0 else removeProject(tracker, source)
     }
 
     /**
@@ -389,6 +420,12 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         /** What the mentions of the descriptions, and of the comments, of a project were last read with: the key ends with the tracker and the project. */
         private const val DESCRIPTIONS_READ = "descriptionMentions"
         private const val COMMENTS_READ = "commentMentions"
+
+        // The day of the last refresh of a project that a profile follows, by tracker and project.
+        private const val FOLLOWED = "followed"
+
+        // The day a learning source was last read, by tracker, project of the profile that lists it, and source.
+        private const val SOURCE = "source"
 
         /**
          * Opens [file], creating it or upgrading its schema in one transaction, or refuses it without writing: a

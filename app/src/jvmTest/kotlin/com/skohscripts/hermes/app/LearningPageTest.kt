@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
@@ -7,6 +8,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.learning.RecordedItem
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.BaseCounts
 import com.skohscripts.hermes.storage.InstallationKey
 import com.skohscripts.hermes.storage.KeyUse
@@ -93,6 +95,34 @@ class LearningPageTest {
     private fun assertParts(html: String, vararg parts: String) = visible(html).let { text -> parts.forEach { assertTrue(it in text, "missing: $it\n$text") } }
 
     private fun holds(file: java.nio.file.Path, text: String) = String(file.readBytes(), Charsets.ISO_8859_1).contains(text)
+
+    /**
+     * machine-learning R35, R7: the learning page lists the learning sources of the profile, each with the day it
+     * was last read, and says of a source that could not be read what the tracker said; the base counts the
+     * projects it read among its own.
+     */
+    @Test
+    fun listsTheLearningSources() {
+        val library = "example-group/library"
+        val missing = "example-group/missing"
+        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(library, listOf(WorkItem(5, "Five", WorkItemState.OPEN, ""))) }
+        recorded(profile.copy(learning = profile.learning!!.copy(sources = listOf(library, missing)))) { client, record, _ ->
+            fun sources(html: String) = rows(html.substringAfter("The learning sources of the profile").substringBefore("</table>"))
+            assertEquals(
+                listOf(listOf("Source", "Last read"), listOf(library, "not read yet: it is read after the next refresh"), listOf(missing, "not read yet: it is read after the next refresh")),
+                sources(client.get("/learning").bodyAsText()),
+            )
+            record.connect = sourceConnector { source -> GitLabTracker(settings.apiUrl, source, TEST_TOKEN, mockClient(fake), retries = 0) }
+            assertEquals(1, record.readSources())
+            val html = client.get("/learning").bodyAsText()
+            assertEquals(
+                listOf(listOf("Source", "Last read"), listOf(library, "2026-03-18"), listOf(missing, "could not be read: ${record.sourceFailures.getValue(missing)}")),
+                sources(html),
+            )
+            assertParts(html, "Projects 2", "Work items 4 1 closed")
+            assertFalse("Five" in html)
+        }
+    }
 
     /**
      * machine-learning R39: with the comments turned off in the profile, the learning page says under their count
