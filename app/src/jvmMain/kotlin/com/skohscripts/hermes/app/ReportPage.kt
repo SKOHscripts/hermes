@@ -328,7 +328,7 @@ private fun MAIN.report(report: Report) {
         tbody {
             for (row in ongoing) {
                 tr {
-                    td { span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } } }
+                    td { span(MONO) { a(href = address(BacklogFilter(WorkItemState.OPEN, milestone = row.release))) { +row.release } } }
                     td { dated(dueText(row)) }
                     td { dated(projectedText(row, report.today)) }
                     td { dated(cautiousText(row)) }

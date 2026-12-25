@@ -614,12 +614,12 @@ class DryRunTest {
     @Test
     fun aBulkEditListsItsRows() = pages { client, _ ->
         store.replaceProjectCache(API, PROJECT, items, milestones)
-        val answer = client.form("/work-items/bulk?state=open", "item" to "12", "item" to "13", "milestone" to "0.1")
+        val answer = client.form("/work-items/bulk?state=all", "item" to "12", "item" to "13", "milestone" to "0.1")
         assertEquals(HttpStatusCode.SeeOther to HELD_PAGE, answer.goesTo())
         val html = client.get(HELD_PAGE).bodyAsText()
         assertEquals(listOf(listOf("#13 Import", "Milestone - → 0.1.")), written(html))
         for (part in listOf(
-            "<p class=\"muted\">1 already as asked.</p>", "<p>Dry run: nothing was sent.</p>", "<a href=\"/work-items?state=open\" class=\"button button-secondary\">Back</a>",
+            "<p class=\"muted\">1 already as asked.</p>", "<p>Dry run: nothing was sent.</p>", "<a href=\"/work-items?state=all\" class=\"button button-secondary\">Back</a>",
         )) assertTrue(part in html, "$part\n$html")
         assertEquals(listOf("write held back" to "1"), figures(html))
         assertTrue(Regex("<p>Change the selected work items · <span class=\"mono\">[^<]+</span></p>").containsMatchIn(html), html)

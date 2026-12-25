@@ -22,8 +22,10 @@ fold and never widen the page and the forms on a grid (R15 to R19, #243, impleme
 of a text by its role, the values that recede, the dots of the themes, the bars and the band of the header (R20 to
 R25, #244, implemented on 2026-12-25), then the states of the header as chips, the list of a page before what
 explains it, the menu of a row on "Milestones" and "Themes", the landmarks, the notice that says a failure and the
-first screen (#245: R4 and R24 as rewritten, R26 and R27 implemented on 2026-12-25; R8 to R11, R13 and R16 as
-rewritten and R28 specified on 2026-12-25, not implemented yet).
+first screen (#245: R4 and R24 as rewritten, R26 and R27 implemented on 2026-12-25, as are R11 and R16 as
+rewritten on "Work items", with the row of panels and the bar of R28 in the stylesheet; R8 to R10 and R13 as
+rewritten, the ranks of "Milestones" and "Themes" and the rest of R28 specified on 2026-12-25, not implemented
+yet).
 Tickets: #37, #204, #242, #243, #244, #245.
 
 ## 1. Business need
@@ -218,7 +220,8 @@ no value of its own and nothing fetched from elsewhere.
   main cell of the row, on a secondary line, as its name then its value, which wrap as one; the chips of a folded
   column of labels come last, on their own line, and they and the link of an action say what they are without a
   name. Nothing a row says disappears: the page writes the value in its column and in the main cell, and the
-  stylesheet draws one of the two at every width, never both. An empty value writes no line. The main column, a
+  stylesheet draws one of the two at every width, never both. An empty value writes no line, nor does the dash of
+  a value that a row lacks (`backlog.md` R5). The main column, a
   column of controls and the box of a row never fold: a field cannot be written twice. The widths are those of the
   card, not of the window, so that a table in a folded panel follows its own room. The ranks of the four widest
   tables:
@@ -482,7 +485,9 @@ no value of its own and nothing fetched from elsewhere.
   (`ThemeTest.kt::showsFiguresAndFoldedPanels`); the stylesheet sets what the figures rest on apart, under a
   separator, keeps a day whole, on two columns on a narrow screen, keeps the numbers of a row on one line and a card
   of state as wide as a text
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_method_under_the_figures`); "To do", "Work items",
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_method_under_the_figures`), and lays the panels
+  above a list on one row, an open one across it, the line of a closed one cut
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_panels_side_by_side`); "To do", "Work items",
   "Milestones", the dashboard of a version, "Categorise", "Themes", the report of a theme, "Links", "Synchronise",
   its preview, "Writes held back", "History" and "Report" looked at in Chromium at 1280 and 360 px, light and dark,
   on the demo (manual check, listed in the pull request); a figure whose name is a link, by the test of `links.md`
@@ -585,10 +590,9 @@ no value of its own and nothing fetched from elsewhere.
   the main button of "Synchronise", "Links", "Settings" and the edit page of a work item inside the window, and the
   bar of "Settings" and of "Work items" still inside it once the page is scrolled to its middle
   (`tools/layout_check.mjs`, pass "first screen", which names the page, the window and the distance when it
-  fails); the stylesheet keeps the bar at the bottom, on the raised ground, above a table header and under a menu,
-  and lays the panels above a list on one row
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_bar_stays_at_the_bottom`,
-  `tools/test_application_theme.py::ApplicationThemeTest.test_panels_side_by_side`); the eight pages looked at in
+  fails); the stylesheet keeps the bar at the bottom, on the raised ground, above a table header and under a menu
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_bar_stays_at_the_bottom`; the panels above a list
+  on one row, by the test of R11); the eight pages looked at in
   light and dark at 1280 and 360 px, with the keyboard on "Settings" (manual check, listed in the pull request).
 
 ### Out of scope

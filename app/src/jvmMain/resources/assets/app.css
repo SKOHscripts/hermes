@@ -95,6 +95,31 @@ section.card:has(> .figures) { margin-top: var(--space-5); }
 .state > h2 > .chip { vertical-align: middle; }
 :not(.fold) + .fold { margin-top: var(--space-5); }
 .fold > p { max-width: var(--measure); }
+/* The panels that follow one another above a list (R11): side by side on one row, each as wide as the others and
+   never narrower than a panel; an open one takes the whole row, and the line of a closed one is cut rather than
+   push its neighbours. */
+.insights {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--panel-min)), 1fr)); align-items: start;
+  gap: var(--space-3); margin-top: var(--space-5);
+}
+.insights > .fold { min-width: 0; margin-top: 0; }
+.insights > .fold[open] { grid-column: 1 / -1; }
+.insights > .fold:not([open]) > summary { flex-wrap: nowrap; white-space: nowrap; }
+.insights > .fold:not([open]) > summary > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A bar that stays at the bottom of the window while its form scrolls (R28): on the raised ground with the shadow
+   of what floats, above the header of a table and under an open menu; at the end of the page it rests in its place
+   in the form. An open panel in it is never taller than a table in its card, and scrolls past that. */
+.stay { position: sticky; bottom: 0; z-index: 4; background: var(--raised); box-shadow: var(--shadow); }
+.stay[open] { max-height: var(--table-max-height); overflow-y: auto; }
+/* The fields of a panel in the bar need no card of their own: the panel is the card. */
+.stay > fieldset { padding: 0; background: none; box-shadow: none; }
+/* A field that takes the focus is scrolled clear of the bar. */
+html:has(.stay) { scroll-padding-bottom: calc(var(--target) + var(--space-5)); }
+/* The lines of one cell, one under the other: the themes of a work item (backlog R4). */
+.line { display: block; }
+/* In the line of a folded value they follow their name, one after the other. */
+.folded .line { display: inline; }
+.folded .line + .line { margin-left: var(--space-2); }
 /* The dashboard of a version: its risk and its dates on a line close under its title (forecast R17). */
 .dashboard > h2 + p { margin-top: var(--space-1); }
 /* Its chart stands clear of its heading: the line of the scope is drawn on the top edge. */
@@ -126,7 +151,7 @@ button[hidden] { display: none; }
 .menu { position: relative; margin: 0; }
 .menu > summary { font-weight: var(--weight-regular); white-space: nowrap; }
 .menu > div {
-  position: absolute; z-index: 4; top: 100%; left: 0; display: grid; gap: var(--space-2); width: max-content;
+  position: absolute; z-index: 5; top: 100%; left: 0; display: grid; gap: var(--space-2); width: max-content;
   max-width: var(--card-min); max-height: var(--card-min); overflow-y: auto; margin-top: var(--space-1);
   padding: var(--space-3) var(--space-4); background: var(--raised); border-radius: var(--radius-card);
   box-shadow: var(--shadow);

@@ -208,14 +208,21 @@ internal fun Tag.rowAction(word: String, label: String) {
     text(word)
 }
 
+/** A value that a row lacks and that nothing expects (backlog R5): a dash that recedes, which a folded line leaves out. */
+internal fun FlowContent.absent() = span(ZERO) { +"–" }
+
+/** What a cell writes when it holds no value: nothing, or the dash of [absent]. */
+private val NO_VALUE = setOf("<span></span>", "<span><span class=\"$ZERO\">–</span></span>")
+
 /**
  * The lines of the values of the [columns] that fold, in the main cell of [item] (application-theme R16): each with
  * the name of its column before it, written by the function that writes its cell. The stylesheet draws a line when
- * it hides the column. An empty value writes nothing; the chips of the labels come last, on a line of their own,
- * and they and the link of an action say what they are without a name.
+ * it hides the column. An empty value writes nothing, nor does the dash of a value that lacks ([absent]); the chips
+ * of the labels come last, on a line of their own, and they and the link of an action say what they are without a
+ * name.
  */
 private fun <R> TD.folded(columns: List<Column<R>>, item: R) {
-    val held = columns.filter { column -> createHTML(prettyPrint = false).span { column.cell(this, item) } != "<span></span>" }
+    val held = columns.filter { column -> createHTML(prettyPrint = false).span { column.cell(this, item) } !in NO_VALUE }
     if (held.isEmpty()) return
     div("folded") {
         // A stable sort: the labels after the others, each group in the order of the columns.

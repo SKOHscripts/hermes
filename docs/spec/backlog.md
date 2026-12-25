@@ -18,9 +18,10 @@ Status: the inventory implemented on 2026-12-19 (#90), the edit of one item (#94
 blockers of one item (#98) and the milestones (#100) on 2026-12-19, the type of an item (#175), the hierarchy and the
 last comment (#176) on 2026-12-23, the head of the page, its figures, its filters on one line and the chips of its
 table, and the figures and the folded panels of the milestones (#204) on 2026-12-24. The order of the page, the
-list that opens on the open items, the columns of a work item with what it misses, the edit page that shows what
-the item has, the panel of the selection, and the columns and the menu of a row of the milestones (R1 to R5, R8,
-R11, R13, R15 as rewritten: specified on 2026-12-25, not implemented yet (#245)).
+list that opens on the open items, the columns of a work item with what it misses and the panel of the selection
+(R1 to R5 and R11 as rewritten) implemented on 2026-12-25 (#245). The edit page that shows what the item has, and
+the columns and the menu of a row of the milestones (R8, R13, R15 as rewritten: specified on 2026-12-25, not
+implemented yet (#245)).
 Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #245.
 
 ## 1. Business need
@@ -83,7 +84,7 @@ then the one user of the machine sees everything.
   ("1 work item") when the list holds them all; then, when the list has tracked requests (R18), " · <k> tracked
   requests (<p> %)" ("1 tracked request"). The share <p> is the tracked requests among the list, rounded to the
   nearest whole number, a half going to the even one: it is the split between the two types (the rest of BKL-01).
-  The numbers of the line are in the monospace (`application-theme.md` R20).
+  The line is one sentence in the secondary colour, its numbers in the face of the text.
 - **R4.** When the inventory has items, it lists them by number, children under their parent (R20), in a table
   (BKL-15, BKL-16): "Item", "#<number>" linking to its web address, in the monospace; "Title", as text (markup in a
   title is shown, never interpreted), after the chip "request" when the item is a tracked request (R18); "State",
@@ -104,7 +105,8 @@ then the one user of the machine sees everything.
   assignee. The state is expected only when the profile has a `dependencies` object, the theme only when that
   object has `themes`. The page shows no score: the points and the possible points are still counted, and replayed
   with the reference. Any other value that an item lacks, a priority, another label, or any value of a closed
-  item, is written "–", which recedes (`application-theme.md` R21): a closed item misses nothing.
+  item, is written "–", which recedes (`application-theme.md` R21): a closed item misses nothing. The dash is no
+  value: a folded column writes no line for it (`application-theme.md` R16).
 - **R6.** When the filtered list has open items, a folded panel "Backlog hygiene" (`application-theme.md` R11)
   counts, among them (BKL-09): the items without milestone, without assignee, without label, and the stale ones, not
   updated for 30 days or more today, the day of the machine. The line of its title gives the four counts, "<m>
@@ -214,7 +216,7 @@ then the one user of the machine sees everything.
   milestones; the labels to add and the labels to remove, two texts; and, when the profile has themes, the theme
   to add and the theme to remove, two lists of the themes of the cached items after "none" (BKL-05). In a browser
   that runs scripts, a box in the header selects or clears every row, and the closed line of the panel says "<n>
-  selected" as the boxes change (BKL-30).
+  selected" as the boxes change (BKL-30); the page is written with "0 selected", what it holds when it opens.
 - **R12.** When `POST /work-items/bulk` is requested, HERMES plans for each selected cached item, open or closed, the
   change of R9 that the form gives (BKL-29): the milestone set, or removed when the form says so, an unknown title
   changing nothing; the labels added and removed; the theme added with its ancestors; the theme removed, that label
@@ -381,8 +383,8 @@ then the one user of the machine sees everything.
   (`BacklogPageTest.kt::opensOnTheOpenItems`).
 - R3: the counts by state and by type, the share rounded, a half included, an empty list
   (`BacklogTest.kt::countsTheBacklog`); the line above the table for the whole list and for a filtered one, one
-  item, no tracked request, and the counts of the segments (`BacklogPageTest.kt::countsTheFilteredList`); the
-  fixture `backlogCounters` replays.
+  item, no tracked request, one and several (`BacklogPageTest.kt::countsTheFilteredList`); the counts of the
+  segments (`BacklogPageTest.kt::filtersByTheAddress`); the fixture `backlogCounters` replays.
 - R4: the columns of a row and their order, the chip of a tracked request, the states of an open item and of a
   closed one, the priority, the themes with their dots, the other labels as tags, the monospace of the number, the
   milestone and the day, an item without web address, markup in a title, a profile without `dependencies` and one
@@ -557,13 +559,13 @@ catalogue.
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R4 | `BacklogPage.kt`, `Backlog.kt` (`filterBacklog`, `backlogCounters`), `RefreshRoute.kt` | `BacklogPageTest.kt`, `BacklogTest.kt`, `ConformanceReplayTest.kt` |
-| R5 | `Backlog.kt` (`completeness`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
+| R5 | `Backlog.kt` (`completeness`), `BacklogPage.kt`, `Tables.kt` (`absent`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R6 | `Backlog.kt` (`backlogHygiene`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R7 | `Backlog.kt` (`backlogCsvRows`, `csv`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R8 | `BacklogEdit.kt`, `BacklogPage.kt` | `BacklogEditTest.kt` |
 | R9 | `Edit.kt` | `BacklogTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
-| R11 | `BacklogPage.kt`, `bulk.js` | `BacklogEditTest.kt` |
+| R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R13 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
 | R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt` | `MilestonesPageTest.kt` |
@@ -588,8 +590,15 @@ catalogue.
 - **The page opens on the open items** (owner, 2026-12-25, #242, #245): reopens "an empty value filters nothing"
   of R2 for the state. What is done is one press away ("Closed", "All") and counted on its segment. The export
   follows the page, so that a file holds what the screen lists. The link of a closed milestone carries "all", or
-  it would lead to an empty list. Pitfall: the count line still reads "12 work items" on the demo ("8 of 12 work
-  items"), which the start check of the packaged application waits for (`build.md`).
+  it would lead to an empty list. An address that HERMES writes says the state only when it is not the open items
+  (`address`): `/work-items` and `/work-items?state=open` are one list, and the way back from an edit, the form of
+  the selection and the export say the shorter one. Pitfall: the count line still reads "12 work items" on the demo
+  ("8 of 12 work items"), which the start check of the packaged application waits for (`build.md`); that is why
+  its numbers are not set apart in the monospace, as the draft of R3 had it: the check reads the text of the page,
+  and a number in its own element would cut the sentence it looks for.
+- **A dash is not a value** (2026-12-25, #245): the folded line of a row (`application-theme.md` R16) leaves out a
+  cell that holds only "–" (`absent`, `Tables.kt`), so that a closed item does not list five names followed by a
+  dash on a narrow screen. "missing" is written in the folded line: it is what the reader looks for.
 - **A column for each thing a work item must have, "missing" where it lacks** (owner, 2026-12-25, #242, #245):
   reopens the columns of R4 and the score of R5. The column "Labels" held the state, the priority and the theme in
   one run of chips, and "Completeness" said "2/4" with the names of what lacked under it: the reader had to look

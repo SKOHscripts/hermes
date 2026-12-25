@@ -1,9 +1,8 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.forecast.Risk
-import kotlinx.html.FlowOrPhrasingContent
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.forecast.BurnPoint
@@ -17,13 +16,13 @@ import com.skohscripts.hermes.core.forecast.MIN_ACTIVE_WEEKS
 import com.skohscripts.hermes.core.forecast.MIN_COST_SAMPLES
 import com.skohscripts.hermes.core.forecast.Overlap
 import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.forecast.Roadmap
-import com.skohscripts.hermes.core.forecast.StateCosts
-import com.skohscripts.hermes.core.forecast.WORKING_DAYS_PER_WEEK
-import com.skohscripts.hermes.core.forecast.releaseRoadmap
 import com.skohscripts.hermes.core.forecast.SAMPLE_WEEKS
+import com.skohscripts.hermes.core.forecast.StateCosts
 import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.forecast.Throughput
+import com.skohscripts.hermes.core.forecast.WORKING_DAYS_PER_WEEK
 import com.skohscripts.hermes.core.forecast.burnSeries
 import com.skohscripts.hermes.core.forecast.burnupChart
 import com.skohscripts.hermes.core.forecast.flowItems
@@ -31,6 +30,7 @@ import com.skohscripts.hermes.core.forecast.gateItems
 import com.skohscripts.hermes.core.forecast.goNoGo
 import com.skohscripts.hermes.core.forecast.reconstructBurn
 import com.skohscripts.hermes.core.forecast.releaseReadiness
+import com.skohscripts.hermes.core.forecast.releaseRoadmap
 import com.skohscripts.hermes.core.forecast.scopeGrowth
 import com.skohscripts.hermes.core.forecast.stateCosts
 import com.skohscripts.hermes.core.forecast.teamThroughput
@@ -39,11 +39,13 @@ import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.wip.holidays.Workdays
+import java.util.Locale
 import kotlinx.datetime.LocalDate
+import kotlinx.html.DL
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.ThScope
 import kotlinx.html.a
-import kotlinx.html.DL
 import kotlinx.html.caption
 import kotlinx.html.div
 import kotlinx.html.dl
@@ -65,7 +67,6 @@ import kotlinx.html.thead
 import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
-import java.util.Locale
 
 /** What the pages show of the releases on a day (forecast R16, R17), with the costs of the states, `null` without workflow, and the scope growth (forecast R32). */
 internal class Releases(
@@ -340,7 +341,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
     }
 }
 
-private fun FlowContent.inventory(release: String) = a(href = address(BacklogFilter(milestone = release))) { +release }
+private fun FlowContent.inventory(release: String) = a(href = address(BacklogFilter(WorkItemState.OPEN, milestone = release))) { +release }
 
 /** The roadmap of the page "Milestones" (forecast R28): the placed releases on one axis, their overlaps, their gaps and their overloads. */
 internal fun FlowContent.roadmap(releases: Releases, project: String) {

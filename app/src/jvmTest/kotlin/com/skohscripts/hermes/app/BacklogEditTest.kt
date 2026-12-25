@@ -108,17 +108,17 @@ class BacklogEditTest {
             // The table of the inventory, in the form of the bulk edit: the panel of the dependencies comes before it.
             assertEquals("Edit", rows(all.substringAfter("<form action=\"/work-items/bulk\"")).first().last())
 
-            val answer = client.get("/work-items/1/edit?state=open&label=bug")
+            val answer = client.get("/work-items/1/edit?state=all&label=bug")
             assertEquals(HttpStatusCode.OK, answer.status)
             val html = answer.bodyAsText()
             for (part in listOf(
                 "<html lang=\"en\">", "<title>Edit #1 · HERMES</title>", "<h1>#1 Title 1</h1>",
-                "<form action=\"/work-items/1?state=open&amp;label=bug\" method=\"post\">",
+                "<form action=\"/work-items/1?state=all&amp;label=bug\" method=\"post\">",
                 "<input type=\"text\" name=\"addLabels\">", "<input type=\"text\" name=\"removeLabels\">", "<input type=\"text\" name=\"newThemes\">",
                 "<input type=\"hidden\" name=\"manageThemes\" value=\"1\">", "<legend>Themes</legend>",
                 "<input type=\"checkbox\" name=\"themes\" value=\"core\" checked=\"checked\"> core",
                 "<input type=\"checkbox\" name=\"themes\" value=\"reports\"> reports", "<input type=\"checkbox\" name=\"themes\" value=\"reports:kpi\"> reports:kpi",
-                "<a href=\"/work-items?state=open&amp;label=bug\">Back to the work items</a>", "<button type=\"submit\">Save</button>",
+                "<a href=\"/work-items?state=all&amp;label=bug\">Back to the work items</a>", "<button type=\"submit\">Save</button>",
             )) assertTrue(part in html, "$part\n$html")
             assertEquals(listOf("" to "unchanged") + dependencies.workflowStates.map { it to it }, options(html, "state"))
             assertEquals(listOf("" to "unchanged") + dependencies.priorityScale.map { it to it }, options(html, "priority"))
@@ -158,12 +158,12 @@ class BacklogEditTest {
     @Test
     fun appliesAnEdit() = pages { client ->
         val answer = client.form(
-            "/work-items/1?state=open&label=docs",
+            "/work-items/1?state=all&label=docs",
             "state" to otherState, "priority" to dependencies.priorityScale[0], "milestone" to "0.2", "assignee" to "2",
             "addLabels" to "docs, ux ,", "removeLabels" to "bug, absent",
             "manageThemes" to "1", "themes" to "core", "newThemes" to "ops:alerts",
         )
-        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=open&label=docs", answer.status to answer.headers[HttpHeaders.Location])
+        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=all&label=docs", answer.status to answer.headers[HttpHeaders.Location])
         assertEquals(listOf("PUT"), fake.writes.map { it.method })
         assertEquals(1, fake.writeAttempts)
         val changed = cached(1)
@@ -173,7 +173,7 @@ class BacklogEditTest {
         assertEquals("Title 1", changed.title)
         assertEquals(items[2], cached(3))
         assertEquals(emptyList(), errors)
-        val page = client.get("/work-items?state=open&label=docs").bodyAsText()
+        val page = client.get("/work-items?state=all&label=docs").bodyAsText()
         assertTrue("<p role=\"status\">#1 changed.</p>" in page, page)
         assertTrue("theme:ops:alerts" in page)
         assertFalse("#1 changed." in client.get("/work-items").bodyAsText())
@@ -202,8 +202,8 @@ class BacklogEditTest {
     @Test
     fun saysWhenTheWriteFails() = pages { client ->
         fake.fault = Fault.Status(500)
-        val answer = client.form("/work-items/1?state=open", "addLabels" to "docs")
-        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=open", answer.status to answer.headers[HttpHeaders.Location])
+        val answer = client.form("/work-items/1?state=all", "addLabels" to "docs")
+        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=all", answer.status to answer.headers[HttpHeaders.Location])
         fake.fault = null
         val notice = Regex("$FAILED_NOTICE(The change of #1 failed: [^<]*500[^<]*\\.)</p>").find(client.get("/work-items").bodyAsText())?.groupValues?.get(1)
         assertEquals(listOf("edit: $notice"), errors)
@@ -211,7 +211,7 @@ class BacklogEditTest {
         assertEquals(items[0], cached(1))
     }
 
-    /** backlog R11: the table is a form with a box on each row, and under it the change to apply: milestone, labels and a theme. */
+    /** backlog R11: the table is a form with a box on each row, and after it, in a folded panel, the change to apply: milestone, labels and a theme. */
     @Test
     fun showsTheBulkForm() {
         pages { client ->
@@ -219,8 +219,9 @@ class BacklogEditTest {
             assertTrue("<form action=\"/work-items/bulk?label=bug\" method=\"post\">" in html, html)
             assertTrue("<input type=\"checkbox\" name=\"item\" value=\"1\" aria-label=\"Select #1\">" in html, html)
             assertTrue("<input type=\"checkbox\" id=\"select-all\" hidden=\"hidden\" aria-label=\"Select every work item\">" in html, html)
-            assertTrue("<legend>Change the selected work items</legend>" in html, html)
-            assertTrue("<p id=\"selected-count\" data-text=\"{0} selected\"></p>" in html, html)
+            // The change is a folded panel that stays at the bottom of the window; its closed line counts the selection, which the script keeps up.
+            assertTrue("<details class=\"fold stay\"><summary>Change the selected work items <span class=\"muted\" id=\"selected-count\" data-text=\"{0} selected\">0 selected</span></summary>" in html.replace(Regex(">\\s+<"), "><"), html)
+            assertTrue(html.indexOf("<details class=\"fold stay\">") > html.indexOf("</table>") && html.indexOf("<details class=\"fold stay\">") < html.indexOf("</form>", html.indexOf("</table>")), "the panel is in the form of the table, after it")
             assertEquals(listOf("" to "unchanged", "-" to "remove the milestone", "0.1" to "0.1", "0.2" to "0.2"), options(html.substringAfter("<fieldset>"), "milestone"))
             val themes = listOf("" to "none", "core" to "core", "reports" to "reports", "reports:kpi" to "reports:kpi")
             assertEquals(themes, options(html, "addTheme"))
@@ -232,7 +233,7 @@ class BacklogEditTest {
             for (name in listOf("Milestone", "Theme to add", "Theme to remove", "Labels to add, separated by commas")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(fields), name)
             assertTrue("getElementById('select-all')" in html.substringAfter("<script>"))
             // A closed item can be selected too.
-            assertTrue("name=\"item\" value=\"2\"" in client.get("/work-items").bodyAsText())
+            assertTrue("name=\"item\" value=\"2\"" in client.get("/work-items?state=all").bodyAsText())
         }
         pages(example.copy(dependencies = dependencies.copy(themes = null))) { client ->
             val html = client.get("/work-items").bodyAsText()
@@ -247,11 +248,11 @@ class BacklogEditTest {
         // Cached, and gone from the tracker since.
         store.saveWorkItem(API, PROJECT, item(4, "bug"))
         val answer = client.form(
-            "/work-items/bulk?state=open",
+            "/work-items/bulk?state=all",
             "item" to "3", "item" to "1", "item" to "4", "item" to "2", "item" to "3", "item" to "77", "item" to "x",
             "milestone" to "0.1", "addLabels" to "docs", "removeLabels" to "bug", "addTheme" to "reports:kpi", "removeTheme" to "core",
         )
-        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=open", answer.status to answer.headers[HttpHeaders.Location])
+        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=all", answer.status to answer.headers[HttpHeaders.Location])
         // In the order of the numbers; the closed item too.
         assertEquals(listOf(1L, 2L, 3L), fake.writes.map { it.path.substringAfterLast('/').toLong() })
         assertEquals(4, fake.writeAttempts)
@@ -326,8 +327,8 @@ class BacklogEditTest {
         assertEquals(before, cached(5).description)
 
         // 1 replaces its "relates to" link, 2 is blocked by the item and gets none, 3 goes, 77 is unknown to the tracker.
-        val answer = client.form("/work-items/5?state=open", "manageBlockers" to "1", "blockedBy" to "1", "blockedBy" to "2", "blockedBy" to "77", "addLabels" to "docs")
-        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=open", answer.status to answer.headers[HttpHeaders.Location])
+        val answer = client.form("/work-items/5?state=all", "manageBlockers" to "1", "blockedBy" to "1", "blockedBy" to "2", "blockedBy" to "77", "addLabels" to "docs")
+        assertEquals(HttpStatusCode.SeeOther to "/work-items?state=all", answer.status to answer.headers[HttpHeaders.Location])
         assertEquals(listOf(1L), blockers(5))
         assertEquals(emptyList(), fake.links(PROJECT, 5).filter { it.type == LinkType.RELATES_TO })
         assertEquals(listOf("DELETE", "POST", "DELETE", "PUT"), fake.writes.map { it.method })

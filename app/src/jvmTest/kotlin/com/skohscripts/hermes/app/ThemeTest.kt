@@ -266,16 +266,16 @@ class ThemeTest {
                 // One row for the state, the pressed segment the one of the address, each with its count.
                 val segments = Regex("<button name=\"state\" type=\"submit\" value=\"[a-z]*\" aria-pressed=\"(true|false)\">([A-Za-z]+) <span class=\"$MONO\">\\d+</span></button>")
                     .findAll(form.substringAfter("<div class=\"segmented\" role=\"group\" aria-label=\"State\">").substringBefore("</div>")).map { it.groupValues[2] to it.groupValues[1] }.toList()
-                assertEquals(listOf("All" to "false", "Open" to "true", "Closed" to "false"), segments)
+                assertEquals(listOf("Open" to "true", "Closed" to "false", "All" to "false"), segments)
                 // Then the lists and "Filter", in the same form.
                 assertEquals(listOf("milestone", "label", "type"), Regex("<select name=\"([a-z]+)\">").findAll(form).map { it.groupValues[1] }.toList())
                 // The search and "Filter" wrap as one (R19).
                 assertTrue(Regex("<span class=\"filters-send\"><input type=\"search\" name=\"search\"[^>]*><button name=\"state\" type=\"submit\" value=\"open\">Filter</button></span>$").containsMatchIn(form), form)
                 // The inventory, after the tables that the folded panels hold.
-                val table = html.substringAfter("<form action=\"/work-items/bulk?state=open\"").substringBefore("</table>")
+                val table = html.substringAfter("<form action=\"/work-items/bulk\"").substringBefore("</table>")
                 for (part in listOf(
-                    "<span class=\"$MONO\"><a href=", "<td class=\"col-key fold-3\"><span class=\"$MONO\">0.2</span></td>", "<td class=\"col-date fold-4\"><span class=\"$MONO\">2026-",
-                    "<span class=\"chips\"><span class=\"chip chip-label\" title=", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
+                    "<span class=\"$MONO\"><a href=", "<td class=\"col-key fold-3\"><span class=\"$MONO\">0.2</span></td>", "<td class=\"col-date fold-5\"><span class=\"$MONO\">2026-",
+                    "<td class=\"col-state fold-2\"><span class=\"chips\"><span class=\"chip\">state::", "<td class=\"col-key fold-3\"><span class=\"$MONO\">priority::",
                 )) assertTrue(part in table, part)
             }
         } finally {

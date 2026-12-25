@@ -5,7 +5,11 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
+import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -19,6 +23,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -26,12 +31,14 @@ import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
-import kotlinx.html.a
 import kotlinx.html.ThScope
+import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
 import kotlinx.html.details
+import kotlinx.html.div
+import kotlinx.html.dl
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.input
@@ -39,7 +46,9 @@ import kotlinx.html.label
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
+import kotlinx.html.section
 import kotlinx.html.select
+import kotlinx.html.span
 import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
@@ -49,14 +58,6 @@ import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.title
 import kotlinx.html.tr
-import com.skohscripts.hermes.core.forecast.Readiness
-import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
-import com.skohscripts.hermes.core.forecast.ThroughputBasis
-import java.util.Locale
-import kotlinx.html.span
-import kotlinx.html.div
-import kotlinx.html.dl
-import kotlinx.html.section
 
 private val DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
@@ -196,7 +197,7 @@ private fun FlowContent.releaseTable(releases: Releases, project: String) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Readiness) -> Unit) = Column(message(name), kind, rank, cell = cell)
     val columns = listOf(
         column("milestones.title", Kind.MAIN) { row ->
-            span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
+            span(MONO) { a(href = address(BacklogFilter(WorkItemState.OPEN, milestone = row.release))) { +row.release } }
             row.milestone?.description?.takeIf { it.isNotBlank() }?.let { under { +it } }
         },
         column("milestones.state", Kind.STATE, 3) { row -> row.milestone?.let { stateChip(it.open) } },
