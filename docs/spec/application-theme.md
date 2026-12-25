@@ -5,8 +5,8 @@ header with the navigation on two rows and the session, the application's own st
 columns fold, and the script that keeps the scroll of a page across its forms and the header of a table in view.
 Files covered: `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Theme.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Tables.kt`, `app/src/jvmMain/resources/assets/app.css`,
-`app/src/jvmMain/resources/assets/app.js`, `tools/layout_check.mjs`. Tests: `ThemeTest.kt`, `TablesTest.kt`,
-`MilestonesPageTest.kt`, `ReportPageTest.kt`, `tools/test_application_theme.py`._
+`app/src/jvmMain/resources/assets/app.js`, `tools/layout_check.mjs`, `tools/package.json`. Tests: `ThemeTest.kt`,
+`TablesTest.kt`, `MilestonesPageTest.kt`, `ReportPageTest.kt`, `tools/test_application_theme.py`, `tools/test_ci.py`._
 
 Status: implemented on 2026-12-19 (#37). The theme itself (tokens, shared components, fonts) is specified in
 SKOHscripts/wip, `docs/spec/theme.md`; the documentation site took it with `docs-site.md`. The softer look that the
@@ -17,8 +17,7 @@ folded panel on 2026-12-24 too, the last two on "To do" first, then the chips of
 line, page by page; the menu of a filter of several values and of the forms of a row came with "Links". After a
 week of real use the owner found that tables went past the right edge and that every text looked alike (#242): the
 design approved on 2026-12-25 comes in lots, the suite theme first (SKOHscripts/wip#74), then the tables whose columns
-fold and never widen the page and the forms on a grid (R15 to R19, #243, implemented on 2026-12-25); the run of the
-check of R17 by CI follows in the same lot.
+fold and never widen the page and the forms on a grid (R15 to R19, #243, implemented on 2026-12-25).
 Tickets: #37, #204, #242, #243.
 
 ## 1. Business need
@@ -225,7 +224,8 @@ no value of its own and nothing fetched from elsewhere.
   opens every page of the navigation of the demo in a browser at 360, 683, 960, 1280 and 1920 px, as the demo gives
   them, with the long contents above written into their tables, then with every menu and every form of a row
   opened, and fails when a page, or the card of one of the four tables of R16, scrolls sideways; a form opened in a
-  row may scroll its card, never the page.
+  row may scroll its card, never the page. CI runs it on the packaged application it starts on the demo (`build.md`
+  R8).
 - **R18.** A page whose main content is a table of eight columns or more, "Work items", "Milestones" and "Themes",
   is as wide as the window up to 100rem; the other pages keep 76rem. Its header, its figures, its panels and its
   table share the same edges, and its figures do not spread: each is 14rem wide at most, so that a number stays
@@ -369,15 +369,16 @@ no value of its own and nothing fetched from elsewhere.
   on their pages, each ranked column with its line in every row (`TablesTest.kt::ranksTheColumnsOfTheWidestTables`);
   the stylesheet folds each rank under the width of its token, hides the column and shows the line, and never both
   (`tools/test_application_theme.py::ApplicationThemeTest.test_columns_fold_under_the_widths_of_the_tokens`).
-- R17: every table of data of the pages of the demo in its card, a named region that the keyboard reaches, and a
-  table that a copy takes outside one (`TablesTest.kt::putsEveryTableOfDataInItsCard`); the stylesheet lets the card
-  scroll and not the page, keeps the first column and the header, positions the card and limits it to the window,
-  and opens the menu of a row in its cell there
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_table_scrolls_in_its_card`); the pages measured in
-  a browser at the five widths, with the demo's contents, the long ones, then every menu and form opened, none
-  scrolling sideways
-  (`tools/layout_check.mjs`, listed in the pull request); the header of a table against the window
-  with the script and against its card without (manual check, listed in the pull request).
+- R17: every table of data of the pages of the demo in its card, a named region that the keyboard reaches, and a table
+  that a copy takes outside one (`TablesTest.kt::putsEveryTableOfDataInItsCard`); the stylesheet lets the card scroll
+  and not the page, keeps the first column and the header, positions the card and limits it to the window, and opens the
+  menu of a row in its cell there
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_table_scrolls_in_its_card`); the pages measured in a
+  browser at the five widths, with the demo's contents, the long ones, then every menu and form opened, none scrolling
+  sideways (`tools/layout_check.mjs`, run by CI and listed in the pull request); the step of CI that runs it on the
+  packaged application, with the driver of the lockfile, and stops the application
+  (`tools/test_ci.py::CiTest.test_layout_check_runs_on_the_packaged_application`); the header of a table against the
+  window with the script and against its card without (manual check, listed in the pull request).
 - R18: the three wide pages marked, the others not (`TablesTest.kt::widensThePagesOfWideTables`); the stylesheet
   gives them the wide maximum and keeps their figures together
   (`tools/test_application_theme.py::ApplicationThemeTest.test_wide_pages`).
@@ -455,6 +456,11 @@ no value of its own and nothing fetched from elsewhere.
   other `details` element, the menus and the forms of a row, for a third pass that measures the page alone, and
   lists each page or card that scrolls sideways with the number of pixels; exit status 1 when one does, 2 when it
   cannot run.
+- `tools/package.json` and `tools/package-lock.json`: the one dependency of that script, `playwright-core` at an
+  exact version, with its checksum; `npm ci --prefix tools` installs it in `tools/node_modules/`, which Git
+  ignores.
+- `.github/workflows/checks.yml`, job `jvm`, step "No page scrolls sideways": installs the driver, starts the
+  packaged application on the demo, runs the script and stops the application (`build.md` § Design).
 
 ### Data model and migrations
 
@@ -468,6 +474,7 @@ None. The script keeps the path and the position of the page in the session stor
 | `GET /assets/<file>` | `tokens.css`, `theme.css`, `app.css`, `app.js`, `fonts/Inter-Variable.woff2`, `fonts/JetBrainsMono-Regular.woff2`, `fonts/JetBrainsMono-Bold.woff2`, `fonts/OFL.txt`, `fonts/OFL-Inter.txt` (R1). |
 
 ```bash
+npm ci --prefix tools                               # once: the browser driver, at the version of the lockfile
 node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of the demo scrolls sideways
 ```
 
@@ -489,7 +496,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R14 | `Theme.kt` (`lightColour`), `ToDoView.kt`, `LinkExports.kt`, `ReleaseNotePdf.kt` (`PRINT_COLOURS`) | `tools/test_application_theme.py`, `ToDoPageTest.kt`, `LinkExportsTest.kt` |
 | R15 | `Tables.kt` (`Kind`, `Column`, `dataTable`, `labelChip`, `bar`, `rowAction`), the pages that write a table, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
 | R16 | `Tables.kt` (`dataTable`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `CategorisationPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
-| R17 | `Tables.kt` (`dataTable`, `cardTable`, `tableCard`), the pages that write a table, `assets/app.css`, `assets/app.js`, `tools/layout_check.mjs` | `TablesTest.kt`, `tools/test_application_theme.py` |
+| R17 | `Tables.kt` (`dataTable`, `cardTable`, `tableCard`), the pages that write a table, `assets/app.css`, `assets/app.js`, `tools/layout_check.mjs`, `tools/package.json`, `tools/package-lock.json`, `.github/workflows/checks.yml` | `TablesTest.kt`, `tools/test_application_theme.py`, `tools/test_ci.py` |
 | R18 | `Tables.kt` (`WIDE`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
 | R19 | `assets/app.css`, `BacklogPage.kt` | `tools/test_application_theme.py`, `ThemeTest.kt` |
 
@@ -626,8 +633,13 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   prototype).
 - **The criteria of "Categorise" share one cell** (2026-12-25, #243): one column a criterion cannot fold, since
   each holds a field; the cell of controls holds them all (`categorisation.md` R10).
-- **A check in a browser** (2026-12-25, #243): a width is the one thing a test of the markup or of the stylesheet
-  cannot prove. `tools/layout_check.mjs` drives the browser the machine already has, and downloads none.
+- **A browser check in CI, on the machine's browser** (2026-12-25, #243): a width is the one thing a test of the
+  markup or of the stylesheet cannot prove. `tools/layout_check.mjs` drives the browser the runner already has
+  through `playwright-core`, and downloads none. The driver is pinned with its checksum in
+  `tools/package-lock.json`, which `npm ci` enforces, as the Python dependencies are pinned with their hashes.
+  The step starts the packaged application again rather than keep the one of the step before, whose order a test
+  of `build.md` R8 holds. The release workflow does not run it: the checks of `main` have, on the commit it
+  releases, and a release must not wait for a package registry.
 - **The comfort widths give way before a card scrolls** (2026-12-25, #243): with the least widths of the draft, the
   five columns that "Milestones" keeps between 36rem and 56rem asked for 41.6rem, and its card scrolled by 15 px at
   683 px. Under 56rem a text and a bar keep no least width, and under 36rem the percentage stands without its bar:

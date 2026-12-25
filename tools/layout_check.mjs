@@ -9,7 +9,8 @@
 // card of a table whose columns fold (R16) that still scrolls sideways; the card of a row whose form is opened may
 // scroll. Exit status 1 when it lists one, 2 when it cannot run.
 //
-// It needs `playwright-core` (or `playwright`) where Node finds it, NODE_PATH included, and a browser: the one
+// It needs `playwright-core`, which `npm ci --prefix tools` installs at the version and the checksum of
+// tools/package-lock.json (or `playwright` where Node finds it, NODE_PATH included), and a browser: the one
 // CHROME_PATH names, else the Chrome of the machine, else the browser that the library installed.
 import { createRequire } from "node:module";
 
@@ -33,7 +34,7 @@ function library() {
       if (error.code !== "MODULE_NOT_FOUND") throw error;
     }
   }
-  console.error("layout check: playwright-core is not installed (npm install --no-save playwright-core, then NODE_PATH)");
+  console.error("layout check: playwright-core is not installed (npm ci --prefix tools)");
   process.exit(2);
 }
 

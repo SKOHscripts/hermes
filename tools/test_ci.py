@@ -1,4 +1,5 @@
 """Tests of the CI workflows (docs/spec/continuous-integration.md): python3 -m unittest discover -s tools -p 'test_*.py'."""
+import json
 import pathlib
 import re
 import unittest
@@ -40,6 +41,29 @@ class CiTest(unittest.TestCase):
         self.assertIn("issue 64", action)
         self.assertIn("sleep 30", action)
         self.assertTrue(action.rstrip().endswith("exit 1"))
+
+    def test_layout_check_runs_on_the_packaged_application(self):
+        """application-theme R17: the jvm job of the checks measures the pages of the packaged application in a browser, with the driver of the lockfile, and stops the application whatever the check says."""
+        job = jobs("checks.yml")["jvm"]
+        step = job.split("      - name: No page scrolls sideways\n", 1)[1]
+        self.assertLess(job.index("- name: Start the packaged application"), job.index("- name: No page scrolls sideways"))
+        order = [step.index(piece) for piece in (
+            "npm ci --prefix tools", "app/build/jpackage/hermes/bin/hermes --demo --port 8000", 'grep -q "12 work items"',
+            "node tools/layout_check.mjs http://127.0.0.1:8000 || status=$?", 'kill "$pid"', 'exit "$status"')]
+        self.assertEqual(sorted(order), order)
+        # The release builds the commit that the checks of main have measured, and waits for no package registry.
+        self.assertNotIn("layout_check", (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
+        # One dependency, at an exact version, with its checksum.
+        package = json.loads((ROOT / "tools" / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((ROOT / "tools" / "package-lock.json").read_text(encoding="utf-8"))
+        self.assertEqual(["playwright-core"], list(package["dependencies"]))
+        version = package["dependencies"]["playwright-core"]
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        locked = lock["packages"]["node_modules/playwright-core"]
+        self.assertEqual(["", "node_modules/playwright-core"], sorted(lock["packages"]))
+        self.assertEqual(version, locked["version"])
+        self.assertRegex(locked["integrity"], r"^sha512-")
+        self.assertIn("tools/node_modules/", (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines())
 
 
 if __name__ == "__main__":

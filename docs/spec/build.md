@@ -84,6 +84,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   - `jvm`: every check of R1 except the linuxX64 tests, R3 included; then the application image of R6, whose
     `profiles/` is the repository's and which, started with `--demo`, answers `GET /work-items` with the demo work
     items (`skeleton.md`) within 60 s, its launcher having printed no "pure virtual method called" (§ Decisions);
+    then, started again, none of its pages scrolls sideways in the browser of the runner (`application-theme.md`
+    R17);
   - `native`: the linuxX64 tests of every module, then the release binary of R7, whose `--version` runs and whose
     `ldd` output names no libcurl, OpenSSL or libcrypto. The binary is kept as the run's artefact `wall-e-linux-x64`
     for 7 days.
@@ -100,9 +102,10 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **R10.** When the owner starts "HERMES release" from the Actions tab on `main` with a version `X.Y.Z`, the workflow
   first runs the release gate (R11); if it passes, it builds and tests both targets on the commit it checked (R8 minus
-  the artefact retention), then publishes in one step the tag `vX.Y.Z` on that commit and a GitHub release named
-  "HERMES X.Y.Z" with three files: `hermes-X.Y.Z-linux-x64.tar.gz` (the image of R6), `wall-e-X.Y.Z-linux-x64` (the
-  binary of R7, executable) and `SHA256SUMS`. Its notes are the version's section of `CHANGELOG.md` (R12).
+  the artefact retention and the browser check of the pages), then publishes in one step the tag `vX.Y.Z` on that commit
+  and a GitHub release named "HERMES X.Y.Z" with three files: `hermes-X.Y.Z-linux-x64.tar.gz` (the image of R6),
+  `wall-e-X.Y.Z-linux-x64` (the binary of R7, executable) and `SHA256SUMS`. Its notes are the version's section of
+  `CHANGELOG.md` (R12).
 - **R11.** The release gate refuses the release, before any build and with the reason in the run's log, when: the run
   is not on `main`; the version is not three numbers `X.Y.Z`; it differs from `hermes.version`; the tag `vX.Y.Z`
   already exists; `CHANGELOG.md` has no section for the version, that is when its release pull request is not merged;
@@ -333,7 +336,10 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     `./gradlew --no-daemon check -x linuxX64Test`, `./gradlew --no-daemon :app:packageAppImage`, the packaged start
     (`app/build/jpackage/hermes/bin/hermes --demo --port 8000` in the background, `curl` on
     `http://127.0.0.1:8000/work-items` every second for up to 60 s until the page holds "12 work items", then the
-    process is stopped). The `hashFiles('settings.gradle.kts')` guards are removed.
+    process is stopped), then the browser check of the pages (`application-theme.md` R17): `npm ci --prefix tools`,
+    the packaged application started again on the demo, `node tools/layout_check.mjs http://127.0.0.1:8000`, the
+    process stopped, and the status of the check for the step. The `hashFiles('settings.gradle.kts')` guards are
+    removed.
   - `native` ("WALL-E (linuxX64)"), `ubuntu-latest`: the same first three steps, `actions/cache` on `~/.konan` (the
     Kotlin/Native toolchain, which `setup-gradle` does not cache) keyed on the runner's OS and the hash of
     `gradle/libs.versions.toml`, then `./gradlew --no-daemon linuxX64Test :wall-e:linkReleaseExecutableLinuxX64`,
@@ -352,7 +358,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     `versions.py release --tool hermes`); outputs the commit. The section is taken with `awk`, from the heading that
     holds `[X.Y.Z]` to the next version heading, and uploaded as the run artefact `release-notes` (one file,
     `release-notes.md`).
-  - `jvm` and `native`, `needs: gate`, on that commit: the steps of `checks.yml`, then `tar -C app/build/jpackage -czf
+  - `jvm` and `native`, `needs: gate`, on that commit: the steps of `checks.yml` but the browser check of the
+    pages, which the checks of `main` have run on that commit, then `tar -C app/build/jpackage -czf
     hermes-$VERSION-linux-x64.tar.gz hermes` and the renamed binary, uploaded as run artefacts.
   - `publish`, `needs: [gate, jvm, native]`, `contents: write` and `pull-requests: write`: downloads the artefacts,
     writes `SHA256SUMS`, then `gh release create "v$VERSION" --target "$SHA" --title "HERMES $VERSION" --notes-file

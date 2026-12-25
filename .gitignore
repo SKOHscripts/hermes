@@ -12,6 +12,8 @@ htmlcov/
 *.db
 .env
 .claude/settings.local.json
+# The browser driver of tools/layout_check.mjs (npm ci --prefix tools)
+tools/node_modules/
 # Gradle and Kotlin
 .gradle/
 .kotlin/
