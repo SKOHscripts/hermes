@@ -84,7 +84,8 @@ class SyncPageTest {
         patience: Duration = Duration.INFINITE,
         check: suspend (HttpClient, LinkSync) -> Unit,
     ) = testApplication {
-        val sync = LinkSync(profile, store, writing(profile, store), requests, err::add, watched)
+        // One time for every sync of a test: the block it stamps does not change with the minute the test runs at.
+        val sync = LinkSync(profile, store, writing(profile, store), requests, err::add, watched, clock = { Instant.parse("2026-03-01T09:00:00Z") })
         application {
             syncPage(profile, store, Notice(), sync, watched, err::add, writing(profile, store), patience = patience, ticks = ticks, now = { kept.also { kept = it.plusSeconds(60) } })
         }

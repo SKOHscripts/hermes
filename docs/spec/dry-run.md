@@ -256,7 +256,8 @@ still asks first.
   the run was planned on a planning tracker.
 - `app`, `LinksPage.kt`: `LinkSync` has the three steps of a synchronisation, `plan`, `keep` and `send`, and `run` that
   chains them for the links; `SyncPage.kt` chains the same steps with the refresh and the run, and its preview uses
-  `plan` alone, which keeps nothing of what it reads.
+  `plan` alone, which keeps nothing of what it reads. `LinkSync` stamps what it writes with the time of its `clock`,
+  the machine's unless a test fixes it (#240).
 - `app`, `BacklogEdit.kt`, `CategorisationPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`: they write to
   `planning(tracker) ?: tracker`, and word what the planning tracker kept.
 - `app`, `RoleGate.kt`: `Viewer` says whether the mode is on, and `pagesNav` (`ToDoView.kt`) shows R5 from it.

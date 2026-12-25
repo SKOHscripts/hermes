@@ -121,6 +121,8 @@ internal class LinkSync(
     err: (String) -> Unit = {},
     private val tracker: DeliveryTracker? = null,
     private val journal: Journal? = null,
+    /** The time a synchronisation stamps what it writes with: the clock of the machine, unless a test gives another. */
+    private val clock: () -> Instant = Instant::now,
 ) {
     val links = LinkStore(store, profile.deliveryTracker)
     val failed = { message: String -> err("sync: $message") }
@@ -166,7 +168,7 @@ internal class LinkSync(
      * (dry-run R6, links R24): nothing is sent, and nothing kept until [keep]. A failure is told to [failed].
      */
     suspend fun plan(requests: RequestTracker, planning: PlanningTracker?, only: Long? = null, failed: (String) -> Unit): Reading {
-        val now = Instant.now()
+        val now = clock()
         val before = withContext(Dispatchers.IO) { links.all() }
         val failures = mutableListOf<String>()
         val said = { failure: String ->
