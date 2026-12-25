@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.storage
 
+import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.RecordedForecast
 import com.skohscripts.hermes.core.learning.RecordedItem
@@ -38,6 +40,8 @@ class EncryptedCopiesTest {
         base.recordRefresh(tracker, project, (1L..items).map(::item), "2026-03-17", "2026-03-17T10:00:00Z")
         base.recordRefresh(tracker, project, (1L..items).map { item(it, if (it % 3 == 0L) WorkItemState.CLOSED else WorkItemState.OPEN) }, "2026-03-18", "2026-03-18T10:00:00Z")
         base.recordForecasts(tracker, project, listOf(RecordedForecast("1.0", "2026-03-18", "2026-04-01", "2026-04-08", null, 3, 1, "2026-04-30")))
+        val comment = HumanComment("Ana Example", "A comment that a person wrote", "2026-03-17T09:00:00Z")
+        base.recordComments(tracker, project, mapOf(1L to RecentComments(listOf(comment))), "2026-03-18")
     }
 
     private fun names(directory: Path) = Files.list(directory).use { all -> all.map { it.name }.sorted().toList() }
@@ -72,8 +76,12 @@ class EncryptedCopiesTest {
         assertTrue(copy.bytes <= clear.bytes * 1.05, "the encrypted copy has ${copy.bytes} bytes, and the compressed one in clear ${clear.bytes}")
 
         val read = copies.rows(copy).use { Rows.read(it) }
-        assertEquals(1L, read.version)
-        assertEquals(mapOf("learning_event" to content.events, "learning_forecast" to content.forecasts, "learning_item" to content.items), read.rows - "learning_meta")
+        assertEquals(2L, read.version)
+        assertEquals(
+            mapOf("learning_comment" to 1L, "learning_event" to content.events, "learning_forecast" to content.forecasts, "learning_item" to content.items, "learning_mention" to 0L),
+            read.rows - "learning_meta",
+        )
+        assertEquals(1L, content.comments)
 
         // A second copy of the day replaces the first, and the copies of the other days stay; forgetting deletes them all.
         LearningStore.open(dir.resolve("learning.db"), key.of(KeyUse.LEARNING)).use { base ->

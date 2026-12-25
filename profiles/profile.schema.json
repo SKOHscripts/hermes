@@ -567,6 +567,9 @@
           },
           "minItems": 0
         },
+        "comments": {
+          "type": "boolean"
+        },
         "backupDays": {
           "type": "integer",
           "minimum": 0,

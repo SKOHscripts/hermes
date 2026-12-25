@@ -3,14 +3,20 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.Mention
+import com.skohscripts.hermes.core.learning.MentionKind
+import com.skohscripts.hermes.core.learning.RecordedComment
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.RecordedForecast
 import com.skohscripts.hermes.core.learning.forecastsOf
 import com.skohscripts.hermes.core.learning.RecordedItem
+import com.skohscripts.hermes.core.learning.RecordedMention
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -248,6 +254,60 @@ class RecordTest {
             val kept = base.forecasts(settings.apiUrl, settings.project).single()
             assertEquals(first.copy(p50 = kept.p50, p85 = kept.p85, p95 = kept.p95, done = 9), kept)
         }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R39, R40: a refresh reads into the base the comments people wrote among the last notes of
+     * each work item, with their text and their instant, without their author and without the notes of the tracker
+     * itself, and the work items that the descriptions and the comments name, by reads only. A profile whose
+     * `learning.comments` is false keeps none: those of the project leave the base and its file at the next refresh.
+     */
+    @Test
+    fun recordsTheCommentsAndTheMentions() = runTest {
+        val one = WorkItem(1, "One", WorkItemState.OPEN, "", description = "Needs #2 first.", createdAt = "2026-01-05T09:00:00Z")
+        val two = WorkItem(2, "Two", WorkItemState.OPEN, "", createdAt = "2026-01-06T09:00:00Z")
+        val fake = FakeGitLab(TEST_TOKEN).apply {
+            addProject(settings.project, listOf(one, two))
+            setNotes(
+                settings.project, 2,
+                HumanComment("Ana Example", "Is it the same as #1? Not sure.", "2026-03-09T08:00:00Z") to false,
+                HumanComment("Tracker", "changed the labels", "2026-03-09T09:00:00Z") to true,
+            )
+        }
+        val tracker = GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
+        suspend fun refresh(profile: Profile): CommentsRead? = LocalStore.open(dir.resolve("hermes.db"), clock("2026-03-10")).use { store ->
+            openRecord(profile, dir, err::add, clock("2026-03-10"))!!.use { record ->
+                refreshCache(tracker, store, settings, profile.tracking(), record)
+                record.commentsRead
+            }
+        }
+        assertIs<CommentsRead.Read>(refresh(example))
+        base().use { base ->
+            assertEquals(mapOf(2L to listOf(RecordedComment("2026-03-09T08:00:00Z", "Is it the same as #1? Not sure."))), base.comments(settings.apiUrl, settings.project))
+            assertEquals(
+                listOf(
+                    RecordedMention(1, DESCRIPTION, "2026-01-05", Mention(MentionKind.WORK_ITEM, settings.project, 2, "Needs #2 first.")),
+                    RecordedMention(2, "2026-03-09T08:00:00Z", "2026-03-09", Mention(MentionKind.WORK_ITEM, settings.project, 1, "Is it the same as #1?")),
+                ),
+                base.mentions(settings.apiUrl, settings.project),
+            )
+        }
+        val file = dir.resolve(LEARNING_FILE)
+        fun holds(text: String) = String(file.readBytes(), Charsets.ISO_8859_1).contains(text)
+        assertTrue(holds("Not sure."))
+        assertFalse(holds("Ana Example"))
+        assertFalse(holds("changed the labels"))
+
+        // The comments are turned off: those of the project leave the base and its file, with what they named.
+        refresh(example.copy(learning = LearningSettings(comments = false)))
+        base().use { base ->
+            assertEquals(emptyMap(), base.comments(settings.apiUrl, settings.project))
+            // The mention of the description stays: it is a text of the work item.
+            assertEquals(listOf(1L), base.mentions(settings.apiUrl, settings.project).map { it.number })
+        }
+        assertFalse(holds("Not sure."))
+        assertEquals(0, fake.writeAttempts)
         assertEquals(emptyList(), err)
     }
 }

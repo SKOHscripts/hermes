@@ -99,3 +99,63 @@ ORDER BY release, day;
 
 deleteForecastsOfProject:
 DELETE FROM learning_forecast WHERE tracker = ? AND project = ?;
+
+-- The comments people wrote (R39), in their order.
+commentsOfProject:
+SELECT number, at, body FROM learning_comment WHERE tracker = ? AND project = ? ORDER BY number, id;
+
+commentsOfItem:
+SELECT at, body FROM learning_comment WHERE tracker = ? AND project = ? AND number = ? ORDER BY id;
+
+insertComment:
+INSERT INTO learning_comment (tracker, project, number, at, body) VALUES (?, ?, ?, ?, ?);
+
+deleteCommentsOfItem:
+DELETE FROM learning_comment WHERE tracker = ? AND project = ? AND number = ?;
+
+deleteCommentsOfProject:
+DELETE FROM learning_comment WHERE tracker = ? AND project = ?;
+
+deleteAllComments:
+DELETE FROM learning_comment;
+
+countComments:
+SELECT count(*) FROM learning_comment;
+
+countCommentsOfProject:
+SELECT count(*) FROM learning_comment WHERE tracker = ? AND project = ?;
+
+-- The mentions (R40), in the order they were recorded.
+mentionsOfProject:
+SELECT number, origin, day, kind, target_project, target, sentence FROM learning_mention WHERE tracker = ? AND project = ? ORDER BY number, id;
+
+descriptionMentionsOfItem:
+SELECT day, kind, target_project, target, sentence FROM learning_mention
+WHERE tracker = ? AND project = ? AND number = ? AND origin = 'description' ORDER BY id;
+
+insertMention:
+INSERT INTO learning_mention (tracker, project, number, origin, day, kind, target_project, target, sentence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteDescriptionMentionsOfItem:
+DELETE FROM learning_mention WHERE tracker = ? AND project = ? AND number = ? AND origin = 'description';
+
+deleteCommentMentionsOfItem:
+DELETE FROM learning_mention WHERE tracker = ? AND project = ? AND number = ? AND origin <> 'description';
+
+deleteCommentMentionsOfProject:
+DELETE FROM learning_mention WHERE tracker = ? AND project = ? AND origin <> 'description';
+
+deleteMentionsOfProject:
+DELETE FROM learning_mention WHERE tracker = ? AND project = ?;
+
+deleteAllMentions:
+DELETE FROM learning_mention;
+
+countMentions:
+SELECT count(*) FROM learning_mention;
+
+numbersOfProject:
+SELECT number FROM learning_item WHERE tracker = ? AND project = ?;
+
+deleteMeta:
+DELETE FROM learning_meta WHERE key = ?;

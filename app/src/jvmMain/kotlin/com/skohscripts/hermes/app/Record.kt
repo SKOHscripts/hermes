@@ -2,6 +2,8 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -10,6 +12,7 @@ import com.skohscripts.hermes.core.backlog.Hierarchy
 import com.skohscripts.hermes.core.learning.copiesToKeep
 import com.skohscripts.hermes.core.learning.copyIsDue
 import com.skohscripts.hermes.core.learning.forecastsOf
+import com.skohscripts.hermes.core.learning.mentionRules
 import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.profile.LearningSettings
@@ -75,6 +78,21 @@ internal class ItemEvents(val number: Long, val milestoneEvents: List<HistoryEve
 
 /** What the base holds, for the learning page (machine-learning R35): in all, project by project, and what a copy of it would hold. */
 internal class BaseState(val counts: BaseCounts, val projects: List<ProjectCounts>, val content: BaseContent)
+
+/** What a refresh read of the comments of the project, for the learning base (machine-learning R39). */
+internal sealed interface CommentsRead {
+    /** The comments people wrote among the last notes of each work item. */
+    class Read(val recent: Map<Long, RecentComments>) : CommentsRead
+
+    /** The tracker has no comments. */
+    data object None : CommentsRead
+
+    /** The tracker refused them, with what it said. */
+    class Refused(val why: String) : CommentsRead
+
+    /** The refresh did not ask: the base does not read them. */
+    data object NotAsked : CommentsRead
+}
 
 /** The base being restored, in the data directory until it replaces the base or is given up (machine-learning R44). */
 internal const val RESTORING_FILE = StoreFiles.LEARNING + ".restoring"
@@ -167,6 +185,20 @@ internal class Record(
     private val states = profile.dependencies?.workflowStates.orEmpty()
     private val blockedLabel = profile.dependencies?.blockedLabel?.ifEmpty { null }
 
+    // What a text of a work item names (R40): the work items of the project, and the requests the profile reads.
+    private val mentions = mentionRules(delivery.project, emptySet(), GitLabTracker.WORK_ITEM_LINK, profile.dependencies?.requestLink?.let(::Regex))
+
+    /** Whether the profile has the comments read into the base, which it has without the key (machine-learning R39). */
+    val wantsComments: Boolean = profile.learning?.comments != false
+
+    /** Whether a refresh reads the comments for the base: the profile has them read, and the project is recorded. */
+    val readsComments: Boolean get() = wantsComments && delivery.project !in excluded
+
+    /** What the last refresh of this run read of the comments, for the learning page; `null` before the first one. */
+    @Volatile
+    var commentsRead: CommentsRead? = null
+        private set
+
     private fun today() = LocalDate.now(clock.withZone(ZoneId.systemDefault())).toString()
 
     /** The instant on the clock of the record: the one to note before asking the tracker for a history. */
@@ -175,9 +207,11 @@ internal class Record(
     /**
      * Records what a refresh read (machine-learning R6): the projects that the profile excludes leave the base (R8),
      * and the [items] of the project, open and closed, enter it as they are, with the parents of the [hierarchy]
-     * when the refresh read one. A base that fails stops nothing (R41): the reason goes to the error output.
+     * when the refresh read one, and the mentions of their descriptions (R40). The [comments] people wrote among
+     * the last notes of each work item follow (R39); a profile that has none read takes those of the project out
+     * of the base. A base that fails stops nothing (R41): the reason goes to the error output.
      */
-    suspend fun refreshed(items: List<WorkItem>, hierarchy: Hierarchy?): RecordCounts? = turn.withLock {
+    suspend fun refreshed(items: List<WorkItem>, hierarchy: Hierarchy?, comments: CommentsRead = CommentsRead.NotAsked): RecordCounts? = turn.withLock {
         withContext(Dispatchers.IO) {
             try {
                 // What left the base leaves its file too (R8).
@@ -186,7 +220,15 @@ internal class Record(
                 if (delivery.project in excluded) return@withContext null
                 val parents = hierarchy?.takeIf { it.failure == null }?.parents
                 val kept = items.map(recording(profile.dependencies, GitLabTracker.WORK_ITEM_LINK, parents.orEmpty()))
-                base.recordRefresh(delivery.apiUrl, delivery.project, kept, today(), now().toString(), parentsRead = parents != null)
+                val counts = base.recordRefresh(delivery.apiUrl, delivery.project, kept, today(), now().toString(), parentsRead = parents != null, mentions = mentions)
+                if (!wantsComments) {
+                    // What left the base leaves its file too, as an excluded project does.
+                    if (base.removeComments(delivery.apiUrl, delivery.project) > 0) base.compact()
+                } else if (comments is CommentsRead.Read) {
+                    base.recordComments(delivery.apiUrl, delivery.project, comments.recent, today(), mentions)
+                }
+                commentsRead = comments
+                counts
             } catch (e: Exception) {
                 failing = true
                 err("learning base: ${e.message}")
@@ -262,11 +304,17 @@ internal class Record(
             err("learning base: ${e.message}")
             return FirstReading(0)
         }
+        // The older comments come with the history (R39), by the request that reads a work item with its comments.
+        val withComments = readsComments && Capability.COMMENTS in tracker.capabilities && Capability.HIERARCHY in tracker.capabilities
         var read = 0
         for (number in waiting) {
             try {
                 val asked = now()
-                histories(listOf(ItemEvents(number, tracker.milestoneEvents(number), tracker.labelEvents(number), asked)))
+                val events = ItemEvents(number, tracker.milestoneEvents(number), tracker.labelEvents(number), asked)
+                // Asked before the history is recorded: a refusal leaves the work item waiting for both.
+                val older = if (withComments) olderComments(tracker, number) else null
+                histories(listOf(events))
+                if (older != null) writing { base.recordOlderComments(delivery.apiUrl, delivery.project, number, older, today(), mentions) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -279,6 +327,16 @@ internal class Record(
             read++
         }
         return FirstReading(read)
+    }
+
+    /**
+     * The comments people wrote on a work item, as the tracker gives them with the work item (providers R28). A work
+     * item with more children than that request reads gives none: its history is recorded without them.
+     */
+    private suspend fun olderComments(tracker: DeliveryTracker, number: Long): List<HumanComment>? = try {
+        tracker.family(number).parent.comments
+    } catch (e: TrackerException) {
+        if (e.reason is TrackerError.TooMany) null else throw e
     }
 
     /**

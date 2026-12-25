@@ -331,14 +331,16 @@ class ProfileTest {
 
     /**
      * machine-learning R36: the `learning` object of a profile is optional; its keys have their defaults, the record
-     * on, no project excluded and the copies of 7 days and 4 weeks, and a value of another form, a number out of its
-     * bounds or an unknown key is refused, with the key named.
+     * on, no project excluded, the comments read and the copies of 7 days and 4 weeks, and a value of another form, a
+     * number out of its bounds or an unknown key is refused, with the key named.
      */
     @Test
     fun checksTheLearningKeys() {
         fun with(keys: String) = valid.dropLast(1) + ", \"learning\": {$keys}}"
         assertNull(parseProfile(valid).learning)
-        assertEquals(LearningSettings(record = true, excluded = emptyList(), backupDays = 7, backupWeeks = 4), parseProfile(with("")).learning)
+        assertEquals(LearningSettings(record = true, excluded = emptyList(), backupDays = 7, backupWeeks = 4, comments = true), parseProfile(with("")).learning)
+        assertEquals(LearningSettings(comments = false), parseProfile(with(""""comments": false""")).learning)
+        assertEquals(listOf("learning.comments: expected true or false"), assertFailsWith<ProfileException> { parseProfile(with(""""comments": "no"""")) }.problems)
         assertEquals(LearningSettings(backupDays = 0, backupWeeks = 52), parseProfile(with(""""backupDays": 0, "backupWeeks": 52""")).learning)
         assertEquals(
             listOf("learning.backupDays: expected a whole number from 0 to 30", "learning.backupWeeks: expected a whole number from 0 to 52"),

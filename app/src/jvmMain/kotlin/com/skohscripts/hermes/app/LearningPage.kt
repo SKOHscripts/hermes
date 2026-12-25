@@ -180,7 +180,20 @@ internal fun Application.learningPage(
                             figure(message("learning.figure.projects"), "${held.counts.projects}")
                             figure(message("learning.figure.items"), "${held.counts.items}", message("learning.figure.closed", "${held.counts.closed}"))
                             figure(message("learning.figure.events"), "${held.counts.events}")
+                            // Why the base holds no comment, or no recent one, when it is known (R39).
+                            val read = record?.commentsRead
+                            val comments = when {
+                                record?.wantsComments == false -> message("learning.figure.comments.off")
+                                read == CommentsRead.None -> message("learning.figure.comments.none")
+                                read is CommentsRead.Refused -> message("learning.figure.comments.refused", read.why)
+                                else -> null
+                            }
+                            figure(message("learning.figure.comments"), "${held.counts.comments}", comments)
+                            figure(message("learning.figure.mentions"), "${held.counts.mentions}")
                             figure(message("learning.figure.forecasts"), "${held.content.forecasts}")
+                        }
+                        // The file and what it still waits for, on a row of their own: a day needs the room of two figures.
+                        dl("figures") {
                             // What waits is read by itself: a note, not an alert.
                             figure(message("learning.figure.waiting"), "${held.counts.waiting}", message("learning.figure.waiting.note").takeIf { held.counts.waiting > 0 })
                             held.counts.since?.let { figure(message("learning.figure.since"), it) }
@@ -313,7 +326,7 @@ internal fun Application.learningPage(
                                         input(type = InputType.checkBox, name = "confirm") { required = true }
                                         +" "
                                         if (held != null) {
-                                            +message("learning.forget.confirm", held.counts.items, held.counts.events, held.content.forecasts, copies.size)
+                                            +message("learning.forget.confirm", held.counts.items, held.counts.events, held.counts.comments, held.content.forecasts, copies.size)
                                         } else {
                                             +message("learning.forget.confirm.files", copies.size)
                                         }
@@ -367,6 +380,7 @@ internal fun Application.learningPage(
                                 }
                                 line("items") { "${it.items}" }
                                 line("events") { "${it.events}" }
+                                line("comments") { "${it.comments}" }
                                 line("forecasts") { "${it.forecasts}" }
                                 line("first") { it.firstDay }
                                 line("last") { it.lastDay }

@@ -10,6 +10,8 @@ import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.RecentComments
+import com.skohscripts.hermes.core.latestComments
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
@@ -609,7 +611,11 @@ class GitLabTrackerTest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** providers R32: the last comment of each work item is the latest a person wrote among its last notes, read page after page through the query endpoint. */
+    /**
+     * providers R32: the comments people wrote among the last notes of each work item, the earliest first, read page
+     * after page through the query endpoint, with the time these notes start at when the tracker gave as many as it
+     * gives; the last comment of a work item is the latest of them, the one listed last among equal times.
+     */
     @Test
     fun readsTheLastCommentsThroughTheQueryEndpoint() = runTest {
         val answer = """
@@ -630,10 +636,19 @@ class GitLabTrackerTest {
         val queries = HttpClient(MockEngine { request -> sent += request; respond(answer, HttpStatusCode.OK, HeadersBuilder().apply { append("Content-Type", "application/json") }.build()) })
         val plan = mutableListOf<PlannedWrite>()
         val tracker = GitLabTracker(API, PROJECT, TOKEN, queries, retries = 0, plan = plan)
+        val recent = withContext(CurrentRole(emptySet())) { tracker.recentComments() }
         assertEquals(
             mapOf(1L to HumanComment("ben", "Latest", "2026-03-03T10:00:00Z"), 4L to HumanComment("Cleo Example", "Same date, last", "2026-03-05T10:00:00Z")),
-            withContext(CurrentRole(emptySet())) { tracker.lastComments() },
+            latestComments(recent),
         )
+        // Every work item is answered, with what people wrote, by time: the notes of the tracker itself are left out.
+        assertEquals(setOf(1L, 2L, 3L, 4L), recent.keys)
+        assertEquals(listOf("First", "Earlier, listed last", "Latest"), recent.getValue(1).comments.map { it.body })
+        assertEquals(listOf("", "ben", "Ana Example").sorted(), recent.getValue(1).comments.map { it.author }.sorted())
+        assertEquals(RecentComments(emptyList()), recent.getValue(2))
+        assertEquals(listOf("Same date, first", "Same date, last"), recent.getValue(4).comments.map { it.body })
+        // Fewer notes than the 20 asked: they are all the notes of the work item.
+        assertEquals(listOf(null, null, null, null), recent.values.map { it.since })
         assertEquals(emptyList(), plan)
         val body = Json.parseToJsonElement((sent.single().body as TextContent).text).jsonObject
         assertEquals(GitLabTracker.LAST_COMMENTS_QUERY, body["query"]!!.jsonPrimitive.content)
@@ -645,10 +660,15 @@ class GitLabTrackerTest {
         fake.setNotes(PROJECT, 7, HumanComment("Ana Example", "Hello", "2026-03-01T10:00:00Z") to false, HumanComment("Ana Example", "closed", "2026-03-02T10:00:00Z") to true)
         fake.setNotes(PROJECT, 230, HumanComment("Ben Example", "Last page", "2026-03-06T10:00:00Z") to false)
         val real = tracker()
-        assertEquals(mapOf(7L to HumanComment("Ana Example", "Hello", "2026-03-01T10:00:00Z"), 230L to HumanComment("Ben Example", "Last page", "2026-03-06T10:00:00Z")), real.lastComments())
+        assertEquals(mapOf(7L to HumanComment("Ana Example", "Hello", "2026-03-01T10:00:00Z"), 230L to HumanComment("Ben Example", "Last page", "2026-03-06T10:00:00Z")), latestComments(real.recentComments()))
+        // A work item with 20 notes or more: what is answered starts at the earliest of the 20 last ones.
+        fake.setNotes(PROJECT, 8, *(1..25).map { HumanComment("Ana Example", "Note $it", "2026-03-${it.toString().padStart(2, '0')}T10:00:00Z") to (it % 2 == 0) }.toTypedArray())
+        val many = real.recentComments().getValue(8)
+        assertEquals("2026-03-06T10:00:00Z", many.since)
+        assertEquals((7..25 step 2).map { "Note $it" }, many.comments.map { it.body })
         assertEquals(230, real.hierarchy().size)
         fake.failingQueries = setOf("LastComments")
-        assertEquals("unexpected answer from the tracker: the query endpoint answered: the field of LastComments does not exist", assertFailsWith<TrackerException> { real.lastComments() }.message)
+        assertEquals("unexpected answer from the tracker: the query endpoint answered: the field of LastComments does not exist", assertFailsWith<TrackerException> { real.recentComments() }.message)
         assertEquals(230, real.hierarchy().size)
     }
 

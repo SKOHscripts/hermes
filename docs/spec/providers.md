@@ -218,13 +218,14 @@ configured address.
   supported by this version"; an answer that carries errors fails as in R28; a project that the endpoint does not
   know answers an empty list. Each request is a read, as in R28. The in-memory connector refuses with "the tracker
   does not support hierarchy".
-- **R32.** When HERMES reads the last comments of the project, the connector asks the query endpoint for every
-  issue of the project with its 20 last notes, by pages of 100, and answers, for each work item that has one, the
-  latest comment a person wrote among them: the one with the latest time, the one listed last among equal times,
-  with its author's name, else username, else empty, its text and its time (PRV-21). A note the tracker wrote
-  itself is left out, and a work item whose 20 last notes are all the tracker's has no last comment. The bounds, the
-  errors and the nature of the request are those of R31. The in-memory connector refuses with "the tracker does not
-  support comments".
+- **R32.** When HERMES reads the recent comments of the project, the connector asks the query endpoint for every issue
+  of the project with its 20 last notes, by pages of 100, and answers, for each issue, the comments people wrote among
+  them, oldest first and those of equal times as the tracker lists them, each with its author's name, else username,
+  else empty, its text and its time, and the time these notes start at: the earliest time among the 20, or none when the
+  issue has fewer notes, which are then all its notes (`machine-learning.md` R39). A note the tracker wrote itself is
+  left out. The last comment of a work item (PRV-21) is the last of these: the one with the latest time, the one listed
+  last among equal times; a work item whose 20 last notes are all the tracker's has none. The bounds, the errors and the
+  nature of the request are those of R31. The in-memory connector refuses with "the tracker does not support comments".
 - **R29.** When HERMES reads a file by its web address, an image of a release note, the connector asks for it with
   GET and answers its bytes. It sends the token only when the address has the scheme, the host and the port of the
   tracker's API address: any other address is asked without it (R3). An answer outside 2xx fails as in R5, a
@@ -434,9 +435,10 @@ configured address.
   missing project, and the same read against the synthetic tracker with a task
   (`GitLabTrackerTest.kt::readsTheHierarchyThroughTheQueryEndpoint`); the in-memory connector's refusal is one of
   R9's.
-- R32: the latest comment of a person among notes out of order, the tracker's notes left out, an item with none,
-  two comments of the same time, the author's fallbacks, the request, and the same read against the synthetic
-  tracker over three pages, with the query refused (`GitLabTrackerTest.kt::readsTheLastCommentsThroughTheQueryEndpoint`);
+- R32: the comments of people among notes out of order and their latest one, the tracker's notes left out, an item with
+  none, two comments of the same time, the author's fallbacks, the time the notes start at for a work item with more
+  notes than asked, the request, and the same read against the synthetic tracker over three pages, with the query
+  refused (`GitLabTrackerTest.kt::readsTheLastCommentsThroughTheQueryEndpoint`);
   the in-memory connector's refusal is one of R9's.
 - R29: an upload read with the token, a missing one, and three addresses that are not the tracker's, by host,
   port and scheme, asked without it (`GitLabTrackerTest.kt::readsAnAttachment`).
@@ -623,7 +625,7 @@ None: nothing is stored.
 | `createLabel(name, color)`, `renameLabel(name, newName)`, `deleteLabel(name)` | the label created; nothing (R27) | labels |
 | `family(number)`, with `WorkItemFamily(parent, children)`, `FamilyItem(number, title, description, state, comments)` and `HumanComment(author, body, createdAt)` | the work item and its children (R28) | hierarchy |
 | `hierarchy()`, with `HierarchyItem(number, parent, title, state, webUrl)` | every work item of the project with its parent (R31) | hierarchy |
-| `lastComments()` | the last comment of a person, by work item (R32) | comments |
+| `recentComments()` | the comments people wrote among the last notes of each work item, and the time these notes start at, by work item (R32) | comments |
 | `attachment(url)` | the bytes of the file (R29) | attachments |
 | `update(number, change)` | the work item after the change (R10) | per part of the change (R9) |
 | `comments(number)`, `addComment(number, body)`, with `Comment(body, system)` | the comments; nothing (R26) | comments |
@@ -673,7 +675,7 @@ GitLab requests, under the API address, `<project>` URL-encoded:
 | `createLabel`, `renameLabel`, `deleteLabel` | `POST /projects/<project>/labels` with `{"name", "color"}`, `PUT …/labels/<encoded name>` with `{"new_name"}`, `DELETE …/labels/<encoded name>` |
 | `family` | `POST <API address without its last segment "v4">/graphql` with `{"query", "variables": {"fullPath", "iid"}}`: `project.workItems(iid)` with the description, notes and hierarchy widgets |
 | `hierarchy` | `POST …/graphql` with `{"query", "variables": {"fullPath", "after"}}`: `project.workItems(first: 100, after)` with `iid`, `title`, `state`, `webUrl` and the parent of the hierarchy widget, `iid` and `webUrl`, until `pageInfo.hasNextPage` is false |
-| `lastComments` | `POST …/graphql`, the same variables: `project.issues(first: 100, after)` with `iid` and `notes(last: 20)`, each note with `system`, `body`, `createdAt` and its author |
+| `recentComments` | `POST …/graphql`, the same variables: `project.issues(first: 100, after)` with `iid` and `notes(last: 20)`, each note with `system`, `body`, `createdAt` and its author |
 | `attachment` | `GET <address>`, an upload being `…/projects/<project>/uploads/<32 hexadecimal digits>/<file>` |
 | `labelEvents`, `milestoneEvents` | `GET /projects/<project>/issues/<number>/resource_label_events` and `…/resource_milestone_events`, `?per_page=100&page=<n>` |
 | `comments`, `addComment` | `GET /projects/<project>/issues/<number>/notes?per_page=100&page=<n>` and `POST …/notes` with `{"body": "<text>"}` |
@@ -733,6 +735,12 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 - **The last comments are read from the issues, not from the work items** (2026-12-23, #176), as in the reference:
   the notes of an issue are answered by older trackers that do not have the notes widget, and the inventory shows a
   comment only for a cached item. A task has no last comment for that reason.
+- **The read of the comments answers every recent comment, not the last one alone** (2026-12-25, #218): the learning
+  base keeps the comments people wrote (`machine-learning.md` R39), and the request already asked for the 20 last notes
+  of each issue. `recentComments()` replaces `lastComments()` in the interface, the request unchanged; `latestComments`
+  of the neutral model gives the backlog its last comment (`backlog.md` R19). The time the notes start at tells a reader
+  whether it holds every note of a work item or its last 20. Rejected: a second operation beside the first, which would
+  ask the tracker twice for the same notes at each refresh.
 - **Two reads, not one** (2026-12-23, #176): the hierarchy and the comments are separate operations so that a
   tracker that refuses the second leaves the first (`backlog.md` R19).
 - **The family is read in one page** (2026-12-19, #141): 100 children at most, an error beyond, and the comments

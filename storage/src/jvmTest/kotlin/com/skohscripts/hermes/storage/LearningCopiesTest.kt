@@ -100,7 +100,7 @@ class LearningCopiesTest {
             val snapshot = base.snapshot(copies.snapshotFile("2026-03-18"))
             val other = snapshot.copy(content = snapshot.content.copy(items = 5))
             val refused = assertFailsWith<IllegalStateException> { copies.write("2026-03-18", other) }
-            assertEquals("the copy holds 2 work items, 0 events and 0 forecasts, and the base 5 work items, 0 events and 0 forecasts", refused.message)
+            assertEquals("the copy holds 2 work items, 0 events, 0 comments and 0 forecasts, and the base 5 work items, 0 events, 0 comments and 0 forecasts", refused.message)
             assertEquals(listOf(first), copies.list())
             assertEquals(listOf("learning-2026-03-17.db.gz"), files())
             // A snapshot that is no base at all.

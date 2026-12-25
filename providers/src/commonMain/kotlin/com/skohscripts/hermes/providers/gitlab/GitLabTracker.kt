@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
@@ -224,12 +225,14 @@ class GitLabTracker(
         )
     }
 
-    override suspend fun lastComments(): Map<Long, HumanComment> = queryPages(LAST_COMMENTS_QUERY, "issues").mapNotNull { node ->
+    override suspend fun recentComments(): Map<Long, RecentComments> = queryPages(LAST_COMMENTS_QUERY, "issues").mapNotNull { node ->
         val number = node["iid"].text().toLongOrNull() ?: return@mapNotNull null
-        // The latest by its date; among equal dates, the one the tracker lists last.
-        val last = node["notes"]["nodes"].list().filter { it["system"].text() != "true" }.withIndex()
-            .maxWithOrNull(compareBy({ it.value["createdAt"].text() }, { it.index }))?.value ?: return@mapNotNull null
-        number to HumanComment(last["author"]["name"].text().ifEmpty { last["author"]["username"].text() }, last["body"].text(), last["createdAt"].text())
+        val notes = node["notes"]["nodes"].list()
+        // By their date; among equal dates, as the tracker lists them: the sort keeps that order.
+        val written = notes.filter { it["system"].text() != "true" }.sortedBy { it["createdAt"].text() }
+            .map { HumanComment(it["author"]["name"].text().ifEmpty { it["author"]["username"].text() }, it["body"].text(), it["createdAt"].text()) }
+        // Fewer notes than asked: they are all the notes of the work item.
+        number to RecentComments(written, if (notes.size < LAST_NOTES) null else notes.minOf { it["createdAt"].text() })
     }.toMap()
 
     /** Every node of the list [connection] of the project, page after page of 100, up to 10,000 (R31, R32). */
@@ -467,6 +470,9 @@ class GitLabTracker(
         /** Pages of 100 that a paged query reads at most (R31, R32): the bound of the read of the work items. */
         private const val QUERY_PAGES = 100
 
+        /** The notes that [LAST_COMMENTS_QUERY] asks of each work item. */
+        private const val LAST_NOTES = 20
+
         internal val HIERARCHY_QUERY = """
             query Hierarchy(${'$'}fullPath: ID!, ${'$'}after: String) {
               project(fullPath: ${'$'}fullPath) {
@@ -489,7 +495,7 @@ class GitLabTracker(
                   pageInfo { hasNextPage endCursor }
                   nodes {
                     iid
-                    notes(last: 20) { nodes { system body createdAt author { name username } } }
+                    notes(last: $LAST_NOTES) { nodes { system body createdAt author { name username } } }
                   }
                 }
               }
