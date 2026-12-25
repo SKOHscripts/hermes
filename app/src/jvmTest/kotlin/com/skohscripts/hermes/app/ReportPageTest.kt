@@ -72,7 +72,7 @@ class ReportPageTest {
     private fun section(html: String, heading: String) = visible(html.substringAfter(">$heading</h2>").substringBefore("<h2"))
 
     /** The essentials, in their card of figures: each name with its number, then its note. */
-    private fun essentials(html: String) = Regex("<dt>(.*?)</dt>\\s*<dd><span class=\"figure\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>", RegexOption.DOT_MATCHES_ALL)
+    private fun essentials(html: String) = Regex("<dt>(.*?)</dt>\\s*<dd><span class=\"figure(?: zero)?\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>", RegexOption.DOT_MATCHES_ALL)
         .findAll(html).map { listOf(visible(it.groupValues[1]), it.groupValues[2], it.groupValues[3]).filter(String::isNotEmpty).joinToString(" ") }.toList()
 
     /** The lines of the list under the heading [heading]. */

@@ -102,7 +102,7 @@ class SyncPageTest {
     private fun blockedBy(number: Long) = fake.workItem(PROJECT, number).description.substringAfter("## Blocked by", "")
 
     /** The card of figures of a page: each name with its number. */
-    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span></dd>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
+    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span></dd>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
 
     /** What the page "Synchronise" says it does, step by step. */
     private fun steps(html: String) = Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringAfter("<h2>What it does</h2>").substringBefore("</ol>")).map { visible(it.groupValues[1]) }.toList()

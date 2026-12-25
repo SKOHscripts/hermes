@@ -175,6 +175,27 @@ class ThemeTest {
         }
     }
 
+    /**
+     * application-theme R21: a zero, a share of zero, a dash, an unchanged and an unknown value say nothing, in the language of the
+     * page, and a figure that holds one is written as receding; a number that is not zero is left alone.
+     */
+    @Test
+    fun recedesWhatSaysNothing() {
+        for (quiet in listOf("0", " 0 ", "0 %", "0%", "0\u202F%", "0.0", "0,00 %", "–", "-", "=", "n/a")) assertTrue(recedes(quiet), quiet)
+        for (said in listOf("", "1", "10", "0.5", "40 %", "100 %", "#0", "0 d", "2026-01-01", "none", "n/d")) assertFalse(recedes(said), said)
+        try {
+            useLanguage("fr")
+            assertTrue(recedes("n/d"))
+            assertFalse(recedes("n/a"))
+        } finally {
+            useLanguage("en")
+        }
+        val figures = flat(createHTML().dl { figure("late", "0", "none"); figure("open", "12", "of 40"); figure("share", "0 %"); figure("due", NO_VALUE) })
+        assertTrue("<span class=\"figure zero\">0</span><span class=\"muted\">none</span>" in figures, figures)
+        assertTrue("<span class=\"figure\">12</span><span class=\"muted\">of 40</span>" in figures, figures)
+        assertTrue("<span class=\"figure zero\">0 %</span>" in figures && "<span class=\"figure zero\">–</span>" in figures, figures)
+    }
+
     /** application-theme R5: the line under the title of a page that reads the project names the project and its tracker in the secondary colour of the theme, and the other pages have none. */
     @Test
     fun mutesTheProjectLine() = runTest {
@@ -254,7 +275,7 @@ class ThemeTest {
                 val table = html.substringAfter("<form action=\"/work-items/bulk?state=open\"").substringBefore("</table>")
                 for (part in listOf(
                     "<span class=\"$MONO\"><a href=", "<td class=\"col-key fold-3\"><span class=\"$MONO\">0.2</span></td>", "<td class=\"col-date fold-4\"><span class=\"$MONO\">2026-",
-                    "<span class=\"chips\"><span class=\"chip\" title=", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
+                    "<span class=\"chips\"><span class=\"chip chip-label\" title=", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
                 )) assertTrue(part in table, part)
             }
         } finally {

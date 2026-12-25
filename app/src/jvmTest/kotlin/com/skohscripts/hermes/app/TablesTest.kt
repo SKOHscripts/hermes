@@ -59,6 +59,31 @@ class TablesTest {
     private fun body(html: String) =
         Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringAfter("class=\"col-main\"").substringAfter("<tbody>").substringBefore("</tbody>")).map { it.groupValues[1] }.toList()
 
+    /**
+     * application-theme R21: a label of the tracker is a tag that shows its scope apart, up to its last "::" or else the theme
+     * prefix of the profile; a label without a scope, one that is only a scope and one that starts with "::" are written whole; a
+     * number and a bar at zero recede, and no other.
+     */
+    @Test
+    fun splitsTheScopeOfALabel() {
+        fun tag(label: String, prefix: String? = null) = createHTML(prettyPrint = false).span { labelChip(label, prefix) }.removePrefix("<span>").removeSuffix("</span>")
+        fun whole(label: String) = "<span class=\"chip chip-label\" title=\"$label\">$label</span>"
+        assertEquals("<span class=\"chip chip-label\" title=\"state::review\"><span class=\"scope\">state::</span>review</span>", tag("state::review"))
+        assertEquals("<span class=\"chip chip-label\" title=\"team::web::front\"><span class=\"scope\">team::web::</span>front</span>", tag("team::web::front"))
+        // The theme labels of the profile have their own prefix, which is the scope of a theme.
+        assertEquals("<span class=\"chip chip-label\" title=\"theme:core\"><span class=\"scope\">theme:</span>core</span>", tag("theme:core", "theme:"))
+        assertEquals("<span class=\"chip chip-label\" title=\"theme:core::api\"><span class=\"scope\">theme:core::</span>api</span>", tag("theme:core::api", "theme:"))
+        // Without that prefix a lone colon is no scope: an hour holds one.
+        for (label in listOf("theme:core", "bug", "16:43", "state::", "::lost")) assertEquals(whole(label), tag(label), label)
+        for (label in listOf("bug", "theme:", "other:core")) assertEquals(whole(label), tag(label, "theme:"), label)
+        assertEquals(whole("bug"), tag("bug", ""))
+
+        // In a table: the cell of a number that is zero, and a bar at zero with its percentage.
+        val html = table(listOf(Row(1, "First", percent = 0), Row(2, "Second", labels = listOf("bug"), percent = 40)))
+        assertTrue("<td class=\"col-number zero\">0</td>" in html && "<td class=\"col-number\">1</td>" in html, html)
+        assertTrue("<span class=\"bar zero\"><progress max=\"100\" value=\"0\"" in html && "<span class=\"bar\"><progress max=\"100\" value=\"40\"" in html, html)
+    }
+
     /** application-theme R15: a header and a cell carry the class of the kind of their column, a column that names no kind is a text, and a label, a bar and the action of a row are written the same way on every page. */
     @Test
     fun writesAColumnWithItsKind() {
@@ -80,7 +105,7 @@ class TablesTest {
             "<td class=\"col-check\">box 1</td><td class=\"col-key\">#1</td><td class=\"col-main\" data-level=\"1\">First<div class=\"folded\">",
             "<td class=\"col-state fold-2\"></td>", "<td class=\"col-text fold-4\">ana</td>", "<td class=\"col-number\">1</td>", "<td class=\"col-date fold-3\"></td>",
             // A label says itself whole in its title, since the stylesheet cuts a long one.
-            "<td class=\"col-labels fold-5\"><span class=\"chips\"><span class=\"chip\" title=\"theme:core\">theme:core</span></span></td>",
+            "<td class=\"col-labels fold-5\"><span class=\"chips\"><span class=\"chip chip-label\" title=\"theme:core\">theme:core</span></span></td>",
             // A bar, its percentage beside it, and what the row adds under them.
             "<td class=\"col-progress\"><span class=\"bar\"><progress max=\"100\" value=\"40\" aria-label=\"Progress\"></progress><span class=\"bar-value\">40 %</span></span>" +
                 "<span class=\"bar-note muted\">of the plan</span></td>",
@@ -101,7 +126,7 @@ class TablesTest {
                 // The link of an action says what it is: no name before it.
                 "<span class=\"folded-2\"><a href=\"/edit/1\" aria-label=\"Edit #1\">Edit</a></span>" +
                 // The chips come last, without a name either.
-                "<span class=\"folded-5 folded-labels\"><span class=\"chips\"><span class=\"chip\" title=\"theme:core\">theme:core</span><span class=\"chip\" title=\"bug\">bug</span></span></span></div>",
+                "<span class=\"folded-5 folded-labels\"><span class=\"chips\"><span class=\"chip chip-label\" title=\"theme:core\">theme:core</span><span class=\"chip chip-label\" title=\"bug\">bug</span></span></span></div>",
             folded(1),
         )
         // No state, no label, no owner, no day: only the action is left.
@@ -162,7 +187,7 @@ class TablesTest {
             assertTrue(rows.isNotEmpty(), page)
             for (row in rows) {
                 // The ranks of the cells that hold a value, and those of the lines of the main cell: the same, one for one.
-                val cells = Regex("<td class=\"col-[a-z]+ fold-(\\d)\"(?: [^>]*)?>(.*?)</td>", RegexOption.DOT_MATCHES_ALL).findAll(row.replace(Regex("<div class=\"folded\">.*?</div>", RegexOption.DOT_MATCHES_ALL), ""))
+                val cells = Regex("<td class=\"col-[a-z]+ fold-(\\d)(?: zero)?\"(?: [^>]*)?>(.*?)</td>", RegexOption.DOT_MATCHES_ALL).findAll(row.replace(Regex("<div class=\"folded\">.*?</div>", RegexOption.DOT_MATCHES_ALL), ""))
                     .filter { it.groupValues[2].isNotEmpty() }.map { it.groupValues[1] }.toList()
                 val lines = Regex("<span class=\"folded-(\\d)(?: folded-labels)?\">").findAll(row).map { it.groupValues[1] }.toList()
                 assertEquals(cells.sorted(), lines.sorted(), "$page\n$row")

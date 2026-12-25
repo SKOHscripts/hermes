@@ -108,7 +108,7 @@ class DryRunTest {
     private fun written(html: String) = rows(html).filter { it.first() != "Work item" }.map { row -> row.map { it.substringBefore(" Description Before") } }
 
     /** The card of figures of a page: each name with its number. */
-    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span></dd>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
+    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span></dd>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
 
     private fun cached() = store.workItems(API, PROJECT).sortedBy { it.number }
 

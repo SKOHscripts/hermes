@@ -83,7 +83,7 @@ internal fun DL.figure(name: String, value: String, note: String? = null, tone: 
         figures.dt { if (href == null) +name else a(href = href) { +name } }
         figures.dd {
             // A day is never cut in two: the stylesheet gives it the room (application-theme R11).
-            span(if (LEADING_DAY.matchEntire(value) != null) "figure figure-day" else "figure") { +value }
+            span(if (LEADING_DAY.matchEntire(value) != null) "figure figure-day" else if (recedes(value)) "figure $ZERO" else "figure") { +value }
             if (note != null) if (tone != null) chip(note, tone) else span(SECONDARY) { +note }
         }
     }
@@ -91,6 +91,17 @@ internal fun DL.figure(name: String, value: String, note: String? = null, tone: 
 
 /** The state of a row as a chip (backlog R4, R15): green says closed, and the word is always there. */
 internal fun FlowOrPhrasingContent.stateChip(open: Boolean) = if (open) chip(message("state.open")) else chip(message("state.closed"), "done")
+
+/** The class of a value that says nothing, which the stylesheet writes in the secondary colour (application-theme R21). */
+internal const val ZERO = "zero"
+
+private val NOTHING = Regex("0(?:[.,]0+)?(?:[ \u00A0\u202F]?%)?")
+
+/**
+ * Whether [text] says nothing (application-theme R21): a zero, a share of zero, a dash for no value, "=" for no
+ * change, or the word of the catalogue for what is not known ("n/a").
+ */
+internal fun recedes(text: String): Boolean = text.trim().let { it == NO_VALUE || it == "-" || it == "=" || it == message("report.unknown") || NOTHING.matches(it) }
 
 /** The class of a line under the first line of a cell (application-theme R20). */
 internal const val SUB = "sub"

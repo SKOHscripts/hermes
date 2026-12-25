@@ -314,7 +314,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
             column("type", Kind.KEY, 4, cell = ofItem { item -> +message("type.${itemType(item.number, model.tracked).word()}") }),
             column("milestone", Kind.KEY, 3, cell = ofItem { item -> item.milestone?.takeIf(String::isNotEmpty)?.let { span(MONO) { +it } } }),
             column("assignees", Kind.TEXT, 4, cell = ofItem { item -> +item.assignees.joinToString(", ") }),
-            column("labels", Kind.LABELS, 5, cell = ofItem { item -> if (item.labels.isNotEmpty()) span("chips") { for (label in item.labels) labelChip(label) } }),
+            column("labels", Kind.LABELS, 5, cell = ofItem { item -> if (item.labels.isNotEmpty()) span("chips") { for (label in item.labels) labelChip(label, themes?.prefix) } }),
             column("completeness", Kind.TEXT, 3, cell = ofItem { item ->
                 // An incomplete item falls short: an outline, and what is missing in words under it.
                 val score = scores.getValue(item.number)

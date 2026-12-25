@@ -92,7 +92,7 @@ class ThemesPageTest {
     private fun lines(html: String) = Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]) }.toList()
 
     /** The figures of the page: "name: value", with the note in parentheses. */
-    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
+    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
         it.groupValues[1] + ": " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " ($note)" }
     }.toList()
 

@@ -389,6 +389,29 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertIn("size < 12", check)
         self.assertIn('closest("#plan-copy, #release-copy, table[style], svg', check)
 
+    def test_quiet_values_and_label_tags(self):
+        """application-theme R21: a value that says nothing is in the secondary colour, a label is a tag on the set-in ground with a hairline ring, its scope quiet, and no chip but the three states has a hue."""
+        rules = RULES()
+        self.assertEqual({"color": "var(--text-2)"}, rules[".zero, .figure.zero, .table-card td.zero"])
+        self.assertEqual(
+            {"background": "var(--sunken)", "color": "var(--text)", "box-shadow": "inset 0 0 0 var(--line-width) var(--hairline)"},
+            rules[".chip-label"],
+        )
+        self.assertEqual({"color": "var(--text-2)"}, rules[".chip-label .scope"])
+        self.assertEqual({"background": "var(--card)"}, rules["tr:hover .chip-label"])
+        # The application's stylesheet gives a chip no colour but the neutral ones of the tag.
+        neutral = {"sunken", "card", "text", "text-2", "hairline", "line-width"}
+        for selector, body in rules.items():
+            if ".chip" in selector:
+                read = set(re.findall(r"var\(--([a-z0-9-]+)", " ".join(value for name, value in body.items() if name in ("background", "color", "box-shadow"))))
+                self.assertEqual(set(), read - neutral, selector)
+        # The pages write the three states, a value that falls short and the tag: never a chip of another hue of the theme.
+        sources = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "app" / "src" / "jvmMain" / "kotlin").rglob("*.kt"))
+        self.assertEqual(set(), set(re.findall(r"chip-([a-z]+)", sources)) - {"label", "watch", "error", "done", "short"})
+        tones = set(re.findall(r'\bchip\((?:[^()]|\([^()]*\))*, "([a-z]+)"\)', sources)) | set(re.findall(r'tone = "([a-z]+)"', sources))
+        self.assertEqual(set(), tones - {"watch", "error", "done", "short"})
+        self.assertGreaterEqual(tones, {"watch", "error", "done"})
+
 
 if __name__ == "__main__":
     unittest.main()

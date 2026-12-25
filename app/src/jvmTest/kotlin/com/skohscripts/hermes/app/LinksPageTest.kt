@@ -434,7 +434,7 @@ class LinksPageTest {
     private fun listed(html: String) = rows(html).map { request(it[0]) }.filter { it.startsWith("#") }.map { it.substringBefore(" ") }
 
     /** The card of figures: each name, the address it leads to, its value and its note. */
-    private fun figures(html: String) = Regex("<dt>(?:<a href=\"([^\"]*)\">)?([^<]+)(?:</a>)?</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>")
+    private fun figures(html: String) = Regex("<dt>(?:<a href=\"([^\"]*)\">)?([^<]+)(?:</a>)?</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>")
         .findAll(html).map { listOf(it.groupValues[2], it.groupValues[3], it.groupValues[4], it.groupValues[1]) }.toList()
 
     /** links R3, R10, R16, R17, R19: the page counts every link in a card of figures, each count but the first two a link to its filter, says the drift of a row, and shows one table per batch, or per version, in the order of the dashboard. A table leaves out the column that its caption says, and a link never read says so. */

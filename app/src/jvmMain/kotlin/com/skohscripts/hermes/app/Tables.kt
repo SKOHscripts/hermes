@@ -143,7 +143,9 @@ internal fun <R> FlowContent.dataTable(
                     tr {
                         row?.invoke(this, item)
                         for (column in columns) {
-                            td(column.classes) {
+                            // A number that says nothing recedes (R21): the cell is written apart first, to read what it says.
+                            val quiet = column.kind == Kind.NUMBER && recedes(TAG.replace(createHTML(prettyPrint = false).span { column.cell(this, item) }, ""))
+                            td(if (quiet) "${column.classes} $ZERO" else column.classes) {
                                 column.mark?.invoke(this, item)
                                 column.cell(this, item)
                                 if (column.kind == Kind.MAIN) folded(folding, item)
@@ -156,10 +158,24 @@ internal fun <R> FlowContent.dataTable(
     }
 }
 
-/** A label of the tracker in a chip (application-theme R15): a long one is cut by the stylesheet, and its title holds the whole of it. */
-internal fun FlowOrPhrasingContent.labelChip(label: String) = span("chip") {
+private val TAG = Regex("<[^>]*>")
+
+/** The separator of a scoped label of the tracker: what precedes the last one is the scope of the label. */
+private const val SCOPE = "::"
+
+/**
+ * A label of the tracker as a tag (application-theme R15, R21): a long one is cut by the stylesheet, and its title
+ * holds the whole of it. Its scope, what it holds up to its last "::" or else [themePrefix], the prefix of the
+ * theme labels of the profile, is written apart from its value; a label without a scope, or that is only one, is
+ * written whole.
+ */
+internal fun FlowOrPhrasingContent.labelChip(label: String, themePrefix: String? = null) = span("chip chip-label") {
+    val cut = label.lastIndexOf(SCOPE).takeIf { it > 0 }?.plus(SCOPE.length)
+        ?: themePrefix?.takeIf { it.isNotEmpty() && label.startsWith(it) }?.length
     title = label
-    +label
+    if (cut == null || cut == label.length) return@span +label
+    span("scope") { +label.substring(0, cut) }
+    +label.substring(cut)
 }
 
 /**
@@ -167,7 +183,8 @@ internal fun FlowOrPhrasingContent.labelChip(label: String) = span("chip") {
  * on its line. [name] says what the bar measures to who does not see it, and [note] what the row adds, under them.
  */
 internal fun FlowContent.bar(percent: Int, text: String, name: String, note: String? = null) {
-    span("bar") {
+    // A bar at zero recedes with its percentage (R21).
+    span(if (recedes(text)) "bar $ZERO" else "bar") {
         progress {
             max = "100"
             value = "$percent"

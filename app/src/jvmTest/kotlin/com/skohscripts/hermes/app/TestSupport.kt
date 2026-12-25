@@ -44,9 +44,12 @@ internal fun writing(profile: Profile, store: LocalStore) = DryRun(store, profil
 
 private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
 
+/** The scope of a label tag (application-theme R21), which a reader sees joined to its value. */
+private val SCOPE = Regex("<span class=\"scope\">([^<]*)</span>")
+
 /** What a reader sees of a page: without its script and its tags, its spaces collapsed. */
 fun visible(html: String): String =
-    html.replace(Regex("<script>.*?</script>", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("<[^>]+>"), " ").unescaped().replace(Regex("\\s+"), " ").trim()
+    html.replace(Regex("<script>.*?</script>", RegexOption.DOT_MATCHES_ALL), "").replace(SCOPE, "$1").replace(Regex("<[^>]+>"), " ").unescaped().replace(Regex("\\s+"), " ").trim()
 
 /** The lines of the folded values of a row (application-theme R16), which a card at its full width does not draw. */
 private val FOLDED = Regex("<div class=\"folded\">.*?</div>", RegexOption.DOT_MATCHES_ALL)

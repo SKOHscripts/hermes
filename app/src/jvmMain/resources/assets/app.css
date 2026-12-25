@@ -179,6 +179,16 @@ label:has(> input:is([type="checkbox"], [type="radio"])), label :is(input, selec
   }
 }
 
+/* ---- What says nothing recedes (R21): a zero, an empty value, a dash, an unchanged or an unknown one, in a card
+   of figures and in the cell of a number; a bar at zero, with its percentage ------------------------------------- */
+.zero, .figure.zero, .table-card td.zero { color: var(--text-2); }
+/* A label of the tracker is a quiet tag, set into its card with a hairline ring: a filled chip is always a state
+   that the application tells (R8). Its scope is quiet, its value is read. */
+.chip-label { background: var(--sunken); color: var(--text); box-shadow: inset 0 0 0 var(--line-width) var(--hairline); }
+.chip-label .scope { color: var(--text-2); }
+/* Under the pointer its row takes a veil: the tag stands out of it on the colour of the card. */
+tr:hover .chip-label { background: var(--card); }
+
 /* ---- Notices: a status, an alert, a note ------------------------------------------------------------------------ */
 [role="status"], [role="alert"] { padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); }
 [role="status"] { background: var(--select); color: var(--on-select); }

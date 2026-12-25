@@ -147,7 +147,7 @@ class MilestonesPageTest {
         store.replaceProjectCache(API, PROJECT, cache, milestones)
         val html = client.get("/milestones").bodyAsText()
         // The card of figures: the throughput and its period, the effort that remains, the open milestones and those with a due date.
-        fun figures(page: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">([^<]+)</span>(?:<span class=\"chip chip-watch\">([^<]+)</span>)?</dd>").findAll(page).map {
+        fun figures(page: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">([^<]+)</span>(?:<span class=\"chip chip-watch\">([^<]+)</span>)?</dd>").findAll(page).map {
             it.groupValues[1] + ": " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " [$note]" }
         }.toList()
         assertTrue("<section class=\"card\" aria-label=\"Figures\">" in html, html)

@@ -304,7 +304,7 @@ class BacklogPageTest {
             "<a href=\"/work-items\" aria-current=\"page\">Work items</a>", "<a href=\"/to-do\">To do</a>",
         )) assertTrue(part in nothing, part)
         for (absent in listOf("<table", "action=\"/work-items\"", "work-items.csv", "<details", "class=\"figures\"")) assertFalse(absent in nothing, absent)
-        fun cached(html: String) = Regex("<dt>in the cache</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>").find(html)?.groupValues?.get(1)
+        fun cached(html: String) = Regex("<dt>in the cache</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span>").find(html)?.groupValues?.get(1)
 
         cache(item(1))
         assertEquals("1", cached(client.get("/work-items").bodyAsText()))
@@ -398,7 +398,7 @@ class BacklogPageTest {
     fun countsTheFilteredList() = pages { client ->
         cache(item(1, milestone = "1.0"), item(2, open = false, milestone = "1.0"), item(3, open = false, milestone = "1.0"), item(4))
         linked(2)
-        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html.substringAfter("aria-label=\"Figures\">").substringBefore("</section>")).map {
+        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html.substringAfter("aria-label=\"Figures\">").substringBefore("</section>")).map {
             it.groupValues[1] + " " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " ($note)" }
         }.toList()
         val all = client.get("/work-items").bodyAsText()
@@ -459,8 +459,8 @@ class BacklogPageTest {
             for (part in listOf(
                 "<td class=\"col-state fold-2\"><span class=\"chip chip-done\">closed</span></td>", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
                 // A label is cut at the width of a chip: its title says it whole.
-                "<td class=\"col-labels fold-5\"><span class=\"chips\"><span class=\"chip\" title=\"state::doing\">state::doing</span>" +
-                    "<span class=\"chip\" title=\"theme:core\">theme:core</span><span class=\"chip\" title=\"bug\">bug</span></span></td>",
+                "<td class=\"col-labels fold-5\"><span class=\"chips\"><span class=\"chip chip-label\" title=\"state::doing\"><span class=\"scope\">state::</span>doing</span>" +
+                    "<span class=\"chip chip-label\" title=\"theme:core\"><span class=\"scope\">theme:</span>core</span><span class=\"chip chip-label\" title=\"bug\">bug</span></span></td>",
                 "<td class=\"col-text fold-3\"><span class=\"chip\">4/4</span></td>", "<span class=\"chip chip-short\">2/4</span><br><span class=\"sub\">no theme, no assignee</span>",
                 "<td class=\"col-key fold-3\"><span class=\"mono\">1.0</span></td>", "<td class=\"col-date fold-4\"><span class=\"mono\">2026-03-10</span></td>",
             )) assertTrue(part in html, part)

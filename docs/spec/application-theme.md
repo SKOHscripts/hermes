@@ -572,10 +572,10 @@ no value of its own and nothing fetched from elsewhere.
   of R20, each reading the theme's type tokens (`type-body-s`, `line-note`, `weight-medium`, `weight-semibold`,
   `type-mono-in-note`…).
   `tools/layout_check.mjs` also lists a text whose computed size is under 12 px, outside the blocks a copy takes.
-- What recedes (R21): `figure` (`Theme.kt`) and the cells of a numeric column (`Tables.kt`) add the class `zero`
-  from `recedes(text)`, one function that knows the values that say nothing; `labelChip` (`Tables.kt`) writes the
-  tag of a label, `chip chip-label`, with its scope in a `span` of class `scope`, from the theme prefix of the
-  profile.
+- What recedes (R21): `figure` (`Theme.kt`), the cells of a numeric column and `bar` at zero (`Tables.kt`) add the
+  class `ZERO`, "zero", from `recedes(text)`, one function that knows the values that say nothing;
+  `labelChip(label, themePrefix)` (`Tables.kt`) writes the tag of a label, `chip chip-label`, with its scope in a
+  `span` of class `scope`, from the theme prefix of the profile, which "Work items" and "Categorise" give it.
 - The dots (R22): `themeDots(themes)` (`ThemesPage.kt`) gives each theme of the project its index, 1 to 5 or none,
   once per page, from the list of `themes.md` R1; `kind kind-<n>` on the name of a theme and on the tag of its
   label. `assets/app.css` draws the dot before the name from `kind-1` to `kind-5`, `dot` wide.
@@ -861,6 +861,11 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   chips read as states. The scope is cut at the last "::", the convention of scoped labels, and at the theme prefix
   of the profile, the one separator the profile declares; a lone ":" is not a scope, as an address or a time
   holds one.
+- **What recedes is read from what the cell says** (2026-12-25, #244): `dataTable` writes the cell of a numeric
+  column apart first, strips its tags and asks `recedes`, so that no page says twice what its column holds. Only
+  the columns of kind `NUMBER` are asked: a text that reads "0" in another column is a value. A table that a page
+  writes by hand (`cardTable`) names no kind and recedes nothing. The word for what is not known is the one of the
+  catalogue (`report.unknown`), so that "n/d" recedes on a French page.
 - **Five dots, by first level, in alphabetical order** (2026-12-25, #244; the owner chose the dots on 2026-12-25,
   the source of their colours is asked): tokens can be tested for contrast and told apart with a colour-vision
   deficiency, the colour of a label in the tracker cannot. By first level, or the sub-themes of one theme would
