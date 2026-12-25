@@ -2,10 +2,13 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.RequestInfo
+import com.skohscripts.hermes.core.dependencies.RunDuration
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -19,14 +22,22 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import java.io.File
+import java.time.Instant
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 private const val API = "https://gitlab.example.org/api/v4"
 private const val PROJECT = "example-group/example-project"
@@ -42,17 +53,49 @@ class SyncPageTest {
     )
     private val err = mutableListOf<String>()
 
+    /** The time a progress page reads, and the instant a duration is kept at: a minute later at each one. */
+    private val ticks = TestTimeSource()
+    private var kept = Instant.parse("2026-03-01T09:00:00Z")
+
+    /** What the tests do when the synchronisation reads the work items of the project or changes one: the tracker is asked after it. */
+    private var onTracker: suspend () -> Unit = {}
+    private val watched = object : DeliveryTracker by tracker {
+        override suspend fun workItems(): List<WorkItem> {
+            onTracker()
+            return tracker.workItems()
+        }
+
+        override suspend fun update(number: Long, change: WorkItemChange): WorkItem {
+            onTracker()
+            return tracker.update(number, change)
+        }
+    }
+
     @AfterTest
     fun close() = store.close()
 
     private fun item(number: Long, title: String, description: String = "Goal") =
         WorkItem(number, title, WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/$number", description, projectId = 1)
 
-    private fun pages(profile: Profile = example, requests: StubRequests? = this.requests, check: suspend (HttpClient, LinkSync) -> Unit) = testApplication {
-        val sync = LinkSync(profile, store, writing(profile, store), requests, err::add, tracker)
-        application { syncPage(profile, store, Notice(), sync, tracker, err::add, writing(profile, store)) }
+    /** The pages; a synchronisation is waited for to its end, unless a test gives it less [patience] (dependencies R41). */
+    private fun pages(
+        profile: Profile = example,
+        requests: StubRequests? = this.requests,
+        patience: Duration = Duration.INFINITE,
+        check: suspend (HttpClient, LinkSync) -> Unit,
+    ) = testApplication {
+        // One time for every sync of a test: the block it stamps does not change with the minute the test runs at.
+        val sync = LinkSync(profile, store, writing(profile, store), requests, err::add, watched, clock = { Instant.parse("2026-03-01T09:00:00Z") })
+        application {
+            syncPage(profile, store, Notice(), sync, watched, err::add, writing(profile, store), patience = patience, ticks = ticks, now = { kept.also { kept = it.plusSeconds(60) } })
+        }
         check(createClient { followRedirects = false }, sync)
     }
+
+    /** What the progress page says of the step and of the time spent, and its bar with what follows it. */
+    private fun status(html: String) = Regex("<p role=\"status\">([^<]*)</p>").find(html)!!.groupValues[1]
+
+    private fun bar(html: String) = Regex("<p>(<progress[^>]*></progress>[^<]*)</p>").find(html)!!.groupValues[1]
 
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/sync").bodyAsText())?.groupValues?.get(1)?.replace("&quot;", "\"")
 
@@ -84,6 +127,116 @@ class SyncPageTest {
         assertEquals(fromLinks + (105L to RequestInfo("9.0", "Closed", done = true, subject = "By hand", batch = "Batch Z")), known)
         // Without the key of the request tracker, the links alone.
         assertEquals(fromLinks, knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), null))
+    }
+
+    /** dependencies R41, R42: a synchronisation that outlasts the wait is followed on its page and goes on to its end, a second one starts none, and one that stops says why; the page names each step in turn and the time spent, loads itself again, and leads to where the synchronisation ended. */
+    @Test
+    fun followsALongSynchronisation() {
+        pages(patience = Duration.ZERO) { client, sync ->
+            suspend fun progress() = client.get("/sync/progress")
+            suspend fun ended() = withTimeout(30.seconds) {
+                while (progress().status != HttpStatusCode.SeeOther) delay(20)
+                progress().headers[HttpHeaders.Location]
+            }
+            // None ran since the start: the page leads to "Synchronise".
+            assertEquals(HttpStatusCode.SeeOther to "/sync", progress().let { it.status to it.headers[HttpHeaders.Location] })
+
+            sync.links.change { listOf(RequestLink(101, listOf(12))) }
+            val reached = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            val steps = mutableListOf<String>()
+            suspend fun step() {
+                steps += status(progress().bodyAsText()).substringBefore(".")
+            }
+            requests.onRead = {
+                step()
+                reached.complete(Unit)
+                gate.await()
+            }
+            onTracker = { step() }
+            val answer = client.post("/sync")
+            assertEquals(HttpStatusCode.SeeOther to "/sync/progress", answer.status to answer.headers[HttpHeaders.Location])
+            reached.await()
+            ticks += 65.seconds
+            val page = progress().bodyAsText()
+            for (part in listOf(
+                "<title>Synchronisation in progress · HERMES</title>", "<meta content=\"2\" http-equiv=\"refresh\">", "<h1>Synchronisation in progress</h1>",
+                "<a href=\"/sync\" aria-current=\"true\">Synchronise</a>", "<a href=\"/sync\" class=\"button button-secondary\">Back to Synchronise</a>",
+                "<p>The synchronisation goes on if you leave this page: its result is in the history.</p>",
+            )) assertTrue(part in page, "$part\n$page")
+            assertEquals("Reading the requests. Started 1 min 05 s ago.", status(page))
+            assertEquals("<progress max=\"100\" aria-label=\"Progress of the synchronisation\"></progress> No earlier run to learn from: the time left is shown from the next one.", bar(page))
+
+            // Another one starts none, and the page "Synchronise" names the one that runs in place of its buttons.
+            val second = client.post("/sync")
+            assertEquals(HttpStatusCode.SeeOther to "/sync/progress", second.status to second.headers[HttpHeaders.Location])
+            val home = client.get("/sync").bodyAsText()
+            assertTrue("A synchronisation is running. <a href=\"/sync/progress\" class=\"button button-secondary\">Follow it</a>" in home && "<form action=\"/sync\"" !in home, home)
+            assertEquals(null, client.notice())
+
+            gate.complete(Unit)
+            assertEquals("/sync", ended())
+            assertEquals(
+                listOf("Reading the requests", "Reading the project", "Planning the dependency run", "Sending the writes", "Reading the project again"),
+                steps.filterIndexed { index, step -> index == 0 || steps[index - 1] != step },
+            )
+            // One synchronisation ran, and its notice waited for the page.
+            assertEquals(1, store.history(API, PROJECT, 100).map { it.run }.distinct().size)
+            val after = client.get("/sync").bodyAsText()
+            assertTrue("<p role=\"status\">Synchronised: 1 request read" in after && "<form action=\"/sync\"" in after && "A synchronisation is running." !in after, after)
+
+            // One that stops on an error nobody expected says so where its result would be, and on the standard error.
+            requests.onRead = {}
+            onTracker = { error("the disk is full") }
+            client.post("/sync")
+            assertEquals("/sync", ended())
+            assertEquals("The synchronisation stopped: the disk is full. The history says what was done.", client.notice())
+            assertTrue("sync: the disk is full" in err, "$err")
+        }
+    }
+
+    /** dependencies R43: a synchronisation that went to its end keeps how long it lasted under its kind, one whose refresh failed keeps nothing, and the next one of the kind shows the time left from their mean, then that it is late. */
+    @Test
+    fun learnsHowLongASynchronisationLasts() {
+        pages { client, sync ->
+            sync.links.change { listOf(RequestLink(101, listOf(12))) }
+            var shown = ""
+
+            /** A synchronisation that lasts [seconds], and what its page showed at the end of its first reading of the project. */
+            suspend fun lasting(seconds: Int): String {
+                var first = true
+                onTracker = {
+                    if (first) {
+                        first = false
+                        ticks += seconds.seconds
+                        shown = client.get("/sync/progress").bodyAsText()
+                    }
+                }
+                client.post("/sync")
+                return bar(shown)
+            }
+            fun kept() = store.setting(API, PROJECT, "sync.durations")?.let { Json.decodeFromString<List<RunDuration>>(it) }.orEmpty().map { it.kind to it.seconds }
+
+            assertEquals("<progress max=\"100\" aria-label=\"Progress of the synchronisation\"></progress> No earlier run to learn from: the time left is shown from the next one.", lasting(240))
+            assertEquals("Reading the project. Started 4 min 00 s ago.", status(shown))
+            assertEquals(listOf("sent" to 240.0), kept())
+            assertEquals("<progress max=\"100\" value=\"41\" aria-label=\"Progress of the synchronisation\"></progress> About 2 min 20 s left: the earlier runs lasted 4 min 00 s on average.", lasting(100))
+            // The mean of 240 and 100 seconds is spent: the bar stays short of its end.
+            assertEquals("<progress max=\"100\" value=\"99\" aria-label=\"Progress of the synchronisation\"></progress> Longer than the earlier runs, which lasted 2 min 50 s on average.", lasting(200))
+            assertEquals(listOf("sent" to 240.0, "sent" to 100.0, "sent" to 200.0), kept())
+
+            // A refresh that fails keeps nothing: its duration says nothing of a whole synchronisation.
+            fake.fault = Fault.Status(500)
+            lasting(999)
+            assertEquals(3, kept().size)
+            fake.fault = null
+
+            // What the dry run holds back ends sooner: its durations are kept, and read, apart.
+            writing(example, store).turn(true)
+            assertTrue(lasting(50).endsWith("No earlier run to learn from: the time left is shown from the next one."), shown)
+            assertEquals("<progress max=\"100\" value=\"40\" aria-label=\"Progress of the synchronisation\"></progress> About 30 s left: the earlier runs lasted 50 s on average.", lasting(20))
+            assertEquals(listOf("sent" to 240.0, "sent" to 100.0, "sent" to 200.0, "planned" to 50.0, "planned" to 20.0), kept())
+        }
     }
 
     /** dependencies R30: the request sync, the refresh, then the run, their sentences in one notice and the cache as the tracker is after the writes; a failed refresh leaves the run out; a profile without dependency settings has no run. The page says its steps, and why this profile leaves one out. */

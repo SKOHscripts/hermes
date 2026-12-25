@@ -301,14 +301,14 @@ no value of its own and nothing fetched from elsewhere.
 - `app/build.gradle.kts`: the task `suiteTheme` copies `tokens.css`, `theme.css` and `fonts/` of
   `wip/tools/suite/` under `assets/` of the generated resources, and fails when the submodule is empty; `app.css`
   and `app.js` are resources of the application.
-- `Theme.kt`: `themeAssets()` serves the resources of `assets/` under `/assets/`; `HTML.pageHead(title)` writes
-  the head of every page (R3); `pagesNav` of `ToDoView.kt` writes the header (R4) from `HEADINGS`, the headings
-  with their pages, and `headingsFor` gives those of a viewer. The place of a page is the longest address of the
-  navigation that its own address equals or starts with, up to a "/". The first row is a `nav` of class `tabs`,
-  the second one of class `subtabs`, named by its heading; `aria-current` is `page` on the page shown and `true`
-  on its heading and on a page it is under.
-  `MAIN_BUTTON` is the class of the main button of a page (R9), which each page gives to its one button, and
-  `SECONDARY` the class of the project line under a title (R5); both are classes of the theme.
+- `Theme.kt`: `themeAssets()` serves the resources of `assets/` under `/assets/`; `HTML.pageHead(title, reload)`
+  writes the head of every page (R3), with the seconds after which a page asks for itself again (`dependencies.md`
+  R42); `pagesNav` of `ToDoView.kt` writes the header (R4) from `HEADINGS`, the headings with their pages, and
+  `headingsFor` gives those of a viewer. The place of a page is the longest address of the navigation that its own
+  address equals or starts with, up to a "/". The first row is a `nav` of class `tabs`, the second one of class
+  `subtabs`, named by its heading; `aria-current` is `page` on the page shown and `true` on its heading and on a page
+  it is under. `MAIN_BUTTON` is the class of the main button of a page (R9), which each page gives to its one button,
+  and `SECONDARY` the class of the project line under a title (R5); both are classes of the theme.
 - `RoleGate.kt`: `/assets/` passes the gate for a reading (R2).
 
 ### Data model and migrations

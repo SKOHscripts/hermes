@@ -7,10 +7,13 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.dependencies.DependencyRun
+import com.skohscripts.hermes.core.dependencies.RunDuration
 import com.skohscripts.hermes.core.dependencies.RequestInfo
 import com.skohscripts.hermes.core.dependencies.RunPlan
 import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
+import com.skohscripts.hermes.core.dependencies.keepRun
+import com.skohscripts.hermes.core.dependencies.runEstimate
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.statusIsSolvable
@@ -21,14 +24,23 @@ import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.html.respondHtml
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.html.ButtonType
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
@@ -40,7 +52,53 @@ import kotlinx.html.h2
 import kotlinx.html.li
 import kotlinx.html.ol
 import kotlinx.html.p
+import kotlinx.html.progress
 import kotlinx.html.role
+import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+
+/** The page that follows a synchronisation as it runs (dependencies R42). */
+internal const val PROGRESS_PAGE = "/sync/progress"
+
+/** The kinds of synchronisation whose durations are kept apart (dependencies R43): one that sent its writes, one that held them back. */
+internal const val SENT_RUN = "sent"
+internal const val PLANNED_RUN = "planned"
+
+/** The setting of a project that keeps how long its synchronisations lasted (dependencies R43). */
+internal const val RUN_DURATIONS = "sync.durations"
+
+/** The steps of a synchronisation, as its progress page names them (dependencies R42). */
+internal enum class SyncStep(val key: String) {
+    STARTING("sync.progress.starting"),
+    REQUESTS("sync.progress.requests"),
+    REFRESH("sync.progress.refresh"),
+    PLAN("sync.progress.plan"),
+    SEND("sync.progress.send"),
+    REREAD("sync.progress.reread"),
+}
+
+/** A synchronisation started from the page: its [estimate] in seconds, 0 without one, its [step], and where it [ended] (dependencies R41 to R43). */
+private class Running(val estimate: Int) {
+    @Volatile var step = SyncStep.STARTING
+
+    /** When it had its turn; `null` while another operation holds it. */
+    @Volatile var started: TimeMark? = null
+
+    @Volatile var ended = "/sync"
+    lateinit var job: Job
+}
+
+/** A time in [seconds] as the progress page reads it: "45 s", "4 min 05 s" (dependencies R43). */
+internal fun spell(seconds: Int): String {
+    val under = message("duration.seconds", if (seconds < 60) "$seconds" else "${seconds % 60}".padStart(2, '0'))
+    return if (seconds < 60) under else "${message("duration.minutes", "${seconds / 60}")} $under"
+}
 
 /**
  * What the application knows of the requests, for the dependency run (dependencies R29): the links read at least once,
@@ -73,7 +131,8 @@ internal suspend fun knownRequests(
 
 /**
  * "Synchronise everything" and the preview of the dependency run (dependencies R29 to R31, links R15): the request sync
- * of [sync], the refresh of the cache from [tracker], then the run.
+ * of [sync], the refresh of the cache from [tracker], then the run. A synchronisation runs apart from its request, which
+ * waits for it during [patience], and its progress page reads the time on [ticks] (R41 to R43).
  */
 internal fun Application.syncPage(
     profile: Profile,
@@ -85,8 +144,16 @@ internal fun Application.syncPage(
     dryRun: DryRun,
     journal: Journal = Journal(store, profile),
     record: Record? = null,
+    patience: Duration = 1.seconds,
+    ticks: TimeSource = TimeSource.Monotonic,
+    now: () -> Instant = Instant::now,
 ) {
     val delivery = profile.deliveryTracker
+    // A synchronisation outlives the request that started it (R41), and stops with the application.
+    val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    monitor.subscribe(ApplicationStopped) { background.cancel() }
+    val starting = Mutex()
+    val last = AtomicReference<Running?>()
 
     /**
      * The run with what is known of the requests and the requests of the links; `null` without dependency settings. It
@@ -120,11 +187,15 @@ internal fun Application.syncPage(
      * Plans a whole synchronisation and sends nothing (dry-run R6, links R24): what the links would write, then, after
      * [between], the run on what these writes would leave. A sentence of [between] leaves the run out, and says why.
      */
-    suspend fun plan(failed: (String) -> Unit, between: suspend (LinkSync.Reading?) -> String? = { null }): Whole {
+    suspend fun plan(failed: (String) -> Unit, step: (SyncStep) -> Unit = {}, between: suspend (LinkSync.Reading?) -> String? = { null }): Whole {
         val planning = PlanningTracker(tracker)
-        val reading = sync.requests?.let { sync.plan(it, planning, failed = failed) }
+        val reading = sync.requests?.let {
+            step(SyncStep.REQUESTS)
+            sync.plan(it, planning, failed = failed)
+        }
         val changes = planning.writes.toList()
         val stopped = between(reading)
+        if (stopped == null && profile.dependencies != null) step(SyncStep.PLAN)
         val run = if (stopped != null) null else run(planning, reading?.result?.links, changes.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after })
         val (planned, noRun) = try {
             run?.plan() to (stopped ?: message("sync.noRun").takeIf { run == null })
@@ -156,35 +227,86 @@ internal fun Application.syncPage(
         return sentence to (failed.size < results.size)
     }
 
-    /** "Synchronise everything", with the number of writes a person [confirmed] (dependencies R30, dry-run R6 to R9). */
-    suspend fun everything(confirmed: Int?, entries: Journal.Run): SyncEnd {
+    /**
+     * "Synchronise everything", with the number of writes a person [confirmed] (dependencies R30, dry-run R6 to R9); it
+     * says each [step] it starts, and answers how it ends and whether every refresh succeeded (R42, R43).
+     */
+    suspend fun everything(confirmed: Int?, entries: Journal.Run, step: (SyncStep) -> Unit): Pair<SyncEnd, Boolean> {
         val dry = dryRun.isOn()
         val sentences = mutableListOf<String>()
-        val whole = plan(sync.failures(entries)) { reading ->
+        var fresh = false
+        val whole = plan(sync.failures(entries), step) { reading ->
             reading?.let { sync.keep(it, entries) }
-            val (sentence, fresh) = refresh(entries)
+            step(SyncStep.REFRESH)
+            val (sentence, refreshed) = refresh(entries)
+            fresh = refreshed
             sentences += sentence
-            sentence.takeUnless { fresh }
+            sentence.takeUnless { refreshed }
         }
         val planned = whole.planned
         dryRun.hold(Operation(message("sync.heading"), "/sync", "/sync"), planned, dry, confirmed)?.let { note ->
             if (planned.size > 0) entries.info(note)
-            return SyncEnd(note, held = true)
+            return SyncEnd(note, held = true) to fresh
         }
+        if (whole.reading != null || planned.run != null) step(SyncStep.SEND)
         whole.reading?.let { sentences.add(0, sync.send(it, entries)) }
         if (whole.run != null) {
             val (sentence, wrote) = planned.run?.let { apply(whole.run, it, entries) } ?: (planned.noRun.orEmpty() to false)
             sentences += sentence
             // The pages show the cache: read again what the run wrote.
-            if (wrote) refresh(entries, said = false).takeIf { !it.second }?.let { sentences += it.first }
+            if (wrote) {
+                step(SyncStep.REREAD)
+                refresh(entries, said = false).takeIf { !it.second }?.let {
+                    fresh = false
+                    sentences += it.first
+                }
+            }
         }
-        return SyncEnd(sentences.joinToString(" "), held = false)
+        return SyncEnd(sentences.joinToString(" "), held = false) to fresh
+    }
+
+    /** How long the synchronisations of the project lasted, the oldest first (R43); none when the setting cannot be read. */
+    fun durations(): List<RunDuration> =
+        store.setting(delivery.apiUrl, delivery.project, RUN_DURATIONS)?.let { runCatching { Json.decodeFromString<List<RunDuration>>(it) }.getOrNull() }.orEmpty()
+
+    /**
+     * Starts a synchronisation apart from the request that asks for it (R41): it waits for its turn, runs, keeps how
+     * long it lasted when it went to its end (R43), then leaves its notice and says where it ended.
+     */
+    suspend fun start(confirmed: Int?): Running {
+        val kind = if (dryRun.isOn()) PLANNED_RUN else SENT_RUN
+        val running = Running(withContext(Dispatchers.IO) { runEstimate(durations(), kind) })
+        running.job = background.launch {
+            val end = try {
+                sync.syncing.withLock {
+                    val mark = ticks.markNow().also { running.started = it }
+                    val (end, complete) = journal.record("sync") { entries -> everything(confirmed, entries) { running.step = it } }
+                    if (complete) {
+                        // To the second: the instants are compared as texts.
+                        val lasted = RunDuration(if (end.held) PLANNED_RUN else SENT_RUN, mark.elapsedNow().inWholeMilliseconds / 1000.0, "${now().truncatedTo(ChronoUnit.SECONDS)}")
+                        withContext(Dispatchers.IO) { store.saveSetting(delivery.apiUrl, delivery.project, RUN_DURATIONS, Json.encodeToString(keepRun(durations(), lasted))) }
+                    }
+                    end
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Nobody waits for the answer any more: what stopped it is said where its result would be.
+                val reason = e.message ?: e::class.simpleName.orEmpty()
+                err("sync: $reason")
+                SyncEnd(message("sync.stopped", reason), held = false)
+            }
+            if (!end.held) notice.set(end.text)
+            running.ended = if (end.held) HELD_PAGE else "/sync"
+        }
+        return running
     }
 
     routing {
         get("/sync") {
             val shown = notice.take()
             val dry = dryRun.isOn()
+            val running = last.get()?.job?.isActive == true
             call.respondHtml {
                 syncHead("sync.pageTitle")
                 body {
@@ -210,11 +332,20 @@ internal fun Application.syncPage(
                             if (profile.dependencies == null) under { +message("sync.noRun") }
                         }
                     }
-                    form(action = "/sync", method = FormMethod.post) {
+                    if (running) {
+                        // One synchronisation at a time: the one that runs is followed, not started again (R41).
                         p("actions") {
-                            button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") }
-                            // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
-                            if (!dry && (profile.dependencies != null || sync.requests != null)) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
+                            +message("sync.running")
+                            +" "
+                            a(href = PROGRESS_PAGE, classes = LINK_BUTTON) { +message("sync.follow") }
+                        }
+                    } else {
+                        form(action = "/sync", method = FormMethod.post) {
+                            p("actions") {
+                                button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") }
+                                // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
+                                if (!dry && (profile.dependencies != null || sync.requests != null)) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
+                            }
                         }
                     }
                 }
@@ -223,7 +354,48 @@ internal fun Application.syncPage(
         post("/sync") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val confirmed = call.form().confirmed()
-            call.afterSync(sync.syncing.withLock { journal.record("sync") { everything(confirmed, it) } }, notice, "/sync")
+            val (running, mine) = starting.withLock {
+                val current = last.get()?.takeIf { it.job.isActive }
+                if (current != null) current to false else start(confirmed).also(last::set) to true
+            }
+            // A short one answers as it always did; a long one is followed on its page (R41).
+            if (mine) withTimeoutOrNull(patience) { running.job.join() }
+            call.seeOther(if (running.job.isCompleted) running.ended else PROGRESS_PAGE)
+        }
+        get(PROGRESS_PAGE) {
+            val running = last.get()
+            if (running == null || !running.job.isActive) return@get call.seeOther(running?.ended ?: "/sync")
+            val spent = running.started?.elapsedNow()?.inWholeSeconds?.toInt() ?: 0
+            call.respondHtml {
+                pageHead(message("sync.progress.pageTitle"), reload = 2)
+                body {
+                    pagesNav(PROGRESS_PAGE, call.viewer)
+                    pageTitle(
+                        message("sync.progress.heading"),
+                        line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
+                        actions = { a(href = "/sync", classes = LINK_BUTTON) { +message("sync.progress.back") } },
+                    )
+                    p {
+                        role = "status"
+                        +message("sync.progress.step", message(running.step.key), spell(spent))
+                    }
+                    p {
+                        progress {
+                            max = "100"
+                            // Never full before the end: the estimate is a mean, not a promise (R43).
+                            if (running.estimate > 0) value = "${minOf(99, spent * 100 / running.estimate)}"
+                            attributes["aria-label"] = message("sync.progress.bar")
+                        }
+                        +" "
+                        +when {
+                            running.estimate == 0 -> message("sync.progress.unknown")
+                            spent < running.estimate -> message("sync.progress.left", spell(running.estimate - spent), spell(running.estimate))
+                            else -> message("sync.progress.late", spell(running.estimate))
+                        }
+                    }
+                    p { +message("sync.progress.goesOn") }
+                }
+            }
         }
         get("/sync/preview") {
             // Nothing is sent, and nothing read is kept.

@@ -120,7 +120,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
   reads none for a key never kept. Two projects keep their settings apart: the links, the choices of the "To do" page,
   the dry run (key `dryRun`, `dry-run.md` R2), the hierarchy that the last refresh read (key `hierarchy`,
-  `backlog.md` R19). The settings of the application itself,
+  `backlog.md` R19), how long its last synchronisations lasted (key `sync.durations`, `dependencies.md` R43). The
+  settings of the application itself,
   which belong to no project, are kept the same way under an empty tracker and an empty project
   (`roles-permissions.md` § Data model and migrations).
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
@@ -341,12 +342,12 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **Running the refresh from a page**: the button, the notice with the counts and the notice of a failure (the
   rest of PRV-20's notices) are the "To do" page's (`work-queues.md` R25). The history entry of a refresh (PRV-20, PRV-10): `history.md` R3. The isolation
   of a failed refresh from the request sync of the same run, "Sync everything", which runs the refresh with the
-  request sync and the dependency engine (PRV-07), is `dependencies.md` R30; its progress page (PRV-08) is deferred
-  to #113.
+  request sync and the dependency engine (PRV-07), is `dependencies.md` R30; its progress page (PRV-08) is
+  `dependencies.md` R41 and R42.
 - **The progress of a reading of the history** (the progress bar of PRV-06, PRV-26): the page waits for the
-  answer, two reads for each work item; the progress page is #113's.
-- **The run durations** of the remaining-time countdown (PRV-09): the "Redmine connector, links and sync" slice, with
-  the progress page.
+  answer, two reads for each work item; showing where it is waits for #238.
+- **The run durations** of the remaining-time countdown (PRV-09): a setting of the project (R17), which
+  `dependencies.md` R43 writes and reads.
 - **The page of the sync history** (PRV-28, PRV-29, PRV-30): `history.md`; its table is R22.
 - **The upgrade of the reference's database in place** (PRV-31): the rewrite never opens the reference's database; its
   own files are upgraded by R2, and the reference's data is imported at cutover (Phase 6, #28).
@@ -499,7 +500,7 @@ The version is SQLite's `PRAGMA user_version`.
   history gave, and a second reading gives the same store.
 - **The reading is a button of the page "Milestones"** (2026-12-20, #127): the figures it corrects, the scope
   growth and the costs, are said there. It waits for the answer instead of showing a progress: a `shortcut:`
-  comment in `Store.kt` names #113.
+  comment in `Store.kt` names #238.
 - **A snapshot is one row per release and day, with two counts** (2026-12-20, #127). The reference keeps one row a
   day with the counts of the whole project, and for each release its counts and its due date; nothing reads the
   project counts or the due date, so they are not kept. Nothing is deleted: a row a day for each release is small,

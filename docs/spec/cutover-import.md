@@ -173,8 +173,8 @@ links, the same drafts and the same dates as the reference, and the reference ca
 
 ### Out of scope / deferred
 
-- **The durations of the past runs**: the countdown of a run is #113, and the durations of the reference's runs
-  say nothing of this application's.
+- **The durations of the past runs**: the time left of a synchronisation is learned from this application's own
+  runs (`dependencies.md` R43), and the durations of the reference's runs say nothing of them.
 - **The saved descriptions of requests**: nothing in HERMES saves the description of a request yet
   (`storage.md` § Out of scope); those of the reference stay in its archived database.
 - **The tokens of the trackers**: `hermes token set` asks for them (`skeleton.md` R9); nothing reads the

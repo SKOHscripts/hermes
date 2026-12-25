@@ -11,16 +11,18 @@ the open items that declare a blocker, the order of the themes and the releases 
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Propagation.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Run.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/Panels.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/dependencies/RunEstimate.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SyncPage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/DependencyPanels.kt`, and the `dependencies` keys of
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt` and `profiles/profile.schema.json`. Tests:
-`DependenciesTest.kt`, `DependencyRunTest.kt`, `DependencyPanelsTest.kt`, `SyncPageTest.kt`,
+`DependenciesTest.kt`, `DependencyRunTest.kt`, `DependencyPanelsTest.kt`, `RunEstimateTest.kt`, `SyncPageTest.kt`,
 `DependencyPanelsPageTest.kt`, `ProfileTest.kt`, and the replay of `conformance/fixtures/dependencies/`
 in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, the pure engine (#70) and the run (#73), and on 2026-12-19 the requests in the
 run (#110) and the run in the application, with its preview (#112), and on 2026-12-23 the panels of the work items
-and themes pages (#114). Ticket: #70, #73, #110, #112, #114.
+and themes pages (#114), and on 2026-12-25 the progress of a synchronisation and its time left (#113). Ticket: #70,
+#73, #110, #112, #113, #114.
 
 ## 1. Business need
 
@@ -286,6 +288,31 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (DEP-14, DEP-29), the lines of a description that would change being folded in the row (`dry-run.md` R10). Nothing
   planned shows "Nothing to write."; a read that fails shows "Dependency run impossible: <error>"; a profile without
   the `dependencies` object shows the sentence of R30 in place of the run.
+- **R41.** When `POST /sync` is accepted, HERMES runs the synchronisation of R30 apart from the request, so that it
+  goes on to its end whatever becomes of the page that asked, and waits for it one second: ended by then, it answers
+  as R30 says; else it redirects (303) to `/sync/progress`. While a synchronisation runs, another `POST /sync` starts
+  none and redirects there too, and the page `/sync` shows, in place of its buttons, "A synchronisation is running."
+  and the link "Follow it". When it ends, its notice waits for the next display of `/sync`, or the writes it held back
+  for their page (`dry-run.md` R7, R9). A synchronisation that stops on an error R30 does not name says "The
+  synchronisation stopped: <error>. The history says what was done." in that notice, and "sync: <error>" on the
+  standard error.
+- **R42.** When `GET /sync/progress` is requested while a synchronisation runs, HERMES shows the page
+  "Synchronisation in progress", which the browser loads again every two seconds, without script: the step in
+  progress, "Starting", "Reading the requests", "Reading the project", "Planning the dependency run", "Sending the
+  writes" or "Reading the project again"; the time since it started; a progress bar and the time left (R43); the
+  sentence "The synchronisation goes on if you leave this page: its result is in the history."; and the link "Back to
+  Synchronise". When none runs, it redirects (303) to where the last one ended, `/sync` or the page of what was held
+  back, and to `/sync` when none ran since HERMES started (PRV-08).
+- **R43.** When a synchronisation reaches its end with its refresh succeeded, HERMES keeps how long it lasted, from
+  the moment it had its turn, under its kind: "sent" when it sent its writes or had none to hold, "planned" when it
+  held them back, as the dry run and the cap do. It keeps the five latest of each kind in the settings of the project
+  (`storage.md` R17); one that fails its refresh or stops keeps nothing. The estimate of a synchronisation is the
+  mean of what is kept for the kind it starts as, "planned" while the dry run is on and "sent" otherwise, rounded to
+  the second, a duration of zero left out; without any, there is none (PRV-09). With an estimate, the bar of R42
+  stands at the time spent over the estimate, 99 % at most, and the page says "About <time> left: the earlier runs
+  lasted <time> on average.", or, once the estimate is spent, "Longer than the earlier runs, which lasted <time> on
+  average."; without one, the bar has no value and the page says "No earlier run to learn from: the time left is
+  shown from the next one.". A time reads "<s> s" under a minute, "<m> min <ss> s" from there.
 - **R32.** When the application shows a note or a write of the run, in the preview (R31), on the page of what was held
   back (`dry-run.md` R8) or in the history (`history.md` R4), it words it in the language of the profile
   (`work-queues.md` R35), from its kind and its values, with its causes. The standard error (R30) and WALL-E
@@ -485,6 +512,16 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - R30: the three phases in order and their notice, the cache after the writes, the notes on the standard error, a
   failed refresh, the page with its steps and its buttons, a profile without dependency settings, without the key
   of the request tracker and without request tracker, 403 (`SyncPageTest.kt::synchronisesEverything`).
+- R41: a synchronisation that outlasts the wait answers the progress page and goes on, a second one starts none,
+  the page "Synchronise" names the one that runs, the notice waits for its end, and one that stops says why
+  (`SyncPageTest.kt::followsALongSynchronisation`).
+- R42: each step in turn, the time since the start, the bar, the reload and the two sentences, then the return to
+  where it ended, and to "Synchronise" when none ran (`SyncPageTest.kt::followsALongSynchronisation`).
+- R43: the mean of the five latest of a kind, a zero left out, none without a run
+  (`RunEstimateTest.kt::estimatesFromTheLatestRuns`, and the replay of `providers/runEstimate.json` in
+  `ConformanceReplayTest.kt`); the five latest of each kind kept (`RunEstimateTest.kt::keepsTheLatestRunsOfEachKind`);
+  a duration kept by kind, a failed refresh that keeps none, the estimate of the kind
+  that starts, the bar and its three sentences (`SyncPageTest.kt::learnsHowLongASynchronisationLasts`).
 - R31: the figures by kind and what was read, the rows of the preview, the notes, nothing written, nothing to
   write, a failed read (`SyncPageTest.kt::previewsTheRun`).
 - R32: every kind of text has its sentence in both catalogues, the English one being the run's own, and a note and a
@@ -526,8 +563,10 @@ Phase 5, named here.
   (the history part of DEP-13): `history.md` R4; running the run from the
   application, after the backlog refresh (the trigger of DEP-28): the slice "Redmine connector, links and sync", which
   brings "Sync everything" (PRV-07).
-- **The progress of "Synchronise everything"**: its progress page and its remaining-time estimate
-  (`providers.md` § Out of scope) are deferred to #113; the operation answers when it is done.
+- **Stopping a synchronisation from its progress page**: the reference's page had a cancel link, which stopped the
+  run between two steps when the page was left (PRV-08). Here a synchronisation goes on to its end (R41); see
+  § Decisions and pitfalls.
+- **The progress of a reading of the history** (`storage.md` R25): the page still waits for the answer.
 - **The pages**: editing the blockers from the item edit form, DEP-22, is `backlog.md` R13 and R14. The panel of
   R37 is not on the report of one theme, where the reference does not show it either. The preview shows each write with its cause, not the
   current and target values side by side as the reference's page does (DEP-29), the lines of a description apart
@@ -560,6 +599,17 @@ Phase 5, named here.
   `dependencyPanel` (R37, R38) and `versionInversionAlert` (R39) write them. `BacklogPage.kt` calls both under the
   counters of the page, above the list, over the whole cache; `ThemesPage.kt` calls the panel with the order, above
   the table of the themes. The texts are the `dependencyPanel.*` and `inversions.*` keys of the two catalogues.
+- `SyncPage.kt`, the progress of a synchronisation (R41 to R43): `syncPage` keeps a scope of its own, cancelled when
+  the application stops, and the last synchronisation started, a `Running`: its estimate, its `SyncStep`, the mark
+  of its start and where it ended. `start` launches it there: it takes the turn of the operations (`LinkSync.syncing`),
+  runs `everything`, which says each step it starts and answers whether every refresh succeeded, keeps the duration
+  with `keepRun` in the setting `sync.durations`, then leaves the notice. `POST /sync` starts one under a lock, or
+  finds the one that runs, and joins it for `patience`, one second, which the tests make endless or null;
+  `GET /sync/progress` writes the page with `pageHead(title, reload = 2)` and reads the time on `ticks`, a
+  `TimeSource` the tests move by hand. `spell` writes a time.
+- `RunEstimate.kt`: `RunDuration` (a kind, seconds, the instant kept, a text in UTC to the second), `runEstimate`
+  (R43), whose mean rounds a half to the even second as the reference does, and `keepRun`, which keeps the
+  `ESTIMATE_RUNS` latest of each kind.
 - The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) registers the replays of thirteen fixture files of
   `conformance/fixtures/dependencies/`, every file of the domain. The replay holds the
   link syntax and the texts that the fixtures do not give, writes the workflow state of a panel fixture's item as
@@ -654,6 +704,8 @@ string has at least one character, and every list holds strings of at least one 
 | R26, R27 | `Section.kt`, `Run.kt` | `DependenciesTest.kt`, `DependencyRunTest.kt` |
 | R28 | `Run.kt` | `DependencyRunTest.kt` |
 | R29 to R31 | `SyncPage.kt`, `DryRun.kt` (`plannedWrites`) | `SyncPageTest.kt` |
+| R41, R42 | `SyncPage.kt` (`SyncRuns`, `SyncStep`), `Theme.kt::pageHead` | `SyncPageTest.kt::followsALongSynchronisation` |
+| R43 | `RunEstimate.kt`, `SyncPage.kt` (`SyncRuns`) | `RunEstimateTest.kt`, `ConformanceReplayTest.kt`, `SyncPageTest.kt::learnsHowLongASynchronisationLasts` |
 | R32 | `Run.kt` (`RunText`, `RunTextKind`), `DryRun.kt::worded`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt::wordsTheTextsOfTheRun`, `SyncPageTest.kt::wordsTheWritesInTheLanguageOfTheProfile`, `DependencyRunTest.kt::fillsTheSentenceOfANoteOnce` |
 | R33 to R36 | `Panels.kt`, `Propagation.kt` (`cycleMembers`, `higher`, `RELEASE_ORDER`) | `DependencyPanelsTest.kt`, `ConformanceReplayTest.kt` |
 | R37 to R39 | `DependencyPanels.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `messages.properties`, `messages_fr.properties` | `DependencyPanelsPageTest.kt` |
@@ -661,6 +713,24 @@ string has at least one character, and every list holds strings of at least one 
 
 ### Decisions and pitfalls
 
+- **A synchronisation runs apart from its request, and is not stopped from its page** (2026-12-25, #113, owner's
+  decision to keep the progress page): the reference streamed its page from the request that ran the sync, so
+  leaving the page, or its cancel link, stopped the run between two steps, some writes sent and others not. Here the
+  run belongs to the application: a page closed, a phone that sleeps or a second reader change nothing, and the
+  history says what was done. A way to stop one, while it only reads, was set aside until someone needs it.
+- **The page loads itself again, without script** (2026-12-25, #113): a `refresh` of two seconds in its head. A
+  stream or a script that asks for the state would tick every second, and would be one more script to keep; the
+  whole state is five lines, and the page works where scripts are blocked.
+- **The bar follows the time, not the steps** (2026-12-25, #113): the reference gave each step a fixed share (5, 40,
+  45 %...), which says nothing of a project whose reading is most of the run. The step is named beside the bar, which
+  stops at 99 %: the estimate is a mean, and a run longer than it says so.
+- **Two kinds of durations** (2026-12-25, #113): a synchronisation that holds its writes back, as every one does
+  while the dry run is on, skips the sending and the second reading of the project. Mixed with the others, it would
+  halve the estimate of a real one. The reference had one kind, and no dry run.
+- **The durations are a setting, not a table** (2026-12-25, #113): ten numbers a project at most, read and written
+  whole. A table, as in the reference, would be a migration of the store for nothing more.
+- **A short synchronisation answers as before** (2026-12-25, #113): under a second, the progress page would only
+  flash. The wait is a parameter so that the tests of the other requirements keep one answer per request.
 - **"Synchronise everything" has its page** (2026-12-19, #112): the reference puts the button on every tab; here
   every page links to the page of the operation, which says what it writes and offers the preview or the dry run. An
   operation that rewrites descriptions deserves one more click.

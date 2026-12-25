@@ -29,6 +29,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 private const val API = "https://gitlab.example.org/api/v4"
 private const val PROJECT = "example-group/example-project"
@@ -49,7 +50,7 @@ class HistoryPageTest {
 
     private fun pages(check: suspend (HttpClient) -> Unit) = testApplication {
         application {
-            syncPage(example, store, Notice(), sync, tracker, {}, writing(example, store), journal)
+            syncPage(example, store, Notice(), sync, tracker, {}, writing(example, store), journal, patience = Duration.INFINITE)
             historyPage(example, store)
         }
         check(createClient { followRedirects = false })

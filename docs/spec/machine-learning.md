@@ -1308,7 +1308,7 @@ The first nine rows exist; the others are planned.
     request (`storage.md` R24, R25). A page whose figures moved after a refresh, without anyone asking, would not
     be explained; the reading on request, which the user starts, feeds both.
   - *One work item at a time, two requests each*, as the reading on request: 500 work items are 1,000 reads, spread
-    behind a refresh. Reading several at once waits for a measured need, with the rate limits of #113.
+    behind a refresh. Reading several at once waits for a measured need, with the rate limits of #238.
   - *A work item that the tracker no longer has is passed over*, not retried: it would stop every reading at the
     same place. Any other refusal stops the reading: a token refused or a tracker out of reach will refuse the
     next work item too.

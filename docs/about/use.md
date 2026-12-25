@@ -174,7 +174,10 @@ it in your message, where it keeps its layout. Each export says which filters it
 
 "Synchronise" does everything in one go: it reads the requests, refreshes the cache, then runs the dependency run on
 the project, which registers a linked request that is not resolved as a blocker of its work items and lifts it once it
-is resolved. The page lists these three steps, and says which one your profile leaves out, and why. "Preview the
+is resolved. The page lists these three steps, and says which one your profile leaves out, and why. A synchronisation
+that lasts more than a second shows its progress: the step it is at, the time since it started, and the time left,
+which HERMES learns from your earlier synchronisations (none is shown for the first one). It goes on if you close the
+page, and its result is on the page "History". "Preview the
 synchronisation" shows, without writing anything, what the whole operation would write: first the count of the writes,
 in all and by kind, then the labels, the steering block and the related marks that the requests would change on each
 linked work item, then each change the dependency run would make and why, with the lines of the description that would

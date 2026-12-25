@@ -88,7 +88,7 @@ internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore
     val states = dependencies?.workflowStates.orEmpty()
     val blockedLabel = dependencies?.blockedLabel?.ifEmpty { null }
     var skipped = 0
-    // shortcut: two reads an item, one item at a time, while the page waits; read several at once and show the progress with #113.
+    // shortcut: two reads an item, one item at a time, while the page waits; read several at once and show the progress with #238.
     val events = mutableListOf<ItemEvents>()
     val read = items.mapNotNull { item ->
         try {
