@@ -142,7 +142,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/refresh`, `/refresh/history` | | `delivery.read` |
   | `/milestones`, `/themes` and under, `/sync` and under | `delivery.read` | `project.manage` |
   | `/work-items` and under, `/work-items.csv`, `/categorisation` and under, `/to-do` and under, `/report` | `delivery.read` | `workItems.write` |
-  | anything else, as `/protect` and `/settings/passphrase` (`encryption.md` R9, R11) | `settings.admin` | `settings.admin` |
+  | anything else, as `/protect` and `/settings/passphrase` (`encryption.md` R9, R11), and what changes the learning base: `/learning/forget`, `/learning/save`, `/learning/restore` and under (`machine-learning.md` R8, R44) | `settings.admin` | `settings.admin` |
 
 - **The delivery pages** are those that read the cache of the delivery tracker: the work items, "To do", the
   categorisation, the milestones, the themes, the report and the sync page. Refreshing the cache changes

@@ -4,13 +4,13 @@ _Role: the passphrase that locks an installation of HERMES: what is encrypted, h
 how the passphrase is chosen and changed, how a forgotten one is found again in the system keyring, how an installation
 in clear moves to an encrypted one, and how the copies of the learning base and its file on request follow. Files
 covered: `Passphrase.kt` of `core/protection/`; `Protection.kt`, `Driver.kt`, `Sealed.kt`, `Rows.kt`, `Encrypting.kt`
-and the copies of `LearningCopies.kt` in `storage`; `Lock.kt` in `app`, with what `Main.kt`, `SettingsPage.kt`,
-`ImportCommand.kt` and `Record.kt` do of it. Tests: `PassphraseTest.kt`, `KeyFileTest.kt`, `EncryptedStoreTest.kt`,
-`EncryptedCopiesTest.kt`, `MigrationTest.kt`, `LockTest.kt`, `EncryptionBudgetTest.kt`, and the tests that
-§ Success criteria names in `LaunchTest.kt` and `ImportCommandTest.kt`._
+and the copies of `LearningCopies.kt` in `storage`, with what `SavedBase.kt` does of a file on request; `Lock.kt` in
+`app`, with what `Main.kt`, `SettingsPage.kt`, `ImportCommand.kt`, `Record.kt` and `LearningPage.kt` do of it. Tests:
+`PassphraseTest.kt`, `KeyFileTest.kt`, `EncryptedStoreTest.kt`, `EncryptedCopiesTest.kt`, `MigrationTest.kt`,
+`LockTest.kt`, `EncryptionBudgetTest.kt`, and the tests that § Success criteria names in `LaunchTest.kt`,
+`ImportCommandTest.kt`, `SavedBaseTest.kt` and `LearningPageTest.kt`._
 
-Status: approved by the owner on 2026-12-25; implemented, except the page of the file on request (R13): its format
-is written and tested, and its page comes with the file on request of `machine-learning.md` R44 (#218). Ticket: #227.
+Status: approved by the owner on 2026-12-25; implemented. Ticket: #227.
 
 Decision: [0015](../decisions/0015-encryption-at-rest.md), accepted.
 
@@ -129,7 +129,10 @@ which HERMES never needs to work.
   installation, HERMES asks for a passphrase for the file, typed twice, 12 characters or more, which may be the one of
   the installation and which HERMES keeps nowhere, and answers the file compressed and encrypted with it: the file opens
   on any installation, with that passphrase alone. A restore asks for the passphrase of the file. On an installation in
-  clear the file is in clear, as `machine-learning.md` R44 says.
+  clear the file is in clear, as `machine-learning.md` R44 says. When a file in clear is restored on an encrypted
+  installation, HERMES asks for no passphrase and writes nothing of it in clear on the way (R7). When the passphrase
+  of a file is sent from another machine to an encrypted installation, HERMES refuses it without reading it, as R4
+  says of its own passphrase.
 
 #### What does not change
 
@@ -185,6 +188,26 @@ which HERMES never needs to work.
   set aside as it is, encrypted (`machine-learning.md` R43). The cache keeps HERMES locked: the unlock page and the
   error output say "HERMES stays locked: local database <file>: <message>" (`storage.md` R14), the keyring keeps
   the passphrase, which was the right one, and the next try opens once the file is dealt with.
+- **The passphrase of a file that is wrong, or a file that was changed**: "This is not the passphrase of this file,
+  or the file is damaged.": the two cannot be told apart. The file still waits for its passphrase, and a
+  confirmation sent meanwhile replaces nothing. These tries are not counted with those of the door (R3): the file
+  is in the hands of who tries, and its key costs as much to derive as the one of the installation.
+- **An automatic copy given as a file to restore**: on the installation that wrote it, it restores as from the
+  table of the copies; on any other, "This file was encrypted by another installation, or it is damaged: an
+  automatic copy opens only on the installation that wrote it." What moves to another machine is the file on
+  request, or the data directory whole (R12).
+- **The file given, while its passphrase is asked**, is kept in the data directory as `learning-restore.given`,
+  sealed with the key of the installation over what it already is; it is deleted once opened, given up, or at the
+  next start.
+- **A file in clear too large for the memory**: an encrypted installation reads a file in clear in memory, so that
+  nothing of it is written in clear, up to 512 MiB once decompressed, and less when the run has less: beyond,
+  "This file is too large to be restored here." The file on request of an encrypted installation has no such
+  bound: its rows are written as they are read.
+- **The file on request, from another machine** (the network mode): the learning page shows, in place of the form
+  of the passphrase, "On an encrypted installation, the passphrase of a file is typed on the machine that runs
+  HERMES."; the addresses that take one answer 403 without reading it. A file can still be given from there: it
+  waits for its passphrase, typed on the machine. A file in clear and an automatic copy ask for none, and restore
+  from there as the roles allow.
 - **A base in clear in an encrypted installation** (put there from outside) that must be set aside is encrypted as
   it is set aside, with what SQLite left beside it: `learning-damaged-<day>.db.enc` (R7).
 - **The stores of an undecided installation do not open in clear** when "Continue without encryption" is chosen:
@@ -335,7 +358,14 @@ which HERMES never needs to work.
   written in less than 10 seconds (`EncryptionBudgetTest.kt::copiesALargeBaseInTime`).
 - R13: the file on request opens with its own passphrase on another installation; a file whose rows are not those
   of a base writes none (`EncryptedCopiesTest.kt::theFileOnRequestOpensWithItsOwnPassphrase`,
-  `EncryptedCopiesTest.kt::refusesRowsThatAreNotThoseOfABase`).
+  `EncryptedCopiesTest.kt::refusesRowsThatAreNotThoseOfABase`); it restores on an installation in clear and on
+  another encrypted one, and with no other passphrase
+  (`SavedBaseTest.kt::theFileOfAnEncryptedInstallationRestoresWithItsPassphrase`); a file in clear enters an
+  encrypted installation with nothing of it written in clear
+  (`SavedBaseTest.kt::aFileInClearEntersAnEncryptedInstallationWithoutAFileInClear`,
+  `LearningPageTest.kt::aFileInClearEntersAnEncryptedInstallationEncrypted`); the page asks twice for the
+  passphrase of the file, asks for it again at a restore, opens nothing with a wrong one, and takes none from
+  another machine (`LearningPageTest.kt::theFileOfAnEncryptedInstallationHasItsOwnPassphrase`).
 - R14: the demo asks nothing (`LaunchTest.kt::theDemoAsksForNoPassphrase`).
 - Checked by hand on 2026-12-25, on a real instance in Chromium: the pages "Protect this installation", "Unlock",
   the settings section and the notices, in English and in French, light and dark, at 360 px without horizontal
@@ -410,8 +440,15 @@ Approved with decision 0015, whose trial of 2026-12-25 ran what follows on the l
   back and counts the rows of each table. `LearningStore.fromRows` writes a base again from such a stream, in clear
   or encrypted as the installation is, at the schema version the stream names; the names of tables and columns it
   reads enter a statement only when the schema has them. The file on request is the same stream sealed under a key
-  derived from its own passphrase, with its salt and its cost in its head (R13); its page comes with the file on
-  request of `machine-learning.md` R44.
+  derived from its own passphrase, with its salt and its cost in its head (R13).
+- **The file on request and the restore** (`storage/SavedBase.kt`, `app/Record.kt`, `app/LearningPage.kt`;
+  `machine-learning.md` R44 says the rest). `SavedBase.form` reads from the first bytes whether a file is a
+  compressed base, rows under a passphrase or rows under the key of an installation; `SavedBase.restore` writes
+  the base as the installation keeps it. Sealed rows go through `LearningStore.fromRows`; a base in clear given to
+  an encrypted installation is decompressed in memory, opened there by SQLite (`deserialize`), and its rows
+  written to the encrypted base (`fromMemory`). `Record.given` seals the file given with the key of the copies
+  while its passphrase is asked. The page reads a passphrase with `secretForm`, as the door does, and
+  `noPassphraseHere` refuses one from another machine before the form is read.
 - **The door** (`app/Lock.kt`). `doorState` says how an installation stands at a start, once `Encrypting.recover`
   has dealt with what a stop left: in clear, undecided, locked, or broken (encrypted stores without a key file
   that opens them). `Door` holds that state for the run, and is the one place that tries a passphrase: `unlock`,
@@ -514,7 +551,7 @@ the installation was encrypted.
 | R11 | `Protection.kt`, `Lock.kt` (`Door.change`), `SettingsPage.kt` | `KeyFileTest.kt`, `LockTest.kt` |
 | R12 | `Rows.kt`, `Sealed.kt`, `LearningCopies.kt`, `LearningStore.kt` | `EncryptedCopiesTest.kt`, `EncryptionBudgetTest.kt` |
 | R13 (the file and its passphrase) | `Sealed.kt`, `Rows.kt`, `LearningStore.kt` | `EncryptedCopiesTest.kt` |
-| R13 (its page) | planned, with `machine-learning.md` R44 (#218) | planned |
+| R13 (its page, the restore) | `SavedBase.kt`, `app/Record.kt`, `LearningPage.kt` | `SavedBaseTest.kt`, `LearningPageTest.kt` |
 | R14 | `Main.kt` (the demo of `launch`) | `LaunchTest.kt` |
 | R15 | `Lock.kt` (`LockGate`), `Main.kt` | `LockTest.kt`, `ImportCommandTest.kt` |
 | R16 | `Lock.kt` (`Door.entered`, `Door.session`, `LockGate`, `BeforeThePages`) | `LockTest.kt` |
@@ -606,6 +643,19 @@ the installation was encrypted.
   - What stays a text in memory (§ Design, "A passphrase is a text as little as HERMES can").
   - A key file whose cost was raised by hand makes each try slow, up to the bound the file format accepts: whoever
     can write that file can also delete it.
+- **The file on request and its restore** (2026-12-25, #227). What must not be decided again:
+  - *A file in clear is read in memory by an encrypted installation* rather than refused: moving from an
+    installation in clear to an encrypted one is the case R8 exists for. Writing it to the disk in clear, even for
+    a moment, would break R7; hence a bound, 512 MiB, and a refusal in words when the run holds less memory.
+  - *The passphrase of a file is not typed from another machine* (R13, added to the approved text as a
+    consequence of R4): it may be the passphrase of the installation, which R13 allows, and it would travel on the
+    network in clear.
+  - *Wrong passphrases of a file are not slowed*: the door's wait protects files that the person trying does not
+    hold; whoever tries a file holds it, and can try elsewhere.
+  - *An automatic copy does not open on another installation*, by its key: the page says so in words rather than
+    "wrong passphrase", since no passphrase was asked.
+  - *The file given is sealed while it waits*, though it is already encrypted: one rule, "nothing a tracker gave
+    is written in clear", holds for every file of the directory without reading what the file is.
 - **Encrypting from the settings stops HERMES**: the passphrase is chosen at a start, before a store is open,
   because R8 replaces the files of the stores, which a running HERMES holds open. The button forgets the "in
   clear" mark and stops; the next start asks (R9). Rejected: closing and opening the stores again under the pages.

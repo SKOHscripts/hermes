@@ -4,18 +4,29 @@ import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.learning.RecordedItem
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.BaseCounts
+import com.skohscripts.hermes.storage.InstallationKey
+import com.skohscripts.hermes.storage.KeyUse
 import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.storage.ProtectionFile
+import com.skohscripts.hermes.storage.SavedBase
+import com.skohscripts.hermes.storage.SavedForm
+import com.skohscripts.hermes.storage.notInClear
 import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -47,13 +58,24 @@ class LearningPageTest {
 
     private fun copies() = LearningCopies(dir.resolve("backups")).list()
 
-    /** One refresh of the day, recorded and copied, then [check] with the record still open and the pages served. */
-    private fun recorded(keeps: Profile = profile, start: List<String> = emptyList(), check: suspend (HttpClient, Record, LocalStore) -> Unit) = testApplication {
-        LocalStore.open(dir.resolve("hermes.db")).use { store ->
-            openRecord(keeps, dir, {}, noon)!!.use { record ->
+    // Whether the calls of a test come from another machine than the one that runs HERMES.
+    private var away = false
+
+    /**
+     * One refresh of the day, recorded and copied, then [check] with the record still open and the pages served; on
+     * an installation encrypted with [key], when there is one.
+     */
+    private fun recorded(
+        keeps: Profile = profile,
+        start: List<String> = emptyList(),
+        key: InstallationKey? = null,
+        check: suspend (HttpClient, Record, LocalStore) -> Unit,
+    ) = testApplication {
+        LocalStore.open(dir.resolve("hermes.db"), key = key?.of(KeyUse.CACHE)).use { store ->
+            openRecord(keeps, dir, {}, noon, key)!!.use { record ->
                 refreshCache(InMemoryTracker(items), store, settings, keeps.tracking(), record)
                 record.backUp().join()
-                application { learningPage(keeps, record, dir, start, Notice()) }
+                application { learningPage(keeps, record, dir, start, Notice()) { away } }
                 check(createClient { followRedirects = false }, record, store)
             }
         }
@@ -100,8 +122,8 @@ class LearningPageTest {
             listOf(
                 listOf("Project", "Tracker", "Work items", "Closed", "History to read"),
                 listOf("example-group/example-project", "gitlab.example.org", "3", "1", "3"),
-                listOf("Day", "Size"),
-                listOf("2026-03-18", fileSize(copy.bytes)),
+                listOf("Day", "Size", "Restore"),
+                listOf("2026-03-18", fileSize(copy.bytes), "Restore the copy of 2026-03-18"),
             ),
             rows(html),
         )
@@ -218,5 +240,274 @@ class LearningPageTest {
             assertParts(client.get("/learning").bodyAsText(), "What was learned is forgotten: the base is empty, and 1 automatic copy was deleted.")
         }
         assertEquals(listOf(Permission.ADMIN_SETTINGS, Permission.ADMIN_SETTINGS), listOf(HttpMethod.Post to "/learning/forget", HttpMethod.Get to "/learning/forget").map { permissionFor(it.first, it.second) })
+    }
+
+    private suspend fun HttpResponse.to() = status to headers[HttpHeaders.Location]
+
+    private val seeLearning = HttpStatusCode.SeeOther to "/learning"
+    private val seeRestore = HttpStatusCode.SeeOther to "/learning/restore"
+
+    private suspend fun HttpClient.save(passphrase: String? = null, again: String? = passphrase, origin: String? = null): HttpResponse = submitForm(
+        "/learning/save",
+        parameters {
+            if (passphrase != null) append("passphrase", passphrase)
+            if (again != null) append("again", again)
+        },
+    ) { if (origin != null) header(HttpHeaders.Origin, origin) }
+
+    private suspend fun HttpClient.give(bytes: ByteArray, name: String, origin: String? = null, field: String = "file"): HttpResponse = submitFormWithBinaryData(
+        "/learning/restore/file",
+        formData { append(field, bytes, Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"$name\"") }) },
+    ) { if (origin != null) header(HttpHeaders.Origin, origin) }
+
+    private suspend fun HttpClient.confirm(confirmed: Boolean = true, origin: String? = null): HttpResponse =
+        submitForm("/learning/restore/confirm", parameters { if (confirmed) append("confirm", "on") }) { if (origin != null) header(HttpHeaders.Origin, origin) }
+
+    private suspend fun HttpClient.post(path: String, vararg fields: Pair<String, String>): HttpResponse = submitForm(path, parameters { fields.forEach { (name, value) -> append(name, value) } })
+
+    private val more = items + listOf(WorkItem(4, "Archive the invoices", WorkItemState.OPEN, ""), WorkItem(5, "Translate the notice", WorkItemState.OPEN, ""))
+
+    /** Every file under the data directory that shows [text] in clear. */
+    private fun showing(text: String) = Files.walk(dir).use { all -> all.filter { Files.isRegularFile(it) && holds(it, text) }.map { dir.relativize(it).toString() }.sorted().toList() }
+
+    private fun restoring() = Files.list(dir).use { files -> files.map { it.fileName.toString() }.filter { "restor" in it }.sorted().toList() }
+
+    /**
+     * machine-learning R44: "Save the base to a file" answers the base as a file to download, a copy as the
+     * automatic ones, and leaves nothing behind it. "Restore" reads a file given, shows what it holds next to what
+     * the base holds, and replaces the base only once confirmed: the base then holds what the file held, and the
+     * base replaced is kept as the copy of the day. A form that another site sends does nothing, and every address
+     * asks for the right "settings and roles".
+     */
+    @Test
+    fun savesAndRestoresAFile() = recorded { client, record, store ->
+        assertParts(
+            client.get("/learning").bodyAsText(),
+            "Save the base to a file",
+            "The file holds the titles and the descriptions of the work items",
+            "This installation is in clear, and so is the file.",
+            "A restore replaces: it never merges two bases.",
+            "File to restore",
+        )
+        assertEquals(HttpStatusCode.Forbidden, client.save(origin = "https://elsewhere.example.org").status)
+        val answer = client.save()
+        assertEquals(HttpStatusCode.OK, answer.status)
+        assertEquals("attachment; filename=\"hermes-learning-2026-03-18.db.gz\"", answer.headers[HttpHeaders.ContentDisposition])
+        val saved = answer.bodyAsBytes()
+        assertEquals(SavedForm.COMPRESSED, SavedBase.form { saved.inputStream() })
+        val content = record.state().content
+        // Nothing is left of the file in the directory of the copies.
+        assertEquals(listOf("learning-2026-03-18.db.gz"), Files.list(dir.resolve("backups")).use { files -> files.map { it.fileName.toString() }.toList() })
+
+        // The base goes on: two more work items.
+        refreshCache(InMemoryTracker(more), store, settings, profile.tracking(), record)
+        assertEquals(5L, record.state().content.items)
+
+        assertEquals(HttpStatusCode.Forbidden, client.give(saved, "saved.db.gz", origin = "https://elsewhere.example.org").status)
+        assertEquals(seeLearning, client.get("/learning/restore").to())
+        assertEquals(seeRestore, client.give(saved, "/home/someone/saved.db.gz").to())
+        val asked = client.get("/learning/restore").bodyAsText()
+        assertParts(
+            asked,
+            "Restore · HERMES",
+            "This is what the file saved.db.gz holds, next to what the base holds now. Nothing is replaced yet.",
+            "The base replaced is kept as one more automatic copy of 2026-03-18: it takes the place of none.",
+            "Replace the base with this one",
+            "Give up",
+        )
+        assertEquals(
+            listOf(
+                listOf("Content", "To restore", "The base now"),
+                listOf("Work items", "3", "5"),
+                listOf("Events", "1", "1"),
+                listOf("Forecasts of releases", "0", "0"),
+                listOf("First day", "2026-03-18", "2026-03-18"),
+                listOf("Last day", "2026-03-18", "2026-03-18"),
+            ),
+            rows(asked),
+        )
+        assertParts(client.get("/learning").bodyAsText(), "A restore waits for its confirmation.", "See what it would replace")
+
+        // Not confirmed, or sent by another site: nothing is replaced.
+        assertEquals(seeRestore, client.confirm(confirmed = false).to())
+        assertEquals(HttpStatusCode.Forbidden, client.confirm(origin = "https://elsewhere.example.org").status)
+        assertEquals(5L, record.state().content.items)
+
+        assertEquals(seeLearning, client.confirm().to())
+        assertParts(
+            client.get("/learning").bodyAsText(),
+            "The base was restored from the file saved.db.gz: it holds 3 work items and 1 event. The base it replaced is kept as the automatic copy of 2026-03-18-2.",
+            "Work items 3 1 closed",
+        )
+        assertEquals(content, record.state().content)
+        assertEquals(emptyList(), restoring())
+        val kept = dir.resolve("kept").also(Files::createDirectories).resolve("learning.db")
+        assertEquals(listOf("2026-03-18", "2026-03-18-2"), copies().map { it.id })
+        LearningCopies(dir.resolve("backups")).restore(copies().last(), kept).use { assertEquals(5L, it.content().items) }
+        assertEquals(listOf(listOf("Day", "Size", "Restore"), listOf("2026-03-18-2", fileSize(copies().last().bytes), "Restore the copy of 2026-03-18-2")), rows(client.get("/learning").bodyAsText()).drop(2).take(2))
+        // Nothing waits any more.
+        assertEquals(seeLearning, client.get("/learning/restore").to())
+        assertEquals(seeLearning, client.confirm().to())
+
+        for (path in listOf("/learning/save", "/learning/restore", "/learning/restore/file", "/learning/restore/open", "/learning/restore/confirm", "/learning/restore/give-up")) {
+            assertEquals(Permission.ADMIN_SETTINGS, permissionFor(HttpMethod.Post, path), path)
+        }
+        assertEquals(Permission.ADMIN_SETTINGS, permissionFor(HttpMethod.Get, "/learning/restore"))
+    }
+
+    /**
+     * machine-learning R43: each automatic copy has its "Restore the copy of <day>", which restores as a file does:
+     * the comparison, then the confirmation. A day that has no copy restores nothing, and a restore given up
+     * replaces nothing and leaves nothing beside the base.
+     */
+    @Test
+    fun restoresAnAutomaticCopy() = recorded { client, record, store ->
+        assertParts(client.get("/learning").bodyAsText(), "Restore the copy of 2026-03-18")
+        refreshCache(InMemoryTracker(more), store, settings, profile.tracking(), record)
+
+        assertEquals(seeLearning, client.post("/learning/restore", "copy" to "2026-01-01").to())
+        assertParts(client.get("/learning").bodyAsText(), "There is no automatic copy of 2026-01-01.")
+        assertEquals(seeLearning, client.post("/learning/restore", "copy" to "../../learning").to())
+        assertEquals(emptyList(), restoring())
+
+        assertEquals(seeRestore, client.post("/learning/restore", "copy" to "2026-03-18").to())
+        assertEquals(listOf("learning.db.restoring"), restoring())
+        assertEquals(seeLearning, client.post("/learning/restore/give-up").to())
+        assertParts(client.get("/learning").bodyAsText(), "The restore was given up: nothing was replaced.", "Work items 5")
+        assertEquals(emptyList(), restoring())
+        // Nothing waits: giving up again says nothing.
+        assertEquals(seeLearning, client.post("/learning/restore/give-up").to())
+        assertFalse("given up" in client.get("/learning").bodyAsText())
+
+        assertEquals(seeRestore, client.post("/learning/restore", "copy" to "2026-03-18").to())
+        assertParts(client.get("/learning/restore").bodyAsText(), "This is what the automatic copy of 2026-03-18 holds, next to what the base holds now.")
+        assertEquals(seeLearning, client.confirm().to())
+        assertParts(
+            client.get("/learning").bodyAsText(),
+            "The base was restored from the automatic copy of 2026-03-18: it holds 3 work items and 1 event. The base it replaced is kept as the automatic copy of 2026-03-18-2.",
+            "Work items 3 1 closed",
+        )
+        assertEquals(3L, record.state().content.items)
+    }
+
+    /**
+     * machine-learning R44: what is no base of HERMES, a base that a newer HERMES saved, and a form without a file
+     * are refused with their reason: nothing waits, and nothing is kept of the file.
+     */
+    @Test
+    fun refusesAFileThatIsNoBase() = recorded { client, record, _ ->
+        assertEquals(seeLearning, client.give("Export the yearly report, in a note".toByteArray(), "notes.txt").to())
+        assertParts(client.get("/learning").bodyAsText(), "This file is not a learning base of HERMES.")
+        assertEquals(emptyList(), restoring())
+
+        val newer = dir.resolve("newer.db")
+        Files.copy(dir.resolve("learning.db"), newer)
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$newer").use { it.createStatement().use { statement -> statement.execute("PRAGMA user_version = 999") } }
+        val saved = java.io.ByteArrayOutputStream().also { bytes -> java.util.zip.GZIPOutputStream(bytes).use { it.write(Files.readAllBytes(newer)) } }.toByteArray()
+        Files.delete(newer)
+        assertEquals(seeLearning, client.give(saved, "newer.db.gz").to())
+        assertParts(client.get("/learning").bodyAsText(), "This base was saved by a newer HERMES.")
+
+        assertEquals(seeLearning, client.give(saved, "saved.db.gz", field = "other").to())
+        assertParts(client.get("/learning").bodyAsText(), "Choose a file to restore.")
+        assertEquals(null, record.waiting)
+        assertEquals(emptyList(), restoring())
+        assertEquals(3L, record.state().content.items)
+    }
+
+    private val key = ProtectionFile.choose("correct horse battery".toCharArray(), 1_000).second
+    private val ofTheFile = "a passphrase for the file"
+
+    /**
+     * encryption R13: on an encrypted installation, the file on request is encrypted under a passphrase of its own,
+     * asked twice and of 12 characters or more; restoring it asks for that passphrase, and a wrong one opens
+     * nothing. The base restored is encrypted as the installation is. From another machine, no passphrase of a
+     * file is typed: the forms are not shown, and their addresses refuse.
+     */
+    @Test
+    fun theFileOfAnEncryptedInstallationHasItsOwnPassphrase() = recorded(key = key) { client, record, store ->
+        val page = client.get("/learning").bodyAsText()
+        assertParts(page, "The file is encrypted under a passphrase of its own, of 12 characters or more", "Passphrase of the file", "The same passphrase again")
+        assertFalse("This installation is in clear" in page)
+
+        assertEquals(seeLearning, client.save("too short").to())
+        assertParts(client.get("/learning").bodyAsText(), "A passphrase has 12 characters or more.")
+        assertEquals(seeLearning, client.save(ofTheFile, again = "another passphrase").to())
+        assertParts(client.get("/learning").bodyAsText(), "The two passphrases differ.")
+
+        val answer = client.save(ofTheFile)
+        assertEquals(HttpStatusCode.OK, answer.status)
+        assertEquals("attachment; filename=\"hermes-learning-2026-03-18.rows.gz.enc\"", answer.headers[HttpHeaders.ContentDisposition])
+        val saved = answer.bodyAsBytes()
+        assertEquals(SavedForm.PASSPHRASE, SavedBase.form { saved.inputStream() })
+        assertFalse("Export the yearly report" in String(saved, Charsets.ISO_8859_1))
+        val content = record.state().content
+        refreshCache(InMemoryTracker(more), store, settings, profile.tracking(), record)
+
+        assertEquals(seeRestore, client.give(saved, "saved.rows.gz.enc").to())
+        val asked = client.get("/learning/restore").bodyAsText()
+        assertParts(asked, "The file saved.rows.gz.enc is encrypted under a passphrase of its own: type it to read what the file holds.", "Passphrase of the file", "Open the file")
+        assertFalse("Nothing is replaced yet" in asked)
+        // No comparison yet: a confirmation replaces nothing.
+        assertEquals(seeLearning, client.confirm().to())
+        assertEquals(5L, record.state().content.items)
+
+        assertEquals(seeRestore, client.post("/learning/restore/open", "passphrase" to "correct horse battery").to())
+        assertParts(client.get("/learning/restore").bodyAsText(), "This is not the passphrase of this file, or the file is damaged.", "Open the file")
+        assertEquals(seeRestore, client.post("/learning/restore/open", "passphrase" to ofTheFile).to())
+        assertParts(client.get("/learning/restore").bodyAsText(), "This is what the file saved.rows.gz.enc holds, next to what the base holds now.")
+        assertEquals(listOf("learning.db.restoring"), restoring())
+        assertTrue(notInClear(dir.resolve("learning.db.restoring")))
+
+        assertEquals(seeLearning, client.confirm().to())
+        assertEquals(content, record.state().content)
+        assertTrue(notInClear(dir.resolve("learning.db")))
+        assertEquals(emptyList(), showing("Export the yearly report"))
+
+        // From another machine.
+        away = true
+        val elsewhere = client.get("/learning").bodyAsText()
+        assertParts(elsewhere, "On an encrypted installation, the passphrase of a file is typed on the machine that runs HERMES.")
+        assertFalse("Passphrase of the file" in elsewhere)
+        assertEquals(HttpStatusCode.Forbidden, client.save(ofTheFile).status)
+        assertEquals(seeRestore, client.give(saved, "saved.rows.gz.enc").to())
+        val there = client.get("/learning/restore").bodyAsText()
+        assertParts(there, "On an encrypted installation, the passphrase of a file is typed on the machine that runs HERMES.")
+        assertFalse("Open the file" in there)
+        assertEquals(HttpStatusCode.Forbidden, client.post("/learning/restore/open", "passphrase" to ofTheFile).status)
+        assertEquals(null, record.waiting?.content)
+    }
+
+    /**
+     * encryption R13: a file in clear restores on an encrypted installation without a passphrase of its own, and
+     * nothing of it is written in clear on the way: while the restore waits and once it is done, no file of the
+     * data directory shows a text of the file.
+     */
+    @Test
+    fun aFileInClearEntersAnEncryptedInstallationEncrypted() {
+        val other = createTempDirectory("learning-page-test-clear")
+        val file = other.resolve("saved.db.gz")
+        LearningStore.open(other.resolve("learning.db")).use { base ->
+            base.recordRefresh("https://tracker.example.org/api/v4", "group/app", listOf(RecordedItem(1, "A title written in clear", "", WorkItemState.OPEN)), "2026-03-10", "2026-03-10T10:00:00Z")
+            SavedBase.save(base.snapshot(other.resolve("snapshot.tmp")), file)
+        }
+        val saved = Files.readAllBytes(file)
+        recorded(key = key) { client, record, _ ->
+            assertEquals(seeRestore, client.give(saved, "saved.db.gz").to())
+            assertParts(client.get("/learning/restore").bodyAsText(), "This is what the file saved.db.gz holds, next to what the base holds now.")
+            assertEquals(listOf("learning.db.restoring"), restoring())
+            assertTrue(notInClear(dir.resolve("learning.db.restoring")))
+            assertEquals(emptyList(), showing("A title written in clear"))
+
+            assertEquals(seeLearning, client.confirm().to())
+            assertEquals(1L, record.state().content.items)
+            assertTrue(notInClear(dir.resolve("learning.db")))
+            assertEquals(emptyList(), showing("A title written in clear"))
+            // The base replaced is the copy of the day, encrypted as the copies of this installation are.
+            assertEquals(
+                listOf("learning-2026-03-18-2.rows.gz.enc", "learning-2026-03-18.rows.gz.enc"),
+                Files.list(dir.resolve("backups")).use { files -> files.map { it.fileName.toString() }.sorted().toList() },
+            )
+        }
     }
 }

@@ -10,17 +10,24 @@ import com.skohscripts.hermes.storage.BaseCounts
 import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.storage.NewerStoreException
+import com.skohscripts.hermes.storage.SavedBaseException
 import kotlinx.coroutines.test.runTest
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
+import java.sql.DriverManager
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -193,5 +200,124 @@ class BackupTest {
         assertEquals("The history of the work items is not recorded during this run.", errors[1])
         assertContentEquals(newer, Files.readAllBytes(base))
         assertEquals(emptyList(), damaged())
+    }
+
+    private fun titles() = LearningStore.open(dir.resolve("learning.db")).use { base -> base.items(settings.apiUrl, settings.project).map { it.title } }
+
+    private fun beside() = Files.list(dir).use { files -> files.map { it.fileName.toString() }.filter { "restor" in it }.sorted().toList() }
+
+    /**
+     * machine-learning R44: a restore replaces the base and never merges two. Restored from the copy of an earlier
+     * day, the base holds what that copy held and nothing of what it recorded since; the base replaced is first
+     * kept as one more automatic copy of the day, and replaces none: a second restore of the day keeps both;
+     * nothing is left beside the base, and the record goes on. A restore given up, and one that nothing waits for,
+     * replace nothing.
+     */
+    @Test
+    fun aRestoreReplacesAndNeverMerges() = runTest {
+        val keeps = keeping(days = 7, weeks = 4)
+        day("2026-03-02", keeps, count = 2)
+        LocalStore.open(dir.resolve("hermes.db")).use { store ->
+            openRecord(keeps, dir, {}, noon("2026-03-03"))!!.use { record ->
+                val later = (1..5).map { WorkItem(it.toLong(), "Later $it", WorkItemState.OPEN, "") }
+                refreshCache(InMemoryTracker(later), store, settings, keeps.tracking(), record)
+                record.backUp().join()
+                assertEquals(listOf("2026-03-02", "2026-03-03"), copies().map { it.day })
+
+                // Nothing waits, and no copy bears that day.
+                assertNull(record.restore())
+                assertNull(record.copy("2026-03-01"))
+                assertNull(record.waiting)
+
+                // Given up: what the restore wrote beside the base is deleted, and the base stays.
+                assertEquals(2L, record.copy("2026-03-02")!!.content!!.items)
+                assertEquals(listOf("learning.db.restoring"), beside())
+                record.giveUp()
+                assertEquals(emptyList(), beside())
+                assertNull(record.restore())
+                assertEquals(List(5) { "Later ${it + 1}" }, titles())
+
+                record.copy("2026-03-02")
+                val done = record.restore()!!
+                assertEquals(RestoreSource.Copy("2026-03-02"), done.from)
+                assertEquals(2L, done.content.items)
+                assertEquals(Replaced.Kept("2026-03-03-2"), done.replaced)
+                // Replaced, not merged: the three work items recorded since are not in the base.
+                assertEquals(listOf("Item 1", "Item 2"), titles())
+                assertEquals(2L, record.state().content.items)
+                assertNull(record.waiting)
+                assertEquals(emptyList(), beside())
+
+                // The record goes on, in the base restored.
+                refreshCache(InMemoryTracker(later.take(3)), store, settings, keeps.tracking(), record)
+                assertEquals(listOf("Later 1", "Later 2", "Later 3"), titles())
+
+                // A second restore of the day: the base it replaces is one more copy, and the others stay as they were.
+                record.copy("2026-03-02")
+                assertEquals(Replaced.Kept("2026-03-03-3"), record.restore()!!.replaced)
+                assertEquals(listOf("2026-03-02", "2026-03-03", "2026-03-03-2", "2026-03-03-3"), copies().map { it.id })
+                val held = copies().mapIndexed { index, copy ->
+                    val read = dir.resolve("kept$index").also(Files::createDirectories).resolve("learning.db")
+                    LearningCopies(dir.resolve("backups")).restore(copy, read).use { it.content().items }
+                }
+                assertEquals(listOf(2L, 5L, 5L, 3L), held)
+                refreshCache(InMemoryTracker(later.take(3)), store, settings, keeps.tracking(), record)
+            }
+        }
+        // What a restore left when HERMES stopped is deleted at the next start, and the base is the one restored.
+        Files.writeString(dir.resolve("learning.db.restoring"), "left")
+        Files.writeString(dir.resolve("learning-restore.given"), "left")
+        openRecord(keeps, dir, {}, noon("2026-03-04"))!!.use { record ->
+            assertEquals(emptyList(), beside())
+            assertEquals(3L, record.state().content.items)
+        }
+    }
+
+    /**
+     * machine-learning R44: the base that a restore replaces is not kept when it holds nothing, nor when the
+     * profile keeps no automatic copy, which the next refresh would delete: the restore says which.
+     */
+    @Test
+    fun keepsNoCopyOfAnEmptyBaseNorWithoutCopies() = runTest {
+        day("2026-03-02", profile, count = 2)
+        lateinit var saved: ByteArray
+        openRecord(profile, dir, {}, noon("2026-03-03"))!!.use { record ->
+            saved = record.save(null).let { file -> Files.readAllBytes(file).also { Files.delete(file) } }
+            record.forget()
+            assertEquals(emptyList(), copies())
+            record.given("saved.db.gz") { it.write(saved) }
+            assertEquals(Replaced.Empty, record.restore()!!.replaced)
+            assertEquals(emptyList(), copies())
+            assertEquals(listOf("Item 1", "Item 2"), titles())
+        }
+        openRecord(keeping(days = 0, weeks = 0), dir, {}, noon("2026-03-04"))!!.use { record ->
+            record.given("saved.db.gz") { it.write(saved) }
+            assertEquals(Replaced.NotKept, record.restore()!!.replaced)
+            assertEquals(emptyList(), copies())
+            assertEquals(listOf("Item 1", "Item 2"), titles())
+        }
+    }
+
+    /**
+     * machine-learning R44: a file that a newer HERMES saved is refused as such, and a file that is no base as
+     * such: nothing waits, nothing is left in the data directory, and the base stays as it was.
+     */
+    @Test
+    fun refusesANewerFormat() = runTest {
+        day("2026-03-02", profile, count = 2)
+        val newer = dir.resolve("newer.db")
+        Files.copy(dir.resolve("learning.db"), newer)
+        DriverManager.getConnection("jdbc:sqlite:$newer").use { it.createStatement().use { statement -> statement.execute("PRAGMA user_version = 999") } }
+        val saved = ByteArrayOutputStream().also { bytes -> GZIPOutputStream(bytes).use { it.write(Files.readAllBytes(newer)) } }.toByteArray()
+        Files.delete(newer)
+        openRecord(profile, dir, {}, noon("2026-03-03"))!!.use { record ->
+            assertFailsWith<NewerStoreException> { record.given("newer.db.gz") { it.write(saved) } }
+            assertEquals(SavedBaseException.Problem.NOT_A_BASE, assertFailsWith<SavedBaseException> { record.given("notes.txt") { it.write("notes".toByteArray()) } }.problem)
+            assertNull(record.waiting)
+            assertNull(record.restore())
+            assertEquals(emptyList(), beside())
+            assertFalse(Files.exists(dir.resolve("learning-restore.given")))
+            assertEquals(listOf("Item 1", "Item 2"), titles())
+        }
     }
 }

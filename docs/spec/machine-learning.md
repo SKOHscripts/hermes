@@ -8,10 +8,12 @@ priority, work items that look finished, suggested order, drift of the forecasts
 refresh and the copies of the base: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Copies.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`,
-`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`, the migrations and queries of
+`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`,
+`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/SavedBase.kt`, the migrations and queries of
 `storage/src/commonMain/sqldelight-learning/`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Record.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LearningPage.kt`; § Design names the planned ones. Tests:
-`RecordRulesTest.kt`, `CopyRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`, `RecordTest.kt`,
+`RecordRulesTest.kt`, `CopyRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`, `SavedBaseTest.kt`,
+`RecordTest.kt`,
 `CatchUpTest.kt`, `BackupTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt`; § Success criteria names the planned
 ones._
 
@@ -20,9 +22,9 @@ the history of the tracker, on 2026-12-24 (#218): the base in its own file (R41)
 a refresh shows (R5, R6), the history of the tracker with its real days and its first reading in the background, the
 closed work items first (R6, R57, but the older comments, which come with R39), the forecast of each open release at
 each refresh (the second sentence of R19), the automatic copies of the base and a damaged base set aside (R42,
-R43, but "Restore", which comes with R44), the switch of the record (R38), the exclusion of a project and "Forget
-what was learned" (R8), the learning page for what exists (R35: the record, the base, its copies and a base set
-aside; not the text model, the uses, "Train now", "Save the base to a file" and "Restore") and the keys `record`,
+R43), the file on request and the restore (R44), the switch of the record (R38), the exclusion of a project and
+"Forget what was learned" (R8), the learning page for what exists (R35: the record, the base, its copies, a base
+set aside, "Save the base to a file" and "Restore"; not the text model, the uses and "Train now") and the keys `record`,
 `excluded`, `backupDays` and `backupWeeks` (R36); § What a refresh records, § What the history of the tracker
 gives, § The automatic copies and § The learning page say exactly what. Tickets: #215 and #30; one by wave: #218
 (the record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
@@ -158,7 +160,8 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   (work items, events, comments, mentions, recorded forecasts and predictions, answers), not the vectors of the
   texts nor the models. A copy that fails is deleted, leaves the others, and the learning page gives the error; the
   record goes on. On an encrypted installation the copy is the rows of the base, compressed then encrypted, and
-  nothing of it is written in clear on the way (`encryption.md` R12).
+  nothing of it is written in clear on the way (`encryption.md` R12). A day has one automatic copy; the bases that
+  restores replaced on that day are kept beside it (R44), and the copies of a day are kept or deleted together.
 - **R43.** When the base cannot be opened, or fails its check at start, HERMES moves it aside under a dated name,
   starts an empty base that records again, shows the current figures on every page, and says so on the learning
   page, where the administrator finds "Restore the copy of <day>" for each automatic copy. HERMES restores nothing
@@ -170,10 +173,12 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   `hermes-learning-<day>.db.gz`, a copy as R42 makes them, which carries the version of its format. When the
   administrator gives such a file, or chooses an automatic copy, to restore, HERMES refuses a file it cannot read
   ("This file is not a learning base of HERMES.") or of a newer format ("This base was saved by a newer HERMES."),
-  shows what the file holds next to what the base holds (work items, events, first and last day) and, once
-  confirmed, replaces the base with it, the replaced base being kept as the automatic copy of the day. A restore
-  replaces: it never merges two bases. The models are trained again at the next training. On an encrypted
-  installation the file is encrypted with a passphrase of its own (`encryption.md` R13).
+  shows what the file holds next to what the base holds (work items, events, forecasts of releases, first and
+  last day) and, once confirmed, replaces the base with it. The replaced base is first kept as one more automatic
+  copy of the day, which takes the place of no other copy; a base that holds nothing is not kept, nor is any when
+  the profile keeps no automatic copy, and the page says which before the confirmation. A restore replaces: it
+  never merges two bases. The models are trained again at the next training. On an encrypted installation the file
+  is encrypted with a passphrase of its own (`encryption.md` R13).
 
 #### What every learned figure obeys
 
@@ -499,6 +504,12 @@ background: no page waits for it, and one copy is written at a time.
   deleting the file set aside, or, with R44, by restoring a copy.
 - **A copy made before a project was excluded still holds it**, until it is deleted in its turn. "Forget what was
   learned" deletes every copy at once (R8, § The learning page).
+- **A day can hold several copies**: the one R42 writes, `learning-<day>.db.gz`, and one more for each base that a
+  restore replaced on that day (R44), `learning-<day>-2.db.gz`, then `-3`, up to 999. Neither takes the place of
+  the other. The copies kept are counted in days, so those of a day stay or go together, and the learning page
+  names each one by its day and its number, "2026-03-18-2".
+- **A copy is on the disk before it bears its name**: HERMES asks the system to write it out, then renames it, so
+  that a power cut leaves a whole copy or none. The same holds of a base that a restore puts in place.
 - **The copies are encrypted when the installation is** (`encryption.md` R12): `learning-<day>.rows.gz.enc`, the
   rows of the base compressed then encrypted with the key of the installation, in place of `learning-<day>.db.gz`.
   On an installation in clear they are not, as the base is not: the directory is readable by its user only
@@ -524,7 +535,26 @@ its own. It is the third page of the heading "Settings" (`application-theme.md` 
 - **The automatic copies**: where they are written and what the profile keeps of them, or that it keeps none; why
   the last copy failed, when it did; each base set aside (R43), by its name, with what it holds back; then the
   copies, the last one first, each with its day and its size. A size is in units of a thousand, with one decimal
-  from the kilobyte: "512 B", "2.1 kB", "16.0 MB".
+  from the kilobyte: "512 B", "2.1 kB", "16.0 MB". When the record holds a base, who may change the settings also
+  finds on each line "Restore the copy of <day>" (R43), which leads to the confirmation of a restore.
+- **"Save the base to a file"** (R44), for who may change the settings, when the record holds a base: a button
+  that answers `hermes-learning-<day>.db.gz` as a download, written from the base as it stood between two writes,
+  checked as an automatic copy is, and deleted from the data directory once sent. The page says that the file
+  holds the titles and the descriptions of the work items and that, on an installation in clear, it is in clear.
+  On an encrypted installation the form asks twice for a passphrase of the file, 12 characters or more, and the
+  file is `hermes-learning-<day>.rows.gz.enc` (`encryption.md` R13).
+- **"Restore"** (R44), under the same conditions: a file to choose and "Read this file". HERMES reads a file of
+  1 GiB at most, refuses what is no base, and keeps nothing of a file it refuses. A file it can read, or an
+  automatic copy chosen in the table, leads to the page "Restore · HERMES": what the saved base holds next to what
+  the base holds now (work items, events, forecasts of releases, first day, last day), what will become of the
+  base replaced, a box "Replace the base with this one", "Restore" and "Give up". Nothing is replaced before the
+  box is ticked and the form sent: the base to restore is written beside the base, in the form the installation
+  keeps its base, and waits there. One restore waits at a time: choosing another file or copy gives the first up,
+  and the learning page says "A restore waits for its confirmation." with a link to it. Confirmed, HERMES stops
+  the first reading and the copy that run, keeps the base replaced as R44 says, puts the saved base in its place
+  and says "The base was restored from <the automatic copy of <day> | the file <name>>: it holds <n> work items
+  and <m> events.", followed by what became of the base replaced. A form that another site sends is refused (403),
+  and a HERMES without record answers 404.
 - **What is learned**: nothing yet, and the page says so.
 - **"Forget what was learned"** (R8) is a form of the page. It names what it deletes, counted (the work items, the
   events, the forecasts, the automatic copies), behind a box to tick; who may not change the settings does not see
@@ -634,6 +664,22 @@ changes nothing is not accepted.
   at the next refresh, and the learning page says that the base has no copy.
 - **A restored base that holds projects the installation does not follow**: they stay in the base as other projects
   (R10) until the administrator excludes them.
+- **A file that is no base** (R44): bytes that are none of the forms HERMES saves, a compressed file that is no
+  SQLite file, a SQLite file that holds other tables: "This file is not a learning base of HERMES." **Of a newer
+  format**: "This base was saved by a newer HERMES." **Too large**: a file given of more than 1 GiB, or one that
+  decompresses beyond 8 GiB, which a few kilobytes can do: "This file is too large to be restored here." **No
+  file chosen**: "Choose a file to restore." **A copy that is no longer there**: "There is no automatic copy of
+  <day>." In each case nothing waits, and nothing of the file is kept.
+- **HERMES stops while a restore waits**: nothing was replaced, and the next start deletes what waited. **"Forget
+  what was learned" while a restore waits** gives the restore up: the base that waited holds what is forgotten too.
+- **The base replaced cannot be copied** (a full disk): "Nothing was restored: <message>", the base stays as it
+  was, and the restore still waits. **The saved base cannot take its place**: the same sentence, and the record
+  opens again the base that the file then is.
+- **A restore while the history of the tracker is being read**: the reading stops, and the next refresh starts it
+  again from what the restored base says is still to read.
+- **Restoring the copy of a day does not delete it**: it stays among the copies, kept or deleted as the others.
+- **A base set aside and a restore**: restoring a copy does not delete the file set aside, which keeps holding the
+  copies back until the administrator deletes it (R43).
 - **A person without the right "load by person"** asking `/load`: the refusal of `roles-permissions.md` R10.
 - **A due date in the past, a release without open item**: no end date, no chance; the progress is 100 %.
 - **A release without due date**: no chance of being late, no stake; its end and the drift of its forecast are given.
@@ -710,9 +756,21 @@ the others are planned.
   `LearningCopiesTest.kt::deletesTheCopiesThatAreNotKept`, `BackupTest.kt::copiesOnceADayAndPrunes`,
   `BackupTest.kt::aCopyThatFailsStopsNothing`).
 - R43: a damaged base set aside, unchanged, the copies kept while it waits, a newer base left where it is
-  (`BackupTest.kt::setsADamagedBaseAside`).
-- R44: a restore that replaces and never merges; a newer format refused
-  (`BackupTest.kt::aRestoreReplacesAndNeverMerges`, `BackupTest.kt::refusesANewerFormat`, planned).
+  (`BackupTest.kt::setsADamagedBaseAside`); each automatic copy has its "Restore the copy of <day>", which leads
+  to the confirmation (`LearningPageTest.kt::restoresAnAutomaticCopy`).
+- R44: the file on request restores the base it saved, and an automatic copy restores as a file does
+  (`SavedBaseTest.kt::aFileOnRequestRestoresTheBase`, `SavedBaseTest.kt::anAutomaticCopyRestores`); what is no
+  base, a newer format and what decompresses beyond its bound are refused, and nothing is written
+  (`SavedBaseTest.kt::refusesWhatIsNoBase`, `SavedBaseTest.kt::refusesABaseOfANewerHermes`,
+  `SavedBaseTest.kt::refusesWhatDecompressesBeyondItsBound`, `BackupTest.kt::refusesANewerFormat`,
+  `LearningPageTest.kt::refusesAFileThatIsNoBase`); a restore replaces and never merges, and the base replaced is
+  one more copy of its day, which replaces none (`BackupTest.kt::aRestoreReplacesAndNeverMerges`,
+  `SavedBaseTest.kt::aDayKeepsSeveralCopies`); an empty base is not kept, nor any when the profile keeps no copy
+  (`BackupTest.kt::keepsNoCopyOfAnEmptyBaseNorWithoutCopies`); the page saves a file, reads one, compares and
+  replaces once confirmed (`LearningPageTest.kt::savesAndRestoresAFile`).
+- Checked by hand on 2026-12-25, on a real instance in Chromium, in clear and encrypted: a file saved, a file that
+  is no base refused, the comparison page, a restore confirmed with the keyboard alone, the restore of a copy, a
+  restore given up; light and dark, at 1280 and 360 px without horizontal scrolling.
 - R11: a model worse than the current method is not shown, with its sentence
   (`GateTest.kt::keepsTheCurrentMethodWhenNotBeaten`).
 - R12, R13: the range, its examples and its reliability; "unreliable" outside 70 to 90 %
@@ -869,6 +927,27 @@ exist (#218); everything else below is planned.
   work items behind. `launch` keeps the lines `openRecord` wrote and hands them to `serve`, which hands them to
   the page; `permissionFor` gives `GET /learning` the right "delivery", and `HEADINGS` of `ToDoView.kt` lists the
   page under "Settings".
+- `SavedBase.kt` of `storage`: a base saved outside its file, in its three forms (`SavedForm`, read from the first
+  bytes: the compressed file of a base, its rows under a passphrase, its rows under the key of an installation).
+  `compress` and `sealRows` write a copy and check it, for `LearningCopies.write` and for `save`, the file on
+  request; `restore(source, target, key, passphrase, copies)` writes the saved base as the installation keeps its
+  base and opens it, or throws `SavedBaseException` (`NOT_A_BASE`, `WRONG_PASSPHRASE`, `ANOTHER_INSTALLATION`,
+  `TOO_LARGE`) or `NewerStoreException`, leaving no file; it reads what the base holds before it answers, since a
+  SQLite file with other tables opens. `unzip` stops at 8 GiB. `replace` puts a restored base in place once it is
+  on the disk. `LearningCopies` names the copies of a day (`BaseCopy.number`, `BaseCopy.id`), writes one `beside`
+  the others, restores one, and `tidy` deletes at a start what a copy or a file on request left.
+- `Record` of `app` holds the base it may replace: `save(passphrase)` (a snapshot taken in the turn of the writes,
+  then `SavedBase.save`), `given(name, write)` and `copy(id)`, which write the base to restore into
+  `learning.db.restoring` and count it (`WaitingRestore`), `open(passphrase)` for a file under a passphrase,
+  `giveUp()`, and `restore()`, which cancels the first reading and the copy, then, in the turn of the writes, keeps
+  the base replaced (`Replaced`: kept, empty, not kept), closes it, deletes what SQLite left beside it, calls
+  `SavedBase.replace` and opens the base that the file then is. A file given is kept as `learning-restore.given`
+  only while its passphrase is asked. `openRecord` and `close` delete what a restore left.
+- `LearningPage.kt` serves `POST /learning/save`, `POST /learning/restore` (a copy), `POST /learning/restore/file`
+  (a file, as `multipart/form-data`, counted while it is read), `GET /learning/restore` (the passphrase of a file,
+  or the comparison), `POST /learning/restore/open`, `POST /learning/restore/confirm` and
+  `POST /learning/restore/give-up`; `restoreProblem` gives the sentence of a refusal. `permissionFor` gives them
+  the right "settings and roles", as any address it does not name.
 - The profile: `LearningSettings(record, excluded, backupDays, backupWeeks)` in `Profile.kt`, its five rules in
   `PROFILE_RULES`, mirrored in `profiles/profile.schema.json`, and the sentences of the settings page (`settings.md`
   R7) in both languages. A rule of the profile bounds a whole number by its `maximum` too (`skeleton.md`).
@@ -924,8 +1003,11 @@ refused, day; "Not unusual" is one of them). None is in an export of `exports-an
 ### Interfaces
 
 - `GET /learning` (the right "delivery") and `POST /learning/forget` ("settings and roles", the field `confirm`)
-  exist; `POST /learning/train`, `GET /learning/backup`, `POST /learning/restore` and its confirmation ("settings
-  and roles") are planned.
+  exist, as do, for "settings and roles": `POST /learning/save` (on an encrypted installation, the fields
+  `passphrase` and `again`), `POST /learning/restore` (the field `copy`, a day or a day and a number),
+  `POST /learning/restore/file` (the file `file`), `GET /learning/restore`, `POST /learning/restore/open` (the
+  field `passphrase`), `POST /learning/restore/confirm` (the field `confirm`) and
+  `POST /learning/restore/give-up`. `POST /learning/train` is planned.
 - `GET /load` (the new right `load.read`, which no existing role gets by itself).
 - `POST /learning/answer` (the right of the page the proposal is on), for "Not this" and "Not unusual" (R47, R28).
 - `GET /milestones/<id>/what-if` ("delivery"), for the scenarios of R49: a read.
@@ -943,6 +1025,7 @@ The first seven rows exist; the others are planned.
 |------|------|-------|
 | R35 (the record, the base and its copies on the page), R8 ("Forget what was learned") | `LearningPage.kt`, `app/Record.kt`, `LearningStore.kt`, `Learning.sq`, `RoleGate.kt`, `ToDoView.kt`, `Main.kt` | `LearningPageTest.kt`, `LearningBaseTest.kt` |
 | R43 (a damaged base set aside) | `app/Record.kt`, `LearningStore.kt` | `BackupTest.kt` |
+| R44 (the file on request, the restore), R43 ("Restore the copy of <day>") | `SavedBase.kt`, `LearningCopies.kt`, `app/Record.kt`, `LearningPage.kt` | `SavedBaseTest.kt`, `BackupTest.kt`, `LearningPageTest.kt` |
 | R42 (the automatic copies), R36 (their two keys) | `core/learning/Copies.kt`, `LearningCopies.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt`, `Profile.kt` | `CopyRulesTest.kt`, `LearningCopiesTest.kt`, `BackupTest.kt`, `ProfileTest.kt` |
 | R19 (the forecasts of a refresh) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt` |
 | R5, R6, R8, R57 (the record of a refresh, the history of the tracker) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt` |
@@ -1143,6 +1226,27 @@ The first seven rows exist; the others are planned.
   - *A whole number of the profile can have a maximum*: `backupDays` and `backupWeeks` are the first keys bounded
     above, so `ProfileRule` gained `maximum`, and the schema its keyword.
 
+- **The file on request and the restore** (#227 and #218, 2026-12-25). What must not be decided again:
+  - *The base replaced is one more copy of its day, never the copy of the day* (R44, reworded from "kept as the
+    automatic copy of the day"): written over the copy of the day, a second restore on the same day, or a restore
+    after a base was set aside, would have destroyed the one good copy. Hence the numbers, `-2`, `-3`.
+  - *An empty base is not kept*: nothing to lose, and after a damaged base an empty one records; its copy would
+    only stand between the administrator and the good ones.
+  - *No copy is kept where the profile keeps none*: the next refresh would delete it. The page says so before the
+    confirmation, which leaves the time to save the base to a file first.
+  - *The base to restore waits beside the base, already in the form of the installation*: the confirmation then
+    only renames a file, and the comparison shows what was really read. Rejected: reading the file a second time
+    at the confirmation, which would ask again for the passphrase of a file.
+  - *One address answers the file*, a form sent with `POST`: a `GET` would be followed by a link from another
+    site, and on an encrypted installation the passphrase of the file travels in the form.
+  - *The bounds*: a file given of 1 GiB, far above the copy of a base of 100,000 work items (2.2 MB); 8 GiB once
+    decompressed, as a compressed file of a few kilobytes can hold far more; 512 MiB for a base in clear given to
+    an encrypted installation, which reads it in memory so that nothing of it is written in clear
+    (`encryption.md` R13).
+  - *A restore is offered only while the record holds a base*: it replaces the base under the record, which a
+    HERMES that records nothing does not have. A base that a newer HERMES wrote is therefore not replaced from the
+    page.
+  - *Restoring is not undone by a button*: the base replaced is a copy, restored as any other.
 - **A damaged base** (#218, 2026-12-24). What must not be decided again:
   - *Set aside means renamed, never deleted*, and HERMES restores nothing by itself: which copy is the right one is
     the administrator's call.

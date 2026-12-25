@@ -27,9 +27,13 @@ import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.NewerStoreException
 import com.skohscripts.hermes.storage.ProjectCounts
 import com.skohscripts.hermes.storage.RecordCounts
+import com.skohscripts.hermes.storage.SavedBase
+import com.skohscripts.hermes.storage.SavedForm
 import com.skohscripts.hermes.storage.Sealed
 import com.skohscripts.hermes.storage.StoreFiles
 import com.skohscripts.hermes.storage.notInClear
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -72,20 +76,70 @@ internal class ItemEvents(val number: Long, val milestoneEvents: List<HistoryEve
 /** What the base holds, for the learning page (machine-learning R35): in all, project by project, and what a copy of it would hold. */
 internal class BaseState(val counts: BaseCounts, val projects: List<ProjectCounts>, val content: BaseContent)
 
+/** The base being restored, in the data directory until it replaces the base or is given up (machine-learning R44). */
+internal const val RESTORING_FILE = StoreFiles.LEARNING + ".restoring"
+
+/** The file given to restore, kept in the data directory while its passphrase is asked (encryption R13). */
+internal const val GIVEN_FILE = "learning-restore.given"
+
+/** A file given to restore is not read beyond this size. */
+internal const val GIVEN_LIMIT = 1L shl 30
+
+/** Where a base to restore comes from (machine-learning R44): an automatic copy, by what names it ([BaseCopy.id]), or a file given, by its name. */
+internal sealed interface RestoreSource {
+    data class Copy(val id: String) : RestoreSource
+
+    data class File(val name: String) : RestoreSource
+}
+
+/**
+ * A restore that waits (machine-learning R44): for the passphrase of the file given while [content] is `null`
+ * (encryption R13), then for its confirmation, with what the base to restore holds.
+ */
+internal class WaitingRestore(val from: RestoreSource, val content: BaseContent?)
+
+/** What became of the base that a restore replaced (machine-learning R44). */
+internal sealed interface Replaced {
+    /** Kept as the automatic copy that [id] names. */
+    data class Kept(val id: String) : Replaced
+
+    /** It held nothing, and was not kept. */
+    data object Empty : Replaced
+
+    /** The profile keeps no automatic copy, and it was not kept. */
+    data object NotKept : Replaced
+}
+
+/** What a restore did: where the base came [from], what it [content] holds, and what became of the base [replaced]. */
+internal class Restored(val from: RestoreSource, val content: BaseContent, val replaced: Replaced)
+
+/** A file given to restore that holds more than [GIVEN_LIMIT]. */
+internal class GivenTooLargeException : java.io.IOException("the file is too large")
+
+/** Deletes what a restore that did not end left in the data [directory]: the base being restored and the file given. */
+internal fun deleteRestoreLeftovers(directory: Path) {
+    SavedBase.deleteStore(directory.resolve(RESTORING_FILE))
+    Files.deleteIfExists(directory.resolve(GIVEN_FILE))
+}
+
 /**
  * The record of the learning base (machine-learning R38): what each refresh of the project of [profile] adds to
  * [base], and the automatic copies of the base, in `backups` of the data [directory] (R42). A demo, a profile that
  * turns the record off and a base that did not open have none.
  */
 internal class Record(
-    private val base: LearningStore,
+    opened: LearningStore,
     private val profile: Profile,
     private val directory: Path,
     private val err: (String) -> Unit,
     private val clock: Clock = Clock.systemUTC(),
-    /** The keys of an encrypted installation, which its copies are written with (encryption R12). */
-    keys: CopyKeys? = null,
+    /** The keys of an encrypted installation, which its base opens with and its copies are written with (encryption R12). */
+    private val keys: CopyKeys? = null,
 ) : AutoCloseable {
+    // Replaced by a restore, in its turn (machine-learning R44).
+    @Volatile
+    private var base: LearningStore = opened
+
     // Two pages may refresh at once, and the first reading writes beside them: each write reads the base's copies
     // before it writes, so they take turns.
     private val turn = Mutex()
@@ -93,6 +147,11 @@ internal class Record(
     private var reading: Job? = null
     private var copying: Job? = null
     private val copies = LearningCopies(directory.resolve(COPIES_DIRECTORY), keys)
+
+    init {
+        // What a copy or a file on request left when HERMES stopped: nothing is being written at a start.
+        runCatching { copies.tidy() }
+    }
     private val keeps = profile.learning ?: LearningSettings()
 
     /** Why the last automatic copy failed, for the learning page; `null` once a copy went well (machine-learning R42). */
@@ -277,7 +336,143 @@ internal class Record(
     }
 
     /** What the base holds now (machine-learning R35); a base that cannot be read throws. */
-    suspend fun state(): BaseState = io { BaseState(base.counts(), base.projects(), base.content()) }
+    suspend fun state(): BaseState = turn.withLock { io { BaseState(base.counts(), base.projects(), base.content()) } }
+
+    // One restore is prepared at a time.
+    private val restoring = Mutex()
+    private val candidate = directory.resolve(RESTORING_FILE)
+    private val given = directory.resolve(GIVEN_FILE)
+
+    /** The restore that waits for the passphrase of its file or for its confirmation, if any (machine-learning R44). */
+    @Volatile
+    var waiting: WaitingRestore? = null
+        private set
+
+    /** Whether the installation is encrypted: its file on request then has a passphrase of its own (encryption R13). */
+    val encrypted: Boolean get() = keys != null
+
+    /** The day whose automatic copy a restore keeps the base replaced as (machine-learning R44). */
+    fun day(): String = today()
+
+    /** Whether the profile keeps automatic copies (machine-learning R42): with none, a restore keeps no copy of the base it replaces. */
+    val keepsCopies: Boolean get() = keeps.backupDays > 0 || keeps.backupWeeks > 0
+
+    /** The name of the file on request saved today (machine-learning R44, encryption R13). */
+    fun savedName(): String = "hermes-learning-${today()}" + if (keys != null) StoreFiles.SEALED_COPY else ".db.gz"
+
+    /**
+     * Saves the base to a file (machine-learning R44): a copy as the automatic ones, taken between two writes. On
+     * an encrypted installation the file is encrypted under [passphrase], which is the file's alone (encryption
+     * R13). The file, in the directory of the copies, which the caller deletes once it is sent.
+     */
+    suspend fun save(passphrase: CharArray?): Path {
+        val (snapshot, file) = io { copies.savingFiles() }
+        val taken = turn.withLock { io { base.snapshot(snapshot) } }
+        io { SavedBase.save(taken, file, keys?.base, passphrase) }
+        return file
+    }
+
+    /** What the file given holds, as it was given: an encrypted installation keeps it encrypted (encryption R7). */
+    private fun givenFile(): InputStream {
+        val file = Files.newInputStream(given)
+        if (keys == null) return file
+        return try {
+            Sealed.input(file, Sealed.head(file), keys.copies)
+        } catch (e: Throwable) {
+            file.close()
+            throw e
+        }
+    }
+
+    /**
+     * Takes the file [name] to restore, which [write] writes (machine-learning R44): a file under a passphrase
+     * waits for it ([open]); any other is read at once, and waits for its confirmation. What is no base, or holds
+     * more than [GIVEN_LIMIT], is refused and nothing of it is kept.
+     */
+    suspend fun given(name: String, write: suspend (OutputStream) -> Unit): WaitingRestore = restoring.withLock {
+        drop()
+        try {
+            withContext(Dispatchers.IO) {
+                val out = Files.newOutputStream(given).let { file -> if (keys != null) Sealed.output(file, keys.copies) else file }
+                out.use { write(it) }
+            }
+            val from = RestoreSource.File(name)
+            if (io { SavedBase.form(::givenFile) } == SavedForm.PASSPHRASE) WaitingRestore(from, null).also { waiting = it } else prepare(from, ::givenFile, null)
+        } catch (e: Throwable) {
+            drop()
+            throw e
+        }
+    }
+
+    /** Opens the file given with its [passphrase] (encryption R13); `null` when no file waits for one. A wrong passphrase throws, and the file still waits. */
+    suspend fun open(passphrase: CharArray): WaitingRestore? = restoring.withLock {
+        val from = waiting?.takeIf { it.content == null }?.from ?: return@withLock null
+        prepare(from, ::givenFile, passphrase)
+    }
+
+    /** Takes the automatic copy that [id] names to restore (machine-learning R43); `null` when there is none. */
+    suspend fun copy(id: String): WaitingRestore? = restoring.withLock {
+        val copy = io { copies.list() }.firstOrNull { it.id == id } ?: return@withLock null
+        drop()
+        prepare(RestoreSource.Copy(copy.id), { Files.newInputStream(copy.file) }, null)
+    }
+
+    /** Writes the base that [source] saved beside the base, as the installation keeps it, and counts what it holds. */
+    private suspend fun prepare(from: RestoreSource, source: () -> InputStream, passphrase: CharArray?): WaitingRestore {
+        val content = io {
+            SavedBase.deleteStore(candidate)
+            SavedBase.restore(source, candidate, keys?.base, passphrase, keys?.copies).use { it.content() }
+        }
+        io { Files.deleteIfExists(given) }
+        return WaitingRestore(from, content).also { waiting = it }
+    }
+
+    private suspend fun drop() {
+        waiting = null
+        io { deleteRestoreLeftovers(directory) }
+    }
+
+    /** Gives up the restore that waits, and deletes what it wrote. */
+    suspend fun giveUp() = restoring.withLock { drop() }
+
+    /**
+     * Replaces the base with the one that waits (machine-learning R44); `null` when none does. The base replaced is
+     * first kept as an automatic copy of the day, beside the one the day has, which it never replaces; unless it
+     * holds nothing, or the profile keeps no copy. A copy that fails stops the restore, and nothing is replaced.
+     * The first reading and the copy that run are stopped first. A restore replaces: it never merges two bases.
+     */
+    suspend fun restore(): Restored? = restoring.withLock {
+        val ready = waiting ?: return@withLock null
+        val content = ready.content ?: return@withLock null
+        synchronized(this) { listOfNotNull(reading, copying) }.forEach { it.cancelAndJoin() }
+        val kept = turn.withLock {
+            io {
+                val day = today()
+                val held = base.content()
+                val kept = when {
+                    held.items + held.events + held.forecasts == 0L -> Replaced.Empty
+                    // The next refresh would delete it: a profile that keeps no copy is told so before it confirms.
+                    !keepsCopies -> Replaced.NotKept
+                    else -> Replaced.Kept(copies.write(day, base.snapshot(copies.snapshotFile(day)), beside = true).id)
+                }
+                val file = directory.resolve(LEARNING_FILE)
+                base.close()
+                try {
+                    // What SQLite left beside the base replaced would be replayed into the one that takes its place.
+                    for (suffix in StoreFiles.BESIDE) Files.deleteIfExists(directory.resolve(LEARNING_FILE + suffix))
+                    SavedBase.replace(candidate, file)
+                } finally {
+                    // Whatever happened, the record holds the base that the file now is.
+                    base = LearningStore.open(file, keys?.base)
+                }
+                kept
+            }
+        }
+        waiting = null
+        failing = false
+        copyFailure = null
+        Restored(ready.from, content, kept)
+    }
 
     /**
      * Forgets what was learned (machine-learning R8): the base is emptied and its file written again without its
@@ -287,6 +482,8 @@ internal class Record(
      */
     suspend fun forget(): Int {
         synchronized(this) { listOfNotNull(reading, copying) }.forEach { it.cancelAndJoin() }
+        // A base that waits to be restored holds what is forgotten too.
+        giveUp()
         val deleted = turn.withLock {
             io {
                 base.forget()
@@ -297,10 +494,11 @@ internal class Record(
         return deleted
     }
 
-    /** Stops the first reading and the copy, then closes the base. */
+    /** Stops the first reading and the copy, closes the base, and deletes what a restore that waits wrote. */
     override fun close() {
         runBlocking { background.coroutineContext[Job]!!.cancelAndJoin() }
         base.close()
+        runCatching { deleteRestoreLeftovers(directory) }
     }
 }
 
@@ -354,6 +552,8 @@ private fun setAside(file: Path, day: String, seal: ByteArray? = null): Path {
  * encrypted as it was (encryption R7).
  */
 internal fun openRecord(profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC(), key: InstallationKey? = null): Record? {
+    // What a restore left when HERMES stopped before its confirmation is no base of this run.
+    runCatching { deleteRestoreLeftovers(directory) }
     if (profile.learning?.record == false) return null
     val file = directory.resolve(LEARNING_FILE)
     fun notRecorded(e: Exception): Record? {
