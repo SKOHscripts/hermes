@@ -1,9 +1,12 @@
 package com.skohscripts.hermes.storage
 
+import java.io.IOException
 import java.io.InputStream
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import java.sql.Connection
 import java.util.zip.GZIPInputStream
@@ -36,6 +39,31 @@ object StoreFiles {
 
 /** What stopped the encryption of an installation (encryption R8): the [file] that failed, and why. Nothing was replaced. */
 class EncryptingException(val file: Path, val why: String) : Exception("$file: $why")
+
+/**
+ * An encryption that stopped once its key was written (encryption R8), and [why]: the installation is encrypted
+ * under the passphrase that was chosen, part of its files have their encrypted form and the others wait beside
+ * theirs. The next start finishes it ([Encrypting.recover]); nothing is encrypted again before that.
+ */
+class UnfinishedEncryptionException(val why: String) : IOException("the encryption did not finish: $why")
+
+/** Writing that is on the disk when it answers: a power cut after it finds what was written. */
+internal object Durable {
+    /** Asks the system to put the content of [file] on the disk. */
+    fun sync(file: Path) = FileChannel.open(file, StandardOpenOption.WRITE).use { it.force(true) }
+
+    /**
+     * The same for the names of [directory]: a file renamed, created or deleted in it. A system that does not open
+     * a directory for that keeps its names as it does.
+     */
+    fun syncNames(directory: Path) {
+        try {
+            FileChannel.open(directory, StandardOpenOption.READ).use { it.force(true) }
+        } catch (e: IOException) {
+            // Not offered here.
+        }
+    }
+}
 
 /**
  * Moving the files in clear of the data [directory] to encrypted ones (encryption R8). Each file is first written
@@ -71,6 +99,9 @@ class Encrypting(private val directory: Path) {
      */
     fun encrypt(protection: Protection.Encrypted, key: InstallationKey) {
         check(ProtectionFile.read(directory) == Protection.Undecided) { "the installation of $directory is already decided" }
+        // An encryption whose key is written is finished, never done again: part of the files in clear are replaced
+        // already, and what waits beside the others is what the first key encrypted.
+        if (Files.exists(directory.resolve(PENDING))) throw UnfinishedEncryptionException("an earlier one waits to be finished")
         sweep()
         var current = directory
         try {
@@ -86,12 +117,21 @@ class Encrypting(private val directory: Path) {
                 current = file
                 if (file.name.startsWith(StoreFiles.ASIDE) && !file.name.endsWith(StoreFiles.SEALED)) asIs(file, key.of(KeyUse.COPIES))
             }
+            // Every encrypted file is on the disk before the key that says they replace the files in clear.
+            current = directory
+            for (file in files(directory) + files(copies)) if (file.name.endsWith(TEMPORARY)) Durable.sync(file)
+            Durable.syncNames(copies)
+            Durable.syncNames(directory)
         } catch (e: Exception) {
             sweep()
             throw EncryptingException(current, e.message ?: e::class.java.simpleName)
         }
         ProtectionFile.write(directory, protection, PENDING)
-        commit()
+        try {
+            commit()
+        } catch (e: IOException) {
+            throw UnfinishedEncryptionException(e.message ?: e::class.java.simpleName)
+        }
     }
 
     /** The rows of each table of the store behind [connection], and its schema version: what an encrypted file must hold too. */
@@ -168,7 +208,11 @@ class Encrypting(private val directory: Path) {
         for (file in files(directory)) {
             if (file.name.startsWith(StoreFiles.ASIDE) && !file.name.endsWith(StoreFiles.SEALED) && Files.exists(file.resolveSibling(file.name + StoreFiles.SEALED))) Files.delete(file)
         }
+        // The names of the encrypted files are on the disk before the key file takes its own, which ends the encryption.
+        Durable.syncNames(copies)
+        Durable.syncNames(directory)
         Files.move(directory.resolve(PENDING), directory.resolve(ProtectionFile.NAME), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        Durable.syncNames(directory)
     }
 
     private companion object {

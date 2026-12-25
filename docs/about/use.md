@@ -340,8 +340,10 @@ encryption of the disk, which stays the first protection, and it does nothing ag
 program that runs under your account while HERMES is unlocked, or the memory of the machine. The copy in the
 keyring is as protected as your session: whoever opens it can read the passphrase, and a backup that holds both the
 data folder and the file of the keyring is protected by the password of the session alone. The profile, the files
-you export, and the tracker itself are not encrypted by HERMES, and the tokens stay in the keyring. The demo
-(`--demo`) asks for nothing: its data is invented.
+you export, and the tracker itself are not encrypted by HERMES, and the tokens stay in the keyring. On a machine
+that several accounts share, open HERMES in a browser profile that opens nothing else on `127.0.0.1`: a browser
+hands the session of that address to whatever answers on another of its ports. The demo (`--demo`) asks for
+nothing: its data is invented.
 
 ## Move from the Python version
 

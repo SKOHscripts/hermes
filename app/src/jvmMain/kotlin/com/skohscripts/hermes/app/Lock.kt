@@ -13,14 +13,19 @@ import com.skohscripts.hermes.storage.Protection
 import com.skohscripts.hermes.storage.ProtectionException
 import com.skohscripts.hermes.storage.ProtectionFile
 import com.skohscripts.hermes.storage.StoreFiles
+import com.skohscripts.hermes.storage.UnfinishedEncryptionException
 import com.skohscripts.hermes.storage.notInClear
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.Hook
+import io.ktor.server.application.call
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.contentLength
@@ -29,11 +34,13 @@ import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receive
 import io.ktor.server.request.uri
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.util.pipeline.PipelinePhase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -79,8 +86,12 @@ internal sealed interface DoorState {
     /** Neither encrypted nor said to stay in clear: only the page that asks (R9). */
     data object Undecided : DoorState
 
-    /** Encrypted files without a key file that opens them: [why] the key file cannot be used, or `null` when it is missing. */
-    class Broken(val why: String?) : DoorState
+    /**
+     * Files that no passphrase typed here opens: encrypted files without a key file that opens them, with [why] the
+     * key file cannot be used, or `null` when it is missing; or, [unfinished], an encryption that stopped once its
+     * key was written, with [why], which the next start finishes (R8).
+     */
+    class Broken(val why: String?, val unfinished: Boolean = false) : DoorState
 
     class Locked(val protection: Protection.Encrypted) : DoorState
 
@@ -121,6 +132,19 @@ internal sealed interface Tried {
 
     /** The right passphrase, and stores that did not open: HERMES stays locked. */
     class Failed(val why: String) : Tried
+
+    /** Not tried: it came while another try waited after wrong ones, and no queue forms behind a wait. */
+    data object Busy : Tried
+}
+
+/** How the choice of the protection of an undecided installation ended (encryption R9). */
+internal sealed interface Chosen {
+    data object Done : Chosen
+
+    /** Nothing was done: the installation was decided meanwhile, by another call. Who asked typed no passphrase of it. */
+    data object Already : Chosen
+
+    class Failed(val why: String) : Chosen
 }
 
 /**
@@ -179,8 +203,14 @@ internal class Door(
     /** Makes sure that the system keyring holds [passphrase] (R10): written when it is missing or differs; a keyring that refuses stops nothing. */
     private suspend fun keepCopy(passphrase: CharArray) {
         keyringCopy = withContext(Dispatchers.IO) {
+            // The keyring of a system answers a secret it does not hold as it answers a keyring it cannot read
+            // (`SystemKeyring`): a reading that fails is a copy to write, and the writing says whether the keyring works.
+            val held = try {
+                keyring.get(account)
+            } catch (e: KeyringException) {
+                null
+            }
             try {
-                val held = keyring.get(account)
                 // The keyring takes a text: it is made only when the keyring has to be written.
                 if (held == null || !same(held, CharBuffer.wrap(passphrase))) keyring.set(account, String(passphrase))
                 KeyringCopy.Held
@@ -195,65 +225,101 @@ internal class Door(
      * third in a row waits. On an installation already unlocked it opens nothing again: it is the entry of one more
      * browser (R16).
      */
-    suspend fun unlock(passphrase: CharArray): Tried = turn.withLock {
+    suspend fun unlock(passphrase: CharArray): Tried = inTurn {
         val protection = when (val now = state) {
             is DoorState.Locked -> now.protection
             is DoorState.Unlocked -> now.protection
-            else -> return@withLock Tried.Wrong
+            else -> return@inTurn Tried.Wrong
         }
-        waitBeforeTry(wrong).takeIf { it > 0 }?.let { wait(it) }
+        waitAfterWrongTries()
         val key = withContext(Dispatchers.Default) { ProtectionFile.unlock(protection, passphrase) }
         if (key == null) {
             wrong++
-            return@withLock Tried.Wrong
+            return@inTurn Tried.Wrong
         }
         wrong = 0
         // The passphrase is the right one whatever the stores then do: the keyring keeps it (R10).
         keepCopy(passphrase)
         if (state is DoorState.Locked) {
-            open(key)?.let { return@withLock Tried.Failed(it) }
+            open(key)?.let { return@inTurn Tried.Failed(it) }
             state = DoorState.Unlocked(protection, key)
         }
         Tried.Right
     }
 
+    // The tries that had to wait, counted, and whether one waits now.
+    @Volatile
+    private var waits = 0L
+
+    @Volatile
+    private var waiting = false
+
+    /**
+     * One passphrase is tried at a time (R3). A try that comes while another one waits after wrong ones, or that
+     * was queued behind one that then had to wait, is answered at once and not tried: a queue of wrong tries would
+     * hold the right one back for as long as it is.
+     */
+    private suspend fun inTurn(block: suspend () -> Tried): Tried {
+        if (waiting) return Tried.Busy
+        val seen = waits
+        return turn.withLock { if (waits != seen) Tried.Busy else block() }
+    }
+
+    private suspend fun waitAfterWrongTries() {
+        val seconds = waitBeforeTry(wrong).takeIf { it > 0 } ?: return
+        waits++
+        waiting = true
+        try {
+            wait(seconds)
+        } finally {
+            waiting = false
+        }
+    }
+
     /**
      * Makes [passphrase] the passphrase of an undecided installation (R9): what the directory holds in clear is
-     * encrypted (R8), then the stores open. What failed, or `null`; a failure leaves the installation undecided.
+     * encrypted (R8), then the stores open. A failure before the key is written leaves the installation undecided;
+     * one after it leaves an encryption that the next start finishes, and no passphrase is chosen again during this
+     * run ([DoorState.Broken]).
      */
-    suspend fun protect(passphrase: CharArray): String? = turn.withLock {
-        if (state != DoorState.Undecided) return@withLock null
+    suspend fun protect(passphrase: CharArray): Chosen = turn.withLock {
+        if (state != DoorState.Undecided) return@withLock Chosen.Already
         val (protection, key) = withContext(Dispatchers.Default) { ProtectionFile.choose(passphrase) }
         try {
             withContext(Dispatchers.IO) { Encrypting(directory).encrypt(protection, key) }
         } catch (e: EncryptingException) {
-            return@withLock message("protect.failed", "${e.file}", e.why)
+            return@withLock Chosen.Failed(message("protect.failed", "${e.file}", e.why))
+        } catch (e: UnfinishedEncryptionException) {
+            // The key is written: the passphrase is the one of the installation, and the keyring keeps it (R10).
+            state = DoorState.Broken(e.why, unfinished = true)
+            keepCopy(passphrase)
+            return@withLock Chosen.Failed(message("lock.unfinished", "$directory", e.why))
         } catch (e: IOException) {
-            return@withLock message("protect.failed", "$directory", e.message ?: e::class.java.simpleName)
+            return@withLock Chosen.Failed(message("protect.failed", "$directory", e.message ?: e::class.java.simpleName))
         }
         // From here the installation is encrypted, whatever its stores then do: the keyring keeps the passphrase (R10).
         state = DoorState.Locked(protection)
         keepCopy(passphrase)
-        open(key)?.let { return@withLock message("unlock.failed", it) }
+        open(key)?.let { return@withLock Chosen.Failed(message("unlock.failed", it)) }
         state = DoorState.Unlocked(protection, key)
-        null
+        Chosen.Done
     }
 
-    /** Notes that an undecided installation stays in clear (R9), and opens its stores as they are. What failed, or `null`. */
-    suspend fun stayInClear(): String? = turn.withLock {
-        if (state != DoorState.Undecided) return@withLock null
+    /** Notes that an undecided installation stays in clear (R9), and opens its stores as they are. */
+    suspend fun stayInClear(): Chosen = turn.withLock {
+        if (state != DoorState.Undecided) return@withLock Chosen.Already
         try {
             withContext(Dispatchers.IO) { ProtectionFile.write(directory, Protection.Clear) }
         } catch (e: IOException) {
-            return@withLock message("protect.failed", "${directory.resolve(ProtectionFile.NAME)}", e.message ?: e::class.java.simpleName)
+            return@withLock Chosen.Failed(message("protect.failed", "${directory.resolve(ProtectionFile.NAME)}", e.message ?: e::class.java.simpleName))
         }
         open(null)?.let { failed ->
             // Stores that do not open decide nothing: the page still asks, and a passphrase can still be chosen.
             runCatching { withContext(Dispatchers.IO) { ProtectionFile.askAgain(directory) } }
-            return@withLock failed
+            return@withLock Chosen.Failed(failed)
         }
         state = DoorState.Clear
-        null
+        Chosen.Done
     }
 
     /**
@@ -269,20 +335,20 @@ internal class Door(
      * written again and nothing else, and the keyring's copy replaced. A wrong current one changes nothing, and
      * counts among the wrong tries (R3).
      */
-    suspend fun change(current: CharArray, next: CharArray): Tried = turn.withLock {
-        val now = state as? DoorState.Unlocked ?: return@withLock Tried.Wrong
-        waitBeforeTry(wrong).takeIf { it > 0 }?.let { wait(it) }
+    suspend fun change(current: CharArray, next: CharArray): Tried = inTurn {
+        val now = state as? DoorState.Unlocked ?: return@inTurn Tried.Wrong
+        waitAfterWrongTries()
         val key = withContext(Dispatchers.Default) { ProtectionFile.unlock(now.protection, current) }
         if (key == null) {
             wrong++
-            return@withLock Tried.Wrong
+            return@inTurn Tried.Wrong
         }
         wrong = 0
         val changed = withContext(Dispatchers.Default) { ProtectionFile.change(key, next) }
         try {
             withContext(Dispatchers.IO) { ProtectionFile.write(directory, changed) }
         } catch (e: IOException) {
-            return@withLock Tried.Failed(e.message ?: e::class.java.simpleName)
+            return@inTurn Tried.Failed(e.message ?: e::class.java.simpleName)
         }
         state = DoorState.Unlocked(changed, key)
         keepCopy(next)
@@ -328,10 +394,37 @@ internal val LockGate = createApplicationPlugin("LockGate", ::LockGateSettings) 
         if (!read) return@onCall call.respond(HttpStatusCode.Locked)
         call.seeOther(if (state == DoorState.Undecided) "/protect" else "/unlock?next=${call.request.uri.encodeURLParameter()}")
     }
+    // The pages, and the gate of the roles before them, are added to a server that already answers when the door
+    // opens. A call that was on its way at that instant passes with the gates it started with: without the gate of
+    // the roles, it would read a page as if no role existed. It is told to come again instead (R16).
+    on(BeforeThePages) { call ->
+        if (call.response.isCommitted || call.viewer != null) return@on
+        val state = door.state
+        if (state != DoorState.Clear && state !is DoorState.Unlocked) return@on
+        val path = call.request.path()
+        if (path in DOOR || path.startsWith("$ASSETS/")) return@on
+        call.response.header(HttpHeaders.RetryAfter, "1")
+        call.respondText(message("lock.opening"), status = HttpStatusCode.ServiceUnavailable)
+    }
 }
 
-/** The page that was asked before the door, when it is one of this site: a path, never the address of another site, nor the door itself. */
-internal fun pageAsked(next: String?): String = next?.takeIf { it.startsWith("/") && !it.startsWith("//") && '\\' !in it && DOOR.none(it::startsWith) } ?: "/"
+/** What runs once every gate has, and before the pages answer. */
+private object BeforeThePages : Hook<suspend (ApplicationCall) -> Unit> {
+    private val phase = PipelinePhase("BeforeThePages")
+
+    override fun install(pipeline: ApplicationCallPipeline, handler: suspend (ApplicationCall) -> Unit) {
+        pipeline.insertPhaseBefore(ApplicationCallPipeline.Call, phase)
+        pipeline.intercept(phase) { handler(call) }
+    }
+}
+
+/**
+ * The page that was asked before the door, when it is one of this site: a path, never the address of another site,
+ * nor the door itself. A browser drops a tab or a line break from an address before it reads it, and reads `\` as
+ * `/`: a path that holds one, or any other control character or space, could be read as the address of another site.
+ */
+internal fun pageAsked(next: String?): String =
+    next?.takeIf { it.startsWith("/") && !it.startsWith("//") && it.none { c -> c <= ' ' || c == '\\' || c == '\u007f' } && DOOR.none(it::startsWith) } ?: "/"
 
 /**
  * The fields of a form as characters that are cleared once read (encryption R6): a passphrase never becomes a text,
@@ -355,7 +448,9 @@ private const val FORM_LIMIT = 64 * 1024
 
 /** The form that the call carries, read as bytes and decoded into characters that [SecretForm.close] clears. */
 internal suspend fun ApplicationCall.secretForm(): SecretForm {
-    if (!request.contentType().match(ContentType.Application.FormUrlEncoded) || (request.contentLength() ?: 0) > FORM_LIMIT) return SecretForm(emptyMap())
+    // A body that does not say its length is not read: a browser says it, and one without an end would fill the memory.
+    val length = request.contentLength() ?: return SecretForm(emptyMap())
+    if (!request.contentType().match(ContentType.Application.FormUrlEncoded) || length > FORM_LIMIT) return SecretForm(emptyMap())
     val bytes = receive<ByteArray>()
     try {
         return SecretForm(if (bytes.size > FORM_LIMIT) emptyMap() else formFields(bytes))
@@ -469,12 +564,19 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
         }
     }
 
-    fun HTML.brokenPage(state: DoorState.Broken) {
+    /** Why the data does not open; another machine is not told where the data is, nor what its key file holds. */
+    fun HTML.brokenPage(state: DoorState.Broken, here: Boolean) {
         pageHead(message("lock.broken.pageTitle"))
         body {
             h1 { +message("lock.broken.heading") }
-            p { +(state.why?.let { message("lock.unreadableKey", directory, it) } ?: message("lock.missingKey", directory)) }
-            if (window) quitButton()
+            p {
+                +when {
+                    !here -> message("unlock.elsewhere")
+                    state.unfinished -> message("lock.unfinished", directory, state.why.orEmpty())
+                    else -> state.why?.let { message("lock.unreadableKey", directory, it) } ?: message("lock.missingKey", directory)
+                }
+            }
+            if (window && here) quitButton()
         }
     }
 
@@ -483,11 +585,12 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
         body {
             h1 { +message("protect.heading") }
             alert(problem)
-            p { +message("protect.intro", directory) }
             if (!form) {
+                // Another machine is not told where the data is.
                 p { +message("unlock.elsewhere") }
                 return@body
             }
+            p { +message("protect.intro", directory) }
             p { +message("protect.rules", "$PASSPHRASE_MIN") }
             p { +message("protect.clearFiles") }
             form(action = "/protect", method = FormMethod.post) {
@@ -530,7 +633,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
             when (val state = door.state) {
                 DoorState.Clear -> call.seeOther("/")
                 DoorState.Undecided -> call.seeOther("/protect")
-                is DoorState.Broken -> call.respondHtml(HttpStatusCode.Locked) { brokenPage(state) }
+                is DoorState.Broken -> call.respondHtml(HttpStatusCode.Locked) { brokenPage(state, here = !door.elsewhere(call)) }
                 is DoorState.Locked -> call.respondHtml { unlockPage(call.asked(), form = !door.elsewhere(call)) }
                 is DoorState.Unlocked -> if (door.entered(call)) call.seeOther(call.asked()) else call.respondHtml { unlockPage(call.asked(), form = !door.elsewhere(call)) }
             }
@@ -548,6 +651,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
                         call.seeOther(call.asked())
                     }
                     Tried.Wrong -> call.respondHtml(HttpStatusCode.Unauthorized) { unlockPage(call.asked(), form = true, message("unlock.wrong")) }
+                    Tried.Busy -> call.respondHtml(HttpStatusCode.TooManyRequests) { unlockPage(call.asked(), form = true, message("unlock.busy")) }
                     is Tried.Failed -> call.respondHtml(HttpStatusCode.InternalServerError) { unlockPage(call.asked(), form = true, message("unlock.failed", tried.why)) }
                 }
             }
@@ -567,20 +671,33 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
                 val choice = form.text("choice")
                 when (door.state) {
                     DoorState.Undecided -> if (choice == "clear") {
-                        door.stayInClear()?.let { failed -> return@post call.respondHtml(HttpStatusCode.InternalServerError) { protectPage(form = true, failed) } }
-                        call.seeOther("/")
+                        when (val chosen = door.stayInClear()) {
+                            is Chosen.Failed -> call.respondHtml(HttpStatusCode.InternalServerError) { protectPage(form = true, chosen.why) }
+                            // Decided meanwhile, by another call, or just now: the page asked says how.
+                            Chosen.Done, Chosen.Already -> call.seeOther("/")
+                        }
                     } else {
                         passphraseProblem(CharBuffer.wrap(form["passphrase"]), CharBuffer.wrap(form["again"]))?.let { problem ->
                             return@post call.respondHtml(HttpStatusCode.BadRequest) { protectPage(form = true, sentence(problem)) }
                         }
-                        door.protect(form["passphrase"])?.let { failed ->
-                            // Encrypted, with stores that did not open: the installation is locked, and its page is the unlock page.
-                            val locked = door.state is DoorState.Locked
-                            return@post call.respondHtml(HttpStatusCode.InternalServerError) { if (locked) unlockPage("/", form = true, failed) else protectPage(form = true, failed) }
+                        when (val chosen = door.protect(form["passphrase"])) {
+                            Chosen.Done -> {
+                                call.enter()
+                                notice.set(listOfNotNull(message("protect.done"), door.keyringSentence()).joinToString(" "))
+                                call.seeOther("/")
+                            }
+                            // Another call decided first: this one chose nothing, and gets no session for a
+                            // passphrase it did not type. The door says how the installation stands.
+                            Chosen.Already -> call.seeOther("/")
+                            is Chosen.Failed -> call.respondHtml(HttpStatusCode.InternalServerError) {
+                                when (val now = door.state) {
+                                    // Encrypted, with stores that did not open: the installation is locked, and its page is the unlock page.
+                                    is DoorState.Locked -> unlockPage("/", form = true, chosen.why)
+                                    is DoorState.Broken -> brokenPage(now, here = true)
+                                    else -> protectPage(form = true, chosen.why)
+                                }
+                            }
                         }
-                        call.enter()
-                        notice.set(listOfNotNull(message("protect.done"), door.keyringSentence()).joinToString(" "))
-                        call.seeOther("/")
                     }
                     DoorState.Clear -> if (choice == "ask") {
                         door.askAgain()
@@ -609,6 +726,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
                 val said = if (problem != null) sentence(problem) else when (val tried = door.change(form["current"], form["passphrase"])) {
                     Tried.Right -> listOfNotNull(message("settings.passphrase.changed"), door.keyringSentence()).joinToString(" ")
                     Tried.Wrong -> message("unlock.wrong")
+                    Tried.Busy -> message("unlock.busy")
                     is Tried.Failed -> message("settings.passphrase.notWritten", tried.why)
                 }
                 notice.set(said)

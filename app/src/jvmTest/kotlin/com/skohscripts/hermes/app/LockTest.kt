@@ -29,12 +29,18 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.parameters
 import io.ktor.server.application.install
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -239,6 +245,10 @@ class LockTest {
         // Unlocked, the unlock page leads to the page asked, and never to another site.
         assertEquals(HttpStatusCode.SeeOther to "/learning", browser.get("/unlock?next=%2Flearning").goesTo())
         for (other in listOf("//elsewhere.example.org", "https://elsewhere.example.org", "/unlock", "/protect")) assertEquals("/", pageAsked(other), other)
+        // What a browser drops or reads as "/" before it follows an address would make these the address of another site.
+        for (other in listOf("/\t/elsewhere.example.org", "/\n/elsewhere.example.org", "/\r/elsewhere.example.org", "/\\elsewhere.example.org", "/ /elsewhere.example.org", "/\u0000/elsewhere.example.org", "/work\u007fitems")) {
+            assertEquals("/", pageAsked(other), other)
+        }
         assertEquals("/work-items?state=open", pageAsked("/work-items?state=open"))
         assertEquals(emptyList(), err)
     }
@@ -270,12 +280,16 @@ class LockTest {
         val key = encrypted()
         val protection = assertIs<Protection.Encrypted>(ProtectionFile.read(folder))
         var opened = 0
+        val rolesStore = LocalStore.open(dir.resolve("roles-of-the-test.db"))
         for (state in listOf(DoorState.Locked(protection), DoorState.Unlocked(protection, key), DoorState.Undecided)) {
             val before = files()
             val door = Door(folder, state, keyring, { waits += it }, elsewhere = { true }) { opened++; null }
             testApplication {
                 application {
                     install(LockGate) { this.door = door }
+                    // Unlocked, the gate of the roles is there, as the door adds it when it opens; it is made to take
+                    // every call for one of the machine, so that the forms of the door answer for themselves.
+                    if (state is DoorState.Unlocked) install(RoleGate) { roles = RoleStore(rolesStore, rounds = 1000) }
                     lockPages(door, Notice(), CompletableDeferred(), window = false)
                 }
                 val client = createClient { followRedirects = false }
@@ -301,16 +315,125 @@ class LockTest {
                     assertEquals(HttpStatusCode.Forbidden, form("/protect", "choice" to "clear").status)
                     assertEquals(HttpStatusCode.Locked, form("/settings/passphrase", *changed).status)
                     val page = client.get(if (state is DoorState.Undecided) "/protect" else "/unlock").bodyAsText()
-                    assertTrue(locked in page && "<form" !in page, page)
+                    // Another machine is not told where the data is.
+                    assertTrue(locked in page && "<form" !in page && "$folder" !in page, page)
                     assertEquals(HttpStatusCode.SeeOther, client.get("/work-items").status)
                 }
             }
             assertEquals(state, door.state)
             assertEquals(before, files())
         }
+        rolesStore.close()
         assertEquals(0, opened)
         assertEquals(emptyMap(), keyring.secrets)
         assertEquals(emptyList(), waits)
+        // A key file that cannot be used: another machine is told neither where the data is nor what the file holds.
+        val broken = Door(folder, DoorState.Broken("Unexpected JSON token at offset 3"), keyring, { }, elsewhere = { true }) { null }
+        testApplication {
+            application {
+                install(LockGate) { this.door = broken }
+                lockPages(broken, Notice(), CompletableDeferred(), window = true)
+            }
+            val page = createClient { followRedirects = false }.get("/unlock")
+            assertEquals(HttpStatusCode.Locked, page.status)
+            val shown = page.bodyAsText()
+            assertTrue("HERMES is locked: its owner unlocks it on the machine that runs it." in shown && "$folder" !in shown && "JSON" !in shown && "<form" !in shown, shown)
+        }
+    }
+
+    /**
+     * encryption R3: a try that comes while another one waits after wrong ones is answered at once and is not tried:
+     * wrong tries form no queue that would hold the right passphrase back.
+     */
+    @Test
+    fun aTryDuringAWaitIsAnsweredAtOnce() = runBlocking {
+        encrypted()
+        val protection = assertIs<Protection.Encrypted>(ProtectionFile.read(folder))
+        val waiting = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var opened = 0
+        val door = Door(folder, DoorState.Locked(protection), keyring, { waits += it; waiting.complete(Unit); release.await() }, elsewhere = { false }) { opened++; null }
+        testApplication {
+            application {
+                install(LockGate) { this.door = door }
+                lockPages(door, Notice(), CompletableDeferred(), window = false)
+            }
+            val client = createClient { followRedirects = false }
+            suspend fun unlock(with: String) = client.submitForm("/unlock", parameters { append("passphrase", with) })
+            repeat(3) { assertEquals(HttpStatusCode.Unauthorized, unlock("not the passphrase $it").status) }
+            coroutineScope {
+                val slow = async { unlock("not the passphrase again") }
+                waiting.await()
+                // The right passphrase itself is not tried: the person types it again once the wait is over.
+                val busy = unlock(passphrase)
+                assertEquals(HttpStatusCode.TooManyRequests, busy.status)
+                assertTrue("<p role=\"alert\">Another passphrase is being checked, after wrong ones: wait a few seconds, then type it again.</p>" in busy.bodyAsText())
+                assertEquals(0, opened)
+                assertEquals(emptyMap(), keyring.secrets)
+                release.complete(Unit)
+                assertEquals(HttpStatusCode.Unauthorized, slow.await().status)
+            }
+            assertEquals(HttpStatusCode.SeeOther, unlock(passphrase).status)
+        }
+        assertEquals(1, opened)
+        assertEquals(listOf(5, 5), waits)
+    }
+
+    /**
+     * encryption R3: a form that does not say its length, or that is longer than a form of the door can be, is not
+     * read: it is answered as a wrong passphrase, whatever it holds.
+     */
+    @Test
+    fun readsNoFormWithoutALengthNorALargeOne() = runBlocking {
+        encrypted()
+        val hermes = start()
+        val form = "passphrase=${passphrase.replace(' ', '+')}"
+        // A raw socket: an HTTP client would say the length itself.
+        val status = Socket("127.0.0.1", hermes.port).use { socket ->
+            val head = "POST /unlock HTTP/1.1\r\nHost: 127.0.0.1:${hermes.port}\r\nContent-Type: application/x-www-form-urlencoded\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+            socket.getOutputStream().write("$head${form.length.toString(16)}\r\n$form\r\n0\r\n\r\n".toByteArray())
+            socket.getInputStream().bufferedReader().readLine().split(' ')[1]
+        }
+        assertEquals("401", status)
+        assertTrue(hermes.locked)
+        val browser = browser(hermes)
+        assertEquals(HttpStatusCode.Unauthorized, browser.post("/unlock", "passphrase" to passphrase, "filler" to "x".repeat(64 * 1024)).status)
+        assertTrue(hermes.locked)
+        assertEquals(emptyMap(), keyring.secrets)
+        assertEquals(HttpStatusCode.SeeOther, browser.unlock().status)
+        assertFalse(hermes.locked)
+    }
+
+    /**
+     * encryption R16: a call that was on its way when the door opened, and so passed before the gate of the roles
+     * was there, reads no page and sends no form: it is told to come again.
+     */
+    @Test
+    fun aCallOnItsWayAtTheUnlockReadsNothing() = runBlocking {
+        val key = encrypted()
+        val protection = assertIs<Protection.Encrypted>(ProtectionFile.read(folder))
+        for (state in listOf(DoorState.Unlocked(protection, key), DoorState.Clear)) {
+            val door = Door(folder, state, keyring, { }, elsewhere = { false }) { null }
+            testApplication {
+                application {
+                    install(LockGate) { this.door = door }
+                    lockPages(door, Notice(), CompletableDeferred(), window = false)
+                    // The pages, as a call sees them that started before the gate of the roles was added.
+                    routing {
+                        get("/work-items") { call.respondText("what a tracker gave") }
+                        post("/refresh") { call.respondText("refreshed") }
+                    }
+                }
+                val client = createClient { followRedirects = false }
+                val session = "$UNLOCKED_COOKIE=${door.session()}"
+                for (answer in listOf(client.get("/work-items") { header(HttpHeaders.Cookie, session) }, client.submitForm("/refresh", parameters { }) { header(HttpHeaders.Cookie, session) })) {
+                    assertEquals(HttpStatusCode.ServiceUnavailable to "HERMES is opening its data: load the page again.", answer.status to answer.bodyAsText())
+                    assertEquals("1", answer.headers[HttpHeaders.RetryAfter])
+                }
+                // The door itself answers.
+                assertTrue(client.get("/unlock") { header(HttpHeaders.Cookie, session) }.status in setOf(HttpStatusCode.OK, HttpStatusCode.SeeOther))
+            }
+        }
     }
 
     /**
@@ -601,6 +724,39 @@ class LockTest {
     }
 
     /**
+     * encryption R10: the keyring of a system answers a secret it does not hold with an error, as it answers a keyring
+     * it cannot read: the copy is written all the same, and only a keyring that refuses the writing is unavailable.
+     */
+    @Test
+    fun writesTheCopyAKeyringDoesNotHold() = runBlocking {
+        encrypted()
+        val system = object : Keyring {
+            val secrets = mutableMapOf<String, String>()
+
+            override fun get(account: String): String = secrets[account] ?: throw KeyringException("No such secret in the collection")
+
+            override fun set(account: String, secret: String) {
+                secrets[account] = secret
+            }
+
+            override fun delete(account: String) {
+                secrets.remove(account)
+            }
+        }
+        val hermes = start(keyring = system)
+        val browser = browser(hermes)
+        assertEquals(HttpStatusCode.SeeOther, browser.unlock().status)
+        assertEquals(mapOf(account to passphrase), system.secrets)
+        assertFalse("role=\"status\"" in browser.get("/").bodyAsText())
+        val settings = browser.get("/settings").bodyAsText()
+        assertTrue("The system keyring of this session holds the passphrase, under HERMES, $account: a forgotten one is read there." in settings, settings)
+        // The same when the passphrase is chosen, then changed.
+        val changed = browser.post("/settings/passphrase", "current" to passphrase, "passphrase" to "another passphrase", "again" to "another passphrase")
+        assertEquals(HttpStatusCode.SeeOther, changed.status)
+        assertEquals(mapOf(account to "another passphrase"), system.secrets)
+    }
+
+    /**
      * encryption R10: a system keyring that refuses stops nothing: HERMES unlocks, and says on the page shown after
      * the unlock, and in the settings, that the passphrase is kept nowhere.
      */
@@ -730,6 +886,92 @@ class LockTest {
         // The file put back from a backup: the installation opens with its passphrase.
         keyFile.writeText(kept)
         assertEquals(HttpStatusCode.SeeOther, browser(start()).unlock().status)
+    }
+
+    /**
+     * encryption R9: a choice that comes once the installation is decided chooses nothing: the passphrase stays the
+     * one that was chosen first, and who sent the late one gets no session (R16) for a passphrase they did not type.
+     */
+    @Test
+    fun aChoiceThatComesLateChoosesNothing() = runBlocking {
+        createDataDirectory(folder)
+        val opening = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val door = Door(folder, DoorState.Undecided, keyring, { }, elsewhere = { false }) { opening.complete(Unit); release.await(); null }
+        coroutineScope {
+            val first = async { door.protect(passphrase.toCharArray()) }
+            opening.await()
+            val late = async { door.protect("another passphrase".toCharArray()) }
+            val clear = async { door.stayInClear() }
+            release.complete(Unit)
+            assertEquals(listOf(Chosen.Done, Chosen.Already, Chosen.Already), listOf(first.await(), late.await(), clear.await()))
+        }
+        assertIs<DoorState.Unlocked>(door.state)
+        assertEquals(mapOf(account to passphrase), keyring.secrets)
+        val protection = assertIs<Protection.Encrypted>(ProtectionFile.read(folder))
+        assertNotNull(ProtectionFile.unlock(protection, passphrase.toCharArray()))
+        assertNull(ProtectionFile.unlock(protection, "another passphrase".toCharArray()))
+
+        // On the pages: two forms sent at once, of which one chooses. The other one reads nothing.
+        Files.delete(folder.resolve("protection.json"))
+        keyring.secrets.clear()
+        val hermes = start()
+        val (chooser, other) = browser(hermes) to browser(hermes)
+        coroutineScope {
+            val chosen = async { chooser.post("/protect", "passphrase" to passphrase, "again" to passphrase) }
+            delay(30)
+            assertEquals(HttpStatusCode.SeeOther, other.post("/protect", "passphrase" to "another passphrase", "again" to "another passphrase").status)
+            assertEquals(HttpStatusCode.SeeOther to "/", chosen.await().goesTo())
+        }
+        assertNull(other.cookie(UNLOCKED_COOKIE))
+        assertEquals(HttpStatusCode.SeeOther to "/unlock?next=%2Fwork-items", other.get("/work-items").goesTo())
+        assertEquals(HttpStatusCode.OK, chooser.get("/work-items").status)
+        assertEquals(mapOf(account to passphrase), keyring.secrets)
+    }
+
+    /**
+     * encryption R8: an encryption that stops once its key is written is said, with the passphrase kept by the
+     * keyring; nothing is chosen again, and the next start finishes it, or says what still stops it.
+     */
+    @Test
+    fun anEncryptionThatStopsIsFinishedAtTheNextStart() = runBlocking {
+        createDataDirectory(folder)
+        Files.writeString(folder.resolve("learning-damaged-2026-03-01.db"), "$mark in a base that no longer opens ".repeat(40))
+        // What stops the replacement: the name that the encrypted file takes is the one of a directory.
+        val obstacle = Files.createDirectories(folder.resolve("learning-damaged-2026-03-01.db.enc"))
+        Files.writeString(obstacle.resolve("kept"), "not of HERMES")
+        val hermes = start()
+        val browser = browser(hermes)
+        val answer = browser.post("/protect", "passphrase" to passphrase, "again" to passphrase)
+        assertEquals(HttpStatusCode.InternalServerError, answer.status)
+        val page = answer.bodyAsText()
+        assertTrue("<h1>HERMES cannot open its data</h1>" in page && "The encryption of the data of $folder did not finish (" in page, page)
+        assertTrue("The passphrase just chosen is the one of this installation: stop HERMES and start it again, which finishes the encryption, then type it." in page, page)
+        assertNull(browser.cookie(UNLOCKED_COOKIE))
+        assertEquals(mapOf(account to passphrase), keyring.secrets)
+        assertTrue(hermes.locked)
+        val waiting = files()
+        assertEquals(HttpStatusCode.SeeOther to "/unlock", browser.post("/protect", "passphrase" to "another passphrase", "again" to "another passphrase").goesTo())
+        assertEquals(HttpStatusCode.SeeOther to "/unlock", browser.post("/protect", "choice" to "clear").goesTo())
+        val shown = browser.get("/unlock")
+        assertEquals(HttpStatusCode.Locked, shown.status)
+        assertTrue("did not finish (" in shown.bodyAsText() && "<form" !in shown.bodyAsText())
+        assertEquals(waiting, files())
+        hermes.quitNow()
+
+        // While what stopped it is still there, a start says so and serves nothing.
+        err.clear()
+        assertEquals(Launch.Exit(2), launch(listOf("--profile", exampleProfile()), env, keyring, out::add, err::add, machine) { null })
+        assertTrue(err.single().startsWith("local database ${folder.resolve("hermes.db")}: "), "$err")
+        assertEquals(waiting, files())
+
+        Files.delete(obstacle.resolve("kept"))
+        Files.delete(obstacle)
+        val again = start()
+        assertEquals(listOf("HERMES $version is locked at http://127.0.0.1:${again.port}/unlock (profile example). Type the passphrase there to unlock it."), out)
+        assertEquals(HttpStatusCode.SeeOther, browser(again).unlock().status)
+        assertEquals(emptyList(), files().filterValues { mark in String(it.toByteArray(), Charsets.ISO_8859_1) }.keys.toList())
+        assertEquals(mapOf(account to passphrase), keyring.secrets)
     }
 
     /** encryption R3: two windows that unlock at once both end on the page they asked, and the stores open once. */

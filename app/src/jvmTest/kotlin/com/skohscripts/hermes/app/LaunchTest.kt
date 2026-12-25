@@ -240,6 +240,24 @@ class LaunchTest {
         }
     }
 
+    /** skeleton R23: every answer, a page, a form, a file of the theme, an unknown path or a refusal, forbids another site to show it in a frame. */
+    @Test
+    fun noAnswerIsShownInAFrame() = runTest {
+        val running = assertIs<Launch.Running>(run("--demo"))
+        try {
+            fun headers(request: String, host: String = "127.0.0.1:${running.port}") = Socket("127.0.0.1", running.port).use { socket ->
+                socket.getOutputStream().write("$request HTTP/1.1\r\nHost: $host\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                socket.getInputStream().bufferedReader().lineSequence().takeWhile { it.isNotEmpty() }.map { it.lowercase() }.toList()
+            }
+            for ((request, host) in listOf("GET /to-do", "POST /to-do/limit", "GET /assets/app.css", "GET /other").map { it to "127.0.0.1:${running.port}" } + ("GET /to-do" to "rebound.example.org")) {
+                val answer = headers(request, host)
+                assertTrue("content-security-policy: frame-ancestors 'none'" in answer && "x-frame-options: deny" in answer, "$request for $host: $answer")
+            }
+        } finally {
+            running.stop()
+        }
+    }
+
     /** desktop R3: a second launch on the same data folder starts nothing, says where the first runs, and opens its window when asked; the lock is freed when the first stops; a demo is not counted. */
     @Test
     fun runsOncePerDataFolder() = runTest {

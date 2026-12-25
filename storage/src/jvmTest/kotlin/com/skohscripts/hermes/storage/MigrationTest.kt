@@ -155,4 +155,32 @@ class MigrationTest {
         Encrypting(late).recover()
         assertEquals(encrypted, names(late))
     }
+
+    /**
+     * encryption R8: an encryption that stops once its key file is written is finished, never done again: another
+     * passphrase chosen then would delete what waits to take its place, and leave the first key over files in clear.
+     */
+    @Test
+    fun anEncryptionThatStoppedIsFinishedNotDoneAgain() {
+        val (protection, key) = ProtectionFile.choose(passphrase.toCharArray(), 1_000)
+        val dir = inClear()
+        // What stops the replacement: the name that an encrypted file takes is the one of a directory.
+        val obstacle = Files.createDirectories(dir.resolve("learning-damaged-2026-03-01.db.enc"))
+        Files.writeString(obstacle.resolve("kept"), "not of HERMES")
+        assertFailsWith<UnfinishedEncryptionException> { Encrypting(dir).encrypt(protection, key) }
+        val waiting = names(dir).associateWith { Files.readAllBytes(dir.resolve(it)).toList() }
+        assertTrue(waiting.keys.containsAll(listOf("protection.pending.json", "learning.db.encrypting", "learning-damaged-2026-03-01.db.enc.encrypting")), "${waiting.keys}")
+        assertEquals(Protection.Undecided, ProtectionFile.read(dir))
+
+        val (other, otherKey) = ProtectionFile.choose("another passphrase".toCharArray(), 1_000)
+        assertFailsWith<UnfinishedEncryptionException> { Encrypting(dir).encrypt(other, otherKey) }
+        assertEquals(waiting, names(dir).associateWith { Files.readAllBytes(dir.resolve(it)).toList() })
+
+        Files.delete(obstacle.resolve("kept"))
+        Files.delete(obstacle)
+        Encrypting(dir).recover()
+        assertEquals(encrypted, names(dir))
+        assertEquals(emptyList(), shows(dir))
+        assertHoldsEverything(dir, assertNotNull(ProtectionFile.unlock(assertIs<Protection.Encrypted>(ProtectionFile.read(dir)), passphrase.toCharArray())))
+    }
 }

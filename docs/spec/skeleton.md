@@ -167,6 +167,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `localhost`, whatever the route, HERMES answers 403 and does nothing: a page of another site whose name is made to
   resolve to the loopback address (DNS rebinding) reads no page and sends no form. The network mode adds the
   names of the machine (`exports-and-sharing.md` R13).
+- **R23.** Every answer of the application, whatever the route and the answer, forbids a page of another site to
+  show it in a frame (`Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`): a click meant
+  for that other page would otherwise press a button of HERMES laid over it. HERMES shows none of its own pages in
+  a frame.
 
 ### Business rules and data
 
@@ -253,6 +257,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `WallETest.kt::dryRunReadsTheDemoItems`, each ending with zero write attempts.
 - R21: on the running application, a request whose `Host` is another name answers 403 on a page, on a form and on
   an unknown path, and `127.0.0.1` and `localhost` are served (`LaunchTest.kt::refusesAHostThatIsNotLoopback`).
+- R23: a page, a form, a file of the theme, an unknown path and a refused host all carry the two headers
+  (`LaunchTest.kt::noAnswerIsShownInAFrame`).
 
 #### Acceptance steps (early checks of decision 0003)
 
@@ -342,7 +348,8 @@ withdrawn in the index.
   of the navigation (R11). `--demo` reads the example profile from the image's resources, copied from
   `profiles/example.json` at build time. SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
-  `KnownHosts`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
+  `KnownHosts`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21) and adds to
+  every answer the two headers that forbid frames (R23).
 - **`wall-e`**: moved to `ci-robot.md` § Design.
 - **`reports`**: the PDF of a release note (`release-notes.md` § Design), the workbook of the priorities
   (`collaborative-priorities.md` § Design) and the test of A2, which parses the HTML
@@ -392,7 +399,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 | `HomePage.kt`, `ToDoView.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
-| R21 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
+| R21, R23 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
 | R22 | `FakeGitLabServer.kt` (`FakeRedmineServer`), `DemoData.kt`, `Main.kt` | `DemoTest.kt` |

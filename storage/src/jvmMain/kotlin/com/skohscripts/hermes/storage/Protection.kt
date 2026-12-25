@@ -175,7 +175,11 @@ object ProtectionFile {
         },
     ) + "\n"
 
-    /** Writes the protection file of [directory] under [name], for the user only, whole or not at all. */
+    /**
+     * Writes the protection file of [directory] under [name], for the user only, whole or not at all: its content is
+     * on the disk before it takes its name, and its name before the call answers. The key it holds opens every
+     * file of the installation: a power cut must not leave its name on an empty file.
+     */
     fun write(directory: Path, protection: Protection, name: String = NAME) {
         val partial = directory.resolve("$name.partial")
         Files.deleteIfExists(partial)
@@ -183,7 +187,9 @@ object ProtectionFile {
             Files.createFile(partial, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
         }
         Files.writeString(partial, text(protection))
+        Durable.sync(partial)
         Files.move(partial, directory.resolve(name), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        Durable.syncNames(directory)
     }
 
     /** Forgets the choice of an installation in clear, which is then asked again (encryption R9); an encrypted one is left alone. */

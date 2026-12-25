@@ -28,6 +28,7 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.origin
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
@@ -57,11 +58,14 @@ private val DEFAULT_PORTS = 8000..8019
 
 /**
  * Refuses a request whose `Host` is not a loopback name (skeleton R21): the browser of the user reaches 127.0.0.1
- * for any site whose name resolves to it.
+ * for any site whose name resolves to it. Every answer also forbids a page of another site to show it in a frame,
+ * where a click meant for that page would press a button of HERMES.
  */
 internal val KnownHosts = createApplicationPlugin("KnownHosts", ::KnownHostsSettings) {
     val others = pluginConfig.others
     onCall { call ->
+        call.response.header("Content-Security-Policy", "frame-ancestors 'none'")
+        call.response.header("X-Frame-Options", "DENY")
         val host = call.request.origin.serverHost.lowercase()
         if (host !in setOf(HOST, "localhost") && host !in others()) call.respond(HttpStatusCode.Forbidden)
     }
