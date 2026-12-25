@@ -5,9 +5,9 @@ how the passphrase is chosen and changed, how a forgotten one is found again in 
 in clear moves to an encrypted one, and how the copies of the learning base and its file on request follow. Files
 covered: none yet; § Design names the planned ones. Tests: none yet; § Success criteria names the planned ones._
 
-Status: specified on 2026-12-24, not implemented; to approve by the owner, with its open questions. Ticket: #227.
+Status: approved by the owner on 2026-12-25, not implemented. Ticket: #227.
 
-Decision: [0015](../decisions/0015-encryption-at-rest.md), proposed.
+Decision: [0015](../decisions/0015-encryption-at-rest.md), accepted.
 
 ## 1. Business need
 
@@ -193,7 +193,9 @@ which HERMES never needs to work.
 - **Security**: the files are encrypted with an authenticated cipher and a key of 256 bits; the key is derived
   from the passphrase by a function made slow on purpose, whose cost is kept in the key file so that it can be
   raised later; a passphrase is compared and a key unwrapped without telling a wrong passphrase from a damaged key
-  file. Nothing of a passphrase is logged. The algorithms are named in § Design and in decision 0015.
+  file. Nothing of a passphrase or of a key is logged, whatever level of logging is asked: the driver of the stores
+  writes the key it is given at its most verbose level, so HERMES holds that driver's loggers at warnings. The
+  algorithms are named in § Design and in decision 0015.
 - **What the copy of the keyring costs**, said on the user page: it is as protected as the session. Whoever opens
   the session, or a program that runs in it, can read the passphrase there; and a backup that carries both the
   data directory and the file of the keyring is protected by the password of the session alone.
@@ -223,7 +225,8 @@ which HERMES never needs to work.
 - R5: `hermes import` asks on the terminal (`ImportCommandTest.kt::asksForThePassphrase`).
 - R6: a start asks for the passphrase even when the keyring holds it; no file, variable nor output holds the
   passphrase or a key that opens the files alone (`LockTest.kt::asksEvenWhenTheKeyringHoldsThePassphrase`,
-  `KeyFileTest.kt::holdsNothingThatOpensTheFilesAlone`, `LockTest.kt::printsNothingOfThePassphrase`).
+  `KeyFileTest.kt::holdsNothingThatOpensTheFilesAlone`, `LockTest.kt::printsNothingOfThePassphrase`); the most
+  verbose logging shows no key either (`EncryptedStoreTest.kt::logsNoKey`).
 - R7: the bytes of each file of the data directory show none of the texts written through HERMES, journals and
   temporary files included; a byte changed in an encrypted file is refused
   (`EncryptedStoreTest.kt::noTextIsReadableInAnyFile`, `EncryptedStoreTest.kt::refusesAFileChangedOutside`).
@@ -254,8 +257,8 @@ which HERMES never needs to work.
   application shows it, behind the session.
 - **A passphrase given by an environment variable or a file**, for a start without a person: it would sit beside
   the data it protects, in the same backups. To reopen if an installation without a person is ever needed.
-- **Locking again without stopping, and locking after a time without use**: stopping HERMES locks it (§ Open
-  questions).
+- **Locking again without stopping, and locking after a time without use**: stopping HERMES locks it (owner,
+  2026-12-25).
 - **The tokens under the passphrase**: they stay in the system keyring (owner, 2026-12-24).
 - **Encrypting the profile and the exports** (§ Business rules and data).
 - **Erasing the clear files for good** after R8: no program can promise it on a modern disk or in an older backup.
@@ -265,7 +268,8 @@ which HERMES never needs to work.
 
 ### Design
 
-Proposed, with decision 0015; the files are named when they are written.
+Approved with decision 0015, whose trial of 2026-12-25 ran what follows on the library; the files are named when
+they are written.
 
 - **Keys** (`core` for the rules, `storage` for the files). The passphrase and the salt of the key file give a key
   by PBKDF2 with HMAC-SHA-256, at 1,000,000 iterations (0.4 s on the development machine); that key decrypts, with
@@ -277,10 +281,14 @@ Proposed, with decision 0015; the files are named when they are written.
   driver `io.github.willena:sqlite-jdbc`, in place of the current one under SQLDelight; cipher ChaCha20-Poly1305,
   which authenticates each page (R7). `LocalStore.open` and `LearningStore.open` receive the raw key of their use,
   never the passphrase: SQLDelight opens a connection for each statement outside a transaction. The journals are
-  encrypted by the library with the pages.
-- **Moving an installation in clear** (R8): each store is encrypted into a new file with the library's own
-  re-keying, opened with the key and compared by its counts, then renamed over the clear one; the key file is
-  written last, so that a stop on the way leaves an installation in clear.
+  encrypted by the library with the pages. A wrong key and a file that is no base give the same error ("file is not
+  a database"): the key file tells a wrong passphrase, and a store that fails with the right key is a damaged one
+  (`machine-learning.md` R43). The driver reads the file as soon as a connection opens, where the current one waits
+  for the first statement that needs it.
+- **Moving an installation in clear** (R8): each store is copied, the copy encrypted in place with the library's
+  own re-keying (`PRAGMA rekey`, which takes the raw key), opened with the key and compared by its counts, then
+  renamed over the clear one; the key file is written last, so that a stop on the way leaves an installation in
+  clear.
 - **The copies and the file on request** (`storage`). Encrypted pages do not compress: a copy is the content of
   the base written as a stream, compressed with gzip, then encrypted in authenticated blocks with AES-256-GCM, with
   no clear file on the way (R7, R12); its check reads the stream back and counts. The file on request is the same
@@ -323,7 +331,8 @@ installation, encrypted. The schemas of the stores do not change.
 - **The passphrase is the password of entry** (owner, 2026-12-24: "a password to enter HERMES"). Read as R16:
   unlocking the program is not enough, each browser types it, so that another account of the machine, which
   reaches the local port as well, reads nothing. Once roles exist, their sign-in already is that entry, and a
-  second password at each visit was rejected. To confirm with the approval.
+  second password at each visit was rejected. Confirmed by the owner on 2026-12-25, against two other readings: the
+  passphrase at the start only, and the passphrase in every browser even with roles.
 - **A forgotten passphrase is found in the system keyring** (owner, 2026-12-24, who first took "no recovery" the
   same day and came back on it): HERMES keeps a copy there, updated when the passphrase changes, and asks for the
   passphrase at each start all the same. It never unlocks from the keyring, so it never depends on it: without a
@@ -334,17 +343,20 @@ installation, encrypted. The schemas of the stores do not change.
 - **HERMES deletes nothing while it is locked**: starting over is moving the directory away, by hand.
 - **The tokens stay in the system keyring** (owner, 2026-12-24). Rejected: moving them under the passphrase, which
   would have changed `skeleton.md` R8 and R9 and `settings.md` R5 and R6.
-- **Encryption is offered, not imposed** (proposed, § Open questions): HERMES is free software used by others, and
-  a passphrase at each start is a cost that a first try should not pay.
+- **Encryption is offered, not imposed** (owner, 2026-12-25): HERMES is free software used by others, and a
+  passphrase at each start is a cost that a first try should not pay. Rejected: every installation encrypted, the
+  demo aside.
+- **HERMES stays unlocked until it stops** (owner, 2026-12-25): stopping it locks it, and what runs in the
+  background, the refreshes and the copies, goes on meanwhile. Rejected for now, and deferred: a "Lock" action;
+  locking again after a time without use, which would stop the background work too.
+- **The key never reaches a log**: the driver writes `pragma key` with the key at its TRACE level (seen in the
+  trial of decision 0015). HERMES gives it a key of one use, never the passphrase nor the key of the installation,
+  and holds its loggers at warnings before the first connection.
 
 ### Open questions
 
-1. **Offered or imposed.** Proposed (R9): the owner of each installation chooses once, and an installation in
-   clear can be encrypted later from the settings. Alternative: every installation is encrypted, the demo aside.
-2. **How long HERMES stays unlocked.** Proposed (R3, R16): until it stops. Alternatives: a "Lock" action in the menu;
-   locking again after a time without use. Both are listed as deferred.
-3. **The library that encrypts the SQLite files**, and the derivation: decision 0015, which says what the library
-   costs (one maintainer, a different SQLite build) and what is tested before it is accepted.
+None. The three of 2026-12-24 were settled on 2026-12-25: encryption is offered (R9), HERMES stays unlocked until
+it stops (R3, R16), and the library is accepted after its trial (decision 0015).
 
 ### Impacts on existing specs
 

@@ -1,6 +1,6 @@
 # Encryption at rest: a passphrase, and SQLite files encrypted page by page
 
-Status: proposed on 2026-12-24. Issue: #227.
+Status: accepted on 2026-12-25. Issue: #227.
 
 ## Context
 
@@ -14,13 +14,15 @@ The owner asked on 2026-12-24 that the local bases be encrypted, and answered tw
 - the key comes from a passphrase typed at start, so that HERMES never depends on the system keyring for its data.
 
 The specification is [`encryption.md`](../spec/encryption.md). This decision records these answers and the three that
-followed the same day (points 3 to 5), and proposes what the specification needs beneath them. The facts on the
-libraries were read on 2026-12-24 from the projects' own pages; those marked "to test" were read in documentation or
-source and not yet run.
+followed the same day (points 3 to 5), and what the specification needs beneath them. The facts on the libraries
+were read on 2026-12-24 from the projects' own pages, and the library of point 8 was run on 2026-12-25, before the
+decision was accepted: § The trial says what was seen.
 
 ## Decision
 
-Points 1 to 5 are the owner's, of 2026-12-24. Points 6 to 8 are proposed, and accepted with the specification.
+Points 1 to 5 are the owner's, of 2026-12-24. The owner approved the specification on 2026-12-25, with point 6,
+with the reading of point 3 (each browser types the passphrase while no role exists), and with HERMES staying
+unlocked until it stops; points 7 and 8 were proposed with it, and point 8 was accepted after its trial.
 
 1. **What is encrypted**: every file of the data directory that holds what a tracker gave: the cache, the learning
    base, a base set aside, the automatic copies, and what is written beside them while HERMES works.
@@ -54,7 +56,7 @@ Points 1 to 5 are the owner's, of 2026-12-24. Points 6 to 8 are proposed, and ac
    compressed, then encrypted in authenticated blocks with AES-256-GCM of the JDK, since encrypted pages do not
    compress.
 
-## What point 8 costs, and what to test before it is accepted
+## What point 8 costs
 
 - **One maintainer, behind its upstream.** The driver's last release is 3.53.4.0, of 2026-07-26; it embeds
   SQLite3 Multiple Ciphers 2.4.0 while that library is at 2.8.0, and its page says "maintained, but not actively
@@ -62,17 +64,41 @@ Points 1 to 5 are the owner's, of 2026-12-24. Points 6 to 8 are proposed, and ac
   by any build of it; and a base can always be written back in clear with its key. Fallbacks, in order: another
   driver over the same library, or building the library into the upstream driver ourselves.
 - **It is not the same SQLite build**: foreign keys are on by default, text in double quotes is no longer read as
-  a string, and LIKE no longer matches a BLOB. The whole test suite runs on it before it replaces the current
-  driver, and what HERMES relies on is set explicitly at each connection.
-- **The driver logs the key at the TRACE level** (its issue 184, fixed upstream, not in the fork): HERMES sets no
-  such level, and a test reads what a start prints.
-- **To test**: that a snapshot of an encrypted base is encrypted with the same key; that a base in clear is
-  encrypted in place and written back in clear; the error a wrong key gives; the time of a page and of a refresh
-  against the current driver (the bound is in the specification).
+  a string, LIKE no longer matches a BLOB, and what is deleted is overwritten with zeros. The schemas of HERMES
+  declare no foreign key and quote no string so.
+- **The driver logs the key at the TRACE level** (its issue 184, fixed upstream, not in the fork): HERMES holds
+  the driver's loggers at warnings, and a test reads what the most verbose level prints.
 - **Rejected**: encrypting the columns that hold texts, with the JDK alone, which leaves the structure, the
   dates, the numbers and the labels readable and breaks the searches; a base kept in memory and written encrypted
   as a whole after each change, which loses what a crash interrupts and does not fit a large learning base; a
   commercial SQLCipher driver, which is not free software.
+
+## The trial
+
+Run on 2026-12-25 on the development machine (Linux x86_64, JDK 21), with `io.github.willena:sqlite-jdbc` 3.53.4.0
+(SQLite 3.53.4, SQLite3 Multiple Ciphers 2.4.0), whose jar matched the checksum its repository publishes.
+
+- **A raw key of 32 bytes** opens a new base encrypted with ChaCha20-Poly1305: the file shows neither the header of
+  SQLite nor a title written into it; `user_version` and `quick_check` answer as in clear.
+- **A wrong key, or no key**, gives the error of a file that is no base ("file is not a database", SQLite code 26):
+  nothing tells the two apart at that level, so the key file is what recognises a wrong passphrase.
+- **A snapshot** (`VACUUM INTO`) of an encrypted base is encrypted with the same key.
+- **A base in clear** opens without key, as with the current driver, and is refused with one. `PRAGMA rekey` with
+  the raw key encrypts it in place, and it then opens with that key and no longer without.
+- **The journal** of an open transaction shows no title; **one bit changed** in a page is refused ("database disk
+  image is malformed", code 11).
+- **Time**, 100,000 rows of the size of a work item (19 MB), clear then encrypted, two runs: written in 156 and
+  171 ms against 185 and 209 ms; read whole in 17 and 24 ms against 72 and 108 ms; a snapshot in 42 and 48 ms
+  against 163 and 151 ms; 200 connections with one read each in 58 and 47 ms against 74 and 49 ms. The file is
+  0.4 % larger.
+- **The whole test suite of HERMES** ran with the driver in place of the current one: every test passed but one of
+  the learning record, which showed the one difference of behaviour found, and the one that fails on the
+  development machine for another reason. The driver reads the file when a connection opens, where the current one
+  waits for the first statement that needs it: a refresh whose record fails said so twice, once more for the
+  forecasts. The change that brings the driver makes such a refresh record no forecast either.
+- **The key in a log**: nothing at the default level; at TRACE the driver writes `pragma key` with the key.
+- **Not tried here**: macOS and Windows, whose native libraries are in the jar; the continuous integration builds
+  the image and runs the tests on Linux only.
 
 ## Changes to earlier decisions
 
@@ -83,7 +109,7 @@ Points 1 to 5 are the owner's, of 2026-12-24. Points 6 to 8 are proposed, and ac
 ## Consequences
 
 - A dependency changes for every installation, encrypted or not: the notices of the package name it and its
-  licences.
+  licences. In clear too, what is deleted from a store is now overwritten in its file.
 - An encrypted installation needs a person at each start.
 - The copy of the keyring is as protected as the session: a program that runs in it can read the passphrase, and
   a backup that carries both the data directory and the file of the keyring is protected by the password of the
