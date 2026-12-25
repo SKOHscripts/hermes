@@ -77,6 +77,11 @@ changes without opening a specification.
 
 - **The keys, their kinds and their checks** are the rule table of the profile (`skeleton.md` § Business rules
   and data): the form is drawn from it, so a key added to the profile has its field.
+- **The keys of the learning base** are those of `machine-learning.md` § Settings, in the section "learning" of the
+  form: `record` turns the record of the history off, `excluded` keeps a project out of it, `sources` lists the
+  other projects read for it, `comments` keeps the comments out, `backupDays` and `backupWeeks` say which automatic
+  copies are kept. The sentence of each (R7) says what is recorded and what its absence means; the learning page
+  shows what the base holds (`machine-learning.md` R35).
 - **The file written** is JSON, indented, its keys in the order of the rule table.
 - **The accounts of the keyring** are those of `skeleton.md` R8 and `links.md` R7.
 
