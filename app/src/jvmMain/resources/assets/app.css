@@ -19,12 +19,19 @@ body {
 .app-bar > .subtabs { border-bottom: var(--line-width) solid var(--separator); }
 .app-row > form, .app-row > form > p { margin: 0; }
 .app-row > form > p { display: flex; align-items: center; gap: var(--space-2); }
-/* The notes of the header (the dry run, an open application) follow the navigation, each on its own line. */
-.app-bar > p {
-  margin: var(--space-2) 0 0; color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s);
+/* The states of the installation (the dry run, an open application): chips of the first row, between the
+   navigation and the session; a chip that leads to its page is underlined under the pointer only. */
+.app-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.app-state a.chip { text-decoration: none; }
+.app-state a.chip:hover { text-decoration: underline; }
+
+/* ---- Landmarks (R26): the link that skips the navigation is the first thing the keyboard reaches, and is drawn
+   only while it has the focus, over the band ------------------------------------------------------------------ */
+.skip {
+  position: absolute; z-index: 6; top: var(--space-2); left: var(--space-4); padding: var(--space-2) var(--space-3);
+  background: var(--raised); color: var(--text); border-radius: var(--radius-chip); box-shadow: var(--shadow);
 }
-/* The note of the dry run stands out by its weight, on top of its sentence (dry-run R5). */
-.app-bar > .dry-run { color: var(--text); font-weight: var(--weight-medium); }
+.skip:not(:focus) { width: var(--line-width); height: var(--line-width); padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- The band (R24): the first row of the header on the deep blue of the suite, the same in the light and in the
    dark theme. The row keeps the width of the page; the ground of the band reaches the edges of the window by a
@@ -43,6 +50,8 @@ body {
 .app-band form, .app-band form > p { color: var(--on-brand-2); }
 .app-band button, .app-band button:hover { background: var(--brand-raised); color: var(--on-brand); }
 .app-band button:hover { text-decoration: underline; }
+/* A chip with an outline cannot keep the colours of the page on the band, dark on dark: it takes those of the band. */
+.app-band .chip-short { color: var(--on-brand); box-shadow: inset 0 0 0 var(--line-width) var(--on-brand-2); }
 
 /* ---- The title of a page: its name and the line under it, then its buttons, which go under them when the width
    lacks (R10) ------------------------------------------------------------------------------------------------------ */
@@ -63,7 +72,7 @@ h2 { margin-top: var(--space-7); }
 h3 { margin-top: var(--space-5); }
 p, ul, ol, dl, table, form, fieldset, pre, details, section, section + section { margin-top: var(--space-3); margin-bottom: 0; }
 :is(td, th, li, fieldset, form, details, section, label) > :first-child { margin-top: 0; }
-body > p, section > p, form > p, li { max-width: var(--measure); }
+main > p, section > p, form > p, li { max-width: var(--measure); }
 /* A word longer than its line, the path of a file, breaks: the page never scrolls sideways (application-theme R5). */
 p, li, dd { overflow-wrap: break-word; }
 ul, ol { padding-left: var(--space-5); }
@@ -215,7 +224,7 @@ label:has(> input:is([type="checkbox"], [type="radio"])), label :is(input, selec
 /* The monospace has figures of one width; inside a text of 12 px it takes the size of that text, so that no text
    of a page is under 12 px. */
 .mono, code, kbd { font-variant-numeric: tabular-nums; }
-:is(.sub, .folded, .bar-note, .note, .method, small, thead, .chip, .figures dt, .qualifier, .control-name, .app-bar > p) :is(.mono, code, kbd) {
+:is(.sub, .folded, .bar-note, .note, .method, small, thead, .chip, .figures dt, .qualifier, .control-name) :is(.mono, code, kbd) {
   font-size: var(--type-mono-in-note);
 }
 /* A phone: the title of the page one step down; a field at 16 px, so that the browser of a phone does not zoom

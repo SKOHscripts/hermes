@@ -152,8 +152,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
             }
             call.respondHtml {
                 pageHead(message("edit.title", "${item.number}"))
-                body {
-                    pagesNav(call.request.path(), call.viewer)
+                page(call.request.path(), call.viewer) {
                     h1 { +"#${item.number} ${item.title}" }
                     editForm(profile, item, milestones, members, membersError, known, blockers, back)
                     p { a(href = back) { +message("edit.back") } }
@@ -199,7 +198,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                 return@post call.seeOther(HELD_PAGE)
             }
             val result = message("bulk.result", changes.size - failures.size, planned.size - changes.size)
-            notice.set(if (failures.isEmpty()) result else "$result ${message("bulk.failed", failures.joinToString(", "))}")
+            notice.set(if (failures.isEmpty()) result else "$result ${message("bulk.failed", failures.joinToString(", "))}", failed = failures.isNotEmpty())
             call.seeOther(back)
         }
         post("/work-items/{number}") {
@@ -223,7 +222,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
             } catch (e: TrackerException) {
                 val failed = message("edit.failed", "${item.number}", e.message.orEmpty())
                 err("edit: $failed")
-                notice.set(failed)
+                notice.set(failed, failed = true)
             }
             call.seeOther(back)
         }

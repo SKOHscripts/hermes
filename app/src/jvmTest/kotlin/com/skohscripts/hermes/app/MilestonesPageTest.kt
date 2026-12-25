@@ -80,6 +80,9 @@ class MilestonesPageTest {
 
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/milestones").bodyAsText())?.groupValues?.get(1)
 
+    /** The notice of an action that failed (application-theme R27). */
+    private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/milestones").bodyAsText())?.groupValues?.get(1)
+
     /** backlog R15: the page lists the cached milestones, open first then by due date, each with its edit form, and the creation form; an empty cache says so. */
     @Test
     fun listsTheMilestones() = pages { client ->
@@ -270,7 +273,7 @@ class MilestonesPageTest {
         fake.fault = Fault.Status(401)
         client.form("/refresh/history")
         fake.fault = null
-        assertEquals("The history could not be read: the token was refused (HTTP 401). Nothing was changed.", notice())
+        assertEquals("The history could not be read: the token was refused (HTTP 401). Nothing was changed.", Regex("$FAILED_NOTICE([^<]*)</p>").find(client.get("/milestones").bodyAsText())?.groupValues?.get(1))
         assertEquals(listOf("history: The history could not be read: the token was refused (HTTP 401). Nothing was changed."), errors)
         assertEquals("2026-02-17T12:00:00Z", store.setting(API, PROJECT, "historyReadAt"))
 
@@ -348,10 +351,10 @@ class MilestonesPageTest {
         assertEquals(null, client.notice())
 
         client.form("/milestones", "title" to "   ", "dueDate" to "2026-12-31")
-        assertEquals("A milestone needs a title.", client.notice())
+        assertEquals("A milestone needs a title.", client.failure())
         for (bad in listOf("31/12/2026", "2026-1-1", "soon")) {
             client.form("/milestones", "title" to "0.5", "startDate" to bad)
-            assertEquals("A date is written YYYY-MM-DD.", client.notice(), bad)
+            assertEquals("A date is written YYYY-MM-DD.", client.failure(), bad)
         }
         assertEquals(HttpStatusCode.Forbidden, client.form("/milestones", "title" to "0.5", origin = "https://elsewhere.example.org").status)
         assertEquals(1, fake.writeAttempts)
@@ -359,7 +362,7 @@ class MilestonesPageTest {
         fake.fault = Fault.Status(500)
         client.form("/milestones", "title" to "0.5")
         fake.fault = null
-        val failed = client.notice()!!
+        val failed = client.failure()!!
         assertTrue(Regex("The milestone could not be saved: .*500.*\\.").matches(failed), failed)
         assertEquals(listOf("milestones: $failed"), errors)
         assertEquals(5, cached().size)
@@ -389,14 +392,14 @@ class MilestonesPageTest {
         val writes = fake.writeAttempts
         for (missing in listOf("/milestones/99", "/milestones/x")) assertEquals(HttpStatusCode.NotFound, client.form(missing, "title" to "x").status, missing)
         client.form("/milestones/2", "dueDate" to "tomorrow")
-        assertEquals("A date is written YYYY-MM-DD.", client.notice())
+        assertEquals("A date is written YYYY-MM-DD.", client.failure())
         assertEquals(HttpStatusCode.Forbidden, client.form("/milestones/2", "title" to "x", origin = "https://elsewhere.example.org").status)
         assertEquals(writes, fake.writeAttempts)
 
         fake.fault = Fault.Status(500)
         client.form("/milestones/2", "title" to "x")
         fake.fault = null
-        assertTrue(Regex("The milestone could not be saved: .*500.*\\.").matches(client.notice()!!))
+        assertTrue(Regex("The milestone could not be saved: .*500.*\\.").matches(client.failure()!!))
         assertEquals("0.2.1", cached()[1].title)
         assertEquals(1, errors.size)
     }

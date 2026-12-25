@@ -40,7 +40,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.html.BODY
+import kotlinx.html.MAIN
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.FlowContent
@@ -158,15 +158,9 @@ internal fun Application.releaseNotesPages(
     suspend fun draft(call: ApplicationCall): ReleaseNote? =
         call.parameters["id"]?.toLongOrNull()?.let { withContext(Dispatchers.IO) { store.releaseNote(delivery.apiUrl, delivery.project, it) } }
 
-    fun BODY.header(current: String, heading: String, viewer: Viewer?, actions: (DIV.() -> Unit)? = null) {
-        pagesNav(current, viewer)
+    fun MAIN.header(heading: String, actions: (DIV.() -> Unit)? = null) {
         pageTitle(heading, { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }, actions = actions)
-        notice.take()?.let {
-            p {
-                role = "status"
-                +it
-            }
-        }
+        lastNotice(notice.take())
     }
 
     routing {
@@ -174,8 +168,8 @@ internal fun Application.releaseNotesPages(
             val drafts = withContext(Dispatchers.IO) { store.releaseNotes(delivery.apiUrl, delivery.project) }
             call.respondHtml {
                 pageHead(message("releaseNotes.pageTitle"))
-                body {
-                    header("/release-notes", message("releaseNotes.heading"), call.viewer)
+                page("/release-notes", call.viewer) {
+                    header(message("releaseNotes.heading"))
                     p { +message("releaseNotes.intro") }
                     if (drafts.isEmpty()) {
                         empty(message("releaseNotes.none"))
@@ -220,27 +214,27 @@ internal fun Application.releaseNotesPages(
             val form = call.receiveParameters()
             val numbers = parentNumbers(form["parents"].orEmpty().split(Regex("[\\s,;]+")))
             if (numbers.isEmpty()) {
-                notice.set(message("releaseNotes.noParent"))
+                notice.set(message("releaseNotes.noParent"), failed = true)
                 return@post call.seeOther("/release-notes")
             }
             val (families, failures) = families(numbers)
             // A number that names nothing readable would give a draft of one empty section.
             families.firstOrNull { it.unreadable() }?.let {
-                notice.set(listOfNotNull(message("releaseNotes.unreadable", "${it.parent.number}"), failed(failures)).joinToString(" "))
+                notice.set(listOfNotNull(message("releaseNotes.unreadable", "${it.parent.number}"), failed(failures)).joinToString(" "), failed = true)
                 return@post call.seeOther("/release-notes")
             }
             val sections = draftSections(families, message("releaseNotes.comments"))
             val title = form["title"].orEmpty().trim().take(TITLE_LENGTH).ifEmpty { defaultTitle(families.map { it.parent }, message("releaseNotes.name")) }
             val id = withContext(Dispatchers.IO) { store.createReleaseNote(delivery.apiUrl, delivery.project, ReleaseNote(numbers, title, sections)) }
-            notice.set(listOfNotNull(message("releaseNotes.created", sections.size), failed(failures)).joinToString(" "))
+            notice.set(listOfNotNull(message("releaseNotes.created", sections.size), failed(failures)).joinToString(" "), failed = failures.isNotEmpty())
             call.seeOther("/release-notes/$id")
         }
         get("/release-notes/{id}") {
             val note = draft(call) ?: return@get call.respond(HttpStatusCode.NotFound)
             call.respondHtml {
                 pageHead(message("releaseNote.pageTitle"))
-                body {
-                    header(call.request.path(), note.title, call.viewer) {
+                page(call.request.path(), call.viewer) {
+                    header(note.title) {
                         a(href = "/release-notes/${note.id}/export.pdf", classes = LINK_BUTTON) { +message("releaseNote.export") }
                         a(href = "/release-notes", classes = LINK_BUTTON) { +message("releaseNote.back") }
                     }
@@ -320,6 +314,7 @@ internal fun Application.releaseNotesPages(
                 return@post call.respondText(createHTML(prettyPrint = false).span { draftLine(kept) }, ContentType.Text.Html)
             }
             val said = mutableListOf(message("releaseNote.saved"))
+            var incomplete = false
             // The parents typed are added once the form is saved (release-notes R16): nothing typed is lost to a read.
             val typed = parentNumbers(form["parents"].orEmpty().split(Regex("[\\s,;]+")))
             if (typed.isNotEmpty()) {
@@ -334,8 +329,10 @@ internal fun Application.releaseNotesPages(
                 if (known.isNotEmpty()) said += message("releaseNote.alreadyParent", known.joinToString { "#$it" })
                 if (unreadable.isNotEmpty()) said += message("releaseNote.notAdded", unreadable.joinToString { "#${it.parent.number}" })
                 failed(failures)?.let { said += it }
+                // The form is saved; a parent that could not be read or added is what failed (application-theme R27).
+                incomplete = unreadable.isNotEmpty() || failures.isNotEmpty()
             }
-            notice.set(said.joinToString(" "))
+            notice.set(said.joinToString(" "), failed = incomplete)
             call.seeOther("/release-notes/${note.id}")
         }
         post("/release-notes/{id}/refresh") {
@@ -347,14 +344,14 @@ internal fun Application.releaseNotesPages(
             withContext(Dispatchers.IO) { store.saveReleaseNote(delivery.apiUrl, delivery.project, note.copy(sections = sections)) }
             val known = note.sections.map { it.item }.toSet()
             val added = sections.count { it.item !in known }
-            notice.set(listOfNotNull(message("releaseNote.resynced", added, note.sections.size + added - sections.size), failed(failures)?.let { "$it ${message("releaseNote.keptAll")}" }).joinToString(" "))
+            notice.set(listOfNotNull(message("releaseNote.resynced", added, note.sections.size + added - sections.size), failed(failures)?.let { "$it ${message("releaseNote.keptAll")}" }).joinToString(" "), failed = failures.isNotEmpty())
             call.seeOther("/release-notes/${note.id}")
         }
         post("/release-notes/{id}/delete") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val note = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
             if (call.receiveParameters()["confirm"] != "yes") {
-                notice.set(message("releaseNote.notConfirmed"))
+                notice.set(message("releaseNote.notConfirmed"), failed = true)
                 return@post call.seeOther("/release-notes/${note.id}")
             }
             withContext(Dispatchers.IO) { store.deleteReleaseNote(delivery.apiUrl, delivery.project, note.id) }

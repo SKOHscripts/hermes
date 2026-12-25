@@ -173,8 +173,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
 
     suspend fun refuse(call: ApplicationCall, viewer: Viewer, why: String) = call.respondHtml(HttpStatusCode.Forbidden) {
         pageHead(message("roles.refused.title"))
-        body {
-            pagesNav("", viewer)
+        page("", viewer) {
             h1 { +message("roles.refused.heading") }
             p { +why }
             p { a(href = "/") { +message("roles.refused.back") } }

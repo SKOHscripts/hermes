@@ -104,6 +104,9 @@ class DryRunTest {
 
     private suspend fun HttpClient.notice(page: String = "/sync") = Regex("<p role=\"status\">([^<]*)</p>").find(get(page).bodyAsText())?.groupValues?.get(1)?.let(::visible)
 
+    /** The notice of an action that failed (application-theme R27). */
+    private suspend fun HttpClient.failure(page: String = "/sync") = Regex("$FAILED_NOTICE([^<]*)</p>").find(get(page).bodyAsText())?.groupValues?.get(1)?.let(::visible)
+
     /** The rows of every table of a page, without the header rows and the folded descriptions. */
     private fun written(html: String) = rows(html).filter { it.first() != "Work item" }.map { row -> row.map { it.substringBefore(" Description Before") } }
 
@@ -250,11 +253,12 @@ class DryRunTest {
             assertFalse(DryRun(forced.store, delivery).on)
             HttpClient().config { followRedirects = false }.use { client ->
                 val address = "http://127.0.0.1:${forced.port}/sync"
-                val page = visible(client.get(address).bodyAsText())
+                val html = client.get(address).bodyAsText()
+                val page = visible(html)
                 val sentence = "HERMES was started with --dry-run: the dry run stays on until HERMES is started without it."
-                assertTrue("Dry run on $sentence" in page && "Turn the dry run" !in page && BANNER in page, page)
+                assertTrue("Dry run on $sentence" in page && "Turn the dry run" !in page && "title=\"$BANNER\"" in html, page)
                 assertEquals(HttpStatusCode.SeeOther, client.form("$address/dry-run", "state" to "on").status)
-                assertEquals(sentence, Regex("<p role=\"status\">([^<]*)</p>").find(client.get(address).bodyAsText())!!.groupValues[1])
+                assertEquals(sentence, Regex("$FAILED_NOTICE([^<]*)</p>").find(client.get(address).bodyAsText())!!.groupValues[1])
             }
             assertFalse(DryRun(forced.store, delivery).on)
         } finally {
@@ -301,17 +305,25 @@ class DryRunTest {
         assertTrue(dryRun.on)
     }
 
-    /** dry-run R5: every page of the navigation says that the mode is on, with a link to the page that changes it for who may read it; none does once it is off, nor a shared view. */
+    /**
+     * dry-run R5: every page of the navigation shows the chip of the mode in the first row of its header, with its sentence and as a link to the page that changes it for
+     * who may read it, and no sentence under the navigation; none shows it once the mode is off, nor a shared view.
+     */
     @Test
     fun everyPageSaysTheDryRun() = runTest {
         val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), {}, err::add) { null })
         try {
             HttpClient().config { followRedirects = false }.use { client ->
                 val address = "http://127.0.0.1:${running.port}"
-                val note = "<p class=\"dry-run\" role=\"note\">$BANNER <a href=\"/sync\">Change</a></p>"
+                val chip = "<a href=\"/sync\" class=\"chip chip-watch\" title=\"$BANNER\" aria-label=\"$BANNER\">Dry run</a>"
                 for (on in listOf(true, false)) {
                     client.form("$address/sync/dry-run", "state" to if (on) "on" else "off")
-                    for ((path, _) in PAGES) assertEquals(on, note in client.get("$address$path").bodyAsText(), path)
+                    for ((path, _) in PAGES) {
+                        val header = client.get("$address$path").bodyAsText().substringAfter("<header").substringBefore("</header>").replace(Regex(">\\s+<"), "><")
+                        // In the first row, between the navigation and the session, and nothing under the navigation.
+                        assertEquals(on, "</nav><p class=\"app-state\">$chip" in header, path)
+                        assertFalse("role=\"note\"" in header || "$BANNER<" in header || "class=\"dry-run\"" in header, path)
+                    }
                 }
                 client.form("$address/sync/dry-run", "state" to "on")
                 client.form("$address/roles/share", "action" to "create")
@@ -326,8 +338,9 @@ class DryRunTest {
             running.stop()
         }
         fun header(vararg rights: Permission) = createHTML().div { pagesNav("/links", Viewer("Reader", rights.toSet(), open = false, dryRun = true)) }
-        assertTrue("$BANNER</p>" in header(Permission.LINKS_READ))
-        assertTrue("$BANNER <a href=\"/sync\">Change</a></p>" in header(Permission.DELIVERY_READ))
+        // The chip alone for who may not read "Synchronise", the link for who may.
+        assertTrue("<span class=\"chip chip-watch\" role=\"note\" title=\"$BANNER\" aria-label=\"$BANNER\">Dry run</span>" in header(Permission.LINKS_READ))
+        assertTrue("<a href=\"/sync\" class=\"chip chip-watch\" title=\"$BANNER\" aria-label=\"$BANNER\">Dry run</a>" in header(Permission.DELIVERY_READ))
     }
 
     /** What a tracker was asked, in order, in front of [inner]; [refreshFails] makes the next read of every work item fail. */
@@ -383,7 +396,7 @@ class DryRunTest {
             sync.links.change { listOf(RequestLink(101, listOf(12))) }
             watched.refreshFails = true
             client.form("/sync")
-            val notice = client.notice()!!
+            val notice = client.failure()!!
             assertTrue("Work items: 1 changed, 0 failed" in notice && notice.endsWith("The refresh failed: the tracker answered HTTP 502. The cache is as it was.") && "Dependency run" !in notice, notice)
             assertTrue("version:0.2" in fake.workItem(PROJECT, 12).labels && "state::blocked" !in fake.workItem(PROJECT, 12).labels)
 
@@ -627,7 +640,9 @@ class DryRunTest {
             store.replaceProjectCache(API, PROJECT, items, milestones)
             suspend fun said(path: String, vararg fields: Pair<String, String>): String? {
                 assertEquals(HttpStatusCode.SeeOther, client.form(path, *fields).status, path)
-                return client.notice("/" + path.split('/')[1])
+                val page = "/" + path.split('/')[1]
+                // A form that was refused says so in an alert (application-theme R27).
+                return client.get(page).bodyAsText().let { html -> noticeOf(html)?.let(::visible) }
             }
             assertEquals("Dry run, nothing was sent. The milestone 0.3 would be created.", said("/milestones", "title" to "0.3"))
             assertEquals(
@@ -636,7 +651,7 @@ class DryRunTest {
             )
             assertEquals("Dry run, nothing was sent. Milestone 0.2: nothing to change.", said("/milestones/2", "title" to "0.2"))
             // The checks of the form come first.
-            assertEquals(message("milestones.noTitle"), said("/milestones", "title" to " "))
+            assertEquals("failed: " + message("milestones.noTitle"), said("/milestones", "title" to " "))
 
             assertEquals("Dry run, nothing was sent. The label theme:fresh would be created.", said("/themes", "name" to "fresh"))
             val renamed = said("/themes/rename", "theme" to "reports", "name" to "figures")!!
@@ -644,7 +659,7 @@ class DryRunTest {
             assertTrue(renamed.endsWith("theme:reports:part20 → theme:figures:part20 and 1 more."), renamed)
             val deleted = said("/themes/delete", "theme" to "reports", "confirm" to "yes")!!
             assertTrue(deleted.startsWith("Dry run, nothing was sent. Labels that would be deleted: theme:reports, theme:reports:part2, ") && deleted.endsWith(" and 1 more."), deleted)
-            assertEquals(message("themes.notConfirmed", "theme:reports"), said("/themes/delete", "theme" to "reports"))
+            assertEquals("failed: " + message("themes.notConfirmed", "theme:reports"), said("/themes/delete", "theme" to "reports"))
         }
         assertEquals(0 to milestones, fake.writeAttempts to store.milestones(API, PROJECT).sortedBy { it.id })
         assertEquals(emptyList(), err)
@@ -682,7 +697,7 @@ class DryRunTest {
         pages(connector = stopping) { client, sync ->
             sync.links.change { listOf(RequestLink(101, listOf(12, 13))) }
             assertEquals("/links", client.form("/links/sync").goesTo().second)
-            assertTrue("Work items: 1 changed, 1 failed; related marks added: 0." in client.notice("/links")!!)
+            assertTrue("Work items: 1 changed, 1 failed; related marks added: 0." in client.failure("/links")!!)
             assertEquals(1, fake.writeAttempts)
             assertEquals(listOf("sync: work item #13: ", "sync: related #12 and #13: ").map { "${it}the dry run is on: nothing is written to the delivery tracker" }, err)
         }

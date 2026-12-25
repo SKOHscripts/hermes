@@ -205,8 +205,11 @@ internal fun Application.syncPage(
         return Whole(reading, run, Planned(reading?.sentence, reading?.failures.orEmpty(), changes, planned, noRun))
     }
 
-    /** Sends the writes of the [plan] of [run]; the sentence of its notice, and whether one was sent. Its notes and its writes go to [entries] (history R4). */
-    suspend fun apply(run: DependencyRun, plan: RunPlan, entries: Journal.Run): Pair<String, Boolean> {
+    /**
+     * Sends the writes of the [plan] of [run]; the sentence of its notice, whether one was sent, and whether one
+     * failed. Its notes and its writes go to [entries] (history R4).
+     */
+    suspend fun apply(run: DependencyRun, plan: RunPlan, entries: Journal.Run): Triple<String, Boolean, Boolean> {
         plan.notes.forEach {
             err("sync: note: ${it.english}")
             entries.info(it.worded())
@@ -224,7 +227,7 @@ internal fun Application.syncPage(
         } else {
             message("sync.run", "${results.size - failed.size}", "${failed.size}", *counts.toTypedArray())
         }
-        return sentence to (failed.size < results.size)
+        return Triple(sentence, failed.size < results.size, failed.isNotEmpty())
     }
 
     /**
@@ -235,11 +238,14 @@ internal fun Application.syncPage(
         val dry = dryRun.isOn()
         val sentences = mutableListOf<String>()
         var fresh = false
+        // Whether a step failed: a request or a work item of the links, a refresh, the run or one of its writes (application-theme R27).
+        var failed = false
         val whole = plan(sync.failures(entries), step) { reading ->
             reading?.let { sync.keep(it, entries) }
             step(SyncStep.REFRESH)
             val (sentence, refreshed) = refresh(entries)
             fresh = refreshed
+            failed = !refreshed
             sentences += sentence
             sentence.takeUnless { refreshed }
         }
@@ -249,20 +255,27 @@ internal fun Application.syncPage(
             return SyncEnd(note, held = true) to fresh
         }
         if (whole.reading != null || planned.run != null) step(SyncStep.SEND)
-        whole.reading?.let { sentences.add(0, sync.send(it, entries)) }
+        whole.reading?.let {
+            val (sentence, refused) = sync.send(it, entries)
+            sentences.add(0, sentence)
+            failed = failed || refused
+        }
         if (whole.run != null) {
-            val (sentence, wrote) = planned.run?.let { apply(whole.run, it, entries) } ?: (planned.noRun.orEmpty() to false)
+            // A run that could not be planned says why in place of its counts.
+            val (sentence, wrote, refused) = planned.run?.let { apply(whole.run, it, entries) } ?: Triple(planned.noRun.orEmpty(), false, true)
+            failed = failed || refused
             sentences += sentence
             // The pages show the cache: read again what the run wrote.
             if (wrote) {
                 step(SyncStep.REREAD)
                 refresh(entries, said = false).takeIf { !it.second }?.let {
                     fresh = false
+                    failed = true
                     sentences += it.first
                 }
             }
         }
-        return SyncEnd(sentences.joinToString(" "), held = false) to fresh
+        return SyncEnd(sentences.joinToString(" "), held = false, failed = failed) to fresh
     }
 
     /** How long the synchronisations of the project lasted, the oldest first (R43); none when the setting cannot be read. */
@@ -294,9 +307,9 @@ internal fun Application.syncPage(
                 // Nobody waits for the answer any more: what stopped it is said where its result would be.
                 val reason = e.message ?: e::class.simpleName.orEmpty()
                 err("sync: $reason")
-                SyncEnd(message("sync.stopped", reason), held = false)
+                SyncEnd(message("sync.stopped", reason), held = false, failed = true)
             }
-            if (!end.held) notice.set(end.text)
+            if (!end.held) notice.set(end.text, failed = end.failed)
             running.ended = if (end.held) HELD_PAGE else "/sync"
         }
         return running
@@ -309,15 +322,9 @@ internal fun Application.syncPage(
             val running = last.get()?.job?.isActive == true
             call.respondHtml {
                 syncHead("sync.pageTitle")
-                body {
-                    pagesNav("/sync", call.viewer)
+                page("/sync", call.viewer) {
                     pageTitle(message("sync.heading"), line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) })
-                    shown?.let {
-                        p {
-                            role = "status"
-                            +it
-                        }
-                    }
+                    lastNotice(shown)
                     dryRunState(dryRun.forced, dry, delivery)
                     h2 { +message("sync.does") }
                     // The steps in their order, each one that this profile leaves out with its reason.
@@ -368,8 +375,7 @@ internal fun Application.syncPage(
             val spent = running.started?.elapsedNow()?.inWholeSeconds?.toInt() ?: 0
             call.respondHtml {
                 pageHead(message("sync.progress.pageTitle"), reload = 2)
-                body {
-                    pagesNav(PROGRESS_PAGE, call.viewer)
+                page(PROGRESS_PAGE, call.viewer) {
                     pageTitle(
                         message("sync.progress.heading"),
                         line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
@@ -403,8 +409,7 @@ internal fun Application.syncPage(
             val titles = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number } }
             call.respondHtml {
                 syncHead("preview.pageTitle")
-                body {
-                    pagesNav("/sync/preview", call.viewer)
+                page("/sync/preview", call.viewer) {
                     pageTitle(
                         message("preview.heading"),
                         line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },

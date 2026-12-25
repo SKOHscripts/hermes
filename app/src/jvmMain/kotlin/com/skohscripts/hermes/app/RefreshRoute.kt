@@ -41,13 +41,17 @@ private val REFRESH_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-
 /** The pages a refresh returns to (work-queues R25): never an address a form could name. */
 private val REFRESH_PAGES = setOf("/to-do", "/work-items", "/milestones")
 
-/** What the last refresh said, kept in memory until a page shows it, once (work-queues R25). */
+/** What an action left for the next page (application-theme R27): its sentence, and whether the action [failed], wholly or for some of what was asked. */
+internal class Said(val text: String, val failed: Boolean)
+
+/** What the last action said, kept in memory until a page shows it, once (work-queues R25). */
 internal class Notice {
-    private val text = AtomicReference<String?>()
+    private val said = AtomicReference<Said?>()
 
-    fun set(value: String) = text.set(value)
+    /** Keeps [value], the sentence of an action that did what was asked, or that [failed] (application-theme R27). */
+    fun set(value: String, failed: Boolean = false) = said.set(Said(value, failed))
 
-    fun take(): String? = text.getAndSet(null)
+    fun take(): Said? = said.getAndSet(null)
 }
 
 /** `POST /refresh` (work-queues R25): refreshes the cache of [profile]'s project from [tracker], one refresh at a time. */
@@ -63,7 +67,7 @@ internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker
                 } catch (e: TrackerException) {
                     val failed = message("refresh.failed", e.message.orEmpty())
                     err("refresh: $failed")
-                    notice.set(failed)
+                    notice.set(failed, failed = true)
                 }
             }
             call.seeOther(call.request.queryParameters["back"].takeIf { it in REFRESH_PAGES } ?: "/to-do")
@@ -80,7 +84,7 @@ internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker
                 } catch (e: TrackerException) {
                     val failed = message("backfill.failed", e.message.orEmpty())
                     err("history: $failed")
-                    notice.set(failed)
+                    notice.set(failed, failed = true)
                 }
             }
             call.seeOther("/milestones")

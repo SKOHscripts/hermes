@@ -38,7 +38,7 @@ import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.html.BODY
+import kotlinx.html.MAIN
 import kotlinx.html.FlowContent
 import kotlinx.html.TH
 import kotlinx.html.ButtonType
@@ -88,7 +88,7 @@ private class InventoryRow(val item: WorkItem, val task: ChildTask? = null)
 /** What the page of work items shows (backlog R1 to R6). */
 private class BacklogModel(
     val profile: Profile,
-    val notice: String?,
+    val notice: Said?,
     val refreshedAt: String?,
     val cached: List<WorkItem>,
     val filter: BacklogFilter,
@@ -181,7 +181,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             )
             call.respondHtml {
                 pageHead(message("backlog.title"))
-                body(WIDE) { backlog(model, call.viewer) }
+                page("/work-items", call.viewer, WIDE) { backlog(model) }
             }
         }
         get("/work-items.csv") {
@@ -201,9 +201,8 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
     }
 }
 
-private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
+private fun MAIN.backlog(model: BacklogModel) {
     val delivery = model.profile.deliveryTracker
-    pagesNav("/work-items", viewer)
     pageTitle(
         message("backlog.heading"),
         line = {
@@ -214,12 +213,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
         refreshButton("/work-items")
         if (model.cached.isNotEmpty()) a(href = address(model.filter, "/work-items.csv"), classes = LINK_BUTTON) { +message("backlog.export") }
     }
-    model.notice?.let { notice ->
-        p {
-            role = "status"
-            +notice
-        }
-    }
+    lastNotice(model.notice)
     if (model.cached.isEmpty()) {
         p { +message("backlog.empty") }
         return

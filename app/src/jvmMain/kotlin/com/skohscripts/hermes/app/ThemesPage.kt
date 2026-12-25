@@ -32,7 +32,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.html.BODY
+import kotlinx.html.MAIN
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.FlowContent
@@ -114,7 +114,7 @@ internal fun themeDots(cached: Collection<WorkItem>, settings: ThemeSettings?): 
  * What the pages of the themes read of the cache (themes R1): `null` plan items when the profile names no theme
  * labels; [labels] holds the labels of the tracker, `null` when they were not read or could not be (themes R10).
  */
-private class Themes(val profile: Profile, val items: Map<Long, WorkItem>, val plan: List<PlanItem>?, val refreshedAt: String?, val labels: List<String>? = null, val notice: String? = null) {
+private class Themes(val profile: Profile, val items: Map<Long, WorkItem>, val plan: List<PlanItem>?, val refreshedAt: String?, val labels: List<String>? = null, val notice: Said? = null) {
     val dependencies: DependencySettings? = profile.dependencies
     val rules: ThemeRules? = dependencies?.themes?.let { ThemeRules(it.separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel) }
     val prefix: String = dependencies?.themes?.prefix.orEmpty()
@@ -176,7 +176,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
         val planning = dryRun.planning(tracker)
         try {
             val family = tracker.labels().map { it.name }.filter { it == label || it.startsWith(label + themes.separator) }
-            if (family.isEmpty()) return notice.set(message("themes.unknown", label))
+            if (family.isEmpty()) return notice.set(message("themes.unknown", label), failed = true)
             for (one in family) {
                 try {
                     (planning ?: tracker).write(one)
@@ -192,17 +192,16 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             failures += e.message.orEmpty()
         }
         failures.forEach { err("themes: $it") }
-        notice.set(listOfNotNull(message(done, written, label), failures.takeIf { it.isNotEmpty() }?.let { message("themes.failed", it.size, it.first()) }).joinToString(" "))
+        notice.set(listOfNotNull(message(done, written, label), failures.takeIf { it.isNotEmpty() }?.let { message("themes.failed", it.size, it.first()) }).joinToString(" "), failed = failures.isNotEmpty())
     }
 
     fun HTML.page(
         title: String, heading: String, themes: Themes, viewer: Viewer?, actions: (DIV.() -> Unit)? = null, wide: Boolean = false, mark: String? = null,
-        content: BODY.(List<PlanItem>, ThemeRules) -> Unit,
+        content: MAIN.(List<PlanItem>, ThemeRules) -> Unit,
     ) {
         pageHead(title)
         // The overview holds the table of the themes, a wide one (application-theme R18).
-        body(WIDE.takeIf { wide }) {
-            pagesNav("/themes", viewer)
+        page("/themes", viewer, WIDE.takeIf { wide }) {
             pageTitle(
                 heading,
                 line = {
@@ -213,12 +212,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
                 actions = actions.takeIf { themes.rules != null && themes.plan != null },
                 mark = mark,
             )
-            themes.notice?.let {
-                p {
-                    role = "status"
-                    +it
-                }
-            }
+            lastNotice(themes.notice)
             val plan = themes.plan
             val rules = themes.rules
             if (plan == null || rules == null) p { +message("themes.noProfile", profile.name) } else content(plan, rules)
@@ -232,7 +226,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             val form = call.receiveParameters()
             val name = themeName(form["name"], settings)
             if (name == null) {
-                notice.set(message("themes.badName", settings.separator))
+                notice.set(message("themes.badName", settings.separator), failed = true)
             } else {
                 try {
                     val planning = dryRun.planning(tracker)
@@ -241,7 +235,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
                 } catch (e: TrackerException) {
                     val failed = message("themes.failed", 1, e.message.orEmpty())
                     err("themes: $failed")
-                    notice.set(failed)
+                    notice.set(failed, failed = true)
                 }
             }
             call.seeOther("/themes")
@@ -253,7 +247,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             val old = themeName(form["theme"], settings) ?: return@post call.respond(HttpStatusCode.NotFound)
             val name = themeName(form["name"], settings)
             when (name) {
-                null -> notice.set(message("themes.badName", settings.separator))
+                null -> notice.set(message("themes.badName", settings.separator), failed = true)
                 old -> notice.set(message("themes.unchanged", settings.prefix + old))
                 // A sub-theme keeps what follows the name of the theme renamed.
                 else -> writeFamily(old, "themes.renamed") { renameLabel(it, settings.prefix + name + it.substring(settings.prefix.length + old.length)) }
@@ -265,7 +259,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             val settings = profile.dependencies?.themes ?: return@post call.respond(HttpStatusCode.NotFound)
             val form = call.receiveParameters()
             val old = themeName(form["theme"], settings) ?: return@post call.respond(HttpStatusCode.NotFound)
-            if (form["confirm"] == "yes") writeFamily(old, "themes.deleted") { deleteLabel(it) } else notice.set(message("themes.notConfirmed", settings.prefix + old))
+            if (form["confirm"] == "yes") writeFamily(old, "themes.deleted") { deleteLabel(it) } else notice.set(message("themes.notConfirmed", settings.prefix + old), failed = true)
             call.seeOther("/themes")
         }
         get("/themes") {
@@ -350,7 +344,7 @@ private fun FlowContent.editForms(themes: Themes, name: String, short: Boolean =
     }
 }
 
-private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRules) {
+private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRules) {
     // The themes of the tracker no cached work item bears (themes R10), by name.
     val borne = plan.flatMap { it.themes }.toSet()
     val empty = themes.labels.orEmpty().filter { it.startsWith(themes.prefix) }.map { it.substring(themes.prefix.length) }
@@ -480,7 +474,7 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
     }
 }
 
-private fun BODY.report(themes: Themes, report: ThemeReport, planned: Map<Long, PlanItem>, rules: ThemeRules) {
+private fun MAIN.report(themes: Themes, report: ThemeReport, planned: Map<Long, PlanItem>, rules: ThemeRules) {
     val figures = report.figures
     val label = themes.prefix + report.name
     if (figures.total == 0) return empty(message("theme.empty", label))

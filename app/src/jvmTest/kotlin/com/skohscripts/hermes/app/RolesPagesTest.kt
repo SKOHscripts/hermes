@@ -91,7 +91,8 @@ class RolesPagesTest {
     /** roles-permissions R4, R5: an application without administrator is open and says so on its pages; the sign-in page then creates the role "Admin" from a password of 8 characters typed twice, signs in, and serves the form no more. */
     @Test
     fun createsTheFirstAdministrator() = pages { client ->
-        assertParts(client.get("/work-items").bodyAsText(), "<p role=\"note\">Anyone who reaches this application can do everything in it. <a href=\"/login\">Set an administrator password</a></p>")
+        val open = "Anyone who reaches this application can do everything in it. Set an administrator password."
+        assertParts(client.get("/work-items").bodyAsText(), "<p class=\"app-state\"><a href=\"/login\" class=\"chip chip-short\" title=\"$open\" aria-label=\"$open\">No password</a></p>")
         assertParts(client.get("/login").bodyAsText(), "<h1>Set the administrator password</h1>", "<form action=\"/login/setup\" method=\"post\">", "name=\"confirmation\"")
         for ((fields, problem) in listOf(listOf("password" to "short", "confirmation" to "short") to "The password needs 8 characters or more.", listOf("password" to "long enough", "confirmation" to "long enough!") to "The two passwords differ.")) {
             val refused = client.form("/login/setup", *fields.toTypedArray())
@@ -192,13 +193,13 @@ class RolesPagesTest {
         assertParts(client.get("/roles").bodyAsText(), "<p class=\"empty\">No role yet.</p>", "<option value=\"fullEditor\">Full editor</option>", "<input type=\"checkbox\" name=\"permission\" value=\"links.write\">")
         suspend fun saved(vararg fields: Pair<String, String>, cookie: String? = null): String? {
             assertEquals(HttpStatusCode.SeeOther to "/roles", client.form("/roles", *fields, cookie = cookie).goesTo())
-            return Regex("<p role=\"status\">([^<]*)</p>").find(client.page("/roles", cookie).bodyAsText())?.groupValues?.get(1)
+            return noticeOf(client.page("/roles", cookie).bodyAsText())
         }
         assertEquals("Role Reader saved.", saved("name" to " Reader ", "password" to "reader-pass"))
         assertEquals("Role Editor saved.", saved("name" to "Editor", "password" to "editor-pass", "preset" to "fullEditor", "permission" to "settings.admin"))
         assertEquals("Role Links saved.", saved("name" to "Links", "password" to "links-pass", "permission" to "links.write", "permission" to "everything"))
-        assertEquals("A role needs a name and a password.", saved("name" to "Links", "password" to ""))
-        assertEquals("A role needs a name and a password.", saved("name" to " ", "password" to "some-pass"))
+        assertEquals("failed: A role needs a name and a password.", saved("name" to "Links", "password" to ""))
+        assertEquals("failed: A role needs a name and a password.", saved("name" to " ", "password" to "some-pass"))
         assertEquals(
             mapOf(
                 "Reader" to READER.map { it.key }, "Links" to listOf("links.write"),
@@ -214,7 +215,7 @@ class RolesPagesTest {
         assertEquals(HttpStatusCode.SeeOther to "/login", client.get("/roles").goesTo())
         val boss = client.signIn("Boss", "boss-pass")
         assertParts(client.page("/roles", boss).bodyAsText(), "<p role=\"status\">Role Boss saved.</p>")
-        assertEquals("The last administrator must keep the right \"Settings and roles\": nothing was changed.".replace("\"", "&quot;"), saved("name" to "Boss", "password" to "boss-pass", "preset" to "reader", cookie = boss))
+        assertEquals("failed: The last administrator must keep the right \"Settings and roles\": nothing was changed.".replace("\"", "&quot;"), saved("name" to "Boss", "password" to "boss-pass", "preset" to "reader", cookie = boss))
         assertEquals("Role Links saved.", saved("name" to "Links", "password" to "new-links-pass", "preset" to "linksEditor", cookie = boss))
         assertTrue(roles.verified("Links", "new-links-pass") && !roles.verified("Links", "links-pass"))
 
@@ -243,9 +244,9 @@ class RolesPagesTest {
 
         suspend fun deleted(vararg fields: Pair<String, String>): String? {
             assertEquals(HttpStatusCode.SeeOther to "/roles", client.form("/roles/delete", *fields, cookie = boss).goesTo())
-            return Regex("<p role=\"status\">([^<]*)</p>").find(client.page("/roles", boss).bodyAsText())?.groupValues?.get(1)
+            return noticeOf(client.page("/roles", boss).bodyAsText())
         }
-        assertEquals("The last administrator cannot be deleted.", deleted("name" to "Boss", "confirm" to "on"))
+        assertEquals("failed: The last administrator cannot be deleted.", deleted("name" to "Boss", "confirm" to "on"))
         assertEquals(null, deleted("name" to "Ghost", "confirm" to "on"))
         assertEquals(null, deleted("name" to "Reader"))
         assertEquals("Role Reader deleted.", deleted("name" to "Reader", "confirm" to "on"))

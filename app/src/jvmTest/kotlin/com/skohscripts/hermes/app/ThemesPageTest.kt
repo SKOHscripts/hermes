@@ -79,6 +79,9 @@ class ThemesPageTest {
 
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/themes").bodyAsText())?.groupValues?.get(1)?.let(::visible)
 
+    /** The notice of an action that failed (application-theme R27). */
+    private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/themes").bodyAsText())?.groupValues?.get(1)?.let(::visible)
+
     /** The rows of the tables of the themes: those of the dependencies panel, which comes first, have their own tests (`DependencyPanelsPageTest`). */
     private fun themeRows(html: String) = rows(html.replace(Regex("<details class=\"fold\"><summary>Dependencies.*?</details>", RegexOption.DOT_MATCHES_ALL), ""))
 
@@ -255,11 +258,11 @@ class ThemesPageTest {
         val sent = fake.writes.size
         for (bad in listOf("", "  ", "a::b", ":a", "a:", "theme:")) {
             client.form("/themes", "name" to bad)
-            assertEquals("A theme needs a name, and each of its levels, separated by \":\", needs one too.", client.notice(), bad)
+            assertEquals("A theme needs a name, and each of its levels, separated by \":\", needs one too.", client.failure(), bad)
         }
         assertEquals(sent, fake.writes.size)
         client.form("/themes", "name" to "LATE")
-        assertEquals("The tracker refused: the tracker answered HTTP 409.", client.notice())
+        assertEquals("The tracker refused: the tracker answered HTTP 409.", client.failure())
         assertEquals(listOf("themes: The tracker refused: the tracker answered HTTP 409."), errors)
         assertEquals(HttpStatusCode.Forbidden, client.form("/themes", "name" to "x", origin = "https://elsewhere.example").status)
         assertEquals(sent, fake.writes.size)
@@ -279,13 +282,13 @@ class ThemesPageTest {
         client.form("/themes/rename", "theme" to "ops", "name" to " ops ")
         assertEquals("theme:ops keeps its name.", client.notice())
         client.form("/themes/rename", "theme" to "ops", "name" to "a::b")
-        assertEquals("A theme needs a name, and each of its levels, separated by \":\", needs one too.", client.notice())
+        assertEquals("A theme needs a name, and each of its levels, separated by \":\", needs one too.", client.failure())
         client.form("/themes/rename", "theme" to "nowhere", "name" to "there")
-        assertEquals("The tracker has no label theme:nowhere.", client.notice())
+        assertEquals("The tracker has no label theme:nowhere.", client.failure())
         assertEquals(sent, fake.writes.size)
         // A name another label has: the tracker refuses, and the page says which label.
         client.form("/themes/rename", "theme" to "ops", "name" to "invoicing")
-        assertEquals("Renamed: no label of theme:ops. The tracker refused: theme:ops: the tracker answered HTTP 400.", client.notice())
+        assertEquals("Renamed: no label of theme:ops. The tracker refused: theme:ops: the tracker answered HTTP 400.", client.failure())
         assertEquals(listOf("themes: theme:ops: the tracker answered HTTP 400"), errors)
         assertEquals(listOf("theme:ops", "state::blocked"), cachedLabels()[5])
         assertEquals(HttpStatusCode.Forbidden, client.form("/themes/rename", "theme" to "ops", "name" to "x", origin = "https://elsewhere.example").status)
@@ -297,7 +300,7 @@ class ThemesPageTest {
     @Test
     fun deletesAThemeAndItsSubThemes() = pages { client ->
         client.form("/themes/delete", "theme" to "billing")
-        assertEquals("Tick the box to delete theme:billing.", client.notice())
+        assertEquals("Tick the box to delete theme:billing.", client.failure())
         assertEquals(0, fake.writes.size)
         client.form("/themes/delete", "theme" to "billing", "confirm" to "yes")
         assertEquals("Deleted: 2 labels of theme:billing.", client.notice())
@@ -307,7 +310,7 @@ class ThemesPageTest {
         assertEquals(listOf("theme:ops", "state::blocked"), cachedLabels()[5])
         assertEquals(listOf("ops"), Regex("<a href=\"/themes/([^\"]+)\">").findAll(client.get("/themes").bodyAsText()).map { it.groupValues[1] }.toList())
         client.form("/themes/delete", "theme" to "billing", "confirm" to "yes")
-        assertEquals("The tracker has no label theme:billing.", client.notice())
+        assertEquals("The tracker has no label theme:billing.", client.failure())
         assertEquals(HttpStatusCode.Forbidden, client.form("/themes/delete", "theme" to "ops", "confirm" to "yes", origin = "https://elsewhere.example").status)
         assertEquals(2, fake.writes.size)
         // A profile that names no theme labels has nothing to write.

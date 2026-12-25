@@ -83,7 +83,7 @@ internal fun Application.milestonesPage(
     suspend fun save(call: ApplicationCall, form: Parameters, done: String, write: suspend DeliveryTracker.(MilestoneChange) -> Milestone) {
         val dates = listOf(form["startDate"], form["dueDate"]).map { it.orEmpty().trim() }
         if (dates.any { it.isNotEmpty() && !DATE.matches(it) }) {
-            notice.set(message("milestones.badDate"))
+            notice.set(message("milestones.badDate"), failed = true)
         } else {
             try {
                 val planning = dryRun.planning(tracker)
@@ -93,7 +93,7 @@ internal fun Application.milestonesPage(
             } catch (e: TrackerException) {
                 val failed = message("milestones.failed", e.message.orEmpty())
                 err("milestones: $failed")
-                notice.set(failed)
+                notice.set(failed, failed = true)
             }
         }
         call.seeOther("/milestones")
@@ -113,8 +113,7 @@ internal fun Application.milestonesPage(
             val history = if (Capability.HISTORY in tracker.capabilities) historySentence(historyReadAt, java.time.LocalDate.parse(today())) else null
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))
-                body(WIDE) {
-                    pagesNav("/milestones", call.viewer)
+                page("/milestones", call.viewer, WIDE) {
                     pageTitle(
                         message("milestones.heading"),
                         line = {
@@ -125,12 +124,7 @@ internal fun Application.milestonesPage(
                         refreshButton("/milestones")
                         if (history != null) historyButton()
                     }
-                    shown?.let {
-                        p {
-                            role = "status"
-                            +it
-                        }
-                    }
+                    lastNotice(shown)
                     if (releases.rows.isEmpty()) {
                         history?.let { p(SECONDARY) { +it } }
                         empty(message("milestones.empty"))
@@ -147,7 +141,7 @@ internal fun Application.milestonesPage(
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val form = call.receiveParameters()
             if (form["title"].isNullOrBlank()) {
-                notice.set(message("milestones.noTitle"))
+                notice.set(message("milestones.noTitle"), failed = true)
                 return@post call.seeOther("/milestones")
             }
             save(call, form, "milestones.created") { createMilestone(it) }

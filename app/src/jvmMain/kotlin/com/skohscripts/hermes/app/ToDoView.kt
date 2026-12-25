@@ -18,6 +18,7 @@ import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.InputType
 import kotlinx.html.LI
+import kotlinx.html.P
 import kotlinx.html.TABLE
 import kotlinx.html.ThScope
 import kotlinx.html.a
@@ -113,11 +114,33 @@ internal fun headingsFor(viewer: Viewer?) =
 internal fun pagesFor(viewer: Viewer?) = headingsFor(viewer).flatMap { it.pages }
 
 /**
+ * A state of the installation in the header (application-theme R4): the chip [name] in [tone], which says [sentence]
+ * to who points at it and to a screen reader, and leads to [address] when the reader may follow it.
+ */
+private fun P.stateOfHeader(name: String, tone: String, sentence: String, address: String?) {
+    if (address != null) {
+        a(href = address, classes = "chip chip-$tone") {
+            title = sentence
+            attributes["aria-label"] = sentence
+            +name
+        }
+    } else {
+        span("chip chip-$tone") {
+            // A role, so that the label is read: a plain `span` has no name.
+            role = "note"
+            title = sentence
+            attributes["aria-label"] = sentence
+            +name
+        }
+    }
+}
+
+/**
  * The header of every page (application-theme R4): the name, the navigation on two rows, the session. The first
  * row holds the headings, the second the pages of the heading that [current], the address of the page shown, is
- * under. With a [viewer], an entry the role may not read is greyed and says the right it needs, and the header
- * says who is signed in, or that the application is open (roles-permissions R4, R8, R11), and that the dry run is
- * on (dry-run R5).
+ * under. With a [viewer], an entry the role may not read is greyed and says the right it needs, and the first row
+ * says who is signed in and, each in a chip, that the dry run is on (dry-run R5) and that the application is open
+ * (roles-permissions R4, R8, R11). The link "Skip to the content" comes before the header (application-theme R26).
  */
 internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
     val headings = headingsFor(viewer)
@@ -143,6 +166,8 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
         }
     }
 
+    // The first thing the keyboard reaches leads past the navigation (application-theme R26).
+    a(href = "#$CONTENT", classes = "skip") { +message("nav.skip") }
     header("app-bar") {
         // The stylesheet hides the forms that write under a header with this mark (application-theme R7).
         if (viewer?.shared == true) attributes["data-shared"] = "true"
@@ -164,6 +189,13 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                             }
                             entry(target.first, message(heading.key), mark)
                         }
+                    }
+                }
+                // The states of the installation, each a chip that says its whole sentence (application-theme R4).
+                if (viewer?.dryRun == true || viewer?.open == true) {
+                    p("app-state") {
+                        if (viewer.dryRun) stateOfHeader(message("dryRun.chip"), "watch", message("dryRun.banner"), "/sync".takeIf { viewer.mayRead(it) })
+                        if (viewer.open) stateOfHeader(message("roles.open.chip"), "short", message("roles.open"), "/login")
                     }
                 }
                 viewer?.role?.let { name ->
@@ -191,23 +223,6 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                 }
             }
         }
-        if (viewer?.dryRun == true) {
-            p("dry-run") {
-                role = "note"
-                +message("dryRun.banner")
-                if (viewer.mayRead("/sync")) {
-                    +" "
-                    a(href = "/sync") { +message("dryRun.banner.change") }
-                }
-            }
-        }
-        if (viewer?.open == true) {
-            p {
-                role = "note"
-                +"${message("roles.open")} "
-                a(href = "/login") { +message("roles.open.link") }
-            }
-        }
     }
     if (viewer?.shared == true) {
         p {
@@ -220,13 +235,12 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
 /** The "To do" page (work-queues R22 to R33, R38, R39). */
 internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
     pageHead(message("toDo.title"))
-    body {
-        pagesNav("/to-do", viewer)
+    page("/to-do", viewer) {
         val plan = model.plan
         if (plan == null) {
             pageTitle(message("toDo.heading"), line = { +model.projectLine })
             for (missing in model.lacks) p { +message("toDo.profileLacks", model.profile.name, missing) }
-            return@body
+            return@page
         }
         pageTitle(
             message("toDo.heading"),
@@ -246,16 +260,11 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
                 }
             }
         }
-        model.notice?.let { notice ->
-            p {
-                role = "status"
-                +notice
-            }
-        }
+        lastNotice(model.notice)
         if (plan.total == 0) {
             p { +message("toDo.empty") }
             settingsPanel(model)
-            return@body
+            return@page
         }
         figures(plan)
         p("$SECONDARY sheet-label") { +message("list.sheet", message("copy.full")) }

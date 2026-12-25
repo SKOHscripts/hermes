@@ -364,14 +364,14 @@ class ThemeTest {
     @Test
     fun showsTheHeader() {
         val open = flat(header("/links", Viewer(null, Permission.entries.toSet(), open = true)))
-        assertTrue(open.startsWith("<div><header class=\"app-bar\"><div class=\"app-band\"><div class=\"app-row\"><span class=\"app-name\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Home</a></li>"), open)
+        assertTrue(open.startsWith("<div><a href=\"#content\" class=\"skip\">Skip to the content</a><header class=\"app-bar\"><div class=\"app-band\"><div class=\"app-row\"><span class=\"app-name\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Home</a></li>"), open)
         assertEquals(listOf("Home", "Work items", "Releases", "Links", "Report", "Settings"), entries(open, "tabs"))
         assertEquals(listOf("/", "/to-do", "/milestones", "/links", "/report", "/settings"), Regex("href=\"([^\"]+)\"").findAll(row(open, "tabs")).map { it.groupValues[1] }.toList())
         assertTrue("<nav class=\"subtabs\" aria-label=\"Links\">" in open, open)
         assertEquals(listOf("Links", "Synchronise", "History"), entries(open, "subtabs"))
         // The heading of the page shown, then the page itself.
         assertEquals(listOf("<a href=\"/links\" aria-current=\"true\">Links</a>", "<a href=\"/links\" aria-current=\"page\">Links</a>"), marks(open))
-        assertTrue("<p role=\"note\">Anyone who reaches this application can do everything in it. <a href=\"/login\">Set an administrator password</a></p>" in open, open)
+        assertTrue("</nav><p class=\"app-state\"><a href=\"/login\" class=\"chip chip-short\"" in open && "role=\"note\"" !in open, open)
         assertFalse("/logout" in open || "/quit" in open || "aria-disabled" in open || "data-shared" in open)
         // Every page of the navigation stands under one heading, and the home page under none.
         assertEquals(PAGES.map { it.first }.toSet(), HEADINGS.flatMap { it.pages }.map { it.first }.toSet())
@@ -407,9 +407,10 @@ class ThemeTest {
         for (part in listOf("<span class=\"app-name\">HERMES</span>", "<nav class=\"tabs\"", "<form action=\"/logout\" method=\"post\">", "<form action=\"/quit\" method=\"post\">")) {
             assertTrue(part in row && part !in rest, part)
         }
-        // Under it, on the colours of the page: the second row and the notes of the header.
-        assertTrue(rest.startsWith("<nav class=\"subtabs\"") && "<p class=\"dry-run\" role=\"note\">" in rest, rest)
-        assertFalse("subtabs" in row || "role=\"note\"" in row, row)
+        // The states of the installation are chips of the band (R4); under it, on the colours of the page, the second row and nothing else.
+        assertTrue("<p class=\"app-state\"><span class=\"chip chip-watch\" role=\"note\"" in row, row)
+        assertTrue(rest.startsWith("<nav class=\"subtabs\"") && rest.endsWith("</nav>") && "chip" !in rest && "<p" !in rest, rest)
+        assertFalse("subtabs" in row, row)
         assertEquals(1, Regex("class=\"app-band\"").findAll(page).count())
 
         // A heading with one page: the band closes the header when it has no note.
@@ -424,6 +425,87 @@ class ThemeTest {
         val signIn = createClient { followRedirects = false }.get("/login").bodyAsText()
         assertTrue("<form action=\"/login" in signIn, signIn)
         assertFalse("app-band" in signIn || "app-bar" in signIn, signIn)
+    }
+
+    /**
+     * application-theme R4: the states of the installation are chips of the first row, between the navigation and the session, each alone and both, "Dry run" first; each says
+     * its whole sentence and leads to the page where the state changes, the chip of the dry run only for who may read "Synchronise"; the header writes no sentence under its navigation.
+     */
+    @Test
+    fun showsTheStatesOfTheInstallationAsChips() {
+        val dry = "Dry run: nothing is written to the tracker."
+        val open = "Anyone who reaches this application can do everything in it. Set an administrator password."
+        val dryChip = "<a href=\"/sync\" class=\"chip chip-watch\" title=\"$dry\" aria-label=\"$dry\">Dry run</a>"
+        val openChip = "<a href=\"/login\" class=\"chip chip-short\" title=\"$open\" aria-label=\"$open\">No password</a>"
+        fun states(viewer: Viewer) = flat(header("/links", viewer)).let { html ->
+            // Nothing of the header says a state outside the first row.
+            assertFalse("role=\"note\"" in html.substringAfter("</div></div>") || "<p" in html.substringAfter("</div></div>"), html)
+            Regex("</nav>(<p class=\"app-state\">.*?</p>)?(?:<form|</div>)").find(html)!!.groupValues[1]
+        }
+        val all = Permission.entries.toSet()
+        assertEquals("<p class=\"app-state\">$dryChip</p>", states(Viewer("Admin", all, open = false, dryRun = true)))
+        assertEquals("<p class=\"app-state\">$openChip</p>", states(Viewer(null, all, open = true)))
+        assertEquals("<p class=\"app-state\">$dryChip$openChip</p>", states(Viewer(null, all, open = true, dryRun = true)))
+        assertEquals("", states(Viewer("Admin", all, open = false)))
+        // Who may not read "Synchronise" has the chip alone, with its sentence.
+        assertEquals(
+            "<p class=\"app-state\"><span class=\"chip chip-watch\" role=\"note\" title=\"$dry\" aria-label=\"$dry\">Dry run</span></p>",
+            states(Viewer("Reader", setOf(Permission.LINKS_READ), open = false, dryRun = true)),
+        )
+        // The session follows the chips in the row.
+        assertTrue("$dryChip</p><form action=\"/logout\" method=\"post\">" in flat(header("/links", Viewer("Admin", all, open = false, dryRun = true))))
+    }
+
+    /**
+     * application-theme R26: every page of the navigation starts with the link "Skip to the content", then has its header and its content in one `main` that the link names; a page
+     * without a header, the sign-in, has its `main` and no such link.
+     */
+    @Test
+    fun wrapsEveryPageInItsLandmarks() = runTest {
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-data").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, {}, Machine(appPath = null) { }) { null })
+        try {
+            HttpClient().config { followRedirects = false }.use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                for ((path, _) in PAGES) {
+                    val body = flat(client.get("$address$path").bodyAsText()).substringAfter("</head>")
+                    assertTrue(Regex("^<body[^>]*><a href=\"#content\" class=\"skip\">Skip to the content</a><header class=\"app-bar\">").containsMatchIn(body), "$path: $body")
+                    assertEquals(1, Regex("<main[ >]").findAll(body).count(), path)
+                    assertEquals(1, Regex("<header[ >]").findAll(body).count(), path)
+                    // Nothing of the page stands outside the header and the content.
+                    assertTrue("</header><main id=\"content\">" in body && body.endsWith("</main></body></html>"), "$path: $body")
+                }
+                // The sign-in page: the form of the first administrator, while the application is open.
+                val signIn = flat(client.get("$address/login").bodyAsText()).substringAfter("</head>")
+                assertTrue(signIn.startsWith("<body><main><h1>") && signIn.endsWith("</main></body></html>"), signIn)
+                assertFalse("class=\"skip\"" in signIn || "<header" in signIn, signIn)
+            }
+        } finally {
+            running.stop()
+        }
+    }
+
+    /**
+     * application-theme R27: the notice of an action that did what was asked is a status; the notice of one that failed, wholly or in part, is an alert that starts with the chip
+     * "failed"; a notice is shown once, and a page without one writes nothing.
+     */
+    @Test
+    fun saysWhenANoticeFailed() {
+        fun shown(said: Said?) = flat(createHTML().div { lastNotice(said) })
+        val notice = Notice()
+        notice.set("Refreshed: 12 work items read.")
+        assertEquals("<div><p role=\"status\">Refreshed: 12 work items read.</p></div>", shown(notice.take()))
+        notice.set("The refresh failed: the tracker answered HTTP 502.", failed = true)
+        assertEquals(
+            "<div><p role=\"alert\"><span class=\"chip chip-error\">failed</span> The refresh failed: the tracker answered HTTP 502.</p></div>",
+            shown(notice.take()),
+        )
+        // A change of three work items of which one failed is an alert, and its sentence still counts what was done.
+        notice.set("Changed: 2. Already as asked: 0. Failed: #4 (HTTP 404).", failed = true)
+        assertTrue(shown(notice.take()).startsWith("$FAILED_NOTICE".let { "<div>$it" } + "Changed: 2."))
+        // Shown once.
+        assertNull(notice.take())
+        assertEquals("<div></div>", shown(null))
     }
 
     /** application-theme R4: the home page and a heading with one page have no second row and are current as the page; a page under a page of the navigation marks that page in both rows and keeps it a link; a page outside the navigation marks nothing. */

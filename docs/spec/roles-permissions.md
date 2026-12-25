@@ -9,7 +9,7 @@ that every page passes, the roles page and the roles file. Files covered:
 
 Status: implemented on 2026-12-19 (#153). The application still listens on the local machine only
 (`skeleton.md` R21): the roles are what a share link and a colleague's access will rest on. The open application
-said by a chip of the header (the sentence of R4 as rewritten: specified on 2026-12-25, not implemented yet (#245)).
+said by a chip of the header (the sentence of R4 as rewritten) implemented on 2026-12-25 (#245).
 Tickets: #23, #153, #245.
 
 ## 1. Business need

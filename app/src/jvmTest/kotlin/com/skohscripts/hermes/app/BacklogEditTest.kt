@@ -205,7 +205,7 @@ class BacklogEditTest {
         val answer = client.form("/work-items/1?state=open", "addLabels" to "docs")
         assertEquals(HttpStatusCode.SeeOther to "/work-items?state=open", answer.status to answer.headers[HttpHeaders.Location])
         fake.fault = null
-        val notice = Regex("<p role=\"status\">(The change of #1 failed: [^<]*500[^<]*\\.)</p>").find(client.get("/work-items").bodyAsText())?.groupValues?.get(1)
+        val notice = Regex("$FAILED_NOTICE(The change of #1 failed: [^<]*500[^<]*\\.)</p>").find(client.get("/work-items").bodyAsText())?.groupValues?.get(1)
         assertEquals(listOf("edit: $notice"), errors)
         assertFalse(TEST_TOKEN in errors.single())
         assertEquals(items[0], cached(1))
@@ -261,7 +261,7 @@ class BacklogEditTest {
         assertEquals(listOf("docs", "theme:reports:kpi", "theme:reports") to "0.1", cached(2).labels to cached(2).milestone)
         assertEquals(listOf("theme:reports", "theme:reports:kpi", "docs") to "0.1", cached(3).labels to cached(3).milestone)
         assertEquals(listOf("bug"), cached(4).labels)
-        val notice = Regex("<p role=\"status\">([^<]*)</p>").find(client.get("/work-items").bodyAsText())!!.groupValues[1]
+        val notice = Regex("$FAILED_NOTICE([^<]*)</p>").find(client.get("/work-items").bodyAsText())!!.groupValues[1]
         assertTrue(Regex("Changed: 3\\. Already as asked: 0\\. Failed: #4 \\(.*404.*\\)\\.").matches(notice), notice)
         assertTrue(errors.single().startsWith("edit: #4: "), errors.single())
 

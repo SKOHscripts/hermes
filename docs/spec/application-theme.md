@@ -22,8 +22,8 @@ fold and never widen the page and the forms on a grid (R15 to R19, #243, impleme
 of a text by its role, the values that recede, the dots of the themes, the bars and the band of the header (R20 to
 R25, #244, implemented on 2026-12-25), then the states of the header as chips, the list of a page before what
 explains it, the menu of a row on "Milestones" and "Themes", the landmarks, the notice that says a failure and the
-first screen (R4, R8 to R11, R13, R16 and R24 as rewritten, R26 to R28: specified on 2026-12-25, not implemented
-yet (#245)).
+first screen (#245: R4 and R24 as rewritten, R26 and R27 implemented on 2026-12-25; R8 to R11, R13 and R16 as
+rewritten and R28 specified on 2026-12-25, not implemented yet).
 Tickets: #37, #204, #242, #243, #244, #245.
 
 ## 1. Business need
@@ -337,7 +337,13 @@ no value of its own and nothing fetched from elsewhere.
   history that failed (`work-queues.md` R25, `storage.md` R26); a change of a work item, of several, of a milestone
   or of a theme that the tracker refused, for one of several included (`backlog.md` R10, R12, R16, R17,
   `themes.md` R12 to R14); a link that was refused (`links.md` R4); a synchronisation, a dependency run or a held
-  write that failed (`dependencies.md` R30, `dry-run.md` R9).
+  write that failed, a request or a work item of several included (`dependencies.md` R30, `dry-run.md` R9). A form
+  that HERMES refused before the tracker was asked failed too: a date or a priority that cannot be read, a name
+  that lacks, a box to tick that was not, a link that exists already, a dry run forced at the start that a form
+  tries to turn. So did, on the other pages, what could not be done: a draft of a release note or one of its
+  parents that could not be read, a role that was refused, a secret that the keyring refused, a passphrase that
+  was not changed, a file or a copy of the learning base that could not be saved or restored, an address of the
+  share link that was refused, a workbook that could not be read.
 - **R28.** What a page is there for is on its first screen. On "Work items" and on "To do", opened on the demo in a
   window of 1280 by 800 and of 960 by 1000, the first row of the list is wholly inside the window (`backlog.md` R1,
   `work-queues.md` R32). The main button of a page (R9) is inside the same windows: beside the title on
@@ -571,8 +577,10 @@ no value of its own and nothing fetched from elsewhere.
 - R26: `header`, one `main` and the link first on every page of the navigation, `main` without the link on the
   sign-in page (`ThemeTest.kt::wrapsEveryPageInItsLandmarks`); the stylesheet draws the link only with the focus
   (`tools/test_application_theme.py::ApplicationThemeTest.test_skip_link_shows_with_the_focus`).
-- R27: a refresh done and one that failed, an edit that the tracker refused, a change of three work items of which
-  one failed, each as a status or as an alert with its chip (`ThemeTest.kt::saysWhenANoticeFailed`).
+- R27: the notice of an action done as a status, of one that failed and of a change of several of which one
+  failed as an alert with its chip, a notice shown once and nothing without one
+  (`ThemeTest.kt::saysWhenANoticeFailed`); each action that fails is read as an alert by the test of its own
+  requirement, in its spec.
 - R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items" and of "To do" and
   the main button of "Synchronise", "Links", "Settings" and the edit page of a work item inside the window, and the
   bar of "Settings" and of "Work items" still inside it once the page is scrolled to its middle
@@ -664,12 +672,17 @@ no value of its own and nothing fetched from elsewhere.
   row at the width of the page; `assets/app.css` colours the band and what stands on it, and carries its ground to
   the edges of the window with a shadow of the same colour, cut above and below (`box-shadow`, `clip-path`).
 - The states of the header (R4): `pagesNav` (`ToDoView.kt`) writes them in a `p` of class `app-state`, between the
-  navigation and the session, each a `chip` that is a link when the reader may follow it, with its sentence as
-  `title` and `aria-label`; the two notes under the navigation are gone.
-- Landmarks (R26): `pagesNav` writes the skip link and the `header`; `page` (`Theme.kt`), a helper that every page of
-  the application then calls for its body, writes `main` with the identifier the link names.
-- The notice (R27): `Notice.set(text, failed)` (`RefreshRoute.kt`) keeps the kind with the text, and `notice`
-  (`Theme.kt`) writes it, in place of the paragraph that each page wrote.
+  navigation and the session, each with `stateOfHeader`: a `chip` that is a link when the reader may follow it,
+  else a `span` with the role of a note, with its sentence as `title` and `aria-label`; the two notes under the
+  navigation are gone.
+- Landmarks (R26): `pagesNav` writes the skip link and the `header`; `page` (`Theme.kt`), a helper that every page
+  of the navigation calls for its body, writes the header then `main` with the identifier the link names,
+  `CONTENT`; `bare` writes the body of a page without a header, its `main` alone. `assets/app.css` lays the link
+  over the page (`.skip`) and cuts it to nothing while it has no focus.
+- The notice (R27): `Notice.set(text, failed)` (`RefreshRoute.kt`) keeps the kind with the text, as a `Said`, and
+  `lastNotice` (`Theme.kt`) writes it, in place of the paragraph that each page wrote. `SyncEnd` (`LinksPage.kt`)
+  carries whether a synchronisation failed: `LinkSync.send` says it of the requests and of the work items,
+  `everything` (`SyncPage.kt`) of each of its steps.
 - The first screen (R28): `assets/app.css` lays `.insights`, the row of the panels above a list, as a grid of
   columns of `panel-min` at least, and `.stay`, the bar, as a block that sticks to the bottom of the window on
   `raised` with `shadow`; `tools/layout_check.mjs` gains the pass "first screen".
@@ -750,8 +763,8 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R23 | `Tables.kt` (`bar`), `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ThemesPageTest.kt`, `tools/test_application_theme.py` |
 | R24 | `ToDoView.kt` (`pagesNav`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R25 | `Texts.kt` (`message`, `frenchTypography`, `catalogueText`) | `TextsTest.kt` |
-| R26 | `ToDoView.kt` (`pagesNav`), `Theme.kt` (`page`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R27 | `RefreshRoute.kt` (`Notice`), `Theme.kt` (`notice`), the routes that leave a notice | `ThemeTest.kt` |
+| R26 | `ToDoView.kt` (`pagesNav`), `Theme.kt` (`page`, `bare`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R27 | `RefreshRoute.kt` (`Notice`, `Said`), `Theme.kt` (`lastNotice`), `LinksPage.kt` (`SyncEnd`), the routes that leave a notice | `ThemeTest.kt` |
 | R28 | `assets/app.css`, `BacklogPage.kt`, `ToDoView.kt`, `SyncPage.kt`, `LinksPage.kt`, `SettingsPage.kt`, `tools/layout_check.mjs` | `tools/layout_check.mjs`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls
@@ -794,8 +807,8 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   The mark is `aria-current="true"`, kept apart from `page`, which says the page shown.
 - **The line under the navigation is the application's** (2026-12-24, changed on 2026-12-25 with the band): the
   theme gives the two rows, and the stylesheet draws the line under the second. A heading with one page has no
-  second row and no line: the band ends the navigation there (R24). The notes of the header (dry run, open
-  application) stay inside it, under the navigation.
+  second row and no line: the band ends the navigation there (R24). The states of the header (dry run, open
+  application) are chips of the first row since 2026-12-25 (R4): nothing follows the navigation.
 - **The header's name is not a link**: "Home" is the first entry of the navigation (`skeleton.md` R11).
 - **A table keeps its header in view against the page**, not in a card that scrolls (the preview's choice): the
   pages hold several tables, and a box that scrolls inside a page that scrolls is hard to use with a keyboard.
@@ -1033,6 +1046,13 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   would say nothing (§ Business rules).
 - **Landmarks and a skip link** (2026-12-25, #245): the navigation is up to twelve links before the content of
   every page.
+- **What "failed" covers** (2026-12-25, #245, choice of the implementation): everything that was asked and not
+  done, whoever refused it, the tracker, the keyring, a file or HERMES itself on reading the form; the list of R27
+  was completed to every action that leaves a notice, so that no page keeps a paragraph of its own. "Nothing to
+  change" and "already as asked" are not failures: nothing was asked that was not done. Rejected: only what the
+  tracker refused, which would announce "A date is written YYYY-MM-DD." as calmly as a success.
+- **A chip that is not a link has the role of a note** (2026-12-25, #245): a `span` has no accessible name, so its
+  `aria-label`, the whole sentence, would not be read.
 
 ### Open questions
 

@@ -31,7 +31,7 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
-import kotlinx.html.BODY
+import kotlinx.html.MAIN
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
@@ -111,8 +111,7 @@ internal fun Application.reportPage(profile: Profile, store: LocalStore, today: 
             val report = withContext(Dispatchers.Default) { report(profile, items, milestones, durations, LocalDate.parse(today().toString()), query["days"], query["since"], query["until"]) }
             call.respondHtml {
                 pageHead(message("report.pageTitle"))
-                body {
-                    pagesNav("/report", call.viewer)
+                page("/report", call.viewer) {
                     pageTitle(
                         message("report.heading"),
                         line = {
@@ -181,7 +180,7 @@ private fun FlowContent.shares(name: String, shares: List<Share>, value: (String
     }
 }
 
-private fun BODY.report(report: Report) {
+private fun MAIN.report(report: Report) {
     val window = report.window
     val stats = report.stats
     val states = report.profile.dependencies?.workflowStates.orEmpty()

@@ -204,7 +204,7 @@ class SettingsPageTest {
             keyring.failure = "no Secret Service"
             client.form("/settings/secrets", listOf("token" to "glpat-secret-3"))
             val refused = client.get("/settings").bodyAsText()
-            assertParts(refused, "<p role=\"status\">The keyring refused: no Secret Service</p>", "Token of the delivery tracker (not defined - the keyring answered: no Secret Service) ")
+            assertParts(refused, "${FAILED_NOTICE}The keyring refused: no Secret Service</p>", "Token of the delivery tracker (not defined - the keyring answered: no Secret Service) ")
             assertFalse("glpat" in refused)
         }
     }

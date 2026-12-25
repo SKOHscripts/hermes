@@ -8,7 +8,7 @@ connector, and shows what it would have been, and the confirmation of a large sy
 `ImportCommandTest.kt`._
 
 Status: specified, approved by the owner and implemented on 2026-12-22; acceptance step A1 is the owner's. The
-state of the header as a chip (R5 as rewritten: specified on 2026-12-25, not implemented yet (#245)). Tickets:
+state of the header as a chip (R5 as rewritten) implemented on 2026-12-25 (#245). Tickets:
 #201, #245.
 
 ## 1. Business need

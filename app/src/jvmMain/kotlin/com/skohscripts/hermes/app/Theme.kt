@@ -1,33 +1,38 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.reports.PRINT_COLOURS
+import io.ktor.server.application.Application
+import io.ktor.server.http.content.staticResources
+import io.ktor.server.routing.routing
 import kotlinx.html.DETAILS
 import kotlinx.html.DIV
 import kotlinx.html.DL
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrPhrasingContent
+import kotlinx.html.HTML
+import kotlinx.html.MAIN
 import kotlinx.html.P
 import kotlinx.html.SPAN
 import kotlinx.html.SUMMARY
 import kotlinx.html.a
+import kotlinx.html.body
 import kotlinx.html.br
 import kotlinx.html.dd
 import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.dt
 import kotlinx.html.h1
-import kotlinx.html.p
-import kotlinx.html.span
-import kotlinx.html.summary
-import io.ktor.server.application.Application
-import io.ktor.server.http.content.staticResources
-import io.ktor.server.routing.routing
-import kotlinx.html.HTML
 import kotlinx.html.head
+import kotlinx.html.id
 import kotlinx.html.lang
 import kotlinx.html.link
+import kotlinx.html.main
 import kotlinx.html.meta
+import kotlinx.html.p
+import kotlinx.html.role
 import kotlinx.html.script
+import kotlinx.html.span
+import kotlinx.html.summary
 import kotlinx.html.title
 
 /** Where the theme is served (application-theme R1). */
@@ -184,4 +189,38 @@ internal fun HTML.pageHead(title: String, reload: Int? = null) {
  * [text] in a chip of the suite theme (application-theme R8): [tone] is "done", "error", "watch" for what is to watch,
  * "short" for a measure that falls short or a note, and nothing for a plain chip.
  */
+/** The identifier of the content of a page, which the link "Skip to the content" names (application-theme R26). */
+internal const val CONTENT = "content"
+
+/**
+ * The body of a page of the navigation (application-theme R26): the header as [viewer] sees it from [current], then
+ * the [content] in the one `main` of the page; [classes] are those of the body, [WIDE] for a wide page.
+ */
+internal fun HTML.page(current: String, viewer: Viewer?, classes: String? = null, content: MAIN.() -> Unit) = body(classes) {
+    pagesNav(current, viewer)
+    main {
+        id = CONTENT
+        content()
+    }
+}
+
+/** The body of a page without a header (application-theme R26): its [content] in `main`, and no link to skip to it. */
+internal fun HTML.bare(content: MAIN.() -> Unit) = body { main { content() } }
+
+/**
+ * The notice of the last action (application-theme R27): a status when the action did what was asked; an alert that
+ * starts with the chip "failed" when it failed, wholly or for some of what was asked. Nothing without a notice.
+ */
+internal fun FlowContent.lastNotice(said: Said?) {
+    if (said == null) return
+    p {
+        role = if (said.failed) "alert" else "status"
+        if (said.failed) {
+            chip(message("notice.failed"), "error")
+            +" "
+        }
+        +said.text
+    }
+}
+
 internal fun FlowOrPhrasingContent.chip(text: String, tone: String? = null) = span(if (tone == null) "chip" else "chip chip-$tone") { +text }

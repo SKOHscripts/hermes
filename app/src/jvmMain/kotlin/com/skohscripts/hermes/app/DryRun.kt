@@ -146,7 +146,7 @@ internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice
                 else -> return@post call.respond(HttpStatusCode.BadRequest)
             }
             if (dryRun.forced) {
-                notice.set(message("dryRun.forced"))
+                notice.set(message("dryRun.forced"), failed = true)
             } else {
                 dryRun.turn(on)
                 notice.set(message(if (on) "dryRun.nowOn" else "dryRun.nowOff"))
@@ -158,8 +158,7 @@ internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice
             val titles = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number } }
             call.respondHtml {
                 pageHead(message("held.pageTitle"))
-                body {
-                    pagesNav(HELD_PAGE, call.viewer)
+                page(HELD_PAGE, call.viewer) {
                     pageTitle(
                         message("held.heading"),
                         line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
@@ -168,7 +167,7 @@ internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice
                     )
                     if (held == null) {
                         empty(message("held.none"))
-                        return@body
+                        return@page
                     }
                     p {
                         +"${held.operation.name} · "

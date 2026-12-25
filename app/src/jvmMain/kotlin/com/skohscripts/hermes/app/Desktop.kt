@@ -145,7 +145,7 @@ internal fun Application.quitRoute(quit: CompletableDeferred<Unit>) {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             call.respondHtml {
                 pageHead(message("quit.pageTitle"))
-                body {
+                bare {
                     h1 { +message("quit.heading") }
                     p { +message("quit.text") }
                 }

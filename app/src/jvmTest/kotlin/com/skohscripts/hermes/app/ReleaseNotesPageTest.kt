@@ -74,6 +74,9 @@ class ReleaseNotesPageTest {
 
     private suspend fun HttpClient.notice(path: String) = Regex("<p role=\"status\">([^<]*)</p>").find(get(path).bodyAsText())?.groupValues?.get(1)?.let(::visible)
 
+    /** The notice of an action that failed (application-theme R27). */
+    private suspend fun HttpClient.failure(path: String) = Regex("$FAILED_NOTICE([^<]*)</p>").find(get(path).bodyAsText())?.groupValues?.get(1)?.let(::visible)
+
     private fun note(id: Long) = store.releaseNote(API, PROJECT, id)!!
 
     private fun assertParts(html: String, vararg parts: String) = parts.forEach { assertTrue(it in html, "missing: $it") }
@@ -133,11 +136,11 @@ class ReleaseNotesPageTest {
         assertEquals("Release Note — Item <2>", note(3).title)
 
         client.form("/release-notes", "parents" to "abc 0")
-        assertEquals("A release note needs the number of one parent work item or more.", client.notice("/release-notes"))
+        assertEquals("A release note needs the number of one parent work item or more.", client.failure("/release-notes"))
         client.form("/release-notes", "parents" to "1 99")
         assertEquals(
             "Work item #99 could not be read: no draft was created. 3 reads of the tracker failed, the first: the children of #99: work item #99 was not found (HTTP 404).",
-            client.notice("/release-notes"),
+            client.failure("/release-notes"),
         )
         assertEquals(HttpStatusCode.Forbidden, client.form("/release-notes", "parents" to "1", origin = "https://elsewhere.example").status)
         assertEquals(3, store.releaseNotes(API, PROJECT).size)
@@ -156,7 +159,7 @@ class ReleaseNotesPageTest {
         familyFails = true
         client.form("/release-notes", "parents" to "1")
         assertEquals(listOf(NoteSection(1, "#1 Item <1>", "About 1", 0)), note(2).sections)
-        assertEquals("Created with 1 section. 1 read of the tracker failed, the first: the children of #1: the tracker answered HTTP 500.", client.notice("/release-notes/2"))
+        assertEquals("Created with 1 section. 1 read of the tracker failed, the first: the children of #1: the tracker answered HTTP 500.", client.failure("/release-notes/2"))
         assertEquals(listOf("release notes: the children of #1: the tracker answered HTTP 500"), errors)
     }
 
@@ -247,7 +250,7 @@ class ReleaseNotesPageTest {
         assertEquals(
             "Saved. Added 2 parents, with 3 new sections. Already a parent: #1. Could not be read, not added: #99. " +
                 "3 reads of the tracker failed, the first: the children of #99: work item #99 was not found (HTTP 404).",
-            client.notice("/release-notes/1"),
+            client.failure("/release-notes/1"),
         )
         val draft = note(1)
         assertEquals(listOf(1L, 3L, 2L) to "Typed", draft.parents to draft.intro)
@@ -326,7 +329,7 @@ class ReleaseNotesPageTest {
         client.form("/release-notes/1/refresh")
         assertEquals(
             "Resynced: 0 added, 0 dropped. 1 read of the tracker failed, the first: the children of #1: the tracker answered HTTP 500. No section was dropped.",
-            client.notice("/release-notes/1"),
+            client.failure("/release-notes/1"),
         )
         assertEquals(listOf(1L, 102L, 103L), note(1).sections.map { it.item })
         assertEquals(HttpStatusCode.NotFound, client.form("/release-notes/9/refresh").status)
@@ -370,7 +373,7 @@ class ReleaseNotesPageTest {
     fun deletesADraft() = pages { client ->
         store.createReleaseNote(API, PROJECT, ReleaseNote(listOf(1L), "Spring", emptyList()))
         assertEquals("/release-notes/1", client.form("/release-notes/1/delete").headers[HttpHeaders.Location])
-        assertEquals("Tick the box to delete the draft.", client.notice("/release-notes/1"))
+        assertEquals("Tick the box to delete the draft.", client.failure("/release-notes/1"))
         assertEquals(HttpStatusCode.Forbidden, client.form("/release-notes/1/delete", "confirm" to "yes", origin = "https://elsewhere.example").status)
         assertEquals(1, store.releaseNotes(API, PROJECT).size)
         assertEquals("/release-notes", client.form("/release-notes/1/delete", "confirm" to "yes").headers[HttpHeaders.Location])

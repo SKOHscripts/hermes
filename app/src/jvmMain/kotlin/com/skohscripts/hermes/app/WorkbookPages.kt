@@ -110,7 +110,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
             }
             val sheet = file?.let { bytes -> withContext(Dispatchers.IO) { runCatching { readWorkbook(bytes) }.getOrNull() } }
             if (sheet == null) {
-                notice.set(message("workbook.unreadable"))
+                notice.set(message("workbook.unreadable"), failed = true)
                 return@post call.seeOther("/links")
             }
             var done = ImportReport()
@@ -134,8 +134,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
             val (done, synced) = report.getAndSet(null) ?: return@get call.seeOther("/links")
             call.respondHtml {
                 pageHead(message("workbook.report.pageTitle"))
-                body {
-                    pagesNav("/links", call.viewer)
+                page("/links", call.viewer) {
                     h1 { +message("workbook.report.heading") }
                     p { +message("workbook.report.counts", done.updated, done.created.size, done.divergences.size, done.errors.size) }
                     synced?.let { end ->

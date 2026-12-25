@@ -81,8 +81,7 @@ internal fun Application.historyPage(profile: Profile, store: LocalStore) {
             val runs = historyRuns(entries)
             call.respondHtml {
                 pageHead(message("history.pageTitle"))
-                body {
-                    pagesNav("/history", call.viewer)
+                page("/history", call.viewer) {
                     pageTitle(message("history.heading"), line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) })
                     if (runs.isEmpty()) empty(message("history.empty"))
                     if (total > entries.size) p { +message("history.limit") }

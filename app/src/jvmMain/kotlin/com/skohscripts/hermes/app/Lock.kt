@@ -546,7 +546,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
 
     fun HTML.unlockPage(asked: String, form: Boolean, problem: String? = null) {
         pageHead(message("unlock.pageTitle"))
-        body {
+        bare {
             h1 { +message("unlock.heading") }
             alert(problem)
             if (form) {
@@ -567,7 +567,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
     /** Why the data does not open; another machine is not told where the data is, nor what its key file holds. */
     fun HTML.brokenPage(state: DoorState.Broken, here: Boolean) {
         pageHead(message("lock.broken.pageTitle"))
-        body {
+        bare {
             h1 { +message("lock.broken.heading") }
             p {
                 +when {
@@ -582,13 +582,13 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
 
     fun HTML.protectPage(form: Boolean, problem: String? = null) {
         pageHead(message("protect.pageTitle"))
-        body {
+        bare {
             h1 { +message("protect.heading") }
             alert(problem)
             if (!form) {
                 // Another machine is not told where the data is.
                 p { +message("unlock.elsewhere") }
-                return@body
+                return@bare
             }
             p { +message("protect.intro", directory) }
             p { +message("protect.rules", "$PASSPHRASE_MIN") }
@@ -611,8 +611,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
     /** What an installation in clear is told when it asks to be encrypted: HERMES stops, and its next start asks. */
     fun HTML.laterPage(viewer: Viewer?) {
         pageHead(message("protect.later.pageTitle"))
-        body {
-            pagesNav("/settings", viewer)
+        page("/settings", viewer) {
             h1 { +message("protect.later.heading") }
             p { +message("protect.intro", directory) }
             p { +message("protect.later.text") }
@@ -647,7 +646,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
                 when (val tried = door.unlock(form["passphrase"])) {
                     Tried.Right -> {
                         call.enter()
-                        door.keyringSentence()?.let(notice::set)
+                        door.keyringSentence()?.let { notice.set(it) }
                         call.seeOther(call.asked())
                     }
                     Tried.Wrong -> call.respondHtml(HttpStatusCode.Unauthorized) { unlockPage(call.asked(), form = true, message("unlock.wrong")) }
@@ -703,7 +702,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
                         door.askAgain()
                         call.respondHtml {
                             pageHead(message("quit.pageTitle"))
-                            body {
+                            bare {
                                 h1 { +message("quit.heading") }
                                 p { +message("protect.later.stopping") }
                             }
@@ -723,13 +722,15 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
             if (door.state !is DoorState.Unlocked) return@post call.respond(HttpStatusCode.NotFound)
             call.secretForm().use { form ->
                 val problem = passphraseProblem(CharBuffer.wrap(form["passphrase"]), CharBuffer.wrap(form["again"]))
-                val said = if (problem != null) sentence(problem) else when (val tried = door.change(form["current"], form["passphrase"])) {
+                val tried = if (problem != null) null else door.change(form["current"], form["passphrase"])
+                val said = when (tried) {
+                    null -> sentence(problem!!)
                     Tried.Right -> listOfNotNull(message("settings.passphrase.changed"), door.keyringSentence()).joinToString(" ")
                     Tried.Wrong -> message("unlock.wrong")
                     Tried.Busy -> message("unlock.busy")
                     is Tried.Failed -> message("settings.passphrase.notWritten", tried.why)
                 }
-                notice.set(said)
+                notice.set(said, failed = tried != Tried.Right)
                 call.seeOther("/settings")
             }
         }
