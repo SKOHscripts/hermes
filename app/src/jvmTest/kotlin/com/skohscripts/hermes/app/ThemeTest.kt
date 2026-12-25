@@ -139,7 +139,7 @@ class ThemeTest {
         val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
         try {
             HttpClient().use { client ->
-                val without = setOf("/", "/settings", "/roles")
+                val without = setOf("/", "/settings", "/roles", "/learning")
                 for (page in PAGES.map { it.first } + listOf("/sync/preview", "/sync/held")) {
                     val html = client.get("http://127.0.0.1:${running.port}$page").bodyAsText()
                     // On the pages that say the last refresh, the line goes on after the project (R10).
@@ -309,7 +309,7 @@ class ThemeTest {
         assertFalse("/logout" in open || "/quit" in open || "aria-disabled" in open || "data-shared" in open)
         // Every page of the navigation stands under one heading, and the home page under none.
         assertEquals(PAGES.map { it.first }.toSet(), HEADINGS.flatMap { it.pages }.map { it.first }.toSet())
-        assertEquals(13, PAGES.size)
+        assertEquals(14, PAGES.size)
 
         val reader = flat(header("/links", Viewer("Reader", setOf(Permission.LINKS_READ, Permission.RELEASE_NOTES_READ, Permission.OWN_SETTINGS), open = false, window = true)))
         // A heading with no page to read is greyed, with the right of its first page; one page to read is enough for a link, to that page.

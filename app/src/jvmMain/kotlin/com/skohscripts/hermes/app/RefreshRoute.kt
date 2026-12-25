@@ -51,14 +51,14 @@ internal class Notice {
 }
 
 /** `POST /refresh` (work-queues R25): refreshes the cache of [profile]'s project from [tracker], one refresh at a time. */
-internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, record: Record? = null) {
     val refreshing = Mutex()
     routing {
         post("/refresh") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             refreshing.withLock {
                 try {
-                    val counts = refreshCache(tracker, store, profile.deliveryTracker, profile.tracking())
+                    val counts = refreshCache(tracker, store, profile.deliveryTracker, profile.tracking(), record)
                     notice.set(message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned))
                 } catch (e: TrackerException) {
                     val failed = message("refresh.failed", e.message.orEmpty())
@@ -73,7 +73,7 @@ internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             refreshing.withLock {
                 try {
-                    val counts = backfillHistory(tracker, store, profile.deliveryTracker, profile.dependencies)
+                    val counts = backfillHistory(tracker, store, profile.deliveryTracker, profile.dependencies, record)
                     notice.set(
                         if (counts.items + counts.skipped == 0) message("backfill.empty") else message("backfill.done", counts.items, counts.releases, counts.stays, counts.skipped),
                     )

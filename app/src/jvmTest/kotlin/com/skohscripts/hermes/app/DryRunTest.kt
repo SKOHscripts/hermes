@@ -143,6 +143,8 @@ class DryRunTest {
             Form("/release-notes/{id}/refresh", false, sentTo = "/release-notes/1/refresh"), Form("/release-notes/{id}/delete", false, sentTo = "/release-notes/1/delete"),
             Form("/links/{request}/delete", false, "confirm" to "on", sentTo = "/links/4021/delete"),
             Form("/settings/profile", false), Form("/settings/secrets", false), Form("/roles/share", false), Form("/roles", false), Form("/roles/delete", false),
+            // A demo has no base to forget, and the base is never the tracker.
+            Form("/learning/forget", false, "confirm" to "on"),
             // Turning the mode off changes nothing under the option.
             Form("/sync/dry-run", false, "state" to "off"),
             Form("/login/setup", false), Form("/login", false), Form("/logout", false),

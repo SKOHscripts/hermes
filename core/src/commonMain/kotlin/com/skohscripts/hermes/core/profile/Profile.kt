@@ -35,6 +35,7 @@ data class Profile(
     val forecast: ForecastSettings? = null,
     val weeklyReport: WeeklyReportSettings? = null,
     val priorities: PrioritySettings? = null,
+    val learning: LearningSettings? = null,
 ) {
     /** The stakeholders who rate the requests, the owner marked (collaborative-priorities R2, R3). */
     val stakeholders: List<Stakeholder> get() = stakeholders(priorities?.stakeholders.orEmpty().mapNotNull(::stakeholderOf), priorities?.owner)
@@ -78,6 +79,14 @@ data class SteeringBlockSettings(
 /** What the weekly report reads of a profile: the label of the work items to raise at another meeting (weekly-report R9). */
 @Serializable
 data class WeeklyReportSettings(val flagLabel: String? = null)
+
+/**
+ * What the learning base reads of a profile (machine-learning R36, R38, R42): whether the history of the project is
+ * recorded, which it is without the key, the projects kept out of the base, each by its path, and the automatic
+ * copies kept: those of [backupDays] days and the first one of [backupWeeks] weeks.
+ */
+@Serializable
+data class LearningSettings(val record: Boolean = true, val excluded: List<String> = emptyList(), val backupDays: Int = 7, val backupWeeks: Int = 4)
 
 /** The holidays the projections skip: the national ones of a country of the shared module, and the team's own days (forecast R15). */
 @Serializable
@@ -208,7 +217,7 @@ enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STR
 /**
  * One key of the profile table of skeleton.md and of the domain specs it names; [key] is a dotted path.
  * For a list of strings, [minLength], [maxLength] and [pattern] bound each item and [minItems] and [maxItems] the list; [format] "regex" asks for a
- * regular expression with at least one group; [minimum] bounds a whole number.
+ * regular expression with at least one group; [minimum] and [maximum] bound a whole number.
  */
 data class ProfileRule(
     val key: String,
@@ -222,6 +231,7 @@ data class ProfileRule(
     val maxItems: Int? = null,
     val format: String? = null,
     val minimum: Int? = null,
+    val maximum: Int? = null,
 )
 
 private fun text(key: String, required: Boolean = true, pattern: String? = null) =
@@ -321,6 +331,11 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("forecast", ValueType.OBJECT, required = false),
     ProfileRule("forecast.holidayCountry", ValueType.STRING, required = false, pattern = "^[A-Z]{2}$"),
     ProfileRule("forecast.extraHolidays", ValueType.STRINGS, required = false, pattern = "^\\d{4}-\\d{2}-\\d{2}$", minLength = 1, minItems = 0),
+    ProfileRule("learning", ValueType.OBJECT, required = false),
+    ProfileRule("learning.record", ValueType.BOOLEAN, required = false),
+    ProfileRule("learning.excluded", ValueType.STRINGS, required = false, minLength = 1, minItems = 0),
+    ProfileRule("learning.backupDays", ValueType.INTEGER, required = false, minimum = 0, maximum = 30),
+    ProfileRule("learning.backupWeeks", ValueType.INTEGER, required = false, minimum = 0, maximum = 52),
     ProfileRule("weeklyReport", ValueType.OBJECT, required = false),
     ProfileRule("weeklyReport.flagLabel", ValueType.STRING, required = false, minLength = 1),
     ProfileRule("priorities", ValueType.OBJECT, required = false),
@@ -409,8 +424,13 @@ private fun checkObject(element: JsonElement, path: String, problems: MutableLis
                 if ((value as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == null) problems += "${rule.key}: expected true or false"
             rule.type == ValueType.INTEGER -> {
                 val number = (value as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
-                if (number == null || number < (rule.minimum ?: Int.MIN_VALUE)) {
-                    problems += "${rule.key}: expected a whole number" + (rule.minimum?.let { " of $it or more" } ?: "")
+                if (number == null || number < (rule.minimum ?: Int.MIN_VALUE) || number > (rule.maximum ?: Int.MAX_VALUE)) {
+                    problems += "${rule.key}: expected a whole number" + when {
+                        rule.minimum != null && rule.maximum != null -> " from ${rule.minimum} to ${rule.maximum}"
+                        rule.minimum != null -> " of ${rule.minimum} or more"
+                        rule.maximum != null -> " of ${rule.maximum} or less"
+                        else -> ""
+                    }
                 }
             }
             rule.type == ValueType.STRINGS -> checkStrings(rule, value, problems)

@@ -4,17 +4,33 @@ _Role: the learning base that pools the history of every project an installation
 backups, the rules every learned figure obeys, and the catalogue of the uses of machine learning in steering, ML1 to
 ML17: forecasts and their fine statistics, reliable progress, stuck items, effort, scope growth, anomalies, suggested
 categorisation, similar work items, suggested links, load by person, suggested blockers, suggested release and
-priority, work items that look finished, suggested order, drift of the forecasts. Files covered: none yet; § Design
-names the planned ones. Tests: none yet; § Success criteria names the planned ones._
+priority, work items that look finished, suggested order, drift of the forecasts. Files covered, for the record of a
+refresh and the copies of the base: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Copies.kt`,
+`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`,
+`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`, the migrations and queries of
+`storage/src/commonMain/sqldelight-learning/`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Record.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LearningPage.kt`; § Design names the planned ones. Tests:
+`RecordRulesTest.kt`, `CopyRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`, `RecordTest.kt`,
+`CatchUpTest.kt`, `BackupTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt`; § Success criteria names the planned
+ones._
 
-Status: approved by the owner on 2026-12-24, after its refinement of the same day (decision 0013); not implemented.
-Tickets: #215 and #30; one by wave: #218 (the record), #220 (the forecasts), #221 (the flow and the order), #222
-(the texts), #223 (the load).
+Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the record of a refresh and
+the history of the tracker, on 2026-12-24 (#218): the base in its own file (R41), the work items and the events that
+a refresh shows (R5, R6), the history of the tracker with its real days and its first reading in the background, the
+closed work items first (R6, R57, but the older comments, which come with R39), the forecast of each open release at
+each refresh (the second sentence of R19), the automatic copies of the base and a damaged base set aside (R42,
+R43, but "Restore", which comes with R44), the switch of the record (R38), the exclusion of a project and "Forget
+what was learned" (R8), the learning page for what exists (R35: the record, the base, its copies and a base set
+aside; not the text model, the uses, "Train now", "Save the base to a file" and "Restore") and the keys `record`,
+`excluded`, `backupDays` and `backupWeeks` (R36); § What a refresh records, § What the history of the tracker
+gives, § The automatic copies and § The learning page say exactly what. Tickets: #215 and #30; one by wave: #218
+(the record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
 
 Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
-[0012](../decisions/0012-machine-learning-across-steering.md) (the pooled base, the other uses, the text model) and
+[0012](../decisions/0012-machine-learning-across-steering.md) (the pooled base, the other uses, the text model),
 [0013](../decisions/0013-learning-record-and-proposals.md) (the record from now on, the backups, the comments, the
-proposals, the drift).
+proposals, the drift) and [0014](../decisions/0014-text-model.md) (which text model, and its source record).
 
 ## 1. Business need
 
@@ -68,7 +84,7 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
 - **R2.** When learning is on, a learned figure is shown **next to** the current figure, marked "learned", and
   never in its place.
 - **R3.** With the record or learning on, HERMES sends nothing more out of the machine: its only requests are the
-  readings of its connectors (R7 and R39 included), and the text model is in the package, never downloaded.
+  readings of its connectors (R7, R39 and R57 included), and the text model is in the package, never downloaded.
 - **R4.** When HERMES proposes a change (a label, a link, a blocker, a release, a priority, a move to another
   workflow state, the closing of a milestone), it changes nothing by itself: the change is made by a person, with
   the page's own action, through the guards, the role lock and the dry run (`guards.md`, `dry-run.md`). The weight
@@ -77,7 +93,9 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   first version that ships the record, whether learning is on or off, so that the history is there the day learning
   is turned on. With the record off, HERMES adds nothing to the base, and learning cannot be on: a profile that
   turns learning on and the record off is refused when it is checked. The learning page says, even with learning
-  off, that the record is on, what it holds and since when (R35).
+  off, that the record is on, what it holds and since when (R35). At each start, HERMES says on its output that it
+  records the history of the work items, and in which file; with the record off it says nothing of it, and neither
+  opens nor creates the base.
 
 #### The learning base
 
@@ -90,7 +108,8 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   lifted), the **comments** people wrote on it (R39) and the **mentions** its texts make (R40). For each open
   release it holds the forecasts of each day (R19).
 - **R6.** When a refresh of a project ends, HERMES adds to the base the events that the refresh shows, dated the day
-  of the refresh; when the history of the tracker is read (`storage.md` R24 and R25), the events it gives, with
+  of the refresh, but a closing, which bears the day the tracker gives it (§ What a refresh records); when the
+  history of the tracker is read (`storage.md` R24 and R25), the events it gives, with
   their real days, replace the events of the same kind that a refresh dated for the same work item.
 - **R7.** When the profile lists learning sources, other projects of the delivery tracker, HERMES reads their work
   items, their history and their comments for the base only: read-only, at most once a day, in the background; they
@@ -133,15 +152,17 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   R14): emptying or rebuilding the cache takes nothing from the base, and a damaged base stops no page (R43).
 - **R42.** When the first refresh of a day ends and the base has changed since its last copy, HERMES writes a
   compressed copy of the base, taken between two writes, into `backups/` of the data directory; it checks that the
-  copy opens and counts the same work items, events, comments and predictions as the base, then deletes the copies
-  beyond those of the last 7 days and the first copy of each of the last 4 weeks (by default). A copy holds what
-  cannot be computed again (work items, events, comments, mentions, recorded forecasts and predictions, answers),
-  not the vectors of the texts nor the models. A copy that fails is deleted, leaves the others, and the learning
-  page gives the error; the record goes on.
+  copy opens and counts the same work items, events, recorded forecasts, comments and predictions as the base, then
+  deletes the copies beyond those of the 7 most recent days that have one and the first copy of each of the 4 most
+  recent weeks that have one (by default; a week starts on Monday). A copy holds what cannot be computed again
+  (work items, events, comments, mentions, recorded forecasts and predictions, answers), not the vectors of the
+  texts nor the models. A copy that fails is deleted, leaves the others, and the learning page gives the error; the
+  record goes on.
 - **R43.** When the base cannot be opened, or fails its check at start, HERMES moves it aside under a dated name,
   starts an empty base that records again, shows the current figures on every page, and says so on the learning
   page, where the administrator finds "Restore the copy of <day>" for each automatic copy. HERMES restores nothing
-  by itself.
+  by itself, and deletes no automatic copy while a base set aside waits. A base that a newer HERMES wrote is not
+  damaged: it stays where it is, and nothing is recorded during the run (R41).
 - **R44.** When the administrator asks "Save the base to a file", HERMES answers the file
   `hermes-learning-<day>.db.gz`, a copy as R42 makes them, which carries the version of its format. When the
   administrator gives such a file, or chooses an automatic copy, to restore, HERMES refuses a file it cannot read
@@ -181,8 +202,8 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
 - **R19.** When a learned figure is shown for the first time on a day, HERMES records the prediction (use, work
   item or release, range, day) so that R13 measures real predictions and not replays alone. When a refresh ends
   with the record on, HERMES also records, for each open release, its current forecast (`forecast.md` R12), its
-  scope and its done items, and its learned forecast when there is one: the forecasts of a release, day after day
-  (R50).
+  scope, its done items and its due date on that day, and its learned forecast when there is one: the forecasts of
+  a release, day after day (R50).
 - **R45.** When a learned duration or date is shown, it says its usual **relative error**: the median, over the
   replay of R11 and then over the predictions that reality has settled once there are 30, of the gap between the
   P50 and what happened, divided by the real duration (1 working day at least), as a whole percentage, with its
@@ -300,6 +321,13 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   beats the resemblance by words on the replay of R11, and the resemblance by words elsewhere, and when the model
   cannot be loaded; the learning page says which. A text is read by the model once, in the background, and again
   when it changes. HERMES writes no text of its own: what it shows of a text is a sentence quoted from a work item.
+- **R58.** When HERMES is packaged with its text model, the model comes with its **source record**: its name and
+  its publisher, the address it was fetched from, the exact revision, the day it was fetched, its licence with the
+  licence text, its description as the publisher wrote it on that day (its card), the dimensions kept and the
+  SHA-256 of the file shipped. The learning page shows the record, and the card in full, from the package alone and
+  without a request (R3): they stay readable when the address changes or disappears. A model file that does not
+  match the SHA-256 of its record is not loaded: the resemblance by words is used, and the learning page says so
+  (R32). A HERMES that changes its model changes the record with it.
 
 #### Proposed ends (first and fourth waves)
 
@@ -335,15 +363,14 @@ near-final state and the day it is closed, each next to the due date. The two re
 
 #### Settings and the learning page
 
-- **R35.** When `GET /learning` is requested, HERMES answers the page "Learning · HERMES": the state of the record
-  (on or off, since when) and of the base (projects and sources, work items of which closed, events, comments,
-  oldest day, size, and the work items whose first reading still waits, R57),
-  its automatic copies with their day and size (R42), the state of the text model, and, with learning on, for each
-  use its state ("shown", "not shown" with the sentence of R11, "unreliable", "model drifting", "waiting for
-  history"), its measures, its reliability (R13), its relative error (R45), the answers it got (R47) and the day and
-  duration of its last training. The administrator has "Train now", "Save the base to a file", "Restore" and
-  "Forget what was learned", the last two after a confirmation that names what is replaced or deleted. With
-  learning off the page says so and how to turn it on.
+- **R35.** When `GET /learning` is requested, HERMES answers the page "Learning · HERMES": the state of the record (on
+  or off, since when) and of the base (projects and sources, work items of which closed, events, comments, oldest day,
+  size, and the work items whose first reading still waits, R57), its automatic copies with their day and size (R42),
+  the state of the text model and its source record (R58), and, with learning on, for each use its state ("shown", "not
+  shown" with the sentence of R11, "unreliable", "model drifting", "waiting for history"), its measures, its reliability
+  (R13), its relative error (R45), the answers it got (R47) and the day and duration of its last training. The
+  administrator has "Train now", "Save the base to a file", "Restore" and "Forget what was learned", the last two after
+  a confirmation that names what is replaced or deleted. With learning off the page says so and how to turn it on.
 - **R36.** When the profile has a `learning` object, HERMES reads its keys (§ Settings), each with its default and
   its bounds; a value out of bounds is refused when the profile is checked (`settings.md` R3), with the key named.
 - **R37.** When a use is added to HERMES, it enters through the base (R5) and obeys R1 to R4 and R11 to R19, by an
@@ -368,6 +395,143 @@ near-final state and the day it is closed, each next to the due date. The two re
   (R46). The slip of `forecast.md` R12 is another figure: the days from the due date to the forecast.
 - **Working days**: those of `forecast.md` R9 and R15, with the holidays of the profile.
 
+#### What a refresh records
+
+Implemented (#218). The rules are pure, in `Record.kt` of `core/learning/`; the base applies them in one transaction
+by refresh.
+
+- **A work item**, open or closed: its number, title, description, state, labels, assignees, weight, author, release
+  (its milestone, none for an empty one), parent, the dates of its creation, closing and due date as the tracker
+  writes them, and three readings of the profile on that day: its **workflow state** and whether it is **blocked**,
+  both as the cache follows them (`storage.md` R19), and the **blockers its description declares**
+  (`dependencies.md` R2), each as `#<number>` for a work item and `request <number>` for a request that is not
+  lifted. A profile without dependency settings gives no state, no blocked state and no blocker.
+- **The parent** is the one of the hierarchy that the refresh read (`backlog.md` R19). When the tracker has no
+  hierarchy, or refuses it, each work item keeps the parent the base knew.
+- **The events** are what differs between the base's own copy of a work item and the work item as read, in this
+  order: release left, release entered, state left, state entered, blocked or unblocked, label removed, label added,
+  weight changed (with the new weight, or nothing), assignee removed, assignee added, blocker lifted, blocker
+  declared, closed or reopened. Labels, assignees and blockers are compared as sets, and listed in alphabetical
+  order. A title, a description, a due date or a parent that changes is no event: the work item keeps the new value.
+- **The day** of an event is the day of the refresh on the machine. A closing bears the day of the tracker's closing
+  date instead, marked as the tracker's, unless the tracker gives none, an unreadable one or a later day.
+- **At first sight**, a work item enters with what is known of it and no event, but a closed one, which gets its
+  closing (R57): what happened before is the history of the tracker's to say (R6, R57).
+- **A work item that the refresh no longer lists** stays in the base, with its events (R8).
+- **The day the record began** is kept in the base, and never moves.
+- **An excluded project** (`learning.excluded`, a path as the profile writes it, on the tracker of the profile)
+  leaves the base at each refresh, with its events and its forecasts; when it is the project of the profile, the
+  refresh records nothing of it (R8).
+- **The forecast of each open release** (R19) is recorded once the work items are: the P50, P85 and P95 ends that
+  the pages give on that day (`forecast.md` R12), computed by the same function from the cache that the refresh
+  just replaced, each empty when the release has none; its work items and the done ones among them (`forecast.md`
+  R10); its due date on that day. A release whose milestone is closed has none; one that only work items name
+  counts as open, as on the pages. A release has one forecast a day: a later refresh of the day replaces it.
+
+#### What the history of the tracker gives
+
+Implemented (#218), but the older comments of R39. The rule is pure, `trackerHistory` in `Record.kt` of
+`core/learning/`.
+
+- **The first reading**: every work item of the base waits for one reading of its history. After each refresh, in
+  the background, HERMES reads from the tracker the milestone events and the label events of the work items that
+  wait (`providers.md` R8: two requests a work item, one work item at a time), 500 work items at most: the closed
+  ones first, the last closed first, a closed one without closing date after them, then the open ones, by number.
+  No page waits for it; a refresh that ends while a reading runs starts no second one; stopping HERMES ends it, and
+  what was read stays.
+- **The events**: a release entered or left for each milestone event; for each label event, the label added or
+  removed, then the workflow state entered or left when the label is a workflow state of the profile, and blocked or
+  unblocked when it is its blocked label, both read without case. Each bears the day the tracker gives and is
+  marked as the tracker's; they are kept oldest first, the releases of a day before its labels.
+- **What is left out**: an event without a day to read, one whose label or milestone the tracker no longer names,
+  and one that came after the last refresh that listed the work item: the next refresh shows that one, so no change
+  is recorded twice.
+- **A history asked before a refresh**: when a refresh lists the work item between the moment the tracker is asked
+  for its history and the moment the base records it, the history may lack what that refresh saw: nothing is
+  recorded, the events stay, and the work item waits for the next reading.
+- **What they replace**: the milestone events, when one is kept, replace every release event that the base held for
+  the work item; the label events, every label event, every workflow-state event and, for a profile with a blocked
+  label, every blocked or unblocked event. A history that gives nothing replaces nothing: the events of the
+  refreshes stay. The other events (weight, assignees, blockers, closing, reopening) are never replaced.
+- **Once**: a work item whose history was read waits no more; what happens to it afterwards is what the refreshes
+  show, dated their day. The reading on request of `storage.md` R25 reads every cached work item again and gives
+  its events to the base in the same way: the real days replace the days of the refreshes recorded since.
+- **A work item that the tracker no longer has** waits no more and keeps its events.
+- **A refusal**, whatever else the tracker or the network answers, stops the reading until the next refresh, and
+  the error output says "learning base: the reading of the history stopped at work item #<number>: <message>".
+- **A tracker without history** is not asked, and its work items wait; **an excluded project** is not read.
+- **The cache stays as it is**: the entry days and the state durations of the pages are those of `storage.md` R24
+  and R25, read on request; the first reading feeds the base only.
+
+#### The automatic copies
+
+What R42 does today, at the end of each refresh, once the work items and the forecasts are recorded, in the
+background: no page waits for it, and one copy is written at a time.
+
+- **A copy of the day is written** when the day has none, the profile would keep it, and the base changed since its
+  last copy. The base counts its own writes, and notes the count of the copy it last kept: a base that never held
+  anything is not copied, nor one that no refresh changed. A refresh that could not be recorded writes no copy and
+  deletes none: what failed is already said (R41).
+- **The copy** is the base as it stood between two writes, in its own format and with its version, compressed:
+  `backups/learning-<day>.db.gz`. Before it gets that name, HERMES opens it as a learning base, compares its work
+  items, its events, its recorded forecasts, the day its record began and the day of its last refresh with those of
+  the base, then reads the compressed file back and compares it with what it compressed. A copy that fails any of
+  these leaves no file and deletes no other copy; "learning base: the copy of <day> failed: <message>" goes to the
+  error output and is kept for the learning page, and the next refresh tries again.
+- **The copies kept** are those of the `backupDays` most recent days that have a copy and the first copy of each of
+  the `backupWeeks` most recent weeks that have one, a week starting on Monday: 11 files at most by default. Days
+  and weeks without a copy do not count, so a month without a refresh deletes nothing. The others are deleted after
+  each copy, and after a refresh that had no copy to write; only the files named as copies are touched. With
+  `backupDays` at 0, the first copy of a week is the only one written: a copy that would be deleted at once is not
+  written. With both at 0, none is written and those that exist are deleted at the next refresh.
+- **A damaged base** (R43) is one that SQLite does not open, a file that is no learning base, or a base that fails
+  the check SQLite runs at each start (`quick_check`). It is renamed `learning-damaged-<day>.db` in the data
+  directory (`-2`, `-3` for another one of the day), unchanged, with the journal or the write-ahead log SQLite left
+  beside it when there is one; an empty `learning.db` records in its place. Two lines say so on the error output:
+  "learning base <file>: <message>", then "The base was set aside as <name>, and an empty one records again; the
+  copies of backups/ are kept until it is dealt with." While a file so named is in the data directory, copies are
+  written and none is deleted: they are what the base can be restored from. The administrator deals with it by
+  deleting the file set aside, or, with R44, by restoring a copy.
+- **A copy made before a project was excluded still holds it**, until it is deleted in its turn. "Forget what was
+  learned" deletes every copy at once (R8, § The learning page).
+- **The copies are not encrypted**, as the base is not: the directory is readable by its user only (`storage.md`
+  R14). Encrypting them is #227.
+
+#### The learning page
+
+What R35 and R8 do today. The page reads the base and the data directory at each request, and keeps no figure of
+its own. It is the third page of the heading "Settings" (`application-theme.md` R4), read with the right
+"delivery"; what changes the base asks for "settings and roles" (`roles-permissions.md` R10).
+
+- **The record**: "The record is on since <day>; the last refresh recorded is of <day>.", or, while no refresh was
+  recorded, that the next one starts the base. With the record off: that nothing is recorded, the key to set and
+  that HERMES must be restarted, then the size of the base recorded before, when there is one. With the record on
+  and no base open (a newer base, R41): "The base is not open during this run, and nothing is recorded." In each
+  case, the lines HERMES wrote about the base when it started follow, as they were written. A demo says "The demo
+  records nothing: its project is synthetic.", and the page shows nothing else.
+- **The base**, when the record holds one: the projects, the work items and the closed ones among them, the events,
+  the forecasts of releases, the work items whose history waits (R57), the oldest day and the size of the file, in
+  a card of figures (`application-theme.md` R11); then a row per project: its path, the host of its tracker, its
+  work items, the closed ones and those whose history waits. The page counts: no title, description or label of a
+  work item is on it.
+- **The automatic copies**: where they are written and what the profile keeps of them, or that it keeps none; why
+  the last copy failed, when it did; each base set aside (R43), by its name, with what it holds back; then the
+  copies, the last one first, each with its day and its size. A size is in units of a thousand, with one decimal
+  from the kilobyte: "512 B", "2.1 kB", "16.0 MB".
+- **What is learned**: nothing yet, and the page says so.
+- **"Forget what was learned"** (R8) is a form of the page. It names what it deletes, counted (the work items, the
+  events, the forecasts, the automatic copies), behind a box to tick; who may not change the settings does not see
+  it. Sent without the box, it deletes nothing. Confirmed, HERMES stops the first reading and the copy that run,
+  empties the base, writes its file again so that no deleted text stays in it, deletes every automatic copy,
+  those that a base set aside holds back (R43) and what a copy that did not end left beside them included, and
+  says "What was learned is forgotten: the base is empty, and <n> automatic copies were deleted." The record stays
+  on: the next refresh starts the base again, from that day, and the page says which key stops it. When the record
+  holds no base (the record off, or a base that did not open), the file of the base is deleted with its copies
+  instead. The cache, the profile, the roles and a base set aside are not touched. A form that another site sends
+  is refused (403), and a demo has nothing to forget (404).
+- **A project that leaves the base** (R8) leaves its file too: the file is written again at the end of the refresh
+  that took it out.
+
 #### Measures
 
 The replay of R11 compares the learned method with the current one on one measure by use.
@@ -391,7 +555,10 @@ own: each is shown when the uses it rests on are (ML1 and ML6; the use of each r
 
 #### Settings
 
-The keys of the `learning` object of the profile.
+The keys of the `learning` object of the profile. Read today: `record`, `excluded`, a list of texts of 1
+character or more, `backupDays` and `backupWeeks`, each refused out of its bounds with "expected a whole number from
+<min> to <max>". The others arrive with the wave that reads them, and are unknown keys until then: a key that
+changes nothing is not accepted.
 
 | Key | Meaning | Default | Bounds |
 |---|---|---|---|
@@ -426,6 +593,8 @@ The keys of the `learning` object of the profile.
   uses that need states say "needs workflow states".
 - **A tracker without history**: the events are those of the refreshes, dated the day of each refresh; the learning
   page says "days read at refresh, not from the tracker".
+- **A first reading that the tracker refuses, or a work item it no longer has**: § What the history of the tracker
+  gives.
 - **A tracker without comments, or `comments` off**: the texts are the titles and the descriptions; the signs and
   the mentions that come from comments are missing, and the learning page says so.
 - **A training that fails or is stopped**: the previous models stay, with their day; the learning page gives the
@@ -435,13 +604,25 @@ The keys of the `learning` object of the profile.
 - **Reopened work items**: a reopening ends the "done"; the earlier closing stays an event, and the item counts as
   open again.
 - **Duplicates in the base** (a learning source that is also a followed project): the project is read once.
-- **The text model missing or unreadable**: the resemblance by words is used, and the learning page says so (R32).
+- **The text model missing, unreadable or not matching its source record**: the resemblance by words is used, and
+  the learning page says so (R32, R58).
 - **A mention of a work item of a project that is not followed, or of an unknown number**: kept as text; it suggests
   nothing.
 - **A proposal whose ground changed** (the blocker was declared, the item got a release, the work item moved): it is
   withdrawn at the next refresh, without an answer recorded.
-- **A damaged base**: R43. **A copy that cannot be written** (a full disk): the error on the learning page; the
-  record goes on, and the next day tries again.
+- **A base that this HERMES must not touch or cannot replace** (a base of a newer HERMES, a directory that cannot
+  be written), or that fails during a refresh: HERMES says why on its error output ("learning base <file>:
+  <message>", then "The history of the work items is not recorded during this run.", or "learning base:
+  <message>" for one refresh), leaves the file as it is, refreshes the cache and answers every page (R41).
+- **A demo**: its trackers are synthetic; no base is opened and nothing is recorded.
+- **A base that cannot be read while HERMES runs** (its file replaced or damaged under it): the learning page says
+  "The base could not be read: <message>" in place of its figures and offers nothing to forget; the next start sets
+  the base aside (R43). **Forgetting that fails** (a file that cannot be written): "Nothing was forgotten:
+  <message>", and nothing is deleted halfway: the base is emptied in one transaction, before any copy is deleted.
+- **A damaged base** (a file that is no learning base, a base SQLite does not open or that fails its check): set aside,
+  and an empty one records (R43, § The automatic copies). **A copy that cannot be written** (a full disk, a directory
+  that cannot be created): "learning base: the copy of <day> failed: <message>" on the error output and on the
+  learning page (R35); the record goes on, and the next refresh tries again.
 - **No automatic copy asked** (`backupDays` and `backupWeeks` at 0): none is written, the existing ones are deleted
   at the next refresh, and the learning page says that the base has no copy.
 - **A restored base that holds projects the installation does not follow**: they stay in the base as other projects
@@ -463,8 +644,8 @@ The keys of the `learning` object of the profile.
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
   makes. The first reading of a work item costs three requests, two for its history and one for its older comments,
   for 500 work items at most after a refresh (R57): a project of 10,000 work items is read in 20 refreshes.
-- **Size**: the text model adds 150 MB at most to the installer; the base takes less than 1 GB for 100,000 work
-  items, comments included, and its automatic copies less than 3 GB together.
+- **Size**: the text model adds 60 MB at most to the installer, its source record included; the base takes less than 1
+  GB for 100,000 work items, comments included, and its automatic copies less than 3 GB together.
 - **Privacy**: the base, its copies, the models and the predictions stay in the data directory, readable by the
   application alone, as the cache is. Nothing is sent (R3). The comments are kept without their authors (R39). A
   file saved on request holds the texts of the work items: the confirmation says so. The load by person obeys R34.
@@ -474,7 +655,8 @@ The keys of the `learning` object of the profile.
 
 ### Success criteria
 
-The tests below are planned: none exists while the status says "not implemented".
+The tests of the record of a refresh and of the history of the tracker exist (§ Traceability lists their files);
+the others are planned.
 
 - R1: with learning off, nothing is trained or shown and the conformance outputs are identical
   (`LearningSwitchTest.kt::showsAndTrainsNothingWhenOff`).
@@ -485,26 +667,45 @@ The tests below are planned: none exists while the status says "not implemented"
   (`SuggestionsTest.kt::appliesNothingByItself`, `SuggestionsTest.kt::isHeldByTheDryRun`).
 - R38: the base is recorded with learning off, nothing with the record off, and learning without the record is
   refused (`RecordTest.kt::recordsWithLearningOff`, `RecordTest.kt::recordsNothingWhenOff`,
-  `ProfileTest.kt::refusesLearningWithoutTheRecord`).
+  `ProfileTest.kt::refusesLearningWithoutTheRecord`, the last one planned with the key `enabled`).
+- R5: what is kept of a work item, its parent included (`RecordRulesTest.kt::keepsWhatTheProfileReadsOfAnItem`,
+  `LearningBaseTest.kt::keepsTheParentARefreshDidNotRead`, `RecordTest.kt::recordsTheParentsOfTheHierarchy`).
+- R6: the events a refresh shows, in their order, and the day of a closing; the events that the history of the
+  tracker gives, and the reading on request feeding the base (`RecordRulesTest.kt::showsTheEventsOfARefresh`,
+  `RecordRulesTest.kt::datesAClosingFromTheTracker`, `RecordRulesTest.kt::readsTheEventsOfTheTrackersHistory`,
+  `CatchUpTest.kt::theHistoryReadOnRequestReachesTheBase`, `CatchUpTest.kt::aHistoryOlderThanTheRefreshWaits`).
 - R5, R6: the events of a refresh, then those of the tracker's history replacing them
   (`LearningBaseTest.kt::recordsTheEventsOfARefresh`, `LearningBaseTest.kt::theTrackerHistoryReplacesRefreshDays`).
 - R7: a source is read and never written, an unreadable one skipped
   (`LearningBaseTest.kt::readsASourceWithoutWriting`).
-- R8: no age limit, an excluded project leaves, forgetting deletes the base and its copies
-  (`LearningBaseTest.kt::forgetsWhatWasLearned`).
+- R8: no age limit, an excluded project leaves, forgetting deletes the base and its copies, and neither leaves a
+  text in the file (`LearningBaseTest.kt::takesAProjectOutOfTheBase`, `RecordTest.kt::anExcludedProjectLeavesTheBase`,
+  `LearningBaseTest.kt::aProjectTakenOutLeavesNoTextInTheFile`, `LearningBaseTest.kt::forgetsEverything`,
+  `LearningPageTest.kt::forgetsWhatWasLearned`). To come with the models: forgetting deletes them and the recorded
+  predictions and answers too.
 - R39, R40: the comments without their authors, an edited and a deleted comment, a mention with its sentence
   (`CommentsTest.kt::keepsCommentsWithoutAuthors`, `CommentsTest.kt::followsAnEditedOrDeletedComment`,
   `MentionsTest.kt::keepsAMentionWithItsSentence`).
 - R57: the closed work items of a project enter the base, their history is read once, the closed ones first, and a
   training reads them whatever their age (`LearningBaseTest.kt::holdsTheClosedItemsOfAProject`,
-  `CatchUpTest.kt::readsClosedItemsFirstAndOnce`, `CatchUpTest.kt::stopsWhenTheTrackerRefuses`,
-  `ExamplesTest.kt::trainsOnClosedItemsWhateverTheirAge`).
+  `LearningBaseTest.kt::theLastClosedWaitFirst`, `CatchUpTest.kt::readsClosedItemsFirstAndOnce`,
+  `CatchUpTest.kt::stopsWhenTheTrackerRefuses`, `ExamplesTest.kt::trainsOnClosedItemsWhateverTheirAge`, the last one
+  planned).
 - R9, R10: states compared by rank, other projects weighing half (`ExamplesTest.kt::poolsProjectsBelowTheMinimum`).
-- R41 to R44: the cache takes nothing from the base; one checked copy a day, the older ones pruned; a damaged base
-  set aside; a restore that replaces and never merges; a newer format refused
-  (`BackupTest.kt::theCacheTakesNothingFromTheBase`, `BackupTest.kt::copiesOnceADayAndPrunes`,
-  `BackupTest.kt::setsADamagedBaseAside`, `BackupTest.kt::aRestoreReplacesAndNeverMerges`,
-  `BackupTest.kt::refusesANewerFormat`).
+- R41: the base is a file of its own, which the cache takes nothing from; a file it cannot read is refused
+  unchanged, and a base that fails stops neither a start nor a refresh
+  (`BackupTest.kt::theCacheTakesNothingFromTheBase`, `LearningBaseTest.kt::refusesAFileItCannotRead`,
+  `RecordTest.kt::aBaseThatFailsStopsNothing`).
+- R42: one checked copy a day, the older ones pruned, a failure that stops nothing
+  (`CopyRulesTest.kt::keepsTheLastDaysAndTheFirstCopyOfEachWeek`, `CopyRulesTest.kt::writesNoCopyThatItWouldNotKeep`,
+  `LearningCopiesTest.kt::aCopyHoldsWhatTheBaseHolds`, `LearningCopiesTest.kt::knowsWhetherItChangedSinceItsLastCopy`,
+  `LearningCopiesTest.kt::aCopyThatFailsIsDeletedAndLeavesTheOthers`,
+  `LearningCopiesTest.kt::deletesTheCopiesThatAreNotKept`, `BackupTest.kt::copiesOnceADayAndPrunes`,
+  `BackupTest.kt::aCopyThatFailsStopsNothing`).
+- R43: a damaged base set aside, unchanged, the copies kept while it waits, a newer base left where it is
+  (`BackupTest.kt::setsADamagedBaseAside`).
+- R44: a restore that replaces and never merges; a newer format refused
+  (`BackupTest.kt::aRestoreReplacesAndNeverMerges`, `BackupTest.kt::refusesANewerFormat`, planned).
 - R11: a model worse than the current method is not shown, with its sentence
   (`GateTest.kt::keepsTheCurrentMethodWhenNotBeaten`).
 - R12, R13: the range, its examples and its reliability; "unreliable" outside 70 to 90 %
@@ -515,8 +716,9 @@ The tests below are planned: none exists while the status says "not implemented"
   (`ReproducibilityTest.kt::givesTheSameFigures`).
 - R17: ignoring open items shortens the durations, counting them does not (`SurvivalTest.kt::countsOpenItems`).
 - R18, R19: a page answers during a training; a prediction is recorded once a day, the forecasts of a release at
-  each refresh (`LearningJobsTest.kt::aPageNeverWaits`, `LearningBaseTest.kt::recordsAPredictionOnceADay`,
-  `LearningBaseTest.kt::recordsTheForecastsOfARelease`).
+  each refresh (`LearningJobsTest.kt::aPageNeverWaits`, `LearningBaseTest.kt::recordsAPredictionOnceADay`, both
+  planned; `RecordRulesTest.kt::keepsTheForecastOfEachOpenRelease`,
+  `LearningBaseTest.kt::recordsTheForecastsOfARelease`, `RecordTest.kt::recordsTheForecastOfEachOpenRelease`).
 - R45, R46: the relative error of a known case; a model marked as drifting, and the ageing examples kept only when
   better (`RelativeErrorTest.kt::givesTheMedianAndTheP85`, `DriftTest.kt::marksAModelDrifting`,
   `DriftTest.kt::keepsAgeingExamplesOnlyWhenBetter`).
@@ -546,12 +748,18 @@ The tests below are planned: none exists while the status says "not implemented"
   `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`.
 - R51, R52: `SuggestionsTest.kt::suggestsABlockerFromAMention`, `SuggestionsTest.kt::neverClosesACycle`,
   `SuggestionsTest.kt::suggestsAPriorityAndARelease`.
+- R58: the learning page shows the source record of the model from the package, and a file that does not match it
+  is not loaded (`TextModelTest.kt::showsTheSourceRecordOfTheModel`,
+  `TextModelTest.kt::refusesAFileThatDoesNotMatchItsRecord`).
 - R53, R54: `FinishedTest.kt::proposesTheNextStep`, `FinishedTest.kt::linksToTheTrackerForAClosing`,
   `FinishedTest.kt::proposesToCloseADoneMilestone`.
 - R33, R34: the page, its right, and the absence of any figure by person elsewhere (`LoadTest.kt::givesTheLoad`,
   `LoadTest.kt::neverUsesAPersonAsAFactor`, `RolesTest.kt`, the inventory tests of the rights).
-- R35 to R37: `LearningPagesTest.kt::showsTheRecordAndTheStateOfEachUse`, `ProfileTest.kt::checksTheLearningKeys`,
-  `GateTest.kt::everyUseGoesThroughTheGate`.
+- R35: the record, the base in all and project by project, the copies, and why nothing is recorded
+  (`LearningPageTest.kt::showsTheRecordAndTheBase`, `LearningPageTest.kt::saysWhyNothingIsRecorded`,
+  `LearningBaseTest.kt::countsEachProject`). To come with learning: the state of each use
+  (`LearningPagesTest.kt::showsTheRecordAndTheStateOfEachUse`).
+- R36, R37: `ProfileTest.kt::checksTheLearningKeys`, `GateTest.kt::everyUseGoesThroughTheGate`.
 - Performance: budgets measured by tests kept out of the default run (`LearningBudgetTest.kt`).
 
 ### Out of scope / deferred
@@ -579,7 +787,84 @@ The tests below are planned: none exists while the status says "not implemented"
 
 ## 2. Technical solution
 
-Planned: nothing below exists yet.
+The record of a refresh, the reading of the tracker's history, the automatic copies and the first learning page
+exist (#218); everything else below is planned.
+
+### The record of a refresh, as built
+
+- `Record.kt` of `core/learning/`, common code without clock nor storage: `RecordedItem`, `RecordedEvent` and
+  `EventKind`; `recording(dependencies, workItemLink, parents)` turns a work item of the neutral model into what the
+  base keeps, with `holding` of `EntryDays.kt` for its state and its blocked state and `declaredBlockers` for its
+  blockers; `eventsOf(previous, now, today)` gives the events of § What a refresh records, and
+  `trackerHistory(number, milestoneEvents, labelEvents, workflowStates, blockedLabel, until)` those of § What the
+  history of the tracker gives, as `TrackerHistory(events, replaced)`: the events, and the kinds they replace;
+  `forecastsOf(rows, day)` turns the readiness of the releases into a `RecordedForecast` for each open one.
+- `Copies.kt` of `core/learning`: `copiesToKeep(days, keepDays, keepWeeks)` gives the days whose copy is kept, and
+  `copyIsDue(days, day, keepDays, keepWeeks)` says whether the copy of a day is to be written (§ The automatic
+  copies).
+- `LearningStore.kt` of `storage`: the base, a second SQLDelight database, `LearningDatabase`, whose migrations and
+  queries live in `storage/src/commonMain/sqldelight-learning/`, apart from those of the cache. `open(file)` follows the
+  rules of the cache (`storage.md` R1 to R4): the schema version in `user_version`, a newer base
+  (`NewerStoreException`) and a file without version refused unchanged, with `StoreOpenException`, as is a base that
+  fails `PRAGMA quick_check` (R43). `recordRefresh(tracker, project, items, day, at, parentsRead)`
+  reads the base's copies, inserts the events of each work item, then inserts or updates the work item and marks every
+  work item listed with the instant of the refresh, in one transaction, and returns `RecordCounts`; `waiting(tracker,
+  project, limit)` lists the work items whose history was not read, in the order of R57; `recordHistory(tracker,
+  project, number, day, history)` hands `history` the instant of the last refresh that listed the work item, deletes the
+  events of the kinds it replaces, inserts its events and marks the work item read, in one transaction, or does nothing
+  for a work item the base does not hold and for a history that is not to be recorded, `null`; `skipHistory` only marks
+  it read; `recordForecasts(tracker, project, forecasts)` keeps the forecasts of a day, each replacing the one of the
+  same release and day, and `forecasts(tracker, project)` reads them; `items`, `events`, `removeProject` and `counts`
+  (`BaseCounts`: projects, work items, closed ones, events, the day the record began, work items that wait) read and
+  prune it. Each write that changes the base counts itself in `learning_meta`; `content()` gives what a copy must
+  share with its base (`BaseContent`: work items, events, forecasts, first and last day), `snapshot(into)` writes the
+  base into a file with SQLite's `VACUUM INTO` and answers a `BaseSnapshot` (the file, its content, the count of
+  writes it was taken at), `copied(revision)` notes the count of the copy kept and `changedSinceCopy()` compares.
+- `LearningCopies.kt` of `storage`: `LearningCopies(directory)` lists the copies (`BaseCopy`: day, file, size),
+  gives the file of a snapshot (`snapshotFile`), keeps a snapshot as the copy of a day once checked (`write`) and
+  deletes the copies that are not kept (`prune`).
+- `Record.kt` of `app`: `openRecord(profile, directory, err, clock)` opens `learning.db` (`LEARNING_FILE`) in the
+  data directory, or gives no record: for a profile whose `learning.record` is false, without touching the file,
+  and for a base of a newer HERMES (`NewerStoreException`) or one it cannot replace, after two lines on the error
+  output. A base that does not open otherwise is set aside under `DAMAGED_PREFIX` and replaced by an empty one
+  (R43); `basesSetAside(directory)` lists those that wait. `Record.refreshed(items, hierarchy)`
+  removes the excluded projects, then records the work items of the profile's project, on `Dispatchers.IO`, one
+  refresh at a time: two pages may refresh at once, and each record reads the base's copies before it writes. What
+  the base throws is caught there and printed, so that no refresh fails for the base (R41).
+  `Record.histories(read)` records the history of work items, each an `ItemEvents` that bears the instant noted
+  before the tracker was asked (`Record.now`), and passes over one that a refresh listed since;
+  `Record.readWaiting(tracker,
+  limit)` is the first reading, 500 work items at most (`FIRST_READING_LIMIT`), and answers `FirstReading(read,
+  refused)`; `Record.catchUp(tracker)` starts it in a scope of the record, on `Dispatchers.Default`, unless one
+  runs, and answers its job; `Record.close` cancels it and waits for its end before the base closes.
+  `Record.forecasts(store)` reads the cache, computes the releases with `releases` of `ReleasePages.kt`, the
+  function of the pages, on `Dispatchers.Default`, and records their forecasts; what fails there is printed too.
+  `Record.copyOfTheDay()` writes the copy of the day and prunes the others, in `backups` (`COPIES_DIRECTORY`) of
+  the data directory: the snapshot is taken in the turn of the writes, and compressed and checked beside them;
+  `Record.backUp()` starts it in the background, unless one is running, and answers its job; `Record.copyFailure`
+  keeps why the last copy failed, for the learning page.
+- `refreshCache` of `Store.kt` takes the record, or `null`, as its last parameter, and calls it once the cache is
+  replaced and the hierarchy read, then records the forecasts, starts the copy of the day with `backUp` and the
+  first reading with `catchUp`;
+  `backfillHistory` takes the record the same way and hands it the events it read. `launch` of `Main.kt` opens the
+  record after the store, `serve` hands it to the four pages that refresh (`refreshRoute`, `milestonesPage`, `syncPage`,
+  `themesPages`) and prints the line of R38, and `Launch.Running.stop` closes it first, so that a reading ends before
+  what it reads from closes. A demo is served without record.
+- `LearningPage.kt` of `app`: `learningPage(profile, record, dataFolder, start, notice)` serves `GET /learning` and
+  `POST /learning/forget` (§ The learning page); `fileSize(bytes)` writes a size; `forgetFiles(directory)` deletes
+  the file of a base that no record holds, with what SQLite left beside it, and its copies. The page reads
+  `Record.state()`, a `BaseState` of three readings of the base: `counts()`, `projects()` (a `ProjectCounts` per
+  project) and `content()`. `Record.forget()` cancels the first reading and the copy and waits for them, then, in
+  the turn of the writes, calls `LearningStore.forget()` (the four tables emptied in one transaction, then
+  `compact()`, a `VACUUM`) and `LearningCopies.clear()`, which deletes every copy and the files of an unfinished
+  one. A copy that is stopped between its snapshot and its file deletes the snapshot. `refreshed` calls `compact()`
+  when an excluded project left
+  work items behind. `launch` keeps the lines `openRecord` wrote and hands them to `serve`, which hands them to
+  the page; `permissionFor` gives `GET /learning` the right "delivery", and `HEADINGS` of `ToDoView.kt` lists the
+  page under "Settings".
+- The profile: `LearningSettings(record, excluded, backupDays, backupWeeks)` in `Profile.kt`, its five rules in
+  `PROFILE_RULES`, mirrored in `profiles/profile.schema.json`, and the sentences of the settings page (`settings.md`
+  R7) in both languages. A rule of the profile bounds a whole number by its `maximum` too (`skeleton.md`).
 
 ### Design
 
@@ -614,20 +899,26 @@ Planned: nothing below exists yet.
 
 ### Data model and migrations
 
-The base is a database of its own, `learning.db`, with its own migrations, numbered from 1: `learning_item`
-(tracker, project, number, and what is known of the item), `learning_event` (item, day, kind, value, whether the day
-comes from the tracker), `learning_comment` (item, the tracker's identifier of the note, day, text),
+The base is a database of its own, `learning.db`, with its own migrations, numbered from 1. Version 1, which exists:
+`learning_item` (tracker, project, number, and what is known of the item, its labels, assignees and blockers as JSON
+lists, with the day it entered the base, the instant of the last refresh that listed it and the day its history was
+read, empty while it waits), `learning_forecast` (release, day, the P50, P85 and P95 ends of the current forecast,
+scope, done items, due date; the learned ends join it with the first wave), `learning_event` (item, day, kind, value,
+whether the day comes from the tracker; kept in the order of their recording) and `learning_meta` (the day the record
+began, the day of the last refresh recorded, the count of the writes of the base and its value at the last copy kept).
+Planned, each in the migration of its wave: `learning_comment` (item, the tracker's identifier of the note, day, text),
 `learning_mention` (item, what is named, day, sentence, whether it comes from the description or from a comment),
-`learning_forecast` (release, day, the current and the learned ends, scope, done items), `learning_vector` (item,
-fingerprint of its text, vector), `learning_model` (use, project, day, measures, state), `learning_prediction` (use,
-item or release, day, range) and `learning_answer` (use, item, what was proposed, applied or refused, day; "Not
-unusual" is one of them). None is in an export of `exports-and-sharing.md`. The state durations of `storage.md` R20,
-limited to 550 days, stay what the current figures read. The copies are `backups/learning-<day>.db.gz`.
+`learning_vector` (item, fingerprint of its text, vector), `learning_model` (use, project, day, measures, state),
+`learning_prediction` (use, item or release, day, range) and `learning_answer` (use, item, what was proposed, applied or
+refused, day; "Not unusual" is one of them). None is in an export of `exports-and-sharing.md`. The state durations of
+`storage.md` R20, limited to 550 days, stay what the current figures read. The copies are
+`backups/learning-<day>.db.gz`: the base itself, compressed with gzip, with the version of its format.
 
 ### Interfaces
 
-- `GET /learning` (the right "delivery"); `POST /learning/train`, `POST /learning/forget`, `GET /learning/backup`,
-  `POST /learning/restore` and its confirmation ("settings and roles").
+- `GET /learning` (the right "delivery") and `POST /learning/forget` ("settings and roles", the field `confirm`)
+  exist; `POST /learning/train`, `GET /learning/backup`, `POST /learning/restore` and its confirmation ("settings
+  and roles") are planned.
 - `GET /load` (the new right `load.read`, which no existing role gets by itself).
 - `POST /learning/answer` (the right of the page the proposal is on), for "Not this" and "Not unusual" (R47, R28).
 - `GET /milestones/<id>/what-if` ("delivery"), for the scenarios of R49: a read.
@@ -639,15 +930,24 @@ limited to 550 days, stay what the current figures read. The copies are `backups
 
 ### Traceability
 
-| Req. | Code (planned) | Tests (planned) |
+The first seven rows exist; the others are planned.
+
+| Req. | Code | Tests |
 |------|------|-------|
+| R35 (the record, the base and its copies on the page), R8 ("Forget what was learned") | `LearningPage.kt`, `app/Record.kt`, `LearningStore.kt`, `Learning.sq`, `RoleGate.kt`, `ToDoView.kt`, `Main.kt` | `LearningPageTest.kt`, `LearningBaseTest.kt` |
+| R43 (a damaged base set aside) | `app/Record.kt`, `LearningStore.kt` | `BackupTest.kt` |
+| R42 (the automatic copies), R36 (their two keys) | `core/learning/Copies.kt`, `LearningCopies.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt`, `Profile.kt` | `CopyRulesTest.kt`, `LearningCopiesTest.kt`, `BackupTest.kt`, `ProfileTest.kt` |
+| R19 (the forecasts of a refresh) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt` |
+| R5, R6, R8, R57 (the record of a refresh, the history of the tracker) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt` |
+| R38, R41 (the switch, the file) | `app/Record.kt`, `Main.kt`, `LearningStore.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt` |
+| R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R1 to R4, R38 | `core/learning/`, `app` (switches, pages) | `LearningSwitchTest.kt`, `RecordTest.kt`, `LearningPagesTest.kt`, `SuggestionsTest.kt` |
 | R5 to R10, R39, R40, R57 | `storage` (the base), `Examples.kt`, `Mentions.kt`, `app` (record, comments, first reading) | `LearningBaseTest.kt`, `ExamplesTest.kt`, `CommentsTest.kt`, `MentionsTest.kt`, `CatchUpTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
 | R20 to R24, R48 to R50 | `RemainingTime.kt`, `EffortForecast.kt`, `Scenario.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `EffortForecastTest.kt`, `ScenarioTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
 | R25 to R28, R55, R56 | `EffortEstimate.kt`, `Stuck.kt`, `ScopeGrowth.kt`, `Unusual.kt`, `Order.kt` | `EffortEstimateTest.kt`, `StuckTest.kt`, `ScopeGrowthTest.kt`, `UnusualTest.kt`, `OrderTest.kt` |
-| R29 to R32, R51, R52 | `Suggestions.kt`, `Resemblance.kt`, `Mentions.kt`, `app` (text model) | `SuggestionsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
+| R29 to R32, R51, R52, R58 | `Suggestions.kt`, `Resemblance.kt`, `Mentions.kt`, `app` (text model) | `SuggestionsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R53, R54 | `Finished.kt`, `app` (work items, milestones, "To do") | `FinishedTest.kt` |
 | R33, R34 | `Load.kt`, `app` (load page), the roles | `LoadTest.kt`, `RolesTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
@@ -661,7 +961,21 @@ limited to 550 days, stay what the current figures read. The copies are `backups
   before the cutover (#218); the right decides alone who sees a line of the load; the waves come in the order of the
   status line, the record first; closing a work item becomes an action of HERMES, specified on its own (#224), and
   R53 links to the tracker until then; the record is on by default for every installation; one copy a day, kept 7
-  days and 4 weeks. The text model is the one question left (§ Open questions).
+  days and 4 weeks. The text model, the one question left then, was chosen the same day (below).
+- **The text model is the static one, at 256 dimensions** (owner, 2026-12-24, decision 0014):
+  `sentence-transformers/static-similarity-mrl-multilingual-v1` (Apache License 2.0, 50 languages), about 54 MB in
+  half precision. A text is the mean of the vectors of its word pieces: common Kotlin, no runtime, the same vector
+  to the bit on every machine (R16), about a hundred times faster than a transformer, for 92 % of the similarity
+  score of `multilingual-e5-small` on its card. Rejected for now: a small transformer (`multilingual-e5-small`,
+  `granite-embedding-97m-multilingual-r2`), better by its score, for about 110 MB, a native runtime to ship and
+  vectors whose last bits may change with the processor; it is measured only if the static model does not beat the
+  words on the replay (R32). Rejected: `potion-multilingual-128M`, larger for a lower score.
+- **The source record of the model ships with it** (owner, 2026-12-24, R58): the page of a publisher may change or
+  disappear, and what HERMES uses must stay named, dated and readable from the package. The SHA-256 of the record
+  is also what refuses a file that was swapped.
+- **The data stays on the machine** (owner, 2026-12-24, confirming R3): no request but the readings of the
+  connectors, the model never downloaded by an installation. The base is a plain file in a directory that only its
+  user reads (`storage.md` R14): it is not encrypted, and whoever copies the data directory copies it.
 - **The closed work items of a project are training material, all of them** (owner, 2026-12-24): the base holds them
   from the first record, however old, and reads their history from the tracker before that of the open ones, since
   they are the resolved cases every model learns from (R57). The cache already holds them: a refresh reads the
@@ -729,28 +1043,134 @@ limited to 550 days, stay what the current figures read. The copies are `backups
   working days a week of a receding end, the 85 % of the wait of a finished item: each is measured on the reference
   base before its wave ships, and the measured value is recorded here.
 
+- **The record of a refresh, built first** (#218, 2026-12-24). What must not be decided again:
+  - *The state and the blocked state are recorded as the profile reads them on the day*, beside the raw label
+    events: a profile whose workflow states change later does not rewrite what the base saw. The cache follows the
+    same two readings (`storage.md` R19), and the base calls the same function, `holding`.
+  - *A closing bears the tracker's day*, the one event whose real day a refresh knows; every other event bears the
+    day of the refresh until the history of the tracker replaces it (R6). A closed work item gets its closing at
+    first sight too, so that every closed work item of the base has one, whenever it entered.
+  - *No event at first sight otherwise*: inventing "entered" events dated the day of the first refresh would give
+    every old work item a false stay. The first reading of R57 brings the real days.
+  - *The record is a parameter of the refresh*, never a listener nor a global: `refreshCache` cannot be called
+    without saying which record it feeds, `null` included, so a new page that refreshes cannot forget it silently.
+  - *The base opens once, at start*, and a base that does not open is not retried during the run: the error output
+    says so once, and R43 sets a damaged base aside.
+  - *`learning.enabled` waits for the first learned wave* (#220): a key that changes nothing is not accepted, so
+    the refusal of "learning on, record off" (R38) is tested with it.
+  - *An excluded path is compared as written*, on the tracker of the profile: the base names a project as the
+    profile that recorded it did.
+  - *The record of the base fails alone*: `Record.refreshed` catches what the base throws; a refresh never fails,
+    and never rolls the cache back, for the base (R41).
+  - *The start says that HERMES records* (R38): a tool that begins to keep a history says so, and where, before any
+    page exists to show it. A demo, whose trackers are synthetic, records nothing.
+  - *SQLDelight's SQLite dialect has no upsert*: the base inserts a new work item and updates a known one whose
+    content changed, so the day it entered the base stays.
+
+- **The history of the tracker, read second** (#218, 2026-12-24). What must not be decided again:
+  - *The history stops at the last refresh that listed the work item*, to the second: what came after is left to
+    the next refresh, which shows it by comparison. Without that line, a label added between a refresh and the
+    reading would be recorded twice, once by the history and once by the next refresh. The price: such a change
+    bears the day of a refresh, as every change after the first reading does.
+  - *Two clocks meet on that line*: the instant of a refresh is the machine's, the time of an event the
+    tracker's. A machine whose clock is off by some seconds may record twice, or miss, a change made within those
+    seconds of a refresh. Reading the tracker's own clock on each answer would close it; it waits for a need.
+  - *A history asked before a refresh is not recorded*: both instants are the machine's there, so the rule is
+    exact. The work item waits, and the next reading, asked after that refresh, records it whole.
+  - *A history that gives nothing replaces nothing*, family by family (milestone events for the releases, label
+    events for the labels, the workflow states and the blocked state): a tracker that kept no history of an old
+    work item does not erase what the refreshes saw.
+  - *A workflow state of the history is a label event*, one event for each label, where a refresh records the one
+    state the profile reads of the work item (`holding`): a work item that bore two workflow labels at once has both
+    in its history, and the examples will have to choose (the first wave, #220).
+  - *The blocked state comes from the history only for a profile with a blocked label*; a work item blocked by what
+    its description declares has no history of it, and keeps the events of the refreshes.
+  - *The first reading feeds the base only*: it does not correct the entry days of the cache, which stay read on
+    request (`storage.md` R24, R25). A page whose figures moved after a refresh, without anyone asking, would not
+    be explained; the reading on request, which the user starts, feeds both.
+  - *One work item at a time, two requests each*, as the reading on request: 500 work items are 1,000 reads, spread
+    behind a refresh. Reading several at once waits for a measured need, with the rate limits of #113.
+  - *A work item that the tracker no longer has is passed over*, not retried: it would stop every reading at the
+    same place. Any other refusal stops the reading: a token refused or a tracker out of reach will refuse the
+    next work item too.
+  - *The reading belongs to the record*, in a scope it cancels when it closes, and the application closes the record
+    before the store and the trackers: a reading never outlives what it reads from, and never writes to a base
+    that is closing.
+  - *The base's first format changed before any release*: the two columns of the reading joined version 1, which no
+    released HERMES ever wrote. From the first release that records, a change of format is a migration.
+
+- **The forecasts of a refresh** (#218, 2026-12-24). What must not be decided again:
+  - *The forecast recorded is the one of the pages*: the record calls `releases`, the function of the pages, on the
+    cache that the refresh just replaced, and never computes a forecast of its own. A refresh pays the simulation
+    of the releases page once more, off the thread of the request.
+  - *One forecast a release a day*, the last refresh of the day winning: the drift of R50 counts days, and a day
+    with five refreshes must not weigh five times.
+  - *The due date of the day is recorded with it* (R19, amended by one clause): a due date that moved is half of a
+    drift, and no tracker history gives it back.
+  - *A closed release has no forecast*; a release that only work items name counts as open, as the pages read it.
+  - *The learned ends join the table with the first wave* (#220), by a migration: a column that nothing fills is
+    not created.
+
+- **The automatic copies** (#218, 2026-12-24). What must not be decided again:
+  - *The copies kept are counted in days and weeks that have a copy, not on the calendar* (R42, reworded): with
+    calendar days, the first refresh after five weeks away would write one copy and delete every other; and a base
+    restarted empty after a failure would lose its good copies within a month. Eleven files at most either way.
+  - *A copy that would be deleted at once is not written*: with `backupDays` at 0, only the first copy of a week.
+  - *"Changed" is a count of writes kept in the base*, compared with the count at the last copy kept. Rejected: the
+    dates of the files, which a restore or a move of the directory rewrites; a fingerprint of the base, which costs
+    a full read at each refresh. A copy taken while a write waits bears the count it was taken at, so that the
+    write is not forgotten.
+  - *The snapshot is SQLite's `VACUUM INTO`*, taken in the turn of the writes: a consistent file without stopping a
+    reader, which keeps the version of the format. Rejected: copying the file, which a write may cut in two.
+  - *A copy gets its name last*: it is checked as a base, compressed, read back and compared (SHA-256) under
+    another name, then renamed in one step. A file named as a copy is always a checked one.
+  - *The copy is the whole base today*: the vectors and the models that R42 leaves out do not exist yet, and leave
+    the copy when their tables arrive.
+  - *The forecasts are counted in the check* (R42, one word added): they are among what cannot be computed again.
+  - *One copy at a time, in the background, and none after a refresh that could not be recorded*: a base that just
+    failed would only fail again, and say so twice.
+  - *A whole number of the profile can have a maximum*: `backupDays` and `backupWeeks` are the first keys bounded
+    above, so `ProfileRule` gained `maximum`, and the schema its keyword.
+
+- **A damaged base** (#218, 2026-12-24). What must not be decided again:
+  - *Set aside means renamed, never deleted*, and HERMES restores nothing by itself: which copy is the right one is
+    the administrator's call.
+  - *A base of a newer HERMES is not damaged*: setting it aside would start an empty base beside a sound one, after
+    a downgrade. It stays, and the run records nothing.
+  - *No copy is deleted while a base set aside waits* (R43, one clause added): the base that replaces it starts
+    empty, and its daily copies would push the good ones out within a month.
+  - *The check at start is SQLite's `quick_check`*: 0.27 s on a base of 100,000 work items and a million events
+    (308 MB), measured with SQLite on 2026-12-24; `integrity_check`, 1.0 s on the same base, was left out of the
+    start. On that base a snapshot took 0.5 s and its compression 1.9 s, for a copy of 16 MB.
+- **Forgetting empties the base, it does not delete its file** (2026-12-25, #218): the record holds the base open
+  and goes on recording, so the four tables are emptied in one transaction, what the base says of itself included:
+  the day its record began starts again with the next refresh. Only a base that no record holds is deleted as a
+  file. Rejected: closing and reopening the record around a deletion, which leaves a moment where a refresh finds no
+  base, for the same result.
+- **What is deleted leaves the file** (2026-12-25, #218): SQLite keeps deleted rows in its free pages until they are
+  reused, and the texts of the work items are what must not stay. The file is written again (`VACUUM`) after
+  "Forget what was learned" and after a refresh that took an excluded project out; the tests read the bytes of the
+  file. The cost is a full rewrite, in the turn of the writes: seconds on a large base, on two rare actions.
+  Rejected: `secure_delete`, which overwrites at every deletion and slows every refresh for those two cases.
+- **A base set aside is not forgotten**: HERMES cannot read it, so it cannot say what it would delete, and it may
+  be the only trace of a history the administrator wants back. The form says that it stays, and the page names
+  the file to delete.
+- **The confirmation is a box to tick on the page**, as for a role (`roles-permissions.md`): it names what is
+  deleted, counted, where the button is. Rejected: a second page, for a single sentence.
+- **Forgetting does not turn the record off**: R38 records unless the profile says otherwise, and one switch is
+  enough. The form says so and names the key, so that nobody believes the history stopped.
+- **The page reads the delivery right, the form the administrator's**: the figures say no more than the pages of
+  the delivery do, and a role that reads them is often the one that asks why a forecast is not learned yet.
+- **The start lines are kept for the page**: why a base was set aside or did not open is said once, at the start, on
+  an output nobody reads on a desktop. The page shows those lines as they were written, for the run only.
+- **No project line under the title of the page**: the base pools every project of the installation, and the
+  line would name one (`application-theme.md` R5).
+- **Sizes in units of a thousand**, "kB" and "MB", as file managers show them, written by the page: the theme has
+  no component for it.
+
 ### Open questions
 
-One question is left, which the fourth wave waits for (#222); the others were answered with the approval
-(§ Decisions and pitfalls).
-
-1. **Which text model?** Three candidates were looked at on 2026-12-24, each under a licence the AGPL accepts and
-   with French and English among its languages:
-   - a **static model**, `sentence-transformers/static-similarity-mrl-multilingual-v1` (Apache 2.0, 50 languages):
-     a table of 105,879 word pieces by 1,024 dimensions, trained so that its first 512 or 256 dimensions stay
-     usable (0.15 % and 0.56 % lost, on its card). A text is the mean of the vectors of its word pieces: it runs in
-     common Kotlin without a runtime, gives the same vector to the bit on every machine (R16), and reads a text
-     about a hundred times faster than a transformer. Its card gives 92 % of the similarity score of
-     `multilingual-e5-small` and says it is made for similarity and classification, not for search. At 256
-     dimensions in half precision it weighs about 54 MB;
-   - a **small transformer**, `intfloat/multilingual-e5-small` (MIT) or
-     `ibm-granite/granite-embedding-97m-multilingual-r2` (Apache 2.0), 384 dimensions each: a better score, for
-     about 110 MB once quantised, a native runtime to ship (ONNX Runtime), and vectors whose last bits may change
-     from one processor to another;
-   - another static model, `minishlab/potion-multilingual-128M` (MIT): larger, for a lower similarity score.
-
-   Recommended: ship the static model at 256 dimensions, and measure a transformer only if the static model does
-   not beat the words on the replay (R32). The bound of 150 MB then becomes 60 MB. To confirm by the owner.
+None. The text model, the last one, was chosen on 2026-12-24 (decision 0014, § Decisions and pitfalls).
 
 ### Impacts on existing specs
 
@@ -770,5 +1190,6 @@ To report when a wave is implemented:
   suggested order and the panel "Unusual".
 - `application-theme.md`: the navigation entries "Learning" and "Load".
 - `conformance.md`: the outputs frozen with learning off, the record on (R1, R38).
-- `build.md`: the text model in the package, and the build without it.
+- `build.md`: the text model and its source record in the package, fetched at a pinned revision and checked when
+  HERMES is packaged, and the build without them (R58, decision 0014).
 - `docs/about/`: the user pages of each wave, the first saying what the record holds and how to turn it off.

@@ -95,18 +95,24 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   is unset or empty. It creates the directory, with its parents, when it does not exist, readable and writable by the
   user only where the file system has POSIX permissions. When the directory cannot be created or the store does not
   open (R2 to R4, or SQLite's error), HERMES prints "local database <file>: <message>" on the standard error and
-  exits with code 2 without listening. `hermes --version` and `hermes token set` do not open the store.
+  exits with code 2 without listening. `hermes --version` and `hermes token set` do not open the store. The
+  learning base is another file of the same directory, `learning.db`, which the store never reads nor writes
+  (`machine-learning.md` R41), and its automatic copies are in `backups/` of that directory (`machine-learning.md`
+  R42).
 - **R15.** When the owner runs `hermes --demo` (`skeleton.md` R14), HERMES opens the store on a temporary file, which
   it deletes when it stops, so a demo never reads or writes the user's data; it refreshes the cache of the demo
   project once (R16) before it listens, and a refresh that fails there is printed on the standard error, prefixed
   with "refresh: ", without stopping the demo.
 - **R16.** When the application refreshes the cache of the profile's project, HERMES reads the work items and the
-  milestones of the project from the delivery tracker, by reads only, so that nothing is written and nobody is
-  notified (PRV-03); replaces the cache with them (R9 to R12), under the tracker address and the project path of the
-  profile, each item with the entry days that the tracking of the profile gives it (R19); and gives the counts: the
-  items read, the open ones, the closed ones and the pruned ones (the counts of PRV-20). The read of the hierarchy
-  follows, and never fails the refresh (`backlog.md` R19). When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the
-  cache side of PRV-20).
+  milestones of the project from the delivery tracker, by reads only, so that nothing is written and nobody is notified
+  (PRV-03); replaces the cache with them (R9 to R12), under the tracker address and the project path of the profile,
+  each item with the entry days that the tracking of the profile gives it (R19); and gives the counts: the items read,
+  the open ones, the closed ones and the pruned ones (the counts of PRV-20). The read of the hierarchy follows, and
+  never fails the refresh (`backlog.md` R19); then the record of the learning base, when the profile has one, which
+  never fails it either (`machine-learning.md` R6, R19, R41) and, afterwards and in the background, writes the copy of
+  the day of that base (`machine-learning.md` R42) and reads the history of the work items (`machine-learning.md` R57).
+  When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the cache side of
+  PRV-20).
 
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
@@ -170,7 +176,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   reading. An item whose events cannot be read is skipped and counted. When the tracker cannot be reached,
   refuses the token, denies the access or does not know the project, the reading fails with that error and
   nothing is written; nothing is written either when no item was read. A second reading gives the same store
-  (PRV-06, PRV-26).
+  (PRV-06, PRV-26). The events read also go to the record of the learning base, when there is one, which keeps
+  them with their real days (`machine-learning.md` R6) and never fails the reading.
 - **R26.** When the page "Milestones" is shown and the tracker has a history, the page says, under its figures, or
   under its title while it lists no release (`backlog.md` R15), "The history of the tracker was never read: the days
   a work item entered its release and its state are those the refreshes saw, its creation at first sight.", or
@@ -368,7 +375,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     `WorkItem` and `Milestone`. Labels and assignees are each one column, a JSON array of texts.
   - `refreshedAt(tracker, project)` (R12): the time of the project's last refresh, or `null`.
   - `setting(tracker, project, key)` and `saveSetting(tracker, project, key, value)` (R17).
-  - `close()`: closes the driver. `StoreOpenException` carries the messages of R3 and R4.
+  - `close()`: closes the driver. `StoreOpenException` carries the messages of R3 and R4; `NewerStoreException`,
+    one of them, is what the learning base throws for a file of a newer HERMES (`machine-learning.md` R43).
 - The SQL is in `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`: the migrations `0.sqm`,
   `1.sqm`, `2.sqm` and `3.sqm`, and the queries `DescriptionBackup.sq`, `Cache.sq`, `Setting.sq` and `ReleaseNote.sq`; SQLDelight generates the database class
   `HermesDatabase` and its queries into `storage/build/`, and derives the schema from the migrations.
@@ -382,9 +390,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     `null`, on which `launch` exits with code 2.
   - `openDemoStore()` (R15): `LocalStore.open` on a temporary file, deleted by `Launch.Running.stop()` and, failing
     that, when the JVM exits.
-  - `refreshCache(tracker, store, settings)` (R16): `workItems()`, then `milestones()` when the tracker has the
-    milestones capability, then `replaceProjectCache` on `Dispatchers.IO` under `settings.apiUrl` and
-    `settings.project`; returns `RefreshCounts(items, open, closed, pruned)`.
+  - `refreshCache(tracker, store, settings, track, record)` (R16): `workItems()`, then `milestones()` when the
+    tracker has the milestones capability, then `replaceProjectCache` on `Dispatchers.IO` under `settings.apiUrl`
+    and `settings.project`, then the hierarchy and `record?.refreshed` (`machine-learning.md` § The record of a
+    refresh, as built); returns `RefreshCounts(items, open, closed, pruned)`.
   - `launch` (`Main.kt`) opens the store after it has chosen the port, and `Launch.Running` holds it and closes it
     when it stops.
 - The application image gains the JDK module `java.sql`, which the SQLite driver needs (`build.md` § Design).
@@ -427,7 +436,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
 | `replaceHistory` | `tracker`, `project`, `days: Map<Long, EntryDays>`, `stays: List<Stay>` | nothing; one transaction (R25) |
 | `historyReadAt` | `tracker`, `project` | `Instant?`, kept as the setting `historyReadAt` of the project (R25) |
-| `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?` | `BackfillCounts(items, releases, stays, skipped)`; throws `TrackerException` for an error of the project (R25) |
+| `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?`, the record of the learning base or `null` | `BackfillCounts(items, releases, stays, skipped)`; throws `TrackerException` for an error of the project (R25) |
 | `POST /refresh/history` | none | 303 to `/milestones` (R26) |
 | `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
 | `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
@@ -435,7 +444,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |
-| `refreshCache` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` | `RefreshCounts`; throws `TrackerException` when a read fails, or the store's error (R11) |
+| `refreshCache` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings`, its tracking, the record of the learning base or `null` | `RefreshCounts`; throws `TrackerException` when a read fails, or the store's error (R11) |
 
 | Constant | Value |
 |---|---|

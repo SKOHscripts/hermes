@@ -43,7 +43,7 @@ class ProfileFilesTest {
             val type = ValueType.entries.single { it.json == property["type"]!!.jsonPrimitive.content }
             val known = setOf(
                 "type", "additionalProperties", "required", "properties", "pattern", "minLength", "maxLength", "enum", "items", "minItems",
-                "maxItems", "format", "minimum",
+                "maxItems", "format", "minimum", "maximum",
             )
             assertEquals(emptySet(), property.keys - known, "keywords of '$key' that the validation does not apply")
             // A list holds strings, whose bounds and pattern are its items'.
@@ -62,6 +62,7 @@ class ProfileFilesTest {
                 maxItems = property["maxItems"]?.jsonPrimitive?.int,
                 format = property["format"]?.jsonPrimitive?.content,
                 minimum = property["minimum"]?.jsonPrimitive?.int,
+                maximum = property["maximum"]?.jsonPrimitive?.int,
             )
             listOf(rule) + if (type == ValueType.OBJECT) rulesOf(property, key) else emptyList()
         }

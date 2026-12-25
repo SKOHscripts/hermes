@@ -1,0 +1,101 @@
+itemsOfProject:
+SELECT number, title, description, state, labels, assignees, weight, author, release, parent, created_at, closed_at, due_date, workflow_state, blocked, blockers
+FROM learning_item WHERE tracker = ? AND project = ? ORDER BY number;
+
+insertItem:
+INSERT INTO learning_item (tracker, project, number, title, description, state, labels, assignees, weight, author, release, parent, created_at, closed_at, due_date, workflow_state, blocked, blockers, first_seen, seen_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- The day of the first sight stays.
+updateItem:
+UPDATE learning_item SET title = ?, description = ?, state = ?, labels = ?, assignees = ?, weight = ?, author = ?, release = ?, parent = ?,
+    created_at = ?, closed_at = ?, due_date = ?, workflow_state = ?, blocked = ?, blockers = ?
+WHERE tracker = ? AND project = ? AND number = ?;
+
+-- The work items a refresh listed, whether they changed or not.
+markSeen:
+UPDATE learning_item SET seen_at = ? WHERE tracker = ? AND project = ? AND number IN ?;
+
+seenAt:
+SELECT seen_at FROM learning_item WHERE tracker = ? AND project = ? AND number = ?;
+
+-- The work items that wait for the first reading of their history: the closed ones first, the last closed first, then
+-- the open ones (R57).
+waiting:
+SELECT number FROM learning_item
+WHERE tracker = ? AND project = ? AND read_at IS NULL
+ORDER BY state = 'CLOSED' DESC, closed_at DESC, number
+LIMIT ?;
+
+countWaiting:
+SELECT count(*) FROM learning_item WHERE read_at IS NULL;
+
+markRead:
+UPDATE learning_item SET read_at = ? WHERE tracker = ? AND project = ? AND number = ?;
+
+deleteEventsOfKinds:
+DELETE FROM learning_event WHERE tracker = ? AND project = ? AND number = ? AND kind IN ?;
+
+insertEvent:
+INSERT INTO learning_event (tracker, project, number, day, kind, value, from_tracker) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- The events of a project, in the order they were recorded.
+eventsOfProject:
+SELECT number, day, kind, value, from_tracker FROM learning_event WHERE tracker = ? AND project = ? ORDER BY id;
+
+deleteItemsOfProject:
+DELETE FROM learning_item WHERE tracker = ? AND project = ?;
+
+deleteEventsOfProject:
+DELETE FROM learning_event WHERE tracker = ? AND project = ?;
+
+countItems:
+SELECT count(*) FROM learning_item;
+
+countClosedItems:
+SELECT count(*) FROM learning_item WHERE state = 'CLOSED';
+
+countEvents:
+SELECT count(*) FROM learning_event;
+
+countForecasts:
+SELECT count(*) FROM learning_forecast;
+
+projects:
+SELECT DISTINCT tracker, project FROM learning_item ORDER BY tracker, project;
+
+-- What the base holds of each project: its work items, the closed ones among them, and those whose history waits.
+projectCounts:
+SELECT tracker, project, count(*), count(CASE WHEN state = 'CLOSED' THEN 1 END), count(CASE WHEN read_at IS NULL THEN 1 END)
+FROM learning_item GROUP BY tracker, project ORDER BY tracker, project;
+
+-- "Forget what was learned" (R8): every table, and what the base says of itself.
+deleteAllEvents:
+DELETE FROM learning_event;
+
+deleteAllForecasts:
+DELETE FROM learning_forecast;
+
+deleteAllItems:
+DELETE FROM learning_item;
+
+deleteAllMeta:
+DELETE FROM learning_meta;
+
+meta:
+SELECT value FROM learning_meta WHERE key = ?;
+
+saveMeta:
+INSERT OR REPLACE INTO learning_meta (key, value) VALUES (?, ?);
+
+saveForecast:
+INSERT OR REPLACE INTO learning_forecast (tracker, project, release, day, p50, p85, p95, scope, done, due_date)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+forecastsOfProject:
+SELECT release, day, p50, p85, p95, scope, done, due_date FROM learning_forecast
+WHERE tracker = ? AND project = ?
+ORDER BY release, day;
+
+deleteForecastsOfProject:
+DELETE FROM learning_forecast WHERE tracker = ? AND project = ?;

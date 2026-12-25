@@ -552,6 +552,33 @@
         }
       }
     },
+    "learning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "record": {
+          "type": "boolean"
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "backupDays": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "backupWeeks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 52
+        }
+      }
+    },
     "weeklyReport": {
       "type": "object",
       "additionalProperties": false,

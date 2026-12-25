@@ -227,6 +227,27 @@ you save applies at the next start of HERMES. When a start says that a token is 
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
 [settings specification](../spec/settings.md).
 
+From version 0.4.0, HERMES keeps the **history of your work items**. At each refresh it records, in the file
+`learning.db` of your data directory (`~/.local/share/hermes`), every work item of your project, open or closed, and
+what changed since the refresh before: its release, its workflow state, whether it is blocked, its labels, its weight,
+its assignees, its blockers, its closing. It also records the forecast of each open release on that day, so that you can
+later see how a forecast moved. Nothing of it is shown yet, and nothing leaves your machine: this history is what the
+learned forecasts will read when they arrive, and what is not recorded today cannot be learned later. After each
+refresh, HERMES also reads in the background the history that your tracker keeps of the work items it has not read yet,
+500 at most, the closed ones first: reads only, so that the days recorded are the real ones. HERMES says at each start
+that it records, and in which file. To turn the record off, set `learning.record` to "no" on the "Settings" page; to
+keep one project out of it, list its path under `learning.excluded`. Once a day, after the first refresh, HERMES also
+writes a compressed copy of that file into `backups/` of the data directory, checks that the copy reads back, and keeps
+the copies of the last 7 days and the first copy of each of the last 4 weeks (`learning.backupDays` and
+`learning.backupWeeks` on the "Settings" page; 0 for both writes none). If `learning.db` is damaged, HERMES sets it
+aside as `learning-damaged-<day>.db`, starts a new one, says so at its start, and deletes no copy until you have deleted
+the file set aside. To restore a copy, stop HERMES and unpack `backups/learning-<day>.db.gz` over `learning.db`. The
+"Learning" page, under "Settings", shows what is recorded: since when, how many work items, events and forecasts,
+project by project, the size of the file, and the copies kept; it never shows a title or a description. Its button
+"Forget what was learned" deletes the base and its copies after a box is ticked, and nothing else; the record then
+starts again at the next refresh, unless you turn it off. Neither the base nor its copies are encrypted yet: your data
+directory is readable by your user only, and a backup of your home directory copies them as they are. The rules are in the [machine learning specification](../spec/machine-learning.md).
+
 To show the state of the requests to a person who has no role, the administrator creates a share link on the
 "Roles" page. Whoever opens it reads the links, the work items, the milestones, the themes and the report, and
 changes nothing; the links page gives the link of its current view, filters included. "Create a new link" ends

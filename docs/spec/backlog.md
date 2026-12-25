@@ -448,8 +448,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
   (`work-queues.md` R35). For R18 it reads the links with the `LinkStore` of `LinksPage.kt` (`links.md`), once per
   request, and keeps the numbers of their work items. For R20 and R21 it reads the kept hierarchy with
   `LocalStore.hierarchy` (`Store.kt`), orders the filtered list with `inventoryOrder` and writes the task rows after
-  their item. `Store.kt`: `refreshCache` ends with `readHierarchy` (R19), which catches the tracker's refusals and
-  keeps the result under the key `hierarchy`; every refresh goes through it, the one of the button, of the
+  their item. `Store.kt`: `refreshCache` calls `readHierarchy` (R19) once the cache is replaced; it catches the
+  tracker's refusals, keeps the result under the key `hierarchy` and hands it to the record of the learning base
+  (`machine-learning.md` R5); every refresh goes through it, the one of the button, of the
   synchronisation, and those that follow a write of milestones or of theme labels. `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
   the refresh line and the check of `work-queues.md` R34.
 

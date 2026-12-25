@@ -75,17 +75,23 @@ data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val
  * Reads the label and milestone events of every cached work item of [settings]'s project from [tracker], by reads
  * only, and replaces the entry days and the state durations of [store] with what they settle (storage R25). An
  * item whose events cannot be read is skipped; an error of the whole project is thrown, and nothing is written.
+ * The events read go to [record], when there is one, with their real days (machine-learning R6).
  */
-suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, dependencies: DependencySettings?): BackfillCounts {
+internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, dependencies: DependencySettings?, record: Record?): BackfillCounts {
     val items = withContext(Dispatchers.IO) { store.workItems(settings.apiUrl, settings.project) }
     val held = holding(dependencies, GitLabTracker.WORK_ITEM_LINK)
     val states = dependencies?.workflowStates.orEmpty()
     val blockedLabel = dependencies?.blockedLabel?.ifEmpty { null }
     var skipped = 0
     // shortcut: two reads an item, one item at a time, while the page waits; read several at once and show the progress with #113.
+    val events = mutableListOf<ItemEvents>()
     val read = items.mapNotNull { item ->
         try {
-            item to itemHistory(held(item), tracker.milestoneEvents(item.number), tracker.labelEvents(item.number), states, blockedLabel)
+            val asked = record?.now()
+            val milestoneEvents = tracker.milestoneEvents(item.number)
+            val labelEvents = tracker.labelEvents(item.number)
+            if (asked != null) events += ItemEvents(item.number, milestoneEvents, labelEvents, asked)
+            item to itemHistory(held(item), milestoneEvents, labelEvents, states, blockedLabel)
         } catch (e: TrackerException) {
             if (e.reason is TrackerError.Unreachable || e.reason is TrackerError.TokenRefused || e.reason is TrackerError.AccessDenied || e.reason is TrackerError.ProjectNotFound) throw e
             skipped++
@@ -99,29 +105,35 @@ suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore, setting
     }
     val stays = read.flatMap { it.second.stays }
     if (read.isNotEmpty()) withContext(Dispatchers.IO) { store.replaceHistory(settings.apiUrl, settings.project, days, stays) }
+    record?.histories(events)
     return BackfillCounts(read.size, read.count { it.second.release != null }, stays.size, skipped)
 }
 
 /**
  * Reads the project of [settings] from [tracker], by reads only, and replaces its cache in [store], where [track]
- * gives the items their entry days (storage R16, R19).
+ * gives the items their entry days (storage R16, R19); then [record], when there is one, adds what was read to the
+ * learning base (machine-learning R6) and starts its copy of the day (R42).
  */
-suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking): RefreshCounts {
+internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts {
     val items = tracker.workItems()
     val milestones = if (Capability.MILESTONES in tracker.capabilities) tracker.milestones() else emptyList()
     val pruned = withContext(Dispatchers.IO) { store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track) }
-    readHierarchy(tracker, store, settings, items.map { it.number }.toSet())
+    val hierarchy = readHierarchy(tracker, store, settings, items.map { it.number }.toSet())
+    record?.refreshed(items, hierarchy)
+    record?.forecasts(store)
+    record?.backUp()
+    record?.catchUp(tracker)
     val open = items.count { it.state == WorkItemState.OPEN }
     return RefreshCounts(items.size, open, items.size - open, pruned)
 }
 
 /**
- * Reads the hierarchy and the last comments of the project and keeps them beside the cache (backlog R19). The cache
- * is already refreshed: a tracker that refuses either read stops nothing, and what it said is kept in their place.
- * A tracker without hierarchy is not asked.
+ * Reads the hierarchy and the last comments of the project, keeps them beside the cache (backlog R19) and returns
+ * them. The cache is already refreshed: a tracker that refuses either read stops nothing, and what it said is kept
+ * in their place. A tracker without hierarchy is not asked, and `null` is returned.
  */
-private suspend fun readHierarchy(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, cached: Set<Long>) {
-    if (Capability.HIERARCHY !in tracker.capabilities) return
+private suspend fun readHierarchy(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, cached: Set<Long>): Hierarchy? {
+    if (Capability.HIERARCHY !in tracker.capabilities) return null
     val hierarchy = try {
         val nodes = tracker.hierarchy()
         var commentsFailure: String? = null
@@ -136,6 +148,7 @@ private suspend fun readHierarchy(tracker: DeliveryTracker, store: LocalStore, s
         Hierarchy(failure = e.message.orEmpty())
     }
     withContext(Dispatchers.IO) { store.saveSetting(settings.apiUrl, settings.project, HIERARCHY_SETTING, Json.encodeToString(hierarchy)) }
+    return hierarchy
 }
 
 private const val HIERARCHY_SETTING = "hierarchy"

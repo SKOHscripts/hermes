@@ -49,9 +49,9 @@ class HomePageTest {
         val all = tiles(html)
         // Every page of the navigation but the home page itself, in its order.
         assertEquals(PAGES.drop(1).map { (address, key) -> "<a href=\"$address\">${message(key)}</a>" }, all.map { Regex("<h3>(.*?)</h3>").find(it)!!.groupValues[1] })
-        assertEquals(12, all.size)
+        assertEquals(13, all.size)
         // The tiles stand under the headings of the navigation, the home page aside.
-        assertEquals(listOf("Work items" to 4, "Releases" to 2, "Links" to 3, "Report" to 1, "Settings" to 2), groups(html))
+        assertEquals(listOf("Work items" to 4, "Releases" to 2, "Links" to 3, "Report" to 1, "Settings" to 3), groups(html))
         assertTrue(all.all { Regex("<p>[^<]+</p>\\s*<ul>\\s*(<li>[^<]+</li>\\s*)+</ul>").containsMatchIn(it) }, html)
         assertEquals(
             listOf("The work items of the project, as the last refresh read them.", "Filter by state, milestone and label", "Read the team flow and the hygiene of the backlog", "Edit one work item, or several at once", "Export the list as CSV"),
@@ -62,7 +62,7 @@ class HomePageTest {
         roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "reader" to roles.role(listOf(Permission.LINKS_READ), "reader-password")))
         assertEquals(HttpStatusCode.SeeOther, client.get("/").status)
         val reader = tiles(client.get("/") { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie("reader")}") }.bodyAsText())
-        assertEquals(12, reader.size)
+        assertEquals(13, reader.size)
         assertEquals(listOf("<a href=\"/links\">Links</a>"), reader.mapNotNull { Regex("<h3>(<a .*?)</h3>").find(it)?.groupValues?.get(1) })
         val closed = reader[1]
         assertTrue("<h3>Work items</h3>" in closed && "<p>Needs the right" in closed && "<ul>" !in closed, closed)

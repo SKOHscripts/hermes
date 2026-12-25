@@ -24,7 +24,14 @@ sqldelight {
     databases {
         create("HermesDatabase") {
             packageName.set("com.skohscripts.hermes.storage.db")
+            srcDirs.setFrom("src/commonMain/sqldelight")
             // The tables are written once, in the numbered migrations (docs/spec/storage.md § Data model).
+            deriveSchemaFromMigrations.set(true)
+        }
+        // The learning base is a file of its own, with its own migrations (docs/spec/machine-learning.md R41).
+        create("LearningDatabase") {
+            packageName.set("com.skohscripts.hermes.storage.learning")
+            srcDirs.setFrom("src/commonMain/sqldelight-learning")
             deriveSchemaFromMigrations.set(true)
         }
     }

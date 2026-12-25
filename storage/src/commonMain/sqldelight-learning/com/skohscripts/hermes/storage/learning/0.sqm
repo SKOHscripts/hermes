@@ -1,0 +1,64 @@
+-- Version 1: the learning base, a file of its own (docs/spec/machine-learning.md R5, R41).
+-- What is known of a work item, open or closed; labels, assignees and blockers are JSON arrays of texts. first_seen is
+-- the day it entered the base, seen_at the instant of the last refresh that listed it, read_at the day its history
+-- was read from the tracker, null while it waits for that first reading (R57).
+CREATE TABLE learning_item (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    state TEXT NOT NULL,
+    labels TEXT NOT NULL,
+    assignees TEXT NOT NULL,
+    weight INTEGER,
+    author TEXT,
+    release TEXT,
+    parent INTEGER,
+    created_at TEXT,
+    closed_at TEXT,
+    due_date TEXT,
+    workflow_state TEXT,
+    blocked INTEGER NOT NULL,
+    blockers TEXT NOT NULL,
+    first_seen TEXT NOT NULL,
+    seen_at TEXT NOT NULL,
+    read_at TEXT,
+    PRIMARY KEY (tracker, project, number)
+);
+
+-- What happened to a work item on a day; from_tracker is 1 when the day is the one the tracker's history gives.
+CREATE TABLE learning_event (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    day TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    value TEXT NOT NULL,
+    from_tracker INTEGER NOT NULL
+);
+
+CREATE INDEX learning_event_item ON learning_event (tracker, project, number, day);
+
+-- The forecast of an open release on a day, the last one of that day (R19): its P50, P85 and P95 ends, YYYY-MM-DD or
+-- null without one, its work items, the done ones among them, and its due date on that day.
+CREATE TABLE learning_forecast (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    release TEXT NOT NULL,
+    day TEXT NOT NULL,
+    p50 TEXT,
+    p85 TEXT,
+    p95 TEXT,
+    scope INTEGER NOT NULL,
+    done INTEGER NOT NULL,
+    due_date TEXT,
+    PRIMARY KEY (tracker, project, release, day)
+);
+
+-- What the base says of itself: the day its record began.
+CREATE TABLE learning_meta (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
