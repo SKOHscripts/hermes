@@ -261,6 +261,12 @@ br:has(+ .sub) { display: none; }
 .empty {
   font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-regular); color: var(--text-2);
 }
+/* Under the title of a page, the sentence of what is not there yet stands in the place of what will come: a frame
+   in dashes, as wide as the page, not a line lost in a void (R11). */
+main > :is(.title-row, h1) + .empty {
+  max-width: none; padding: var(--space-6) var(--space-5); text-align: center;
+  border: var(--line-width) dashed var(--separator); border-radius: var(--radius-card);
+}
 /* The name of a field is stronger than its value and its help; beside a box it is the text of a choice. */
 label, .setting > span {
   font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-medium); color: var(--text);

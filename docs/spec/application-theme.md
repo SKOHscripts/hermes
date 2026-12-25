@@ -159,6 +159,8 @@ no value of its own and nothing fetched from elsewhere.
   (`dry-run.md` R4), is as wide as a text, with its chip beside its title. The runs of "History" are folded panels
   too, the last one open, each with its table (`history.md` R5). "Report" opens on the essentials of its period, the
   period as the line under them (`weekly-report.md` R7).
+  Under the title of a page, the sentence that says nothing is there yet ("Nothing was synchronised yet.") stands
+  in a frame in dashes, as wide as the page, in the place of what will come.
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
   count in the monospace and the active one pressed; the other filters are lists, then the search field when the
@@ -1120,6 +1122,11 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   - *The copied list of "To do" keeps plain tables with inline styles* (`work-queues.md` R33): its cells now have a
     line under each row, in the hairline of the theme, and more room, in place of a full grid. The width of each
     table is left to its content: a mail client that ignores `max-width` would stretch a table set to 100 %.
+  - *A page that has nothing yet shows a frame in dashes* (R11): "History", "Release notes" and "Roles" opened on one
+    grey line under their title, which read as a page that failed to load. Only the sentence that follows the title
+    is framed: the "None." of a section of the report stays a line.
+  - *The numbers of "Learning" stand in a card of figures* (R11), as on every other page: they stood bare under
+    their heading, against the table that follows.
   - *The colon of a composed text* (R25): four texts of "To do" and one of a release were composed in code with
     ": ", which the typography of the catalogue never reached; `colon()` (`Texts.kt`) writes it.
 
