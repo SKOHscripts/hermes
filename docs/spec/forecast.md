@@ -177,8 +177,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   "overlapped by <release> by N days" (R14), separated by " · " (FCS-17). Above the table, the first figure of the
   page (`backlog.md` R15) gives the team throughput and its measurement period (FCS-01): N named "work items a week,
   over the last 12 weeks"; or N named "work items a week, since the first one done", with "none in the last 12
-  weeks" in an outlined chip; or "–" named "work items a week", with "no work item done yet: no end is projected" in
-  an outlined chip. N has one decimal, two under 1. Where the throughput is a sentence (R17, R24, `work-queues.md`
+  weeks" in an amber chip; or "–" named "work items a week", with "no work item done yet: no end is projected" in
+  an amber chip. N has one decimal, two under 1. Where the throughput is a sentence (R17, R24, `work-queues.md`
   R38), it says "Team throughput: N work items a week, over the last 12 weeks.", or "…, since the first work item
   done: none was done in the last 12 weeks.", or "Team throughput: undetermined, no work item has a done day yet. No
   end is projected.". When a cautious date is shown, a sentence under the figures says what it rests on: "Cautious
@@ -216,7 +216,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   remaining" for one), with "≈ N units" when the effort is not the count (R32); "projected end", the day of R11, or
   a dash, with "undetermined" when items remain; "cautious date (P85)", the day of R12, or a dash; and, when the
   release has one, "chance to be done by <due date>", the percentage of R34. A day that has a slip is followed by
-  "+N d" in an outlined chip when it is late, by "on time" otherwise. Under the figures, after a separator and in
+  "+N d" in an amber chip when it is late, by "on time" otherwise. Under the figures, after a separator and in
   the secondary colour: "Chance to be done by a date:" followed by "50 %", "85 %" and "95 %" each with its date of
   R12, those that have one; "The projection starts on <date>, the start date of the milestone." when the start point
   of R11 is after the day; the sentence of R32 on the scope margin; the sentence of the team throughput (R16) and

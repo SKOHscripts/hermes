@@ -295,7 +295,7 @@ class ThemesPageTest {
                 flat(html),
                 "<div class=\"actions\"><a href=\"/themes\" class=\"button button-secondary\">All themes</a><a href=\"/work-items?label=theme%3Abilling\" class=\"button button-secondary\">Its work items</a></div>",
                 "<p><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
-                    "<span class=\"chip chip-done\">development done</span><span class=\"chip chip-watch\">no state: 1</span></span></p>",
+                    "<span class=\"chip chip-done\">development done</span><span class=\"chip chip-short\">no state: 1</span></span></p>",
                 "<li><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\">#2</a></span> Title &lt;2&gt; · unassigned</li>",
             )
             assertEquals(listOf("progress: 50 % (25 % closed)", "work items: 4 (1 closed)", "open: 3 (1 must-have · 0 optional)", "without state: 1", "blocked: 1"), figures(html))

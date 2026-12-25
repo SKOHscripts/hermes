@@ -625,8 +625,10 @@ catalogue.
   that says when the history was read, above the table. The sentence went under the figures it explains; the button
   is asked once a month, so it is neither the main button nor a text button like "Refresh".
 - **A closed item is green, an incomplete one outlined** (2026-12-24, #204): "closed" is "done" in the theme, and an
-  item that lacks a milestone or an assignee is to watch, never an error. An open item and a complete one are plain
-  chips: the word and the figure are always there, the colour only repeats them. The type stays a word (above).
+  item that lacks a milestone or an assignee falls short, never an error: the outline of a measure, which stays quiet
+  down a column, where the amber of "to watch" would not (`application-theme.md` R8, 2026-12-25). An open item and a
+  complete one are plain chips: the word and the figure are always there, the colour only repeats them. The type stays a
+  word (above).
 - **The split rate is the share written in the counter of the tracked requests** (2026-12-23, #175), as in the
   reference, whose header has no other figure for it; a half goes to the even number, as the reference rounds and
   as the other shares of the application do (`themes.md`, `forecast.md`).

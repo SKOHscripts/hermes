@@ -269,7 +269,7 @@ private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: In
         }
         if (state.nearFinal) chip(message("themes.nearFinal"), "done")
     }
-    if (withoutState > 0) chip(message("theme.noState", "$withoutState"), "watch")
+    if (withoutState > 0) chip(message("theme.noState", "$withoutState"), "short")
 }
 
 private fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {

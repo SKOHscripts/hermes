@@ -351,7 +351,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
   blocks, then what is lifted, each work item as "#<number>" linked, followed by "(not in the cache)" when it was
   not read and then linked by the profile's work item address, each request as "request #<number>" linked by the
   profile's request address, separated by commas; the day the item became blocked, when the cache holds it
-  (`storage.md` R19); and "blocked", in an outlined chip (`application-theme.md` R8), or "can be unblocked". Without such an item, or without the `dependencies` object
+  (`storage.md` R19); and "blocked", in an amber chip (`application-theme.md` R8), or "can be unblocked". Without such an item, or without the `dependencies` object
   of the profile, there is no panel.
 - **R38.** When the panel of R37 is shown and themes are on a cycle, it names them and says that removing one of
   their dependencies orders them. On the themes page, when the order of R34 holds a theme, the panel also shows

@@ -108,8 +108,8 @@ class CategorisationPageTest {
                 "<caption>Work items to categorise of $PROJECT</caption>",
                 "<span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a></span> Export &lt;all&gt;", "<td><span class=\"mono\">2026-03-16</span></td>",
                 // What a row has is in chips, what it lacks or must specify in outlined ones, as its score while a criterion is missing.
-                "<span class=\"chips\"><span class=\"chip\">theme:billing</span><span class=\"chip chip-watch\">to specify</span></span>",
-                "<span class=\"chips\"><span class=\"chip chip-watch\">missing</span></span>", "<td><span class=\"chip chip-watch\">2/3</span></td>",
+                "<span class=\"chips\"><span class=\"chip\">theme:billing</span><span class=\"chip chip-short\">to specify</span></span>",
+                "<span class=\"chips\"><span class=\"chip chip-short\">missing</span></span>", "<td><span class=\"chip chip-short\">2/3</span></td>",
                 "<select name=\"label\" form=\"fix-12\" aria-label=\"Theme of #12\">", "<option value=\"\">add none</option>", "<option value=\"\">no change</option>",
                 "<option>theme:billing:invoices</option>", "<form action=\"/categorisation/12\" method=\"post\" id=\"fix-12\">",
                 "<input type=\"hidden\" name=\"back\" value=\"\">", "<button type=\"submit\" aria-label=\"Save the labels of #12\">Save</button>",

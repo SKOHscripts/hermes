@@ -67,7 +67,8 @@ class ThemeTest {
         val client = createClient { followRedirects = false }
         val types = mapOf(
             "tokens.css" to "text/css", "theme.css" to "text/css", "app.css" to "text/css", "app.js" to "text/javascript",
-            "fonts/JetBrainsMono-Regular.woff2" to "font/woff2", "fonts/JetBrainsMono-Bold.woff2" to "font/woff2", "fonts/OFL.txt" to "text/plain",
+            "fonts/Inter-Variable.woff2" to "font/woff2", "fonts/JetBrainsMono-Regular.woff2" to "font/woff2", "fonts/JetBrainsMono-Bold.woff2" to "font/woff2",
+            "fonts/OFL.txt" to "text/plain", "fonts/OFL-Inter.txt" to "text/plain",
         )
         for ((file, type) in types) {
             val answer = client.get("/assets/$file")
@@ -75,11 +76,12 @@ class ThemeTest {
         }
         // The suite's files are the pin's: the tokens name the fonts that are served, and the components read the tokens.
         val tokens = client.get("/assets/tokens.css").bodyAsText()
-        for (font in listOf("JetBrainsMono-Regular.woff2", "JetBrainsMono-Bold.woff2")) assertTrue("url(\"fonts/$font\")" in tokens, font)
+        for (font in listOf("Inter-Variable.woff2", "JetBrainsMono-Regular.woff2", "JetBrainsMono-Bold.woff2")) assertTrue("url(\"fonts/$font\")" in tokens, font)
         assertTrue("--accent:" in tokens && "prefers-color-scheme: dark" in tokens)
         assertTrue("var(--accent)" in client.get("/assets/theme.css").bodyAsText())
         assertEquals("wOF2", client.get("/assets/fonts/JetBrainsMono-Bold.woff2").readRawBytes().decodeToString(0, 4))
-        assertTrue("SIL OPEN FONT LICENSE" in client.get("/assets/fonts/OFL.txt").bodyAsText())
+        assertEquals("wOF2", client.get("/assets/fonts/Inter-Variable.woff2").readRawBytes().decodeToString(0, 4))
+        for (licence in listOf("OFL.txt", "OFL-Inter.txt")) assertTrue("SIL OPEN FONT LICENSE" in client.get("/assets/fonts/$licence").bodyAsText(), licence)
 
         for (other in listOf("/assets/", "/assets/other.css", "/assets/fonts/")) assertEquals(HttpStatusCode.NotFound, client.get(other).status, other)
         // Nothing outside the folder: the catalogue is a resource next to it.

@@ -457,7 +457,7 @@ class BacklogPageTest {
             for (part in listOf(
                 "<td><span class=\"chip chip-done\">closed</span></td>", "<td><span class=\"chip\">open</span></td>",
                 "<td><span class=\"chips\"><span class=\"chip\">state::doing</span><span class=\"chip\">theme:core</span><span class=\"chip\">bug</span></span></td>",
-                "<td><span class=\"chip\">4/4</span></td>", "<span class=\"chip chip-watch\">2/4</span><br><span class=\"muted\">no theme, no assignee</span>",
+                "<td><span class=\"chip\">4/4</span></td>", "<span class=\"chip chip-short\">2/4</span><br><span class=\"muted\">no theme, no assignee</span>",
                 "<td><span class=\"mono\">1.0</span></td>", "<td><span class=\"mono\">2026-03-10</span></td>",
             )) assertTrue(part in html, part)
             assertFalse("javascript:" in html)

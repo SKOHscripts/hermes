@@ -390,8 +390,8 @@ private fun SPAN.draftLine(note: ReleaseNote) {
 private fun FlowOrPhrasingContent.draftChip(note: ReleaseNote) {
     val state = draftState(note)
     when {
-        state.included == 0 -> chip(message("releaseNote.state.noSection"), "watch")
-        state.withoutText > 0 -> chip(message("releaseNote.state.withoutText", state.withoutText), "watch")
+        state.included == 0 -> chip(message("releaseNote.state.noSection"), "short")
+        state.withoutText > 0 -> chip(message("releaseNote.state.withoutText", state.withoutText), "short")
         else -> chip(message("releaseNote.state.ready"))
     }
 }

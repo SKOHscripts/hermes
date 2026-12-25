@@ -130,7 +130,7 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
 - **R14.** When the links page is shown with a request tracker in the profile, "Workbook of the priorities", a
   folded panel after the tables (`links.md` R3), holds the link "Export the links as a workbook", which keeps the
   filters of the view, and the form of R13. Its closed line says the last import: "Last import: <local time>, <n>
-  days ago." with "day" in the singular for one, followed by the outlined chip "to import again" from
+  days ago." with "day" in the singular for one, followed by the amber chip "to import again" from
   `priorities.reimportAfterDays` days, 5 when the profile does not say; or "No workbook was imported yet." (PRI-07).
 
 - **R15.** When an import read at least one request that had a link and created none, and the key of the request

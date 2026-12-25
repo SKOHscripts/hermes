@@ -200,7 +200,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                                         td { +name }
                                         td { span("chips") { for (permission in Permission.entries) if (permission.key in one.permissions) chip(label(permission)) } }
                                         // A role that is not enabled signs nobody in: the one to look at (application-theme R8).
-                                        td { if (one.enabled) chip(message("roles.enabled")) else chip(message("roles.disabled"), "watch") }
+                                        td { if (one.enabled) chip(message("roles.enabled")) else chip(message("roles.disabled"), "short") }
                                         td {
                                             form(action = "/roles/delete", method = FormMethod.post) {
                                                 hiddenInput(name = "name") { value = name }

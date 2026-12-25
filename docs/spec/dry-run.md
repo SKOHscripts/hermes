@@ -55,13 +55,13 @@ still asks first.
   goes on with "Its dry run is unchanged: --dry-run is ignored."
 - **R4.** The page "Synchronise" says the state of the mode in a card, "Dry run" with a chip beside it, and changes
   it:
-  - on: the outlined chip "on", "The dry run is on: HERMES reads everything, and lists what it would write instead of
+  - on: the amber chip "on", "The dry run is on: HERMES reads everything, and lists what it would write instead of
     writing it.", then, in the secondary colour, "Once it is off, the synchronisations and the edits are written to
     <project> on <host>, and the tracker notifies the people concerned." and the button "Turn the dry run off"; the
     link "Preview the synchronisation" is not shown, as the button of the page does the same;
   - off: the plain chip "off", "The dry run is off: HERMES writes to the tracker." and the button "Turn the dry run
     on";
-  - on by R3: the outlined chip "on", "HERMES was started with --dry-run: the dry run stays on until HERMES is
+  - on by R3: the amber chip "on", "HERMES was started with --dry-run: the dry run stays on until HERMES is
     started without it.", and no button.
 
   The buttons send `POST /sync/dry-run`, which comes back to the page (303) with "The dry run is now on." or "The dry

@@ -53,14 +53,16 @@ no value of its own and nothing fetched from elsewhere.
   header (`exports-and-sharing.md` R11).
 - **R5.** The rows of the navigation are the theme's own components. For the rest, the application's stylesheet
   gives the elements of the pages the look of the theme's components: the page frame, headings, tables as data
-  tables (on a card, a separator between rows, the header kept in view, the veil on the row under the pointer),
+  tables (on a card, the header on the sunken colour, a hairline between rows, the header kept in view, the veil on
+  the row under the pointer),
   buttons as pills, fields, groups of fields as cards, the notices (a status, an alert in the error colours, a
   note), the tiles of the home page. It writes no colour, length or font of its own: every value reads a token. No
   page writes a style of its own either: only what a copy takes keeps inline styles (the to-do list, the summary of
   a theme, the table of the links to copy), and a drawing, the burn-up of a version or the bar of a release, takes
   its size from the stylesheet. No page is wider than a screen of 360 px: under 40rem of width, a table wider than
-  the page scrolls sideways inside its card, and a word longer than its line, the path of a file, breaks. Under
-  its title, a page that reads the project names it and its tracker in one line, in the secondary colour.
+  the page scrolls sideways inside its card, and a word longer than its line, the path of a file, breaks. A card of
+  the application, the card of a table and a group of fields, has the hairline edge of the theme's cards (theme
+  R12). Under its title, a page that reads the project names it and its tracker in one line, in the secondary colour.
 - **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
   followed, it is shown at the scroll position it was left at (CFG-35).
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and loses
@@ -68,27 +70,30 @@ no value of its own and nothing fetched from elsewhere.
   such forms and neither a link nor a table goes with them: its name would open on nothing. The gate refuses them in
   any case (`exports-and-sharing.md` R11).
 - **R8.** When a page tells what needs attention, it writes the word in a chip of the suite theme, and the word is
-  always there: the risk of a release (green for "done", red for "overdue", an outline for "at risk", a plain chip
-  otherwise), the verdict of a go/no-go (green for "GO", red for "NO GO"), an overloaded or late release in the load
-  of the roadmap (red), a change for the worse in the weekly report (an outline), a blocked item in the panel of the
-  dependencies (an outline, `dependencies.md` R37), a hierarchy or last comments that the last refresh could not
-  read (an outline, `backlog.md` R21), a release of the capacity panel that is overdue (red) or above the team
-  throughput (an outline, `work-queues.md` R38), and a work item of the links that is shared by several requests (an
-  outline) or whose requests are all resolved (green, `links.md` R26), in the inventory, a closed work item (green)
-  and a completeness that lacks points (an outline, `backlog.md` R4, R5), and, on the page of the milestones, a
-  closed milestone (green) and a team throughput that the last weeks do not give (an outline, `forecast.md` R16), on
-  the dashboard of a version, a projected end or a cautious date that is late (an outline, `forecast.md` R17), and,
-  on "Categorise", a criterion that is missing, a theme to specify and a score short of its criteria (an outline,
-  `categorisation.md` R10), and, on the pages of the themes, a state whose development is done (green) and the open
-  items without state (an outline, `themes.md` R4, R8), and, on the pages of the release notes, a draft or a section
-  whose PDF would lack a text (an outline, `release-notes.md` R15), and, on "Links", the status of a resolved
-  request (green), a drift (an outline), a sync that failed (red, `links.md` R10, R16) and the workbook to import
-  again (an outline, `collaborative-priorities.md` R14), and, on "Synchronise", the dry run while it is on (an
-  outline, `dry-run.md` R4), and, on "History", the outcome of an entry and the notes and failures of a run (green
-  for "done", an outline for a note, red for a failure, `history.md` R5), and, on "Report", the state of a work item
-  to raise (green when closed, `weekly-report.md` R9), and, on "Roles", a role that is not enabled (an outline,
-  `roles-permissions.md` R12). The bar of a release on the roadmap is red when the release is late or overloaded,
-  green when it is done, and of the colour of the text otherwise (parts of FCS-29 and RPT-07).
+  always there. Green says done, red says late, failed or refused, amber says to watch, and an outline says a
+  measure that falls short or a note, since a column of them must stay quiet (theme R13): the risk of a release
+  (green for "done", red for "overdue", amber for "at risk", a plain chip otherwise), the verdict of a go/no-go
+  (green for "GO", red for "NO GO"), an overloaded or late release in the load of the roadmap (red), a change for
+  the worse in the weekly report (amber), a blocked item in the panel of the dependencies (amber,
+  `dependencies.md` R37), a hierarchy or last comments that the last refresh could not read (amber, `backlog.md`
+  R21), a release of the capacity panel that is overdue (red) or above the team throughput (amber,
+  `work-queues.md` R38), and a work item of the links that is shared by several requests (amber) or whose requests
+  are all resolved (green, `links.md` R26), in the inventory, a closed work item (green) and a completeness that
+  lacks points (an outline, `backlog.md` R4, R5), and, on the page of the milestones, a closed milestone (green)
+  and a team throughput that the last weeks do not give (amber, `forecast.md` R16), on the dashboard of a version,
+  a projected end or a cautious date that is late (amber, `forecast.md` R17), and, on "Categorise", a criterion
+  that is missing, a theme to specify and a score short of its criteria (an outline, `categorisation.md` R10),
+  and, on the pages of the themes, a state whose development is done (green) and the open items without state (an
+  outline, `themes.md` R4, R8), and, on the pages of the release notes, a draft or a section whose PDF would lack
+  a text (an outline, `release-notes.md` R15), and, on "Links", the status of a resolved request (green), a drift
+  (amber), a sync that failed (red, `links.md` R10, R16) and the workbook to import again (amber,
+  `collaborative-priorities.md` R14), and, on "Synchronise", the dry run while it is on (amber, `dry-run.md` R4),
+  and, on "History", the outcome of an entry and the notes and failures of a run (green for "done", an outline
+  for a note, red for a failure, `history.md` R5), and, on "Report", the state of a work item to raise (green when
+  closed, `weekly-report.md` R9), and, on "Roles", a role that is not enabled (an outline, `roles-permissions.md`
+  R12), and, on "Learning", a base set aside and a restore that waits (amber, `machine-learning.md` R43, R44). The
+  bar of a release on the roadmap is red when the release is late or overloaded, green when it is done, and of the
+  colour of the text otherwise (parts of FCS-29 and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
   team" on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links",
   "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
@@ -220,7 +225,9 @@ no value of its own and nothing fetched from elsewhere.
   that hold a copy writes an inline style, and the two drawings are sized by the stylesheet
   (`tools/test_application_theme.py::ApplicationThemeTest.test_pages_write_no_style_of_their_own`); the rows of the
   navigation are components of the theme at the pin, and the stylesheet only draws the line under them
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the rule of the
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the cards of
+  the application have the hairline edge, and a table the header of the theme's
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_cards_have_an_edge`); the rule of the
   narrow screen is in the stylesheet, and leaves a table with inline styles alone
   (`tools/test_application_theme.py::ApplicationThemeTest.test_narrow_screen_keeps_a_table_in_its_card`); the thirteen
   pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider than the screen,
@@ -235,7 +242,7 @@ no value of its own and nothing fetched from elsewhere.
   a folded panel and a menu that hold nothing else, and the banner follows the header
   (`ThemeTest.kt::hidesTheFormsOfASharedView`).
 - R8: a done release, one at risk, a late end and an overload with their chips, the two coloured bars and the third
-  left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its outlined chip, one for the
+  left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its amber chip, one for the
   better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
   `forecast.md` R20; the chips of "Links", by the tests of `links.md` R10 and R16; the chip of the dry run, by the
   test of `dry-run.md` R4; the chips of "History", by the test of `history.md` R5; the chips of "To raise", by the
@@ -320,7 +327,7 @@ None. The script keeps the path and the position of the page in the session stor
 
 | Address | Answer |
 |---|---|
-| `GET /assets/<file>` | `tokens.css`, `theme.css`, `app.css`, `app.js`, `fonts/JetBrainsMono-Regular.woff2`, `fonts/JetBrainsMono-Bold.woff2`, `fonts/OFL.txt` (R1). |
+| `GET /assets/<file>` | `tokens.css`, `theme.css`, `app.css`, `app.js`, `fonts/Inter-Variable.woff2`, `fonts/JetBrainsMono-Regular.woff2`, `fonts/JetBrainsMono-Bold.woff2`, `fonts/OFL.txt`, `fonts/OFL-Inter.txt` (R1). |
 
 ### Traceability
 
@@ -396,10 +403,20 @@ None. The script keeps the path and the position of the page in the session stor
   way, is a second such block (`work-queues.md` R39).
 - **Native progress bars stay**, in a neutral colour: the text bars in block characters of the portal are text in
   a page of text; here a bar is an element that says its value to assistive technologies.
-- **Colour where something is to do, and only there** (2026-12-19, #37): green says done, red says late, overrun
-  or refused, an outline says "to watch", as the suite's direction has it. A change for the better, a release
-  that is on time and the passing checks of a go/no-go keep the colour of the text. Rejected: the green and red
-  arrows of the reference on every change.
+- **Colour where something is to do, and only there** (2026-12-19, #37): green says done, red says late, overrun or
+  refused, an outline says "to watch", as the suite's direction had it then (amber since 2026-12-25, below). A change
+  for the better, a release that is on time and the passing checks of a go/no-go keep the colour of the text.
+  Rejected: the green and red arrows of the reference on every change.
+- **Amber says "to watch", an outline says "short"** (owner, 2026-12-25, #242, SKOHscripts/wip#74): the suite
+  theme gives "to watch" a tint, between the green of "done" and the red of "late". A page keeps it for what asks
+  for a look: a risk, a block, a drift, a dry run that is on, something held back. A measure that falls short (a
+  completeness, a score, a missing criterion, items without state, a text that a PDF would lack), a note of the
+  history and a role that is not enabled keep the outline, the theme's `chip-short`: they fill columns, and a
+  column of amber would say that every row is at risk.
+- **A document that leaves the application follows the softer ink** (2026-12-25, #242): the colour of the text of
+  the theme went from `#000000` to `#1C1C1E`, and R14 reads it by the name of its token, so a PDF and a copied
+  table print it. Rejected: black kept for what is printed, which would type a colour by hand (R14) for a
+  difference that paper does not show.
 - **No chip in a copied list** (2026-12-19, #37): the classes of a chip do not survive a paste into a mail; the
   lists made to be copied keep their inline styles on a light sheet.
 - **Pitfall**: the shared components set the margins of headings and paragraphs to zero; the application's

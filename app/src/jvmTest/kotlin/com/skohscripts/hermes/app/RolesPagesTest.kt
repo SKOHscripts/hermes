@@ -238,7 +238,7 @@ class RolesPagesTest {
         )
         // A role that is not enabled is the one to look at: its state is outlined.
         roles.save(roles.roles() + ("Off" to roles.role(READER, "off-pass", enabled = false)))
-        assertParts(client.page("/roles", boss).bodyAsText(), "<td><span class=\"chip chip-watch\">not enabled</span></td>")
+        assertParts(client.page("/roles", boss).bodyAsText(), "<td><span class=\"chip chip-short\">not enabled</span></td>")
         roles.save(roles.roles() - "Off")
 
         suspend fun deleted(vararg fields: Pair<String, String>): String? {

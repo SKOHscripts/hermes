@@ -239,7 +239,7 @@ private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, q
                 td { +(item.author ?: message("categorise.unknownAuthor")) }
                 td { span(MONO) { +item.createdAt?.take(10).orEmpty() } }
                 criteria.forEachIndexed { rank, criterion -> td { cell(row, rank, criterion, offered[rank]) } }
-                td { chip("${row.score}/${criteria.size}", "watch".takeIf { row.score < criteria.size }) }
+                td { chip("${row.score}/${criteria.size}", "short".takeIf { row.score < criteria.size }) }
                 td {
                     if (offered.any { it.isNotEmpty() }) {
                         form(action = "/categorisation/${item.number}", method = FormMethod.post) {
@@ -262,10 +262,10 @@ private fun FlowContent.cell(row: Categorised, rank: Int, criterion: Criterion, 
     val values = row.values[rank]
     // What the row has, each value in a chip; what it lacks stands out in an outlined one (application-theme R8).
     span("chips") {
-        if (values.isEmpty()) chip(message("categorise.missing"), "watch")
+        if (values.isEmpty()) chip(message("categorise.missing"), "short")
         for (value in values) {
             chip(value)
-            if (value in row.imprecise) chip(message("categorise.toSpecify"), "watch")
+            if (value in row.imprecise) chip(message("categorise.toSpecify"), "short")
         }
     }
     if (offered.isEmpty()) return

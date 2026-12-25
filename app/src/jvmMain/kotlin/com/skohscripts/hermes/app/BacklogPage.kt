@@ -309,7 +309,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
                         td { if (item.labels.isNotEmpty()) span("chips") { for (label in item.labels) chip(label) } }
                         td {
                             // An incomplete item is to watch: an outline, and what is missing in words under it.
-                            chip("${score.points}/${score.possible}", "watch".takeIf { score.missing.isNotEmpty() })
+                            chip("${score.points}/${score.possible}", "short".takeIf { score.missing.isNotEmpty() })
                             if (score.missing.isNotEmpty()) under { +score.missing.joinToString(", ") { message("completeness.missing", message("completeness.$it")) } }
                         }
                         td { item.updatedAt?.take(10)?.let { span(MONO) { +it } } }

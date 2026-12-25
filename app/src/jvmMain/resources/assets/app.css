@@ -132,18 +132,20 @@ progress, meter { accent-color: var(--text-2); }
 [role="note"] { color: var(--text-2); }
 
 /* ---- Tables as data tables; a table that a copy takes keeps its inline styles ---------------------------------- */
+/* The card of a table has the hairline edge of the theme's cards (R5): a shadow of no blur, which takes no room. */
 table:not([style]) {
   border-collapse: separate; border-spacing: 0; background: var(--card); border-radius: var(--radius-card);
+  box-shadow: 0 0 0 var(--line-width) var(--hairline);
 }
 table:not([style]) :is(th, td) { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; }
 table:not([style]) thead th {
-  position: sticky; top: 0; z-index: 1; background: var(--card); color: var(--text-2);
-  font-size: var(--type-label-m); line-height: var(--line-label-m); font-weight: var(--weight-bold);
+  position: sticky; top: 0; z-index: 1; background: var(--sunken); color: var(--text-2);
+  font-size: var(--type-label-m); line-height: var(--line-label-m); font-weight: var(--weight-semibold);
   border-bottom: var(--line-width) solid var(--separator);
 }
 table:not([style]) thead th:first-child { border-top-left-radius: var(--radius-card); }
 table:not([style]) thead th:last-child { border-top-right-radius: var(--radius-card); }
-table:not([style]) tbody tr + tr > * { border-top: var(--line-width) solid var(--separator); }
+table:not([style]) tbody tr + tr > * { border-top: var(--line-width) solid var(--hairline); }
 table:not([style]) tbody tr:hover > * { background: var(--veil-hover); }
 table:not([style]) tbody th { font-weight: var(--weight-medium); }
 table:not([style]) caption { padding: var(--space-3) var(--space-3) var(--space-1); text-align: left; font-weight: var(--weight-bold); }
@@ -188,7 +190,11 @@ p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(-
 .setting code { min-width: 0; }
 .setting > small { max-width: var(--measure); color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s); }
 ::placeholder { color: var(--text-2); opacity: 1; }
-fieldset { min-width: 0; border: 0; padding: var(--space-4) var(--space-5); background: var(--card); border-radius: var(--radius-card); }
+/* A group of fields is a card, with the hairline edge of the theme's cards (R5). */
+fieldset {
+  min-width: 0; border: 0; padding: var(--space-4) var(--space-5); background: var(--card); border-radius: var(--radius-card);
+  box-shadow: 0 0 0 var(--line-width) var(--hairline);
+}
 /* A legend drawn inside its card, not on its edge. */
 legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); font-weight: var(--weight-bold); }
 legend + * { clear: both; }

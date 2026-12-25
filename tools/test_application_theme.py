@@ -58,6 +58,25 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual([".app-bar > .subtabs, .app-row:not(:has(+ .subtabs))"], [selector for selector, _ in rules])
         self.assertEqual(["border-bottom"], re.findall(r"([a-z-]+)\s*:", rules[0][1]))
 
+    def test_cards_have_an_edge(self):
+        """application-theme R5: the card of a table and a group of fields have the hairline edge of the theme's cards, and a table the header and the rules of the theme's."""
+        theme = re.sub(r"/\*.*?\*/", "", (ROOT / "wip" / "tools" / "suite" / "theme.css").read_text(encoding="utf-8"), flags=re.DOTALL)
+        edge = re.search(r"\.card \{[^}]*box-shadow: ([^;]+);", theme).group(1)
+        self.assertEqual("0 0 0 var(--line-width) var(--hairline)", edge)
+        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
+        rules = {}
+        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet):
+            rules.setdefault(selector.strip(), {}).update(re.findall(r"([a-z-]+):\s*([^;]+);", body))
+        for card in ("table:not([style])", "fieldset"):
+            self.assertEqual(edge, rules[card]["box-shadow"], card)
+            self.assertEqual("var(--card)", rules[card]["background"], card)
+        # The header and the rules between rows are those of the theme's data table.
+        header = dict(re.findall(r"([a-z-]+):\s*([^;]+);", re.search(r"\.data thead th \{([^}]*)\}", theme).group(1)))
+        ours = rules["table:not([style]) thead th"]
+        for name in ("background", "font-weight", "color"):
+            self.assertEqual(header[name], ours[name], name)
+        self.assertEqual(re.search(r"\.data tbody tr \+ tr > \* \{([^}]*)\}", theme).group(1).strip(), "border-top: " + rules["table:not([style]) tbody tr + tr > *"]["border-top"] + ";")
+
     def test_narrow_screen_keeps_a_table_in_its_card(self):
         """application-theme R5: under 40rem a table scrolls sideways inside its card, but for a table with inline styles, whose block scrolls as a whole."""
         sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
