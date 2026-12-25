@@ -576,11 +576,16 @@ no value of its own and nothing fetched from elsewhere.
   class `ZERO`, "zero", from `recedes(text)`, one function that knows the values that say nothing;
   `labelChip(label, themePrefix)` (`Tables.kt`) writes the tag of a label, `chip chip-label`, with its scope in a
   `span` of class `scope`, from the theme prefix of the profile, which "Work items" and "Categorise" give it.
-- The dots (R22): `themeDots(themes)` (`ThemesPage.kt`) gives each theme of the project its index, 1 to 5 or none,
-  once per page, from the list of `themes.md` R1; `kind kind-<n>` on the name of a theme and on the tag of its
-  label. `assets/app.css` draws the dot before the name from `kind-1` to `kind-5`, `dot` wide.
-- The bars (R23): `bar` (`Tables.kt`) takes the state of its row, "done", "late" or "watch", as a class of its
-  `progress`; `assets/app.css` draws the track and the value with the two engines' pseudo-elements.
+- The dots (R22): `themeDots(cached, settings)` (`ThemesPage.kt`) gives each theme of the first level its place,
+  once per page, from the themes that the cached work items bear (`themes.md` R1); `ThemeDots.of(theme)` and
+  `ThemeDots.ofLabel(label)` give the classes `KIND`, "kind", and `kind-<n>` for the first five: on the `span`
+  around the name of a theme in the overview, on the `h1` of its report (`pageTitle`, its `mark`) and on the tag of
+  its label (`labelChip`, its `kind`). `assets/app.css` draws the dot before the name, `dot` wide, in the secondary
+  colour, then in `kind-1` to `kind-5`.
+- The bars (R23): `bar` (`Tables.kt`) takes the state of its row, a `BarState`, "done", "late" or "watch", as the
+  class of its `progress`; `progressBar` (`ReleasePages.kt`) gives it from the risk of a release, the overview of
+  the themes at 100 %. `assets/app.css` draws the track and the value with the two engines' pseudo-elements, each
+  in a rule of its own, and gives the bar back to the browser when the colours of the system are forced.
 - The band (R24): `pagesNav` (`ToDoView.kt`) wraps the first row in a `div` of class `app-band`, which holds the
   row at the width of the page; `assets/app.css` colours the band and what stands on it.
 - French typography (R25): `message` (`Texts.kt`) passes a French text, once its arguments are in place, through
@@ -870,7 +875,17 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   the source of their colours is asked): tokens can be tested for contrast and told apart with a colour-vision
   deficiency, the colour of a label in the tracker cannot. By first level, or the sub-themes of one theme would
   take the five colours. By the whole list of the project, or the colour of a theme would change with a filter.
-  Rejected: the colours of the tracker; a hash of the name, which gives two neighbours the same hue.
+  Rejected: the colours of the tracker; a hash of the name, which gives two neighbours the same hue. The list is
+  the themes that a cached work item bears (`themes.md` R1), the one list every page can read: a theme of the
+  tracker that no work item bears has no place in it, and the title of its report has the neutral dot.
+- **The dot is drawn before the name, by the stylesheet** (2026-12-25, #244): a `::before` of the element that
+  holds the name, so that the markup holds no element without text, and a copy of the page takes the name alone.
+  Each colour has its rule (`.kind-1::before`…): a property of the application's own that the classes would set
+  would not be a token of the suite (R5).
+- **Each engine has its own rules for the bar** (2026-12-25, #244): a selector list that holds a pseudo-element
+  an engine does not know is dropped whole by that engine. With forced colours a ground is not drawn, so the
+  stylesheet gives the bar back to the browser there (`appearance: auto`); the dots are not drawn then, and the
+  names stay.
 - **A bar has a colour only with a state** (owner, 2026-12-25, #242): reopens "bars are neutral" for done, late and
   at risk. The four colours are not told apart by hue alone under a red-green deficiency: the percentage and the
   chip stay.

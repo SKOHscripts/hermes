@@ -21,6 +21,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
+import kotlinx.html.span
+import kotlinx.html.stream.createHTML
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -92,6 +94,53 @@ class ThemesPageTest {
     private fun lines(html: String) = Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]) }.toList()
 
     /** The figures of the page: "name: value", with the note in parentheses. */
+    /**
+     * application-theme R22, R23: the themes of the first level have their dot in alphabetical order, a theme of a deeper level
+     * the dot of its first level and the sixth the neutral one, on the overview, on the title of a report and on the tag of a label,
+     * the same when a filter shows one theme alone; the bar of a theme whose work items are all done is green, and no other.
+     */
+    @Test
+    fun dotsTheThemes() {
+        val names = listOf("alpha", "beta", "delta", "epsilon", "gamma", "zeta")
+        val six = names.mapIndexed { index, name -> item(index + 1L, "theme:$name", "state::doing", open = name != "zeta") } +
+            item(7, "theme:beta:deep", "state::doing") + item(8, "theme:alpha", open = false) + item(9, "theme:zeta", open = false) + item(10, "theme:zeta", open = false) +
+            item(11, "theme::legacy")
+        store.replaceProjectCache(API, PROJECT, six, emptyList())
+        val settings = profile.dependencies!!.themes!!
+        val dots = themeDots(six, settings)!!
+        assertEquals(listOf("kind kind-1", "kind kind-2", "kind kind-3", "kind kind-4", "kind kind-5", "kind"), names.map(dots::of))
+        assertEquals("kind kind-2", dots.of("beta:deep"))
+        assertEquals("kind", dots.of("unknown"))
+        assertEquals(listOf("kind kind-5", "kind kind-2", null, null, null), listOf("theme:gamma", "theme:beta:deep", "state::doing", "theme:", "theme::legacy").map(dots::ofLabel))
+        // The order is that of the whole project: one theme shown alone keeps its dot.
+        assertEquals("kind kind-5", themeDots(six, settings)!!.of("gamma"))
+        assertEquals(null, themeDots(six, null))
+
+        page("/themes") { html ->
+            val flat = flat(html)
+            val rows = Regex("<td class=\"col-main\"[^>]*><span class=\"(kind[^\"]*)\"><a href=\"/themes/[^\"]+\">([^<]+)</a></span>").findAll(flat).map { it.groupValues[2] to it.groupValues[1] }.toList()
+            assertEquals(
+                listOf("alpha" to "kind kind-1", "beta" to "kind kind-2", "deep" to "kind kind-2", "delta" to "kind kind-3", "epsilon" to "kind kind-4", "gamma" to "kind kind-5", "zeta" to "kind"),
+                rows,
+            )
+            // The bar of a theme: green when all its work items are done, neutral otherwise.
+            val bars = Regex("<a href=\"/themes/([^\"]+)\">.*?<progress( class=\"[a-z]+\")? max=\"100\" value=\"(\\d+)\"").findAll(flat).map { Triple(it.groupValues[1], it.groupValues[3], it.groupValues[2]) }.toList()
+            assertEquals(listOf(Triple("alpha", "70", ""), Triple("zeta", "100", " class=\"done\"")), bars.filter { it.first in setOf("alpha", "zeta") })
+            assertEquals(1, bars.count { it.third.isNotEmpty() }, flat)
+        }
+        page("/themes/gamma") { html -> assertParts(html, "<h1 class=\"kind kind-5\">Theme theme:gamma</h1>") }
+        page("/themes/beta:deep") { html -> assertParts(html, "<h1 class=\"kind kind-2\">Theme theme:beta:deep</h1>") }
+        page("/themes/zeta") { html -> assertParts(html, "<h1 class=\"kind\">Theme theme:zeta</h1>") }
+        page("/themes") { html -> assertParts(html, "<h1>Themes</h1>") }
+        // The tag of a theme label has the dot of its theme, the other labels none.
+        val tag = createHTML(prettyPrint = false).span { labelChip("theme:gamma", dots.prefix, dots.ofLabel("theme:gamma")); labelChip("state::doing", dots.prefix, dots.ofLabel("state::doing")) }
+        assertEquals(
+            "<span><span class=\"chip chip-label kind kind-5\" title=\"theme:gamma\"><span class=\"scope\">theme:</span>gamma</span>" +
+                "<span class=\"chip chip-label\" title=\"state::doing\"><span class=\"scope\">state::</span>doing</span></span>",
+            tag,
+        )
+    }
+
     private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
         it.groupValues[1] + ": " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " ($note)" }
     }.toList()
@@ -108,8 +157,8 @@ class ThemesPageTest {
             assertParts(
                 html, "<html lang=\"en\">", "<title>Themes · HERMES</title>", "<h1>Themes</h1>", "<a href=\"/themes\" aria-current=\"page\">Themes</a>",
                 "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<section class=\"card\" aria-label=\"Figures\"><dl class=\"figures\">",
-                "<td class=\"col-main\"><a href=\"/themes/billing\">billing</a><br><span class=\"sub\"><span class=\"mono\">theme:billing</span></span>",
-                "<a href=\"/themes/billing:invoices\">invoices</a><br><span class=\"sub\"><span class=\"mono\">theme:billing:invoices</span></span>", "<td class=\"col-main\" style=\"padding-left: 1.5em;\">",
+                "<td class=\"col-main\"><span class=\"kind kind-1\"><a href=\"/themes/billing\">billing</a></span><br><span class=\"sub\"><span class=\"mono\">theme:billing</span></span>",
+                "<span class=\"kind kind-1\"><a href=\"/themes/billing:invoices\">invoices</a></span><br><span class=\"sub\"><span class=\"mono\">theme:billing:invoices</span></span>", "<td class=\"col-main\" style=\"padding-left: 1.5em;\">",
                 // The bar, its percentage beside it, and the share that is closed under them.
                 "<span class=\"bar\"><progress max=\"100\" value=\"50\" aria-label=\"Progress\"></progress><span class=\"bar-value\">50 %</span></span><span class=\"bar-note muted\">25 % closed</span>",
                 // A state is a chip with its count; a near-final one says so in a green chip.
@@ -289,7 +338,7 @@ class ThemesPageTest {
     fun showsTheReportOfATheme() {
         page("/themes/billing") { html ->
             assertParts(
-                html, "<title>theme:billing · HERMES</title>", "<h1>Theme theme:billing</h1>", "<a href=\"/themes\" aria-current=\"page\">Themes</a>",
+                html, "<title>theme:billing · HERMES</title>", "<h1 class=\"kind kind-1\">Theme theme:billing</h1>", "<a href=\"/themes\" aria-current=\"page\">Themes</a>",
                 "<section class=\"card\" aria-label=\"Figures\"><dl class=\"figures\">",
             )
             assertParts(
@@ -306,7 +355,7 @@ class ThemesPageTest {
             assertFalse("method=\"post\"" in html)
         }
         page("/themes/billing%3Ainvoices") { html ->
-            assertParts(html, "<h1>Theme theme:billing:invoices</h1>")
+            assertParts(html, "<h1 class=\"kind kind-1\">Theme theme:billing:invoices</h1>")
             assertEquals(listOf("progress: 0 % (0 % closed)", "work items: 1 (0 closed)", "open: 1 (0 must-have · 0 optional)", "without state: 1", "blocked: 1"), figures(html))
         }
         page("/themes/ops") { html ->
@@ -316,7 +365,7 @@ class ThemesPageTest {
             assertEquals("None.", section(html, "Closed work items (0)"))
         }
         page("/themes/nowhere") { html ->
-            assertParts(html, "<h1>Theme theme:nowhere</h1>", "<p class=\"empty\">No work item bears theme:nowhere.</p>", "<a href=\"/work-items?label=theme%3Anowhere\" class=\"button button-secondary\">Its work items</a>")
+            assertParts(html, "<h1 class=\"kind\">Theme theme:nowhere</h1>", "<p class=\"empty\">No work item bears theme:nowhere.</p>", "<a href=\"/work-items?label=theme%3Anowhere\" class=\"button button-secondary\">Its work items</a>")
             assertFalse("<h2" in html || "<dl" in html)
         }
         store.replaceProjectCache(API, PROJECT, items.filter { !it.labels.contains("theme:billing") || it.state == WorkItemState.CLOSED }, emptyList())

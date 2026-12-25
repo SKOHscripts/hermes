@@ -80,6 +80,36 @@ import kotlinx.html.unsafe
 private const val THEME_COLOR = "#6699cc"
 private val COLOR = Regex("#[0-9a-fA-F]{6}")
 
+/** The class of a name that a dot precedes, and, with a number, the class of one of the five colours of the dots (application-theme R22). */
+internal const val KIND = "kind"
+
+/** The colours of the dots: the tokens `kind-1` to `kind-5` of the suite theme. */
+private const val DOT_COLOURS = 5
+
+/**
+ * The dots of the themes of a project (application-theme R22): [prefix] is the one of the theme labels, and each
+ * theme of the first level has its place among them, from 1.
+ */
+internal class ThemeDots(val prefix: String, private val separator: String, private val places: Map<String, Int>) {
+    /** The classes of the dot of [theme], a name without the prefix: the colour of its first level, the neutral one from the sixth. */
+    fun of(theme: String): String = places[theme.substringBefore(separator)]?.takeIf { it <= DOT_COLOURS }?.let { "$KIND $KIND-$it" } ?: KIND
+
+    /** The classes of the dot of [label], `null` when it names no theme. */
+    fun ofLabel(label: String): String? =
+        label.takeIf { it.startsWith(prefix) }?.substring(prefix.length)?.takeIf { it.isNotEmpty() && !it.startsWith(separator) }?.let(::of)
+}
+
+/**
+ * The dots of the themes that the cached work items of a project bear (themes R1, application-theme R22): the
+ * themes of the first level in alphabetical order, whatever the list a page shows; `null` when the profile names
+ * no theme labels.
+ */
+internal fun themeDots(cached: Collection<WorkItem>, settings: ThemeSettings?): ThemeDots? {
+    if (settings == null) return null
+    val first = cached.flatMap { themeNames(it, settings.prefix, settings.separator) }.map { it.substringBefore(settings.separator) }.distinct().sorted()
+    return ThemeDots(settings.prefix, settings.separator, first.withIndex().associate { (index, name) -> name to index + 1 })
+}
+
 /**
  * What the pages of the themes read of the cache (themes R1): `null` plan items when the profile names no theme
  * labels; [labels] holds the labels of the tracker, `null` when they were not read or could not be (themes R10).
@@ -88,6 +118,7 @@ private class Themes(val profile: Profile, val items: Map<Long, WorkItem>, val p
     val dependencies: DependencySettings? = profile.dependencies
     val rules: ThemeRules? = dependencies?.themes?.let { ThemeRules(it.separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel) }
     val prefix: String = dependencies?.themes?.prefix.orEmpty()
+    val dots: ThemeDots? = themeDots(items.values, dependencies?.themes)
 }
 
 internal fun reportAddress(name: String) = "/themes/${name.encodeURLPathPart()}"
@@ -165,7 +196,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
     }
 
     fun HTML.page(
-        title: String, heading: String, themes: Themes, viewer: Viewer?, actions: (DIV.() -> Unit)? = null, wide: Boolean = false,
+        title: String, heading: String, themes: Themes, viewer: Viewer?, actions: (DIV.() -> Unit)? = null, wide: Boolean = false, mark: String? = null,
         content: BODY.(List<PlanItem>, ThemeRules) -> Unit,
     ) {
         pageHead(title)
@@ -180,6 +211,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
                 },
                 // The links of a report stand beside its title, when the profile names the themes they lead to.
                 actions = actions.takeIf { themes.rules != null && themes.plan != null },
+                mark = mark,
             )
             themes.notice?.let {
                 p {
@@ -248,7 +280,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
                     a(href = "/themes", classes = LINK_BUTTON) { +message("theme.back") }
                     a(href = address(BacklogFilter(label = themes.prefix + name)), classes = LINK_BUTTON) { +message("theme.items") }
                 }
-                page(message("theme.pageTitle", themes.prefix + name), message("theme.heading", themes.prefix + name), themes, call.viewer, links) { plan, rules ->
+                page(message("theme.pageTitle", themes.prefix + name), message("theme.heading", themes.prefix + name), themes, call.viewer, links, mark = themes.dots?.of(name)) { plan, rules ->
                     report(themes, themeReport(plan, name, rules), plan.associateBy { it.id }, rules)
                 }
             }
@@ -256,8 +288,14 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
     }
 }
 
+private const val FULL = 100
+
 private fun FlowContent.progress(figures: ThemeFigures) =
-    bar(figures.progress, message("readiness.percent", "${figures.progress}"), message("readiness.progress"), note = message("themes.progress.closed", "${figures.closedPercent}"))
+    bar(
+        figures.progress, message("readiness.percent", "${figures.progress}"), message("readiness.progress"), note = message("themes.progress.closed", "${figures.closedPercent}"),
+        // A theme whose work items are all done is green (application-theme R23).
+        state = BarState.DONE.takeIf { figures.progress == FULL },
+    )
 
 /** The open items of a theme by state, each state in a chip with its count; a near-final one says so, in green (themes R4, R8). */
 private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: Int = 0) = span("chips") {
@@ -341,7 +379,8 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
                 // The tree of the themes: a level deeper, a step to the right.
                 mark = { row -> if (row.depth > 0) style = "padding-left: ${row.depth * 1.5}em;" },
             ) { row ->
-                a(href = reportAddress(row.name)) { +row.shortName }
+                // The dot of the theme, then its name: the colour alone says nothing (application-theme R22).
+                span(themes.dots?.of(row.name) ?: KIND) { a(href = reportAddress(row.name)) { +row.shortName } }
                 under { span(MONO) { +"${themes.prefix}${row.name}" } }
             },
             count("total", 2) { it.figures.total },

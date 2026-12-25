@@ -62,11 +62,12 @@ internal fun lightColour(token: String): String = PRINT_COLOURS.getValue(token)
 
 /**
  * The title of a page (application-theme R10): its [heading], the [line] under it in the secondary colour, and
- * beside them the buttons of [actions], which go under the title when the width lacks.
+ * beside them the buttons of [actions], which go under the title when the width lacks. [mark] is the class of the
+ * dot of a theme, on the title of its report (R22).
  */
-internal fun FlowContent.pageTitle(heading: String, line: P.() -> Unit, actions: (DIV.() -> Unit)? = null) = div("title-row") {
+internal fun FlowContent.pageTitle(heading: String, line: P.() -> Unit, mark: String? = null, actions: (DIV.() -> Unit)? = null) = div("title-row") {
     div {
-        h1 { +heading }
+        h1(mark) { +heading }
         p(SECONDARY) { line() }
     }
     if (actions != null) div("actions") { actions() }

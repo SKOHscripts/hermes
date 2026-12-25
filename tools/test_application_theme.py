@@ -412,6 +412,48 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual(set(), tones - {"watch", "error", "done", "short"})
         self.assertGreaterEqual(tones, {"watch", "error", "done"})
 
+    def test_dots_never_fill_a_chip(self):
+        """application-theme R22: the dot of a theme is a mark of 8 px before its name, in one of five tokens or the secondary colour, and never the ground of what it marks."""
+        rules, tokens = RULES(), TOKENS()
+        dot = rules[".kind::before"]
+        self.assertEqual(("var(--dot)", "var(--dot)", "var(--text-2)", '""'), (dot["width"], dot["height"], dot["background"], dot["content"]))
+        self.assertEqual("8px", tokens["dot"])
+        self.assertEqual("var(--radius-pill)", dot["border-radius"])
+        for place in range(1, 6):
+            self.assertEqual({"background": f"var(--kind-{place})"}, rules[f".kind-{place}::before"])
+        self.assertNotIn(".kind-6::before", rules)
+        # Nothing but the dot takes a colour of a theme: no ground, no text, no edge.
+        for selector, body in rules.items():
+            if "var(--kind-" in " ".join(body.values()):
+                self.assertRegex(selector, r"^\.kind-[1-5]::before$")
+        self.assertEqual([], [selector for selector in rules if ".kind" in selector and "::before" not in selector])
+        colours = json.loads((ROOT / "wip" / "theme" / "tokens.json").read_text(encoding="utf-8"))["color"]
+        self.assertEqual(5, len({colours[f"kind-{place}"]["light"] for place in range(1, 6)}))
+
+    def test_bars_are_drawn_by_the_stylesheet(self):
+        """application-theme R23: a bar is 6 px high and rounded, its track in the fill colour and its value neutral, for both engines, and only done, late and at risk give it a colour."""
+        rules, tokens = RULES(), TOKENS()
+        bar = rules["progress"]
+        self.assertEqual(("none", "var(--bar-height)", "var(--radius-pill)", "var(--fill)", "0"), (bar["appearance"], bar["height"], bar["border-radius"], bar["background"], bar["border"]))
+        self.assertEqual("6px", tokens["bar-height"])
+        self.assertEqual({"background": "var(--fill)"}, rules["progress::-webkit-progress-bar"])
+        value = {"background": "var(--text-2)", "border-radius": "var(--radius-pill)"}
+        self.assertEqual(value, rules["progress::-webkit-progress-value"])
+        self.assertEqual(value, rules["progress::-moz-progress-bar"])
+        states = {"done": "green", "late": "red", "watch": "amber"}
+        for state, colour in states.items():
+            for engine in ("-webkit-progress-value", "-moz-progress-bar"):
+                self.assertEqual({"background": f"var(--{colour})"}, rules[f"progress.{state}::{engine}"])
+        # No other state, and an engine is never grouped with the other: an unknown one would void the rule.
+        drawn = [selector for selector in rules if selector.startswith("progress")]
+        self.assertEqual(4 + 2 * len(states), len(drawn), drawn)
+        self.assertEqual([], [selector for selector in drawn if "," in selector])
+        # With forced colours the bar of the browser comes back; the bar is still the element that says its value.
+        self.assertEqual({"progress": {"appearance": "auto"}}, _rules(MEDIA()["(forced-colors: active)"]))
+        tables = (ROOT / "app" / "src" / "jvmMain" / "kotlin" / "com" / "skohscripts" / "hermes" / "app" / "Tables.kt").read_text(encoding="utf-8")
+        self.assertIn("progress(state?.css)", tables)
+        self.assertEqual(["done", "late", "watch"], re.findall(r'[A-Z]+\("([a-z]+)"\)', tables.split("enum class BarState")[1].split("}")[0]))
+
 
 if __name__ == "__main__":
     unittest.main()

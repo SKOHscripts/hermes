@@ -119,7 +119,7 @@ internal fun Application.categorisationPage(
                     val view = triageView(items, criteria, themes, query, today())
                     figures(view, criteria)
                     choices(view, criteria, query)
-                    if (view.rows.isEmpty()) empty(message("categorise.empty")) else rowsTable(view, criteria, query, delivery.project, profile.dependencies?.themes?.prefix)
+                    if (view.rows.isEmpty()) empty(message("categorise.empty")) else rowsTable(view, criteria, query, delivery.project, themeDots(items, profile.dependencies?.themes))
                     val unfilled = criteria.filterIndexed { rank, _ -> view.choices[rank].isEmpty() }
                     if (unfilled.isNotEmpty()) p { +message("categorise.noLabel", unfilled.joinToString(", ") { it.prefix }) }
                     val states = profile.dependencies?.let { unknownStateLabels(items, statePrefix(it.workflowStates), it.workflowStates, it.blockedLabel) }.orEmpty()
@@ -221,7 +221,7 @@ private fun FlowContent.choices(view: TriageView, criteria: List<Criterion>, que
  * The rows, each with its form (categorisation R10, R11): the criteria share the cell of the fields, each under its
  * name with one list when it has a value to offer, so that the other columns fold (application-theme R16).
  */
-private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, query: TriageQuery, project: String, themePrefix: String?) {
+private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, query: TriageQuery, project: String, dots: ThemeDots?) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Categorised) -> Unit) = Column(message("categorise.column.$name"), kind, rank, cell = cell)
     val columns = listOf(
         column("item", Kind.MAIN) { row ->
@@ -237,7 +237,7 @@ private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, q
                 criteria.forEachIndexed { rank, criterion ->
                     span("control") {
                         span("control-name") { +criterion.name }
-                        cell(row, rank, criterion, offered[rank], themePrefix)
+                        cell(row, rank, criterion, offered[rank], dots)
                     }
                 }
                 if (offered.any { it.isNotEmpty() }) {
@@ -257,13 +257,13 @@ private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, q
 }
 
 /** What a row has for one criterion, and the list of the values it could get. */
-private fun FlowContent.cell(row: Categorised, rank: Int, criterion: Criterion, offered: List<String>, themePrefix: String?) {
+private fun FlowContent.cell(row: Categorised, rank: Int, criterion: Criterion, offered: List<String>, dots: ThemeDots?) {
     val values = row.values[rank]
     // What the row has, each value in a chip; what it lacks stands out in an outlined one (application-theme R8).
     span("chips") {
         if (values.isEmpty()) chip(message("categorise.missing"), "short")
         for (value in values) {
-            labelChip(value, themePrefix)
+            labelChip(value, dots?.prefix, dots?.ofLabel(value))
             if (value in row.imprecise) chip(message("categorise.toSpecify"), "short")
         }
     }

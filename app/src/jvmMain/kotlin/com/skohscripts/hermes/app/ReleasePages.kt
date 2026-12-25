@@ -159,7 +159,16 @@ internal fun FlowOrPhrasingContent.risk(row: Readiness, overlap: Overlap?) {
     overlap?.previous?.let { +" · ${message("readiness.overlapsPrevious", it, overlap.previousDays!!)}" }
 }
 
-internal fun FlowContent.progressBar(row: Readiness) = bar(row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"))
+/** The bar of a release, in the colour of its risk (application-theme R23, forecast R16): done, overdue, at risk; neutral otherwise. */
+internal fun FlowContent.progressBar(row: Readiness) = bar(
+    row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"),
+    state = when (row.risk) {
+        Risk.DONE -> BarState.DONE
+        Risk.OVERDUE -> BarState.LATE
+        Risk.AT_RISK -> BarState.WATCH
+        Risk.EMPTY, Risk.OK -> null
+    },
+)
 
 /** The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` without a profile's `dependencies`. */
 internal class VersionDashboard(val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?)

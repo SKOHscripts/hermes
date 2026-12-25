@@ -167,9 +167,9 @@ private const val SCOPE = "::"
  * A label of the tracker as a tag (application-theme R15, R21): a long one is cut by the stylesheet, and its title
  * holds the whole of it. Its scope, what it holds up to its last "::" or else [themePrefix], the prefix of the
  * theme labels of the profile, is written apart from its value; a label without a scope, or that is only one, is
- * written whole.
+ * written whole. [kind] is the class of the dot of the theme that the label names (R22).
  */
-internal fun FlowOrPhrasingContent.labelChip(label: String, themePrefix: String? = null) = span("chip chip-label") {
+internal fun FlowOrPhrasingContent.labelChip(label: String, themePrefix: String? = null, kind: String? = null) = span(if (kind == null) "chip chip-label" else "chip chip-label $kind") {
     val cut = label.lastIndexOf(SCOPE).takeIf { it > 0 }?.plus(SCOPE.length)
         ?: themePrefix?.takeIf { it.isNotEmpty() && label.startsWith(it) }?.length
     title = label
@@ -178,14 +178,18 @@ internal fun FlowOrPhrasingContent.labelChip(label: String, themePrefix: String?
     +label.substring(cut)
 }
 
+/** The state of the row of a bar, which gives the bar its colour (application-theme R23): what it measures is done, late, or at risk. */
+internal enum class BarState(val css: String) { DONE("done"), LATE("late"), WATCH("watch") }
+
 /**
  * A bar and its percentage (application-theme R15): the bar takes the room its column has, and [text] follows it
  * on its line. [name] says what the bar measures to who does not see it, and [note] what the row adds, under them.
+ * The bar is neutral unless its row has a [state] (R23), which the chip of the row says in a word.
  */
-internal fun FlowContent.bar(percent: Int, text: String, name: String, note: String? = null) {
+internal fun FlowContent.bar(percent: Int, text: String, name: String, note: String? = null, state: BarState? = null) {
     // A bar at zero recedes with its percentage (R21).
     span(if (recedes(text)) "bar $ZERO" else "bar") {
-        progress {
+        progress(state?.css) {
             max = "100"
             value = "$percent"
             attributes["aria-label"] = name

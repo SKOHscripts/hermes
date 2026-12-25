@@ -122,8 +122,38 @@ td:has(> progress) { white-space: nowrap; }
 /* The line that says what a copied block is stands apart from what precedes it, and close to the block. */
 .sheet-label { margin-top: var(--space-6); }
 .sheet-label + div { margin-top: var(--space-2); }
-/* Bars are neutral: the accent is for links and the current page (theme, direction point 2). */
-progress, meter { accent-color: var(--text-2); }
+/* ---- The dot of a theme (R22): before its name, in one of five colours of the theme, then the neutral one. It
+   is a mark, never a ground: a filled chip is a state ------------------------------------------------------------ */
+.kind::before {
+  content: ""; display: inline-block; width: var(--dot); height: var(--dot); margin-right: var(--space-2);
+  border-radius: var(--radius-pill); background: var(--text-2); vertical-align: middle;
+}
+.kind-1::before { background: var(--kind-1); }
+.kind-2::before { background: var(--kind-2); }
+.kind-3::before { background: var(--kind-3); }
+.kind-4::before { background: var(--kind-4); }
+.kind-5::before { background: var(--kind-5); }
+/* In a tag the dot stands closer to the name. */
+.chip.kind::before { margin-right: var(--space-1); }
+
+/* ---- Bars (R23): drawn here, the same in every browser. A track in the fill colour, a neutral value; a colour
+   only when the row has a state, which its chip says in a word. An engine that does not draw them so shows its
+   own bar, in the neutral colour ---------------------------------------------------------------------------------- */
+progress {
+  appearance: none; height: var(--bar-height); border: 0; border-radius: var(--radius-pill); overflow: hidden;
+  background: var(--fill); accent-color: var(--text-2); vertical-align: middle;
+}
+progress::-webkit-progress-bar { background: var(--fill); }
+progress::-webkit-progress-value { background: var(--text-2); border-radius: var(--radius-pill); }
+progress::-moz-progress-bar { background: var(--text-2); border-radius: var(--radius-pill); }
+progress.done::-webkit-progress-value { background: var(--green); }
+progress.done::-moz-progress-bar { background: var(--green); }
+progress.late::-webkit-progress-value { background: var(--red); }
+progress.late::-moz-progress-bar { background: var(--red); }
+progress.watch::-webkit-progress-value { background: var(--amber); }
+progress.watch::-moz-progress-bar { background: var(--amber); }
+/* With the colours of the system forced, a ground is not drawn: the bar of the browser comes back. */
+@media (forced-colors: active) { progress { appearance: auto; } }
 
 /* ---- Type by role (R20): what names a thing is told from what explains it. One rule per role, each from the type
    tokens of the theme; the titles, the figures, the chips and the navigation are the theme's ---------------------- */
@@ -274,7 +304,7 @@ td details:not([open]) > :not(summary) { display: none; }
 /* A bar takes the room its column has, and its percentage follows it; what the row adds goes under them. */
 .col-progress { min-width: var(--col-progress); }
 .bar { display: flex; align-items: center; gap: var(--space-2); }
-.bar > progress { flex: 1 1 var(--bar-min); width: var(--bar-min); min-width: var(--bar-min); height: var(--bar-height); }
+.bar > progress { flex: 1 1 var(--bar-min); width: var(--bar-min); min-width: var(--bar-min); }
 .bar-value { min-width: var(--bar-value-min); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bar-note { display: block; white-space: nowrap; }
 /* The fields of a row: each under its name, wrapping in their cell, which takes half of a narrow card at most. */

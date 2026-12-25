@@ -460,7 +460,7 @@ class BacklogPageTest {
                 "<td class=\"col-state fold-2\"><span class=\"chip chip-done\">closed</span></td>", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
                 // A label is cut at the width of a chip: its title says it whole.
                 "<td class=\"col-labels fold-5\"><span class=\"chips\"><span class=\"chip chip-label\" title=\"state::doing\"><span class=\"scope\">state::</span>doing</span>" +
-                    "<span class=\"chip chip-label\" title=\"theme:core\"><span class=\"scope\">theme:</span>core</span><span class=\"chip chip-label\" title=\"bug\">bug</span></span></td>",
+                    "<span class=\"chip chip-label kind kind-1\" title=\"theme:core\"><span class=\"scope\">theme:</span>core</span><span class=\"chip chip-label\" title=\"bug\">bug</span></span></td>",
                 "<td class=\"col-text fold-3\"><span class=\"chip\">4/4</span></td>", "<span class=\"chip chip-short\">2/4</span><br><span class=\"sub\">no theme, no assignee</span>",
                 "<td class=\"col-key fold-3\"><span class=\"mono\">1.0</span></td>", "<td class=\"col-date fold-4\"><span class=\"mono\">2026-03-10</span></td>",
             )) assertTrue(part in html, part)

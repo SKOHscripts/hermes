@@ -192,6 +192,26 @@ class MilestonesPageTest {
         assertEquals("work items a week, since the first one done: 0.02 [none in the last 12 weeks]", figures(client.get("/milestones").bodyAsText()).first())
     }
 
+    /** application-theme R23: the bar of a release has the colour of its risk, green when done, red when overdue, amber when at risk, and none when the release is on time or empty. */
+    @Test
+    fun coloursTheBarOfARelease() = pages { client ->
+        fun item(number: Long, milestone: String, closed: String? = null) = WorkItem(
+            number, "Title $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", milestone = milestone, closedAt = closed,
+        )
+        // 6 items closed in the last 12 weeks: 0.5 a week. 0.0 was due before today, 0.1 is done, 0.1.1 ends late, 0.2 ends in time, 0.3 is empty.
+        val past = Milestone(5, "0.0", true, null, "2026-03-01", "")
+        val done = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") }
+        store.replaceProjectCache(API, PROJECT, done + item(1, "0.0") + (8L..9L).map { item(it, "0.1.1") } + item(10, "0.2"), milestones + past)
+        val html = client.get("/milestones").bodyAsText().replace(Regex(">\\s+<"), "><").substringBefore("</table>")
+        val bars = Regex("<tr>(.*?)</tr>").findAll(html.substringAfter("<tbody>")).associate { row ->
+            val bar = Regex("<progress( class=\"([a-z]+)\")? max=\"100\" value=\"(\\d+)\" aria-label=\"Progress\">").find(row.groupValues[1])
+            Regex("milestone=([0-9.]+)\"").find(row.groupValues[1])!!.groupValues[1] to bar?.let { it.groupValues[2] to it.groupValues[3] }
+        }
+        assertEquals(mapOf("0.0" to ("late" to "0"), "0.1" to ("done" to "100"), "0.1.1" to ("watch" to "0"), "0.2" to ("" to "0"), "0.3" to ("" to "0")), bars)
+        // The chip of the row says the same in a word: the colour is never alone.
+        for (word in listOf("done", "overdue", "at risk")) assertTrue("\">$word</span>" in html, word)
+    }
+
     /** application-theme R8: the risk of a release, a late end and an overload are chips of the suite theme with their word, and the bar of the roadmap takes the colour. */
     @Test
     fun chipsTheRisks() = pages { client ->

@@ -160,7 +160,7 @@ internal fun Application.releaseNotesPages(
 
     fun BODY.header(current: String, heading: String, viewer: Viewer?, actions: (DIV.() -> Unit)? = null) {
         pagesNav(current, viewer)
-        pageTitle(heading, { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }, actions)
+        pageTitle(heading, { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }, actions = actions)
         notice.take()?.let {
             p {
                 role = "status"
