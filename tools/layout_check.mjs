@@ -15,7 +15,7 @@
 // first row of "Work items" and of "To do", the main button of "Synchronise", of "Links", of the edit page of a
 // work item and of "Settings" when it has one (the demo keeps no profile file, so it has none), and the bar of
 // "Work items" and of the edit page once the page is scrolled to its middle. "Row menus" (R13) opens the menu of
-// each row of "Milestones" and of "Themes" and lists a row that grows or a page that widens.
+// each row of "Milestones" and of "Themes" and lists a row that grows, a page that widens or a panel cut by the window.
 // Exit status 1 when it lists one, 2 when it cannot run.
 //
 // It needs `playwright-core`, which `npm ci --prefix tools` installs at the version and the checksum of
@@ -151,13 +151,16 @@ function mainButton() {
 // Runs in the page: opens the menu of each row of a table that fits its card, one at a time, and says how much the
 // tallest row grew and how far the page scrolls sideways. In a card that scrolls, a menu opens inside its cell (R13).
 function rowMenus() {
-  const result = { measured: 0, taller: 0, wider: 0 };
+  const result = { measured: 0, taller: 0, wider: 0, cut: 0 };
   for (const menu of document.querySelectorAll(".table-card[data-fits] td .menu")) {
     const row = menu.closest("tr");
     const before = row.getBoundingClientRect().height;
     menu.open = true;
     result.taller = Math.max(result.taller, Math.ceil(row.getBoundingClientRect().height - before));
     result.wider = Math.max(result.wider, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    // The panel opens towards the start of the line: what goes past the edge of the window there cannot be scrolled to.
+    const panel = menu.querySelector(":scope > div").getBoundingClientRect();
+    result.cut = Math.max(result.cut, Math.ceil(-panel.left), Math.ceil(panel.right - document.documentElement.clientWidth));
     menu.open = false;
     result.measured++;
   }
@@ -282,12 +285,13 @@ try {
     for (const path of ROW_MENUS) {
       await page.goto(base + path, { waitUntil: "load" });
       await settled(page);
-      const { measured, taller, wider } = await page.evaluate(rowMenus);
+      const { measured, taller, wider, cut } = await page.evaluate(rowMenus);
       menus += measured;
       // On a wide window the table fits its card: a page without a menu there measures nothing.
       if (width >= 1280 && measured === 0) failures.push(`row menus, ${path} at ${width} px: no menu in a row of its table`);
       if (taller > 1) failures.push(`row menus, ${path} at ${width} px: an open menu makes its row ${taller} px taller`);
       if (wider > 0) failures.push(`row menus, ${path} at ${width} px: an open menu makes the page scroll sideways by ${wider} px`);
+      if (cut > 0) failures.push(`row menus, ${path} at ${width} px: the panel of a menu is ${cut} px outside the window`);
     }
     await page.close();
   }

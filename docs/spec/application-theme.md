@@ -1058,7 +1058,9 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   (a window of 960 px), which need 948 px in French for 928: the card scrolled sideways. "Remaining" is of rank 4,
   with the cautious date, and its line goes under the title sooner. The name of the menu of a row lost the mark
   of a folded part and took the colour of a link: "Modifier" with its mark was 94 px wide, the widest column of a
-  phone. Under 36rem what stands under a bar wraps, for the same reason. Pitfall: the check of CI runs on the
+  phone. Under 36rem what stands under a bar wraps, for the same reason. The panel of the menu of a row opens
+  towards the start of the line, where a page cannot scroll: it is never wider than the window less its margins,
+  and the layout check lists a panel that the window cuts. Pitfall: the check of CI runs on the
   demo in English, whose words are shorter; a table that fits there may not in French.
 - **A main button in a folded panel** (2026-12-25, #245, choice of the implementation): on "Links" the main
   button is "Record the link", in the panel "New link", folded when the page has links. The line that opens the
