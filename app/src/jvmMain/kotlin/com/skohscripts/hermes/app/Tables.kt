@@ -178,6 +178,18 @@ internal fun FlowOrPhrasingContent.labelChip(label: String, themePrefix: String?
     +label.substring(cut)
 }
 
+/** The value of a scoped [label], what follows its last "::"; a label without a scope, or that is only one, is its own value. */
+internal fun labelValue(label: String): String = label.substringAfterLast(SCOPE).ifEmpty { label }
+
+/**
+ * A label in a column that stands for its scope (application-theme R21): a chip of its value alone, in [tone], with
+ * the whole label in its title.
+ */
+internal fun FlowOrPhrasingContent.valueChip(label: String, tone: String? = null) = span(if (tone == null) "chip" else "chip chip-$tone") {
+    title = label
+    +labelValue(label)
+}
+
 /** The state of the row of a bar, which gives the bar its colour (application-theme R23): what it measures is done, late, or at risk. */
 internal enum class BarState(val css: String) { DONE("done"), LATE("late"), WATCH("watch") }
 

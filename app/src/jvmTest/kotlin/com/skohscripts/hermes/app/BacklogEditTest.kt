@@ -118,8 +118,8 @@ class BacklogEditTest {
                 "<form action=\"/work-items/1?state=all&amp;label=bug\" method=\"post\">",
                 "<input type=\"text\" name=\"addLabels\">", "<input type=\"text\" name=\"removeLabels\">", "<input type=\"text\" name=\"newThemes\">",
                 "<input type=\"hidden\" name=\"manageThemes\" value=\"1\">", "<legend>Themes</legend>",
-                "<input type=\"checkbox\" name=\"themes\" value=\"core\" checked=\"checked\"> core",
-                "<input type=\"checkbox\" name=\"themes\" value=\"reports\"> reports", "<input type=\"checkbox\" name=\"themes\" value=\"reports:kpi\"> reports:kpi",
+                "<div class=\"options\"><label><input type=\"checkbox\" name=\"themes\" value=\"core\" checked=\"checked\">core</label>",
+                "<input type=\"checkbox\" name=\"themes\" value=\"reports\">reports</label>", "<input type=\"checkbox\" name=\"themes\" value=\"reports:kpi\">reports:kpi</label>",
                 "<button type=\"submit\" class=\"button-primary\">Save</button>",
             )) assertTrue(part in html, "$part\n$html")
             // The first choice of a list sends nothing; what it says is by showsWhatTheItemHas.
@@ -178,7 +178,7 @@ class BacklogEditTest {
         val flat = html.replace(Regex(">\\s+<"), "><")
         // The title block: the project, the state as the row of the item says it, the link to the tracker; the way back beside it.
         assertTrue(
-            "<div class=\"title-row\"><div><h1>#1 Title 1</h1><p class=\"muted\">example-group/example-project on gitlab.example.org · <span class=\"chips\"><span class=\"chip\">$state</span></span>" +
+            "<div class=\"title-row\"><div><h1>#1 Title 1</h1><p class=\"muted\">example-group/example-project on gitlab.example.org · <span class=\"chips\"><span class=\"chip\" title=\"$state\">${state.substringAfterLast("::")}</span></span>" +
                 " · <a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">Open in the tracker</a></p></div>" +
                 "<div class=\"actions\"><a href=\"/work-items?label=bug\" class=\"button button-secondary\">Back to the work items</a></div></div>" in flat,
             flat,

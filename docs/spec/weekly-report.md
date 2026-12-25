@@ -94,7 +94,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
   the panel "To raise (<n>): the work items labelled <label>": every cached work item that bears the label, compared
   without case, whatever the period, the open ones first, then the closed ones, each group by its latest update
   first, in a table of work item, state, workflow state, release and day of the last update; "None." when no work
-  item bears it. The state is a chip, green when closed, the workflow state a plain chip, and the number, the
+  item bears it. The state is a chip, green when closed, the workflow state a plain chip of its value alone (`application-theme.md` R21), and the number, the
   release and the day are in the monospace (`application-theme.md` R8, R12). Without the key, the page has neither
   the panel nor the figure of R7 (RPT-02, RPT-15).
 

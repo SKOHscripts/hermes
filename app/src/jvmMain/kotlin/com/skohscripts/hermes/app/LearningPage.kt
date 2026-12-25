@@ -49,6 +49,7 @@ import kotlinx.html.hiddenInput
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.p
+import kotlinx.html.section
 import kotlinx.html.role
 import kotlinx.html.span
 import kotlinx.html.table
@@ -172,28 +173,32 @@ internal fun Application.learningPage(
 
                     if (held != null) {
                         h2 { +message("learning.base.heading") }
-                        dl("figures") {
-                            figure(message("learning.figure.projects"), "${held.counts.projects}")
-                            figure(message("learning.figure.items"), "${held.counts.items}", message("learning.figure.closed", "${held.counts.closed}"))
-                            figure(message("learning.figure.events"), "${held.counts.events}")
-                            // Why the base holds no comment, or no recent one, when it is known (R39).
-                            val read = record?.commentsRead
-                            val comments = when {
-                                record?.wantsComments == false -> message("learning.figure.comments.off")
-                                read == CommentsRead.None -> message("learning.figure.comments.none")
-                                read is CommentsRead.Refused -> message("learning.figure.comments.refused", read.why)
-                                else -> null
+                        // The key numbers of a page stand in a card of figures (application-theme R11).
+                        section("card") {
+                            attributes["aria-label"] = message("figures.label")
+                            dl("figures") {
+                                figure(message("learning.figure.projects"), "${held.counts.projects}")
+                                figure(message("learning.figure.items"), "${held.counts.items}", message("learning.figure.closed", "${held.counts.closed}"))
+                                figure(message("learning.figure.events"), "${held.counts.events}")
+                                // Why the base holds no comment, or no recent one, when it is known (R39).
+                                val read = record?.commentsRead
+                                val comments = when {
+                                    record?.wantsComments == false -> message("learning.figure.comments.off")
+                                    read == CommentsRead.None -> message("learning.figure.comments.none")
+                                    read is CommentsRead.Refused -> message("learning.figure.comments.refused", read.why)
+                                    else -> null
+                                }
+                                figure(message("learning.figure.comments"), "${held.counts.comments}", comments)
+                                figure(message("learning.figure.mentions"), "${held.counts.mentions}")
+                                figure(message("learning.figure.forecasts"), "${held.content.forecasts}")
                             }
-                            figure(message("learning.figure.comments"), "${held.counts.comments}", comments)
-                            figure(message("learning.figure.mentions"), "${held.counts.mentions}")
-                            figure(message("learning.figure.forecasts"), "${held.content.forecasts}")
-                        }
-                        // The file and what it still waits for, on a row of their own: a day needs the room of two figures.
-                        dl("figures") {
-                            // What waits is read by itself: a note, not an alert.
-                            figure(message("learning.figure.waiting"), "${held.counts.waiting}", message("learning.figure.waiting.note").takeIf { held.counts.waiting > 0 })
-                            held.counts.since?.let { figure(message("learning.figure.since"), it) }
-                            baseBytes?.let { figure(message("learning.figure.size"), fileSize(it)) }
+                            // The file and what it still waits for, on a row of their own: a day needs the room of two figures.
+                            dl("figures") {
+                                // What waits is read by itself: a note, not an alert.
+                                figure(message("learning.figure.waiting"), "${held.counts.waiting}", message("learning.figure.waiting.note").takeIf { held.counts.waiting > 0 })
+                                held.counts.since?.let { figure(message("learning.figure.since"), it) }
+                                baseBytes?.let { figure(message("learning.figure.size"), fileSize(it)) }
+                            }
                         }
                         if (held.projects.isNotEmpty()) {
                             cardTable(message("learning.base.caption")) {

@@ -44,6 +44,7 @@ import kotlinx.html.passwordInput
 import kotlinx.html.role
 import kotlinx.html.select
 import kotlinx.html.small
+import kotlinx.html.br
 import kotlinx.html.span
 import kotlinx.html.summary
 import kotlinx.html.textArea
@@ -282,7 +283,13 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                             is SecretState.Missing -> message("settings.secret.missing") + found.answer?.let { " " + message("settings.secret.answer", it) }.orEmpty()
                         }
                         label {
-                            +"${message("settings.secret.${secret.field}")} ($state) "
+                            // The name, and under it where the secret comes from, which a long variable name would break.
+                            span {
+                                +message("settings.secret.${secret.field}")
+                                br
+                                span("qualifier") { +state }
+                            }
+                            +" "
                             passwordInput(name = secret.field) { attributes["autocomplete"] = "off" }
                         }
                         +" "
@@ -311,7 +318,8 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             form(action = "/settings/profile", method = FormMethod.post) {
                 id = PROFILE_FORM
                 for ((name, rules) in sections) {
-                    details {
+                    // Each section is a folded panel, as the panels of the other pages (application-theme R11).
+                    details("fold") {
                         if (name.isEmpty() || rules.any { it.key in byKey }) attributes["open"] = "open"
                         summary { +(name.ifEmpty { message("settings.general") }) }
                         for (rule in rules) {

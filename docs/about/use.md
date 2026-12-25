@@ -62,66 +62,71 @@ The page of work items is the inventory of the backlog: every item of the projec
 label, type or a search, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open
 items nobody has touched for a month, and an export of the list as CSV. The type tells an item that answers a request,
 a "tracked request", from a "development": an item is a tracked request as soon as a request is linked to it on the
-links page. The figures at the top of the page give how many items the cache holds, then how many of the list are
-open, closed, developments and tracked requests, with the share of the tracked requests. Under them, the panels "Team
-flow", "Dependencies" and "Backlog hygiene" stay folded until you open them, and the filters stand on one line: the
-state as three buttons that say how many items each would list, then the milestone, the label and the type, then a
-search by number or by a part of the title. When the tracker links work items as parent and children, a child is
-listed under its parent, the tasks of an item too, and the last comment a person wrote on an item is under its title;
-the page says when the tracker could not be read for it. An open item is edited from its row: its workflow state, its
-priority, its milestone, its assignee, its labels and its themes, sent to the tracker in one change, and the items
-that block it: HERMES then updates the "blocked by" links of the tracker and the section of the description, whose
-previous text it keeps. To change several items at once, tick their rows and fill the form under the table: a
-milestone to set or to remove, labels to add or to remove, a theme to add or to remove. The page then says how many
-items changed and which ones failed. Above the list, a folded panel "Dependencies" names every open item that declares
-a blocker, what still blocks it and what is already lifted, and the page warns when an open item waits for an item
-planned for a later release.
+links page. The page opens on its list. Under the title, the filters stand on one line: the state as three buttons
+that say how many items each would list, then the milestone, the label and the type, then a search by number or by a
+part of the title. The panels "Team flow", "Dependencies" and "Backlog hygiene" come next, side by side and folded
+until you open them, each with a line that says what it holds; then the count of the list, and the list. A row gives
+the number of the item, its title with the day of its last update and its other labels, then its state, its
+priority, its theme, its milestone and its assignee, each in a column of its own: the state and the priority show
+their value alone ("review", "1"), and a chip "missing" stands where the item lacks one. When the tracker links work
+items as parent and children, a child is listed under its parent, the tasks of an item too, and the last comment a
+person wrote on an item is under its title; a line above the list says how that read went, and when the tracker
+could not be read for it. "Edit", at the end of a row, opens the page of an open item. Each field shows what the item
+has today, "unchanged: review", and keeps it unless you choose another value: its workflow state, its priority, its
+milestone, its assignee, its labels and its themes, sent to the tracker in one change, and the items that block it,
+which you untick or add by their numbers. HERMES then updates the "blocked by" links of the tracker and the section
+of the description, whose previous text it keeps. A number that is not another work item of the project is refused,
+and nothing is written. To change several items at once, tick their rows and open "Change the selected work items",
+which stays at the bottom of the window: a milestone to set or to remove, labels to add or to remove, a theme to add
+or to remove. The page then says how many items changed and which ones failed. The panel "Dependencies" names every
+open item that declares a blocker, what still blocks it and what is already lifted, and the page warns when an open
+item waits for an item planned for a later release.
 
-The "Milestones" page lists the releases of the project and lets you create one, change its dates and its description,
-close it or reopen it. For each release it shows where it stands: the progress, what is done and what remains, the end
-projected from the pace of the team, counted in working days, and how late or early that is against the due date; a
-cautious date, which 85 % of the simulated futures meet; a risk; and a warning when a version would still be running
-at the start of the next one. The figures above the table give the pace of the team and how it was measured, the
-effort that remains in all the releases, and how many milestones are open and dated. What remains is weighed: a work
-item far in the workflow counts for less than one that has not started, by the days the team spends in each state,
-which HERMES records at each refresh; the weighed figure follows the count when it differs, and a sentence under the
-figures says what it rests on. Once the history of the tracker has been read, and when work items entered releases
-after their start, the projected end is followed by a second one, with a scope margin that counts on as much growth
-again. A refresh only sees what changed since the one before: "Read the history", beside the title of the page, asks
-the tracker when each work item entered its release and its states, and corrects these figures; the page says when it
-was last done and asks for it again after 30 days. Under the table, the folded panel "Roadmap" places the dated
-releases on one time axis and tells which ones overlap, where the plan has a gap, and which release holds more than
-the team delivers in its window, with what to carry over to the next one; its line says how many releases are placed,
-and how many are overloaded or late. "New milestone", folded under it, creates one. The title of a release opens its
-dashboard, above the work items of that release: its risk and its dates under its title, then its figures: the
-progress, what remains, the projected end, the cautious date and, when the release has a due date, the chance to be
-done by it, counted on the same simulations as the cautious date. Under them come the open items by workflow state, a
-burn-up chart of the scope and of what is delivered with the projection, drawn from what each refresh saw of the
-release from the first one on, and a go/no-go list of six checks before the release. The panel "Team flow" of the page
-of work items gives the pace of the team, its delivery time (the days within which 85 % of the closed work items were
-delivered) and the open work items that have been waiting longer than that. The page "Themes" lists every theme of the
-project with its progress and its open work items by state, then the open work items that have no theme, and, in its
-panel "Dependencies", the order to treat the themes in when the items of one block those of another; its figures count
-the themes, those no work item bears and the open work items without theme. The report of a theme opens on its
-figures, the progress, the work items and the open ones, and gives the list of its open work items in the order to
-handle them, with a button that copies it into a mail. The same page renames a theme with its sub-themes and deletes
-one, the work items stay, and creates one in its folded panel "New theme". The page "Release notes" drafts a release
-note from one or several parent work items: one section per parent and per child task, with its description and the
-remarks people wrote, that you then rewrite, leave out or complete; "Resync" adds the tasks created since and keeps
-what you wrote. What you type is saved as you go, two seconds after you stop, and the page says so; "Save" does it at
-once. A work item delivered beside the others joins the draft along the way: type its number in "Add parent work
-items" under the sections, and it comes with its child tasks, after the sections you already have. The list of the
-drafts and the page of each say what its PDF would lack: a section without text, or no section kept. "Export as PDF",
-beside the title of a draft, gives the note to send, laid out in the look of the suite: the title, the table of the
-components delivered, the summary, the sections you kept, each with the number of its work item, and the images of the
-tracker, embedded so that the file reads without access to it; each page names the note and counts the pages. Nothing
-is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30 days, or between two dates. It
-opens on the figures of the period: what was created and closed, what got blocked, what joined a release, and the
-delivery time of the team. Under them, each figure is compared with the previous period, then come the releases still
-ahead. A label named in the profile lists the work items to raise at another meeting. HERMES notes, at each refresh,
-the day a work item entered its release, its workflow state and its blocked state: the first refresh starts from the
-dates of the tracker, and the ages get exact from then on. Give your profile a country, and the days your team does
-not work, for the projections to skip them.
+The "Milestones" page lists the releases of the project and lets you create one and, from the menu "Edit" of its row,
+change its dates and its description, close it or reopen it. For each release it shows where it stands: the progress,
+what is done and what remains, the end projected from the pace of the team, counted in working days, and how late or
+early that is against the due date; a cautious date, which 85 % of the simulated futures meet; a risk; and a warning
+when a version would still be running at the start of the next one. The figures above the table give the pace of the
+team and how it was measured, the effort that remains in all the releases, and how many milestones are open and dated.
+What remains is weighed: a work item far in the workflow counts for less than one that has not started, by the days
+the team spends in each state, which HERMES records at each refresh; the weighed figure follows the count when it
+differs, and a sentence under the figures says what it rests on. Once the history of the tracker has been read, and
+when work items entered releases after their start, the projected end is followed by a second one, with a scope margin
+that counts on as much growth again. A refresh only sees what changed since the one before: "Read the history", beside
+the title of the page, asks the tracker when each work item entered its release and its states, and corrects these
+figures; the page says when it was last done and asks for it again after 30 days. Under the table, the folded panel
+"Roadmap" places the dated releases on one time axis and tells which ones overlap, where the plan has a gap, and which
+release holds more than the team delivers in its window, with what to carry over to the next one; its line says how
+many releases are placed, and how many are overloaded or late. "New milestone", folded under it, creates one. The
+title of a release opens its dashboard, above the work items of that release: its risk and its dates under its title,
+then its figures: the progress, what remains, the projected end, the cautious date and, when the release has a due
+date, the chance to be done by it, counted on the same simulations as the cautious date. Under them come the open
+items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, drawn from what
+each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel
+"Team flow" of the page of work items gives the pace of the team, its delivery time (the days within which 85 % of the
+closed work items were delivered) and the open work items that have been waiting longer than that. The page "Themes"
+lists every theme of the project with its progress and its open work items by state, then the open work items that
+have no theme, and, in its panel "Dependencies", the order to treat the themes in when the items of one block those of
+another; its figures count the themes, those no work item bears and the open work items without theme. The report of a
+theme opens on its figures, the progress, the work items and the open ones, and gives the list of its open work items
+in the order to handle them, with a button that copies it into a mail. The menu "Edit" of a row renames a theme with
+its sub-themes or deletes it, the work items stay, and the folded panel "New theme" creates one. The page "Release
+notes" drafts a release note from one or several parent work items: one section per parent and per child task, with
+its description and the remarks people wrote, that you then rewrite, leave out or complete; "Resync" adds the tasks
+created since and keeps what you wrote. What you type is saved as you go, two seconds after you stop, and the page
+says so; "Save" does it at once. A work item delivered beside the others joins the draft along the way: type its
+number in "Add parent work items" under the sections, and it comes with its child tasks, after the sections you
+already have. The list of the drafts and the page of each say what its PDF would lack: a section without text, or no
+section kept. "Export as PDF", beside the title of a draft, gives the note to send, laid out in the look of the suite:
+the title, the table of the components delivered, the summary, the sections you kept, each with the number of its work
+item, and the images of the tracker, embedded so that the file reads without access to it; each page names the note
+and counts the pages. Nothing is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30
+days, or between two dates. It opens on the figures of the period: what was created and closed, what got blocked, what
+joined a release, and the delivery time of the team. Under them, each figure is compared with the previous period,
+then come the releases still ahead. A label named in the profile lists the work items to raise at another meeting.
+HERMES notes, at each refresh, the day a work item entered its release, its workflow state and its blocked state: the
+first refresh starts from the dates of the tracker, and the ages get exact from then on. Give your profile a country,
+and the days your team does not work, for the projections to skip them.
 
 The "Links" page records which work items answer a request of a stakeholder: give the number of the request and
 the numbers of its work items, change them as the work is split, and delete a link recorded by mistake; neither
@@ -187,12 +192,13 @@ in the [dependencies specification](../spec/dependencies.md).
 
 While the **dry run** is on, HERMES writes nothing to the tracker, so nobody is notified: the synchronisations read as
 usual and lead to the list of what they would have written, counted by kind, and an edit answers with what it would
-have changed. The top of every page says so, and the page "Synchronise" shows the state in a card, with the button
-that changes it. It holds for whatever tracker your profile names, and it is on for a new project and after an import
-from the Python version, until you turn it off on the page "Synchronise". A profile whose words differ from your
-descriptions shows in the list as one rewrite per work item: correct it before you turn the dry run off. `hermes
---dry-run` keeps it on whatever was chosen. Once it is off, a synchronisation that would write more than 50 changes
-shows them first and waits for your confirmation. The rules are in the [dry-run specification](../spec/dry-run.md).
+have changed. A chip "Dry run", in the header of every page, says so and leads to the page "Synchronise", which shows
+the state in a card, with the button that changes it. It holds for whatever tracker your profile names, and it is on
+for a new project and after an import from the Python version, until you turn it off on the page "Synchronise". A
+profile whose words differ from your descriptions shows in the list as one rewrite per work item: correct it before
+you turn the dry run off. `hermes --dry-run` keeps it on whatever was chosen. Once it is off, a synchronisation that
+would write more than 50 changes shows them first and waits for your confirmation. The rules are in the [dry-run
+specification](../spec/dry-run.md).
 
 The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
 description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).
@@ -206,6 +212,7 @@ time. A theme that has sub-themes counts as missing until the item carries one o
 The "To do" page shows the open work of a project sorted into queues, one per step, from what is nearly
 done to what must still be specified, then what waits for a request and the inconsistencies to fix. A card of
 figures counts the open work of each queue, and two buttons beside the title copy the list for a message to the team.
+Under the figures, the page shows that list as a mail displays it, the queues first, then how the list is built.
 Three folded panels follow the list: the same work items grouped by release and by theme, with a copy button of
 their own; "Capacity", which compares, for each dated release, the rate its remaining work needs with what the team
 delivers a week, and says which releases are overdue or above that throughput; and "Settings of this page", where
@@ -213,14 +220,14 @@ you choose how many lines each queue shows and which initiatives come first.
 Try it on invented data with `hermes --demo`; the rules are in the
 [work queues specification](../spec/work-queues.md).
 
-Until you set a password, anyone who reaches the application can do everything in it, and each page says so. The
-link "Set an administrator password" creates the role "Admin". From then on, people sign in: they choose a role
-and enter its password, and stay signed in for 14 days. On the "Roles" page, the administrator creates the other
-roles, each with its password and its rights, from a preset (reader, release notes writer, links editor, delivery
-editor, full editor, administrator) or box by box. A page that a role may not read is greyed in the navigation
-and says which right it needs; a form that a role may not send is refused with the name of the missing right. A
-role restricts HERMES only: give a person who must only read a tracker token that can only read. The rules are
-in the [roles and permissions specification](../spec/roles-permissions.md).
+Until you set a password, anyone who reaches the application can do everything in it: a chip "No password", in the
+header of every page, says so and leads to the page that sets one, which creates the role "Admin". From then on,
+people sign in: they choose a role and enter its password, and stay signed in for 14 days. On the "Roles" page, the
+administrator creates the other roles, each with its password and its rights, from a preset (reader, release notes
+writer, links editor, delivery editor, full editor, administrator) or box by box. A page that a role may not read is
+greyed in the navigation and says which right it needs; a form that a role may not send is refused with the name of
+the missing right. A role restricts HERMES only: give a person who must only read a tracker token that can only read.
+The rules are in the [roles and permissions specification](../spec/roles-permissions.md).
 
 The "Settings" page changes your profile without an editor: one field per key, by sections, a box for each part
 that a profile may leave out, and under each name a sentence that says what it changes and what applies when you
@@ -312,8 +319,8 @@ to this documentation. "Home", first in the navigation of every page, brings you
 
 The navigation has two rows. The first holds "Home" and five headings: "Work items" (To do, Work items, Categorise,
 Themes), "Releases" (Milestones, Release notes), "Links" (Links, Synchronise, History), "Report" and "Settings"
-(Settings, Roles). A heading opens the first of its pages, and the second row shows the pages of the heading you
-are in. The tiles of the home page stand under the same headings.
+(Settings, Roles, Learning). A heading opens the first of its pages, and the second row shows the pages of the heading
+you are in. The tiles of the home page stand under the same headings.
 
 ## The CI robot
 

@@ -510,8 +510,8 @@ class BacklogPageTest {
                 listOf(
                     listOf("", "Item", "Title", "State", "Priority", "Theme", "Milestone", "Assignee", "Other labels", "Updated", "Edit"),
                     listOf("", "#1", "Title 1", "closed", "–", "–", "–", "–", "–", "", ""),
-                    listOf("", "#2", "request <b>Bold</b> & co", "state::doing", "priority::2", "core reports:kpi", "1.0", "ana, ben", "bug", "2026-03-10", "Edit"),
-                    listOf("", "#3", "Title 3", "state::ready state::doing", "–", "missing", "1.0", "missing", "–", "2026-03-10", "Edit"),
+                    listOf("", "#2", "request <b>Bold</b> & co", "doing", "2", "core reports:kpi", "1.0", "ana, ben", "bug", "2026-03-10", "Edit"),
+                    listOf("", "#3", "Title 3", "ready doing", "–", "missing", "1.0", "missing", "–", "2026-03-10", "Edit"),
                 ),
                 rows(html),
             )
@@ -523,8 +523,8 @@ class BacklogPageTest {
             // Green says closed; a workflow state is a plain chip, as the profile writes it and in the order of the workflow.
             for (part in listOf(
                 "<td class=\"col-state fold-2\"><span class=\"chip chip-done\">closed</span></td>",
-                "<td class=\"col-state fold-2\"><span class=\"chips\"><span class=\"chip\">state::ready</span><span class=\"chip\">state::doing</span></span></td>",
-                "<td class=\"col-key fold-3\"><span class=\"mono\">priority::2</span></td>",
+                "<td class=\"col-state fold-2\"><span class=\"chips\"><span class=\"chip\" title=\"state::ready\">ready</span><span class=\"chip\" title=\"state::doing\">doing</span></span></td>",
+                "<td class=\"col-key fold-3\"><span class=\"mono\" title=\"priority::2\">2</span></td>",
                 // One theme a line, each after the dot of its first level.
                 "<td class=\"col-text fold-4\"><span class=\"line\"><span class=\"kind kind-1\">core</span></span><span class=\"line\"><span class=\"kind kind-2\">reports:kpi</span></span></td>",
                 // The other labels are tags: no state, no priority, no theme among them.
@@ -563,7 +563,7 @@ class BacklogPageTest {
                     // State, priority, theme, milestone, assignee, other labels.
                     listOf("missing", "–", "missing", "missing", "missing", "–"),
                     listOf("closed", "–", "–", "–", "–", "–"),
-                    listOf("state::doing", "priority::1", "core", "1.0", "ana", "bug"),
+                    listOf("doing", "1", "core", "1.0", "ana", "bug"),
                 ),
                 rows(html).drop(1).map { it.subList(3, 9) },
             )
@@ -621,7 +621,7 @@ class BacklogPageTest {
         assertTrue("<span class=\"sub\">child of #3</span>" in html, html)
         assertTrue("A &lt;task&gt;" in html && "Looks &lt;fine&gt;." in html, html)
         assertFalse("javascript:" in html)
-        assertTrue("<p>Hierarchy at the last refresh: 6 work items read, 3 listed under their parent, 2 tasks.</p>" in html, html)
+        assertTrue("<p class=\"muted\">Hierarchy at the last refresh: 6 work items read, 3 listed under their parent, 2 tasks.</p>" in html, html)
 
         // A filter that leaves the parent out: its children keep their place and are no children here.
         val filtered = rows(client.get("/work-items?milestone=1.0").bodyAsText().substringAfter("<form action=\"/work-items/bulk"))

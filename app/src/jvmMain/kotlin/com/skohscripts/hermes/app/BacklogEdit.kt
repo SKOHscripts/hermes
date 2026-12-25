@@ -40,6 +40,7 @@ import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.a
 import kotlinx.html.button
+import kotlinx.html.div
 import kotlinx.html.fieldSet
 import kotlinx.html.form
 import kotlinx.html.input
@@ -384,15 +385,17 @@ private fun FlowContent.editForm(
             fieldSet {
                 legend { +message("edit.themes") }
                 input(type = InputType.hidden, name = "manageThemes") { value = "1" }
-                for (theme in knownThemes) {
-                    label {
-                        input(type = InputType.checkBox, name = "themes") {
-                            value = theme
-                            checked = theme in carried
+                // The boxes on a grid, each beside its name (application-theme R19).
+                div("options") {
+                    for (theme in knownThemes) {
+                        label {
+                            input(type = InputType.checkBox, name = "themes") {
+                                value = theme
+                                checked = theme in carried
+                            }
+                            +theme
                         }
-                        +" $theme"
                     }
-                    +" "
                 }
                 text("newThemes")
             }

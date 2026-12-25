@@ -147,8 +147,8 @@ then the one user of the machine sees everything.
   item (R19) follow its row, before its children: "↳ #<number>" linking to its web address, its title with "task of
   #<item>" under it, its state, and nothing else, its other cells empty: a task has no box to select and no edit
   link, as the cache does not hold it. Without a kept hierarchy the list is the one of R4.
-- **R21.** When the inventory is shown and a refresh kept a hierarchy (R19), a line above the table says how the
-  read went (BKL-19): "Hierarchy at the last refresh: <n> work items read, <c> listed under their parent, <t>
+- **R21.** When the inventory is shown and a refresh kept a hierarchy (R19), a line above the table, in the
+  secondary colour unless a read was refused, says how the read went (BKL-19): "Hierarchy at the last refresh: <n> work items read, <c> listed under their parent, <t>
   tasks."; when the comments were refused, it adds a chip "comments not read" and "The last refresh could not read
   the last comments: <what the tracker said>."; when the hierarchy was refused, the line is a chip "hierarchy not
   read" and "The last refresh could not read the hierarchy: <what the tracker said>. The work items are listed

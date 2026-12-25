@@ -532,8 +532,10 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertTrue(headers)
         self.assertGreater(int(bar["z-index"]), max(headers))
         self.assertLess(int(bar["z-index"]), int(rules[".menu > div"]["z-index"]))
-        # An open panel in the bar never hides the window: it scrolls past the height of a table in its card.
-        self.assertEqual(("var(--table-max-height)", "auto"), (rules[".stay[open]"]["max-height"], rules[".stay[open]"]["overflow-y"]))
+        # An open panel in the bar never hides the rows it changes: it takes half the window at most, then scrolls,
+        # and a row that takes the focus is scrolled clear of it.
+        self.assertEqual(("min(var(--table-max-height), 50vh)", "auto"), (rules[".stay[open]"]["max-height"], rules[".stay[open]"]["overflow-y"]))
+        self.assertEqual("50vh", rules["html:has(.stay[open])"]["scroll-padding-bottom"])
         self.assertEqual("calc(var(--target) + var(--space-5))", rules["html:has(.stay)"]["scroll-padding-bottom"])
         # The button that ends a form: the bar is as wide as the form, not as a text.
         self.assertEqual(("flex", "none"), (rules["p.stay"]["display"], rules["p.stay"]["max-width"]))

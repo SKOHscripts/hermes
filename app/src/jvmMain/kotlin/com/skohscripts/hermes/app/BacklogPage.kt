@@ -79,6 +79,7 @@ import kotlinx.html.tbody
 import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
+import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
@@ -350,7 +351,15 @@ private fun MAIN.backlog(model: BacklogModel) {
             scale?.let { levels ->
                 column("priority", Kind.KEY, 3, cell = ofItem { item ->
                     val own = levels.filter { level -> item.labels.any { it.trim().equals(level, ignoreCase = true) } }
-                    if (own.isEmpty()) lacking(item, "priority") else span(MONO) { +own.joinToString(", ") }
+                    if (own.isEmpty()) {
+                        lacking(item, "priority")
+                    } else {
+                        // The heading names the scope: the value alone, the whole label in its title (application-theme R21).
+                        span(MONO) {
+                            title = own.joinToString(", ")
+                            +own.joinToString(", ", transform = ::labelValue)
+                        }
+                    }
                 })
             },
             themes?.let {
@@ -502,7 +511,7 @@ internal fun FlowOrPhrasingContent.itemState(item: WorkItem, states: List<String
         states == null -> chip(message("state.open"))
         else -> {
             val own = states.filter { state -> item.labels.any { it.trim().equals(state, ignoreCase = true) } }
-            if (own.isEmpty()) chip(message("backlog.missing"), "short") else span("chips") { own.forEach { chip(it) } }
+            if (own.isEmpty()) chip(message("backlog.missing"), "short") else span("chips") { own.forEach { valueChip(it) } }
         }
     }
 }
@@ -515,7 +524,7 @@ private fun FlowContent.childMark() = span {
 }
 
 /** How the last refresh read the hierarchy (backlog R21): its counts, or what stopped it. */
-private fun FlowContent.hierarchyLine(hierarchy: Hierarchy) = p {
+private fun FlowContent.hierarchyLine(hierarchy: Hierarchy) = p(SECONDARY.takeIf { hierarchy.failure == null && hierarchy.commentsFailure == null }) {
     if (hierarchy.failure != null) {
         chip(message("hierarchy.unread"), "watch")
         +" "

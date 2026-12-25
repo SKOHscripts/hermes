@@ -52,5 +52,11 @@ internal fun catalogueText(key: String, vararg arguments: Any): String {
     return if (arguments.isEmpty()) pattern else MessageFormat(pattern, Locale.ROOT).format(arguments)
 }
 
+/**
+ * The colon between a name and what follows it, where a page composes the two (application-theme R25): French sets
+ * a narrow no-break space before it.
+ */
+internal fun colon(): String = if (CATALOGUE.locale.language == "fr") "\u202F: " else ": "
+
 /** Every key of the catalogue. */
 internal fun messageKeys(): Set<String> = CATALOGUE.keySet()

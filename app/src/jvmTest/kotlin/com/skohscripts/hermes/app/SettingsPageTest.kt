@@ -84,7 +84,7 @@ class SettingsPageTest {
             val html = client.get("/settings").bodyAsText()
             assertParts(
                 html, "<h1>Settings</h1>", "<p>A setting saved here applies at the next start of HERMES.</p>", "<p>The profile is the file $file; the data folder is $folder.</p>",
-                "<form action=\"/settings/profile\" method=\"post\" id=\"profile\">", "<details open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
+                "<form action=\"/settings/profile\" method=\"post\" id=\"profile\">", "<details class=\"fold\" open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
                 "<label for=\"v:name\"><code>name</code> <span class=\"qualifier\">(required)</span></label>",
                 "<input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\" id=\"v:name\" aria-describedby=\"help:name\">",
                 "<select id=\"v:deliveryTracker.provider\" name=\"v:deliveryTracker.provider\" aria-describedby=\"help:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option></select>",
@@ -92,7 +92,7 @@ class SettingsPageTest {
                 "<input type=\"checkbox\" name=\"has:priorities.steeringBlock\" checked=\"checked\" aria-describedby=\"help:priorities.steeringBlock\"> <code>priorities.steeringBlock</code> present",
                 "<input type=\"checkbox\" name=\"has:forecast\"", "<a href=\"/roles\">Roles</a>",
             )
-            assertEquals(1, Regex("<details open").findAll(html).count())
+            assertEquals(1, Regex("<details class=\"fold\" open").findAll(html).count())
             assertEquals(PROFILE_RULES.count { it.type != ValueType.OBJECT }, Regex("name=\"v:").findAll(html).count())
             // A key that is true or false has three choices.
             assertTrue(Regex("<select id=\"v:requestTracker.relatedLinks\" name=\"v:requestTracker.relatedLinks\" aria-describedby=\"help:requestTracker.relatedLinks\"><option value=\"\"( selected=\"selected\")?>default</option><option value=\"true\"( selected=\"selected\")?>yes</option><option value=\"false\"( selected=\"selected\")?>no</option></select>").containsMatchIn(html), html)
@@ -165,7 +165,7 @@ class SettingsPageTest {
             html, "value=\"Not A Name\"", "value=\"ftp://nowhere\"", "name=\"v:priorities.divergenceThreshold\" value=\"many\"",
             "<p role=\"alert\">name: must match ^[a-z0-9][a-z0-9-]*\$</p>", "<p role=\"alert\">deliveryTracker.apiUrl: must match ", "<p role=\"alert\">priorities.divergenceThreshold: expected a whole number",
         )
-        assertEquals(3, Regex("<details open").findAll(html).count())
+        assertEquals(3, Regex("<details class=\"fold\" open").findAll(html).count())
         assertEquals(kept, Files.readString(file))
         // A problem that the rule table cannot say comes alone, once the others are gone.
         val alone = client.form("/settings/profile", edited(stored(), "v:priorities.owner" to "zed"))
@@ -191,8 +191,8 @@ class SettingsPageTest {
         pages(env = mapOf(REQUEST_KEY_VARIABLE to "from-the-environment")) { client ->
             val html = client.get("/settings").bodyAsText()
             assertParts(
-                html, "<form action=\"/settings/secrets\" method=\"post\">", "Token of the delivery tracker (not defined) <input type=\"password\" name=\"token\" autocomplete=\"off\">",
-                "Key of the request tracker (given by the variable HERMES_REQUEST_TRACKER_KEY) <input type=\"password\" name=\"requestKey\" autocomplete=\"off\">",
+                html, "<form action=\"/settings/secrets\" method=\"post\">", "Token of the delivery tracker<br><span class=\"qualifier\">not defined</span></span> <input type=\"password\" name=\"token\" autocomplete=\"off\">",
+                "Key of the request tracker<br><span class=\"qualifier\">given by the variable HERMES_REQUEST_TRACKER_KEY</span></span> <input type=\"password\" name=\"requestKey\" autocomplete=\"off\">",
                 "<input type=\"checkbox\" name=\"clear:token\"> Clear",
             )
             assertFalse("from-the-environment" in html)
@@ -201,7 +201,7 @@ class SettingsPageTest {
             assertEquals(HttpStatusCode.SeeOther, client.form("/settings/secrets", listOf("token" to "glpat-secret-1", "requestKey" to "")).status)
             assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1"), keyring.secrets)
             val html = client.get("/settings").bodyAsText()
-            assertParts(html, "<p role=\"status\">Secrets: 1 stored, 0 cleared: restart HERMES to apply.</p>", "Token of the delivery tracker (defined in the keyring) ", "Key of the request tracker (not defined) ")
+            assertParts(html, "<p role=\"status\">Secrets: 1 stored, 0 cleared: restart HERMES to apply.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">defined in the keyring</span>", "Key of the request tracker<br><span class=\"qualifier\">not defined</span>")
             assertFalse("glpat" in html)
 
             client.form("/settings/secrets", listOf("token" to "", "requestKey" to "key-2"))
@@ -216,7 +216,7 @@ class SettingsPageTest {
             keyring.failure = "no Secret Service"
             client.form("/settings/secrets", listOf("token" to "glpat-secret-3"))
             val refused = client.get("/settings").bodyAsText()
-            assertParts(refused, "${FAILED_NOTICE}The keyring refused: no Secret Service</p>", "Token of the delivery tracker (not defined - the keyring answered: no Secret Service) ")
+            assertParts(refused, "${FAILED_NOTICE}The keyring refused: no Secret Service</p>", "Token of the delivery tracker<br><span class=\"qualifier\">not defined - the keyring answered: no Secret Service</span>")
             assertFalse("glpat" in refused)
         }
     }

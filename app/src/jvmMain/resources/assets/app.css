@@ -60,6 +60,10 @@ body {
   gap: var(--space-3) var(--space-6); margin-top: var(--space-6);
 }
 .title-row h1 { margin-top: 0; }
+/* The title that opens a page stands at the padding of the page: its own margin would double it (R10). */
+main > :is(.title-row, h1):first-child { margin-top: 0; }
+/* What follows the title of a page stands one step under it, whatever it is: a form, a card, a sentence (R10). */
+main > .title-row + :is(form, section, p, details, div, ul, dl) { margin-top: var(--space-5); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .actions > form { margin: 0; }
 .actions button + button { margin-left: 0; }
@@ -88,6 +92,9 @@ summary { cursor: pointer; font-weight: var(--weight-medium); }
 section.card:has(> .figures) { margin-top: var(--space-5); }
 /* Two rows of figures of one card stand apart as the lines of one do. */
 .figures + .figures { margin-top: var(--space-4); }
+/* The chip of a figure may run on two lines in a narrow cell: it takes the corners of a tag, which a pill of two
+   lines would not hold. */
+.figures .chip { border-radius: var(--radius-chip); }
 /* The numbers of a row stay on one line when a name takes several: the theme stacks a figure from its end. */
 .figures > div { justify-content: flex-end; }
 /* A card that says a state in words is as wide as a text, its chip in the middle of the line of its title. */
@@ -110,7 +117,9 @@ section.card:has(> .figures) { margin-top: var(--space-5); }
    of what floats, above the header of a table and under an open menu; at the end of the page it rests in its place
    in the form. An open panel in it is never taller than a table in its card, and scrolls past that. */
 .stay { position: sticky; bottom: 0; z-index: 4; background: var(--raised); box-shadow: var(--shadow); }
-.stay[open] { max-height: var(--table-max-height); overflow-y: auto; }
+.stay[open] { max-height: min(var(--table-max-height), 50vh); overflow-y: auto; }
+/* An open panel takes half the window at most, and a row that takes the focus is scrolled clear of it. */
+html:has(.stay[open]) { scroll-padding-bottom: 50vh; }
 /* The button that ends a long form, in the bar, which is as wide as the form and not as a text. */
 p.stay {
   display: flex; align-items: center; gap: var(--space-3); max-width: none; padding: var(--space-3) var(--space-5);
@@ -120,6 +129,9 @@ p.stay {
 .stay > fieldset { padding: 0; background: none; box-shadow: none; }
 /* A field that takes the focus is scrolled clear of the bar. */
 html:has(.stay) { scroll-padding-bottom: calc(var(--target) + var(--space-5)); }
+/* The boxes of a choice among several (R19): on a grid, each beside its name, as wide as the longest. */
+.options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--field-s)), 1fr)); gap: var(--space-2) var(--space-5); clear: both; }
+.options + p { margin-top: var(--space-4); }
 /* The lines of one cell, one under the other: the themes of a work item (backlog R4). */
 .line { display: block; }
 /* In the line of a folded value they follow their name, one after the other. */
@@ -239,12 +251,21 @@ progress.watch::-moz-progress-bar { background: var(--amber); }
 /* A line under a value is a block with the line of a note: the break that precedes it in the markup is not drawn.
    In the line of a folded value it follows its value. */
 .sub { display: block; }
+/* In a table written by hand, which scrolls in its card when the width lacks (R17), a cell with a line under its
+   value keeps the room to read that line. */
+.table-card td:has(> .sub):not([class*="col-"]) { min-width: var(--field-s); }
 br:has(+ .sub) { display: none; }
 .folded .sub { display: inline; }
 .note { max-width: var(--measure); }
 /* The sentence of an empty list or section is not a value. */
 .empty {
   font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-regular); color: var(--text-2);
+}
+/* Under the title of a page, the sentence of what is not there yet stands in the place of what will come: a frame
+   in dashes, as wide as the page, not a line lost in a void (R11). */
+main > :is(.title-row, h1) + .empty {
+  max-width: none; padding: var(--space-6) var(--space-5); text-align: center;
+  border: var(--line-width) dashed var(--separator); border-radius: var(--radius-card);
 }
 /* The name of a field is stronger than its value and its help; beside a box it is the text of a choice. */
 label, .setting > span {

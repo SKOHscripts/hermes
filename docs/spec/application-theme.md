@@ -133,6 +133,8 @@ no value of its own and nothing fetched from elsewhere.
   the page of what was held back (`dry-run.md` R8). The edit page of a work item has its title in that block, with
   "Back to the work items" beside it (`backlog.md` R8). The file of the roles is such a link too, under their list, as
   "Roles" has no line under its title (R5, `roles-permissions.md` R12).
+  The title that opens a page stands at the padding of the page, 32 px under the header, and what follows the
+  title, a form, a card, a sentence, stands 20 px under it, on every page.
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
   monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
   figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
@@ -157,6 +159,8 @@ no value of its own and nothing fetched from elsewhere.
   (`dry-run.md` R4), is as wide as a text, with its chip beside its title. The runs of "History" are folded panels
   too, the last one open, each with its table (`history.md` R5). "Report" opens on the essentials of its period, the
   period as the line under them (`weekly-report.md` R7).
+  Under the title of a page, the sentence that says nothing is there yet ("Nothing was synchronised yet.") stands
+  in a frame in dashes, as wide as the page, in the place of what will come.
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
   count in the monospace and the active one pressed; the other filters are lists, then the search field when the
@@ -264,6 +268,9 @@ no value of its own and nothing fetched from elsewhere.
   search field takes the room the line has left, from 14rem to 24rem, and "Filter" stays beside it. The settings of
   the profile keep theirs too, the name, what it changes, then the field (`settings.md` R7).
 
+  The boxes of a choice among several, the themes of a work item, are on a grid of columns of 10rem at least, each
+  box beside its name. On "Settings", the origin of a secret stands under its name, in the secondary colour, so
+  that the name of a variable is not cut in the column of the names.
 - **R20.** A text has the look of its role, so that a reader tells what names a thing from what explains it. The
   titles, the figures, the folded panels, the chips and the navigation are the theme's (theme R11); the
   application's stylesheet gives the other roles theirs, each from the tokens of the theme:
@@ -295,6 +302,9 @@ no value of its own and nothing fetched from elsewhere.
   HERMES tells (R8); it shows its scope, what the label holds up to its last "::", or the prefix of the theme
   labels of the profile, in the secondary colour, and its value in the colour of the text: "state::" then "review".
   A label without a scope is its value alone.
+  In a column, or a line, whose heading names the scope, the state and the priority of "Work items", the workflow
+  state of the report, the states of a theme, the value alone is written, "review", and the whole label is its
+  title: the state of an item in a filled chip, as a state; the count of a state of a theme in a quiet tag.
 - **R22.** A theme has a dot of its colour before its name, wherever a page names it as a theme: its row in the
   overview of the themes and the title of its report (`themes.md` R4, R8), and the tag of its label in a table
   (R21). The dot is 8 px wide and never fills a chip: a filled chip is a state. The colours are five tokens of the
@@ -329,6 +339,8 @@ no value of its own and nothing fetched from elsewhere.
   comment, a name, is written as it is. A page in English changes nothing, and neither does a file that HERMES
   gives to download or a line written to the terminal.
 
+  Where a page composes a name and what follows it around a colon, it writes the colon of its language, with the
+  narrow no-break space in French. A count of one is in the singular, in both languages ("1 optionnelle").
 - **R26.** Every page has the landmarks of a document: its header in `header`, its content in one `main`, and, as
   the first thing the keyboard reaches, the link "Skip to the content", which leads to `main` and is drawn only
   while it has the focus. A page without a header (the sign-in, the first start, the page that unlocks an
@@ -359,6 +371,8 @@ no value of its own and nothing fetched from elsewhere.
   raised ground and the shadow of what floats, the width of the page, and is drawn above the header of a table and
   under an open menu; a field that takes the focus is scrolled clear of it; at the end of the page it rests in its
   place in the form.
+  An open panel in a bar takes half the height of the window at most and scrolls past that; a row that takes the
+  focus is scrolled clear of it.
 
 ### Business rules and data
 
@@ -555,7 +569,10 @@ no value of its own and nothing fetched from elsewhere.
   (`ThemeTest.kt::recedesWhatSaysNothing`); a scoped label, a theme label, a label without scope and a label that
   is only a scope, each as its tag (`TablesTest.kt::splitsTheScopeOfALabel`); the stylesheet draws the tag and the
   receding value from the tokens, and no chip but the three states has a hue
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_quiet_values_and_label_tags`).
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_quiet_values_and_label_tags`);
+  the value alone of a label under a heading that names its scope, the whole label in its title
+  (`TablesTest.kt::writesTheValueOfAScope`; on the pages, by the tests of `backlog.md` R4, `themes.md` R4 and
+  `weekly-report.md` R9).
 - R22: the first five themes of the first level with their dot in alphabetical order, a sub-theme with the dot of
   its first level, a sixth theme and a theme filtered alone with the neutral and the same dot
   (`ThemesPageTest.kt::dotsTheThemes`); the stylesheet draws a dot of 8 px from the five tokens and never a ground
@@ -667,6 +684,7 @@ no value of its own and nothing fetched from elsewhere.
   `tools/layout_check.mjs` also lists a text whose computed size is under 12 px, outside the blocks a copy takes.
 - What recedes (R21): `figure` (`Theme.kt`), the cells of a numeric column and `bar` at zero (`Tables.kt`) add the
   class `ZERO`, "zero", from `recedes(text)`, one function that knows the values that say nothing;
+  `labelValue` and `valueChip` (`Tables.kt`) write the value alone of a label where a heading names its scope;
   `labelChip(label, themePrefix)` (`Tables.kt`) writes the tag of a label, `chip chip-label`, with its scope in a
   `span` of class `scope`, from the theme prefix of the profile, which "Work items" and "Categorise" give it.
 - The dots (R22): `themeDots(cached, settings)` (`ThemesPage.kt`) gives each theme of the first level its place,
@@ -767,13 +785,13 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R16 | `Tables.kt` (`dataTable`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `CategorisationPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
 | R17 | `Tables.kt` (`dataTable`, `cardTable`, `tableCard`), the pages that write a table, `assets/app.css`, `assets/app.js`, `tools/layout_check.mjs`, `tools/package.json`, `tools/package-lock.json`, `.github/workflows/checks.yml` | `TablesTest.kt`, `tools/test_application_theme.py`, `tools/test_ci.py` |
 | R18 | `Tables.kt` (`WIDE`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
-| R19 | `assets/app.css`, `BacklogPage.kt` | `tools/test_application_theme.py`, `ThemeTest.kt` |
+| R19 | `assets/app.css`, `BacklogPage.kt`, `BacklogEdit.kt`, `SettingsPage.kt` | `tools/test_application_theme.py`, `ThemeTest.kt` |
 | R20 | `Theme.kt` (`under`, `note`, `empty`), `SettingsPage.kt`, the pages that write a note or an empty list, `assets/app.css`, `tools/layout_check.mjs` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R21 | `Theme.kt` (`figure`, `recedes`), `Tables.kt` (`dataTable`, `labelChip`), `assets/app.css` | `ThemeTest.kt`, `TablesTest.kt`, `tools/test_application_theme.py` |
+| R21 | `Theme.kt` (`figure`, `recedes`), `Tables.kt` (`dataTable`, `labelChip`, `labelValue`, `valueChip`), `assets/app.css` | `ThemeTest.kt`, `TablesTest.kt`, `tools/test_application_theme.py` |
 | R22 | `ThemesPage.kt` (`themeDots`), `Tables.kt` (`labelChip`), `assets/app.css` | `ThemesPageTest.kt`, `tools/test_application_theme.py` |
 | R23 | `Tables.kt` (`bar`), `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ThemesPageTest.kt`, `tools/test_application_theme.py` |
 | R24 | `ToDoView.kt` (`pagesNav`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R25 | `Texts.kt` (`message`, `frenchTypography`, `catalogueText`) | `TextsTest.kt` |
+| R25 | `Texts.kt` (`message`, `frenchTypography`, `catalogueText`, `colon`) | `TextsTest.kt` |
 | R26 | `ToDoView.kt` (`pagesNav`), `Theme.kt` (`page`, `bare`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R27 | `RefreshRoute.kt` (`Notice`, `Said`), `Theme.kt` (`lastNotice`), `LinksPage.kt` (`SyncEnd`), the routes that leave a notice | `ThemeTest.kt` |
 | R28 | `assets/app.css`, `BacklogPage.kt`, `BacklogEdit.kt`, `ToDoView.kt`, `SyncPage.kt`, `LinksPage.kt`, `SettingsPage.kt`, `tools/layout_check.mjs` | `tools/layout_check.mjs`, `SettingsPageTest.kt`, `tools/test_application_theme.py` |
@@ -1084,6 +1102,33 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   tracker refused, which would announce "A date is written YYYY-MM-DD." as calmly as a success.
 - **A chip that is not a link has the role of a note** (2026-12-25, #245): a `span` has no accessible name, so its
   `aria-label`, the whole sentence, would not be read.
+- **The final look before 0.6.0** (2026-12-25, #242, choices of interface left to the implementation):
+  - *The value alone under a heading that names its scope* (R21): "state::review" under "State" said the scope
+    twice, and the scope took the room of the value. The whole label stays in the title of the chip, and the lists
+    of the edit page keep the whole label, which is what is written to the tracker. Rejected: the tag with its scope
+    in grey, which is right for "Other labels", where no heading names a scope.
+  - *The states of a theme are quiet tags* (R21): they are counts by label, not a state that HERMES tells; the
+    green "development done" beside them is one, and now stands out.
+  - *One step under every title* (R10): the title had its own margin over the padding of the page, 56 px of void
+    under the header; a form or a card that followed it stood at 12 px. Both are now on the rhythm of the page.
+  - *The sections of the profile are the folded panels of the theme* (R11): bare triangles read as an unfinished
+    page; the fields and what the form posts are unchanged.
+  - *The chip of a figure has the corners of a tag*: it may run on two lines in a narrow cell (the note of the
+    throughput), which a pill does not hold.
+  - *An open panel in a bar takes half the window at most* (R28): the selection panel of "Work items" covered the
+    rows it changes; `scroll-padding-bottom` follows, so that a focused row is not under it.
+  - *A cell with a line under its value keeps 10rem in a table written by hand* (R17): on a phone the note of a
+    request of "Links" was written one word a line, in a column that the card scrolls anyway.
+  - *The copied list of "To do" keeps plain tables with inline styles* (`work-queues.md` R33): its cells now have a
+    line under each row, in the hairline of the theme, and more room, in place of a full grid. The width of each
+    table is left to its content: a mail client that ignores `max-width` would stretch a table set to 100 %.
+  - *A page that has nothing yet shows a frame in dashes* (R11): "History", "Release notes" and "Roles" opened on one
+    grey line under their title, which read as a page that failed to load. Only the sentence that follows the title
+    is framed: the "None." of a section of the report stays a line.
+  - *The numbers of "Learning" stand in a card of figures* (R11), as on every other page: they stood bare under
+    their heading, against the table that follows.
+  - *The colon of a composed text* (R25): four texts of "To do" and one of a release were composed in code with
+    ": ", which the typography of the catalogue never reached; `colon()` (`Texts.kt`) writes it.
 
 ### Open questions
 

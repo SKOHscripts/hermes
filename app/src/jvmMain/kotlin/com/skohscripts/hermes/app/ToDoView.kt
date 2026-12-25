@@ -68,8 +68,8 @@ private const val BULLETS = "margin: 0 0 0 20px; padding-left: 12px;"
 private const val BULLET = "margin: 1px 0;"
 private const val TABLE_STYLE = "border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;"
 private const val CAPTION = "font-weight: bold; text-align: left; padding: 0 0 4px;"
-private val TH = "border: 1px solid ${lightColour("separator")}; background: ${lightColour("page")}; padding: 3px 6px; text-align: left;"
-private val TD = "border: 1px solid ${lightColour("separator")}; padding: 3px 6px; vertical-align: top;"
+private val TH = "border-bottom: 1px solid ${lightColour("separator")}; background: ${lightColour("page")}; padding: 5px 10px; text-align: left;"
+private val TD = "border-bottom: 1px solid ${lightColour("hairline")}; padding: 5px 10px; vertical-align: top;"
 private val NARROW = "$TD white-space: nowrap;"
 private val LINK = "color: ${lightColour("accent")};"
 private val DIM = "color: ${lightColour("text-2")};"
@@ -463,7 +463,7 @@ private fun FlowContent.limitForm(model: ToDoModel) = form(action = "/to-do/limi
 private fun FlowContent.initiativesForm(model: ToDoModel) {
     p {
         strong { +message("initiatives.heading") }
-        +": "
+        +colon()
         +if (model.initiatives.isEmpty()) {
             message("initiatives.none")
         } else {
@@ -546,7 +546,7 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
     p {
         fullOnly()
         style = MUTED
-        +(message("list.total", plan.total) + optional(plan.optionalCount) + ": ")
+        +(message("list.total", plan.total) + optional(plan.optionalCount) + colon())
         +(plan.queues.map { "${it.count} ${message("queue.${it.queue.name}").lowercase()}" } + message("list.waiting", plan.waitingCount)).joinToString(" · ")
     }
 
@@ -569,7 +569,7 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
                         style = BULLET
                         strong { +initiative(index) }
                         if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
-                        +": "
+                        +colon()
                         +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
                     }
                 }
@@ -687,7 +687,7 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
                 for (anomaly in plan.anomalies) {
                     li {
                         style = BULLET
-                        +"${message("anomaly.${anomaly.kind.name}")} (${anomaly.items.size}): "
+                        +"${message("anomaly.${anomaly.kind.name}")} (${anomaly.items.size})${colon()}"
                         references(anomaly.items) { item(model, it) }
                     }
                 }

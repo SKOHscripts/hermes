@@ -59,6 +59,16 @@ class TablesTest {
     private fun body(html: String) =
         Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringAfter("class=\"col-main\"").substringAfter("<tbody>").substringBefore("</tbody>")).map { it.groupValues[1] }.toList()
 
+    /** application-theme R21: in a column that stands for one scope, a label is written as its value alone, with the whole label in its title; a label without a scope is its own value. */
+    @Test
+    fun writesTheValueOfAScope() {
+        assertEquals(listOf("review", "front", "bug", "state::", "1"), listOf("state::review", "team::web::front", "bug", "state::", "priority::1").map(::labelValue))
+        assertEquals(
+            "<span><span class=\"chip\" title=\"state::review\">review</span><span class=\"chip chip-done\" title=\"bug\">bug</span></span>",
+            createHTML(prettyPrint = false).span { valueChip("state::review"); valueChip("bug", "done") },
+        )
+    }
+
     /**
      * application-theme R21: a label of the tracker is a tag that shows its scope apart, up to its last "::" or else the theme
      * prefix of the profile; a label without a scope, one that is only a scope and one that starts with "::" are written whole; a

@@ -247,7 +247,7 @@ private fun MAIN.report(report: Report) {
                         tr {
                             td { item(item) }
                             td { stateChip(item.state == WorkItemState.OPEN) }
-                            td { workflowState(item.labels, states)?.let { chip(it) } }
+                            td { workflowState(item.labels, states)?.let { valueChip(it) } }
                             td { span(MONO) { +item.milestone.orEmpty() } }
                             td { span(MONO) { +item.updatedAt.orEmpty().take(10) } }
                         }
