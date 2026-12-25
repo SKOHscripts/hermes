@@ -63,7 +63,8 @@ Answered on 2026-12-09:
   a statically linked build is the fallback. Built on 2026-12-18 (#27): the Curl engine of Ktor 3.6.3 links libcurl
   and OpenSSL statically, so the fallback is the default; the binary still needs glibc, zlib and `libcrypt.so.1`
   ([`build.md`](../spec/build.md) § Decisions). Verdict in the image pending: acceptance step A1 of
-  [`skeleton.md`](../spec/skeleton.md).
+  [`skeleton.md`](../spec/skeleton.md). Since [decision 0016](0016-pipeline-script-may-stay.md), the cutover does not
+  wait for it: the first pipeline that runs the binary gives the verdict.
 - [ ] The Gradle build on a work machine: Maven Central reached directly, or through a mirror or proxy set in the
   user's Gradle settings, never in the repository.
 - [ ] OpenHTMLtoPDF renders the current release-note PDF with embedded `data:` images. A synthetic page with a `data:`

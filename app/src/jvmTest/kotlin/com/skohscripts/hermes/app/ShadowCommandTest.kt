@@ -63,7 +63,7 @@ class ShadowCommandTest {
                 put("XDG_DATA_HOME", dir.resolve("data").toString())
                 token?.let { put(TOKEN_VARIABLE, it) }
             }
-            shadowCommand(args.toList() + listOf("--profile", profile.path), env, MemoryKeyring(), out::add, err::add)
+            shadowCommand(args.toList() + listOf("--profile", profile.path), env, MemoryKeyring(), out::add, err::add, progressStep = 2)
         } finally {
             server.stop()
         }
@@ -74,7 +74,15 @@ class ShadowCommandTest {
     fun plansTheChangeOfEveryWorkItem() {
         assertEquals(0, run(), "$err")
         assertEquals(listOf("shadow run: 3 work item(s), 2 written, 1 refused; nothing was sent to the tracker", "$file"), out)
-        assertEquals(emptyList(), err)
+        // Its progress, on the error output: a long run does not stay silent until its last line.
+        assertEquals(
+            listOf(
+                "shadow run: reading the work items of the project, open and closed...",
+                "shadow run: 3 work item(s) to plan; nothing is sent to the tracker",
+                "shadow run: 2 / 3 work item(s)",
+            ),
+            err,
+        )
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
 
         val written = Json.parseToJsonElement(file.readText()).jsonObject
@@ -114,10 +122,14 @@ class ShadowCommandTest {
         assertEquals(listOf("unknown option other.json", USAGE), refused("$file", "other.json"))
         assertEquals(listOf("profile example names no managed region: the shadow run needs its steering markers"), refused { JsonObject(it - "dependencies" - "priorities") })
         assertTrue(refused(token = null).first().startsWith("no token for the delivery tracker of profile example"))
-        assertEquals(listOf("shadow run: the token was refused (HTTP 401)"), refused(token = "another-token"))
+        // The tracker is asked once the command says that it reads: its refusal comes after that line.
+        assertEquals(
+            listOf("shadow run: reading the work items of the project, open and closed...", "shadow run: the token was refused (HTTP 401)"),
+            refused(token = "another-token"),
+        )
         val missing = dir.resolve("missing").resolve("rewrite.json")
         assertEquals(2, run("$missing"))
-        assertTrue(err.single().startsWith("cannot write $missing: "), "$err")
+        assertTrue(err.last().startsWith("cannot write $missing: "), "$err")
         assertFalse(missing.exists())
 
         // A command of its own: the window launcher adds nothing to it, and the server options are not its own.
