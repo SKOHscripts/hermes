@@ -278,7 +278,7 @@ class DryRunTest {
         for (part in listOf(
             "<h2>Dry run <span class=\"chip chip-watch\">on</span></h2>",
             "<p>The dry run is on: HERMES reads everything, and lists what it would write instead of writing it.</p>",
-            "<p class=\"muted\">Once it is off, the synchronisations and the edits are written to $PROJECT on gitlab.example.org, and the tracker notifies the people concerned.</p>",
+            "<p class=\"note\">Once it is off, the synchronisations and the edits are written to $PROJECT on gitlab.example.org, and the tracker notifies the people concerned.</p>",
             "<form action=\"/sync/dry-run\" method=\"post\">", "<input type=\"hidden\" name=\"state\" value=\"off\">", "<button type=\"submit\">Turn the dry run off</button>",
         )) assertTrue(part in on, "$part\n$on")
         assertFalse("/sync/preview" in on)
@@ -435,14 +435,14 @@ class DryRunTest {
         val before = runs().size
         client.form("/links/sync")
         assertEquals(before, runs().size)
-        assertTrue("<p>Nothing to write.</p>" in client.get(HELD_PAGE).bodyAsText())
+        assertTrue("<p class=\"empty\">Nothing to write.</p>" in client.get(HELD_PAGE).bodyAsText())
     }
 
     /** dry-run R8: the page of what was held back names the operation, says that nothing was sent, lists what the preview lists, and goes back to the page that asked, with its filters; it has no operation before the first. */
     @Test
     fun showsWhatWasHeldBack() = pages { client, sync ->
         val none = client.get(HELD_PAGE).bodyAsText()
-        assertTrue("<h1>Writes held back</h1>" in none && "<p>Nothing was held back since HERMES started.</p>" in none, none)
+        assertTrue("<h1>Writes held back</h1>" in none && "<p class=\"empty\">Nothing was held back since HERMES started.</p>" in none, none)
         assertTrue("<a href=\"/sync\" class=\"button button-secondary\">Back to &quot;Synchronise everything&quot;</a>" in none, none)
 
         store.replaceProjectCache(API, PROJECT, items, milestones)

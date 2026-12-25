@@ -135,7 +135,7 @@ private fun FlowContent.item(item: WorkItem) {
 /** A list of work items, [LISTED] at most, each followed by what [detail] says of it; "None." when empty (weekly-report R7, R8). */
 private fun FlowContent.itemList(heading: String, items: List<WorkItem>, detail: (WorkItem) -> List<String?>) {
     h2 { +message(heading, "${items.size}") }
-    if (items.isEmpty()) return p { +message("report.none") }
+    if (items.isEmpty()) return empty(message("report.none"))
     ul {
         for (item in items.take(LISTED)) {
             li {
@@ -239,7 +239,7 @@ private fun BODY.report(report: Report) {
             +message("report.flagged", "${flagged.size}", report.profile.weeklyReport?.flagLabel.orEmpty())
         }
         if (flagged.isEmpty()) {
-            p { +message("report.none") }
+            empty(message("report.none"))
         } else {
             cardTable(message("report.flagged", "${flagged.size}", report.profile.weeklyReport?.flagLabel.orEmpty()), captioned = false) {
                 thead { tr { for (column in listOf("item", "state", "workflowState", "release", "updated")) th(ThScope.col) { +message("report.column.$column") } } }
@@ -305,7 +305,7 @@ private fun BODY.report(report: Report) {
 
     h2 { +message("report.active", "${stats.activeCount}") }
     if (stats.activeCount == 0) {
-        p { +message("report.active.none") }
+        empty(message("report.active.none"))
     } else {
         shares("report.byState", stats.byState) { if (it == CLOSED_GROUP) message("state.closed") else it ?: message("report.noState") }
         shares("report.byRelease", stats.byRelease) { it ?: message("report.noRelease") }
@@ -319,7 +319,7 @@ private fun BODY.report(report: Report) {
 
     h2 { +message("report.releases") }
     val ongoing = report.releases.rows.filter { it.risk != Risk.DONE && it.risk != Risk.EMPTY }
-    if (ongoing.isEmpty()) return p { +message("report.releases.none") }
+    if (ongoing.isEmpty()) return empty(message("report.releases.none"))
     cardTable(message("report.releases"), captioned = false) {
         thead {
             tr {

@@ -93,7 +93,7 @@ class MilestonesPageTest {
             "<p class=\"muted\">$PROJECT on gitlab.example.org · ", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>",
             "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?milestone=0.3\">0.3</a></span>",
             // The description of a milestone is a quieter line under its title.
-            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?milestone=0.2\">0.2</a></span><br><span class=\"muted\">Second &lt;b&gt;release&lt;/b&gt;</span>",
+            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt;release&lt;/b&gt;</span>",
             // The state is a chip, green when closed; the days are in the monospace.
             "<td class=\"col-state fold-3\"><span class=\"chip\">open</span></td>", "<td class=\"col-state fold-3\"><span class=\"chip chip-done\">closed</span></td>",
             "<td class=\"col-date fold-5\"><span class=\"mono\">2026-04-01</span></td>", "<td class=\"col-date fold-3\"><span class=\"mono\">2026-04-15</span> (in 28 days)</td>",
@@ -126,7 +126,7 @@ class MilestonesPageTest {
 
         store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
         val empty = client.get("/milestones").bodyAsText()
-        assertTrue("<p>No milestone in the cache.</p>" in empty && "<table" !in empty && "<summary>New milestone" in empty && "class=\"figures\"" !in empty, empty)
+        assertTrue("<p class=\"empty\">No milestone in the cache.</p>" in empty && "<table" !in empty && "<summary>New milestone" in empty && "class=\"figures\"" !in empty, empty)
         // The refresh of this page returns to it and fills the cache.
         assertEquals("/milestones", client.form("/refresh?back=%2Fmilestones").headers[HttpHeaders.Location])
         assertEquals(4, cached().size)
@@ -281,7 +281,7 @@ class MilestonesPageTest {
             "<caption>Roadmap of $PROJECT</caption>", "<td><a href=\"/work-items?milestone=0.1.1\">0.1.1</a></td>",
             "role=\"img\" aria-label=\"0.1.1: from 2026-03-18 to 2026-04-15, 33 % done, projected end 2026-04-16\"", "aria-label=\"0.2: from 2026-04-01 to 2026-06-30, 0 % done\"",
             "stroke-dasharray=\"6 4\"", "<h3>Overlaps</h3>", "<li>0.1 and 0.1.1 overlap by 13 days.</li>", "<li>0.1.1 and 0.2 overlap by 14 days.</li>",
-            "<h3>Gaps</h3>", "<p>No gap.</p>", "<h3>Rebalancing</h3>", "<p>No release is overloaded.</p>",
+            "<h3>Gaps</h3>", "<p class=\"empty\">No gap.</p>", "<h3>Rebalancing</h3>", "<p class=\"empty\">No release is overloaded.</p>",
         )) assertTrue(part in html, "$part\n$html")
         assertEquals(
             listOf(
@@ -312,7 +312,7 @@ class MilestonesPageTest {
         // No release with work items is dated: nothing to place. No release at all: no roadmap.
         store.replaceProjectCache(API, PROJECT, listOf(item(11, "Later")), listOf(milestones[0]))
         assertTrue(roadmap().trimStart().startsWith("<span class=\"muted\">no release has a start date or a due date</span></summary>"), roadmap())
-        assertTrue("<p>No release that has work items has a start date or a due date: give one a date to place it on the roadmap.</p>" in roadmap(), roadmap())
+        assertTrue("<p class=\"empty\">No release that has work items has a start date or a due date: give one a date to place it on the roadmap.</p>" in roadmap(), roadmap())
         store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
         assertFalse("Roadmap" in client.get("/milestones").bodyAsText())
     }

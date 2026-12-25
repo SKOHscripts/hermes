@@ -125,6 +125,60 @@ td:has(> progress) { white-space: nowrap; }
 /* Bars are neutral: the accent is for links and the current page (theme, direction point 2). */
 progress, meter { accent-color: var(--text-2); }
 
+/* ---- Type by role (R20): what names a thing is told from what explains it. One rule per role, each from the type
+   tokens of the theme; the titles, the figures, the chips and the navigation are the theme's ---------------------- */
+/* The caption of a table names it, in the body size: it often stands right under the title of a section. */
+.table-card caption {
+  font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-semibold); color: var(--text);
+}
+/* A cell: the body size, and figures of one width, so that the numbers of a column line up. */
+.table-card td {
+  font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-regular); color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+/* The first line of the cell that names its row is a half step stronger than the other cells. */
+.table-card td.col-main { font-weight: var(--weight-medium); }
+/* What explains: a line under the first line of a cell, the line of a folded value, what a bar adds; a note, what
+   the figures of a card rest on, the help under a field. */
+.sub, .folded, .bar-note, .note, .method p, .setting > small {
+  font-size: var(--type-body-s); line-height: var(--line-note); font-weight: var(--weight-regular); color: var(--text-2);
+}
+/* A line under a value is a block with the line of a note: the break that precedes it in the markup is not drawn.
+   In the line of a folded value it follows its value. */
+.sub { display: block; }
+br:has(+ .sub) { display: none; }
+.folded .sub { display: inline; }
+.note { max-width: var(--measure); }
+/* The sentence of an empty list or section is not a value. */
+.empty {
+  font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-regular); color: var(--text-2);
+}
+/* The name of a field is stronger than its value and its help; beside a box it is the text of a choice. */
+label, .setting > span {
+  font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-medium); color: var(--text);
+}
+label:has(> input:is([type="checkbox"], [type="radio"])), label :is(input, select, textarea) { font-weight: var(--weight-regular); }
+/* What qualifies the name of a field: "(required)". */
+.qualifier {
+  font-size: var(--type-label-m); line-height: var(--line-label-m); font-weight: var(--weight-regular); color: var(--text-2);
+}
+/* The key of a setting, the name of an environment variable: what a person copies into a file. */
+.setting code { font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-bold); color: var(--text); }
+/* The monospace has figures of one width; inside a text of 12 px it takes the size of that text, so that no text
+   of a page is under 12 px. */
+.mono, code, kbd { font-variant-numeric: tabular-nums; }
+:is(.sub, .folded, .bar-note, .note, .method, small, thead, .chip, .figures dt, .qualifier, .control-name, .app-bar > p) :is(.mono, code, kbd) {
+  font-size: var(--type-mono-in-note);
+}
+/* A phone: the title of the page one step down; a field at 16 px, so that the browser of a phone does not zoom
+   into the page when the field takes the focus. 40rem is the narrow screen of this sheet. */
+@media (max-width: 40rem) {
+  h1 { font-size: var(--type-headline-s); line-height: var(--line-headline-s); font-weight: var(--weight-bold); }
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea {
+    font-size: var(--type-body-l); line-height: var(--line-body-l);
+  }
+}
+
 /* ---- Notices: a status, an alert, a note ------------------------------------------------------------------------ */
 [role="status"], [role="alert"] { padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); }
 [role="status"] { background: var(--select); color: var(--on-select); }
@@ -168,7 +222,7 @@ progress, meter { accent-color: var(--text-2); }
 .table-card tbody tr + tr > * { border-top: var(--line-width) solid var(--hairline); }
 .table-card tbody tr:hover > * { background: var(--veil-hover); }
 .table-card tbody th { font-weight: var(--weight-medium); }
-.table-card caption { padding: var(--space-3) var(--space-4) var(--space-1); text-align: left; font-weight: var(--weight-bold); }
+.table-card caption { padding: var(--space-3) var(--space-4) var(--space-1); text-align: left; }
 /* While a card scrolls sideways its first column stays in view, with the number that follows a box (R17). */
 .table-card:not([data-fits]) tr > :first-child, .table-card:not([data-fits]) tr > .col-check + .col-key {
   position: sticky; left: 0; z-index: 1; background: var(--card);
@@ -212,7 +266,7 @@ td details:not([open]) > :not(summary) { display: none; }
 .bar { display: flex; align-items: center; gap: var(--space-2); }
 .bar > progress { flex: 1 1 var(--bar-min); width: var(--bar-min); min-width: var(--bar-min); height: var(--bar-height); }
 .bar-value { min-width: var(--bar-value-min); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.bar-note { display: block; font-size: var(--type-body-s); line-height: var(--line-body-s); white-space: nowrap; }
+.bar-note { display: block; white-space: nowrap; }
 /* The fields of a row: each under its name, wrapping in their cell, which takes half of a narrow card at most. */
 .col-controls { min-width: min(var(--col-controls), var(--col-controls-share)); }
 .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
@@ -226,7 +280,6 @@ td details:not([open]) > :not(summary) { display: none; }
 /* ---- The ranks of the columns (R16): a column that lacks room folds into the cell that names the row ----------- */
 /* The value of each column that folds is written twice, in its cell and here, and drawn once: the queries below
    hide the column and show its line together. */
-.folded { color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s); }
 /* A value and its name stay together: each line item is a box that wraps as one. */
 .folded > span { display: none; max-width: 100%; margin-right: var(--space-3); vertical-align: top; }
 .folded-name { font-size: var(--type-label-m); font-weight: var(--weight-medium); white-space: nowrap; }
@@ -312,7 +365,7 @@ p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(-
 /* A setting of the profile: its name, what it changes, then its field, one under the other (settings R7). */
 .setting { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-1); margin-top: var(--space-5); max-width: none; overflow-wrap: anywhere; }
 .setting code { min-width: 0; }
-.setting > small { max-width: var(--measure); color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s); }
+.setting > small { max-width: var(--measure); }
 ::placeholder { color: var(--text-2); opacity: 1; }
 /* A group of fields is a card, with the hairline edge of the theme's cards (R5). */
 fieldset {

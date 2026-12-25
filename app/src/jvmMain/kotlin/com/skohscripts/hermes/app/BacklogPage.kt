@@ -250,7 +250,7 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
         }
     }
     if (model.items.isEmpty()) {
-        p { +message("backlog.noMatch") }
+        empty(message("backlog.noMatch"))
         return
     }
     model.hierarchy?.let { hierarchyLine(it) }

@@ -119,7 +119,7 @@ internal fun Application.categorisationPage(
                     val view = triageView(items, criteria, themes, query, today())
                     figures(view, criteria)
                     choices(view, criteria, query)
-                    if (view.rows.isEmpty()) p { +message("categorise.empty") } else rowsTable(view, criteria, query, delivery.project)
+                    if (view.rows.isEmpty()) empty(message("categorise.empty")) else rowsTable(view, criteria, query, delivery.project)
                     val unfilled = criteria.filterIndexed { rank, _ -> view.choices[rank].isEmpty() }
                     if (unfilled.isNotEmpty()) p { +message("categorise.noLabel", unfilled.joinToString(", ") { it.prefix }) }
                     val states = profile.dependencies?.let { unknownStateLabels(items, statePrefix(it.workflowStates), it.workflowStates, it.blockedLabel) }.orEmpty()

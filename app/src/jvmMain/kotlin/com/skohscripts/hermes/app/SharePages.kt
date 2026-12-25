@@ -96,7 +96,7 @@ internal fun fromAnotherMachine(call: ApplicationCall): Boolean = runCatching { 
 internal fun FlowContent.shareSection(address: String?, base: String, network: Boolean) {
     h2 { +message("share.heading") }
     if (address == null) {
-        p { +message("share.none") }
+        empty(message("share.none"))
     } else {
         p {
             +"${message("share.link")} "

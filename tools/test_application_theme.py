@@ -330,6 +330,65 @@ class ApplicationThemeTest(unittest.TestCase):
         # A card that says a state in words is as wide as a text.
         self.assertEqual({"max-width": "var(--measure)"}, rules[".state"])
 
+    def test_type_by_role(self):
+        """application-theme R20: each role of a text has its size, its line, its weight and its colour from the tokens, the monospace its figures of one width and the size of a note around it, and a phone its title and its fields."""
+        rules, media, tokens = RULES(), MEDIA(), TOKENS()
+
+        def look(selector):
+            rule = next(body for name, body in rules.items() if selector in [part.strip() for part in name.split(",")] and "font-size" in body)
+            size, line = rule["font-size"], rule["line-height"]
+            return (tokens[size[6:-1]], tokens[line[6:-1]], tokens[rule["font-weight"][6:-1]], rule["color"])
+
+        roles = {
+            ".table-card caption": ("14px", "20px", 600, "var(--text)"),
+            ".table-card thead th": ("12px", "16px", 600, "var(--text-2)"),
+            ".table-card td": ("14px", "20px", 400, "var(--text)"),
+            ".sub": ("12px", "18px", 400, "var(--text-2)"),
+            ".folded": ("12px", "18px", 400, "var(--text-2)"),
+            ".note": ("12px", "18px", 400, "var(--text-2)"),
+            ".method p": ("12px", "18px", 400, "var(--text-2)"),
+            ".setting > small": ("12px", "18px", 400, "var(--text-2)"),
+            ".empty": ("14px", "20px", 400, "var(--text-2)"),
+            "label": ("14px", "20px", 500, "var(--text)"),
+            ".qualifier": ("12px", "16px", 400, "var(--text-2)"),
+            ".setting code": ("14px", "20px", 700, "var(--text)"),
+        }
+        for selector, expected in roles.items():
+            self.assertEqual(expected, tuple(str(part) if isinstance(expected[i], str) else int(part) for i, part in enumerate(look(selector))), selector)
+        # The cell that names its row is a half step stronger, and the name of a choice beside its box is not.
+        self.assertEqual({"font-weight": "var(--weight-medium)"}, rules[".table-card td.col-main"])
+        self.assertEqual("tabular-nums", rules[".table-card td"]["font-variant-numeric"])
+        self.assertEqual(
+            {"font-weight": "var(--weight-regular)"},
+            rules['label:has(> input:is([type="checkbox"], [type="radio"])), label :is(input, select, textarea)'],
+        )
+        # A line under a value is a block with its own line; the break written before it is not drawn.
+        self.assertEqual({"display": "block"}, rules[".sub"])
+        self.assertEqual({"display": "none"}, rules["br:has(+ .sub)"])
+        # The monospace: figures of one width, and the size of the text around it wherever that text is at 12 px.
+        self.assertEqual({"font-variant-numeric": "tabular-nums"}, rules[".mono, code, kbd"])
+        inside = next(name for name, body in rules.items() if body == {"font-size": "var(--type-mono-in-note)"})
+        for role in [".sub", ".folded", ".note", ".method", "small", "thead", ".chip", ".qualifier"]:
+            self.assertIn(role, re.match(r":is\((.*?)\) :is\(\.mono, code, kbd\)$", inside).group(1).split(", "))
+        self.assertEqual("1em", tokens["type-mono-in-note"])
+        # Under 40rem: the title one step down, and a field at 16 px.
+        phone = _rules(media["(max-width: 40rem)"])
+        self.assertEqual(
+            {"font-size": "var(--type-headline-s)", "line-height": "var(--line-headline-s)", "font-weight": "var(--weight-bold)"}, phone["h1"],
+        )
+        self.assertEqual(("24px", "32px"), (tokens["type-headline-s"], tokens["line-headline-s"]))
+        field = phone['input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea']
+        self.assertEqual({"font-size": "var(--type-body-l)", "line-height": "var(--line-body-l)"}, field)
+        self.assertEqual(("16px", "24px"), (tokens["type-body-l"], tokens["line-body-l"]))
+        # No size under 12 px, no upper case and no italic of the page's own.
+        sizes = {value[6:-1] for value in re.findall(r"font-size:\s*([^;]+);", SHEET_TEXT())}
+        self.assertEqual(set(), {name for name in sizes if tokens[name].endswith("px") and int(tokens[name][:-2]) < 12})
+        self.assertNotRegex(SHEET_TEXT(), r"text-transform|font-style|font-variant-caps")
+        # The check in a browser lists a text drawn under 12 px.
+        check = (ROOT / "tools" / "layout_check.mjs").read_text(encoding="utf-8")
+        self.assertIn("size < 12", check)
+        self.assertIn('closest("#plan-copy, #release-copy, table[style], svg', check)
+
 
 if __name__ == "__main__":
     unittest.main()

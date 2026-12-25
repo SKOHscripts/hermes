@@ -189,7 +189,7 @@ class RolesPagesTest {
     /** roles-permissions R12, R13, R14, R15: the roles page lists the roles, their rights and their state in chips, and who can do what; its form creates a role from a preset, from the boxes or as a reader, and replaces one; the last administrator is neither deleted nor demoted; the roles are exported without any password. */
     @Test
     fun managesTheRoles() = pages { client ->
-        assertParts(client.get("/roles").bodyAsText(), "<p>No role yet.</p>", "<option value=\"fullEditor\">Full editor</option>", "<input type=\"checkbox\" name=\"permission\" value=\"links.write\">")
+        assertParts(client.get("/roles").bodyAsText(), "<p class=\"empty\">No role yet.</p>", "<option value=\"fullEditor\">Full editor</option>", "<input type=\"checkbox\" name=\"permission\" value=\"links.write\">")
         suspend fun saved(vararg fields: Pair<String, String>, cookie: String? = null): String? {
             assertEquals(HttpStatusCode.SeeOther to "/roles", client.form("/roles", *fields, cookie = cookie).goesTo())
             return Regex("<p role=\"status\">([^<]*)</p>").find(client.page("/roles", cookie).bodyAsText())?.groupValues?.get(1)

@@ -2,7 +2,8 @@
 
 _Role: the look of the application's pages: the suite theme that every page loads from the application itself, the
 header with the navigation on two rows and the session, the application's own stylesheet, the tables of data whose
-columns fold, and the script that keeps the scroll of a page across its forms and the header of a table in view.
+columns fold, the type of a text by its role, the dots of the themes, the bars, the band of the header, and the
+script that keeps the scroll of a page across its forms and the header of a table in view.
 Files covered: `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Theme.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Tables.kt`, `app/src/jvmMain/resources/assets/app.css`,
 `app/src/jvmMain/resources/assets/app.js`, `tools/layout_check.mjs`, `tools/package.json`. Tests: `ThemeTest.kt`,
@@ -17,8 +18,10 @@ folded panel on 2026-12-24 too, the last two on "To do" first, then the chips of
 line, page by page; the menu of a filter of several values and of the forms of a row came with "Links". After a
 week of real use the owner found that tables went past the right edge and that every text looked alike (#242): the
 design approved on 2026-12-25 comes in lots, the suite theme first (SKOHscripts/wip#74), then the tables whose columns
-fold and never widen the page and the forms on a grid (R15 to R19, #243, implemented on 2026-12-25).
-Tickets: #37, #204, #242, #243.
+fold and never widen the page and the forms on a grid (R15 to R19, #243, implemented on 2026-12-25), then the type
+of a text by its role, the values that recede, the dots of the themes, the bars and the band of the header (R20 to
+R25: specified on 2026-12-25, not implemented yet (#244)).
+Tickets: #37, #204, #242, #243, #244.
 
 ## 1. Business need
 
@@ -243,6 +246,68 @@ no value of its own and nothing fetched from elsewhere.
   search field takes the room the line has left, from 14rem to 24rem, and "Filter" stays beside it. The settings of
   the profile keep theirs too, the name, what it changes, then the field (`settings.md` R7).
 
+- **R20.** A text has the look of its role, so that a reader tells what names a thing from what explains it. The
+  titles, the figures, the folded panels, the chips and the navigation are the theme's (theme R11); the
+  application's stylesheet gives the other roles theirs, each from the tokens of the theme:
+
+  | Role | Size / line | Weight | Colour |
+  |---|---|---|---|
+  | the page title on a screen under 40rem | 24/32 | bold | text |
+  | the caption of a table | 14/20 | semibold | text |
+  | a column header | 12/16 | semibold | secondary |
+  | the first line of the cell that names a row (the main column, R15) | 14/20 | medium | text |
+  | any other cell | 14/20, tabular figures | regular | text |
+  | a line under the first line of a cell, and the line of a folded value (R16) | 12/18 | regular | secondary |
+  | a note: what figures rest on, how a list is built, the help under a field | 12/18 | regular | secondary |
+  | the sentence of an empty list or section ("None.", "No link recorded.") | 14/20 | regular | secondary |
+  | the name of a field | 14/20 | medium, regular beside a box | text |
+  | what qualifies the name of a field ("(required)") | 12/16 | regular | secondary |
+  | the key of a setting, the name of an environment variable | 14/20, monospace | bold | text |
+  | a field, on a screen under 40rem | 16/24 | regular | text |
+
+  The monospace is for what is compared in a column or copied as it is: a number of a work item or of a request, a
+  version, a day and a time, a lone number of a numeric column, the count of a segment, a key, a path. A number
+  inside a phrase ("5 of 6", "83 %", "1 (≈ 0.8 units)") stays in the text face with tabular figures, and a label is
+  never in the monospace. Inside a role of 12 px the monospace has the size of the text around it; no text of a
+  page is smaller than 12 px, what a copy takes apart (R14). A page writes no upper case and no italic of its own.
+- **R21.** What says nothing recedes. A value that is zero or empty ("0", "0 %", "–", "=", "n/a") is in the
+  secondary colour: in a card of figures, the number and its note; in a table, the cell of a numeric column and the
+  bar at 0. A zero that is a problem is not told by its colour: the chip of its row says it (R8). A label of the
+  tracker is a quiet tag, the set-in ground with a hairline ring, so that a filled chip is always a state that
+  HERMES tells (R8); it shows its scope, what the label holds up to its last "::", or the prefix of the theme
+  labels of the profile, in the secondary colour, and its value in the colour of the text: "state::" then "review".
+  A label without a scope is its value alone.
+- **R22.** A theme has a dot of its colour before its name, wherever a page names it as a theme: its row in the
+  overview of the themes and the title of its report (`themes.md` R4, R8), and the tag of its label in a table
+  (R21). The dot is 8 px wide and never fills a chip: a filled chip is a state. The colours are five tokens of the
+  theme, `kind-1` to `kind-5`, given to the themes of the first level in the alphabetical order of all the themes
+  of the project (`themes.md` R1), whatever the list a page shows; a theme of a deeper level has the dot of its
+  first level; from the sixth theme of the first level the dot is in the secondary colour. The name always follows
+  the dot: the colour alone says nothing. Nothing else has a hue of its own: a priority, a completeness and a state
+  of the workflow are ordered, not named.
+- **R23.** A bar of progress is drawn by the stylesheet, the same in every browser: 6 px high, rounded, its track
+  in the fill colour, its value in the secondary colour. It takes a colour only when its row has a state that R8
+  tells with that colour: green when what it measures is done, red when it is late or overloaded, amber when it is
+  at risk. The bars of the table of the milestones follow the risk of their release (`forecast.md` R16); those of
+  the themes are green at 100 % (`themes.md` R4); the others stay neutral. A bar is never alone to say something:
+  its percentage is beside it (R15), and the chip of its row says the state. It stays the element that tells its
+  value to assistive technologies.
+- **R24.** The first row of the header is a band in the deep blue of the suite, `brand`, across the whole width of
+  the window, the same in the light and in the dark theme: the name "HERMES" in `on-brand`; the headings in
+  `on-brand-2`, the one of the page shown in `on-brand` with a line of 3 px under it, a heading under the pointer in
+  `on-brand`; the session in `on-brand-2`, and its button, "Sign out" or "Quit", in `brand-raised` with its word in
+  `on-brand`; the focus ring of what stands on the band in `on-brand`. A greyed heading keeps the opacity the theme
+  gives a greyed entry. The second row, the notes of the header and the page keep the colours of the page, and the
+  current page of the second row keeps the accent. The band wraps as the row did, and its edges are those of the
+  window while its contents keep those of the page (R18). The pages without a header, the sign-in, the first start
+  and the page that unlocks an installation, have no band. In a shared view the band is there too.
+- **R25.** A French page follows the typography of French: where a text of the catalogue has a space before ";",
+  ":", "!" or "?", the page writes a narrow no-break space (U+202F), and a no-break space (U+00A0) after "«" and
+  before "»", so that none of them starts or ends a line alone; an apostrophe is the typographic one, "’". The
+  catalogue keeps ordinary spaces and its own apostrophes: the change is made where a text is read
+  (`work-queues.md` R35). What the profile and the tracker bring, a title, a comment, a name, is written as it is.
+  A page in English changes nothing.
+
 ### Business rules and data
 
 - **The navigation**, in this order. The names are those of the interface, in English and in French.
@@ -264,7 +329,10 @@ no value of its own and nothing fetched from elsewhere.
 - **What a copy takes with it** (the to-do list, the table of the links to copy) keeps its inline styles: a mail
   reads no stylesheet (`work-queues.md` R33, `exports-and-sharing.md` R4). The page shows it as the mail will:
   on a light sheet, in the dark theme too.
-- **Bars** (a progress, a count) are neutral, in the secondary text colour.
+- **Bars** (a progress, a count) are neutral, in the secondary text colour, but where the row has a state that a
+  colour tells (R23).
+- **Hues**: the accent, the three states (R8), the five dots of the themes (R22) and the band (R24). A page adds no
+  other, and none of them is the only sign of what it says.
 
 ### Errors and edge cases
 
@@ -287,11 +355,28 @@ no value of its own and nothing fetched from elsewhere.
 - A browser that does not know the shared name of the menus (R13) leaves several of them open; each one still closes
   from its name, and nothing else changes.
 
+- **More than five themes of the first level**: the sixth and the following ones have the neutral dot (R22); their
+  names tell them apart, as they do for a reader who does not see the hues.
+- **A theme created or deleted**: the dots follow the alphabetical order, so the colour of a theme may change that
+  day (R22); nothing is stored.
+- **A label that is only a scope** ("state::"), or that starts with "::": it is written whole, as a value (R21).
+- **A value that is zero and is the point of its row** (0 of 4 done on a late release): it recedes as any zero; the
+  red chip of the row says the delay (R21, R8).
+- **A browser that does not draw the bar as R23 says** (an older engine): the native bar is shown, in the neutral
+  colour; its percentage is beside it.
+- **Forced colours** (a high-contrast mode of the system): the band, the dots and the bars take the system's
+  colours; every word and every percentage is still there.
+- **A French text that holds code** (an option such as `--dry-run`, a key, a path): R25 changes the spaces before a
+  punctuation mark and the apostrophes only; a code that holds neither is unchanged, and a time such as "16:43"
+  has no space to change.
+
 ### Non-functional requirements
 
 - **No third party** (theme R8): fonts, stylesheets and scripts come from the application.
 - **Accessibility**: the contrasts are those of the tokens (theme R6); the focus ring on every control; the
-  navigation is a labelled list, and the current page is said to assistive technologies.
+  navigation is a labelled list, and the current page is said to assistive technologies. Every pair of a text and
+  its ground that the application forms itself is at 4.5:1 at least, and every mark (a dot, the value of a bar on
+  its track) at 3:1, in both themes (R21 to R24).
 
 ### Success criteria
 
@@ -391,6 +476,43 @@ no value of its own and nothing fetched from elsewhere.
   "Roles", of "Settings", of "Milestones" and of the change of several work items looked at in Chromium at 1280 and
   360 px, in French (manual check, listed in the pull request).
 
+- R20: the stylesheet gives each role of the table its size, its line, its weight and its colour from the tokens,
+  the monospace its tabular figures and the size of the text around it in a note, and the two rules of a screen
+  under 40rem (`tools/test_application_theme.py::ApplicationThemeTest.test_type_by_role`); the first line of a main
+  cell, a line under it, a note, an empty sentence, a qualifier and a key written with their role
+  (`ThemeTest.kt::writesTheRoleOfATextInItsMarkup`); no text under 12 px on a page of the demo, what a copy takes
+  apart, at the five widths (`tools/layout_check.mjs`, which lists such a text); "Work items", "Milestones",
+  "Report" and "Settings" looked at in light and dark at 1280 and 360 px, in French (manual check, listed in the
+  pull request).
+- R21: a figure and a cell at zero or empty written as receding, a number that is not zero left alone
+  (`ThemeTest.kt::recedesWhatSaysNothing`); a scoped label, a theme label, a label without scope and a label that
+  is only a scope, each as its tag (`TablesTest.kt::splitsTheScopeOfALabel`); the stylesheet draws the tag and the
+  receding value from the tokens, and no chip but the three states has a hue
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_quiet_values_and_label_tags`).
+- R22: the first five themes of the first level with their dot in alphabetical order, a sub-theme with the dot of
+  its first level, a sixth theme and a theme filtered alone with the neutral and the same dot
+  (`ThemesPageTest.kt::dotsTheThemes`); the stylesheet draws a dot of 8 px from the five tokens and never a ground
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_dots_never_fill_a_chip`).
+- R23: a release that is done, one at risk, one overdue and one on time with their bar, and a theme at 100 %
+  (`MilestonesPageTest.kt::coloursTheBarOfARelease`, `ThemesPageTest.kt::dotsTheThemes` for the theme); the
+  stylesheet draws the track and the value for both engines and colours the three states only
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_bars_are_drawn_by_the_stylesheet`); the bars looked
+  at in Chromium and in Firefox (manual check, listed in the pull request).
+- R24: the header written with its band around the first row, on a page, in a shared view, and none on the sign-in
+  page (`ThemeTest.kt::drawsTheHeaderAsABand`); the stylesheet gives the band, the name, the headings, the current
+  one, the session, its button and the focus ring their tokens, and leaves the second row alone
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_band_of_the_header`); the header looked at in light
+  and dark at 1280 and 360 px, with a greyed heading and with the keyboard (manual check, listed in the pull
+  request).
+- R21 to R24, contrast: each pair the application forms itself, computed from the tokens of the pin in both themes:
+  the three texts of the band, the two texts of a label tag, a receding value on a card and on the head of a table,
+  the four colours of a bar on its track, the five dots on a card, on the head of a table and on a row under the
+  pointer (`tools/test_application_theme.py::ApplicationThemeTest.test_contrast_of_the_pairs_of_the_application`).
+- R25: a French text with each of the four marks, with quotation marks and with an apostrophe, a text with a time
+  and an option, an argument that comes from the tracker, and the same keys in English
+  (`TextsTest.kt::writesFrenchPunctuation`); no French page of the demo holds an ordinary space before one of the
+  four marks in a text of the catalogue (`TextsTest.kt::writesFrenchPunctuation`, on the catalogue itself).
+
 ### Out of scope
 
 - **A navigation that folds** (the other part of CFG-35): the navigation is two rows at the top that wrap, not a
@@ -399,10 +521,18 @@ no value of its own and nothing fetched from elsewhere.
   tables, one main button per page, the filters on one line, folded panels, tables that scroll in their card on a
   phone. Approved on three pages (SKOHscripts/wip, `docs/theme/preview/hermes-to-do.html`,
   `hermes-work-items.html`, `hermes-milestones.html`), to do page by page.
-- **The rest of the design approved on 2026-12-25** (#242): the type roles on every page, the values that recede,
-  the dots of the themes and the band of the header (#244); the order of the blocks of a page, the states of the
+- **The rest of the design approved on 2026-12-25** (#242): the order of the blocks of a page, the states of the
   header as chips, the menu of a row on "Milestones" and "Themes", the new columns of a work item (#245); the home
   page of the morning, a page for a version, the words of the navigation (#246).
+- **The colour that the tracker gives a label**, as the dot of a theme: it cannot be checked for contrast nor told
+  apart from its neighbours, and a value of a page would no longer be a token (R22, § Decisions).
+- **A hue for a priority, a type or a state of the workflow**: they are ordered or few, and a second set of hues
+  would make the page a rainbow (R22).
+- **The key figures in the text face**: they keep the bold monospace approved on 2026-12-24, with its dotted zero.
+- **A mark on a ticked row, the verdict "no" of a go/no-go in red, quieter lines in the burn-up**: proposed by the
+  audit, small, and not in the lot (#244); to take with the page they belong to.
+- **Typographic quotation marks and apostrophes in English**, and the texts of the PDF of a release note
+  (`release-notes.md`): R25 is the French interface.
 - **Ranks for the tables of the folded panels and of "Report", "Links", "History", "Synchronise", "Learning" and the
   release notes**: they follow R15 and R17, and scroll in their card when they lack room. To rank when one of them
   is found too wide in use.
@@ -436,6 +566,25 @@ no value of its own and nothing fetched from elsewhere.
   it is under. `MAIN_BUTTON` is the class of the main button of a page (R9), which each page gives to its one button,
   and `SECONDARY` the class of the project line under a title (R5); both are classes of the theme.
 - `RoleGate.kt`: `/assets/` passes the gate for a reading (R2).
+- Type by role (R20): `Theme.kt` writes the roles that an element does not tell: `under` gives the line under a
+  cell the class `SUB`, "sub", `note` writes a note, `empty` the sentence of an empty list, and a page writes a
+  qualifier in a `span` of class `QUALIFIER`, "qualifier"; `assets/app.css` holds one rule per role of the table
+  of R20, each reading the theme's type tokens (`type-body-s`, `line-note`, `weight-medium`, `weight-semibold`,
+  `type-mono-in-note`…).
+  `tools/layout_check.mjs` also lists a text whose computed size is under 12 px, outside the blocks a copy takes.
+- What recedes (R21): `figure` (`Theme.kt`) and the cells of a numeric column (`Tables.kt`) add the class `zero`
+  from `recedes(text)`, one function that knows the values that say nothing; `labelChip` (`Tables.kt`) writes the
+  tag of a label, `chip chip-label`, with its scope in a `span` of class `scope`, from the theme prefix of the
+  profile.
+- The dots (R22): `themeDots(themes)` (`ThemesPage.kt`) gives each theme of the project its index, 1 to 5 or none,
+  once per page, from the list of `themes.md` R1; `kind kind-<n>` on the name of a theme and on the tag of its
+  label. `assets/app.css` draws the dot before the name from `kind-1` to `kind-5`, `dot` wide.
+- The bars (R23): `bar` (`Tables.kt`) takes the state of its row, "done", "late" or "watch", as a class of its
+  `progress`; `assets/app.css` draws the track and the value with the two engines' pseudo-elements.
+- The band (R24): `pagesNav` (`ToDoView.kt`) wraps the first row in a `div` of class `app-band`, which holds the
+  row at the width of the page; `assets/app.css` colours the band and what stands on it.
+- French typography (R25): `message` (`Texts.kt`) passes a French text, once its arguments are in place, through
+  `frenchTypography`, which leaves the arguments as they were given.
 - `Tables.kt`: `dataTable(columns, rows, …)` writes a table of data in its card (R17) from its columns, each a
   `Column` with its name, its `Kind` (R15), its rank (R16) and what it writes for a row; the helper writes the cell
   of each column with the classes of its kind and of its rank, and the lines of the folded values in the main cell,
@@ -502,6 +651,12 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R17 | `Tables.kt` (`dataTable`, `cardTable`, `tableCard`), the pages that write a table, `assets/app.css`, `assets/app.js`, `tools/layout_check.mjs`, `tools/package.json`, `tools/package-lock.json`, `.github/workflows/checks.yml` | `TablesTest.kt`, `tools/test_application_theme.py`, `tools/test_ci.py` |
 | R18 | `Tables.kt` (`WIDE`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
 | R19 | `assets/app.css`, `BacklogPage.kt` | `tools/test_application_theme.py`, `ThemeTest.kt` |
+| R20 | `Theme.kt` (`under`, `note`, `empty`), `SettingsPage.kt`, the pages that write a note or an empty list, `assets/app.css`, `tools/layout_check.mjs` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R21 | `Theme.kt` (`figure`, `recedes`), `Tables.kt` (`dataTable`, `labelChip`), `assets/app.css` | `ThemeTest.kt`, `TablesTest.kt`, `tools/test_application_theme.py` |
+| R22 | `ThemesPage.kt` (`themeDots`), `Tables.kt` (`labelChip`), `assets/app.css` | `ThemesPageTest.kt`, `tools/test_application_theme.py` |
+| R23 | `Tables.kt` (`bar`), `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ThemesPageTest.kt`, `tools/test_application_theme.py` |
+| R24 | `ToDoView.kt` (`pagesNav`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R25 | `Texts.kt` (`message`, `frenchTypography`) | `TextsTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -563,7 +718,9 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   canvas colour; the check of R5 reads it as a keyword. The view by release of the "To do" page, copied the same
   way, is a second such block (`work-queues.md` R39).
 - **Native progress bars stay**, in a neutral colour: the text bars in block characters of the portal are text in
-  a page of text; here a bar is an element that says its value to assistive technologies.
+  a page of text; here a bar is an element that says its value to assistive technologies. **Reopened by the owner's
+  choice of 2026-12-25 (#242, #244)**: the element stays, the stylesheet draws it (R23). The browser's own drawing
+  differs from one browser to the next, and a full bar and a late one looked alike.
 - **Colour where something is to do, and only there** (2026-12-19, #37): green says done, red says late, overrun or
   refused, an outline says "to watch", as the suite's direction had it then (amber since 2026-12-25, below). A change
   for the better, a release that is on time and the passing checks of a go/no-go keep the colour of the text.
@@ -680,6 +837,52 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   keep the same edges. Rejected: the card of the table alone wider than the page (two widths on one page); 76rem
   everywhere with more folding.
 
+- **Size says the level of a title, weight says "this names something", 12 px in the secondary colour says "this
+  explains"** (owner, 2026-12-25, #242, #244): one style held 58.6 % of the characters of six pages and 13 of the
+  30 kinds of information; the roles of R20 bring it to about 38 %. No upper case for the column headers: in
+  French it adds 15 to 24 % to their width. No third colour of text: between the secondary colour and 4.5:1 there
+  is no level the eye can tell.
+- **The monospace by rule** (2026-12-25, #244): identifiers and what is compared in a column; a number in a phrase
+  keeps the text face with tabular figures. At 12 px the ratio of the theme would give 11 px: the monospace takes
+  the size of its note there. The monospace of the suite has a regular and a bold face: in the cell that names a
+  row, at the medium weight, it is drawn regular.
+- **A line under a value is a block, and its break is not drawn** (2026-12-25, #244): as a `span` on a line of its
+  cell it kept the 20 px of the cell; a block has the 18 px of a note. The `br` stays in the markup, for a reader
+  without the stylesheet, and the stylesheet hides it (`br:has(+ .sub)`). In the line of a folded value (R16) the
+  line follows its value, as before.
+- **What is a note, and what is not** (2026-12-25, #244): a note explains (`note`: the hint of a form, what the dry
+  run does, how the list of the linked work items is read; the sentences under the figures of a card; the help
+  under a setting). The line under the title of a page (R5), the count above a list, what a folded panel holds and
+  the note beside a figure keep the body size in the secondary colour, the class `SECONDARY` of the theme: they
+  name or count, at the level of what they stand beside. The name of a field of a row (`control-name`, R15) keeps
+  the look of a column header, which it is. A refusal or a state said in a sentence ("No key for the request
+  tracker…") is not the sentence of an empty list, and keeps the colour of the text.
+- **A label is a tag, never a filled chip** (2026-12-25, #244): beside the chip of a state, a run of filled grey
+  chips read as states. The scope is cut at the last "::", the convention of scoped labels, and at the theme prefix
+  of the profile, the one separator the profile declares; a lone ":" is not a scope, as an address or a time
+  holds one.
+- **Five dots, by first level, in alphabetical order** (2026-12-25, #244; the owner chose the dots on 2026-12-25,
+  the source of their colours is asked): tokens can be tested for contrast and told apart with a colour-vision
+  deficiency, the colour of a label in the tracker cannot. By first level, or the sub-themes of one theme would
+  take the five colours. By the whole list of the project, or the colour of a theme would change with a filter.
+  Rejected: the colours of the tracker; a hash of the name, which gives two neighbours the same hue.
+- **A bar has a colour only with a state** (owner, 2026-12-25, #242): reopens "bars are neutral" for done, late and
+  at risk. The four colours are not told apart by hue alone under a red-green deficiency: the percentage and the
+  chip stay.
+- **The band is the suite's deep blue, in both themes** (owner, 2026-12-25, #242, "with the band"): the application
+  is recognised at a glance among the windows, and the page under it reads quieter. Its tokens are the suite's
+  (`brand`, `on-brand`, `on-brand-2`, `brand-raised`, SKOHscripts/wip#74). The heading of the page shown is white
+  on the band and the page of the second row keeps the accent: two ways to say "here", accepted for the band.
+  A real element wraps the row; the prototype's trick of a shadow cut at the edges is not taken.
+- **French typography where a text is read, not in the catalogue** (2026-12-25, #244): 386 lines have a space
+  before a mark, and a no-break space typed in a properties file is invisible to who edits it. Only existing
+  spaces change, so a time or an address is safe. The arguments are data and stay as given.
+- **The pairs the application forms are tested in the application** (2026-12-25, #244): the theme tests its own
+  pairs (theme R6); the band, the tag of a label and the bars are pairs that only `app.css` makes.
+
 ### Open questions
 
-None.
+- The source of the colour of a theme's dot (R22): the five tokens, as written, or the colour of the label in the
+  tracker. Asked to the owner on 2026-12-25 with the approval of this lot.
+- Whether the key figures leave the monospace for the text face (§ Out of scope): the owner looks at them once the
+  roles of R20 are in place.

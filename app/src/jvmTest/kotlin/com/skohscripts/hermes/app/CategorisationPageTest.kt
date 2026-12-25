@@ -151,7 +151,7 @@ class CategorisationPageTest {
             assertTrue("<option value=\"14\">14 days</option><option value=\"21\" selected=\"selected\">21 days</option><option value=\"30\">" in flat(client.get("/categorisation?days=21").bodyAsText()))
             assertEquals(listOf("#12 Export <all>"), listed(client.get("/categorisation?days=7").bodyAsText()).map { it[0] })
             val none = client.get("/categorisation?missing=2&days=14").bodyAsText()
-            assertTrue("<p>Nothing to categorise.</p>" in none && "<table" !in none, none)
+            assertTrue("<p class=\"empty\">Nothing to categorise.</p>" in none && "<table" !in none, none)
         }
         // A criterion that no label fills yet is named.
         pages(example.copy(categorisation = CategorisationSettings(listOf("Team=team:", "Priority=priority::")))) { client ->

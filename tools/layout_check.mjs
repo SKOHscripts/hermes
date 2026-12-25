@@ -7,7 +7,9 @@
 // characters, five scoped labels, full names, a label of 60 characters without a space, every folded panel open),
 // then with every menu and every form of a row opened, and lists each page that is wider than its window, and each
 // card of a table whose columns fold (R16) that still scrolls sideways; the card of a row whose form is opened may
-// scroll. Exit status 1 when it lists one, 2 when it cannot run.
+// scroll. On each page as the demo gives it, it also lists a text smaller than 12 px (R20): what a copy takes
+// (#plan-copy, #release-copy, a table with styles of its own) and the words of a drawing are apart.
+// Exit status 1 when it lists one, 2 when it cannot run.
 //
 // It needs `playwright-core`, which `npm ci --prefix tools` installs at the version and the checksum of
 // tools/package-lock.json (or `playwright` where Node finds it, NODE_PATH included), and a browser: the one
@@ -99,6 +101,20 @@ function measure(folding) {
   return { page, card: Math.max(0, ...cards) };
 }
 
+// Runs in the page: the texts drawn smaller than 12 px (R20), each once, as "<element>.<class> <size> px: <text>".
+function small() {
+  const found = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const element = node.parentElement;
+    if (!node.textContent.trim() || !element || element.closest("#plan-copy, #release-copy, table[style], svg, script, style, template")) continue;
+    if (!element.checkVisibility || !element.checkVisibility({ visibilityProperty: true })) continue;
+    const size = parseFloat(getComputedStyle(element).fontSize);
+    if (size < 12) found.add(`${element.localName}${element.className ? "." + String(element.className).replace(/\s+/g, ".") : ""} ${size} px: ${node.textContent.trim().slice(0, 40)}`);
+  }
+  return [...found];
+}
+
 // Two frames: the script of the page has marked the cards that fit, and the layout has followed.
 const settled = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -159,6 +175,7 @@ try {
         if (contents === "long") await page.evaluate(lengthen);
         if (contents === "long and opened") await page.evaluate(open);
         await settled(page);
+        if (contents === "demo") for (const text of await page.evaluate(small)) failures.push(`${path} at ${width} px: a text under 12 px, ${text}`);
         // The form of a row, opened, may scroll its card: only the page is measured then.
         const { page: over, card } = await page.evaluate(measure, FOLDING.includes(path) && contents !== "long and opened");
         checks++;

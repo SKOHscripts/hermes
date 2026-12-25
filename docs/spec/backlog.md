@@ -80,7 +80,8 @@ then the one user of the machine sees everything.
   (BKL-15, BKL-16): "Item", "#<number>" linking to its web address, in the monospace; "Title", as text (markup in a
   title is shown, never interpreted); "State", "open" or "closed" in a chip, green when closed
   (`application-theme.md` R8); "Type", "tracked request" or "development" (R18); "Milestone", in the monospace;
-  "Assignees", separated by ", "; "Labels", each in a plain chip; "Completeness" (R5); "Updated", the day of the
+  "Assignees", separated by ", "; "Labels", each as a tag that shows its scope apart, a theme label with the dot of
+  its theme (`application-theme.md` R21, R22); "Completeness" (R5); "Updated", the day of the
   last update, in the monospace.
 - **R5.** When the page shows an item, its completeness counts one point for each of what the item has, among what
   the profile can tell (BKL-17, corrected): a workflow state of the profile, compared without case; a theme, a label

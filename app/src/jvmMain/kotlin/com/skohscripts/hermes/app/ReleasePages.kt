@@ -251,7 +251,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
 
     h3 { +message("dashboard.states") }
     if (row.breakdown.isEmpty()) {
-        p { +message("dashboard.states.none") }
+        empty(message("dashboard.states.none"))
     } else {
         cardTable(message("dashboard.states"), captioned = false) {
             thead {
@@ -280,7 +280,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
     val chart = dashboard.chart
     val last = dashboard.last
     if (chart == null || last == null) {
-        p { +message("dashboard.burnup.none") }
+        empty(message("dashboard.burnup.none"))
     } else {
         // Lines told apart by their stroke, not by a colour: thin for the scope, thick for what is delivered, dashes for the dates to come.
         svg {
@@ -349,7 +349,7 @@ internal fun FlowContent.roadmap(releases: Releases, project: String) {
 }
 
 private fun FlowContent.roadmapBody(releases: Releases, project: String) {
-    val roadmap = releases.roadmap ?: return p { +message("roadmap.none") }
+    val roadmap = releases.roadmap ?: return empty(message("roadmap.none"))
     val readiness = releases.rows.associateBy { it.release }
     val today = roadmap.place(releases.today)
     p { +message("roadmap.axis", "${roadmap.axisStart}", "${roadmap.axisEnd}", "${releases.today}") }
@@ -409,13 +409,13 @@ private fun FlowContent.roadmapBody(releases: Releases, project: String) {
         }
     }
     h3 { +message("roadmap.overlaps") }
-    if (roadmap.overlaps.isEmpty()) p { +message("roadmap.overlaps.none") } else ul { for (it in roadmap.overlaps) li { +message("roadmap.overlap", it.release, it.nextRelease, it.days) } }
+    if (roadmap.overlaps.isEmpty()) empty(message("roadmap.overlaps.none")) else ul { for (it in roadmap.overlaps) li { +message("roadmap.overlap", it.release, it.nextRelease, it.days) } }
     h3 { +message("roadmap.gaps") }
-    if (roadmap.gaps.isEmpty()) p { +message("roadmap.gaps.none") } else ul { for (it in roadmap.gaps) li { +message("roadmap.gap", it.release, it.nextRelease, it.days, "${it.from}", "${it.to}") } }
+    if (roadmap.gaps.isEmpty()) empty(message("roadmap.gaps.none")) else ul { for (it in roadmap.gaps) li { +message("roadmap.gap", it.release, it.nextRelease, it.days, "${it.from}", "${it.to}") } }
     h3 { +message("roadmap.rebalancing") }
     p { +message("roadmap.rebalancing.rule", "$WORKING_DAYS_PER_WEEK") }
     val overloaded = roadmap.rows.filter { it.excess > 0 }
-    if (overloaded.isEmpty()) return p { +message("roadmap.rebalancing.none") }
+    if (overloaded.isEmpty()) return empty(message("roadmap.rebalancing.none"))
     cardTable(message("roadmap.rebalancing"), captioned = false) {
         thead { tr { for (column in listOf("release", "remaining", "capacity", "excess", "suggestion")) th(ThScope.col) { +message("roadmap.column.$column") } } }
         tbody {

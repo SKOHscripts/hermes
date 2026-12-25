@@ -330,7 +330,7 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
     // The order to treat the themes in, by their dependencies (dependencies R37, R38).
     dependencyPanels(themes.items.values.toList(), themes.dependencies)?.let { dependencyPanel(it, withOrder = true) }
     if (rows.isEmpty()) {
-        p { +message("themes.none") }
+        empty(message("themes.none"))
     } else {
         fun column(name: String, kind: Kind, rank: Int? = null, mark: (TD.(ThemeRow) -> Unit)? = null, cell: FlowContent.(ThemeRow) -> Unit) =
             Column(message("themes.column.$name"), kind, rank, mark = mark, cell = cell)
@@ -444,7 +444,7 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
 private fun BODY.report(themes: Themes, report: ThemeReport, planned: Map<Long, PlanItem>, rules: ThemeRules) {
     val figures = report.figures
     val label = themes.prefix + report.name
-    if (figures.total == 0) return p { +message("theme.empty", label) }
+    if (figures.total == 0) return empty(message("theme.empty", label))
     section("card") {
         attributes["aria-label"] = message("figures.label")
         dl("figures") {
@@ -458,7 +458,7 @@ private fun BODY.report(themes: Themes, report: ThemeReport, planned: Map<Long, 
 
     h2 { +message("theme.byState") }
     if (figures.open == 0) {
-        p { +message("theme.byState.none") }
+        empty(message("theme.byState.none"))
     } else {
         p { states(figures, report.withoutState.size) }
         if (report.withoutState.isNotEmpty()) {
@@ -475,7 +475,7 @@ private fun BODY.report(themes: Themes, report: ThemeReport, planned: Map<Long, 
 
     h2 { +message("theme.open.heading", "${figures.open}") }
     if (figures.open == 0) {
-        p { +message("theme.open.none") }
+        empty(message("theme.open.none"))
     } else {
         p {
             button(type = ButtonType.button) {
@@ -505,7 +505,7 @@ private fun BODY.report(themes: Themes, report: ThemeReport, planned: Map<Long, 
     }
 
     h2 { +message("theme.closed.heading", "${figures.closed}") }
-    if (figures.closed == 0) return p { +message("report.none") }
+    if (figures.closed == 0) return empty(message("report.none"))
     ul {
         for (number in report.closedItems) {
             li {

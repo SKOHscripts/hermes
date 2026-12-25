@@ -133,6 +133,48 @@ class ThemeTest {
         assertEquals(emptyList(), err)
     }
 
+    /**
+     * application-theme R20: a line under a value, a note and the sentence of an empty list are written with their role, and so are, on
+     * the pages, the cell that names a row, the key of a setting and what qualifies its name.
+     */
+    @Test
+    fun writesTheRoleOfATextInItsMarkup() = runTest {
+        assertEquals("<p>#12<br><span class=\"sub\">waits for #10</span></p>", flat(createHTML().p { +"#12"; under { +"waits for #10" } }))
+        assertEquals("<div><p class=\"note\">Counted over 26 weeks.</p></div>", flat(createHTML().div { note { +"Counted over 26 weeks." } }))
+        assertEquals("<div><p class=\"empty\">None.</p></div>", flat(createHTML().div { empty("None.") }))
+
+        val err = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-roles").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        try {
+            HttpClient().use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                // The cell that names a row, and no other, has the class the stylesheet makes stronger.
+                val items = client.get("$address/work-items").bodyAsText()
+                val rows = Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(items.substringAfter("<tbody>")).map { it.groupValues[1] }.filter { "<td class=\"col-" in it }.toList()
+                assertTrue(rows.size > 5)
+                for (row in rows) assertEquals(1, Regex("<td class=\"col-main\">").findAll(row).count(), row)
+                // An empty list says so in a sentence of its own role.
+                assertTrue("<p class=\"empty\">Nothing was held back since HERMES started.</p>" in client.get("$address/sync/held").bodyAsText())
+            }
+        } finally {
+            running.stop()
+        }
+        assertEquals(emptyList(), err)
+
+        // On the page of the settings: a key in the monospace, what qualifies it apart, and the help under the field in its element.
+        val text = File("../profiles/example.json").readText()
+        val folder = createTempDirectory("theme-settings")
+        val file = folder.resolve("profile.json").also { Files.writeString(it, text) }
+        testApplication {
+            application { settingsPage(parseProfile(text), file, folder, emptyMap(), MemoryKeyring(), Notice()) }
+            val settings = createClient { followRedirects = false }.get("/settings").bodyAsText()
+            assertTrue("<code>name</code> <span class=\"qualifier\">(required)</span>" in settings)
+            assertFalse("</code> (required)" in settings)
+            assertTrue(Regex("<small id=\"help:name\">[^<]+</small>").containsMatchIn(settings))
+        }
+    }
+
     /** application-theme R5: the line under the title of a page that reads the project names the project and its tracker in the secondary colour of the theme, and the other pages have none. */
     @Test
     fun mutesTheProjectLine() = runTest {

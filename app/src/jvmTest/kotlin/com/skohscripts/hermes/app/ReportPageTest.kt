@@ -115,7 +115,7 @@ class ReportPageTest {
         LocalStore.open(createTempDirectory("report-empty").resolve("hermes.db")).use { empty ->
             testApplication {
                 application { reportPage(profile, empty) { LocalDate.of(2026, 3, 18) } }
-                assertParts(createClient { }.get("/report").bodyAsText(), " · never refreshed</p>", "<p>No work item was created or closed in the period.</p>", "<p>No ongoing release.</p>")
+                assertParts(createClient { }.get("/report").bodyAsText(), " · never refreshed</p>", "<p class=\"empty\">No work item was created or closed in the period.</p>", "<p class=\"empty\">No ongoing release.</p>")
             }
         }
     }

@@ -136,7 +136,7 @@ class HistoryPageTest {
     @Test
     fun showsTheHistory() = pages { client ->
         val empty = client.get("/history").bodyAsText()
-        for (part in listOf("<title>History · HERMES</title>", "<h1>History</h1>", "<a href=\"/history\" aria-current=\"page\">History</a>", "<p>Nothing was synchronised yet.</p>")) assertTrue(part in empty, "$part\n$empty")
+        for (part in listOf("<title>History · HERMES</title>", "<h1>History</h1>", "<a href=\"/history\" aria-current=\"page\">History</a>", "<p class=\"empty\">Nothing was synchronised yet.</p>")) assertTrue(part in empty, "$part\n$empty")
         assertFalse("<details" in empty)
 
         store.saveWorkItem(API, PROJECT, item(12, "Export"), example.tracking())

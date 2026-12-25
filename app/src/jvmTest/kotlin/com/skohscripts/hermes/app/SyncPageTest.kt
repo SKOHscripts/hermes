@@ -354,7 +354,7 @@ class SyncPageTest {
         assertTrue("<h3>Notes</h3>" in html && "<li>milestone &quot;v0.2 - maintenance&quot; not found: not set on #12</li>" in html, html)
         sync.links.change { emptyList() }
         val empty = client.get("/sync/preview").bodyAsText()
-        assertTrue(figures(empty).all { it.second == "0" } && "<p class=\"muted\">2 work items read.</p>" in empty && "<p>Nothing to write.</p>" in empty && "<table" !in empty, empty)
+        assertTrue(figures(empty).all { it.second == "0" } && "<p class=\"muted\">2 work items read.</p>" in empty && "<p class=\"empty\">Nothing to write.</p>" in empty && "<table" !in empty, empty)
         fake.fault = Fault.Status(500)
         val failed = client.get("/sync/preview").bodyAsText()
         assertTrue("<p>Dependency run impossible: the tracker answered HTTP 500</p>" in failed && "<table" !in failed, failed)

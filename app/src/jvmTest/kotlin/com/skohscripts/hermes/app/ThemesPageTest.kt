@@ -108,8 +108,8 @@ class ThemesPageTest {
             assertParts(
                 html, "<html lang=\"en\">", "<title>Themes · HERMES</title>", "<h1>Themes</h1>", "<a href=\"/themes\" aria-current=\"page\">Themes</a>",
                 "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<section class=\"card\" aria-label=\"Figures\"><dl class=\"figures\">",
-                "<td class=\"col-main\"><a href=\"/themes/billing\">billing</a><br><span class=\"muted\"><span class=\"mono\">theme:billing</span></span>",
-                "<a href=\"/themes/billing:invoices\">invoices</a><br><span class=\"muted\"><span class=\"mono\">theme:billing:invoices</span></span>", "<td class=\"col-main\" style=\"padding-left: 1.5em;\">",
+                "<td class=\"col-main\"><a href=\"/themes/billing\">billing</a><br><span class=\"sub\"><span class=\"mono\">theme:billing</span></span>",
+                "<a href=\"/themes/billing:invoices\">invoices</a><br><span class=\"sub\"><span class=\"mono\">theme:billing:invoices</span></span>", "<td class=\"col-main\" style=\"padding-left: 1.5em;\">",
                 // The bar, its percentage beside it, and the share that is closed under them.
                 "<span class=\"bar\"><progress max=\"100\" value=\"50\" aria-label=\"Progress\"></progress><span class=\"bar-value\">50 %</span></span><span class=\"bar-note muted\">25 % closed</span>",
                 // A state is a chip with its count; a near-final one says so in a green chip.
@@ -131,7 +131,7 @@ class ThemesPageTest {
         }
         store.replaceProjectCache(API, PROJECT, listOf(item(1, "state::ready")), emptyList())
         page("/themes") { html ->
-            assertParts(html, "<p>No work item of the cache bears a theme.</p>")
+            assertParts(html, "<p class=\"empty\">No work item of the cache bears a theme.</p>")
             assertFalse("<table" in html)
             // The three themes of the tracker have no work item any more.
             assertEquals(listOf("themes: 0", "themes without work item: 3", "open work items without theme: 1"), figures(html))
@@ -316,7 +316,7 @@ class ThemesPageTest {
             assertEquals("None.", section(html, "Closed work items (0)"))
         }
         page("/themes/nowhere") { html ->
-            assertParts(html, "<h1>Theme theme:nowhere</h1>", "<p>No work item bears theme:nowhere.</p>", "<a href=\"/work-items?label=theme%3Anowhere\" class=\"button button-secondary\">Its work items</a>")
+            assertParts(html, "<h1>Theme theme:nowhere</h1>", "<p class=\"empty\">No work item bears theme:nowhere.</p>", "<a href=\"/work-items?label=theme%3Anowhere\" class=\"button button-secondary\">Its work items</a>")
             assertFalse("<h2" in html || "<dl" in html)
         }
         store.replaceProjectCache(API, PROJECT, items.filter { !it.labels.contains("theme:billing") || it.state == WorkItemState.CLOSED }, emptyList())

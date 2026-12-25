@@ -178,7 +178,7 @@ internal fun Application.releaseNotesPages(
                     header("/release-notes", message("releaseNotes.heading"), call.viewer)
                     p { +message("releaseNotes.intro") }
                     if (drafts.isEmpty()) {
-                        p { +message("releaseNotes.none") }
+                        empty(message("releaseNotes.none"))
                     } else {
                         cardTable(message("releaseNotes.heading"), captioned = false) {
                             thead { tr { for (column in listOf("title", "parents", "sections", "state", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
@@ -481,11 +481,11 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
         +" "
         button(type = ButtonType.submit) { +message("releaseNote.add") }
     }
-    p(SECONDARY) { +message("releaseNote.add.hint") }
+    note { +message("releaseNote.add.hint") }
     h2 { +message("releaseNote.extra") }
     area("releaseNote.extra.hint", "extra", note.extra, 6)
     p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("releaseNote.save") } }
-    p(SECONDARY) { +message("releaseNote.export.hint") }
+    note { +message("releaseNote.export.hint") }
     p(SECONDARY) {
         id = "draft-autosave"
         hidden = true

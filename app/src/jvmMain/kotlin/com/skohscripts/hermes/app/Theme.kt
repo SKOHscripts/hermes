@@ -92,11 +92,23 @@ internal fun DL.figure(name: String, value: String, note: String? = null, tone: 
 /** The state of a row as a chip (backlog R4, R15): green says closed, and the word is always there. */
 internal fun FlowOrPhrasingContent.stateChip(open: Boolean) = if (open) chip(message("state.open")) else chip(message("state.closed"), "done")
 
-/** A line in the secondary colour under what a cell says: a last comment, a description, what is missing. */
+/** The class of a line under the first line of a cell (application-theme R20). */
+internal const val SUB = "sub"
+
+/** A line under what a cell says, in the role of what explains (application-theme R20): a last comment, a description, what is missing. */
 internal fun FlowOrPhrasingContent.under(text: SPAN.() -> Unit) {
     br
-    span(SECONDARY) { text() }
+    span(SUB) { text() }
 }
+
+/** A note (application-theme R20): what figures rest on, how a list is built, what a form does; smaller, in the secondary colour. */
+internal fun FlowContent.note(text: P.() -> Unit) = p("note") { text() }
+
+/** The sentence of an empty list or section (application-theme R20): it is not a value, and is in the secondary colour. */
+internal fun FlowContent.empty(text: String) = p("empty") { +text }
+
+/** The class of what qualifies the name of a field, "(required)" (application-theme R20). */
+internal const val QUALIFIER = "qualifier"
 
 private val LEADING_DAY = Regex("""^\d{4}-\d{2}-\d{2}""")
 
