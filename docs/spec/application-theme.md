@@ -508,10 +508,11 @@ no value of its own and nothing fetched from elsewhere.
   (`tools/test_application_theme.py::ApplicationThemeTest.test_band_of_the_header`); the header looked at in light
   and dark at 1280 and 360 px, with a greyed heading and with the keyboard (manual check, listed in the pull
   request).
-- R21 to R24, contrast: each pair the application forms itself, computed from the tokens of the pin in both themes:
-  the three texts of the band, the two texts of a label tag, a receding value on a card and on the head of a table,
-  the four colours of a bar on its track, the five dots on a card, on the head of a table and on a row under the
-  pointer (`tools/test_application_theme.py::ApplicationThemeTest.test_contrast_of_the_pairs_of_the_application`).
+- R21 to R24: the contrast of each pair the application forms itself, computed from the tokens of the pin in both
+  themes: the three texts of the band, the two texts of a label tag at rest and on a row under the pointer, a
+  receding value on a card, on the head of a table, on a row under the pointer and on the page, the four colours
+  of a bar on its track, the five dots on a card, on the head of a table, on a row under the pointer and on the
+  page (`tools/test_application_theme.py::ApplicationThemeTest.test_contrast_of_the_pairs_of_the_application`).
 - R25: a French text with each of the four marks, with quotation marks and with an apostrophe, a text with a time
   and an option, an argument that comes from the tracker, and the same keys in English
   (`TextsTest.kt::writesFrenchPunctuation`); no text of the French catalogue reaches a page with an ordinary
@@ -920,7 +921,8 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **A file keeps the words of the catalogue** (2026-12-25, #244): an import reads the headings of a workbook back
   (`collaborative-priorities.md` R13), and a workbook exported before this change must still be read; a
   spreadsheet, a mail client and the print font are not the page either. So the pages call `message` and the
-  files `catalogueText`; a new file takes `catalogueText`.
+  files `catalogueText`; a new file takes `catalogueText`. The plan and the report that a page shows before its
+  "Copy" button are parts of the page and take its typography: a mail shows them as the page does.
 - **The monospace has no narrow no-break space**: JetBrains Mono lacks U+202F, so a French sentence set in it
   takes that one space from another face of the system. Accepted: the monospace holds figures, numbers and code,
   whose texts come from the data.
