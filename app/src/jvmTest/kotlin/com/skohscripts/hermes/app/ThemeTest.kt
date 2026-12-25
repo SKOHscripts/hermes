@@ -436,7 +436,7 @@ class ThemeTest {
         val dry = "Dry run: nothing is written to the tracker."
         val open = "Anyone who reaches this application can do everything in it. Set an administrator password."
         val dryChip = "<a href=\"/sync\" class=\"chip chip-watch\" title=\"$dry\" aria-label=\"$dry\">Dry run</a>"
-        val openChip = "<a href=\"/login\" class=\"chip chip-short\" title=\"$open\" aria-label=\"$open\">No password</a>"
+        val openChip = "<a href=\"/login\" class=\"chip chip-short\" title=\"$open\" aria-label=\"No password: $open\">No password</a>"
         fun states(viewer: Viewer) = flat(header("/links", viewer)).let { html ->
             // Nothing of the header says a state outside the first row.
             assertFalse("role=\"note\"" in html.substringAfter("</div></div>") || "<p" in html.substringAfter("</div></div>"), html)
@@ -449,7 +449,7 @@ class ThemeTest {
         assertEquals("", states(Viewer("Admin", all, open = false)))
         // Who may not read "Synchronise" has the chip alone, with its sentence.
         assertEquals(
-            "<p class=\"app-state\"><span class=\"chip chip-watch\" role=\"note\" title=\"$dry\" aria-label=\"$dry\">Dry run</span></p>",
+            "<p class=\"app-state\"><span class=\"chip chip-watch\" role=\"note\" title=\"$dry\" aria-label=\"$dry\" tabindex=\"0\">Dry run</span></p>",
             states(Viewer("Reader", setOf(Permission.LINKS_READ), open = false, dryRun = true)),
         )
         // The session follows the chips in the row.

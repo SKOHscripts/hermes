@@ -61,7 +61,9 @@ no value of its own and nothing fetched from elsewhere.
   (`roles-permissions.md` R8), and "Quit" (`desktop.md` R4). The states of the installation are chips in the first
   row, between the navigation and the session, each a link to the page where the state changes and each saying its
   whole sentence to who points at it and to a screen reader: "Dry run" while the dry run is on (`dry-run.md` R5),
-  "No password" while the application is open (`roles-permissions.md` R4). The header writes no sentence under its
+  "No password" while the application is open (`roles-permissions.md` R4). The name that a screen reader says
+  starts with the word of the chip, "No password: <the sentence>", and a chip that is no link, for who may not
+  read the page where the state changes, is still reached with the keyboard. The header writes no sentence under its
   navigation. The banner of a shared view follows the header (`exports-and-sharing.md` R11).
 - **R5.** The rows of the navigation are the theme's own components. For the rest, the application's stylesheet
   gives the elements of the pages the look of the theme's components: the page frame, headings, tables as data

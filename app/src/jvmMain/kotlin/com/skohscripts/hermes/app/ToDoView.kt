@@ -118,18 +118,22 @@ internal fun pagesFor(viewer: Viewer?) = headingsFor(viewer).flatMap { it.pages 
  * to who points at it and to a screen reader, and leads to [address] when the reader may follow it.
  */
 private fun P.stateOfHeader(name: String, tone: String, sentence: String, address: String?) {
+    // The name read aloud starts with the word shown, so that who speaks to the page can name the chip (WCAG 2.5.3).
+    val spoken = if (sentence.startsWith(name)) sentence else message("header.state", name, sentence)
     if (address != null) {
         a(href = address, classes = "chip chip-$tone") {
             title = sentence
-            attributes["aria-label"] = sentence
+            attributes["aria-label"] = spoken
             +name
         }
     } else {
         span("chip chip-$tone") {
-            // A role, so that the label is read: a plain `span` has no name.
+            // A role, so that the label is read: a plain `span` has no name. In the order of the keys, so that the
+            // keyboard reaches its sentence as it reaches the one of a chip that is a link.
             role = "note"
             title = sentence
-            attributes["aria-label"] = sentence
+            attributes["aria-label"] = spoken
+            attributes["tabindex"] = "0"
             +name
         }
     }

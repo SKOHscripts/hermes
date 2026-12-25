@@ -339,7 +339,7 @@ class DryRunTest {
         }
         fun header(vararg rights: Permission) = createHTML().div { pagesNav("/links", Viewer("Reader", rights.toSet(), open = false, dryRun = true)) }
         // The chip alone for who may not read "Synchronise", the link for who may.
-        assertTrue("<span class=\"chip chip-watch\" role=\"note\" title=\"$BANNER\" aria-label=\"$BANNER\">Dry run</span>" in header(Permission.LINKS_READ))
+        assertTrue("<span class=\"chip chip-watch\" role=\"note\" title=\"$BANNER\" aria-label=\"$BANNER\" tabindex=\"0\">Dry run</span>" in header(Permission.LINKS_READ))
         assertTrue("<a href=\"/sync\" class=\"chip chip-watch\" title=\"$BANNER\" aria-label=\"$BANNER\">Dry run</a>" in header(Permission.DELIVERY_READ))
     }
 

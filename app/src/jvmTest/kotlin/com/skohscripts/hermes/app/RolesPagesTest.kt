@@ -92,7 +92,7 @@ class RolesPagesTest {
     @Test
     fun createsTheFirstAdministrator() = pages { client ->
         val open = "Anyone who reaches this application can do everything in it. Set an administrator password."
-        assertParts(client.get("/work-items").bodyAsText(), "<p class=\"app-state\"><a href=\"/login\" class=\"chip chip-short\" title=\"$open\" aria-label=\"$open\">No password</a></p>")
+        assertParts(client.get("/work-items").bodyAsText(), "<p class=\"app-state\"><a href=\"/login\" class=\"chip chip-short\" title=\"$open\" aria-label=\"No password: $open\">No password</a></p>")
         assertParts(client.get("/login").bodyAsText(), "<h1>Set the administrator password</h1>", "<form action=\"/login/setup\" method=\"post\">", "name=\"confirmation\"")
         for ((fields, problem) in listOf(listOf("password" to "short", "confirmation" to "short") to "The password needs 8 characters or more.", listOf("password" to "long enough", "confirmation" to "long enough!") to "The two passwords differ.")) {
             val refused = client.form("/login/setup", *fields.toTypedArray())
