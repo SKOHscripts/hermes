@@ -333,7 +333,7 @@ class ThemeTest {
                 val address = "http://127.0.0.1:${running.port}"
                 val expected = mapOf(
                     "/to-do" to "Copy for the team", "/release-notes" to "Create the draft", "/links" to "Record the link", "/sync" to "Synchronise everything",
-                    "/roles" to "Save the role", "/login" to "Create the administrator",
+                    "/roles" to "Save the role", "/login" to "Create the administrator", "/work-items/5/edit" to "Save",
                 )
                 for (page in PAGES.map { it.first } + listOf("/login", "/sync/preview", "/themes/connector", "/work-items/5/edit", "/links/import")) {
                     assertEquals(listOfNotNull(expected[page]), main(client.get("$address$page").bodyAsText()), page)

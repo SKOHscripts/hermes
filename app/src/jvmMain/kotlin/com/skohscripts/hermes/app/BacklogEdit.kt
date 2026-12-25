@@ -23,6 +23,7 @@ import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.path
@@ -38,20 +39,22 @@ import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.a
-import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.fieldSet
 import kotlinx.html.form
-import kotlinx.html.h1
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.legend
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.select
+import kotlinx.html.span
 
 /** The value of the milestone list that removes the milestone (backlog R12). */
 internal const val REMOVE_MILESTONE = "-"
+
+/** What separates the numbers typed in "Add blockers" (backlog R13): spaces and commas. */
+private val BETWEEN_NUMBERS = Regex("[\\s,]+")
 
 /** The labels of a text of the form, between commas. */
 private fun labels(text: String?) = text.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty)
@@ -90,7 +93,10 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
      */
     suspend fun withBlockers(to: DeliveryTracker, item: WorkItem, change: WorkItemChange, form: Parameters): Pair<WorkItemChange, Int> {
         if (dependencies == null || format == null || form["manageBlockers"] == null) return change to 0
-        val wanted = form.getAll("blockedBy").orEmpty().mapNotNull(String::toLongOrNull).filter { it > 0 && it != item.number }.distinct()
+        // The boxes left ticked and the numbers typed, a piece that is no number left out, in the order of the numbers,
+        // as the list of the page sent them before it had a field to type in (backlog R13).
+        val typed = form["addBlockers"].orEmpty().split(BETWEEN_NUMBERS).map { it.removePrefix("#") }
+        val wanted = (form.getAll("blockedBy").orEmpty() + typed).mapNotNull(String::toLongOrNull).filter { it > 0 && it != item.number }.distinct().sorted()
         if (wanted.toSet() == declaredBlockers(item.description, format).workItems.toSet()) return change to 0
         val live = to.workItem(item.number)
         var written = 0
@@ -143,19 +149,31 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
             val themes = profile.dependencies?.themes
             val known = if (themes == null) emptyList() else cached.flatMap { themeNames(it, themes.prefix, themes.separator) }.distinct().sorted()
             val blockers = format?.let {
-                val declared = declaredBlockers(item.description, it).workItems.toSet()
-                val others = cached.filter { other -> other.number != item.number }.associate { other ->
-                    other.number to message(if (other.state == WorkItemState.OPEN) "edit.blocker" else "edit.closedBlocker", "${other.number}", other.title)
+                val others = cached.associateBy { other -> other.number }
+                // A declared blocker that the cache does not hold has its box too, so that saving does not drop it.
+                declaredBlockers(item.description, it).workItems.distinct().sorted().map { number ->
+                    val other = others[number]
+                    Blocker(number, if (other == null) "#$number" else message(if (other.state == WorkItemState.OPEN) "edit.blocker" else "edit.closedBlocker", "$number", other.title))
                 }
-                // A declared blocker that the cache does not hold stays chosen, so that saving does not drop it.
-                (others.keys + declared).sorted().map { number -> Blocker(number, others[number] ?: "#$number", number in declared) }
             }
             call.respondHtml {
                 pageHead(message("edit.title", "${item.number}"))
                 page(call.request.path(), call.viewer) {
-                    h1 { +"#${item.number} ${item.title}" }
+                    pageTitle(
+                        "#${item.number} ${item.title}",
+                        line = {
+                            +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
+                            +" · "
+                            itemState(item, profile.dependencies?.workflowStates)
+                            if (item.webUrl.startsWith("https://") || item.webUrl.startsWith("http://")) {
+                                +" · "
+                                a(href = item.webUrl) { +message("dashboard.tracker") }
+                            }
+                        },
+                    ) {
+                        a(href = back, classes = LINK_BUTTON) { +message("edit.back") }
+                    }
                     editForm(profile, item, milestones, members, membersError, known, blockers, back)
-                    p { a(href = back) { +message("edit.back") } }
                 }
             }
         }
@@ -233,8 +251,11 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
 internal fun themeNames(item: WorkItem, prefix: String, separator: String) =
     item.labels.filter { it.startsWith(prefix) }.map { it.substring(prefix.length) }.filterNot { it.startsWith(separator) }
 
-/** One choice of the "Blocked by" list (backlog R13). */
-private class Blocker(val number: Long, val text: String, val chosen: Boolean)
+/** A blocker that the description of the item declares, a box of "Blocked by" (backlog R13). */
+private class Blocker(val number: Long, val text: String)
+
+/** "unchanged: <what the item has>", the first choice of a list of the edit form: it still sends nothing (backlog R8). */
+private fun unchanged(values: List<String>) = message("edit.unchanged.value", values.joinToString(", ").ifEmpty { message("edit.none") })
 
 private fun FlowContent.editForm(
     profile: Profile,
@@ -247,7 +268,8 @@ private fun FlowContent.editForm(
     back: String,
 ) =
     form(action = "/work-items/${item.number}${back.removePrefix("/work-items")}", method = FormMethod.post) {
-        fun choice(name: String, values: List<Pair<String, String>>) = p {
+        // Each list opens on what the item has, said without being sent: the value of that first choice is empty.
+        fun choice(name: String, has: List<String>, values: List<Pair<String, String>>) = p {
             label {
                 +message("edit.$name")
                 +" "
@@ -255,7 +277,7 @@ private fun FlowContent.editForm(
                     this.name = name
                     option {
                         value = ""
-                        +message("edit.unchanged")
+                        +unchanged(has)
                     }
                     for ((value, text) in values) {
                         option {
@@ -273,37 +295,49 @@ private fun FlowContent.editForm(
                 input(type = InputType.text, name = name)
             }
         }
+        fun has(values: List<String>) = values.filter { value -> item.labels.any { it.trim().equals(value, ignoreCase = true) } }
         val dependencies = profile.dependencies
         if (dependencies != null) {
-            choice("state", dependencies.workflowStates.map { it to it })
-            choice("priority", dependencies.priorityScale.map { it to it })
+            choice("state", has(dependencies.workflowStates), dependencies.workflowStates.map { it to it })
+            choice("priority", has(dependencies.priorityScale), dependencies.priorityScale.map { it to it })
         }
-        choice("milestone", milestones.map { it.title to it.title })
+        choice("milestone", listOfNotNull(item.milestone?.takeIf(String::isNotEmpty)), milestones.map { it.title to it.title })
         if (membersError == null) {
-            choice("assignee", members.map { "${it.id}" to message("edit.member", it.name, it.username) })
+            choice("assignee", item.assignees, members.map { "${it.id}" to message("edit.member", it.name, it.username) })
         } else {
             p { +message("edit.noMembers", membersError) }
+        }
+        // The labels the item has, to read beside the two texts that change them.
+        p("shown") {
+            span { +message("edit.labels") }
+            if (item.labels.isEmpty()) span(SECONDARY) { +message("edit.none") } else span("chips") { for (label in item.labels) labelChip(label, dependencies?.themes?.prefix) }
         }
         text("addLabels")
         text("removeLabels")
         if (blockers != null) {
-            p {
-                label {
-                    +message("edit.blockedBy")
-                    +" "
-                    select {
-                        name = "blockedBy"
-                        multiple = true
-                        for (blocker in blockers) {
-                            option {
+            fieldSet {
+                legend { +message("edit.blockedBy") }
+                input(type = InputType.hidden, name = "manageBlockers") { value = "1" }
+                // A box for each blocker the description declares: unticking one removes it (backlog R13).
+                if (blockers.isEmpty()) p(SECONDARY) { +message("edit.none") }
+                for (blocker in blockers) {
+                    p {
+                        label {
+                            input(type = InputType.checkBox, name = "blockedBy") {
                                 value = "${blocker.number}"
-                                selected = blocker.chosen
-                                +blocker.text
+                                checked = true
                             }
+                            +" ${blocker.text}"
                         }
                     }
                 }
-                input(type = InputType.hidden, name = "manageBlockers") { value = "1" }
+                p {
+                    label {
+                        +message("edit.addBlockers")
+                        +" "
+                        input(type = InputType.text, name = "addBlockers") { placeholder = message("edit.addBlockers.hint") }
+                    }
+                }
             }
         }
         val themes = dependencies?.themes
@@ -325,5 +359,6 @@ private fun FlowContent.editForm(
                 text("newThemes")
             }
         }
-        p { button(type = ButtonType.submit) { +message("edit.save") } }
+        // The main button of the page, in sight however long the form is (application-theme R9, R28).
+        p("stay") { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("edit.save") } }
     }

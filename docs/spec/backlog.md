@@ -19,9 +19,9 @@ blockers of one item (#98) and the milestones (#100) on 2026-12-19, the type of 
 last comment (#176) on 2026-12-23, the head of the page, its figures, its filters on one line and the chips of its
 table, and the figures and the folded panels of the milestones (#204) on 2026-12-24. The order of the page, the
 list that opens on the open items, the columns of a work item with what it misses and the panel of the selection
-(R1 to R5 and R11 as rewritten) implemented on 2026-12-25 (#245). The edit page that shows what the item has, and
-the columns and the menu of a row of the milestones (R8, R13, R15 as rewritten: specified on 2026-12-25, not
-implemented yet (#245)).
+(R1 to R5 and R11 as rewritten), and the edit page that shows what the item has, with its blockers as boxes and
+numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245). The columns and the menu of a row of the
+milestones (R15 as rewritten: specified on 2026-12-25, not implemented yet (#245)).
 Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #245.
 
 ## 1. Business need
@@ -183,8 +183,9 @@ then the one user of the machine sees everything.
   "unchanged: none"; "Labels", the labels of the item as tags (`application-theme.md` R21), or "none"; the labels
   to add and the labels to remove, two texts; and, when the profile has themes, the themes of the cached items as
   boxes, ticked for those the item carries, with a text for new themes (BKL-04). "Save" is the main button of the
-  page (`application-theme.md` R9). The first choice of a list still sends "unchanged": showing a value never
-  writes it. When the members cannot be read, the page says "The members could not be read: <message>." in place
+  page (`application-theme.md` R9), in a bar that stays at the bottom of the window (`application-theme.md` R28).
+  The first choice of a list still sends "unchanged": showing a value never writes it, and the page saved as it
+  was shown writes nothing. When the members cannot be read, the page says "The members could not be read: <message>." in place
   of that list. For an item that is closed or not cached, HERMES answers 404.
 - **R9.** When `POST /work-items/<number>` is requested for an open cached item, HERMES plans one change from the form
   and the cached item. A state that is a workflow state of the profile is added, and the item's other workflow states
@@ -236,8 +237,9 @@ then the one user of the machine sees everything.
   (`dependencies.md` R2), each a ticked box named "#<number> <title>", a closed one followed by "(closed)", and
   one that the cache does not hold named "#<number>", so that saving the form does not drop it; "none" when it
   declares none; then the field "Add blockers", "numbers, separated by spaces or commas", where a number may start
-  with "#". The blockers that the form sends are the boxes left ticked and the numbers typed; a typed piece that is
-  no number is left out. A hidden field says that the form manages the blockers (BKL-25).
+  with "#". The blockers that the form sends are the boxes left ticked and the numbers typed, in the order of
+  their numbers; a typed piece that is no number is left out. A hidden field says that the form manages the
+  blockers (BKL-25), and the numbers typed mean nothing without it.
 - **R14.** When `POST /work-items/<number>` carries that field, the wanted blockers are the chosen numbers, without
   the item itself, a number that is not positive or a second copy. When their set is not the set the cached
   description declares, HERMES reads the item live, then, when the profile keeps native links and the tracker has
@@ -562,12 +564,12 @@ catalogue.
 | R5 | `Backlog.kt` (`completeness`), `BacklogPage.kt`, `Tables.kt` (`absent`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R6 | `Backlog.kt` (`backlogHygiene`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R7 | `Backlog.kt` (`backlogCsvRows`, `csv`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
-| R8 | `BacklogEdit.kt`, `BacklogPage.kt` | `BacklogEditTest.kt` |
+| R8 | `BacklogEdit.kt` (`editForm`, `unchanged`), `BacklogPage.kt` (`itemState`) | `BacklogEditTest.kt` |
 | R9 | `Edit.kt` | `BacklogTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
 | R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
-| R13 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
+| R13 | `BacklogEdit.kt` (`editForm`, `withBlockers`) | `BacklogEditTest.kt` |
 | R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt` | `MilestonesPageTest.kt` |
 | R14 | `BacklogEdit.kt`, `Edit.kt`, `Main.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R18 | `Backlog.kt` (`itemType`), `BacklogPage.kt`, `LinksPage.kt` (`LinkStore`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
@@ -611,7 +613,12 @@ catalogue.
 - **Blockers as boxes and numbers** (2026-12-25, #245, asked to the owner with the approval): reopens the list of
   R13, which offered every cached item, hundreds of lines in a box of several choices where one misplaced press
   loses the selection. The declared blockers are boxes, as the themes of the same form; a new one is typed.
-  Rejected: a search field with suggestions, which needs a script.
+  Rejected: a search field with suggestions, which needs a script. The route sorts what the form sends
+  (`withBlockers`): the list sent its numbers in order, and the section must not be rewritten because a number was
+  typed before a box. The hint of the field is its placeholder, as the search of the inventory.
+- **"Save" stays in sight** (2026-12-25, #245): with the labels shown and the blockers in a card of their own the
+  form is taller than a window of 1280 by 800, so its main button is in the bar of `application-theme.md` R28.
+  Rejected: two columns of fields, which would separate what is read (the labels) from what changes it.
 - **Fewer columns on "Milestones"** (2026-12-25, #245, asked to the owner with the approval): 8 for 11. "State"
   said "open" on almost every row and "closed" is a state of the risk; "Done" repeated the bar; the start date is
   read with the due date. The form of a row is a menu (`application-theme.md` R13): it opened in the row and made

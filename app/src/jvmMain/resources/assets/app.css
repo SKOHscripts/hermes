@@ -111,6 +111,11 @@ section.card:has(> .figures) { margin-top: var(--space-5); }
    in the form. An open panel in it is never taller than a table in its card, and scrolls past that. */
 .stay { position: sticky; bottom: 0; z-index: 4; background: var(--raised); box-shadow: var(--shadow); }
 .stay[open] { max-height: var(--table-max-height); overflow-y: auto; }
+/* The button that ends a long form, in the bar, which is as wide as the form and not as a text. */
+p.stay {
+  display: flex; align-items: center; gap: var(--space-3); max-width: none; padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-card);
+}
 /* The fields of a panel in the bar need no card of their own: the panel is the card. */
 .stay > fieldset { padding: 0; background: none; box-shadow: none; }
 /* A field that takes the focus is scrolled clear of the bar. */
@@ -481,6 +486,8 @@ form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, t
   gap: var(--space-1) var(--space-4); width: 100%; overflow-wrap: anywhere;
 }
 form p > label:has(> textarea):not(.filters *, td *) { align-items: start; }
+/* A value that a form shows without a field stands on the same grid: its name, then what the item has. */
+form p.shown { display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-4); }
 form p > label:has(> select:not([multiple])):not(.filters *, td *) > select { min-width: min(100%, var(--field-list-min)); }
 /* A box that follows a field, on its line or under it, starts where the fields do. */
 form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) + label:has(> [type="checkbox"]) {
@@ -510,6 +517,7 @@ td form label > :is(input:not([type="checkbox"], [type="radio"]), select, textar
 /* On a narrow screen the name stands over its field. */
 @media (max-width: 40rem) {
   form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) { grid-template-columns: minmax(0, 1fr); }
+  form p.shown { grid-template-columns: minmax(0, 1fr); }
   form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) + label:has(> [type="checkbox"]) { margin-left: 0; }
 }
 

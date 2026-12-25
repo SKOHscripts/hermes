@@ -113,17 +113,20 @@ class BacklogEditTest {
             val html = answer.bodyAsText()
             for (part in listOf(
                 "<html lang=\"en\">", "<title>Edit #1 · HERMES</title>", "<h1>#1 Title 1</h1>",
+                "<a href=\"/work-items?state=all&amp;label=bug\" class=\"button button-secondary\">Back to the work items</a>",
                 "<form action=\"/work-items/1?state=all&amp;label=bug\" method=\"post\">",
                 "<input type=\"text\" name=\"addLabels\">", "<input type=\"text\" name=\"removeLabels\">", "<input type=\"text\" name=\"newThemes\">",
                 "<input type=\"hidden\" name=\"manageThemes\" value=\"1\">", "<legend>Themes</legend>",
                 "<input type=\"checkbox\" name=\"themes\" value=\"core\" checked=\"checked\"> core",
                 "<input type=\"checkbox\" name=\"themes\" value=\"reports\"> reports", "<input type=\"checkbox\" name=\"themes\" value=\"reports:kpi\"> reports:kpi",
-                "<a href=\"/work-items?state=all&amp;label=bug\">Back to the work items</a>", "<button type=\"submit\">Save</button>",
+                "<button type=\"submit\" class=\"button-primary\">Save</button>",
             )) assertTrue(part in html, "$part\n$html")
-            assertEquals(listOf("" to "unchanged") + dependencies.workflowStates.map { it to it }, options(html, "state"))
-            assertEquals(listOf("" to "unchanged") + dependencies.priorityScale.map { it to it }, options(html, "priority"))
-            assertEquals(listOf("" to "unchanged", "0.1" to "0.1", "0.2" to "0.2"), options(html, "milestone"))
-            assertEquals(listOf("" to "unchanged", "1" to "Ana Example (ana)", "2" to "Ben Example (ben)"), options(html, "assignee"))
+            // The first choice of a list sends nothing; what it says is by showsWhatTheItemHas.
+            assertEquals(listOf("") + dependencies.workflowStates, options(html, "state").map { it.first })
+            assertEquals(dependencies.workflowStates, options(html, "state").drop(1).map { it.second })
+            assertEquals(listOf("") + dependencies.priorityScale, options(html, "priority").map { it.first })
+            assertEquals(listOf("" to "unchanged: 0.1", "0.1" to "0.1", "0.2" to "0.2"), options(html, "milestone"))
+            assertEquals(listOf("" to "unchanged: ana", "1" to "Ana Example (ana)", "2" to "Ben Example (ben)"), options(html, "assignee"))
             for (name in listOf("Workflow state", "Priority", "Milestone", "Assignee", "Labels to add, separated by commas", "Labels to remove, separated by commas", "New themes, separated by commas")) {
                 assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(html), name)
             }
@@ -143,7 +146,7 @@ class BacklogEditTest {
         // What the profile cannot tell is not asked.
         pages(example.copy(dependencies = dependencies.copy(themes = null))) { client ->
             val html = client.get("/work-items/1/edit").bodyAsText()
-            assertFalse("<fieldset" in html || "manageThemes" in html)
+            assertFalse("<legend>Themes</legend>" in html || "manageThemes" in html)
             assertTrue(options(html, "state").size > 1)
         }
         pages(example.copy(dependencies = null, workQueues = null)) { client ->
@@ -152,6 +155,68 @@ class BacklogEditTest {
             assertFalse("<fieldset" in html)
             assertEquals(3, options(html, "assignee").size)
         }
+    }
+
+    /** What a browser sends for the form of an edit page left as it was shown: the first choice of each list, the texts as they are, the hidden fields and the ticked boxes. */
+    private fun untouched(html: String): List<Pair<String, String>> {
+        val form = html.substringAfter("<form action=\"/work-items/").substringBefore("</form>")
+        return Regex("<select name=\"([^\"]+)\">\\s*<option value=\"([^\"]*)\"|<input type=\"(text|hidden|checkbox)\" name=\"([^\"]+)\"(?: value=\"([^\"]*)\")?( checked=\"checked\")?").findAll(form).mapNotNull {
+            val (list, first, type, name, value, ticked) = it.destructured
+            when {
+                list.isNotEmpty() -> list to first
+                type == "checkbox" -> if (ticked.isEmpty()) null else name to value
+                else -> name to value
+            }
+        }.toList()
+    }
+
+    /** backlog R8: the edit page says what the item has, in its title block, in the first choice of each list and as tags, and saving it as it was shown writes nothing. */
+    @Test
+    fun showsWhatTheItemHas() = pages { client ->
+        val html = client.get("/work-items/1/edit?label=bug").bodyAsText()
+        val flat = html.replace(Regex(">\\s+<"), "><")
+        // The title block: the project, the state as the row of the item says it, the link to the tracker; the way back beside it.
+        assertTrue(
+            "<div class=\"title-row\"><div><h1>#1 Title 1</h1><p class=\"muted\">example-group/example-project on gitlab.example.org · <span class=\"chips\"><span class=\"chip\">$state</span></span>" +
+                " · <a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">Open in the tracker</a></p></div>" +
+                "<div class=\"actions\"><a href=\"/work-items?label=bug\" class=\"button button-secondary\">Back to the work items</a></div></div>" in flat,
+            flat,
+        )
+        assertEquals("" to "unchanged: $state", options(html, "state").first())
+        assertEquals("" to "unchanged: none", options(html, "priority").first())
+        assertEquals("" to "unchanged: 0.1", options(html, "milestone").first())
+        assertEquals("" to "unchanged: ana", options(html, "assignee").first())
+        // Its labels as tags, a theme with its scope apart; an item without label says "none".
+        assertTrue(
+            "<p class=\"shown\"><span>Labels</span><span class=\"chips\"><span class=\"chip chip-label\" title=\"$state\">" in flat &&
+                "<span class=\"chip chip-label\" title=\"theme:core\"><span class=\"scope\">theme:</span>core</span><span class=\"chip chip-label\" title=\"bug\">bug</span></span></p>" in flat,
+            flat,
+        )
+        // "Save" is the one main button, in the bar that stays in sight.
+        assertTrue("<p class=\"stay\"><button type=\"submit\" class=\"button-primary\">Save</button></p>" in flat, flat)
+        assertEquals(1, Regex("class=\"button-primary\"").findAll(html).count())
+
+        val bare = client.get("/work-items/5/edit").bodyAsText().replace(Regex(">\\s+<"), "><")
+        assertTrue("<p class=\"shown\"><span>Labels</span><span class=\"muted\">none</span></p>" in bare, bare)
+        assertTrue(" · <span class=\"chip chip-short\">missing</span> · <a href=" in bare, bare)
+        for (name in listOf("state", "priority", "milestone", "assignee")) assertEquals("" to "unchanged: none", options(bare, name).first(), name)
+        // An item whose address is no web address has no link.
+        store.replaceProjectCache(API, PROJECT, items + item(6).copy(webUrl = "javascript:alert(1)"), milestones)
+        val unsafe = client.get("/work-items/6/edit").bodyAsText()
+        assertFalse("javascript:" in unsafe || "Open in the tracker" in unsafe, unsafe)
+
+        // Showing a value never writes it: each page sent as it was shown changes nothing, blockers and themes included.
+        for (number in listOf(1, 3, 5)) {
+            val fields = untouched(client.get("/work-items/$number/edit").bodyAsText())
+            assertTrue(fields.map { it.first }.containsAll(listOf("state", "priority", "milestone", "assignee", "addLabels", "removeLabels", "manageBlockers", "addBlockers", "manageThemes", "newThemes")), "$fields")
+            assertEquals(listOf("", "", "", ""), fields.take(4).map { it.second }, "$fields")
+            val answer = client.form("/work-items/$number", *fields.toTypedArray())
+            assertEquals(HttpStatusCode.SeeOther, answer.status)
+            assertTrue("<p role=\"status\">#$number: nothing to change.</p>" in client.get("/work-items").bodyAsText(), "#$number")
+        }
+        assertEquals(listOf("manageBlockers" to "1", "blockedBy" to "3", "blockedBy" to "9", "addBlockers" to ""), untouched(client.get("/work-items/5/edit").bodyAsText()).filter { "lockers" in it.first || it.first == "blockedBy" })
+        assertEquals(0, fake.writeAttempts)
+        assertEquals(emptyList(), errors)
     }
 
     /** backlog R10: the planned change goes to the tracker in one write, its answer replaces the cached item, and the inventory says so once, with its filters. */
@@ -290,27 +355,56 @@ class BacklogEditTest {
         assertEquals(writes, fake.writeAttempts)
     }
 
-    private fun blockerOptions(html: String) =
-        Regex("<option value=\"(\\d+)\"( selected=\"selected\")?>([^<]*)</option>").findAll(html.substringAfter("<select name=\"blockedBy\" multiple=\"multiple\">", "").substringBefore("</select>"))
-            .map { Triple(it.groupValues[1], it.groupValues[3], it.groupValues[2].isNotEmpty()) }.toList()
+    /** The boxes of "Blocked by": the number each sends, its name, and whether it is ticked. */
+    private fun blockerBoxes(html: String) =
+        Regex("<input type=\"checkbox\" name=\"blockedBy\" value=\"(\\d+)\"( checked=\"checked\")?> ([^<]*)</label>").findAll(html).map { Triple(it.groupValues[1], it.groupValues[3].trim(), it.groupValues[2].isNotEmpty()) }.toList()
 
-    /** backlog R13: the form lists the other cached items as blockers, a closed one marked, those the description declares chosen, one the cache lacks included. */
+    /** backlog R13: the form gives a ticked box for each blocker that the description declares, a closed one marked, one the cache lacks included, "none" without any, then the field of the numbers. */
     @Test
     fun showsTheBlockers() {
+        // Item 6 declares a closed blocker.
+        store.replaceProjectCache(API, PROJECT, items + item(6).copy(description = withBlockedBySection("", listOf(2), emptyMap(), null, format, steering)), milestones)
         pages { client ->
             val html = client.get("/work-items/5/edit").bodyAsText()
-            assertEquals(
-                listOf(Triple("1", "#1 Title 1", false), Triple("2", "#2 Title 2 (closed)", false), Triple("3", "#3 Title 3", true), Triple("9", "#9", true)),
-                blockerOptions(html),
-            )
-            assertTrue(Regex("<label>Blocked by\\s").containsMatchIn(html), html)
+            assertEquals(listOf(Triple("3", "#3 Title 3", true), Triple("9", "#9", true)), blockerBoxes(html))
+            assertTrue("<legend>Blocked by</legend>" in html, html)
             assertTrue("<input type=\"hidden\" name=\"manageBlockers\" value=\"1\">" in html)
-            assertEquals(listOf("2", "3", "5"), blockerOptions(client.get("/work-items/1/edit").bodyAsText()).map { it.first })
+            assertTrue(Regex("<label>Add blockers\\s+<input type=\"text\" name=\"addBlockers\" placeholder=\"numbers, separated by spaces or commas\">").containsMatchIn(html), html)
+            assertEquals(listOf(Triple("2", "#2 Title 2 (closed)", true)), blockerBoxes(client.get("/work-items/6/edit").bodyAsText()))
+            // None declared: the word, and the field to add some.
+            val none = client.get("/work-items/1/edit").bodyAsText()
+            assertEquals(emptyList(), blockerBoxes(none))
+            assertTrue(Regex("<legend>Blocked by</legend>\\s*<input type=\"hidden\" name=\"manageBlockers\" value=\"1\">\\s*<p class=\"muted\">none</p>").containsMatchIn(none), none)
+            assertTrue("name=\"addBlockers\"" in none)
+            assertFalse("<select name=\"blockedBy\"" in html + none)
         }
         pages(example.copy(dependencies = null, workQueues = null)) { client ->
             val html = client.get("/work-items/5/edit").bodyAsText()
-            assertFalse("blockedBy" in html || "manageBlockers" in html)
+            assertFalse("blockedBy" in html || "manageBlockers" in html || "addBlockers" in html)
         }
+    }
+
+    /** backlog R13: the blockers that the form sends are the boxes left ticked and the numbers typed, with or without "#", a piece that is no number left out; they are the wanted blockers of R14. */
+    @Test
+    fun sendsTheBlockersOfTheForm() = pages { client ->
+        // The same set, a box and a typed number: nothing to write.
+        client.form("/work-items/5", "manageBlockers" to "1", "blockedBy" to "3", "addBlockers" to " #9 ,, x 3 # 5")
+        assertTrue("<p role=\"status\">#5: nothing to change.</p>" in client.get("/work-items").bodyAsText())
+        assertEquals(0, fake.writeAttempts)
+
+        // The box of 3 unticked, 1 and 77 typed among noise: the section declares 1, 9 and 77.
+        client.form("/work-items/5", "manageBlockers" to "1", "blockedBy" to "9", "addBlockers" to "#1, 77 abc 1,#x,-4 0 9")
+        assertEquals(listOf(1L, 9L, 77L), declaredBlockers(cached(5).description, format).workItems)
+        assertEquals(listOf(1L), fake.links(PROJECT, 5).filter { it.type == LinkType.IS_BLOCKED_BY }.map { it.number })
+        assertEquals(1, store.descriptionBackups(API, PROJECT, "5").size)
+        // The page then shows the three boxes.
+        assertEquals(listOf("1", "9", "77"), blockerBoxes(client.get("/work-items/5/edit").bodyAsText()).map { it.first })
+
+        // The numbers typed mean nothing without the field that says the form manages the blockers.
+        val writes = fake.writeAttempts
+        client.form("/work-items/5", "addBlockers" to "2 3")
+        assertEquals(writes, fake.writeAttempts)
+        assertEquals(listOf(1L, 9L, 77L), declaredBlockers(cached(5).description, format).workItems)
     }
 
     /** backlog R14: a new set of blockers changes the native links first, then the section in the one write, the previous description saved; the same set writes nothing. */

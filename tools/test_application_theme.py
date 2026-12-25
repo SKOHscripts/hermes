@@ -532,6 +532,8 @@ class ApplicationThemeTest(unittest.TestCase):
         # An open panel in the bar never hides the window: it scrolls past the height of a table in its card.
         self.assertEqual(("var(--table-max-height)", "auto"), (rules[".stay[open]"]["max-height"], rules[".stay[open]"]["overflow-y"]))
         self.assertEqual("calc(var(--target) + var(--space-5))", rules["html:has(.stay)"]["scroll-padding-bottom"])
+        # The button that ends a form: the bar is as wide as the form, not as a text.
+        self.assertEqual(("flex", "none"), (rules["p.stay"]["display"], rules["p.stay"]["max-width"]))
 
     def test_panels_side_by_side(self):
         """application-theme R11: the panels above a list stand on one row, each as wide as the others and never narrower than a panel; an open one takes the row, and the line of a closed one is cut."""

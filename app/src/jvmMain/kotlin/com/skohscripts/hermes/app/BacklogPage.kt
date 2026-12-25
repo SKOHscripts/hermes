@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.MAIN
@@ -344,17 +345,7 @@ private fun MAIN.backlog(model: BacklogModel) {
                 }
             },
             column("state", Kind.STATE, 2) { row ->
-                val item = row.item
-                when {
-                    row.task != null -> stateChip(row.task.open)
-                    item.state != WorkItemState.OPEN -> chip(message("state.closed"), "done")
-                    states == null -> chip(message("state.open"))
-                    else -> {
-                        // Its workflow states, as the profile writes them and in the order of the workflow.
-                        val own = states.filter { state -> item.labels.any { it.trim().equals(state, ignoreCase = true) } }
-                        if (own.isEmpty()) lacking(item, "state") else span("chips") { own.forEach { chip(it) } }
-                    }
-                }
+                if (row.task != null) stateChip(row.task.open) else itemState(row.item, states)
             },
             scale?.let { levels ->
                 column("priority", Kind.KEY, 3, cell = ofItem { item ->
@@ -496,6 +487,22 @@ private fun FlowContent.filterForm(model: BacklogModel) = form(action = "/work-i
                 value = stateWord(model.filter.state)
                 +message("filter.submit")
             }
+        }
+    }
+}
+
+/**
+ * The state of a work item as its row says it (backlog R4, R5): "closed" in green; for an open item its workflow
+ * states among [states], as the profile writes them and in the order of the workflow, "missing" when it has none,
+ * or "open" when the profile names no workflow ([states] is `null`).
+ */
+internal fun FlowOrPhrasingContent.itemState(item: WorkItem, states: List<String>?) {
+    when {
+        item.state != WorkItemState.OPEN -> chip(message("state.closed"), "done")
+        states == null -> chip(message("state.open"))
+        else -> {
+            val own = states.filter { state -> item.labels.any { it.trim().equals(state, ignoreCase = true) } }
+            if (own.isEmpty()) chip(message("backlog.missing"), "short") else span("chips") { own.forEach { chip(it) } }
         }
     }
 }

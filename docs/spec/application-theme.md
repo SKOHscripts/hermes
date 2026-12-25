@@ -352,7 +352,8 @@ no value of its own and nothing fetched from elsewhere.
   `work-queues.md` R32). The main button of a page (R9) is inside the same windows: beside the title on
   "Synchronise" (R10); in the panel "New link" above the tables on "Links" (`links.md` R3); and, where it ends a
   form longer than the window, in a bar that stays at the bottom of the window while the page scrolls: "Save the
-  profile" on "Settings", and the folded panel of the selection on "Work items" (`backlog.md` R11). The bar has the
+  profile" on "Settings", "Save" on the edit page of a work item (`backlog.md` R8), and the folded panel of the
+  selection on "Work items" (`backlog.md` R11). The bar has the
   raised ground and the shadow of what floats, the width of the page, and is drawn above the header of a table and
   under an open menu; a field that takes the focus is scrolled clear of it; at the end of the page it rests in its
   place in the form.
