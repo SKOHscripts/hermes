@@ -7,6 +7,8 @@ coroutines = "1.11.0"
 serialization = "1.11.0"
 datetime = "0.8.0"
 sqldelight = "2.4.0"
+# The SQLite of sqlite-jdbc, built with SQLite3 Multiple Ciphers: the version sqlite-jdbc has under SQLDelight.
+sqlite-jdbc-mc = "3.53.4.0"
 ktor = "3.6.3"
 # The version Ktor depends on.
 kotlinx-io = "0.9.3"
@@ -56,8 +58,10 @@ commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" 
 commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 fastexcel = { module = "org.dhatim:fastexcel", version.ref = "fastexcel" }
 fastexcel-reader = { module = "org.dhatim:fastexcel-reader", version.ref = "fastexcel" }
-# Apache-2.0; with sqlite-jdbc (Apache-2.0), which bundles SQLite (public domain)
+# Apache-2.0; the sqlite-jdbc it asks for is replaced by sqlite-jdbc-mc below (storage/build.gradle.kts)
 sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
+# Apache-2.0 and BSD-2-Clause; bundles SQLite (public domain) built with SQLite3 Multiple Ciphers (MIT)
+sqlite-jdbc-mc = { module = "io.github.willena:sqlite-jdbc", version.ref = "sqlite-jdbc-mc" }
 # MIT
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 

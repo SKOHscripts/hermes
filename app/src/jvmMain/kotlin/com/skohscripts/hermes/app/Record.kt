@@ -131,10 +131,11 @@ internal class Record(
     /**
      * Records the forecast of each open release as the pages would give it now, from the cache of [store] that the
      * refresh just replaced (machine-learning R19). The forecast of a day replaces the earlier one of that day; a
-     * failure is said and stops nothing (R41).
+     * failure is said and stops nothing (R41). A refresh that could not be recorded records no forecast either: what
+     * failed is already said.
      */
     suspend fun forecasts(store: LocalStore) {
-        if (delivery.project in excluded) return
+        if (failing || delivery.project in excluded) return
         val day = today()
         val rows = try {
             val (items, milestones) = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project) to store.milestones(delivery.apiUrl, delivery.project) }

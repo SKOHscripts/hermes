@@ -426,7 +426,8 @@ by refresh.
   the pages give on that day (`forecast.md` R12), computed by the same function from the cache that the refresh
   just replaced, each empty when the release has none; its work items and the done ones among them (`forecast.md`
   R10); its due date on that day. A release whose milestone is closed has none; one that only work items name
-  counts as open, as on the pages. A release has one forecast a day: a later refresh of the day replaces it.
+  counts as open, as on the pages. A release has one forecast a day: a later refresh of the day replaces it. A
+  refresh that could not be recorded records no forecast either: what failed is already said (R41).
 
 #### What the history of the tracker gives
 
@@ -1129,6 +1130,9 @@ The first seven rows exist; the others are planned.
   - *The forecasts are counted in the check* (R42, one word added): they are among what cannot be computed again.
   - *One copy at a time, in the background, and none after a refresh that could not be recorded*: a base that just
     failed would only fail again, and say so twice.
+  - *No forecast either after a refresh that could not be recorded* (decision 0015, 2026-12-25): the driver that
+    encrypts reads the file as soon as a connection opens, so the forecasts of a base that just failed failed too,
+    and said so a second time; `RecordTest.kt::aBaseThatFailsStopsNothing` counts one line.
   - *A whole number of the profile can have a maximum*: `backupDays` and `backupWeeks` are the first keys bounded
     above, so `ProfileRule` gained `maximum`, and the schema its keyword.
 
