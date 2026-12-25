@@ -110,12 +110,13 @@ must say which features of the inventory they prove, so that the missing ones ar
   for each, in the order of their numbers, the change of `providers.md` R33, with the reference's own writer of the
   steering block and its own update, while a second lock on that client refuses any request that is not a read. It
   writes the records of that requirement, in the same format, to a file that only its owner can read, and prints the
-  number of issues planned, written and refused; without a tracker, a token or a project in the settings, it says so
-  and exits 2. `python -m oracle.shadow compare-connector <reference file> <rewrite file>` then compares the two
-  files work item by work item: an item that one file lacks, the description read (`live`), the verdict, the kinds
-  of problems, and the writes, each path cut after its project. It prints one line per work item that differs,
-  naming what differs without copying a description, then "<d> écart(s), <n> fiche(s) comparée(s)", and exits 1 when
-  anything differs, 2 when a file cannot be read.
+  number of issues planned, written and refused; while it runs, it says on the error output that it reads the project,
+  how many issues it plans, then where it is every 50 issues, as it reads each one twice; without a tracker, a token
+  or a project in the settings, it says so and exits 2. `python -m oracle.shadow compare-connector <reference file>
+  <rewrite file>` then compares the two files work item by work item: an item that one file lacks, the description
+  read (`live`), the verdict, the kinds of problems, and the writes, each path cut after its project. It prints one
+  line per work item that differs, naming what differs without copying a description, then "<d> écart(s), <n> fiche(s)
+  comparée(s)", and exits 1 when anything differs, 2 when a file cannot be read.
 
 ### Business rules and data
 

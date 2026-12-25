@@ -174,7 +174,10 @@ configured address.
   description the change was planned from, its `verdict`, "written" or "refused", `problems`, the kinds of a refusal
   in the order of `guards.md` R5 ("erased", "lostAttachments", "lostLines"), and `writes`, the writes planned for it
   (`method`, `path` without host, `body`). It prints "shadow run: <n> work item(s), <w> written, <r> refused;
-  nothing was sent to the tracker" and the path of the file. It sends no write, whatever the dry run and the role,
+  nothing was sent to the tracker" and the path of the file. While it runs, it says on the error output that it
+  reads the work items, open and closed, then "shadow run: <n> work item(s) to plan; nothing is sent to the
+  tracker", then "shadow run: <done> / <n> work item(s)" every 50 work items: it reads each one again, and a large
+  project takes minutes. It sends no write, whatever the dry run and the role,
   and reads neither the store nor the lock of a running HERMES. Exit code 0 when the file is written; else 2, with
   the reason and no file: an unknown option or no file named, a profile that cannot be read or that names no managed
   region, no token, a way to the tracker refused (R30), a tracker that fails to answer, or a file that cannot be
@@ -451,7 +454,7 @@ configured address.
 - R14: `TrackerContractTest.kt::locksWritesTheRoleLacks`, `GitLabTrackerTest.kt::locksEveryWriteItSends`.
 - R15: `GitLabTrackerTest.kt::plansWritesWithoutSendingThem`.
 - R33: every work item of the synthetic tracker planned once, in order, with its fingerprint, a refusal with its
-  kinds, the file its owner alone reads and a tracker that received no write
+  kinds, the file its owner alone reads, the progress said on the error output and a tracker that received no write
   (`ShadowCommandTest.kt::plansTheChangeOfEveryWorkItem`); each refusal of the command, which leaves no file
   (`ShadowCommandTest.kt::refusesWhatItCannotRun`).
 - R16: `TrackerContractTest.kt::readsWorkItemsSortedByNumber`, `TrackerContractTest.kt::readsWhatItsCapabilitiesAllow`,

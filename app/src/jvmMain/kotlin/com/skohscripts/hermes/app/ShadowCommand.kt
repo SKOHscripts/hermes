@@ -33,12 +33,23 @@ internal const val SHADOW_LINE = "Shadow run: a neutral block in place of the st
 internal const val SHADOW_ADDED_LABEL = "hermes-shadow-added"
 internal const val SHADOW_REMOVED_LABEL = "hermes-shadow-removed"
 
+/** The shadow run says where it is each time it has planned this many work items (providers R33). */
+internal const val SHADOW_PROGRESS_STEP = 50
+
 /**
  * `hermes shadow <file> [--profile PATH]` (providers R33): plans one neutral change for each work item of the
  * profile's project, with a connector that sends no write, and writes to the file what the guard says and what would
- * be sent. The exit code: 0 when the file was written, 2 otherwise.
+ * be sent. It reads every work item again, closed ones included: on a large project it lasts, and says on the error
+ * output where it is every [progressStep] work items. The exit code: 0 when the file was written, 2 otherwise.
  */
-internal suspend fun shadowCommand(args: List<String>, env: Map<String, String>, keyring: Keyring, out: (String) -> Unit, err: (String) -> Unit): Int {
+internal suspend fun shadowCommand(
+    args: List<String>,
+    env: Map<String, String>,
+    keyring: Keyring,
+    out: (String) -> Unit,
+    err: (String) -> Unit,
+    progressStep: Int = SHADOW_PROGRESS_STEP,
+): Int {
     var file: String? = null
     var profilePath: String? = null
     fun usage(message: String): Int {
@@ -83,7 +94,10 @@ internal suspend fun shadowCommand(args: List<String>, env: Map<String, String>,
         // A connector of its own, outside the lock of the dry run: with a plan it sends no write (providers R15),
         // and takes no backup, so the store is not opened.
         val tracker = GitLabTracker(settings.apiUrl, settings.project, token, client, DescriptionWrites(markers, dependencies.headings) { _, _ -> }, plan = plan)
-        tracker.workItems().map { item ->
+        err("shadow run: reading the work items of the project, open and closed...")
+        val items = tracker.workItems()
+        err("shadow run: ${items.size} work item(s) to plan; nothing is sent to the tracker")
+        items.mapIndexed { index, item ->
             val planned = plan.size
             val change = WorkItemChange(replaceOrAppendBlock(item.description, block, markers), listOf(SHADOW_ADDED_LABEL), listOf(SHADOW_REMOVED_LABEL))
             val problems = try {
@@ -92,6 +106,8 @@ internal suspend fun shadowCommand(args: List<String>, env: Map<String, String>,
             } catch (e: TrackerException) {
                 (e.reason as? TrackerError.DescriptionRefused)?.problems ?: throw e
             }
+            val done = index + 1
+            if (done % progressStep == 0 && done < items.size) err("shadow run: $done / ${items.size} work item(s)")
             record(item, problems, plan.subList(planned, plan.size).toList())
         }
     } catch (e: TrackerException) {
