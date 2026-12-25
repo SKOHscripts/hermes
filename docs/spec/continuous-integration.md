@@ -98,6 +98,12 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - **Gradle replaces `pytest`** (2026-12-04, #2). The application is rewritten in Kotlin Multiplatform; `tools/` stays in
   Python and keeps its own job. Java 21 and the Gradle actions are the ones Kairos uses. The Gradle project lives at
   the repository root.
+- **Actions on Node.js 24** (2026-12-25, #232). The runners force onto Node.js 24 the actions that target
+  Node.js 20, and say so in every run. Each action is on the first major that declares `node24`, the ones wip and
+  Kairos run: `actions/checkout@v5`, `actions/cache@v5`, `actions/setup-python@v6`,
+  `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`, and `googleapis/release-please-action` 5.0.4, still
+  pinned by its commit, whose inputs are those of 4.4.1. Rejected: the latest major of each, a larger step than the
+  warning asks for and other versions than the rest of the suite.
 - **The `hashFiles()` guards were removed** (2026-12-18, #27) when the Gradle project arrived: they let the
   application job succeed while `settings.gradle.kts` did not exist.
 - **The plugins are resolved first, and again when that fails** (2026-12-24, #64). Six times in a week a Gradle job
