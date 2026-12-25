@@ -21,7 +21,9 @@ its gaps and its overloads, shown on the page "Milestones". Files covered:
 Status: the core of the forecast implemented on 2026-12-19 (#103), the working days taken from the shared module
 on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123), the dashboard of a version
 on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12-19 (#131), the chance to be done
-by the due date on 2026-12-24 (#204). Tickets: #18, #38, #103, #123, #126, #129, #131, #204.
+by the due date on 2026-12-24 (#204). The cells of a release in the order of the table of the milestones (a part
+of R16: specified on 2026-12-25, not implemented yet (#245)). Tickets: #18, #38, #103, #123, #126, #129, #131, #204,
+#245.
 
 ## 1. Business need
 
@@ -167,25 +169,26 @@ random computation owes its reader: the number of trials, the seed, the history 
   `extraHolidays`, each `YYYY-MM-DD`, from the year before the day to two years after it. Without the object, or
   with an empty one, only the weekends are skipped. A country the shared module does not know makes the profile
   invalid: "forecast.holidayCountry: no holiday calendar for <code>" (FCS-04).
-- **R16.** When `GET /milestones` is requested, the table of the page (`backlog.md` R15) holds one row per release
-  of R10 on the current day, a release that only work items name included, without state, description or form: after
-  the due date, followed by "(today)", "(in N days)" or "(N days ago)", come the progress, a bar named "Progress"
-  and "N %"; "Done", "N of M"; "Remaining"; "Projected end", the date of R11 followed by "(+N d)" for a slip above 0
-  and "(on time)" for another, and by ", from <date>" when the start point is after the day, or "undetermined" when
-  items remain without a projected end; "Cautious date (P85)", the date of R12 with its slip written the same way;
-  and "Risk", one of "empty", "done", "overdue", "at risk", "ok", followed by "overlaps <release> by N days" and
-  "overlapped by <release> by N days" (R14), separated by " · " (FCS-17). Above the table, the first figure of the
-  page (`backlog.md` R15) gives the team throughput and its measurement period (FCS-01): N named "work items a week,
-  over the last 12 weeks"; or N named "work items a week, since the first one done", with "none in the last 12
-  weeks" in an amber chip; or "–" named "work items a week", with "no work item done yet: no end is projected" in
-  an amber chip. N has one decimal, two under 1. Where the throughput is a sentence (R17, R24, `work-queues.md`
-  R38), it says "Team throughput: N work items a week, over the last 12 weeks.", or "…, since the first work item
-  done: none was done in the last 12 weeks.", or "Team throughput: undetermined, no work item has a done day yet. No
-  end is projected.". When a cautious date is shown, a sentence under the figures says what it rests on: "Cautious
-  dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, N of them with work done.", followed under 4
-  such weeks by "Under 4 such weeks, they are not to be trusted." (R6). The title of a release leads to the page of
-  work items filtered on it, where its dashboard is (R17). A date of the table starts with its day in the monospace
-  (`application-theme.md` R12). The remaining count, the projected end and the sentences are completed as R32 says.
+- **R16.** When `GET /milestones` is requested, the table of the page (`backlog.md` R15) holds one row per release of
+  R10 on the current day, a release that only work items name included, without state, description or form, its cells
+  in the order of `backlog.md` R15: the due date is followed by "(today)", "(in N days)" or "(N days ago)"; the
+  progress is a bar named "Progress" with "N %" beside it and, under them, "N of M done"; then "Remaining"; "Projected
+  end", the date of R11 followed by "(+N d)" for a slip above 0 and "(on time)" for another, and by ", from <date>"
+  when the start point is after the day, or "undetermined" when items remain without a projected end; "Cautious date
+  (P85)", the date of R12 with its slip written the same way; and "Risk", one of "empty", "done", "overdue", "at
+  risk", "ok", followed by "overlaps <release> by N days" and "overlapped by <release> by N days" (R14), separated by
+  " · " (FCS-17). Above the table, the first figure of the page (`backlog.md` R15) gives the team throughput and its
+  measurement period (FCS-01): N named "work items a week, over the last 12 weeks"; or N named "work items a week,
+  since the first one done", with "none in the last 12 weeks" in an amber chip; or "–" named "work items a week", with
+  "no work item done yet: no end is projected" in an amber chip. N has one decimal, two under 1. Where the throughput
+  is a sentence (R17, R24, `work-queues.md` R38), it says "Team throughput: N work items a week, over the last 12
+  weeks.", or "…, since the first work item done: none was done in the last 12 weeks.", or "Team throughput:
+  undetermined, no work item has a done day yet. No end is projected.". When a cautious date is shown, a sentence
+  under the figures says what it rests on: "Cautious dates: 10000 trials with the seed 1234, drawn from the last 26
+  weeks, N of them with work done.", followed under 4 such weeks by "Under 4 such weeks, they are not to be trusted."
+  (R6). The title of a release leads to the page of work items filtered on it, where its dashboard is (R17). A date of
+  the table starts with its day in the monospace (`application-theme.md` R12). The remaining count, the projected end
+  and the sentences are completed as R32 says.
 - **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
   durations the store recorded, and with the scope growth of R30, both over the whole cache. The scope growth is 0
   until the history of the tracker has been read once (`storage.md` R25), so neither the margin nor its sentence is
@@ -434,9 +437,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   the start day and the missing dates (`ReadinessTest.kt::flagsOverlaps`).
 - R15: the two keys, an empty object, an unknown country, a country and a day badly written, an unknown key
   (`ProfileTest.kt::readsTheForecastSettings`).
-- R16: the two sentences, the row of a release at risk that overlaps the next, of one projected from its start
-  with a holiday of the profile skipped, of an empty one, of one that only an item names, of a done one; the
-  undetermined throughput and the one measured since the first work item done
+- R16: the two sentences, what is done under the bar, the row of a release at risk that overlaps the next, of one
+  projected from its start with a holiday of the profile skipped, of an empty one, of one that only an item names, of
+  a done one; the undetermined throughput and the one measured since the first work item done
   (`MilestonesPageTest.kt::showsTheReadiness`).
 - R10 to R14: the fixtures `releaseReadiness` and `versionOverlaps`, replayed (the replay of `conformance.md`).
 - R17: the dashboard of a release with the line under its title, its figures, their slips and its chance, the dates

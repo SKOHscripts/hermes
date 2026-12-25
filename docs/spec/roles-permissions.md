@@ -8,8 +8,9 @@ that every page passes, the roles page and the roles file. Files covered:
 `LaunchTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19 (#153). The application still listens on the local machine only
-(`skeleton.md` R21): the roles are what a share link and a colleague's access will rest on.
-Tickets: #23, #153.
+(`skeleton.md` R21): the roles are what a share link and a colleague's access will rest on. The open application
+said by a chip of the header (the sentence of R4 as rewritten: specified on 2026-12-25, not implemented yet (#245)).
+Tickets: #23, #153, #245.
 
 ## 1. Business need
 
@@ -45,9 +46,10 @@ set of rights, and a page that a role may not use says so instead of acting.
 #### The open mode and the first administrator
 
 - **R4.** Until an enabled role that has "settings and roles" has a password, the application is open: nobody
-  signs in and everything is allowed. Every page then says under its navigation "Anyone who reaches this
-  application can do everything in it." with a link "Set an administrator password" to the sign-in page
-  (CFG-16). On an encrypted installation, "anyone" is anyone who typed its passphrase in their browser
+  signs in and everything is allowed. Every page then shows in the first row of its header the chip "No password",
+  with an outline (`application-theme.md` R4, R8), which says "Anyone who reaches this application can do
+  everything in it. Set an administrator password." to who points at it and to a screen reader, and is a link to
+  the sign-in page (CFG-16). On an encrypted installation, "anyone" is anyone who typed its passphrase in their browser
   (`encryption.md` R16).
 - **R5.** While the application is open, the sign-in page asks for a password and its confirmation.
   `POST /login/setup` refuses a password of less than 8 characters ("The password needs 8 characters or more.")
@@ -178,7 +180,7 @@ set of rights, and a page that a role may not use says so instead of acting.
 - R3: a password checked against its hash, a wrong one, and two hashes of one password that differ
   (`RolesPagesTest.kt::hashesAPassword`).
 - R4: the fixture `settings/adminConfigured.json`, replayed (`RolesTest.kt::givesTheRightsOfARole` for the same
-  rule); the sentence of the open mode on a page, and none once an administrator exists
+  rule); the chip of the open mode on a page, its sentence and its link, and none once an administrator exists
   (`RolesPagesTest.kt::createsTheFirstAdministrator`).
 - R5: the two refusals, the role created, the session, and the form gone afterwards
   (`RolesPagesTest.kt::createsTheFirstAdministrator`).
@@ -251,6 +253,9 @@ time).
 
 ### Decisions and pitfalls
 
+- **The open application is a chip of the header** (owner, 2026-12-25, #242, #245): reopens the sentence that R4
+  put under the navigation of every page, for the reason and with the alternative of `dry-run.md` (§ Decisions).
+  An outline, not amber: an installation on one's own machine is open on purpose, and nothing is to do.
 - **PBKDF2, not scrypt.** The reference hashes with scrypt, which the Java platform does not have; PBKDF2 with
   HMAC-SHA-256 is in it, and 600,000 rounds is the count OWASP gives for it. The price: a roles file exported by
   the reference is not read, and each password is typed again at the cutover. Nobody but the owner has a role

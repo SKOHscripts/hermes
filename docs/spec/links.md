@@ -17,7 +17,8 @@ version or by work item. Files covered:
 Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105), its
 labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112),
 the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117), the look of the page approved for
-the application on 2026-12-24 (#204). Tickets: #11, #102, #105, #108, #112, #116, #117, #204.
+the application on 2026-12-24 (#204). The form of a new link above the tables (a part of R3: specified on
+2026-12-25, not implemented yet (#245)). Tickets: #11, #102, #105, #108, #112, #116, #117, #204, #245.
 
 ## 1. Business need
 
@@ -63,10 +64,11 @@ the machine does everything.
   "closed" when it is closed, a number the cache does not hold shown alone, and "no work item", in the secondary
   colour, for none; and "Edit", a menu (`application-theme.md` R13) named "Edit the link of request #<number>" for
   who does not see the row, which opens the two forms of that link (R5, R6). A table has no column for what its
-  caption says: the batch in the tables by batch, the version in those by version. After the tables come three
-  folded panels (`application-theme.md` R11): "New link", the form of R4 with the sentence that names the project
-  the work items belong to (LNK-01), then the workbook (`collaborative-priorities.md` R14) and the exports
-  (`exports-and-sharing.md` R1). Without a link, the page says "No link recorded." and keeps the three panels. When
+  caption says: the batch in the tables by batch, the version in those by version. Above the tables stands the
+  folded panel "New link" (`application-theme.md` R11, R28), the form of R4 with the sentence that names the
+  project the work items belong to (LNK-01); after the tables come two more, the workbook
+  (`collaborative-priorities.md` R14) and the exports (`exports-and-sharing.md` R1). Without a link, the page says
+  "No link recorded.", shows the panel "New link" open, and keeps the two others. When
   the profile names no request tracker, the page says "The profile names no request tracker: links need one." and
   shows no form (LNK-27, the part of the profile).
 - **R4.** When `POST /links` is requested, HERMES records the link of the request whose number the form gives, with
@@ -304,8 +306,8 @@ the machine does everything.
   (`LinksPageTest.kt::recordsALink`).
 - R2: the separators, the values dropped and the duplicates (`LinksTest.kt::readsWorkItemNumbers`).
 - R3: the navigation, the order, the cells for a cached open item, a closed one and an unknown one, a link without
-  work item, the menu of the forms and its label, the panel of the new link after the tables, the empty list with
-  its form, a profile without request tracker (`LinksPageTest.kt::listsTheLinks`); the column that a table leaves
+  work item, the menu of the forms and its label, the panel of the new link above the tables, the empty list with
+  its form open, a profile without request tracker (`LinksPageTest.kt::listsTheLinks`); the column that a table leaves
   out, by batch and by version (`LinksPageTest.kt::showsTheDashboard`).
 - R4: a link recorded, a bad number, a request that has a link, 403, 404 without request tracker
   (`LinksPageTest.kt::recordsALink`).

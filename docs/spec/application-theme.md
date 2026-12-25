@@ -20,8 +20,11 @@ week of real use the owner found that tables went past the right edge and that e
 design approved on 2026-12-25 comes in lots, the suite theme first (SKOHscripts/wip#74), then the tables whose columns
 fold and never widen the page and the forms on a grid (R15 to R19, #243, implemented on 2026-12-25), then the type
 of a text by its role, the values that recede, the dots of the themes, the bars and the band of the header (R20 to
-R25, #244, implemented on 2026-12-25).
-Tickets: #37, #204, #242, #243, #244.
+R25, #244, implemented on 2026-12-25), then the states of the header as chips, the list of a page before what
+explains it, the menu of a row on "Milestones" and "Themes", the landmarks, the notice that says a failure and the
+first screen (R4, R8 to R11, R13, R16 and R24 as rewritten, R26 to R28: specified on 2026-12-25, not implemented
+yet (#245)).
+Tickets: #37, #204, #242, #243, #244, #245.
 
 ## 1. Business need
 
@@ -56,9 +59,11 @@ no value of its own and nothing fetched from elsewhere.
   that page in both rows, where it stays a link; a page outside the navigation marks nothing. A page that the role
   may not read is greyed with the right it needs, and a heading only when the role may read none of its pages,
   with the right of the first (`roles-permissions.md` R11). The session: who is signed in with "Sign out"
-  (`roles-permissions.md` R8), or that the application is open, and "Quit" (`desktop.md` R4). While the dry run is
-  on, the header says so, in a sentence of its own (`dry-run.md` R5). The banner of a shared view follows the
-  header (`exports-and-sharing.md` R11).
+  (`roles-permissions.md` R8), and "Quit" (`desktop.md` R4). The states of the installation are chips in the first
+  row, between the navigation and the session, each a link to the page where the state changes and each saying its
+  whole sentence to who points at it and to a screen reader: "Dry run" while the dry run is on (`dry-run.md` R5),
+  "No password" while the application is open (`roles-permissions.md` R4). The header writes no sentence under its
+  navigation. The banner of a shared view follows the header (`exports-and-sharing.md` R11).
 - **R5.** The rows of the navigation are the theme's own components. For the rest, the application's stylesheet
   gives the elements of the pages the look of the theme's components: the page frame, headings, tables as data
   tables (on a card, the header on the sunken colour, a hairline between rows, the header kept in view, the veil on
@@ -86,8 +91,9 @@ no value of its own and nothing fetched from elsewhere.
   `dependencies.md` R37), a hierarchy or last comments that the last refresh could not read (amber, `backlog.md`
   R21), a release of the capacity panel that is overdue (red) or above the team throughput (amber,
   `work-queues.md` R38), and a work item of the links that is shared by several requests (amber) or whose requests
-  are all resolved (green, `links.md` R26), in the inventory, a closed work item (green) and a completeness that
-  lacks points (an outline, `backlog.md` R4, R5), and, on the page of the milestones, a closed milestone (green)
+  are all resolved (green, `links.md` R26), in the header, the dry run (amber) and the open application (an
+  outline, R4), in the inventory, a closed work item (green) and a value that an open work item misses (an
+  outline, `backlog.md` R4, R5), and, on the page of the milestones, a closed milestone (green)
   and a team throughput that the last weeks do not give (amber, `forecast.md` R16), on the dashboard of a version,
   a projected end or a cautious date that is late (amber, `forecast.md` R17), and, on "Categorise", a criterion
   that is missing, a theme to specify and a score short of its criteria (an outline, `categorisation.md` R10),
@@ -102,27 +108,30 @@ no value of its own and nothing fetched from elsewhere.
   R12), and, on "Learning", a base set aside and a restore that waits (amber, `machine-learning.md` R43, R44). The
   bar of a release on the roadmap is red when the release is late or overloaded, green when it is done, and of the
   colour of the text otherwise (parts of FCS-29 and RPT-07).
-- **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the
-  team" on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links",
-  "Synchronise everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles",
-  "Sign in" on the sign-in page and "Create the administrator" on the first start. Every other button is
-  neutral. A page that only reads has no main button, and a button that deletes is never the main one.
+- **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the team"
+  on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links", "Synchronise
+  everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles", "Save" on the edit page
+  of a work item (`backlog.md` R8), "Sign in" on the sign-in page and "Create the administrator" on the first start.
+  Every other button is neutral. The main button is in sight when the page opens (R28). A page that only reads has no
+  main button, and a button that deletes is never the main one.
 - **R10.** On a page that says when the cache was last refreshed ("To do", "Work items", "Themes", "Milestones",
   "Report"), the title stands with the line under it and, beside them, the buttons of the page, which go under them
   when the width lacks. The line names the project and its tracker (R5), then says " · last refresh <yyyy-MM-dd
   HH:mm>", the time in the monospace, or " · never refreshed". Where the page can refresh the cache ("To do", "Work
   items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme (`work-queues.md` R25). A
-  download of the page stands there too, as a link with the look of a neutral button: "Export as CSV" on "Work
-  items" (`backlog.md` R7). "Read the history" follows "Refresh" on "Milestones", a neutral button (`storage.md`
-  R26). The pages that say no refresh write their title and the line under it in the same block: "Categorise"
+  download of the page stands there too, as a link with the look of a neutral button: "Export as CSV" on "Work items"
+  (`backlog.md` R7). "Read the history" follows "Refresh" on "Milestones", a neutral button (`storage.md` R26). The
+  pages that say no refresh write their title and the line under it in the same block: "Categorise"
   (`categorisation.md` R10), "Release notes" and a draft (`release-notes.md` R5, R7). The links that leave a page
   stand beside its title as neutral buttons too: "All themes" and "Its work items" on the report of a theme
-  (`themes.md` R8), "Export as PDF" and "Back to the drafts" on a draft (`release-notes.md` R7). "Links" has its
-  title in the same block, with "Synchronise the requests" beside it, a neutral button, when the key of the request
-  tracker is known (`links.md` R3, R10). "Synchronise" has its title in that block too, and its two other pages
-  their way back beside the title: "Back to "Synchronise everything"" on the preview (`dependencies.md` R30, R31),
-  "Back" on the page of what was held back (`dry-run.md` R8). The file of the roles is such a link too, under their
-  list, as "Roles" has no line under its title (R5, `roles-permissions.md` R12).
+  (`themes.md` R8), "Export as PDF" and "Back to the drafts" on a draft (`release-notes.md` R7). "Links" has its title
+  in the same block, with "Synchronise the requests" beside it, a neutral button, when the key of the request tracker
+  is known (`links.md` R3, R10). "Synchronise" has its title in that block too, with its two buttons beside it,
+  "Synchronise everything" and "Preview the synchronisation" (`dependencies.md` R30), and its two other pages their
+  way back beside the title: "Back to "Synchronise everything"" on the preview (`dependencies.md` R30, R31), "Back" on
+  the page of what was held back (`dry-run.md` R8). The edit page of a work item has its title in that block, with
+  "Back to the work items" beside it (`backlog.md` R8). The file of the roles is such a link too, under their list, as
+  "Roles" has no line under its title (R5, `roles-permissions.md` R12).
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
   monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
   figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
@@ -132,11 +141,15 @@ no value of its own and nothing fetched from elsewhere.
   the report of a theme (`themes.md` R4, R8, R11). When a page folds a part, the part is a folded panel of the
   theme: a title, then a line in the secondary colour that says what the panel holds. The folded panels come after
   the content ("To do", `work-queues.md` R22, R38 to R40; "Milestones", `backlog.md` R15, `forecast.md` R28), or
-  above the list when the content is a list without an end in sight: between the figures and the filters on "Work
-  items" (`backlog.md` R1, R3, R6), above the table on "Themes" (`dependencies.md` R37). On "Links" the name of a
-  figure is the link to the list that the figure counts (`links.md` R17), and three panels follow the tables: the
-  form of a new link, the workbook and the exports (`links.md` R3, `collaborative-priorities.md` R14,
-  `exports-and-sharing.md` R1). A panel may say on its closed line what calls for attention, in a chip (R8): the
+  above the list when the content is a list without an end in sight: between the filters and the list on "Work
+  items" (`backlog.md` R1, R6), above the table on "Themes" (`dependencies.md` R37). Panels that follow one
+  another above a list stand side by side on one row, each as wide as the others and never narrower than
+  `panel-min`, so that three closed panels take one line and not three; an open panel takes the whole row, and the
+  line of a closed one is cut with an ellipsis rather than push its neighbours. On "Links" the name of a figure is
+  the link to the list that the figure counts (`links.md` R17); the form of a new link is a panel above the
+  tables, and two panels follow them, the workbook and the exports (`links.md` R3, `collaborative-priorities.md`
+  R14, `exports-and-sharing.md` R1). On "To do" the name of a queue's figure leads to that queue
+  (`work-queues.md` R40). A panel may say on its closed line what calls for attention, in a chip (R8): the
   workbook to import again. The preview of a synchronisation and the page of what was held back count the planned
   writes by kind (`dependencies.md` R31, `dry-run.md` R8); their names are long, and the numbers of a row of figures
   stay on one line when a name takes several. A card that says a state in words, the dry run on "Synchronise"
@@ -165,7 +178,9 @@ no value of its own and nothing fetched from elsewhere.
   let several stay open. An open panel is drawn above the header of a table. The name of the menu of a row is a
   short word, with a label that says the row for who does not see it ("Edit the link of request #<number>"). In a
   table that scrolls in its card (R17) the menu of a row opens inside its cell, which the card scrolls to, since
-  the card would cut a panel drawn over it. "Links" is the first page with both (`links.md` R3, R18).
+  the card would cut a panel drawn over it. "Links" is the first page with both (`links.md` R3, R18); the rows of
+  "Milestones" and of "Themes" open their forms in such a menu too (`backlog.md` R15, `themes.md` R11), so that an
+  open form changes neither the height of its row nor the width of the page.
 - **R14.** When something leaves the application, a list copied into a mail (`work-queues.md` R33), the table for an
   e-mail or the PDF of the links (`exports-and-sharing.md` R4 to R7), it is written on a light sheet in the light
   colours of the suite theme, as a mail or a PDF has no dark theme to follow: the colour of the text, the secondary
@@ -210,9 +225,9 @@ no value of its own and nothing fetched from elsewhere.
 
   | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
   |---|---|---|---|---|---|
-  | "Work items" | box, number, title | state, edit | milestone, completeness | type, assignees, updated | labels |
-  | "Milestones" | title, progress, edit | projected end, risk | state, due date | done, remaining, cautious date | start date |
-  | "Themes" | name, progress, edit | work items | closed, open, states | must-have, optional, without state | |
+  | "Work items" | box, number, title | state, edit | priority, milestone | theme, assignee | other labels, updated |
+  | "Milestones" | title, progress, edit | risk, projected end | due date, remaining | cautious date | |
+  | "Themes" | name, progress, edit | open | by state | | |
   | "Categorise" | work item, fix | score | | author, created | |
 
   The other tables have no rank yet: they follow R15 and R17.
@@ -297,7 +312,8 @@ no value of its own and nothing fetched from elsewhere.
   `on-brand-2`, the one of the page shown in `on-brand` with a line of 3 px under it, a heading under the pointer in
   `on-brand`; the session in `on-brand-2`, and its button, "Sign out" or "Quit", in `brand-raised` with its word in
   `on-brand`; the focus ring of what stands on the band in `on-brand`. A greyed heading keeps the opacity the theme
-  gives a greyed entry. The second row, the notes of the header and the page keep the colours of the page, and the
+  gives a greyed entry. A chip of the band (R4) keeps its tint when it has one; one with an outline has its word in
+  `on-brand` and its ring in `on-brand-2`. The second row and the page keep the colours of the page, and the
   current page of the second row keeps the accent. The band wraps as the row did, and its edges are those of the
   window while its contents keep those of the page (R18). The pages without a header, the sign-in, the first start
   and the page that unlocks an installation, have no band. In a shared view the band is there too.
@@ -309,6 +325,28 @@ no value of its own and nothing fetched from elsewhere.
   made where a page reads a text (`work-queues.md` R35). What the profile and the tracker bring, a title, a
   comment, a name, is written as it is. A page in English changes nothing, and neither does a file that HERMES
   gives to download or a line written to the terminal.
+
+- **R26.** Every page has the landmarks of a document: its header in `header`, its content in one `main`, and, as
+  the first thing the keyboard reaches, the link "Skip to the content", which leads to `main` and is drawn only
+  while it has the focus. A page without a header (the sign-in, the first start, the page that unlocks an
+  installation) has its `main` and no such link.
+- **R27.** When a page shows the notice of the last action (`work-queues.md` R25), the notice says whether the
+  action failed. The notice of an action that did what was asked is a status, as it was. The notice of an action
+  that failed, wholly or for some of what was asked, is an alert for assistive technologies and starts with the
+  chip "failed", in red (R8). The action says which it is when it leaves the notice: a refresh or a reading of the
+  history that failed (`work-queues.md` R25, `storage.md` R26); a change of a work item, of several, of a milestone
+  or of a theme that the tracker refused, for one of several included (`backlog.md` R10, R12, R16, R17,
+  `themes.md` R12 to R14); a link that was refused (`links.md` R4); a synchronisation, a dependency run or a held
+  write that failed (`dependencies.md` R30, `dry-run.md` R9).
+- **R28.** What a page is there for is on its first screen. On "Work items" and on "To do", opened on the demo in a
+  window of 1280 by 800 and of 960 by 1000, the first row of the list is wholly inside the window (`backlog.md` R1,
+  `work-queues.md` R32). The main button of a page (R9) is inside the same windows: beside the title on
+  "Synchronise" (R10); in the panel "New link" above the tables on "Links" (`links.md` R3); and, where it ends a
+  form longer than the window, in a bar that stays at the bottom of the window while the page scrolls: "Save the
+  profile" on "Settings", and the folded panel of the selection on "Work items" (`backlog.md` R11). The bar has the
+  raised ground and the shadow of what floats, the width of the page, and is drawn above the header of a table and
+  under an open menu; a field that takes the focus is scrolled clear of it; at the end of the page it rests in its
+  place in the form.
 
 ### Business rules and data
 
@@ -357,6 +395,14 @@ no value of its own and nothing fetched from elsewhere.
 - A browser that does not know the shared name of the menus (R13) leaves several of them open; each one still closes
   from its name, and nothing else changes.
 
+- **Both states of the header at once** (an open application in a dry run): two chips, "Dry run" first; on a
+  narrow screen they wrap with the session under the navigation (R4).
+- **A reader who may not read "Synchronise"**: the chip "Dry run" is not a link (`dry-run.md` R5).
+- **A page that fits its window**: the bar of R28 is the last line of its form and floats over nothing.
+- **A window shorter than the bar and a field** (a phone in landscape with its keyboard): the bar stays; the field
+  that has the focus is scrolled above it (R28).
+- **A notice of several changes of which one failed**: it is an alert, and its sentence still counts what was
+  done (R27).
 - **More than five themes of the first level**: the sixth and the following ones have the neutral dot (R22); their
   names tell them apart, as they do for a reader who does not see the hues.
 - **A theme created or deleted**: the dots follow the alphabetical order, so the colour of a theme may change that
@@ -390,7 +436,10 @@ no value of its own and nothing fetched from elsewhere.
 - R4: the header of a page: name, headings and their first pages, second row, the two marks, greyed entry and
   greyed heading, session (`ThemeTest.kt::showsTheHeader`); the home page and a heading with one page, a page under
   a page of the navigation, a page outside it (`ThemeTest.kt::marksWhereTheReaderIs`); the header looked at in
-  Chromium at 1280 and 360 px, light and dark, on the demo (manual check, 2026-12-24).
+  Chromium at 1280 and 360 px, light and dark, on the demo (manual check, 2026-12-24); the two chips of the first
+  row, each alone and both, with their sentences and their links, and no sentence under the navigation
+  (`ThemeTest.kt::showsTheStatesOfTheInstallationAsChips`; each chip on its pages by the tests of `dry-run.md` R5
+  and of `roles-permissions.md` R4).
 - R5: the application's stylesheet reads only tokens, and every token it reads exists
   (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); no page but the three
   that hold a copy writes an inline style, and the two drawings are sized by the stylesheet
@@ -519,6 +568,21 @@ no value of its own and nothing fetched from elsewhere.
   space before one of the four marks or inside quotation marks, nor with a straight apostrophe in a word, and the
   words of a file are those of the catalogue (`TextsTest.kt::writesFrenchPunctuation`, on the catalogue itself).
 
+- R26: `header`, one `main` and the link first on every page of the navigation, `main` without the link on the
+  sign-in page (`ThemeTest.kt::wrapsEveryPageInItsLandmarks`); the stylesheet draws the link only with the focus
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_skip_link_shows_with_the_focus`).
+- R27: a refresh done and one that failed, an edit that the tracker refused, a change of three work items of which
+  one failed, each as a status or as an alert with its chip (`ThemeTest.kt::saysWhenANoticeFailed`).
+- R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items" and of "To do" and
+  the main button of "Synchronise", "Links", "Settings" and the edit page of a work item inside the window, and the
+  bar of "Settings" and of "Work items" still inside it once the page is scrolled to its middle
+  (`tools/layout_check.mjs`, pass "first screen", which names the page, the window and the distance when it
+  fails); the stylesheet keeps the bar at the bottom, on the raised ground, above a table header and under a menu,
+  and lays the panels above a list on one row
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_bar_stays_at_the_bottom`,
+  `tools/test_application_theme.py::ApplicationThemeTest.test_panels_side_by_side`); the eight pages looked at in
+  light and dark at 1280 and 360 px, with the keyboard on "Settings" (manual check, listed in the pull request).
+
 ### Out of scope
 
 - **A navigation that folds** (the other part of CFG-35): the navigation is two rows at the top that wrap, not a
@@ -527,9 +591,14 @@ no value of its own and nothing fetched from elsewhere.
   tables, one main button per page, the filters on one line, folded panels, tables that scroll in their card on a
   phone. Approved on three pages (SKOHscripts/wip, `docs/theme/preview/hermes-to-do.html`,
   `hermes-work-items.html`, `hermes-milestones.html`), to do page by page.
-- **The rest of the design approved on 2026-12-25** (#242): the order of the blocks of a page, the states of the
-  header as chips, the menu of a row on "Milestones" and "Themes", the new columns of a work item (#245); the home
-  page of the morning, a page for a version, the words of the navigation (#246).
+- **The rest of the design approved on 2026-12-25** (#242), deferred to #246: the home page of the morning, a page
+  for a version, the words of the navigation.
+- **The other findings of the audit on reading aids** (#245 leaves them): a title inside the name of a folded
+  panel, a caption on the six tables that have none, the first cell of a row as its header, a page with the header
+  for an unknown address, the right a greyed entry needs as visible text, "Refresh" on "Themes" and "Report", one
+  pattern for every empty list. Each is small and none moves the first screen; to take with the page it belongs to.
+- **A link beside the title that opens a folded panel lower on the page**: it needs a script or a browser that
+  opens a panel from an address; the panel of a new link stands above the tables instead (R28).
 - **The colour that the tracker gives a label**, as the dot of a theme: it cannot be checked for contrast nor told
   apart from its neighbours, and a value of a page would no longer be a token (R22, § Decisions).
 - **A hue for a priority, a type or a state of the workflow**: they are ordered or few, and a second set of hues
@@ -544,8 +613,6 @@ no value of its own and nothing fetched from elsewhere.
   release notes**: they follow R15 and R17, and scroll in their card when they lack room. To rank when one of them
   is found too wide in use.
 - **A secondary line cut after two lines**: proposed by the audit, not taken; nothing is hidden behind a title.
-- **A one-line bar for the change of several work items that follows the window**: with the order of "Work items"
-  (#245).
 - **A choice of light or dark kept by the application**: the system's setting decides.
 - **The suite bar** (the links to the sites of the suite and their search): it belongs to the published sites;
   the application runs on one machine, without their search index.
@@ -596,6 +663,16 @@ no value of its own and nothing fetched from elsewhere.
 - The band (R24): `pagesNav` (`ToDoView.kt`) wraps the first row in a `div` of class `app-band`, which holds the
   row at the width of the page; `assets/app.css` colours the band and what stands on it, and carries its ground to
   the edges of the window with a shadow of the same colour, cut above and below (`box-shadow`, `clip-path`).
+- The states of the header (R4): `pagesNav` (`ToDoView.kt`) writes them in a `p` of class `app-state`, between the
+  navigation and the session, each a `chip` that is a link when the reader may follow it, with its sentence as
+  `title` and `aria-label`; the two notes under the navigation are gone.
+- Landmarks (R26): `pagesNav` writes the skip link and the `header`; `page` (`Theme.kt`), a helper that every page of
+  the application then calls for its body, writes `main` with the identifier the link names.
+- The notice (R27): `Notice.set(text, failed)` (`RefreshRoute.kt`) keeps the kind with the text, and `notice`
+  (`Theme.kt`) writes it, in place of the paragraph that each page wrote.
+- The first screen (R28): `assets/app.css` lays `.insights`, the row of the panels above a list, as a grid of
+  columns of `panel-min` at least, and `.stay`, the bar, as a block that sticks to the bottom of the window on
+  `raised` with `shadow`; `tools/layout_check.mjs` gains the pass "first screen".
 - French typography (R25): `message` (`Texts.kt`) passes the pattern of a French text through `frenchTypography`
   before it puts the arguments in, so the arguments stay as they were given. `catalogueText` gives the text as the
   catalogue holds it: `workbookTexts` (`WorkbookPages.kt`), the table to copy and the PDF of the links
@@ -673,6 +750,9 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R23 | `Tables.kt` (`bar`), `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ThemesPageTest.kt`, `tools/test_application_theme.py` |
 | R24 | `ToDoView.kt` (`pagesNav`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R25 | `Texts.kt` (`message`, `frenchTypography`, `catalogueText`) | `TextsTest.kt` |
+| R26 | `ToDoView.kt` (`pagesNav`), `Theme.kt` (`page`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
+| R27 | `RefreshRoute.kt` (`Notice`), `Theme.kt` (`notice`), the routes that leave a notice | `ThemeTest.kt` |
+| R28 | `assets/app.css`, `BacklogPage.kt`, `ToDoView.kt`, `SyncPage.kt`, `LinksPage.kt`, `SettingsPage.kt`, `tools/layout_check.mjs` | `tools/layout_check.mjs`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls
 
@@ -782,7 +862,9 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   synchronisation would write, by kind, are on its preview and on the page of what was held back, which plan it.
   Rejected: the figures on the page of the button, which would ask both trackers at each display, as slowly as a
   sync of every link (`links.md`, § Decisions). The button comes after the state of the dry run and the steps: the
-  page is read before it is used.
+  page is read before it is used. **Reopened on 2026-12-25 (#245), asked to the owner with the approval**: the
+  buttons stand beside the title (R10, R28). The page is the same on every visit, the state of the dry run is a
+  chip of the header on every page (R4), and the button was under the first screen of a window of 800 px.
 - **Pitfall**: the theme stacks a figure from its end, the name first in the markup and shown under the number; in a
   row where one name takes three lines, the numbers stood at three heights. The application's stylesheet packs each
   figure towards the start of its cell.
@@ -934,6 +1016,23 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   no tested contrast. The owner left this choice of interface to the implementation when approving the lot.
 - **The key figures stay in the bold monospace** (2026-12-25, #244): with the roles of R20 in place they read as
   the one large figure of a block, and their dotted zero tells a zero from an "O". Reopen with a new decision.
+- **The states of the installation are chips of the band** (owner, 2026-12-25, #242, #245): `dry-run.md` and
+  `roles-permissions.md` say why. On the band an outlined chip cannot keep the colours of the page, dark on dark:
+  it takes those of the band. Pitfall: in the dark theme the amber ground of "Dry run" is at 1.75:1 against the
+  band, so the chip is told by its word, at more than 4.5:1 on its own ground, not by its edge.
+- **What is used first, what explains after** (owner, 2026-12-25, #242, #245): the order of "Work items" and of
+  "To do" (`backlog.md`, `work-queues.md`, § Decisions), and the panels of a list on one row. R28 makes it a
+  measure, on the two windows the audit used, so that a later block cannot push the list down unnoticed.
+  Rejected: measuring a phone too: there the list starts under the filters whatever the order, about 900 px down.
+- **A bar at the bottom of the window for a long form** (2026-12-25, #245): the button of "Settings" stood under
+  thirty fields, and the form of the selection under a list without an end. Sticking, not fixed: at the end of the
+  page the bar is where the form ends, and it hides nothing. Rejected: a second button at the top of the form,
+  two controls for one action; a floating button, which the theme does not have.
+- **One helper writes the notice** (2026-12-25, #245): each page wrote its own paragraph, always as a status, so a
+  failure was announced as calmly as a success and looked the same. The word "failed" is in a chip: red alone
+  would say nothing (§ Business rules).
+- **Landmarks and a skip link** (2026-12-25, #245): the navigation is up to twelve links before the content of
+  every page.
 
 ### Open questions
 
