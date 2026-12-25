@@ -60,24 +60,26 @@ then the one user of the machine sees everything.
   of BKL-18). The page has no card of figures. It reads nothing from the tracker. When the cache holds no work item
   of the project, it shows the heading with "Refresh", then "The cache holds no work item: refresh the backlog." and
   nothing else.
-- **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12):
-  `state`, "open", "closed" or "all"; `milestone`, the exact title of the item's milestone; `label`, one of the
-  item's labels, exactly; `type`, "tracked" or "development" (R18); `search`, a text, which an item passes when its
-  title holds the text, without case, or when the text is its number, with or without "#", the spaces at the ends of
-  the text left out. The page opens on the open items: an address without `state`, with an empty one or with
-  another value lists the open items, and "all" lists every item. An empty value of another filter, another
-  parameter or another value of `type` filters nothing. The export of R7 reads the address the same way. A form
-  gives the five filters on one line that wraps (`application-theme.md` R12). The state is a segmented row, "Open",
-  "Closed" and "All": each segment sends its state with the rest of the form as it is set, the one in effect is
-  pressed, and each says how many cached items it would list with the other filters of the address. Then come
-  three lists: the milestones and the labels that the cached items carry, in alphabetical order (the correction of
-  BKL-13), and the two types, "development" and "tracked request", each list with "all" first and the active value
-  selected; then the search field, "Number or title", with the text of the address. "Filter" sends the lists and the
-  search and keeps the state in effect, and so does the Enter key in the search field. When a filter is active,
-  the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear all" linking to the
-  page without filters; the state is such a filter when it is "closed" or "all", never when it is "open". When no
-  item passes, the page shows "No work item passes these filters." in place of the table; the segments still say
-  how many items the other states hold.
+- **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12): `state`,
+  "open", "closed" or "all"; `milestone`, the exact title of the item's milestone; `label`, one of the item's labels,
+  exactly; `type`, "tracked" or "development" (R18); `search`, a text, which an item passes when its title holds the
+  text, without case, or when the text is its number, with or without "#", the spaces at the ends of the text left out.
+  The page opens on the open items: an address without `state`, with an empty one or with another value lists the open
+  items, and "all" lists every item. A link from another page lists the items that the figures beside it count: every
+  state from the name of a milestone, of a placed release or of a theme whose row or page counts what is done with what
+  remains, the open items from a row that counts what remains (R15, `forecast.md` R28, `themes.md` R8). An empty value
+  of another filter, another parameter or another value of `type` filters nothing. The export of R7 reads the address
+  the same way. A form gives the five filters on one line that wraps (`application-theme.md` R12). The state is a
+  segmented row, "Open", "Closed" and "All": each segment sends its state with the rest of the form as it is set, the
+  one in effect is pressed, and each says how many cached items it would list with the other filters of the address.
+  Then come three lists: the milestones and the labels that the cached items carry, in alphabetical order (the
+  correction of BKL-13), and the two types, "development" and "tracked request", each list with "all" first and the
+  active value selected; then the search field, "Number or title", with the text of the address. "Filter" sends the
+  lists and the search and keeps the state in effect, and so does the Enter key in the search field. When a filter is
+  active, the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear all" linking to
+  the page without filters; the state is such a filter when it is "closed" or "all", never when it is "open". When no
+  item passes, the page shows "No work item passes these filters." in place of the table; the segments still say how
+  many items the other states hold.
 - **R3.** When the cache holds work items, the page counts them in two places (BKL-14): the segments of the state
   say how many open, closed and all items pass the other filters (R2), and a line above the table says how many
   items the list has among the work items of the project in the cache, "<n> of <N> work items", or "<N> work items"
@@ -275,7 +277,7 @@ then the one user of the machine sees everything.
   after a separator and in the secondary colour, the card says what was read of the history of the tracker
   (`storage.md` R26) and what the dates of the table rest on (`forecast.md` R16, R32). The table lists the open
   milestones first, then by due date, those without one last, then by title, each in eight columns: the title in
-  the monospace, linked to the inventory filtered on that milestone, with every state for a closed one (R2), and
+  the monospace, linked to the inventory filtered on that milestone, with every state (R2), and
   with the description on a line under it; "Risk" (`forecast.md` R16), where a closed milestone says "closed", in a
   green chip, before its risk; the progress, with what is done under its bar; "Remaining"; the due date, a day in
   the monospace, with "from <start date>" under it when the milestone has one, alone in the cell when it has no
@@ -450,8 +452,8 @@ then the one user of the machine sees everything.
   refresh, kept with its link when a number is typed and when another box is unticked
   (`BacklogEditTest.kt::keepsABlockerDeclaredSinceTheRefresh`); the alert of a link that failed
   (`BacklogEditTest.kt::saysALinkThatCouldNotBeWritten`).
-- R15: the navigation, the order of the rows, their eight cells, a closed milestone in the column of the risk and
-  its link with every state, the start date under the due date and alone without one, the menu of an open
+- R15: the navigation, the order of the rows, their eight cells, a closed milestone in the column of the risk, the
+  link of each title with every state, the start date under the due date and alone without one, the menu of an open
   milestone and of a closed one with its label, the creation form, the empty cache
   (`MilestonesPageTest.kt::listsTheMilestones`); a menu opened
   in each row changes neither the height of its row nor the width of the page (`tools/layout_check.mjs`).
@@ -605,8 +607,10 @@ catalogue.
   panels only, which leaves the first row about 110 px lower for five numbers that the segments already give.
 - **The page opens on the open items** (owner, 2026-12-25, #242, #245): reopens "an empty value filters nothing"
   of R2 for the state. What is done is one press away ("Closed", "All") and counted on its segment. The export
-  follows the page, so that a file holds what the screen lists. The link of a closed milestone carries "all", or
-  it would lead to an empty list. An address that HERMES writes says the state only when it is not the open items
+  follows the page, so that a file holds what the screen lists. A link from another page carries "all" when the
+  row it stands in counts what is done (2026-12-25, review of the pull request): the title of a milestone, of a
+  placed release, the page of a theme; "6 of 6 done" would otherwise lead to "No work item passes these filters".
+  A row that counts what remains (the releases of the report, the rebalancing of the roadmap) keeps the open list. An address that HERMES writes says the state only when it is not the open items
   (`address`): `/work-items` and `/work-items?state=open` are one list, and the way back from an edit, the form of
   the selection and the export say the shorter one. Pitfall: the count line still reads "12 work items" on the demo
   ("8 of 12 work items"), which the start check of the packaged application waits for (`build.md`); that is why

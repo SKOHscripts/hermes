@@ -97,9 +97,9 @@ class MilestonesPageTest {
             "<li><a href=\"/to-do\">Work items</a></li>", "<li><a href=\"/milestones\" aria-current=\"true\">Releases</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Milestones</a></li>",
             "<li><a href=\"/release-notes\">Release notes</a></li>",
             "<p class=\"muted\">$PROJECT on gitlab.example.org · ", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>",
-            "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?milestone=0.3\">0.3</a></span>",
+            "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.3\">0.3</a></span>",
             // The description of a milestone is a quieter line under its title.
-            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt;release&lt;/b&gt;</span>",
+            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt;release&lt;/b&gt;</span>",
             // A closed milestone lists its work items in every state: it has no open one, and the inventory opens on those.
             "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.1\">0.1</a></span>",
             // A closed milestone says so in a green chip, before its risk; the days are in the monospace, the start date under the due date.
@@ -321,7 +321,7 @@ class MilestonesPageTest {
         for (part in listOf(
             "<p>From 2026-01-01 to 2026-06-30. In each bar, the box is the plan of the release, filled as far as its progress; a dashed line runs from its due date to a later projected end; " +
                 "the vertical line is the current day, 2026-03-18.</p>",
-            "<caption>Roadmap of $PROJECT</caption>", "<td><a href=\"/work-items?milestone=0.1.1\">0.1.1</a></td>",
+            "<caption>Roadmap of $PROJECT</caption>", "<td><a href=\"/work-items?state=all&amp;milestone=0.1.1\">0.1.1</a></td>",
             "role=\"img\" aria-label=\"0.1.1: from 2026-03-18 to 2026-04-15, 33 % done, projected end 2026-04-16\"", "aria-label=\"0.2: from 2026-04-01 to 2026-06-30, 0 % done\"",
             "stroke-dasharray=\"6 4\"", "<h3>Overlaps</h3>", "<li>0.1 and 0.1.1 overlap by 13 days.</li>", "<li>0.1.1 and 0.2 overlap by 14 days.</li>",
             "<h3>Gaps</h3>", "<p class=\"empty\">No gap.</p>", "<h3>Rebalancing</h3>", "<p class=\"empty\">No release is overloaded.</p>",

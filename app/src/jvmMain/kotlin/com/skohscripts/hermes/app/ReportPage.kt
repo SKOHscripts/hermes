@@ -328,6 +328,7 @@ private fun MAIN.report(report: Report) {
         tbody {
             for (row in ongoing) {
                 tr {
+                    // The row counts what remains: its link lists the open items (backlog R2).
                     td { span(MONO) { a(href = address(BacklogFilter(WorkItemState.OPEN, milestone = row.release))) { +row.release } } }
                     td { dated(dueText(row)) }
                     td { dated(projectedText(row, report.today)) }

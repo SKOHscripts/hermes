@@ -5,7 +5,6 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
-import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
@@ -199,9 +198,8 @@ private fun FlowContent.releaseTable(releases: Releases, project: String) {
     // is done have no column, each stands with the value it goes with.
     val columns = listOf(
         column("milestones.title", Kind.MAIN) { row ->
-            // The inventory opens on the open items (backlog R2): a closed milestone has none, so its link lists every state.
-            val state = if (row.milestone?.open == false) null else WorkItemState.OPEN
-            span(MONO) { a(href = address(BacklogFilter(state, milestone = row.release))) { +row.release } }
+            // The row counts what is done with what remains: its link lists every state (backlog R2).
+            span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
             row.milestone?.description?.takeIf { it.isNotBlank() }?.let { under { +it } }
         },
         column("readiness.risk", Kind.TEXT, 2) { row ->

@@ -3,7 +3,6 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
-import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Profile
@@ -273,7 +272,8 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             call.respondHtml {
                 val links: DIV.() -> Unit = {
                     a(href = "/themes", classes = LINK_BUTTON) { +message("theme.back") }
-                    a(href = address(BacklogFilter(WorkItemState.OPEN, label = themes.prefix + name)), classes = LINK_BUTTON) { +message("theme.items") }
+                    // The page of a theme counts its closed items with the open ones: its link lists every state (backlog R2).
+                    a(href = address(BacklogFilter(label = themes.prefix + name)), classes = LINK_BUTTON) { +message("theme.items") }
                 }
                 page(message("theme.pageTitle", themes.prefix + name), message("theme.heading", themes.prefix + name), themes, call.viewer, links, mark = themes.dots?.of(name)) { plan, rules ->
                     report(themes, themeReport(plan, name, rules), plan.associateBy { it.id }, rules)

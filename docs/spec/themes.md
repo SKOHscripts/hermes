@@ -241,7 +241,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   history".
 - **The edit panel and the bulk bar inside the report** (the rest of SUB-04), and **the table of the open items
   with its badges** (the rest of SUB-20 and SUB-21, a lifted blocker struck through): the report has one list,
-  R9, and links the page of work items filtered on the theme, which edits (§ Decisions).
+  R9, and links the page of work items filtered on the theme, with every state (`backlog.md` R2), which edits
+  (§ Decisions).
 - **The colours of the states and of the importance** (a part of SUB-20): the list is made to be copied, and a
   copy keeps no stylesheet (`application-theme.md`, § Decisions).
 

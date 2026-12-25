@@ -350,7 +350,7 @@ class ThemesPageTest {
             )
             assertParts(
                 flat(html),
-                "<div class=\"actions\"><a href=\"/themes\" class=\"button button-secondary\">All themes</a><a href=\"/work-items?label=theme%3Abilling\" class=\"button button-secondary\">Its work items</a></div>",
+                "<div class=\"actions\"><a href=\"/themes\" class=\"button button-secondary\">All themes</a><a href=\"/work-items?state=all&amp;label=theme%3Abilling\" class=\"button button-secondary\">Its work items</a></div>",
                 "<p><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
                     "<span class=\"chip chip-done\">development done</span><span class=\"chip chip-short\">no state: 1</span></span></p>",
                 "<li><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\">#2</a></span> Title &lt;2&gt; · unassigned</li>",
@@ -372,7 +372,7 @@ class ThemesPageTest {
             assertEquals("None.", section(html, "Closed work items (0)"))
         }
         page("/themes/nowhere") { html ->
-            assertParts(html, "<h1 class=\"kind\">Theme theme:nowhere</h1>", "<p class=\"empty\">No work item bears theme:nowhere.</p>", "<a href=\"/work-items?label=theme%3Anowhere\" class=\"button button-secondary\">Its work items</a>")
+            assertParts(html, "<h1 class=\"kind\">Theme theme:nowhere</h1>", "<p class=\"empty\">No work item bears theme:nowhere.</p>", "<a href=\"/work-items?state=all&amp;label=theme%3Anowhere\" class=\"button button-secondary\">Its work items</a>")
             assertFalse("<h2" in html || "<dl" in html)
         }
         store.replaceProjectCache(API, PROJECT, items.filter { !it.labels.contains("theme:billing") || it.state == WorkItemState.CLOSED }, emptyList())

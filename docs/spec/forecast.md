@@ -307,21 +307,21 @@ random computation owes its reader: the number of trials, the seed, the history 
   capacity, is not overloaded and has no excess (FCS-31).
 - **R28.** When the page "Milestones" lists releases, a folded panel "Roadmap" follows their table (FCS-09,
   `application-theme.md` R11). Its line says "no release has a start date or a due date" without a roadmap, and
-  otherwise "N releases, from <start> to <end>" ("1 release"), the two ends of the axis, followed by " · N
-  overloaded" and " · N late" when releases are. Unfolded, without a roadmap it says "No release that has work items
-  has a start date or a due date: give one a date to place it on the roadmap." (FCS-32, whose throughput is the
-  sentence of R16). Otherwise it holds a sentence with the two ends of the axis, the reading of a bar and the
-  current day; a table of the placed releases: the title, linked to the inventory filtered on it, the start and the
-  end, followed by "(assumed)" when the release does not declare it, the bar, the progress and the load; "Overlaps"
-  and "Gaps", each a list of sentences or "No overlap.", "No gap."; and "Rebalancing". A bar is a box from the start
-  to the end, filled as far as the progress, with the month ticks, a line on the current day and, for a late
-  release, a dashed line from the due date to the projected end; its label says the release, its dates, its progress
-  and that projected end (FCS-29). The load reads "remaining <n>", then "window capacity <c>" when there is one,
-  after "overloaded +<excess>" for an excess above 0, else "spills to <projected end>" for a late release; that
-  first part is a chip, and the bar takes its colour (`application-theme.md` R8). "Rebalancing" gives the rule of
-  R27 and a table of the releases whose excess is above 0: title, remaining, window capacity, excess, and "Carry
-  about <excess> work items over to <next release>", linked to the inventory of that release, or "Move the due date
-  or add capacity: no later release is placed." for the last one; or "No release is overloaded." (FCS-31).
+  otherwise "N releases, from <start> to <end>" ("1 release"), the two ends of the axis, followed by " · N overloaded"
+  and " · N late" when releases are. Unfolded, without a roadmap it says "No release that has work items has a start
+  date or a due date: give one a date to place it on the roadmap." (FCS-32, whose throughput is the sentence of R16).
+  Otherwise it holds a sentence with the two ends of the axis, the reading of a bar and the current day; a table of the
+  placed releases: the title, linked to the inventory filtered on it with every state (`backlog.md` R2), the start and
+  the end, followed by "(assumed)" when the release does not declare it, the bar, the progress and the load; "Overlaps"
+  and "Gaps", each a list of sentences or "No overlap.", "No gap."; and "Rebalancing". A bar is a box from the start to
+  the end, filled as far as the progress, with the month ticks, a line on the current day and, for a late release, a
+  dashed line from the due date to the projected end; its label says the release, its dates, its progress and that
+  projected end (FCS-29). The load reads "remaining <n>", then "window capacity <c>" when there is one, after
+  "overloaded +<excess>" for an excess above 0, else "spills to <projected end>" for a late release; that first part is
+  a chip, and the bar takes its colour (`application-theme.md` R8). "Rebalancing" gives the rule of R27 and a table of
+  the releases whose excess is above 0: title, remaining, window capacity, excess, and "Carry about <excess> work items
+  over to <next release>", linked to the inventory of that release, or "Move the due date or add capacity: no later
+  release is placed." for the last one; or "No release is overloaded." (FCS-31).
 
 ### Business rules and data
 

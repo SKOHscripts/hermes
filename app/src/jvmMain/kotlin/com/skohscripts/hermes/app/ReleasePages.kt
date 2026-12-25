@@ -342,7 +342,11 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
     }
 }
 
-private fun FlowContent.inventory(release: String) = a(href = address(BacklogFilter(WorkItemState.OPEN, milestone = release))) { +release }
+/**
+ * The link from the name of [release] to its work items (backlog R2): those of [every] state from a row that counts
+ * what is done with what remains, the open ones from a row that counts what remains.
+ */
+private fun FlowContent.inventory(release: String, every: Boolean = false) = a(href = address(BacklogFilter(if (every) null else WorkItemState.OPEN, milestone = release))) { +release }
 
 /** The roadmap of the page "Milestones" (forecast R28): the placed releases on one axis, their overlaps, their gaps and their overloads. */
 internal fun FlowContent.roadmap(releases: Releases, project: String) {
@@ -372,7 +376,7 @@ private fun FlowContent.roadmapBody(releases: Releases, project: String) {
                 // A late end is red whatever the risk says (FCS-29).
                 val tone = if (row.late || row.excess > 0) "error" else tone(readiness.getValue(row.release).risk).takeIf { it != "watch" }
                 tr {
-                    td { inventory(row.release) }
+                    td { inventory(row.release, every = true) }
                     td { +if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}" }
                     td { +if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}" }
                     td {
