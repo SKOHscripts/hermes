@@ -36,6 +36,7 @@ import kotlinx.html.BODY
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.FlowContent
+import kotlinx.html.TD
 import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
@@ -163,9 +164,13 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
         notice.set(listOfNotNull(message(done, written, label), failures.takeIf { it.isNotEmpty() }?.let { message("themes.failed", it.size, it.first()) }).joinToString(" "))
     }
 
-    fun HTML.page(title: String, heading: String, themes: Themes, viewer: Viewer?, actions: (DIV.() -> Unit)? = null, content: BODY.(List<PlanItem>, ThemeRules) -> Unit) {
+    fun HTML.page(
+        title: String, heading: String, themes: Themes, viewer: Viewer?, actions: (DIV.() -> Unit)? = null, wide: Boolean = false,
+        content: BODY.(List<PlanItem>, ThemeRules) -> Unit,
+    ) {
         pageHead(title)
-        body {
+        // The overview holds the table of the themes, a wide one (application-theme R18).
+        body(WIDE.takeIf { wide }) {
             pagesNav("/themes", viewer)
             pageTitle(
                 heading,
@@ -233,7 +238,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
         }
         get("/themes") {
             val themes = themes(live = true)
-            call.respondHtml { page(message("themes.pageTitle"), message("themes.heading"), themes, call.viewer) { plan, rules -> overview(themes, plan, rules) } }
+            call.respondHtml { page(message("themes.pageTitle"), message("themes.heading"), themes, call.viewer, wide = true) { plan, rules -> overview(themes, plan, rules) } }
         }
         get("/themes/{name}") {
             val themes = themes()
@@ -251,14 +256,8 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
     }
 }
 
-private fun FlowContent.progress(figures: ThemeFigures) {
-    progress {
-        max = "100"
-        value = "${figures.progress}"
-        attributes["aria-label"] = message("readiness.progress")
-    }
-    +" ${message("themes.progress", "${figures.progress}", "${figures.closedPercent}")}"
-}
+private fun FlowContent.progress(figures: ThemeFigures) =
+    bar(figures.progress, message("readiness.percent", "${figures.progress}"), message("readiness.progress"), note = message("themes.progress.closed", "${figures.closedPercent}"))
 
 /** The open items of a theme by state, each state in a chip with its count; a near-final one says so, in green (themes R4, R8). */
 private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: Int = 0) = span("chips") {
@@ -280,9 +279,10 @@ private fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {
 private fun FlowOrPhrasingContent.number(themes: Themes, number: Long) = span(MONO) { item(themes, number) }
 
 /** The forms that rename and delete the theme [name] and its sub-themes (themes R13, R14), folded. */
-private fun FlowContent.editForms(themes: Themes, name: String) = details {
+/** The forms that rename and delete the theme [name], closed under their name; in a row of the table that name is the [short] word of its column (application-theme R15). */
+private fun FlowContent.editForms(themes: Themes, name: String, short: Boolean = false) = details {
     val label = themes.prefix + name
-    summary { +message("themes.edit", label) }
+    summary { if (short) rowAction(message("themes.column.edit"), message("themes.edit", label)) else +message("themes.edit", label) }
     form(action = "/themes/rename", method = FormMethod.post) {
         hiddenInput(name = "theme") { value = name }
         p {
@@ -333,14 +333,29 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
     if (rows.isEmpty()) {
         p { +message("themes.none") }
     } else {
-        table {
-            thead {
-                tr {
-                    for (column in listOf("theme", "total", "closed", "open", "mustHave", "optional", "progress", "states", "withoutState", "edit")) th(ThScope.col) { +message("themes.column.$column") }
-                }
-            }
-            tbody { for (row in rows) overviewRow(themes, row) }
-        }
+        fun column(name: String, kind: Kind, rank: Int? = null, mark: (TD.(ThemeRow) -> Unit)? = null, cell: FlowContent.(ThemeRow) -> Unit) =
+            Column(message("themes.column.$name"), kind, rank, mark = mark, cell = cell)
+        fun count(name: String, rank: Int, value: (ThemeRow) -> Int) = column(name, Kind.NUMBER, rank) { row -> +"${value(row)}" }
+        val columns = listOf(
+            column(
+                "theme", Kind.MAIN,
+                // The tree of the themes: a level deeper, a step to the right.
+                mark = { row -> if (row.depth > 0) style = "padding-left: ${row.depth * 1.5}em;" },
+            ) { row ->
+                a(href = reportAddress(row.name)) { +row.shortName }
+                under { span(MONO) { +"${themes.prefix}${row.name}" } }
+            },
+            count("total", 2) { it.figures.total },
+            count("closed", 3) { it.figures.closed },
+            count("open", 3) { it.figures.open },
+            count("mustHave", 4) { it.figures.mustHave },
+            count("optional", 4) { it.figures.optional },
+            column("progress", Kind.PROGRESS) { row -> progress(row.figures) },
+            column("states", Kind.LABELS, 3) { row -> if (row.figures.byState.isNotEmpty()) states(row.figures) },
+            count("withoutState", 4) { it.withoutState },
+            column("edit", Kind.ACTIONS) { row -> editForms(themes, row.name, short = true) },
+        )
+        dataTable(columns, rows, name = message("themes.heading"))
     }
     h2 { +message("themes.orphans", "${orphans.size}") }
     if (orphans.isEmpty()) {
@@ -386,21 +401,6 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
             }
         }
     }
-}
-
-private fun kotlinx.html.TBODY.overviewRow(themes: Themes, row: ThemeRow) = tr {
-    td {
-        // The tree of the themes: a level deeper, a step to the right.
-        if (row.depth > 0) style = "padding-left: ${row.depth * 1.5}em;"
-        a(href = reportAddress(row.name)) { +row.shortName }
-        under { span(MONO) { +"${themes.prefix}${row.name}" } }
-    }
-    val figures = row.figures
-    for (count in listOf(figures.total, figures.closed, figures.open, figures.mustHave, figures.optional)) td { +"$count" }
-    td { progress(figures) }
-    td { states(figures) }
-    td { +"${row.withoutState}" }
-    td { editForms(themes, row.name) }
 }
 
 /** What a line says of an open item after its title (themes R8): its state, its release, its assignees and what it waits for. */

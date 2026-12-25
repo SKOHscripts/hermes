@@ -159,14 +159,7 @@ internal fun FlowOrPhrasingContent.risk(row: Readiness, overlap: Overlap?) {
     overlap?.previous?.let { +" · ${message("readiness.overlapsPrevious", it, overlap.previousDays!!)}" }
 }
 
-internal fun FlowContent.progressBar(row: Readiness) {
-    progress {
-        max = "100"
-        value = "${row.progressPercent}"
-        attributes["aria-label"] = message("readiness.progress")
-    }
-    +" ${message("readiness.percent", "${row.progressPercent}")}"
-}
+internal fun FlowContent.progressBar(row: Readiness) = bar(row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"))
 
 /** The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` without a profile's `dependencies`. */
 internal class VersionDashboard(val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?)
@@ -260,7 +253,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
     if (row.breakdown.isEmpty()) {
         p { +message("dashboard.states.none") }
     } else {
-        table {
+        cardTable(message("dashboard.states"), captioned = false) {
             thead {
                 tr { for (column in listOf("state", "count", "share")) th(ThScope.col) { +message("dashboard.$column") } }
             }
@@ -360,8 +353,7 @@ private fun FlowContent.roadmapBody(releases: Releases, project: String) {
     val readiness = releases.rows.associateBy { it.release }
     val today = roadmap.place(releases.today)
     p { +message("roadmap.axis", "${roadmap.axisStart}", "${roadmap.axisEnd}", "${releases.today}") }
-    table {
-        caption { +message("roadmap.caption", project) }
+    cardTable(message("roadmap.caption", project)) {
         thead { tr { for (column in listOf("release", "start", "end", "timeline", "progress", "load")) th(ThScope.col) { +message("roadmap.column.$column") } } }
         tbody {
             for (row in roadmap.rows) {
@@ -424,7 +416,7 @@ private fun FlowContent.roadmapBody(releases: Releases, project: String) {
     p { +message("roadmap.rebalancing.rule", "$WORKING_DAYS_PER_WEEK") }
     val overloaded = roadmap.rows.filter { it.excess > 0 }
     if (overloaded.isEmpty()) return p { +message("roadmap.rebalancing.none") }
-    table {
+    cardTable(message("roadmap.rebalancing"), captioned = false) {
         thead { tr { for (column in listOf("release", "remaining", "capacity", "excess", "suggestion")) th(ThScope.col) { +message("roadmap.column.$column") } } }
         tbody {
             for (row in overloaded) {

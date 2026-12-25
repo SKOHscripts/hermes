@@ -125,8 +125,8 @@ then the one user of the machine sees everything.
   children the list holds. An item with a last comment adds under its title "Last comment (<author>, <day>):
   <text>", the author or the day left out when empty, and "Last comment: <text>" when both are. The tasks of an
   item (R19) follow its row, before its children: "↳ #<number>" linking to its web address, its title with "task of
-  #<item>" under it, its state, and nothing else: a task has no box to select and no edit link, as the cache does
-  not hold it. Without a kept hierarchy the list is the one of R4.
+  #<item>" under it, its state, and nothing else, its other cells empty: a task has no box to select and no edit
+  link, as the cache does not hold it. Without a kept hierarchy the list is the one of R4.
 - **R21.** When the inventory is shown and a refresh kept a hierarchy (R19), a line above the table says how the
   read went (BKL-19): "Hierarchy at the last refresh: <n> work items read, <c> listed under their parent, <t>
   tasks."; when the comments were refused, it adds a chip "comments not read" and "The last refresh could not read
@@ -151,15 +151,15 @@ then the one user of the machine sees everything.
 
 #### Editing one work item
 
-- **R8.** When the inventory lists an open item, its row ends with "Edit #<number>", linking to
-  `/work-items/<number>/edit` with the filters of the page (BKL-03). When `GET /work-items/<number>/edit` is
-  requested for an open cached item, HERMES answers 200 with a page titled "Edit #<number> · HERMES" that shows
-  "#<number> <title>" and a form with, each under its label: the workflow state and the priority, each a list of
-  the values of the profile after "unchanged", when the profile has a `dependencies` object; the milestone, a list
-  of the open cached milestones after "unchanged"; the assignee, a list of the members of the project, read from the
-  tracker, as "<name> (<username>)" after "unchanged"; the labels to add and the labels to remove, two texts; and,
-  when the profile has themes, the themes of the cached items as boxes, ticked for those the item carries, with a
-  text for new themes (BKL-04). When the members cannot be read, the page says "The members could not be read:
+- **R8.** When the inventory lists an open item, its row ends with "Edit", labelled "Edit #<number>"
+  (`application-theme.md` R15), linking to `/work-items/<number>/edit` with the filters of the page (BKL-03). When `GET
+  /work-items/<number>/edit` is requested for an open cached item, HERMES answers 200 with a page titled "Edit #<number>
+  · HERMES" that shows "#<number> <title>" and a form with, each under its label: the workflow state and the priority,
+  each a list of the values of the profile after "unchanged", when the profile has a `dependencies` object; the
+  milestone, a list of the open cached milestones after "unchanged"; the assignee, a list of the members of the project,
+  read from the tracker, as "<name> (<username>)" after "unchanged"; the labels to add and the labels to remove, two
+  texts; and, when the profile has themes, the themes of the cached items as boxes, ticked for those the item carries,
+  with a text for new themes (BKL-04). When the members cannot be read, the page says "The members could not be read:
   <message>." in place of that list. For an item that is closed or not cached, HERMES answers 404.
 - **R9.** When `POST /work-items/<number>` is requested for an open cached item, HERMES plans one change from the form
   and the cached item. A state that is a workflow state of the profile is added, and the item's other workflow states
@@ -229,23 +229,23 @@ then the one user of the machine sees everything.
 #### The milestones
 
 - **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES": the navigation
-  (`application-theme.md` R4); the heading with the project line and the last refresh and, beside them, "Refresh",
-  which returns to this page, and "Read the history" when the tracker has one (`storage.md` R26); the notice; a card
-  of figures (`application-theme.md` R11); the cached milestones in a table; then two folded panels, "Roadmap"
-  (`forecast.md` R28) and "New milestone". The figures are the team throughput (`forecast.md` R16); "units of
-  remaining effort", the weighed work that remains in all the releases (`forecast.md` R32), written "≈ N" with one
-  decimal; "open milestones" ("open milestone" for one); and, among them, those "with a due date". Under them, after
-  a separator and in the secondary colour, the card says what was read of the history of the tracker (`storage.md`
-  R26) and what the dates of the table rest on (`forecast.md` R16, R32). The table lists the open milestones first,
-  then by due date, those without one last, then by title: the title in the monospace, linked to the inventory
-  filtered on that milestone, with the description on a line under it; the state, "open" or "closed" in a chip,
-  green when closed; the start date and the due date, a day in the monospace; the readiness of the release
-  (`forecast.md` R16, which also lists the releases that only work items name); and "Edit", which opens the form of
-  that milestone: its title, its start date and its due date as dates, its description, and its state, a list of
-  "unchanged" and "close" for an open milestone, "reopen" for a closed one (BKL-06). The panel "New milestone",
-  whose line says "its title, its dates and its description", holds the form of a creation: title, required, start
-  date, due date and description (BKL-31). An empty cache says "No milestone in the cache." above that panel,
-  without figures: "Refresh" fills it, and nothing is read from the tracker to show the page (BKL-33).
+  (`application-theme.md` R4); the heading with the project line and the last refresh and, beside them, "Refresh", which
+  returns to this page, and "Read the history" when the tracker has one (`storage.md` R26); the notice; a card of
+  figures (`application-theme.md` R11); the cached milestones in a table; then two folded panels, "Roadmap"
+  (`forecast.md` R28) and "New milestone". The figures are the team throughput (`forecast.md` R16); "units of remaining
+  effort", the weighed work that remains in all the releases (`forecast.md` R32), written "≈ N" with one decimal; "open
+  milestones" ("open milestone" for one); and, among them, those "with a due date". Under them, after a separator and in
+  the secondary colour, the card says what was read of the history of the tracker (`storage.md` R26) and what the dates
+  of the table rest on (`forecast.md` R16, R32). The table lists the open milestones first, then by due date, those
+  without one last, then by title: the title in the monospace, linked to the inventory filtered on that milestone, with
+  the description on a line under it; the state, "open" or "closed" in a chip, green when closed; the start date and the
+  due date, a day in the monospace; the readiness of the release (`forecast.md` R16, which also lists the releases that
+  only work items name); and "Edit", labelled "Edit <title>" (`application-theme.md` R15), which opens the form of that
+  milestone: its title, its start date and its due date as dates, its description, and its state, a list of "unchanged"
+  and "close" for an open milestone, "reopen" for a closed one (BKL-06). The panel "New milestone", whose line says "its
+  title, its dates and its description", holds the form of a creation: title, required, start date, due date and
+  description (BKL-31). An empty cache says "No milestone in the cache." above that panel, without figures: "Refresh"
+  fills it, and nothing is read from the tracker to show the page (BKL-33).
 - **R16.** When `POST /milestones` is requested, HERMES creates the milestone through the connector (`providers.md`
   R25) with the title, the dates and the description of the form, the title and the dates trimmed, then refreshes
   the cache (`storage.md` R16) and redirects (303) to the page, whose notice says "Milestone <title> created.". A

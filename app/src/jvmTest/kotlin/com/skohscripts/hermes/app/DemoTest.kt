@@ -28,7 +28,8 @@ class DemoTest {
                 val html = response.bodyAsText()
                 assertTrue(Regex("<dt>in the cache</dt>\\s*<dd><span class=\"figure\">12</span>").containsMatchIn(html), html)
                 assertTrue("<p class=\"muted\">example-group/example-project on 127.0.0.1 · last refresh " in html, html)
-                for (item in DemoData.workItems) assertTrue(">${item.title}<" in html, item.title)
+                // A title is followed by its line under it, or by the block of its folded values.
+                for (item in DemoData.workItems) assertTrue(Regex(">" + Regex.escape(item.title) + "\\s*<").containsMatchIn(html), item.title)
             }
             assertEquals(0, running.demo!!.writeAttempts)
         } finally {

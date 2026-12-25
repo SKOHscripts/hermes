@@ -1,0 +1,211 @@
+package com.skohscripts.hermes.app
+
+import kotlinx.html.DIV
+import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
+import kotlinx.html.TABLE
+import kotlinx.html.TD
+import kotlinx.html.TH
+import kotlinx.html.TR
+import kotlinx.html.Tag
+import kotlinx.html.ThScope
+import kotlinx.html.caption
+import kotlinx.html.div
+import kotlinx.html.progress
+import kotlinx.html.role
+import kotlinx.html.span
+import kotlinx.html.stream.createHTML
+import kotlinx.html.table
+import kotlinx.html.tabIndex
+import kotlinx.html.tbody
+import kotlinx.html.td
+import kotlinx.html.th
+import kotlinx.html.thead
+import kotlinx.html.title
+import kotlinx.html.tr
+
+/** The class of the body of a page whose main content is a wide table: it is as wide as the window, up to the wide maximum (application-theme R18). */
+internal const val WIDE = "page-data"
+
+/** The class of the card of a table of data (application-theme R17), a component of the suite theme that the application's stylesheet completes. */
+internal const val TABLE_CARD = "table-card"
+
+/** What a column of a table of data holds (application-theme R15): its kind gives it its width and the way it breaks, by its class. */
+internal enum class Kind {
+    /** The title or the name that says what the row is: it takes the room the others leave, and holds the folded values. */
+    MAIN,
+
+    /** A number, a version, an identifier. */
+    KEY,
+
+    /** A day, or a day and what follows it. */
+    DATE,
+
+    /** One chip. */
+    STATE,
+
+    /** A figure to compare down the column. */
+    NUMBER,
+
+    /** A name, a short free text: the kind of a column that names none. */
+    TEXT,
+
+    /** Chips. */
+    LABELS,
+
+    /** A bar and its percentage. */
+    PROGRESS,
+
+    /** A link or a menu of the row. */
+    ACTIONS,
+
+    /** The fields of a row: never folded, since a field cannot be written twice. */
+    CONTROLS,
+
+    /** The box of a row. */
+    CHECK;
+
+    /** The class of a header and of a cell of this kind. */
+    val css: String get() = "col-${name.lowercase()}"
+}
+
+/** The least and the greatest rank of a column that folds (application-theme R16): the greatest folds first. */
+internal val RANKS = 2..5
+
+/**
+ * A column of a table of data (application-theme R15, R16): its [name], which its header shows and which precedes
+ * its value once folded, its [kind], and its [rank] when it folds into the main cell under a width of the card.
+ * [cell] writes what the column holds for a row, in its cell and in the line of the folded value alike. [head]
+ * writes a header that is not the name alone (the box that selects every row), and [mark] an attribute of the cell
+ * of a row (the step of a level of a tree).
+ */
+internal class Column<R>(
+    val name: String,
+    val kind: Kind = Kind.TEXT,
+    val rank: Int? = null,
+    val head: (TH.() -> Unit)? = null,
+    val mark: (TD.(R) -> Unit)? = null,
+    val cell: FlowContent.(R) -> Unit,
+) {
+    init {
+        require(rank == null || rank in RANKS) { "the rank of a column is one of $RANKS" }
+        require(rank == null || kind !in listOf(Kind.MAIN, Kind.CONTROLS, Kind.CHECK)) { "a $kind column never folds" }
+    }
+
+    /** The classes of its header and of its cells: its kind, and its rank when it has one. */
+    val classes: String get() = if (rank == null) kind.css else "${kind.css} fold-$rank"
+}
+
+/**
+ * The card of a table of data (application-theme R17): a region that the keyboard reaches, with the [name] of the
+ * table, its caption or the heading it follows. The card scrolls sideways when its table lacks room, and the page
+ * does not. A page wraps with it a table that it still writes by hand.
+ */
+internal fun FlowContent.tableCard(name: String, content: DIV.() -> Unit) = div(TABLE_CARD) {
+    role = "region"
+    tabIndex = "0"
+    attributes["aria-label"] = name
+    content()
+}
+
+/**
+ * A table that a page writes by hand, in its card (application-theme R17): [name] names the card, and is the
+ * caption of the table unless the heading that precedes the table already says it ([captioned]).
+ */
+internal fun FlowContent.cardTable(name: String, captioned: Boolean = true, content: TABLE.() -> Unit) = tableCard(name) {
+    table {
+        if (captioned) caption { +name }
+        content()
+    }
+}
+
+/**
+ * A table of data in its card (application-theme R15 to R17): one header and one cell per column for each of
+ * [rows], with the classes of the kind and of the rank of the column, and, in the main cell, the line of each
+ * column that folds. The card is named by [caption], which the table shows, or by [name] when the heading that
+ * precedes the table says what it is. [row] writes an attribute of the row of an item.
+ */
+internal fun <R> FlowContent.dataTable(
+    columns: List<Column<R>>, rows: Iterable<R>, caption: String? = null, name: String? = caption, row: (TR.(R) -> Unit)? = null,
+) {
+    val folding = columns.filter { it.rank != null }
+    require(folding.isEmpty() || columns.count { it.kind == Kind.MAIN } == 1) { "the columns that fold need one main column" }
+    tableCard(requireNotNull(name) { "a table of data has a caption or a name" }) {
+        table {
+            if (caption != null) caption { +caption }
+            thead {
+                tr {
+                    for (column in columns) th(ThScope.col, column.classes) { column.head?.invoke(this) ?: +column.name }
+                }
+            }
+            tbody {
+                for (item in rows) {
+                    tr {
+                        row?.invoke(this, item)
+                        for (column in columns) {
+                            td(column.classes) {
+                                column.mark?.invoke(this, item)
+                                column.cell(this, item)
+                                if (column.kind == Kind.MAIN) folded(folding, item)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A label of the tracker in a chip (application-theme R15): a long one is cut by the stylesheet, and its title holds the whole of it. */
+internal fun FlowOrPhrasingContent.labelChip(label: String) = span("chip") {
+    title = label
+    +label
+}
+
+/**
+ * A bar and its percentage (application-theme R15): the bar takes the room its column has, and [text] follows it
+ * on its line. [name] says what the bar measures to who does not see it, and [note] what the row adds, under them.
+ */
+internal fun FlowContent.bar(percent: Int, text: String, name: String, note: String? = null) {
+    span("bar") {
+        progress {
+            max = "100"
+            value = "$percent"
+            attributes["aria-label"] = name
+        }
+        span("bar-value") { +text }
+    }
+    if (note != null) span("bar-note $SECONDARY") { +note }
+}
+
+/**
+ * The name of the action of a row (application-theme R13, R15): the short [word] that its column shows, with the
+ * [label] that says the row for who does not see what is around it.
+ */
+internal fun Tag.rowAction(word: String, label: String) {
+    attributes["aria-label"] = label
+    text(word)
+}
+
+/**
+ * The lines of the values of the [columns] that fold, in the main cell of [item] (application-theme R16): each with
+ * the name of its column before it, written by the function that writes its cell. The stylesheet draws a line when
+ * it hides the column. An empty value writes nothing; the chips of the labels come last, on a line of their own,
+ * and they and the link of an action say what they are without a name.
+ */
+private fun <R> TD.folded(columns: List<Column<R>>, item: R) {
+    val held = columns.filter { column -> createHTML(prettyPrint = false).span { column.cell(this, item) } != "<span></span>" }
+    if (held.isEmpty()) return
+    div("folded") {
+        // A stable sort: the labels after the others, each group in the order of the columns.
+        for (column in held.sortedBy { it.kind == Kind.LABELS }) {
+            span(if (column.kind == Kind.LABELS) "folded-${column.rank} folded-labels" else "folded-${column.rank}") {
+                if (column.kind != Kind.LABELS && column.kind != Kind.ACTIONS) {
+                    span("folded-name") { +column.name }
+                    +" "
+                }
+                column.cell(this, item)
+            }
+        }
+    }
+}

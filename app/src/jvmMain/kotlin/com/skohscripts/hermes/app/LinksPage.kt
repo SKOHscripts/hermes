@@ -646,8 +646,7 @@ private fun FlowOrPhrasingContent.subRequestMark() = span {
  */
 private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: Map<Long, WorkItem>, requestAddress: String?) {
     p(SECONDARY) { +message("links.workItems.hint") }
-    table {
-        caption { +message("links.workItems.caption", workItems.size) }
+    cardTable(message("links.workItems.caption", workItems.size)) {
         thead {
             tr {
                 for (column in listOf("workItem", "requests", "check")) th(ThScope.col) { +message("links.workItems.column.$column") }
@@ -691,10 +690,9 @@ private fun FlowContent.linkTable(
     query: LinkQuery,
     canSync: Boolean,
     stakeholders: List<Stakeholder>,
-) = table {
+) = cardTable(caption) {
     val owner = stakeholders.first { it.owner }.id
     val back = query.query
-    caption { +caption }
     thead {
         tr {
             for (column in listOf("request", "status", if (query.byVersion) "batch" else "version", "fields", "synced", "workItems")) th(ThScope.col) { +message("links.column.$column") }

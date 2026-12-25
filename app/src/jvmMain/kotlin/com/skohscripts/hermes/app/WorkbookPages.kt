@@ -155,8 +155,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
                     }
                     if (done.divergences.isNotEmpty()) {
                         h2 { +message("workbook.report.divergences") }
-                        table {
-                            caption { +message("workbook.report.divergences.caption") }
+                        cardTable(message("workbook.report.divergences.caption")) {
                             thead {
                                 tr { for (column in listOf("request", "value", "old", "new")) th(ThScope.col) { +message("workbook.report.column.$column") } }
                             }

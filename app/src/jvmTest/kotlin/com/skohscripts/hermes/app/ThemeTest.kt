@@ -210,8 +210,8 @@ class ThemeTest {
                 // The inventory, after the tables that the folded panels hold.
                 val table = html.substringAfter("<form action=\"/work-items/bulk?state=open\"").substringBefore("</table>")
                 for (part in listOf(
-                    "<span class=\"$MONO\"><a href=", "<td><span class=\"$MONO\">0.2</span></td>", "<td><span class=\"$MONO\">2026-",
-                    "<span class=\"chips\"><span class=\"chip\">", "<td><span class=\"chip\">open</span></td>",
+                    "<span class=\"$MONO\"><a href=", "<td class=\"col-key fold-3\"><span class=\"$MONO\">0.2</span></td>", "<td class=\"col-date fold-4\"><span class=\"$MONO\">2026-",
+                    "<span class=\"chips\"><span class=\"chip\" title=", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
                 )) assertTrue(part in table, part)
             }
         } finally {

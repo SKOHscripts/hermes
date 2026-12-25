@@ -217,44 +217,43 @@ private fun FlowContent.choices(view: TriageView, criteria: List<Criterion>, que
     }
 }
 
-/** The rows, each with its form: one list per criterion that has a value to offer (categorisation R10, R11). */
-private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, query: TriageQuery, project: String) = table {
-    caption { +message("categorise.caption", project) }
-    thead {
-        tr {
-            for (column in listOf("item", "author", "created")) th(ThScope.col) { +message("categorise.column.$column") }
-            for (criterion in criteria) th(ThScope.col) { +criterion.name }
-            for (column in listOf("score", "fix")) th(ThScope.col) { +message("categorise.column.$column") }
-        }
-    }
-    tbody {
-        for (row in view.rows) {
-            val item = row.item
+/**
+ * The rows, each with its form (categorisation R10, R11): the criteria share the cell of the fields, each under its
+ * name with one list when it has a value to offer, so that the other columns fold (application-theme R16).
+ */
+private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, query: TriageQuery, project: String) {
+    fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Categorised) -> Unit) = Column(message("categorise.column.$name"), kind, rank, cell = cell)
+    val columns = listOf(
+        column("item", Kind.MAIN) { row ->
+            span(MONO) { linked("#${row.item.number}", row.item.webUrl) }
+            +" ${row.item.title}"
+        },
+        column("author", Kind.TEXT, 4) { row -> +(row.item.author ?: message("categorise.unknownAuthor")) },
+        column("created", Kind.DATE, 4) { row -> row.item.createdAt?.take(10)?.let { span(MONO) { +it } } },
+        column("score", Kind.STATE, 2) { row -> chip("${row.score}/${criteria.size}", "short".takeIf { row.score < criteria.size }) },
+        column("fix", Kind.CONTROLS) { row ->
             val offered = criteria.indices.map { rank -> view.choices[rank] - row.values[rank].toSet() }
-            tr {
-                td {
-                    span(MONO) { linked("#${item.number}", item.webUrl) }
-                    +" ${item.title}"
+            div("controls") {
+                criteria.forEachIndexed { rank, criterion ->
+                    span("control") {
+                        span("control-name") { +criterion.name }
+                        cell(row, rank, criterion, offered[rank])
+                    }
                 }
-                td { +(item.author ?: message("categorise.unknownAuthor")) }
-                td { span(MONO) { +item.createdAt?.take(10).orEmpty() } }
-                criteria.forEachIndexed { rank, criterion -> td { cell(row, rank, criterion, offered[rank]) } }
-                td { chip("${row.score}/${criteria.size}", "short".takeIf { row.score < criteria.size }) }
-                td {
-                    if (offered.any { it.isNotEmpty() }) {
-                        form(action = "/categorisation/${item.number}", method = FormMethod.post) {
-                            id = "fix-${item.number}"
-                            hiddenInput(name = "back") { value = query.query }
-                            button(type = ButtonType.submit) {
-                                attributes["aria-label"] = message("categorise.saveLabel", "${item.number}")
-                                +message("edit.save")
-                            }
+                if (offered.any { it.isNotEmpty() }) {
+                    form(action = "/categorisation/${row.item.number}", method = FormMethod.post) {
+                        id = "fix-${row.item.number}"
+                        hiddenInput(name = "back") { value = query.query }
+                        button(type = ButtonType.submit) {
+                            attributes["aria-label"] = message("categorise.saveLabel", "${row.item.number}")
+                            +message("edit.save")
                         }
                     }
                 }
             }
-        }
-    }
+        },
+    )
+    dataTable(columns, view.rows, caption = message("categorise.caption", project))
 }
 
 /** What a row has for one criterion, and the list of the values it could get. */
@@ -264,7 +263,7 @@ private fun FlowContent.cell(row: Categorised, rank: Int, criterion: Criterion, 
     span("chips") {
         if (values.isEmpty()) chip(message("categorise.missing"), "short")
         for (value in values) {
-            chip(value)
+            labelChip(value)
             if (value in row.imprecise) chip(message("categorise.toSpecify"), "short")
         }
     }

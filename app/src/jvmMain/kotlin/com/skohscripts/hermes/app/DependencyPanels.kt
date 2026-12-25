@@ -63,7 +63,7 @@ internal fun FlowContent.versionInversionAlert(panels: DependencyPanels) {
     if (panels.inversions.isEmpty()) return
     h2 { +message("inversions.heading", panels.inversions.size) }
     p { +message("inversions.hint") }
-    table {
+    cardTable(message("inversions.heading", panels.inversions.size), captioned = false) {
         thead {
             tr {
                 for (column in listOf("item", "release", "blocker", "blockerRelease")) th(ThScope.col) { +message("inversions.column.$column") }
@@ -107,8 +107,7 @@ internal fun FlowContent.dependencyPanel(panels: DependencyPanels, withOrder: Bo
                 }
             }
         }
-        table {
-            caption { +message("dependencyPanel.caption", panels.blocked.size) }
+        cardTable(message("dependencyPanel.caption", panels.blocked.size)) {
             thead {
                 tr {
                     for (column in listOfNotNull("item", "title", "themes".takeIf { withThemes }, "blocking", "lifted", "since", "status")) {

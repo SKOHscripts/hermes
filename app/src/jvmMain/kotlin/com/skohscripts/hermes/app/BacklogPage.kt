@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.backlog.ChildTask
 import com.skohscripts.hermes.core.backlog.Hierarchy
 import com.skohscripts.hermes.core.backlog.Hygiene
 import com.skohscripts.hermes.core.backlog.backlogCsvRows
@@ -39,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.BODY
 import kotlinx.html.FlowContent
+import kotlinx.html.TH
 import kotlinx.html.ButtonType
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
@@ -79,6 +81,9 @@ import java.time.LocalDate
 
 /** The hygiene window, in days, until it is a setting (backlog § Business rules). */
 internal const val STALE_DAYS = 30
+
+/** A row of the inventory (backlog R4, R20): a work item of the cache, or one of its tasks, which is only read. */
+private class InventoryRow(val item: WorkItem, val task: ChildTask? = null)
 
 /** What the page of work items shows (backlog R1 to R6). */
 private class BacklogModel(
@@ -176,7 +181,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             )
             call.respondHtml {
                 pageHead(message("backlog.title"))
-                body { backlog(model, call.viewer) }
+                body(WIDE) { backlog(model, call.viewer) }
             }
         }
         get("/work-items.csv") {
@@ -258,86 +263,70 @@ private fun BODY.backlog(model: BacklogModel, viewer: Viewer?) {
     val milestones = model.milestones
     val themes = model.profile.dependencies?.themes
     form(action = address(filter, "/work-items/bulk"), method = FormMethod.post) {
-        table {
-            caption { +message("backlog.caption", delivery.project) }
-            thead {
-                tr {
-                    th(ThScope.col) {
-                        // Shown by the script that works it: without scripts each row has its own box.
-                        input(type = InputType.checkBox) {
-                            id = "select-all"
-                            hidden = true
-                            attributes["aria-label"] = message("bulk.all")
-                        }
+        val hierarchy = model.hierarchy ?: Hierarchy()
+        val order = inventoryOrder(model.items, hierarchy.parents)
+        val addresses = model.cached.associate { it.number to it.webUrl }
+        val scores = order.items.associate { it.number to completeness(it, model.profile.dependencies?.workflowStates, themes) }
+        // Each item, then its tasks, which the cache does not hold: read only, without a box (backlog R20).
+        val rows = order.items.flatMap { item -> listOf(InventoryRow(item)) + hierarchy.tasks[item.number].orEmpty().map { InventoryRow(item, it) } }
+        fun column(name: String, kind: Kind, rank: Int? = null, head: (TH.() -> Unit)? = null, cell: FlowContent.(InventoryRow) -> Unit) =
+            Column(message("backlog.column.$name"), kind, rank, head, cell = cell)
+        // What a column says of an item; a task has its number, its title and its state only.
+        fun ofItem(cell: FlowContent.(WorkItem) -> Unit): FlowContent.(InventoryRow) -> Unit = { row -> if (row.task == null) cell(row.item) }
+        val columns = listOf(
+            Column(
+                message("bulk.all"), Kind.CHECK,
+                head = {
+                    // Shown by the script that works it: without scripts each row has its own box.
+                    input(type = InputType.checkBox) {
+                        id = "select-all"
+                        hidden = true
+                        attributes["aria-label"] = message("bulk.all")
                     }
-                    for (column in listOf("item", "title", "state", "type", "milestone", "assignees", "labels", "completeness", "updated", "edit")) {
-                        th(ThScope.col) { +message("backlog.column.$column") }
+                },
+                cell = ofItem { item ->
+                    input(type = InputType.checkBox, name = "item") {
+                        value = "${item.number}"
+                        attributes["aria-label"] = message("bulk.select", "${item.number}")
                     }
-                }
-            }
-            tbody {
-                val hierarchy = model.hierarchy ?: Hierarchy()
-                val order = inventoryOrder(model.items, hierarchy.parents)
-                val addresses = model.cached.associate { it.number to it.webUrl }
-                for (item in order.items) {
-                    val score = completeness(item, model.profile.dependencies?.workflowStates, themes)
-                    val parent = order.children[item.number]
-                    tr {
-                        td {
-                            input(type = InputType.checkBox, name = "item") {
-                                value = "${item.number}"
-                                attributes["aria-label"] = message("bulk.select", "${item.number}")
-                            }
-                        }
-                        td {
-                            if (parent != null) childMark()
-                            span(MONO) { linked("#${item.number}", item.webUrl) }
-                        }
-                        td {
-                            +item.title
-                            if (parent != null) under { +message("hierarchy.childOf"); +" "; linked("#$parent", addresses[parent]) }
-                            order.childCounts[item.number]?.let { under { +message("hierarchy.children", it) } }
-                            hierarchy.lastComments[item.number]?.let { comment ->
-                                val by = listOf(comment.author, comment.day).filter { it.isNotEmpty() }.joinToString(", ")
-                                under { +(if (by.isEmpty()) message("hierarchy.lastComment.bare", comment.excerpt) else message("hierarchy.lastComment", by, comment.excerpt)) }
-                            }
-                        }
-                        td { stateChip(item.state == WorkItemState.OPEN) }
-                        td { +message("type.${itemType(item.number, model.tracked).word()}") }
-                        td { item.milestone?.takeIf(String::isNotEmpty)?.let { span(MONO) { +it } } }
-                        td { +item.assignees.joinToString(", ") }
-                        td { if (item.labels.isNotEmpty()) span("chips") { for (label in item.labels) chip(label) } }
-                        td {
-                            // An incomplete item is to watch: an outline, and what is missing in words under it.
-                            chip("${score.points}/${score.possible}", "short".takeIf { score.missing.isNotEmpty() })
-                            if (score.missing.isNotEmpty()) under { +score.missing.joinToString(", ") { message("completeness.missing", message("completeness.$it")) } }
-                        }
-                        td { item.updatedAt?.take(10)?.let { span(MONO) { +it } } }
-                        td {
-                            if (item.state == WorkItemState.OPEN) a(href = address(filter, "/work-items/${item.number}/edit")) { +message("backlog.edit", "${item.number}") }
-                        }
-                    }
-                    // The tasks of the item, which the cache does not hold: read only, without a box (backlog R20).
-                    for (task in hierarchy.tasks[item.number].orEmpty()) {
-                        tr {
-                            td {}
-                            td {
-                                childMark()
-                                span(MONO) { linked("#${task.number}", task.webUrl) }
-                            }
-                            td {
-                                +task.title
-                                under { +message("hierarchy.taskOf"); +" "; linked("#${item.number}", item.webUrl) }
-                            }
-                            td { stateChip(task.open) }
-                            td {
-                                colSpan = "7"
-                            }
-                        }
+                },
+            ),
+            column("item", Kind.KEY) { row ->
+                if (row.task != null || order.children[row.item.number] != null) childMark()
+                span(MONO) { if (row.task != null) linked("#${row.task.number}", row.task.webUrl) else linked("#${row.item.number}", row.item.webUrl) }
+            },
+            column("title", Kind.MAIN) { row ->
+                val item = row.item
+                if (row.task != null) {
+                    +row.task.title
+                    under { +message("hierarchy.taskOf"); +" "; linked("#${item.number}", item.webUrl) }
+                } else {
+                    +item.title
+                    order.children[item.number]?.let { parent -> under { +message("hierarchy.childOf"); +" "; linked("#$parent", addresses[parent]) } }
+                    order.childCounts[item.number]?.let { under { +message("hierarchy.children", it) } }
+                    hierarchy.lastComments[item.number]?.let { comment ->
+                        val by = listOf(comment.author, comment.day).filter { it.isNotEmpty() }.joinToString(", ")
+                        under { +(if (by.isEmpty()) message("hierarchy.lastComment.bare", comment.excerpt) else message("hierarchy.lastComment", by, comment.excerpt)) }
                     }
                 }
-            }
-        }
+            },
+            column("state", Kind.STATE, 2) { row -> stateChip(row.task?.open ?: (row.item.state == WorkItemState.OPEN)) },
+            column("type", Kind.KEY, 4, cell = ofItem { item -> +message("type.${itemType(item.number, model.tracked).word()}") }),
+            column("milestone", Kind.KEY, 3, cell = ofItem { item -> item.milestone?.takeIf(String::isNotEmpty)?.let { span(MONO) { +it } } }),
+            column("assignees", Kind.TEXT, 4, cell = ofItem { item -> +item.assignees.joinToString(", ") }),
+            column("labels", Kind.LABELS, 5, cell = ofItem { item -> if (item.labels.isNotEmpty()) span("chips") { for (label in item.labels) labelChip(label) } }),
+            column("completeness", Kind.TEXT, 3, cell = ofItem { item ->
+                // An incomplete item falls short: an outline, and what is missing in words under it.
+                val score = scores.getValue(item.number)
+                chip("${score.points}/${score.possible}", "short".takeIf { score.missing.isNotEmpty() })
+                if (score.missing.isNotEmpty()) under { +score.missing.joinToString(", ") { message("completeness.missing", message("completeness.$it")) } }
+            }),
+            column("updated", Kind.DATE, 4, cell = ofItem { item -> item.updatedAt?.take(10)?.let { span(MONO) { +it } } }),
+            column("edit", Kind.ACTIONS, 2, cell = ofItem { item ->
+                if (item.state == WorkItemState.OPEN) a(href = address(filter, "/work-items/${item.number}/edit")) { rowAction(message("backlog.column.edit"), message("backlog.edit", "${item.number}")) }
+            }),
+        )
+        dataTable(columns, rows, caption = message("backlog.caption", delivery.project))
         fieldSet {
             legend { +message("bulk.heading") }
             p {

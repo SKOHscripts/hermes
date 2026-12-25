@@ -58,8 +58,7 @@ internal fun FlowContent.teamFlow(flow: TeamFlow) = fold(message("flow.heading")
         if (bottlenecks.isEmpty()) {
             p { +message("flow.bottlenecks.none") }
         } else {
-            table {
-                caption { +message("flow.bottlenecks") }
+            cardTable(message("flow.bottlenecks")) {
                 thead { tr { for (column in listOf("state", "count", "median", "max", "oldest")) th(ThScope.col) { +message("flow.column.$column") } } }
                 tbody {
                     for (row in bottlenecks) {
@@ -92,8 +91,7 @@ internal fun FlowContent.teamFlow(flow: TeamFlow) = fold(message("flow.heading")
             +message("flow.stuck.counts", counts[0], threshold(delivery.days), counts[1], threshold(delivery.medianDays), counts[2])
             if (stuck.total > stuck.rows.size) +" ${message("flow.stuck.listed", "${stuck.rows.size}", "${stuck.total}")}"
         }
-        table {
-            caption { +message("flow.stuck") }
+        cardTable(message("flow.stuck")) {
             thead { tr { for (column in listOf("item", "state", "milestone", "age", "level")) th(ThScope.col) { +message("flow.column.$column") } } }
             tbody {
                 for (row in stuck.rows) {

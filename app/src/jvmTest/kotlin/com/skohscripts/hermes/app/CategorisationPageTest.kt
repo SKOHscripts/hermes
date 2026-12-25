@@ -106,10 +106,12 @@ class CategorisationPageTest {
                 "<label><input type=\"checkbox\" name=\"complete\" value=\"1\"> Show the complete ones</label>",
                 "<button name=\"missing\" type=\"submit\" value=\"\">Filter</button></form>",
                 "<caption>Work items to categorise of $PROJECT</caption>",
-                "<span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a></span> Export &lt;all&gt;", "<td><span class=\"mono\">2026-03-16</span></td>",
+                "<span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a></span> Export &lt;all&gt;", "<td class=\"col-date fold-4\"><span class=\"mono\">2026-03-16</span></td>",
                 // What a row has is in chips, what it lacks or must specify in outlined ones, as its score while a criterion is missing.
-                "<span class=\"chips\"><span class=\"chip\">theme:billing</span><span class=\"chip chip-short\">to specify</span></span>",
-                "<span class=\"chips\"><span class=\"chip chip-short\">missing</span></span>", "<td><span class=\"chip chip-short\">2/3</span></td>",
+                "<span class=\"chips\"><span class=\"chip\" title=\"theme:billing\">theme:billing</span><span class=\"chip chip-short\">to specify</span></span>",
+                "<span class=\"chips\"><span class=\"chip chip-short\">missing</span></span>", "<td class=\"col-state fold-2\"><span class=\"chip chip-short\">2/3</span></td>",
+                // The criteria share the cell of "Fix", each under its name.
+                "<td class=\"col-controls\"><div class=\"controls\"><span class=\"control\"><span class=\"control-name\">Priority</span>",
                 "<select name=\"label\" form=\"fix-12\" aria-label=\"Theme of #12\">", "<option value=\"\">add none</option>", "<option value=\"\">no change</option>",
                 "<option>theme:billing:invoices</option>", "<form action=\"/categorisation/12\" method=\"post\" id=\"fix-12\">",
                 "<input type=\"hidden\" name=\"back\" value=\"\">", "<button type=\"submit\" aria-label=\"Save the labels of #12\">Save</button>",
@@ -117,16 +119,15 @@ class CategorisationPageTest {
             )) assertTrue(part in flat(html), "$part\n${flat(html)}")
             assertEquals(listOf("open work items complete: 25 % (1 of 4)", "to complete: 3", "Priority to complete: 2", "Theme to complete: 3", "State to complete: 1"), figures(html))
             assertFalse("<a href=\"/categorisation" in html.substringAfterLast("</nav>"), html)
-            assertEquals(listOf("Work item", "Author", "Created", "Priority", "Theme", "State", "Score", "Fix"), rows(html)[0])
+            assertEquals(listOf("Work item", "Author", "Created", "Score", "Fix"), rows(html)[0])
             val table = listed(html)
             assertEquals(listOf("#12 Export <all>", "#13 Import", "#16 Bare"), table.map { it[0] })
             assertEquals(listOf("ana", "unknown", "unknown"), table.map { it[1] })
             assertEquals(listOf("2026-03-16", "2026-03-10", ""), table.map { it[2] })
-            assertEquals(listOf("2/3", "1/3", "0/3"), table.map { it[6] })
+            assertEquals(listOf("2/3", "1/3", "0/3"), table.map { it[3] })
             // #12: its priority and the other one offered; a theme to specify; its state.
-            assertEquals("priority::1 no change priority::2", table[0][3])
-            assertEquals("theme:billing to specify add none theme:billing:invoices theme:search", table[0][4])
-            assertTrue(table[1][3].startsWith("missing no change priority::1") && table[1][5].startsWith("state::qa no change state::doing"), "${table[1]}")
+            assertTrue(table[0][4].startsWith("Priority priority::1 no change priority::2 Theme theme:billing to specify add none theme:billing:invoices theme:search State "), table[0][4])
+            assertTrue(table[1][4].startsWith("Priority missing no change priority::1") && " State state::qa no change state::doing" in table[1][4], "${table[1]}")
             assertFalse("No label yet under" in html)
 
             // Every choice at once: the window, one criterion, the complete ones, the least filled first.

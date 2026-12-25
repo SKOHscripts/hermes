@@ -305,7 +305,7 @@ private fun FlowContent.capacityPanel(plan: ReleasePlan, throughput: Throughput)
 private fun FlowContent.capacityTable(dated: List<ReleaseLoad>, others: List<ReleaseLoad>, throughput: Throughput) {
     throughputLine(throughput)
     p { +message("capacity.rule") }
-    table {
+    cardTable(message("capacity.title"), captioned = false) {
         thead {
             tr {
                 for (column in listOf("release", "open", "due", "weeksLeft", "rate")) th(ThScope.col) { +message("capacity.column.$column") }
@@ -449,8 +449,7 @@ private fun FlowContent.initiativesForm(model: ToDoModel) {
     }
     p { +message("initiatives.help") }
     form(action = "/to-do/initiatives", method = FormMethod.post) {
-        table {
-            caption { +message("initiatives.caption") }
+        cardTable(message("initiatives.caption")) {
             thead {
                 tr {
                     for (column in listOf("rank", "name", "themes", "weight")) th(ThScope.col) { +message("initiatives.$column") }

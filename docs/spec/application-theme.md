@@ -1,9 +1,11 @@
 # Application theme
 
 _Role: the look of the application's pages: the suite theme that every page loads from the application itself, the
-header with the navigation on two rows and the session, the application's own stylesheet, and the script that keeps
-the scroll of a page across its forms. Files covered: `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Theme.kt`,
-`app/src/jvmMain/resources/assets/app.css`, `app/src/jvmMain/resources/assets/app.js`. Tests: `ThemeTest.kt`,
+header with the navigation on two rows and the session, the application's own stylesheet, the tables of data whose
+columns fold, and the script that keeps the scroll of a page across its forms and the header of a table in view.
+Files covered: `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Theme.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Tables.kt`, `app/src/jvmMain/resources/assets/app.css`,
+`app/src/jvmMain/resources/assets/app.js`, `tools/layout_check.mjs`. Tests: `ThemeTest.kt`, `TablesTest.kt`,
 `MilestonesPageTest.kt`, `ReportPageTest.kt`, `tools/test_application_theme.py`._
 
 Status: implemented on 2026-12-19 (#37). The theme itself (tokens, shared components, fonts) is specified in
@@ -12,8 +14,12 @@ owner asked for after the first real use (#204) comes in steps: the navigation o
 2026-12-24, with the main button of a page, the project line in the secondary colour and the tables that scroll in
 their card on a narrow screen; the title of a page with its line and its buttons, the card of figures and the
 folded panel on 2026-12-24 too, the last two on "To do" first, then the chips of the tables and the filters on one
-line, page by page; the menu of a filter of several values and of the forms of a row came with "Links".
-Tickets: #37, #204.
+line, page by page; the menu of a filter of several values and of the forms of a row came with "Links". After a
+week of real use the owner found that tables went past the right edge and that every text looked alike (#242): the
+design approved on 2026-12-25 comes in lots, the suite theme first (SKOHscripts/wip#74), then the tables whose columns
+fold and never widen the page (R15 to R18, #243, implemented on 2026-12-25); the forms on a grid and the run of the
+check of R17 by CI follow in the same lot.
+Tickets: #37, #204, #242, #243.
 
 ## 1. Business need
 
@@ -59,10 +65,10 @@ no value of its own and nothing fetched from elsewhere.
   note), the tiles of the home page. It writes no colour, length or font of its own: every value reads a token. No
   page writes a style of its own either: only what a copy takes keeps inline styles (the to-do list, the summary of
   a theme, the table of the links to copy), and a drawing, the burn-up of a version or the bar of a release, takes
-  its size from the stylesheet. No page is wider than a screen of 360 px: under 40rem of width, a table wider than
-  the page scrolls sideways inside its card, and a word longer than its line, the path of a file, breaks. A card of
-  the application, the card of a table and a group of fields, has the hairline edge of the theme's cards (theme
-  R12). Under its title, a page that reads the project names it and its tracker in one line, in the secondary colour.
+  its size from the stylesheet. No page scrolls sideways, at any width from 360 px (R17), and a word longer than
+  its line, the path of a file, breaks. A card of the application, the card of a table and a group of fields, has
+  the hairline edge of the theme's cards (theme R12). Under its title, a page that reads the project names it and
+  its tracker in one line, in the secondary colour.
 - **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
   followed, it is shown at the scroll position it was left at (CFG-35).
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and loses
@@ -155,9 +161,9 @@ no value of its own and nothing fetched from elsewhere.
   that are chosen, in the secondary colour; the panel lists one box per value, and scrolls when the list is long.
   The menus of a page share a name, so that a browser that knows it keeps one of them open at a time; the others
   let several stay open. An open panel is drawn above the header of a table. The name of the menu of a row is a
-  short word, with a label that says the row for who does not see it ("Edit the link of request #<number>"). On a
-  narrow screen the menu of a row opens inside its cell, which the table scrolls to. "Links" is the first page with
-  both (`links.md` R3, R18).
+  short word, with a label that says the row for who does not see it ("Edit the link of request #<number>"). In a
+  table that scrolls in its card (R17) the menu of a row opens inside its cell, which the card scrolls to, since
+  the card would cut a panel drawn over it. "Links" is the first page with both (`links.md` R3, R18).
 - **R14.** When something leaves the application, a list copied into a mail (`work-queues.md` R33), the table for an
   e-mail or the PDF of the links (`exports-and-sharing.md` R4 to R7), it is written on a light sheet in the light
   colours of the suite theme, as a mail or a PDF has no dark theme to follow: the colour of the text, the secondary
@@ -167,6 +173,62 @@ no value of its own and nothing fetched from elsewhere.
   tokens of the `wip` pin, as the PDF of a release note reads them (`release-notes.md` R12): no file of the
   application types a colour of a page or of a document by hand. The colour of a theme label created on the tracker
   is data, not a style (`themes.md` R12).
+- **R15.** Every column of a table of data has a kind, which gives it its width and the way it breaks, so that a
+  table shares its width by what its columns hold and not by the length of their headers:
+
+  | Kind | What it holds | Rule |
+  |---|---|---|
+  | main | the title or the name that says what the row is, with its secondary lines | wraps anywhere; takes the room the others leave; 16rem at least, 12rem in a card under 56rem, 8rem under 36rem |
+  | key | a number, a version, an identifier | one line, as wide as its contents |
+  | date | a day, or a day and what follows it | the day on one line, 6rem at least, even while the column is empty; words wrap under it |
+  | state | one chip | one line |
+  | number | a figure to compare down the column | one line, right-aligned, tabular figures |
+  | text | a name, a short free text | wraps; 9rem at least, no least width in a card under 56rem |
+  | labels | chips | the chips wrap and never widen their column; 12rem at least; a chip longer than 16rem, or than its cell, is cut with an ellipsis, its whole text in its title |
+  | progress | a bar and its percentage | the bar takes the room, 3rem at least, with its percentage beside it and what the row adds under them; 9rem at least, no least width in a card under 56rem; the percentage without its bar under 36rem |
+  | actions | a link or the forms of the row | one line; the name is the word of its column, "Edit", with a label that says the row (R13); forms opened in the cell wrap, and closed they take no width |
+  | controls | the fields of a row | the fields wrap in the cell, each under its name; 20rem, or half of the card when it is narrower; in a card under 36rem the row is a block, what names it then its fields, and the table shows no header |
+  | check | the box of a row | the box alone |
+
+  A header wraps, stands on the last line of its row and never asks for more than its longest word. A cell has 8 px
+  on each side, 16 px against an edge of the card. A table of data is every table of a page but the ones a copy
+  takes (R14), which keep their inline styles. A column that names no kind is a text. The tables that a page still
+  writes cell by cell, those without a rank (R16), give their columns no kind yet: their cells wrap as a text does,
+  without a least width, and they follow R17.
+- **R16.** A column may have a rank from 2 to 5; a column without one is always shown. When the card of the table is
+  narrower than 36rem, the columns of rank 2 and over fold; under 56rem those of rank 3 and over; under 76rem those
+  of rank 4 and over; under 96rem those of rank 5. A folded column is not drawn, and its value is shown in the
+  main cell of the row, on a secondary line, as its name then its value, which wrap as one; the chips of a folded
+  column of labels come last, on their own line, and they and the link of an action say what they are without a
+  name. Nothing a row says disappears: the page writes the value in its column and in the main cell, and the
+  stylesheet draws one of the two at every width, never both. An empty value writes no line. The main column, a
+  column of controls and the box of a row never fold: a field cannot be written twice. The widths are those of the
+  card, not of the window, so that a table in a folded panel follows its own room. The ranks of the four widest
+  tables:
+
+  | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
+  |---|---|---|---|---|---|
+  | "Work items" | box, number, title | state, edit | milestone, completeness | type, assignees, updated | labels |
+  | "Milestones" | title, progress, edit | projected end, risk | state, due date | done, remaining, cautious date | start date |
+  | "Themes" | name, progress, edit | work items | closed, open, states | must-have, optional, without state | |
+  | "Categorise" | work item, fix | score | | author, created | |
+
+  The other tables have no rank yet: they follow R15 and R17.
+- **R17.** No page scrolls sideways, at any width of the window from 360 to 1920 px, whatever its rows hold: a title
+  of 150 characters, five scoped labels, full names, a label of 60 characters without a space, a folded panel open.
+  Every table of data stands in a card, a region that the keyboard reaches and that is named by the caption of its
+  table, or by the heading it follows. When a table is still wider than its card after R15 and R16, the card scrolls
+  sideways and the page does not: the first column stays in view, with the number that follows a box, and a shade
+  on the right edge says that more waits there. The header of a table stays in view while its rows scroll: against
+  the top of the window when the table fits its card, which the script of the page finds and marks; against the top
+  of its card otherwise, and without script, the card being never taller than the window. `tools/layout_check.mjs`
+  opens every page of the navigation of the demo in a browser at 360, 683, 960, 1280 and 1920 px, as the demo gives
+  them and with the long contents above written into their tables, and fails when a page, or the card of one of the
+  four tables of R16, scrolls sideways.
+- **R18.** A page whose main content is a table of eight columns or more, "Work items", "Milestones" and "Themes",
+  is as wide as the window up to 100rem; the other pages keep 76rem. Its header, its figures, its panels and its
+  table share the same edges, and its figures do not spread: each is 14rem wide at most, so that a number stays
+  near its neighbours. A text keeps the measure of the theme.
 
 ### Business rules and data
 
@@ -196,9 +258,17 @@ no value of its own and nothing fetched from elsewhere.
 - **The `wip` submodule is not initialised at build**: the build fails and says to run
   `git submodule update --init`.
 - **A browser without scripts, or private browsing without session storage**: the page is shown from its top.
-- **A narrow screen**: each row of the navigation wraps. A wide table scrolls sideways inside its card, with its
-  header; a block that a copy takes scrolls as a whole, and its tables keep the display that the copy takes; a
-  label and its field are never wider than their line. The page itself does not scroll sideways.
+- **A narrow screen**: each row of the navigation wraps. The columns of a table fold into the cell that names the
+  row (R16), and a table still too wide scrolls sideways inside its card (R17); a block that a copy takes scrolls as
+  a whole, and its tables keep the display that the copy takes; a label and its field are never wider than their
+  line. The page itself does not scroll sideways.
+- **A browser without container queries**: no column folds, and a wide table scrolls in its card (R17).
+- **A browser without scripts**: the header of a table stays against the top of its card, not of the window, and
+  the menu of a row opens inside its cell, in every card (R13, R17).
+- **A name hidden from the eye inside a card that scrolls** (the label of a menu): the card is positioned, so that
+  the name scrolls with its column and never widens the page.
+- **A text at twice its size**: the widths of R15 to R18 are in rem and follow it; a window of 1280 px then folds
+  as one of 640 px does.
 - **An address that only starts like a page** (`/themesque` for `/themes`, `/work-items.csv`): it is not under
   that page, and marks nothing.
 - A browser that does not know the shared name of the menus (R13) leaves several of them open; each one still closes
@@ -226,12 +296,8 @@ no value of its own and nothing fetched from elsewhere.
   (`tools/test_application_theme.py::ApplicationThemeTest.test_pages_write_no_style_of_their_own`); the rows of the
   navigation are components of the theme at the pin, and the stylesheet only draws the line under them
   (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the cards of
-  the application have the hairline edge, and a table the header of the theme's
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_cards_have_an_edge`); the rule of the
-  narrow screen is in the stylesheet, and leaves a table with inline styles alone
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_narrow_screen_keeps_a_table_in_its_card`); the thirteen
-  pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider than the screen,
-  and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the project line under the title of
+  the application have the hairline edge
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_cards_have_an_edge`); the project line under the title of
   the pages that read the project, and none on the home page, the settings, the roles and the learning page
   (`ThemeTest.kt::mutesTheProjectLine`); the learning page, with the path of its copies, measured in Chromium at 360 px,
   not wider than the screen (manual check, 2026-12-25); the pages looked at in Firefox at 1280 and 360 px, light and
@@ -272,7 +338,7 @@ no value of its own and nothing fetched from elsewhere.
   the test of `weekly-report.md` R1.
 - R13: a menu as it is written, with the name its kind shares, its label and its panel, at the start and at the end
   of the line (`ThemeTest.kt::writesAMenu`); the stylesheet draws the panel over what follows, above the header of a
-  table, at the end of the line for the menu of a row, and inside the cell on a narrow screen
+  table, at the end of the line for the menu of a row, and inside the cell in a card that scrolls
   (`tools/test_application_theme.py::ApplicationThemeTest.test_menu_opens_over_what_follows`); a menu of filters
   and the forms of a row opened in Chromium at 1280 and 360 px, light and dark, on the demo, one open at a time
   (manual check, listed in the pull request).
@@ -281,6 +347,26 @@ no value of its own and nothing fetched from elsewhere.
   list, by the test of `work-queues.md` R33; those of the table for an e-mail and of the PDF of the links, by the
   tests of `exports-and-sharing.md` R5 and R7; the copies pasted into a mail client and the PDF read on a page
   (manual check by the owner, #172).
+- R15: a column written with its kind, a header and a cell alike, and a column without one as a text
+  (`TablesTest.kt::writesAColumnWithItsKind`); the stylesheet gives each kind its rule and its least width from the
+  tokens, lets a header wrap and cuts a long chip
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_columns_by_kind`).
+- R16: a column with a rank and the line of its value in the main cell, the chips of the labels last, no line for
+  an empty value, none for controls (`TablesTest.kt::writesAFoldedValueInTheMainCell`); the ranks of the four tables
+  on their pages, each ranked column with its line in every row (`TablesTest.kt::ranksTheColumnsOfTheWidestTables`);
+  the stylesheet folds each rank under the width of its token, hides the column and shows the line, and never both
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_columns_fold_under_the_widths_of_the_tokens`).
+- R17: every table of data of the pages of the demo in its card, a named region that the keyboard reaches, and a
+  table that a copy takes outside one (`TablesTest.kt::putsEveryTableOfDataInItsCard`); the stylesheet lets the card
+  scroll and not the page, keeps the first column and the header, positions the card and limits it to the window,
+  and opens the menu of a row in its cell there
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_table_scrolls_in_its_card`); the pages measured in
+  a browser at the five widths, with the demo's contents and the long ones, none scrolling sideways
+  (`tools/layout_check.mjs`, listed in the pull request); the header of a table against the window
+  with the script and against its card without (manual check, listed in the pull request).
+- R18: the three wide pages marked, the others not (`TablesTest.kt::widensThePagesOfWideTables`); the stylesheet
+  gives them the wide maximum and keeps their figures together
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_wide_pages`).
 
 ### Out of scope
 
@@ -290,6 +376,16 @@ no value of its own and nothing fetched from elsewhere.
   tables, one main button per page, the filters on one line, folded panels, tables that scroll in their card on a
   phone. Approved on three pages (SKOHscripts/wip, `docs/theme/preview/hermes-to-do.html`,
   `hermes-work-items.html`, `hermes-milestones.html`), to do page by page.
+- **The rest of the design approved on 2026-12-25** (#242): the type roles on every page, the values that recede,
+  the dots of the themes and the band of the header (#244); the order of the blocks of a page, the states of the
+  header as chips, the menu of a row on "Milestones" and "Themes", the new columns of a work item (#245); the home
+  page of the morning, a page for a version, the words of the navigation (#246).
+- **Ranks for the tables of the folded panels and of "Report", "Links", "History", "Synchronise", "Learning" and the
+  release notes**: they follow R15 and R17, and scroll in their card when they lack room. To rank when one of them
+  is found too wide in use.
+- **A secondary line cut after two lines**: proposed by the audit, not taken; nothing is hidden behind a title.
+- **A one-line bar for the change of several work items that follows the window**: with the order of "Work items"
+  (#245).
 - **A choice of light or dark kept by the application**: the system's setting decides.
 - **The suite bar** (the links to the sites of the suite and their search): it belongs to the published sites;
   the application runs on one machine, without their search index.
@@ -317,6 +413,24 @@ no value of its own and nothing fetched from elsewhere.
   it is under. `MAIN_BUTTON` is the class of the main button of a page (R9), which each page gives to its one button,
   and `SECONDARY` the class of the project line under a title (R5); both are classes of the theme.
 - `RoleGate.kt`: `/assets/` passes the gate for a reading (R2).
+- `Tables.kt`: `dataTable(columns, rows, …)` writes a table of data in its card (R17) from its columns, each a
+  `Column` with its name, its `Kind` (R15), its rank (R16) and what it writes for a row; the helper writes the cell
+  of each column with the classes of its kind and of its rank, and the lines of the folded values in the main cell,
+  from the same function as the cell, so that a value and its line cannot differ. `cardTable(name) { … }` writes
+  in its card (`tableCard`) a table that a page still writes cell by cell, with its name as caption unless the
+  heading before it says it; `labelChip` writes a label with its title, `bar` a bar with its percentage and its
+  note, `rowAction` the word of an action with its label; `WIDE` is the class of the body of a page of R18.
+- `assets/app.css`: the kinds (`.col-<kind>`), the ranks (`.fold-<n>` on a column, `.folded-<n>` on the line of its
+  value), the widths of the card under which a rank folds (container queries on `.table-card`, which repeat the
+  values of the tokens `fold-2` to `fold-5`, since a query cannot read a custom property; a test compares them), the
+  card that scrolls, the wide page (`body.page-data`).
+- `assets/app.js`: marks the card of a table that fits it (`data-fits`), on load and when the card or the table
+  changes size, so that its header stays against the window and the menu of a row opens over the page (R17).
+- `tools/layout_check.mjs`: a Node script on `playwright-core`, or `playwright`, and the browser of the machine
+  (`CHROME_PATH`, else the installed Chrome, else the one of the library); it takes the address of an application
+  started on the demo, finds the pages in its navigation and on its home page, opens them at the five widths,
+  writes the long contents of R17 into the tables and opens the folded panels for its second pass, and lists each
+  page or card that scrolls sideways with the number of pixels; exit status 1 when one does, 2 when it cannot run.
 
 ### Data model and migrations
 
@@ -328,6 +442,10 @@ None. The script keeps the path and the position of the page in the session stor
 | Address | Answer |
 |---|---|
 | `GET /assets/<file>` | `tokens.css`, `theme.css`, `app.css`, `app.js`, `fonts/Inter-Variable.woff2`, `fonts/JetBrainsMono-Regular.woff2`, `fonts/JetBrainsMono-Bold.woff2`, `fonts/OFL.txt`, `fonts/OFL-Inter.txt` (R1). |
+
+```bash
+node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of the demo scrolls sideways
+```
 
 ### Traceability
 
@@ -345,6 +463,10 @@ None. The script keeps the path and the position of the page in the session stor
 | R12 | `Theme.kt` (`MONO`, `dated`, `chip`, `stateChip`, `under`), `BacklogPage.kt`, `MilestonesPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `HistoryPage.kt`, `ReportPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R13 | `Theme.kt` (`menu`), `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R14 | `Theme.kt` (`lightColour`), `ToDoView.kt`, `LinkExports.kt`, `ReleaseNotePdf.kt` (`PRINT_COLOURS`) | `tools/test_application_theme.py`, `ToDoPageTest.kt`, `LinkExportsTest.kt` |
+| R15 | `Tables.kt` (`Kind`, `Column`, `dataTable`, `labelChip`, `bar`, `rowAction`), the pages that write a table, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
+| R16 | `Tables.kt` (`dataTable`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `CategorisationPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
+| R17 | `Tables.kt` (`dataTable`, `cardTable`, `tableCard`), the pages that write a table, `assets/app.css`, `assets/app.js`, `tools/layout_check.mjs` | `TablesTest.kt`, `tools/test_application_theme.py` |
+| R18 | `Tables.kt` (`WIDE`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls
 
@@ -393,10 +515,14 @@ None. The script keeps the path and the position of the page in the session stor
   **Amended on 2026-12-24 (#204)** for a narrow screen only: under 40rem a wide table made the whole page scroll
   sideways, header and navigation included (up to 728 px too wide at 360 px on the demo). There the table scrolls
   sideways in its card, and its header stays with it; the card never scrolls downwards, so the page stays the
-  only thing that does. Nothing changes on a desktop.
+  only thing that does. Nothing changes on a desktop. **Reopened on 2026-12-25 (#243)**: see "The header against
+  the window needs a script" below.
 - **The narrow screen is a rule on the element, not a wrapper** (2026-12-24): the table itself becomes the box
   that scrolls (`display: block`), which asks for no markup around the tables of thirteen pages. Rejected: the
   theme's `.table-card` around each table, which limits the height and needs every page rewritten first.
+  **Superseded on 2026-12-25 (#243)**: a table cannot be the container whose width its own columns read, and the
+  first column cannot stay in view in a table shown as a block. Every table of data now stands in the theme's card
+  (R17), no taller than the window.
 - **One system colour, for the sheet of a copy**: the tokens have no colour that stays light in both themes, and
   the copied list carries dark inline colours. Its block declares a light colour scheme and takes the system's
   canvas colour; the check of R5 reads it as a keyword. The view by release of the "To do" page, copied the same
@@ -440,8 +566,9 @@ None. The script keeps the path and the position of the page in the session stor
   nothing else on the page needs one. The same panel serves both uses, as the suite theme has no menu; it moves to
   SKOHscripts/wip the day Kairos's site needs one.
 - **Pitfall**: the header of a table is sticky, with an order above the page; an open panel takes a higher one, or
-  the header of the next table is drawn over it. On a narrow screen a table is the box that scrolls (R5), and it
-  cuts what stands over it: there the menu of a row opens in its cell.
+  the header of the next table is drawn over it: 2 for a header, 3 for its first cell while the card scrolls
+  sideways, 4 for a panel. A card that scrolls (R17) cuts what stands over it: there the menu of a row opens in its
+  cell.
 - **The page "Synchronise" reads nothing when it is shown** (2026-12-24, #204): the figures of what a
   synchronisation would write, by kind, are on its preview and on the page of what was held back, which plan it.
   Rejected: the figures on the page of the button, which would ask both trackers at each display, as slowly as a
@@ -452,6 +579,54 @@ None. The script keeps the path and the position of the page in the session stor
   figure towards the start of its cell.
 - **Pitfall**: a `summary` shown as a flex box loses its marker; the name of a filter is one, and the stylesheet
   writes its mark after the name.
+
+- **Columns fold, reopening "a wide table widens the page"** (owner, 2026-12-25, #242, #243): above 40rem nothing
+  caught a table wider than its page, and each of the four widest tables is wider than half a screen: the page
+  scrolled sideways by up to 672 px with real titles. The table that scrolls in its card, kept for a narrow screen
+  on 2026-12-24, hides columns behind a gesture; folding keeps every value in sight, so it comes first and the
+  scroll is the last resort, at every width. Rejected: hiding the columns of low rank (a value disappears); one
+  card per row under a width (a second layout to keep for every table); the scroll alone at every width.
+- **The folded value is written twice in the markup, and drawn once** (2026-12-25, #243): a stylesheet cannot move
+  a cell into another. The helper writes both from one function. An assistive technology reads the one that is
+  drawn, since the other has no display.
+- **The widths of a fold are those of the card, by container queries** (2026-12-25, #243): a table in a folded
+  panel or on a wide page follows its own room. A query cannot read a custom property, so the stylesheet repeats
+  the four widths, and `test_columns_fold_under_the_widths_of_the_tokens` compares them with the tokens.
+- **The header against the window needs a script** (2026-12-25, #243): a box that scrolls sideways is the box its
+  header sticks to, in every browser. So the card scrolls only when it must, and the script says when it need not.
+  Without script nothing overflows and the header sticks to the card. Reopens "a table keeps its header in view
+  against the page, not in a card that scrolls": both now, by what the table needs.
+- **The card is positioned** (2026-12-25, #243): a name hidden from the eye is positioned out of the flow, and
+  inside a card that scrolls it widened the page by the width of the columns scrolled away (536 px in the first
+  prototype).
+- **The criteria of "Categorise" share one cell** (2026-12-25, #243): one column a criterion cannot fold, since
+  each holds a field; the cell of controls holds them all (`categorisation.md` R10).
+- **A check in a browser** (2026-12-25, #243): a width is the one thing a test of the markup or of the stylesheet
+  cannot prove. `tools/layout_check.mjs` drives the browser the machine already has, and downloads none.
+- **The comfort widths give way before a card scrolls** (2026-12-25, #243): with the least widths of the draft, the
+  five columns that "Milestones" keeps between 36rem and 56rem asked for 41.6rem, and its card scrolled by 15 px at
+  683 px. Under 56rem a text and a bar keep no least width, and under 36rem the percentage stands without its bar:
+  the columns that stay share what the card has. Rejected: one more rank for these columns, which would fold what
+  the page is read for.
+- **The start date of a milestone folds first** (2026-12-25, #243): at 1280 px the card of "Milestones" is 78rem
+  wide, over the 76rem under which rank 4 folds, and its eleven columns asked for 45 px more with the headers in
+  French. The start date, the least read of its four days, takes rank 5.
+- **The action of a row is one word** (2026-12-25, #243): "Edit theme:connector" kept 140 px of a card of 328 px.
+  The link and the forms of a row show the word of their column, with the label that says the row, as the menu of
+  a row does (R13). The forms of a theme listed outside the table keep their full name.
+- **Pitfall**: the forms of a closed `details` still gave their width to their column; the stylesheet takes them
+  out of the layout while they are closed.
+- **A row with fields is a block in a narrow card** (2026-12-25, #243): under 36rem the fields of "Categorise" and
+  what names the row cannot stand side by side. The row keeps its cells, drawn one under the other, and its header
+  is not shown: each field has its name over it.
+- **The tables written cell by cell keep no kind yet** (2026-12-25, #243): the twenty-seven tables without a rank
+  stand in their card through `cardTable`, which changes no cell. They take `dataTable`, and kinds, with their
+  ranks. Rejected: classes typed by hand on every cell, which a helper would then replace.
+- **A row of a task writes every cell** (2026-12-25, #243): it spanned seven columns; a spanned cell stays when its
+  columns fold, and pushed the table past its card. Its cells are empty instead (`backlog.md` R20).
+- **A wide page is the whole page, not its table alone** (owner, 2026-12-25): the header, the figures and the table
+  keep the same edges. Rejected: the card of the table alone wider than the page (two widths on one page); 76rem
+  everywhere with more folding.
 
 ### Open questions
 

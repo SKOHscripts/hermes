@@ -48,7 +48,10 @@ private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").repla
 fun visible(html: String): String =
     html.replace(Regex("<script>.*?</script>", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("<[^>]+>"), " ").unescaped().replace(Regex("\\s+"), " ").trim()
 
-/** The rows of every table of a page, each as the visible text of its cells. */
-fun rows(html: String): List<List<String>> = Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { row ->
+/** The lines of the folded values of a row (application-theme R16), which a card at its full width does not draw. */
+private val FOLDED = Regex("<div class=\"folded\">.*?</div>", RegexOption.DOT_MATCHES_ALL)
+
+/** The rows of every table of a page, each as the visible text of its cells, as a card at its full width shows them. */
+fun rows(html: String): List<List<String>> = Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(html.replace(FOLDED, "")).map { row ->
     Regex("<t[dh][^>]*>(.*?)</t[dh]>", RegexOption.DOT_MATCHES_ALL).findAll(row.groupValues[1]).map { visible(it.groupValues[1]) }.toList()
 }.toList()

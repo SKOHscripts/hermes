@@ -191,8 +191,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                     if (all.isEmpty()) {
                         p { +message("roles.none") }
                     } else {
-                        table {
-                            caption { +message("roles.caption") }
+                        cardTable(message("roles.caption")) {
                             thead { tr { for (column in listOf("role", "rights", "state", "delete")) th(ThScope.col) { +message("roles.column.$column") } } }
                             tbody {
                                 for ((name, one) in all) {
@@ -273,8 +272,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                     }
                     if (all.isNotEmpty()) {
                         h2 { +message("roles.matrix") }
-                        table {
-                            caption { +message("roles.matrix.caption") }
+                        cardTable(message("roles.matrix.caption")) {
                             thead {
                                 tr {
                                     th(ThScope.col) { +message("roles.column.right") }

@@ -445,20 +445,24 @@ class BacklogPageTest {
                 listOf(
                     listOf("", "Item", "Title", "State", "Type", "Milestone", "Assignees", "Labels", "Completeness", "Updated", "Edit"),
                     listOf("", "#1", "Title 1", "closed", "development", "", "", "", "0/4 no workflow state, no theme, no milestone, no assignee", "", ""),
-                    listOf("", "#2", "<b>Bold</b> & co", "open", "tracked request", "1.0", "ana, ben", "state::doing theme:core bug", "4/4", "2026-03-10", "Edit #2"),
-                    listOf("", "#3", "Title 3", "open", "development", "1.0", "", "state::Ready state::doing", "2/4 no theme, no assignee", "2026-03-10", "Edit #3"),
+                    listOf("", "#2", "<b>Bold</b> & co", "open", "tracked request", "1.0", "ana, ben", "state::doing theme:core bug", "4/4", "2026-03-10", "Edit"),
+                    listOf("", "#3", "Title 3", "open", "development", "1.0", "", "state::Ready state::doing", "2/4 no theme, no assignee", "2026-03-10", "Edit"),
                 ),
                 rows(html),
             )
-            assertTrue("<th scope=\"col\">Item</th>" in html, html)
-            assertTrue("<td><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\">#2</a></span></td>" in html, html)
-            assertTrue("<td><span class=\"mono\">#1</span></td>" in html, html)
+            assertTrue("<th scope=\"col\" class=\"col-key\">Item</th>" in html, html)
+            // The link of a row shows the word of its column, and says its work item to who hears it.
+            assertTrue("<a href=\"/work-items/2/edit\" aria-label=\"Edit #2\">Edit</a>" in html, html)
+            assertTrue("<td class=\"col-key\"><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\">#2</a></span></td>" in html, html)
+            assertTrue("<td class=\"col-key\"><span class=\"mono\">#1</span></td>" in html, html)
             // Green says closed, an outline says incomplete, and the word or the figure is always there.
             for (part in listOf(
-                "<td><span class=\"chip chip-done\">closed</span></td>", "<td><span class=\"chip\">open</span></td>",
-                "<td><span class=\"chips\"><span class=\"chip\">state::doing</span><span class=\"chip\">theme:core</span><span class=\"chip\">bug</span></span></td>",
-                "<td><span class=\"chip\">4/4</span></td>", "<span class=\"chip chip-short\">2/4</span><br><span class=\"muted\">no theme, no assignee</span>",
-                "<td><span class=\"mono\">1.0</span></td>", "<td><span class=\"mono\">2026-03-10</span></td>",
+                "<td class=\"col-state fold-2\"><span class=\"chip chip-done\">closed</span></td>", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
+                // A label is cut at the width of a chip: its title says it whole.
+                "<td class=\"col-labels fold-5\"><span class=\"chips\"><span class=\"chip\" title=\"state::doing\">state::doing</span>" +
+                    "<span class=\"chip\" title=\"theme:core\">theme:core</span><span class=\"chip\" title=\"bug\">bug</span></span></td>",
+                "<td class=\"col-text fold-3\"><span class=\"chip\">4/4</span></td>", "<span class=\"chip chip-short\">2/4</span><br><span class=\"muted\">no theme, no assignee</span>",
+                "<td class=\"col-key fold-3\"><span class=\"mono\">1.0</span></td>", "<td class=\"col-date fold-4\"><span class=\"mono\">2026-03-10</span></td>",
             )) assertTrue(part in html, part)
             assertFalse("javascript:" in html)
             assertTrue("&lt;b&gt;Bold&lt;/b&gt; &amp; co" in html)
@@ -503,8 +507,8 @@ class BacklogPageTest {
         assertEquals(listOf("open", "closed"), table.filter { it[1] == "↳\u00A0 #40" || it[1] == "↳\u00A0 #41" }.map { it[3] })
         // A task has no box and no edit link; its number and its parent link where they have an address.
         assertEquals(4, Regex("<input type=\"checkbox\" name=\"item\"").findAll(html).count())
-        assertTrue("<td><span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/work_items/40\">#40</a></span></td>" in html, html)
-        assertTrue("<td><span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\">#41</span></td>" in html, html)
+        assertTrue("<td class=\"col-key\"><span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/work_items/40\">#40</a></span></td>" in html, html)
+        assertTrue("<td class=\"col-key\"><span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\">#41</span></td>" in html, html)
         assertTrue("<br><span class=\"muted\">child of <a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">#1</a></span>" in html, html)
         assertTrue("<span class=\"muted\">child of #3</span>" in html, html)
         assertTrue("A &lt;task&gt;" in html && "Looks &lt;fine&gt;." in html, html)

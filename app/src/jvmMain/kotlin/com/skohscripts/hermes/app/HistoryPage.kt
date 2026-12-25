@@ -103,8 +103,7 @@ internal fun Application.historyPage(profile: Profile, store: LocalStore) {
                                     chip(message("history.run.failed", "$it"), "error")
                                 }
                             }
-                            table {
-                                caption { +message("history.caption", localTime(Instant.parse(run.start))) }
+                            cardTable(message("history.caption", localTime(Instant.parse(run.start)))) {
                                 thead { tr { for (column in listOf("time", "about", "outcome", "text")) th(ThScope.col) { +message("history.column.$column") } } }
                                 tbody {
                                     for (entry in run.entries) {

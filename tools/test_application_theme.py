@@ -12,6 +12,55 @@ import make_theme  # noqa: E402
 SHEET = ROOT / "app" / "src" / "jvmMain" / "resources" / "assets" / "app.css"
 
 
+def SHEET_TEXT():
+    """The application's stylesheet, without its comments."""
+    return re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
+
+
+def THEME():
+    """The components of the suite theme at the pin, without their comments."""
+    return re.sub(r"/\*.*?\*/", "", (ROOT / "wip" / "tools" / "suite" / "theme.css").read_text(encoding="utf-8"), flags=re.DOTALL)
+
+
+def TOKENS():
+    """The values of the suite theme at the pin, by name."""
+    return json.loads((ROOT / "wip" / "theme" / "tokens.json").read_text(encoding="utf-8"))["value"]
+
+
+def _split(sheet):
+    """The rules of a sheet outside its conditional blocks, as text, and the blocks by their condition."""
+    blocks = {}
+
+    def take(match):
+        blocks.setdefault((match.group(1), match.group(2).strip()), []).append(match.group(3))
+        return ""
+
+    plain = re.sub(r"@(media|container) ([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}", take, sheet)
+    return plain, blocks
+
+
+def _rules(text):
+    rules = {}
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+        rules.setdefault(" ".join(selector.split()), {}).update(re.findall(r"([a-z-]+):\s*([^;]+);", body))
+    return rules
+
+
+def RULES():
+    """The rules of the application's stylesheet that hold at every width, by selector."""
+    return _rules(_split(SHEET_TEXT())[0])
+
+
+def MEDIA():
+    """The text of each media block of the application's stylesheet, by its condition."""
+    return {condition: "".join(bodies) for (kind, condition), bodies in _split(SHEET_TEXT())[1].items() if kind == "media"}
+
+
+def CONTAINERS():
+    """The rules of each container block of the application's stylesheet, by its condition."""
+    return {condition: _rules("".join(bodies)) for (kind, condition), bodies in _split(SHEET_TEXT())[1].items() if kind == "container"}
+
+
 class ApplicationThemeTest(unittest.TestCase):
     def test_stylesheet_reads_only_tokens(self):
         """application-theme R5: the application's stylesheet writes no colour, length or font, and every token it reads is one of the suite."""
@@ -59,33 +108,128 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual(["border-bottom"], re.findall(r"([a-z-]+)\s*:", rules[0][1]))
 
     def test_cards_have_an_edge(self):
-        """application-theme R5: the card of a table and a group of fields have the hairline edge of the theme's cards, and a table the header and the rules of the theme's."""
-        theme = re.sub(r"/\*.*?\*/", "", (ROOT / "wip" / "tools" / "suite" / "theme.css").read_text(encoding="utf-8"), flags=re.DOTALL)
+        """application-theme R5: the card of a table is the theme's, with its hairline edge, a group of fields has the same edge, and a table the header and the rules of the theme's."""
+        theme = THEME()
         edge = re.search(r"\.card \{[^}]*box-shadow: ([^;]+);", theme).group(1)
         self.assertEqual("0 0 0 var(--line-width) var(--hairline)", edge)
-        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
-        rules = {}
-        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet):
-            rules.setdefault(selector.strip(), {}).update(re.findall(r"([a-z-]+):\s*([^;]+);", body))
-        for card in ("table:not([style])", "fieldset"):
-            self.assertEqual(edge, rules[card]["box-shadow"], card)
-            self.assertEqual("var(--card)", rules[card]["background"], card)
+        # The card of a table comes from the theme, which gives it its colour, its corners, its edge and its scroll.
+        card = dict(re.findall(r"([a-z-]+):\s*([^;]+);", re.search(r"\.table-card \{([^}]*)\}", theme).group(1)))
+        self.assertEqual((edge, "var(--card)", "auto"), (card["box-shadow"], card["background"], card["overflow"]))
+        rules = RULES()
+        self.assertNotIn("box-shadow", rules[".table-card"])
+        self.assertEqual(edge, rules["fieldset"]["box-shadow"])
+        self.assertEqual("var(--card)", rules["fieldset"]["background"])
         # The header and the rules between rows are those of the theme's data table.
         header = dict(re.findall(r"([a-z-]+):\s*([^;]+);", re.search(r"\.data thead th \{([^}]*)\}", theme).group(1)))
-        ours = rules["table:not([style]) thead th"]
-        for name in ("background", "font-weight", "color"):
+        ours = rules[".table-card thead th"]
+        for name in ("background", "font-weight", "color", "font-size", "border-bottom"):
             self.assertEqual(header[name], ours[name], name)
-        self.assertEqual(re.search(r"\.data tbody tr \+ tr > \* \{([^}]*)\}", theme).group(1).strip(), "border-top: " + rules["table:not([style]) tbody tr + tr > *"]["border-top"] + ";")
+        self.assertEqual(re.search(r"\.data tbody tr \+ tr > \* \{([^}]*)\}", theme).group(1).strip(), "border-top: " + rules[".table-card tbody tr + tr > *"]["border-top"] + ";")
+        # No rule is left for a table outside a card: a table of data is always in one (R17).
+        self.assertEqual([], [selector for selector in rules if selector.startswith("table")])
 
-    def test_narrow_screen_keeps_a_table_in_its_card(self):
-        """application-theme R5: under 40rem a table scrolls sideways inside its card, but for a table with inline styles, whose block scrolls as a whole."""
-        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
-        block = re.search(r"@media \(max-width: 40rem\) \{((?:[^{}]*\{[^{}]*\})+)\s*\}", sheet).group(1)
-        narrow = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", block)}
-        self.assertEqual({"display": "block", "max-width": "100%", "overflow-x": "auto"}, narrow["table:not([style])"])
-        self.assertEqual({"overflow-x": "auto"}, narrow["#plan-copy, #release-copy"])
-        self.assertEqual(2, len(narrow))
-        self.assertRegex(sheet, r"label \{[^}]*max-width: 100%;")
+    def test_table_scrolls_in_its_card(self):
+        """application-theme R17: a table too wide scrolls in its card, which keeps the header and the first column in view, is no taller than the window and shows that more follows; a card that fits leaves the scroll to the page, and a block that a copy takes scrolls as a whole."""
+        rules = RULES()
+        card = rules[".table-card"]
+        # The scroll is the theme's (overflow: auto); the card is the positioned container that the widths of R16 read.
+        self.assertEqual(("relative", "table / inline-size", "var(--table-max-height-app)"), (card["position"], card["container"], card["max-height"]))
+        self.assertNotIn("overflow", card)
+        self.assertEqual("100dvh", TOKENS()["table-max-height-app"])
+        # The shade on the right edge stays while the card scrolls; the patch that hides it moves with the table.
+        self.assertRegex(card["background"], r"var\(--scroll-cue-patch\) 100% no-repeat local,\s+linear-gradient\(to left, var\(--scroll-cue\), transparent\) right / var\(--scroll-cue-width\) 100% no-repeat scroll,\s+var\(--card\)$")
+        # A card whose table fits, which the script marks, does not scroll: its header sticks to the window.
+        self.assertEqual({"overflow": "visible", "max-height": "none", "background": "var(--card)"}, rules[".table-card[data-fits]"])
+        header = rules[".table-card thead th"]
+        self.assertEqual(("sticky", "0", "2"), (header["position"], header["top"], header["z-index"]))
+        # The first column, and the number that follows a box, stay in view while the card scrolls sideways.
+        first = ".table-card:not([data-fits]) tr > :first-child, .table-card:not([data-fits]) tr > .col-check + .col-key"
+        self.assertEqual({"position": "sticky", "left": "0", "z-index": "1", "background": "var(--card)"}, rules[first])
+        self.assertEqual({"left": "var(--col-check)"}, rules[".table-card:not([data-fits]) tr > .col-check + .col-key"])
+        corner = ".table-card:not([data-fits]) thead tr > :first-child, .table-card:not([data-fits]) thead tr > .col-check + .col-key"
+        self.assertEqual({"z-index": "3", "background": "var(--sunken)"}, rules[corner])
+        # The page itself never takes the scroll of a copy, at any width.
+        self.assertEqual("auto", rules["#plan-copy, #release-copy"]["overflow-x"])
+        self.assertNotIn("#plan-copy", "".join(MEDIA().values()))
+        self.assertRegex(SHEET_TEXT(), r"label \{[^}]*max-width: 100%;")
+        # The script marks a card whose table fits, when it loads and when the card or the table changes size.
+        script = (SHEET.parent / "app.js").read_text(encoding="utf-8")
+        for part in ('querySelectorAll(".table-card")', "new ResizeObserver(", "table.offsetWidth <= card.clientWidth + 1", '"data-fits"'):
+            self.assertIn(part, script)
+
+    def test_columns_by_kind(self):
+        """application-theme R15: each kind of column has its rule and its least width from the tokens, a header wraps on the last line of its row, a cell has the padding of the token, and a long chip is cut."""
+        rules, tokens = RULES(), TOKENS()
+        self.assertEqual({"min-width": "var(--col-main-min)", "overflow-wrap": "anywhere"}, rules[":is(th, td).col-main"])
+        self.assertEqual({"width": "1%", "white-space": "nowrap"}, rules[".col-check, .col-key, .col-state, .col-number, .col-actions"])
+        self.assertEqual({"width": "var(--col-check)"}, rules[".col-check"])
+        self.assertEqual({"text-align": "right", "font-variant-numeric": "tabular-nums"}, rules[".table-card :is(th, td).col-number"])
+        for kind, token in (("date", "col-date"), ("text", "col-text"), ("labels", "col-labels-min"), ("progress", "col-progress")):
+            self.assertEqual({"min-width": f"var(--{token})"}, rules[f".col-{kind}"], kind)
+        self.assertEqual({"min-width": "min(var(--col-controls), var(--col-controls-share))"}, rules[".col-controls"])
+        expected = {"col-main-min": "16rem", "col-date": "6rem", "col-text": "9rem", "col-labels-min": "12rem", "col-progress": "9rem", "col-controls": "20rem",
+                    "col-controls-share": "48cqi", "chip-max": "16rem", "bar-min": "3rem", "cell-pad-x": "var(--space-2)"}
+        self.assertEqual(expected, {name: tokens[name] for name in expected})
+        self.assertEqual("8px", tokens["space-2"])
+        # Every kind that the pages write has a rule.
+        kinds = re.findall(r"^    ([A-Z]+)[,;]$", (ROOT / "app" / "src" / "jvmMain" / "kotlin" / "com" / "skohscripts" / "hermes" / "app" / "Tables.kt").read_text(encoding="utf-8"), flags=re.MULTILINE)
+        self.assertEqual(11, len(kinds))
+        for kind in kinds:
+            self.assertTrue(any(re.search(rf"\.col-{kind.lower()}\b", selector) for selector in rules), kind)
+        # A header wraps and stands on the last line; a cell has the padding of the token on each side.
+        header = rules[".table-card thead th"]
+        self.assertEqual(("normal", "bottom"), (header["white-space"], header["vertical-align"]))
+        self.assertEqual("var(--space-2) var(--cell-pad-x)", rules[".table-card :is(th, td)"]["padding"])
+        # A chip is cut at its limit, or at the width of its cell, and the chips never widen their column.
+        chip = rules[":is(.col-labels, .folded-labels, .control) .chip"]
+        self.assertEqual(("min(100%, var(--chip-max))", "hidden", "ellipsis"), (chip["max-width"], chip["overflow"], chip["text-overflow"]))
+        self.assertEqual({"display": "flex", "width": "0", "min-width": "100%"}, rules[":is(.col-labels, .folded-labels) > .chips"])
+        # The bar takes the room, its percentage keeps its own; the fields of a row wrap, each under its name.
+        self.assertEqual("1 1 var(--bar-min)", rules[".bar > progress"]["flex"])
+        self.assertEqual("nowrap", rules[".bar-value"]["white-space"])
+        self.assertEqual("wrap", rules[".controls"]["flex-wrap"])
+        self.assertEqual(("grid", "var(--control-max)"), (rules[".control"]["display"], rules[".control"]["max-width"]))
+        # The forms of a row, closed, take no room in the width of their column.
+        self.assertEqual({"display": "none"}, rules["td details:not([open]) > :not(summary)"])
+
+    def test_columns_fold_under_the_widths_of_the_tokens(self):
+        """application-theme R16: under the width of each token a rank is hidden and its line shown, never both; the main column and the comfort widths give way as the card narrows, and a row with fields becomes a block."""
+        rules, tokens = RULES(), TOKENS()
+        # Outside a query no line is drawn: the value is in its column.
+        self.assertEqual("none", rules[".folded > span"]["display"])
+        blocks = CONTAINERS()
+        self.assertEqual({f"table (width < {tokens[f'fold-{rank}']})" for rank in (5, 4, 3, 2)}, set(blocks))
+        self.assertEqual(["96rem", "76rem", "56rem", "36rem"], [tokens[f"fold-{rank}"] for rank in (5, 4, 3, 2)])
+        for rank in (5, 4, 3, 2):
+            block = blocks[f"table (width < {tokens[f'fold-{rank}']})"]
+            self.assertEqual({"display": "none"}, block[f".fold-{rank}"], rank)
+            self.assertEqual({"display": "inline-block"}, block[f".folded > .folded-{rank}"], rank)
+            self.assertEqual({"display": "block"}, block[f".folded > .folded-labels.folded-{rank}"], rank)
+            # A query touches its own rank alone.
+            self.assertEqual([], [selector for selector in block for other in (5, 4, 3, 2) if other != rank and re.search(rf"fold(?:ed)?-{other}\b", selector)], rank)
+        narrow, narrowest = blocks["table (width < 56rem)"], blocks["table (width < 36rem)"]
+        self.assertEqual({"min-width": "var(--col-main-min-3)"}, narrow[":is(th, td).col-main"])
+        self.assertEqual({"min-width": "0"}, narrow[".col-text, .col-progress"])
+        self.assertEqual({"min-width": "var(--col-main-min-2)"}, narrowest[":is(th, td).col-main"])
+        self.assertEqual(("12rem", "8rem"), (tokens["col-main-min-3"], tokens["col-main-min-2"]))
+        # Under the last width the percentage alone tells the progress, and a row with fields is a block without a header.
+        self.assertEqual({"display": "none"}, narrowest[".bar > progress"])
+        self.assertEqual({"display": "block"}, narrowest['.table-card:has(.col-controls) :is(table, caption, tbody, tr, td:not([class*="fold-"]))'])
+        self.assertEqual({"display": "none"}, narrowest[".table-card:has(.col-controls) thead"])
+        # The chips of the labels come last, on a line of their own, and what stood under a value follows it.
+        self.assertIn("margin", rules[".folded > .folded-labels"])
+        self.assertEqual({"display": "none"}, rules[".folded br"])
+
+    def test_wide_pages(self):
+        """application-theme R18: a page marked wide takes the wide maximum, and past the width of the other pages its figures stay together."""
+        rules, tokens = RULES(), TOKENS()
+        self.assertEqual({"max-width": "var(--page-max-data)"}, rules["body.page-data"])
+        self.assertEqual(("76rem", "100rem"), (tokens["page-max"], tokens["page-max-data"]))
+        wide = MEDIA()[f"(min-width: {tokens['page-max']})"]
+        figures = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", wide)}
+        self.assertEqual({"display": "flex", "flex-wrap": "wrap"}, figures[".page-data .figures"])
+        self.assertEqual({"flex": "1 1 var(--figure-min)", "max-width": "var(--figure-max)"}, figures[".page-data .figures > div"])
+        self.assertEqual(("7rem", "14rem"), (tokens["figure-min"], tokens["figure-max"]))
 
     def test_title_and_buttons_wrap(self):
         """application-theme R10: the title and its buttons share a row that wraps, and the buttons wrap among themselves."""
@@ -114,7 +258,7 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"margin": "0"}, rules[".filters > form, .filters > form > p"])
 
     def test_menu_opens_over_what_follows(self):
-        """application-theme R13: the panel of a menu is drawn over what follows, above the header of a table, at the end of the line for the menu of a row, and inside its cell on a narrow screen."""
+        """application-theme R13: the panel of a menu is drawn over what follows, above the header of a table, at the end of the line for the menu of a row, and inside its cell in a card that scrolls."""
         sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
         rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
         self.assertEqual("relative", rules[".menu"]["position"])
@@ -129,8 +273,8 @@ class ApplicationThemeTest(unittest.TestCase):
         # The name of a filter is drawn as a field, with the mark that a flex box takes from a summary.
         self.assertEqual("flex", rules[".filters .menu > summary"]["display"])
         self.assertIn("content", rules[".filters .menu > summary::after"])
-        narrow = re.search(r"@media \(max-width: 40rem\) \{ td \.menu > div \{([^}]*)\} \}", sheet).group(1)
-        self.assertIn("position: static;", narrow)
+        # In a card that scrolls the panel would be cut: it opens in its cell there, and over the page in a card that fits.
+        self.assertEqual("static", RULES()[".table-card:not([data-fits]) td .menu > div"]["position"])
 
     def test_method_under_the_figures(self):
         """application-theme R11: what the figures of a card rest on stands under them, after a separator; the numbers of a row stand on one line, and a card of state is as wide as a text."""

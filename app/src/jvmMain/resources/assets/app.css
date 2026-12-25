@@ -99,7 +99,7 @@ button[hidden] { display: none; }
 .menu { position: relative; margin: 0; }
 .menu > summary { font-weight: var(--weight-regular); white-space: nowrap; }
 .menu > div {
-  position: absolute; z-index: 3; top: 100%; left: 0; display: grid; gap: var(--space-2); width: max-content;
+  position: absolute; z-index: 4; top: 100%; left: 0; display: grid; gap: var(--space-2); width: max-content;
   max-width: var(--card-min); max-height: var(--card-min); overflow-y: auto; margin-top: var(--space-1);
   padding: var(--space-3) var(--space-4); background: var(--raised); border-radius: var(--radius-card);
   box-shadow: var(--shadow);
@@ -113,7 +113,8 @@ button[hidden] { display: none; }
 .filters .menu > summary::after { content: "▾"; color: var(--text-2); }
 /* The words that name a row of segments stay with it when the line of the filters wraps. */
 .grouped { display: inline-flex; align-items: center; gap: var(--space-2); }
-/* A number, a version or a day of a table stays on one line, and so does a bar with its percentage. */
+/* A number, a version or a day of a table stays on one line, and so does a bar with its percentage in a table
+   that names no kind. */
 td .mono { white-space: nowrap; }
 td:has(> progress) { white-space: nowrap; }
 /* The labels of a row, each a chip, wrap inside their cell. */
@@ -131,34 +132,157 @@ progress, meter { accent-color: var(--text-2); }
 :is([role="status"], [role="alert"]) a { color: inherit; }
 [role="note"] { color: var(--text-2); }
 
-/* ---- Tables as data tables; a table that a copy takes keeps its inline styles ---------------------------------- */
-/* The card of a table has the hairline edge of the theme's cards (R5): a shadow of no blur, which takes no room. */
-table:not([style]) {
-  border-collapse: separate; border-spacing: 0; background: var(--card); border-radius: var(--radius-card);
-  box-shadow: 0 0 0 var(--line-width) var(--hairline);
+/* ---- Tables of data, each in its card (R5, R15 to R17); a table that a copy takes keeps its inline styles ------ */
+/* The card is the theme's (.table-card: its colour, its hairline edge, its scroll). It is the container whose width
+   folds the columns (R16), and it is positioned: a name hidden from the eye inside it, the label of a menu, scrolls
+   with its column and never widens the page. It is never taller than the window, so that its header stays in view.
+   Its background draws a shade at the edge where more of the table waits, under a patch that scrolls with the
+   contents and covers it at the end. */
+.table-card {
+  position: relative; container: table / inline-size; margin-top: var(--space-3);
+  max-height: var(--table-max-height-app); overscroll-behavior-x: contain;
+  background:
+    linear-gradient(to left, var(--card) 40%, transparent) right / var(--scroll-cue-patch) 100% no-repeat local,
+    linear-gradient(to left, var(--scroll-cue), transparent) right / var(--scroll-cue-width) 100% no-repeat scroll,
+    var(--card);
 }
-table:not([style]) :is(th, td) { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; }
-table:not([style]) thead th {
-  position: sticky; top: 0; z-index: 1; background: var(--sunken); color: var(--text-2);
+.table-card:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+/* A table that fits its card, which the script marks, leaves the scroll to the page: its header sticks to the
+   window, and the menu of a row opens over the page. */
+.table-card[data-fits] { overflow: visible; max-height: none; background: var(--card); }
+.table-card > table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; }
+.table-card :is(th, td) {
+  padding: var(--space-2) var(--cell-pad-x); text-align: left; vertical-align: top; overflow-wrap: break-word;
+}
+.table-card tr > :first-child { padding-left: var(--space-4); }
+.table-card tr > :last-child { padding-right: var(--space-4); }
+/* The header is the theme's: on the sunken colour, kept in view. Its name wraps rather than widen its column, and
+   stands on the last line of its row (R15). */
+.table-card thead th {
+  position: sticky; top: 0; z-index: 2; background: var(--sunken); color: var(--text-2);
   font-size: var(--type-label-m); line-height: var(--line-label-m); font-weight: var(--weight-semibold);
-  border-bottom: var(--line-width) solid var(--separator);
+  border-bottom: var(--line-width) solid var(--separator); vertical-align: bottom; white-space: normal;
 }
-table:not([style]) thead th:first-child { border-top-left-radius: var(--radius-card); }
-table:not([style]) thead th:last-child { border-top-right-radius: var(--radius-card); }
-table:not([style]) tbody tr + tr > * { border-top: var(--line-width) solid var(--hairline); }
-table:not([style]) tbody tr:hover > * { background: var(--veil-hover); }
-table:not([style]) tbody th { font-weight: var(--weight-medium); }
-table:not([style]) caption { padding: var(--space-3) var(--space-3) var(--space-1); text-align: left; font-weight: var(--weight-bold); }
-/* On a narrow screen a wide table scrolls sideways inside its card, and the page does not; its header then stays
-   with the table. A block that a copy takes scrolls as a whole: its tables keep the display that the copy takes. */
-@media (max-width: 40rem) {
-  table:not([style]) { display: block; max-width: 100%; overflow-x: auto; }
-  #plan-copy, #release-copy { overflow-x: auto; }
+.table-card[data-fits] > table:not(:has(caption)) thead th:first-child { border-top-left-radius: var(--radius-card); }
+.table-card[data-fits] > table:not(:has(caption)) thead th:last-child { border-top-right-radius: var(--radius-card); }
+.table-card tbody tr + tr > * { border-top: var(--line-width) solid var(--hairline); }
+.table-card tbody tr:hover > * { background: var(--veil-hover); }
+.table-card tbody th { font-weight: var(--weight-medium); }
+.table-card caption { padding: var(--space-3) var(--space-4) var(--space-1); text-align: left; font-weight: var(--weight-bold); }
+/* While a card scrolls sideways its first column stays in view, with the number that follows a box (R17). */
+.table-card:not([data-fits]) tr > :first-child, .table-card:not([data-fits]) tr > .col-check + .col-key {
+  position: sticky; left: 0; z-index: 1; background: var(--card);
 }
+.table-card:not([data-fits]) tr > .col-check + .col-key { left: var(--col-check); }
+.table-card:not([data-fits]) thead tr > :first-child, .table-card:not([data-fits]) thead tr > .col-check + .col-key {
+  z-index: 3; background: var(--sunken);
+}
+/* The veil over the colour of the card: a cell that stays in view hides what scrolls under it. */
+.table-card:not([data-fits]) tbody tr:hover > :first-child, .table-card:not([data-fits]) tbody tr:hover > .col-check + .col-key {
+  background: linear-gradient(var(--veil-hover), var(--veil-hover)) var(--card);
+}
+/* In a card that scrolls, the menu of a row opens inside its cell: the card would cut a panel drawn over it (R13). */
+.table-card:not([data-fits]) td .menu > div { position: static; padding: var(--space-2) 0 0; background: none; box-shadow: none; }
+/* A block that a copy takes scrolls as a whole: its tables keep the display that the copy takes. */
+#plan-copy, #release-copy { overflow-x: auto; }
+
+/* ---- The kinds of the columns (R15): what a column holds gives it its width and the way it breaks -------------- */
+/* The cell that names the row takes the room the others leave, and wraps anywhere. */
+:is(th, td).col-main { min-width: var(--col-main-min); overflow-wrap: anywhere; }
+td.col-main .mono { white-space: normal; }
+/* A number, a version, a state, an action, a box: one line, as wide as its contents. */
+.col-check, .col-key, .col-state, .col-number, .col-actions { width: 1%; white-space: nowrap; }
+.col-check { width: var(--col-check); }
+.table-card :is(th, td).col-number { text-align: right; font-variant-numeric: tabular-nums; }
+/* The forms of a row, opened in its cell, wrap; closed, they take no room in the width of their column. */
+td.col-actions :is(form, div) { white-space: normal; }
+td details:not([open]) > :not(summary) { display: none; }
+/* A day is never cut (td .mono), and keeps its room while its column is empty; the words go under it. */
+.col-date { min-width: var(--col-date); }
+.col-text { min-width: var(--col-text); }
+/* The chips of a row wrap in their cell; a chip longer than its limit is cut, its whole text in its title. */
+.col-labels { min-width: var(--col-labels-min); }
+:is(.col-labels, .folded-labels, .control) .chip {
+  display: inline-block; max-width: min(100%, var(--chip-max)); overflow: hidden; text-overflow: ellipsis; vertical-align: top;
+}
+/* The chips never set the least width of their cell: no width of their own, then all of the cell's. */
+:is(.col-labels, .folded-labels) > .chips { display: flex; width: 0; min-width: 100%; }
+/* A bar takes the room its column has, and its percentage follows it; what the row adds goes under them. */
+.col-progress { min-width: var(--col-progress); }
+.bar { display: flex; align-items: center; gap: var(--space-2); }
+.bar > progress { flex: 1 1 var(--bar-min); width: var(--bar-min); min-width: var(--bar-min); height: var(--bar-height); }
+.bar-value { min-width: var(--bar-value-min); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar-note { display: block; font-size: var(--type-body-s); line-height: var(--line-body-s); white-space: nowrap; }
+/* The fields of a row: each under its name, wrapping in their cell, which takes half of a narrow card at most. */
+.col-controls { min-width: min(var(--col-controls), var(--col-controls-share)); }
+.controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.control { display: grid; align-content: start; gap: var(--space-1); flex: 1 1 var(--col-text); max-width: var(--control-max); min-width: 0; }
+.control > select { width: 100%; min-width: 0; }
+.control-name {
+  color: var(--text-2); font-size: var(--type-label-m); line-height: var(--line-label-m); font-weight: var(--weight-semibold);
+}
+.controls > form { margin: 0; }
+
+/* ---- The ranks of the columns (R16): a column that lacks room folds into the cell that names the row ----------- */
+/* The value of each column that folds is written twice, in its cell and here, and drawn once: the queries below
+   hide the column and show its line together. */
+.folded { color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s); }
+/* A value and its name stay together: each line item is a box that wraps as one. */
+.folded > span { display: none; max-width: 100%; margin-right: var(--space-3); vertical-align: top; }
+.folded-name { font-size: var(--type-label-m); font-weight: var(--weight-medium); white-space: nowrap; }
+td.col-main .folded .mono { white-space: nowrap; }
+/* What stood under a value follows it on its line. */
+.folded br { display: none; }
+.folded br + * { margin-left: var(--space-1); }
+/* The chips come last, on a line of their own. */
+.folded > .folded-labels { margin: var(--space-1) 0 0; }
+/* The widths are those of the card, and of the tokens fold-5 to fold-2: a query cannot read a custom property. */
+@container table (width < 96rem) {
+  .fold-5 { display: none; }
+  .folded > .folded-5 { display: inline-block; }
+  .folded > .folded-labels.folded-5 { display: block; }
+}
+@container table (width < 76rem) {
+  .fold-4 { display: none; }
+  .folded > .folded-4 { display: inline-block; }
+  .folded > .folded-labels.folded-4 { display: block; }
+}
+@container table (width < 56rem) {
+  .fold-3 { display: none; }
+  .folded > .folded-3 { display: inline-block; }
+  .folded > .folded-labels.folded-3 { display: block; }
+  :is(th, td).col-main { min-width: var(--col-main-min-3); }
+  /* A text and a bar give up their least width: the columns that stay share what the card has. */
+  .col-text, .col-progress { min-width: 0; }
+}
+@container table (width < 36rem) {
+  .fold-2 { display: none; }
+  .folded > .folded-2 { display: inline-block; }
+  .folded > .folded-labels.folded-2 { display: block; }
+  :is(th, td).col-main { min-width: var(--col-main-min-2); }
+  /* The percentage alone tells the progress of a row. */
+  .col-progress { width: 1%; }
+  .bar > progress { display: none; }
+  .bar-value { min-width: 0; }
+  /* A row with fields is a block: what names it, then its fields. */
+  .table-card:has(.col-controls) :is(table, caption, tbody, tr, td:not([class*="fold-"])) { display: block; }
+  .table-card:has(.col-controls) thead { display: none; }
+  .table-card:has(.col-controls) td { width: auto; min-width: 0; padding: var(--space-1) var(--space-4); border-top: 0; }
+  .table-card:has(.col-controls) tr { padding: var(--space-2) 0; }
+  .table-card:has(.col-controls) tr + tr { border-top: var(--line-width) solid var(--hairline); }
+  .control { max-width: none; }
+}
+
+/* ---- A page whose main content is a wide table (R18) ------------------------------------------------------------- */
+body.page-data { max-width: var(--page-max-data); }
+/* Past the width of the other pages its figures do not spread: a number stays near its neighbours. */
+@media (min-width: 76rem) {
+  .page-data .figures { display: flex; flex-wrap: wrap; }
+  .page-data .figures > div { flex: 1 1 var(--figure-min); max-width: var(--figure-max); }
+}
+
 /* There a day shown as a figure takes the width of two figures (R11). */
 @media (max-width: 40rem) { .figures > div:has(.figure-day) { grid-column: span 2; } }
-/* There the menu of a row opens in its cell, which the table scrolls to: over the table, the table would cut it (R13). */
-@media (max-width: 40rem) { td .menu > div { position: static; padding: var(--space-2) 0 0; background: none; box-shadow: none; } }
 
 /* ---- Buttons as pills, fields, groups of fields as cards -------------------------------------------------------- */
 button {
