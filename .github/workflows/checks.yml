@@ -4,7 +4,8 @@
 #   traceability check inventory -> spec -> test (docs/spec/traceability.md), the build
 #   check of the documentation site (docs/spec/docs-site.md), the conformance fixtures and their coverage
 #   (docs/spec/conformance.md), the copies of the suite's shared files and the wip pin;
-# - jvm: the Gradle checks but the linuxX64 tests, then the packaged application started on its demo (docs/spec/build.md R8);
+# - jvm: the Gradle checks but the linuxX64 tests, then the packaged application started on its demo, whose pages are
+#   measured in a browser (docs/spec/build.md R8, docs/spec/application-theme.md R17);
 # - native: the linuxX64 tests, then the release binary of WALL-E, its version and its libraries (docs/spec/build.md R8).
 name: HERMES checks
 
@@ -103,6 +104,22 @@ jobs:
           kill "$pid" || true
           echo "::error::The packaged application did not serve /work-items within 60 s."
           exit 1
+      # No page of the packaged application scrolls sideways, at five widths, in the Chrome of the runner
+      # (docs/spec/application-theme.md R17). The driver is the one of tools/package-lock.json, checksum included.
+      - name: No page scrolls sideways
+        run: |
+          npm ci --prefix tools --ignore-scripts --no-audit --no-fund
+          app/build/jpackage/hermes/bin/hermes --demo --port 8000 > "$RUNNER_TEMP/hermes-layout.log" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items"; then break; fi
+            sleep 1
+          done
+          status=0
+          node tools/layout_check.mjs http://127.0.0.1:8000 || status=$?
+          kill "$pid" || true
+          if [ "$status" -ne 0 ]; then cat "$RUNNER_TEMP/hermes-layout.log"; fi
+          exit "$status"
 
   native:
     name: WALL-E (linuxX64)

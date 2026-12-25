@@ -49,6 +49,7 @@ import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.title
 import kotlinx.html.tr
+import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import java.util.Locale
@@ -112,7 +113,7 @@ internal fun Application.milestonesPage(
             val history = if (Capability.HISTORY in tracker.capabilities) historySentence(historyReadAt, java.time.LocalDate.parse(today())) else null
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))
-                body {
+                body(WIDE) {
                     pagesNav("/milestones", call.viewer)
                     pageTitle(
                         message("milestones.heading"),
@@ -197,43 +198,32 @@ private fun FlowContent.figures(releases: Releases, history: String?) = section(
     }
 }
 
-private fun FlowContent.releaseTable(releases: Releases, project: String) = table {
-    caption { +message("milestones.caption", project) }
-    thead {
-        tr {
-            for (column in listOf("title", "state", "startDate", "dueDate")) th(ThScope.col) { +message("milestones.$column") }
-            for (column in listOf("progress", "done", "remaining", "projectedEnd", "cautiousDate", "risk")) th(ThScope.col) { +message("readiness.$column") }
-            th(ThScope.col) { +message("milestones.edit") }
-        }
-    }
-    tbody {
-        for (row in releases.rows) {
-            val milestone = row.milestone
-            tr {
-                td {
-                    span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
-                    milestone?.description?.takeIf { it.isNotBlank() }?.let { under { +it } }
-                }
-                td { if (milestone != null) stateChip(milestone.open) }
-                td { milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { span(MONO) { +it } } }
-                td { dated(dueText(row)) }
-                td { progressBar(row) }
-                td { +message("readiness.doneOf", "${row.done}", "${row.total}") }
-                td { +remainingText(row) }
-                td { dated(projectedWithMargin(row, releases.today)) }
-                td { dated(cautiousText(row)) }
-                td { risk(row, releases.overlaps[row.release]) }
-                td {
-                    if (milestone != null) {
-                        details {
-                            summary { +message("milestones.editOne", milestone.title) }
-                            milestoneForm("/milestones/${milestone.id}", milestone)
-                        }
-                    }
+private fun FlowContent.releaseTable(releases: Releases, project: String) {
+    fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Readiness) -> Unit) = Column(message(name), kind, rank, cell = cell)
+    val columns = listOf(
+        column("milestones.title", Kind.MAIN) { row ->
+            span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
+            row.milestone?.description?.takeIf { it.isNotBlank() }?.let { under { +it } }
+        },
+        column("milestones.state", Kind.STATE, 3) { row -> row.milestone?.let { stateChip(it.open) } },
+        column("milestones.startDate", Kind.DATE, 5) { row -> row.milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { span(MONO) { +it } } },
+        column("milestones.dueDate", Kind.DATE, 3) { row -> dated(dueText(row)) },
+        column("readiness.progress", Kind.PROGRESS) { row -> progressBar(row) },
+        column("readiness.done", Kind.KEY, 4) { row -> +message("readiness.doneOf", "${row.done}", "${row.total}") },
+        column("readiness.remaining", Kind.KEY, 4) { row -> +remainingText(row) },
+        column("readiness.projectedEnd", Kind.DATE, 2) { row -> dated(projectedWithMargin(row, releases.today)) },
+        column("readiness.cautiousDate", Kind.DATE, 4) { row -> dated(cautiousText(row)) },
+        column("readiness.risk", Kind.TEXT, 2) { row -> risk(row, releases.overlaps[row.release]) },
+        column("milestones.edit", Kind.ACTIONS) { row ->
+            row.milestone?.let { milestone ->
+                details {
+                    summary { rowAction(message("milestones.edit"), message("milestones.editOne", milestone.title)) }
+                    milestoneForm("/milestones/${milestone.id}", milestone)
                 }
             }
-        }
-    }
+        },
+    )
+    dataTable(columns, releases.rows, caption = message("milestones.caption", project))
 }
 
 /** The form of a creation, or of the change of [milestone]. */

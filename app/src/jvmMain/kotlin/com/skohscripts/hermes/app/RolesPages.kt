@@ -191,8 +191,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                     if (all.isEmpty()) {
                         p { +message("roles.none") }
                     } else {
-                        table {
-                            caption { +message("roles.caption") }
+                        cardTable(message("roles.caption")) {
                             thead { tr { for (column in listOf("role", "rights", "state", "delete")) th(ThScope.col) { +message("roles.column.$column") } } }
                             tbody {
                                 for ((name, one) in all) {
@@ -200,7 +199,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                                         td { +name }
                                         td { span("chips") { for (permission in Permission.entries) if (permission.key in one.permissions) chip(label(permission)) } }
                                         // A role that is not enabled signs nobody in: the one to look at (application-theme R8).
-                                        td { if (one.enabled) chip(message("roles.enabled")) else chip(message("roles.disabled"), "watch") }
+                                        td { if (one.enabled) chip(message("roles.enabled")) else chip(message("roles.disabled"), "short") }
                                         td {
                                             form(action = "/roles/delete", method = FormMethod.post) {
                                                 hiddenInput(name = "name") { value = name }
@@ -273,8 +272,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                     }
                     if (all.isNotEmpty()) {
                         h2 { +message("roles.matrix") }
-                        table {
-                            caption { +message("roles.matrix.caption") }
+                        cardTable(message("roles.matrix.caption")) {
                             thead {
                                 tr {
                                     th(ThScope.col) { +message("roles.column.right") }

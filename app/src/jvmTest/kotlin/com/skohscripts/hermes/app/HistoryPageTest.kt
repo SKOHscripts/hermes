@@ -164,10 +164,10 @@ class HistoryPageTest {
         // The closed line of a run: its start in the monospace, its counts muted, its notes and its failures in their chips.
         assertTrue(
             "<span class=\"mono\">${time(ten)}</span>" in summaries[0] && "<span class=\"muted\">3 entries: 2 done</span>" in summaries[0] &&
-                "<span class=\"chip chip-watch\">1 note</span>" in summaries[0] && "chip-error" !in summaries[0],
+                "<span class=\"chip chip-short\">1 note</span>" in summaries[0] && "chip-error" !in summaries[0],
             summaries[0],
         )
-        assertTrue("<span class=\"chip chip-error\">1 failed</span>" in summaries[1] && "chip-watch" !in summaries[1], summaries[1])
+        assertTrue("<span class=\"chip chip-error\">1 failed</span>" in summaries[1] && "chip-short" !in summaries[1], summaries[1])
         assertEquals(1, Regex("<details class=\"fold\" open").findAll(html).count())
         assertTrue(html.indexOf("<details class=\"fold\" open") < html.indexOf(time(ten)) && html.indexOf(time(ten)) < html.indexOf("<details class=\"fold\">"), html)
         val header = listOf("Time", "About", "Outcome", "What happened")
@@ -188,7 +188,7 @@ class HistoryPageTest {
             "<span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a></span>", "<a href=\"https://requests.example.org/issues/101\">request #101</a>",
             "<td><span class=\"mono\">#14</span></td>", "&lt;b&gt;not found&lt;/b&gt;", "<caption>What the run of ${time(ten)} did</caption>",
             // The outcome of an entry is a chip: green, outlined, red.
-            "<td><span class=\"chip chip-done\">done</span></td>", "<td><span class=\"chip chip-watch\">note</span></td>", "<td><span class=\"chip chip-error\">failed</span></td>",
+            "<td><span class=\"chip chip-done\">done</span></td>", "<td><span class=\"chip chip-short\">note</span></td>", "<td><span class=\"chip chip-error\">failed</span></td>",
         )) assertTrue(part in html, "$part\n$html")
         assertFalse("Only the 2,000 newest" in html)
 

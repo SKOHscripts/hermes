@@ -160,7 +160,7 @@ the machine does everything.
   *remaining* when its work is not closed, and *to close* when it is resolved and remaining. A link with work
   items drifts in two ways: "to close", and "reopened" when its work is closed while its request is not resolved;
   a link without work item never drifts (LNK-23). The row of a link that drifts says it after its status, in an
-  outlined chip, "to close" or "reopened", with the sentence on a line under it: "The request is resolved, the work
+  amber chip, "to close" or "reopened", with the sentence on a line under it: "The request is resolved, the work
   is open." or "The work is closed, the request is not resolved.".
 - **R17.** When the page lists links, it counts them all, whatever the filters, in a card of figures above the list
   (`application-theme.md` R11): "links", "to synchronise", the links that were never read, "resolved", with the
@@ -202,7 +202,7 @@ the machine does everything.
   closed, a number the cache does not hold shown alone; its requests, one per line: "#<number>", linked to its
   address when the profile gives one, then its status between brackets, "(not synchronised)" for a link never read,
   a sub-request having the mark "↳" before it and "sub-request of #<parent>" after; and, under "To check", an
-  outlined chip "shared by <n> requests" and a green chip "all resolved". Above the table, a sentence says what the
+  amber chip "shared by <n> requests" and a green chip "all resolved". Above the table, a sentence says what the
   two marks ask: to check that a shared work item answers each of its requests, and, when all the requests of a work
   item are resolved, that no other request is still to link to it (the notices and the reminder of LNK-09). The rows
   have no form: a link is changed in the two other views. The row of the views offers the three, and the counts, the

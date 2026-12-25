@@ -14,7 +14,8 @@ repository (Python, FastAPI, SQLAlchemy, Jinja). Its behaviour is inventoried, s
 domain; its code is never copied. The plan is in `docs/plan/README.md` (issue #1). The tooling of `tools/` stays in
 Python (standard library; `tools/traceability.py` also needs the site's pinned dependencies, as it reads the documents
 through the site generator); the documentation site is built by the generator of the `wip` submodule, configured by
-`docs-site.json`. HERMES and Kairos form the suite:
+`docs-site.json`. One script is in Node, `tools/layout_check.mjs`, which measures the pages in a browser
+(`docs/spec/application-theme.md` R17). HERMES and Kairos form the suite:
 [decision 0009](docs/decisions/0009-wip-suite.md).
 
 **Everything is in English**: code, comments, docstrings, logs, specs, README, commits, PRs, issues, site. This is a

@@ -108,11 +108,12 @@ class ThemesPageTest {
             assertParts(
                 html, "<html lang=\"en\">", "<title>Themes · HERMES</title>", "<h1>Themes</h1>", "<a href=\"/themes\" aria-current=\"page\">Themes</a>",
                 "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<section class=\"card\" aria-label=\"Figures\"><dl class=\"figures\">",
-                "<td><a href=\"/themes/billing\">billing</a><br><span class=\"muted\"><span class=\"mono\">theme:billing</span></span></td>",
-                "<a href=\"/themes/billing:invoices\">invoices</a><br><span class=\"muted\"><span class=\"mono\">theme:billing:invoices</span></span></td>", "<td style=\"padding-left: 1.5em;\">",
-                "<progress max=\"100\" value=\"50\" aria-label=\"Progress\"></progress> 50 % (25 % closed)",
+                "<td class=\"col-main\"><a href=\"/themes/billing\">billing</a><br><span class=\"muted\"><span class=\"mono\">theme:billing</span></span>",
+                "<a href=\"/themes/billing:invoices\">invoices</a><br><span class=\"muted\"><span class=\"mono\">theme:billing:invoices</span></span>", "<td class=\"col-main\" style=\"padding-left: 1.5em;\">",
+                // The bar, its percentage beside it, and the share that is closed under them.
+                "<span class=\"bar\"><progress max=\"100\" value=\"50\" aria-label=\"Progress\"></progress><span class=\"bar-value\">50 %</span></span><span class=\"bar-note muted\">25 % closed</span>",
                 // A state is a chip with its count; a near-final one says so in a green chip.
-                "<td><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
+                "<td class=\"col-labels fold-3\"><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
                     "<span class=\"chip chip-done\">development done</span></span></td>",
             )
             assertEquals(listOf("themes: 3", "themes without work item: 0", "open work items without theme: 2"), figures(html))
@@ -120,10 +121,10 @@ class ThemesPageTest {
             assertEquals(
                 listOf(
                     listOf("Theme", "Work items", "Closed", "Open", "Must-have", "Optional", "Progress", "Open, by state", "Without state", "Edit"),
-                    listOf("billing theme:billing", "4", "1", "3", "1", "0", "50 % (25 % closed)", "state::doing 1 state::review 1 development done", "1"),
-                    listOf("invoices theme:billing:invoices", "1", "0", "1", "0", "0", "0 % (0 % closed)", "", "1"),
+                    listOf("billing theme:billing", "4", "1", "3", "1", "0", "50 % 25 % closed", "state::doing 1 state::review 1 development done", "1"),
+                    listOf("invoices theme:billing:invoices", "1", "0", "1", "0", "0", "0 % 0 % closed", "", "1"),
                     // In the blocked state: not on its way, and not without state.
-                    listOf("ops theme:ops", "1", "0", "1", "0", "0", "0 % (0 % closed)", "state::blocked 1", "0"),
+                    listOf("ops theme:ops", "1", "0", "1", "0", "0", "0 % 0 % closed", "state::blocked 1", "0"),
                 ),
                 themeRows(html).mapIndexed { index, row -> if (index == 0) row else row.dropLast(1) },
             )
@@ -176,7 +177,7 @@ class ThemesPageTest {
     @Test
     fun showsTheFormsOfTheThemes() = page("/themes") { html ->
         assertParts(
-            html, "<summary>Edit theme:billing:invoices</summary>", "<form action=\"/themes/rename\" method=\"post\">", "<input type=\"hidden\" name=\"theme\" value=\"billing:invoices\">",
+            html, "<summary aria-label=\"Edit theme:billing:invoices\">Edit</summary>", "<form action=\"/themes/rename\" method=\"post\">", "<input type=\"hidden\" name=\"theme\" value=\"billing:invoices\">",
             "<input type=\"text\" name=\"name\" value=\"billing:invoices\" required=\"required\">", "<button type=\"submit\">Rename</button>",
             "<form action=\"/themes/delete\" method=\"post\">", "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\">",
             "Delete theme:billing:invoices and its sub-themes; the work items stay, without them.", "<button type=\"submit\">Delete</button>",
@@ -187,7 +188,7 @@ class ThemesPageTest {
         assertTrue(panel.startsWith("<summary>New theme <span class=\"muted\">its name and its colour</span></summary><form action=\"/themes\" method=\"post\">"), panel)
         assertFalse("<h2" in panel || "<details" in panel || " open" in panel.substringBefore(">"), panel)
         // One folded form per theme; the dependencies panel, folded too, is not one of them.
-        assertEquals(3, Regex("<details><summary>Edit ").findAll(html).count())
+        assertEquals(3, Regex("<td class=\"col-actions\"><details><summary aria-label=\"Edit ").findAll(flat(html)).count())
     }
 
     /** themes R12: a theme is created under the prefix with its colour, its levels trimmed; a name with an empty level and a refusal of the tracker are said; a form of another site is refused. */
@@ -295,7 +296,7 @@ class ThemesPageTest {
                 flat(html),
                 "<div class=\"actions\"><a href=\"/themes\" class=\"button button-secondary\">All themes</a><a href=\"/work-items?label=theme%3Abilling\" class=\"button button-secondary\">Its work items</a></div>",
                 "<p><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
-                    "<span class=\"chip chip-done\">development done</span><span class=\"chip chip-watch\">no state: 1</span></span></p>",
+                    "<span class=\"chip chip-done\">development done</span><span class=\"chip chip-short\">no state: 1</span></span></p>",
                 "<li><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\">#2</a></span> Title &lt;2&gt; · unassigned</li>",
             )
             assertEquals(listOf("progress: 50 % (25 % closed)", "work items: 4 (1 closed)", "open: 3 (1 must-have · 0 optional)", "without state: 1", "blocked: 1"), figures(html))

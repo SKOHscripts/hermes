@@ -67,7 +67,8 @@ class ThemeTest {
         val client = createClient { followRedirects = false }
         val types = mapOf(
             "tokens.css" to "text/css", "theme.css" to "text/css", "app.css" to "text/css", "app.js" to "text/javascript",
-            "fonts/JetBrainsMono-Regular.woff2" to "font/woff2", "fonts/JetBrainsMono-Bold.woff2" to "font/woff2", "fonts/OFL.txt" to "text/plain",
+            "fonts/Inter-Variable.woff2" to "font/woff2", "fonts/JetBrainsMono-Regular.woff2" to "font/woff2", "fonts/JetBrainsMono-Bold.woff2" to "font/woff2",
+            "fonts/OFL.txt" to "text/plain", "fonts/OFL-Inter.txt" to "text/plain",
         )
         for ((file, type) in types) {
             val answer = client.get("/assets/$file")
@@ -75,11 +76,12 @@ class ThemeTest {
         }
         // The suite's files are the pin's: the tokens name the fonts that are served, and the components read the tokens.
         val tokens = client.get("/assets/tokens.css").bodyAsText()
-        for (font in listOf("JetBrainsMono-Regular.woff2", "JetBrainsMono-Bold.woff2")) assertTrue("url(\"fonts/$font\")" in tokens, font)
+        for (font in listOf("Inter-Variable.woff2", "JetBrainsMono-Regular.woff2", "JetBrainsMono-Bold.woff2")) assertTrue("url(\"fonts/$font\")" in tokens, font)
         assertTrue("--accent:" in tokens && "prefers-color-scheme: dark" in tokens)
         assertTrue("var(--accent)" in client.get("/assets/theme.css").bodyAsText())
         assertEquals("wOF2", client.get("/assets/fonts/JetBrainsMono-Bold.woff2").readRawBytes().decodeToString(0, 4))
-        assertTrue("SIL OPEN FONT LICENSE" in client.get("/assets/fonts/OFL.txt").bodyAsText())
+        assertEquals("wOF2", client.get("/assets/fonts/Inter-Variable.woff2").readRawBytes().decodeToString(0, 4))
+        for (licence in listOf("OFL.txt", "OFL-Inter.txt")) assertTrue("SIL OPEN FONT LICENSE" in client.get("/assets/fonts/$licence").bodyAsText(), licence)
 
         for (other in listOf("/assets/", "/assets/other.css", "/assets/fonts/")) assertEquals(HttpStatusCode.NotFound, client.get(other).status, other)
         // Nothing outside the folder: the catalogue is a resource next to it.
@@ -188,7 +190,7 @@ class ThemeTest {
         assertEquals("<p> · last refresh <span class=\"mono\">2026-03-18 09:30</span></p>", flat(createHTML().p { refreshed("2026-03-18 09:30") }))
     }
 
-    /** application-theme R12: the filters of a list are one form, the state a segmented row with its counts in the monospace; a table of work items writes numbers, versions and days in the monospace and each label as a chip. */
+    /** application-theme R12, R19: the filters of a list are one form, the state a segmented row with its counts in the monospace, the search and "Filter" one piece of the line; a table of work items writes numbers, versions and days in the monospace and each label as a chip. */
     @Test
     fun showsFiltersOnOneLine() = runTest {
         val err = mutableListOf<String>()
@@ -204,12 +206,13 @@ class ThemeTest {
                 assertEquals(listOf("All" to "false", "Open" to "true", "Closed" to "false"), segments)
                 // Then the lists and "Filter", in the same form.
                 assertEquals(listOf("milestone", "label", "type"), Regex("<select name=\"([a-z]+)\">").findAll(form).map { it.groupValues[1] }.toList())
-                assertTrue(form.endsWith(">Filter</button>"), form)
+                // The search and "Filter" wrap as one (R19).
+                assertTrue(Regex("<span class=\"filters-send\"><input type=\"search\" name=\"search\"[^>]*><button name=\"state\" type=\"submit\" value=\"open\">Filter</button></span>$").containsMatchIn(form), form)
                 // The inventory, after the tables that the folded panels hold.
                 val table = html.substringAfter("<form action=\"/work-items/bulk?state=open\"").substringBefore("</table>")
                 for (part in listOf(
-                    "<span class=\"$MONO\"><a href=", "<td><span class=\"$MONO\">0.2</span></td>", "<td><span class=\"$MONO\">2026-",
-                    "<span class=\"chips\"><span class=\"chip\">", "<td><span class=\"chip\">open</span></td>",
+                    "<span class=\"$MONO\"><a href=", "<td class=\"col-key fold-3\"><span class=\"$MONO\">0.2</span></td>", "<td class=\"col-date fold-4\"><span class=\"$MONO\">2026-",
+                    "<span class=\"chips\"><span class=\"chip\" title=", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
                 )) assertTrue(part in table, part)
             }
         } finally {

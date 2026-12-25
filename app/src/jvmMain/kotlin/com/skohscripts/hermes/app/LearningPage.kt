@@ -202,8 +202,7 @@ internal fun Application.learningPage(
                             baseBytes?.let { figure(message("learning.figure.size"), fileSize(it)) }
                         }
                         if (held.projects.isNotEmpty()) {
-                            table {
-                                caption { +message("learning.base.caption") }
+                            cardTable(message("learning.base.caption")) {
                                 thead { tr { for (column in listOf("project", "tracker", "items", "closed", "waiting")) th(ThScope.col) { +message("learning.column.$column") } } }
                                 tbody {
                                     for (project in held.projects) {
@@ -217,8 +216,7 @@ internal fun Application.learningPage(
                             }
                         }
                         if (sourcesRead != null) {
-                            table {
-                                caption { +message("learning.sources.caption") }
+                            cardTable(message("learning.sources.caption")) {
                                 thead { tr { for (column in listOf("source", "sourceRead")) th(ThScope.col) { +message("learning.column.$column") } } }
                                 tbody {
                                     for (source in record.sources) {
@@ -269,8 +267,7 @@ internal fun Application.learningPage(
                         } else {
                             // A copy is restored into a base that the record holds open (R43).
                             val restores = administers && held != null
-                            table {
-                                caption { +message("learning.copies.caption") }
+                            cardTable(message("learning.copies.caption")) {
                                 thead {
                                     tr {
                                         for (column in listOf("day", "size")) th(ThScope.col) { +message("learning.column.$column") }
@@ -395,8 +392,7 @@ internal fun Application.learningPage(
                         }
                     } else {
                         p { +message("learning.restore.compare.intro", named(waiting.from)) }
-                        table {
-                            caption { +message("learning.restore.compare.caption") }
+                        cardTable(message("learning.restore.compare.caption")) {
                             thead { tr { for (column in listOf("what", "saved", "base")) th(ThScope.col) { +message("learning.restore.column.$column") } } }
                             tbody {
                                 fun line(name: String, value: (BaseContent) -> String?) = tr {

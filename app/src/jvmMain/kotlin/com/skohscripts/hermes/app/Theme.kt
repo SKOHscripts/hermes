@@ -156,5 +156,8 @@ internal fun HTML.pageHead(title: String, reload: Int? = null) {
     }
 }
 
-/** [text] in a chip of the suite theme (application-theme R8): [tone] is "done", "error" or "watch", and nothing for a plain chip. */
+/**
+ * [text] in a chip of the suite theme (application-theme R8): [tone] is "done", "error", "watch" for what is to watch,
+ * "short" for a measure that falls short or a note, and nothing for a plain chip.
+ */
 internal fun FlowOrPhrasingContent.chip(text: String, tone: String? = null) = span(if (tone == null) "chip" else "chip chip-$tone") { +text }

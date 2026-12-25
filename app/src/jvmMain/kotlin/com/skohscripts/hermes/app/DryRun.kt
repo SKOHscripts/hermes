@@ -242,8 +242,7 @@ private fun FlowContent.changesTable(changes: List<PlannedChange>, project: Stri
         p { +message("preview.nothing") }
         return
     }
-    table {
-        caption { +message(if (withRun) "preview.links.caption" else "preview.caption", project) }
+    cardTable(message(if (withRun) "preview.links.caption" else "preview.caption", project)) {
         thead { tr { for (column in listOf("item", "change")) th(ThScope.col) { +message("preview.column.$column") } } }
         tbody {
             for (change in changes) {
@@ -274,8 +273,7 @@ private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean,
         p { +message("preview.nothing") }
         return
     }
-    table {
-        caption { +message("preview.caption", project) }
+    cardTable(message("preview.caption", project)) {
         thead { tr { for (column in listOf("item", "step", "change")) th(ThScope.col) { +message("preview.column.$column") } } }
         tbody {
             for (write in plan.writes) {

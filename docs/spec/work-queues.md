@@ -266,7 +266,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   dated ones first, by due date, the order in which the rate accumulates, then the others in the order of R36:
   "Release", its title or "No release"; "Open work items"; "Due date", the day or "no due date"; "Weeks left"; and
   "Rate needed (cumulative)", a red chip "overdue" for an overdue release, else "<r> a week", followed by an
-  outlined chip "above the throughput" when it is (R37). A cell without figure holds "-".
+  amber chip "above the throughput" when it is (R37). A cell without figure holds "-".
 - **R39.** When the plan has open items, the page shows under the list a folded panel titled "By release and
   theme", whose line reads "in the order to handle them: importance, release, priority, state" (QUE-07, the detail
   of QUE-28). It holds the button "Copy this view" and the view: the title "Work items to handle, in order: as of

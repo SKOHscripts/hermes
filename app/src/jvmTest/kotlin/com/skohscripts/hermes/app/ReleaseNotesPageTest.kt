@@ -104,8 +104,8 @@ class ReleaseNotesPageTest {
         assertTrue(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}").matches(rows(html)[1][4]))
         assertParts(
             html, "<a href=\"/release-notes/2\">Second</a>", "<a href=\"/release-notes/1\">First &lt;note&gt;</a>", "<a href=\"/release-notes/2/export.pdf\">PDF</a>",
-            "<td><span class=\"mono\">#1, #2</span></td>", "<td><span class=\"chip\">ready</span></td>", "<td><span class=\"chip chip-watch\">no section included</span></td>",
-            "<td><span class=\"chip chip-watch\">2 sections without text</span></td>",
+            "<td><span class=\"mono\">#1, #2</span></td>", "<td><span class=\"chip\">ready</span></td>", "<td><span class=\"chip chip-short\">no section included</span></td>",
+            "<td><span class=\"chip chip-short\">2 sections without text</span></td>",
         )
     }
 
@@ -178,11 +178,11 @@ class ReleaseNotesPageTest {
         assertParts(
             html, "<title>Release note · HERMES</title>", "<h1>Spring &lt;1&gt;</h1>",
             "<p><span id=\"draft-line\">Parents: <span class=\"mono\">#1</span> · 3 sections · last saved <span class=\"mono\">",
-            "</span> <span class=\"chip chip-watch\">1 section without text</span></span> <span class=\"muted\" id=\"draft-saved\" aria-live=\"polite\" hidden=\"hidden\">",
+            "</span> <span class=\"chip chip-short\">1 section without text</span></span> <span class=\"muted\" id=\"draft-saved\" aria-live=\"polite\" hidden=\"hidden\">",
             "<a href=\"/release-notes/1/export.pdf\" class=\"button button-secondary\">Export as PDF</a>", "<a href=\"/release-notes\" class=\"button button-secondary\">Back to the drafts</a>",
             "<p class=\"muted\">The PDF is the draft as last saved, with the included sections.</p>",
             "<form action=\"/release-notes/1\" method=\"post\" data-autosave=\"draft-line\">", "<input type=\"text\" name=\"title\" value=\"Spring &lt;1&gt;\" required=\"required\" maxlength=\"500\" size=\"80\">",
-            "Add parent work items, their numbers separated by spaces or commas <input type=\"text\" name=\"parents\" size=\"30\"></label> <button type=\"submit\">Add</button>",
+            "Add parent work items, their numbers separated by spaces or commas <input type=\"text\" name=\"parents\"></label> <button type=\"submit\">Add</button>",
             "<p class=\"muted\">Each one comes with its child work items; the sections already here are kept.</p>",
             "<textarea rows=\"4\" cols=\"100\" name=\"intro\">Summary text</textarea>", "<legend>Component 1</legend>", "<input type=\"text\" name=\"software\" value=\"Billing\">",
             "<input type=\"text\" name=\"version\" value=\"2.1.0\">", "<legend>New component</legend>", "<input type=\"text\" name=\"releaseNoteUrl\" value=\"\">", "<h2>Sections (3)</h2>",
@@ -286,7 +286,7 @@ class ReleaseNotesPageTest {
         assertEquals(HttpStatusCode.OK, answer.status)
         assertTrue(answer.headers[HttpHeaders.ContentType].orEmpty().startsWith("text/html"))
         val line = answer.bodyAsText()
-        assertTrue(Regex("^<span id=\"draft-line\">Parents: <span class=\"mono\">#1</span> · 2 sections · last saved <span class=\"mono\">[^<]+</span> <span class=\"chip chip-watch\">1 section without text</span></span>$").matches(line), line)
+        assertTrue(Regex("^<span id=\"draft-line\">Parents: <span class=\"mono\">#1</span> · 2 sections · last saved <span class=\"mono\">[^<]+</span> <span class=\"chip chip-short\">1 section without text</span></span>$").matches(line), line)
         val draft = note(1)
         assertEquals(Triple("Spring 2", "Typed\nhere", listOf(1L)), Triple(draft.title, draft.intro, draft.parents))
         assertEquals(listOf(NoteSection(12, "#12 First", " ", 0), NoteSection(13, "#13 Later", "Two", 1)), draft.sections)

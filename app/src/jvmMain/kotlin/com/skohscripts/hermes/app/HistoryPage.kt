@@ -64,7 +64,7 @@ internal class Journal(private val store: LocalStore, profile: Profile, private 
 }
 
 /** The chip of each outcome (history R5): green for what was done, an outline for a note, red for a failure. */
-private val OUTCOME_TONES = mapOf(Outcome.OK to "done", Outcome.INFO to "watch", Outcome.ERROR to "error")
+private val OUTCOME_TONES = mapOf(Outcome.OK to "done", Outcome.INFO to "short", Outcome.ERROR to "error")
 
 /** The page of the history of the synchronisations (history R5). */
 internal fun Application.historyPage(profile: Profile, store: LocalStore) {
@@ -96,15 +96,14 @@ internal fun Application.historyPage(profile: Profile, store: LocalStore) {
                                 span(SECONDARY) { +message("history.run.entries", run.entries.size, "${run.count(Outcome.OK)}") }
                                 run.count(Outcome.INFO).takeIf { it > 0 }?.let {
                                     +" "
-                                    chip(message("history.run.notes", it), "watch")
+                                    chip(message("history.run.notes", it), "short")
                                 }
                                 run.count(Outcome.ERROR).takeIf { it > 0 }?.let {
                                     +" "
                                     chip(message("history.run.failed", "$it"), "error")
                                 }
                             }
-                            table {
-                                caption { +message("history.caption", localTime(Instant.parse(run.start))) }
+                            cardTable(message("history.caption", localTime(Instant.parse(run.start)))) {
                                 thead { tr { for (column in listOf("time", "about", "outcome", "text")) th(ThScope.col) { +message("history.column.$column") } } }
                                 tbody {
                                     for (entry in run.entries) {

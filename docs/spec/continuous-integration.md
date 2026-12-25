@@ -81,7 +81,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   "$GITHUB_REPOSITORY"` with the repository's `GITHUB_TOKEN` (`issues: write`), which creates or updates the common
   labels of the suite and never deletes one (R7).
 - `checks.yml`, jobs `jvm` ("Application (JVM)") and `native` ("WALL-E (linuxX64)"): the application's checks, its
-  packaged start and the native binary, as `build.md` § Design describes them.
+  packaged start, the browser check of its pages and the native binary, as `build.md` § Design describes them.
 - `.github/actions/resolve-plugins/action.yml`, a local action that the four Gradle jobs of `checks.yml` and
   `release.yml` use after `setup-gradle` and the caches: `./gradlew --no-daemon --info help`, its output kept in a
   file of the runner; on a failure, the last 300 lines in a folded group, a warning, 30 seconds, and the same command

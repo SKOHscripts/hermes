@@ -51,19 +51,19 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 #### The overview
 
 - **R4.** When `GET /themes` is requested, HERMES answers the page "Themes · HERMES", read from the cache: the
-  navigation (`application-theme.md` R4), the line under the title, which names the project and ends with the
-  refresh line (`work-queues.md` R25, `application-theme.md` R10), then a card of figures (`application-theme.md`
-  R11): "themes", those of R1 (SUB-07); "themes without work item", those of R10, "–" when the labels could not be
-  read; and "open work items without theme", those of R5. Then comes a table with one row per theme, in the order of
-  R1, a row a step further to the right for each level of depth (SUB-10): its short name, linked to its report
-  (SUB-26), with its full label under it, in the monospace; its work items, closed, open, must-have and optional
-  counts; its progress as a bar followed by "<p> % (<c> % closed)"; its open items by state, each state in a chip
-  with its count, a near-final state followed by the chip "development done", in green (`application-theme.md` R8);
-  and its open items without state (SUB-01, SUB-08). When no cached work item bears a theme, the page says "No work
-  item of the cache bears a theme." and has no table. Above the table, the page shows the panel of the dependencies,
-  with the order to treat the themes in (`dependencies.md` R37, R38). When the profile has no `dependencies.themes`,
-  the page says "The profile <name> names no theme labels: `dependencies.themes` gives their prefix and their
-  separator." and nothing else under its header.
+  navigation (`application-theme.md` R4), the line under the title, which names the project and ends with the refresh
+  line (`work-queues.md` R25, `application-theme.md` R10), then a card of figures (`application-theme.md` R11):
+  "themes", those of R1 (SUB-07); "themes without work item", those of R10, "–" when the labels could not be read; and
+  "open work items without theme", those of R5. Then comes a table with one row per theme, in the order of R1, a row a
+  step further to the right for each level of depth (SUB-10): its short name, linked to its report (SUB-26), with its
+  full label under it, in the monospace; its work items, closed, open, must-have and optional counts; its progress as a
+  bar with "<p> %" beside it and "<c> % closed" under them; its open items by state, each state in a chip with its
+  count, a near-final state followed by the chip "development done", in green (`application-theme.md` R8); and its open
+  items without state (SUB-01, SUB-08). When no cached work item bears a theme, the page says "No work item of the cache
+  bears a theme." and has no table. Above the table, the page shows the panel of the dependencies, with the order to
+  treat the themes in (`dependencies.md` R37, R38). When the profile has no `dependencies.themes`, the page says "The
+  profile <name> names no theme labels: `dependencies.themes` gives their prefix and their separator." and nothing else
+  under its header.
 - **R5.** When the page of R4 is shown, HERMES lists under the table, under "Open work items without theme (<n>)",
   every open work item that bears no theme, in the order of the cache: its number, in the monospace and linked to
   the tracker, its title, and the link "Assign a theme" to its edit form on the page of work items (`backlog.md`
@@ -119,12 +119,12 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   tracker has a work item." when there is none. When the labels cannot be read, the page says "The labels of the
   tracker could not be read: the themes without work item are not listed.", shows the rest, and the failure is
   logged (SUB-11).
-- **R11.** When the page of R4 lists a theme, in its table or under R10, it gives it a folded part "Edit <label>"
-  with two forms: one with the name of the theme, to change, and the button "Rename"; one with a box to tick,
-  "Delete <label> and its sub-themes; the work items stay, without them.", and the button "Delete". At its end the
-  page has the folded panel "New theme", "its name and its colour" (`application-theme.md` R11), with a form that
-  has the name of the theme, to type after the prefix, its colour, `#6699cc` at first, and the button "Create the
-  theme" (BKL-07).
+- **R11.** When the page of R4 lists a theme, in its table or under R10, it gives it a folded part "Edit <label>", shown
+  as "Edit" with that label in the table (`application-theme.md` R15), with two forms: one with the name of the theme,
+  to change, and the button "Rename"; one with a box to tick, "Delete <label> and its sub-themes; the work items stay,
+  without them.", and the button "Delete". At its end the page has the folded panel "New theme", "its name and its
+  colour" (`application-theme.md` R11), with a form that has the name of the theme, to type after the prefix, its
+  colour, `#6699cc` at first, and the button "Create the theme" (BKL-07).
 - **R12.** When the form "New theme" is sent (`POST /themes`), HERMES reads the name: the prefix of the theme
   labels is taken off when it was typed, in any case, and each level is trimmed. When a level is empty, it says "A
   theme needs a name, and each of its levels, separated by "<separator>", needs one too." and sends nothing. Else

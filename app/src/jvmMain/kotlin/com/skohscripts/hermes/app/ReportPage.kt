@@ -168,7 +168,7 @@ private fun change(indicator: Indicator): String {
     return "${if (delta > 0) "↑ +" else "↓ "}${figure(indicator, delta)}$judged"
 }
 
-private fun FlowContent.shares(name: String, shares: List<Share>, value: (String?) -> String) = table {
+private fun FlowContent.shares(name: String, shares: List<Share>, value: (String?) -> String) = cardTable(message(name), captioned = false) {
     thead { tr { for (column in listOf(name, "report.count", "report.share")) th(ThScope.col) { +message(column) } } }
     tbody {
         for (share in shares) {
@@ -241,7 +241,7 @@ private fun BODY.report(report: Report) {
         if (flagged.isEmpty()) {
             p { +message("report.none") }
         } else {
-            table {
+            cardTable(message("report.flagged", "${flagged.size}", report.profile.weeklyReport?.flagLabel.orEmpty()), captioned = false) {
                 thead { tr { for (column in listOf("item", "state", "workflowState", "release", "updated")) th(ThScope.col) { +message("report.column.$column") } } }
                 tbody {
                     for (item in flagged) {
@@ -259,8 +259,7 @@ private fun BODY.report(report: Report) {
     }
 
     h2 { +message("report.statistics") }
-    table {
-        caption { +message("report.statistics.caption", "${stats.previousSince}", "${stats.previousUntil}") }
+    cardTable(message("report.statistics.caption", "${stats.previousSince}", "${stats.previousUntil}")) {
         thead { tr { for (column in listOf("indicator", "value", "previous", "change")) th(ThScope.col) { +message("report.column.$column") } } }
         tbody {
             for (indicator in stats.indicators) {
@@ -281,7 +280,7 @@ private fun BODY.report(report: Report) {
     if (lines.isNotEmpty()) p { +lines.joinToString(" ") }
 
     h2 { +message("report.throughput") }
-    table {
+    cardTable(message("report.throughput"), captioned = false) {
         thead { tr { for (column in listOf("slice", "created", "closed")) th(ThScope.col) { +message("report.column.$column") } } }
         tbody {
             for (slice in stats.slices) {
@@ -321,7 +320,7 @@ private fun BODY.report(report: Report) {
     h2 { +message("report.releases") }
     val ongoing = report.releases.rows.filter { it.risk != Risk.DONE && it.risk != Risk.EMPTY }
     if (ongoing.isEmpty()) return p { +message("report.releases.none") }
-    table {
+    cardTable(message("report.releases"), captioned = false) {
         thead {
             tr {
                 for (column in listOf("report.column.release", "milestones.dueDate", "readiness.projectedEnd", "readiness.cautiousDate", "readiness.remaining", "readiness.risk")) th(ThScope.col) { +message(column) }

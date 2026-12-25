@@ -91,13 +91,13 @@ class MilestonesPageTest {
             "<li><a href=\"/to-do\">Work items</a></li>", "<li><a href=\"/milestones\" aria-current=\"true\">Releases</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Milestones</a></li>",
             "<li><a href=\"/release-notes\">Release notes</a></li>",
             "<p class=\"muted\">$PROJECT on gitlab.example.org · ", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>",
-            "<caption>Milestones of $PROJECT</caption>", "<td><span class=\"mono\"><a href=\"/work-items?milestone=0.3\">0.3</a></span></td>",
+            "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?milestone=0.3\">0.3</a></span>",
             // The description of a milestone is a quieter line under its title.
-            "<td><span class=\"mono\"><a href=\"/work-items?milestone=0.2\">0.2</a></span><br><span class=\"muted\">Second &lt;b&gt;release&lt;/b&gt;</span></td>",
+            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?milestone=0.2\">0.2</a></span><br><span class=\"muted\">Second &lt;b&gt;release&lt;/b&gt;</span>",
             // The state is a chip, green when closed; the days are in the monospace.
-            "<td><span class=\"chip\">open</span></td>", "<td><span class=\"chip chip-done\">closed</span></td>",
-            "<td><span class=\"mono\">2026-04-01</span></td>", "<td><span class=\"mono\">2026-04-15</span> (in 28 days)</td>",
-            "<summary>Edit 0.2</summary>", "<details class=\"fold\"><summary>New milestone <span class=\"muted\">its title, its dates and its description</span></summary>",
+            "<td class=\"col-state fold-3\"><span class=\"chip\">open</span></td>", "<td class=\"col-state fold-3\"><span class=\"chip chip-done\">closed</span></td>",
+            "<td class=\"col-date fold-5\"><span class=\"mono\">2026-04-01</span></td>", "<td class=\"col-date fold-3\"><span class=\"mono\">2026-04-15</span> (in 28 days)</td>",
+            "<summary aria-label=\"Edit 0.2\">Edit</summary>", "<details class=\"fold\"><summary>New milestone <span class=\"muted\">its title, its dates and its description</span></summary>",
             // The form of an open milestone, with what it holds.
             "<form action=\"/milestones/2\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"0.2\">",
             "<input type=\"date\" name=\"startDate\" value=\"2026-04-01\">", "<input type=\"date\" name=\"dueDate\" value=\"2026-06-30\">",
@@ -154,7 +154,7 @@ class MilestonesPageTest {
         assertEquals(listOf("work items a week, over the last 12 weeks: 0.50", "units of remaining effort: ≈ 3.8", "open milestones: 3", "with a due date: 2"), figures(html))
         assertFalse("Team throughput:" in html)
         assertTrue("<p>Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, 1 of them with work done. Under 4 such weeks, they are not to be trusted.</p>" in html, html)
-        assertTrue("<progress max=\"100\" value=\"40\" aria-label=\"Progress\"></progress> 40 %" in html, html)
+        assertTrue("<span class=\"bar\"><progress max=\"100\" value=\"40\" aria-label=\"Progress\"></progress><span class=\"bar-value\">40 %</span></span>" in html.replace(Regex(">\\s+<"), "><"), html)
         // No duration is recorded and no item has an entry day: every state costs the same, and no scope growth is said.
         assertTrue("<p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>" in html, html)
         assertTrue("Scope growth" !in html && "with scope margin" !in html, html)

@@ -73,25 +73,26 @@ page and fixes a row.
 #### The page
 
 - **R10.** When `GET /categorisation` is requested, HERMES answers the page "Categorise · HERMES": the navigation
-  (`application-theme.md` R4), the title with the project line, the notice of the last change, shown once, then the
-  view of the cache (R4 to R7). A card of figures (`application-theme.md` R11) counts the window, before the
-  filters: "open work items complete", the percentage of R5, with "<c> of <t>"; "to complete", the work items that
-  are not; and one figure per criterion, "<name> to complete", those that lack it (TRI-04). The choices stand on one
-  line (`application-theme.md` R12), a form that asks the page again: a segmented row "Missing", "All" then one
-  segment per criterion, each with the count of its figure, a segment sending its criterion with the rest of the
-  form; "Created in the last", a list of "all", "7 days", "14 days" and "30 days", and of the window of the address
-  when it is another one; "Order", a list of "most recent first" and "least filled first"; the box "Show the
-  complete ones"; and "Filter", which keeps the criterion of the row. Then the table of the rows: the work item,
-  "#<number>" in the monospace, linked to its address and followed by its title; its author, "unknown" without one;
-  the day it was created, in the monospace; one column per criterion, with the values the item has, each in a chip,
-  "missing" in an outlined chip without any, "to specify" in an outlined chip after a theme that is (R3), and the
-  list of R11; its score, "<s>/<n>" in a chip, outlined while a criterion is missing (TRI-12); and "Save", the
-  button of R11, on a row that has a list. The address reads `days` (0 by default, kept between 0 and 365),
-  `missing`, `complete` (any non-empty value) and `sort` ("least", anything else being the most recent first).
-  Without a row the page says "Nothing to categorise."; under the table it names the criteria that no label of the
-  project fills yet, "No label yet under: <prefix>, …" (TRI-13), and the state labels of R9, "State labels that the
-  workflow of the profile does not name: <label> (<n>), …" (TRI-06). When the profile has no `categorisation`
-  object, the page says "The profile has no categorisation criteria." and nothing else (TRI-18).
+  (`application-theme.md` R4), the title with the project line, the notice of the last change, shown once, then the view
+  of the cache (R4 to R7). A card of figures (`application-theme.md` R11) counts the window, before the filters: "open
+  work items complete", the percentage of R5, with "<c> of <t>"; "to complete", the work items that are not; and one
+  figure per criterion, "<name> to complete", those that lack it (TRI-04). The choices stand on one line
+  (`application-theme.md` R12), a form that asks the page again: a segmented row "Missing", "All" then one segment per
+  criterion, each with the count of its figure, a segment sending its criterion with the rest of the form; "Created in
+  the last", a list of "all", "7 days", "14 days" and "30 days", and of the window of the address when it is another
+  one; "Order", a list of "most recent first" and "least filled first"; the box "Show the complete ones"; and "Filter",
+  which keeps the criterion of the row. Then the table of the rows: the work item, "#<number>" in the monospace, linked
+  to its address and followed by its title; its author, "unknown" without one; the day it was created, in the monospace;
+  its score, "<s>/<n>" in a chip, outlined while a criterion is missing (TRI-12); and "Fix", one cell that holds every
+  criterion under its name, with the values the item has, each in a chip, "missing" in an outlined chip without any, "to
+  specify" in an outlined chip after a theme that is (R3), and the list of R11, then "Save", the button of R11, on a row
+  that has a list. The criteria share one cell so that the table folds (`application-theme.md` R16): a column that holds
+  a field cannot. The address reads `days` (0 by default, kept between 0 and 365), `missing`, `complete` (any non-empty
+  value) and `sort` ("least", anything else being the most recent first). Without a row the page says "Nothing to
+  categorise."; under the table it names the criteria that no label of the project fills yet, "No label yet under:
+  <prefix>, …" (TRI-13), and the state labels of R9, "State labels that the workflow of the profile does not name:
+  <label> (<n>), …" (TRI-06). When the profile has no `categorisation` object, the page says "The profile has no
+  categorisation criteria." and nothing else (TRI-18).
 - **R11.** When `POST /categorisation/<number>` is requested for an open work item of the cache, HERMES takes the
   labels the form gives, one list per criterion on the row, which offers the values of R7 that the item lacks
   after "no change" for an exclusive criterion and "add none" for another, a criterion with nothing to offer

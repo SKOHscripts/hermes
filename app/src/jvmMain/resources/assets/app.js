@@ -23,6 +23,24 @@
       button.setAttribute("aria-pressed", String(shown));
     });
   }
+  // Marks the card of a table that fits it, when the page opens and when the card or the table changes size
+  // (docs/spec/application-theme.md R17): the stylesheet then leaves the scroll to the page, so that the header of
+  // the table stays against the window. Without this script a card keeps its own scroll, and its header.
+  if (typeof ResizeObserver === "function") {
+    const fits = (card) => {
+      const table = card.querySelector(":scope > table");
+      if (table) card.toggleAttribute("data-fits", table.offsetWidth <= card.clientWidth + 1);
+    };
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) fits(entry.target.closest(".table-card"));
+    });
+    for (const card of document.querySelectorAll(".table-card")) {
+      fits(card);
+      observer.observe(card);
+      const table = card.querySelector(":scope > table");
+      if (table) observer.observe(table);
+    }
+  }
   addEventListener("click", (event) => {
     const link = event.target.closest && event.target.closest("a[href]");
     if (link && link.origin === location.origin && link.pathname === location.pathname) keep();
