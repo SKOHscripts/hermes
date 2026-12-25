@@ -84,7 +84,7 @@ internal fun Application.historyPage(profile: Profile, store: LocalStore) {
                 body {
                     pagesNav("/history", call.viewer)
                     pageTitle(message("history.heading"), line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) })
-                    if (runs.isEmpty()) p { +message("history.empty") }
+                    if (runs.isEmpty()) empty(message("history.empty"))
                     if (total > entries.size) p { +message("history.limit") }
                     runs.forEachIndexed { index, run ->
                         details("fold") {

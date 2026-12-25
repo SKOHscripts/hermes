@@ -29,6 +29,51 @@ class TextsTest {
         assertFailsWith<MissingResourceException> { message("no.such.key") }
     }
 
+    /**
+     * application-theme R25: a French page has a narrow no-break space before ";", ":", "!" and "?" where the catalogue has a space,
+     * a no-break space inside the quotation marks and the typographic apostrophe; a time, an option, a scoped label and an address
+     * are left alone, an argument is written as it is, a file keeps the text of the catalogue, and English changes nothing.
+     */
+    @Test
+    fun writesFrenchPunctuation() {
+        val narrow = "\u202F"
+        val hard = "\u00A0"
+        assertEquals("Prêt$narrow? Oui$narrow; non$narrow: jamais$narrow!", frenchTypography("Prêt ? Oui ; non : jamais !"))
+        assertEquals("(est-ce prêt$narrow?) [non$narrow!]", frenchTypography("(est-ce prêt ?) [non !]"))
+        assertEquals("jalon «${hard}v1$hard» introuvable", frenchTypography("jalon « v1 » introuvable"))
+        assertEquals("l’outil n’écrit rien d’autre, aujourd’hui", frenchTypography("l'outil n'écrit rien d'autre, aujourd'hui"))
+        // Only a space that the text has changes, and only before a mark that ends its word.
+        for (kept in listOf("à 16:43", "`hermes sync --dry-run`", "state::doing", "priorité ::1", "un label :x", "/home/user/a:b", "https://example.org/a?b=1", "Fini !?", "'cité'", "fini; puis")) {
+            assertEquals(kept, frenchTypography(kept), kept)
+        }
+        try {
+            useLanguage("fr")
+            assertEquals("Le profil example n’a pas d’objet `workQueues`$narrow: le plan en a besoin.", message("toDo.profileLacks", "example", "workQueues"))
+            // What the profile and the tracker bring is written as it is.
+            assertEquals("Le profil l'équipe : « nous » n’a pas d’objet `a ?`$narrow: le plan en a besoin.", message("toDo.profileLacks", "l'équipe : « nous »", "a ?"))
+            // A file and a terminal get the text of the catalogue, and so do the words of the workbook, which an import reads back.
+            assertEquals("Le profil example n'a pas d'objet `workQueues` : le plan en a besoin.", catalogueText("toDo.profileLacks", "example", "workQueues"))
+            val words = workbookTexts()
+            assertEquals(catalogueText("workbook.label.priority", "Équipe"), words.priority("Équipe"))
+            assertEquals(catalogueText("workbook.open"), words.open)
+            // On the catalogue itself: no text of a page keeps an ordinary space before a mark or inside quotation marks, nor a straight apostrophe in a word.
+            var changed = 0
+            for (key in messageKeys()) {
+                val text = message(key, 2, 3, 4, 5)
+                assertFalse(Regex(" [;:!?](?:[\\s)\\]»]|$)").containsMatchIn(text), "$key: $text")
+                assertFalse("« " in text || " »" in text, "$key: $text")
+                assertFalse(Regex("\\p{L}'\\p{L}").containsMatchIn(text), "$key: $text")
+                if (text != catalogueText(key, 2, 3, 4, 5)) changed++
+            }
+            assertTrue(changed > 300, "$changed")
+        } finally {
+            useLanguage("en")
+        }
+        // A page in English changes nothing.
+        for (key in messageKeys()) assertEquals(catalogueText(key, 2, 3, 4, 5), message(key, 2, 3, 4, 5), key)
+        assertEquals("The profile example has no `workQueues` object: the plan needs it.", message("toDo.profileLacks", "example", "workQueues"))
+    }
+
     private fun entries(file: String): List<Pair<String, String>> = TextsTest::class.java.getResource("/$file")!!.readText().lines()
         .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('=') to it.substringAfter('=') }
 
@@ -59,9 +104,9 @@ class TextsTest {
             assertEquals(listOf("fr", "Fiches", "À faire", "Liaisons"), listOf("language", "nav.workItems", "nav.toDo", "nav.links").map { message(it) })
             assertEquals("1 fiche ouverte", message("list.total", 1))
             assertEquals("12 fiches ouvertes", message("list.total", 12))
-            assertEquals("Les files non démarrées et la liste d'attente sont limitées à 10 lignes.", message("limit.limited", 10))
-            assertEquals("Le profil example n'a pas d'objet `workQueues` : le plan en a besoin.", message("toDo.profileLacks", "example", "workQueues"))
-            assertEquals("Rien n'est écrit dans l'outil de suivi.", message("releaseNotes.intro").substringAfter("ici. "))
+            assertEquals("Les files non démarrées et la liste d’attente sont limitées à 10 lignes.", message("limit.limited", 10))
+            assertEquals("Le profil example n’a pas d’objet `workQueues`\u202F: le plan en a besoin.", message("toDo.profileLacks", "example", "workQueues"))
+            assertEquals("Rien n’est écrit dans l’outil de suivi.", message("releaseNotes.intro").substringAfter("ici. "))
 
             Locale.setDefault(Locale.FRANCE)
             useLanguage("en")
@@ -95,9 +140,9 @@ class TextsTest {
         try {
             useLanguage("fr")
             assertEquals("#12 et sa bloquante #10 sont toutes deux à la priorité la plus haute", tie.worded())
-            assertEquals("jalon « v1 » introuvable : le jalon des indispensables n'est pas posé", RunText(RunTextKind.MUST_HAVE_MILESTONE_MISSING, "v1").worded())
+            assertEquals("jalon «\u00A0v1\u00A0» introuvable\u202F: le jalon des indispensables n’est pas posé", RunText(RunTextKind.MUST_HAVE_MILESTONE_MISSING, "v1").worded())
             assertEquals(
-                "propagation : jalon « v1.2 - maintenance » (version de sa bloquante #10) ; priorité priority::1 (un niveau au-dessus de #3, #4 qu'elle bloque)",
+                "propagation\u202F: jalon «\u00A0v1.2 - maintenance\u00A0» (version de sa bloquante #10)\u202F; priorité priority::1 (un niveau au-dessus de #3, #4 qu’elle bloque)",
                 propagation.worded(),
             )
         } finally {

@@ -167,7 +167,7 @@ internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice
                         actions = { a(href = held?.operation?.back ?: "/sync", classes = LINK_BUTTON) { +message(if (held == null) "preview.back" else "held.back") } },
                     )
                     if (held == null) {
-                        p { +message("held.none") }
+                        empty(message("held.none"))
                         return@body
                     }
                     p {
@@ -201,7 +201,7 @@ internal fun FlowContent.dryRunState(forced: Boolean, on: Boolean, delivery: Del
         return@section
     }
     p { +message(if (on) "dryRun.on" else "dryRun.off") }
-    if (on) p(SECONDARY) { +message("dryRun.on.hint", delivery.project, Url(delivery.apiUrl).host) }
+    if (on) note { +message("dryRun.on.hint", delivery.project, Url(delivery.apiUrl).host) }
     form(action = "/sync/dry-run", method = FormMethod.post) {
         hiddenInput(name = "state") { value = if (on) "off" else "on" }
         p { button(type = ButtonType.submit) { +message(if (on) "dryRun.turnOff" else "dryRun.turnOn") } }
@@ -239,7 +239,7 @@ internal fun FlowContent.plannedWrites(planned: Planned, project: String, total:
 /** The [changes] in order: the work item, and what would change (links R24, dry-run R12). */
 private fun FlowContent.changesTable(changes: List<PlannedChange>, project: String, withRun: Boolean, item: (Long) -> Pair<String, String>?) {
     if (changes.isEmpty()) {
-        p { +message("preview.nothing") }
+        empty(message("preview.nothing"))
         return
     }
     cardTable(message(if (withRun) "preview.links.caption" else "preview.caption", project)) {
@@ -270,7 +270,7 @@ private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean,
         ul { for (note in plan.notes) li { +note.worded() } }
     }
     if (plan.writes.isEmpty()) {
-        p { +message("preview.nothing") }
+        empty(message("preview.nothing"))
         return
     }
     cardTable(message("preview.caption", project)) {

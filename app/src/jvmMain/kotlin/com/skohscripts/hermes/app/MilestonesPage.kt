@@ -133,7 +133,7 @@ internal fun Application.milestonesPage(
                     }
                     if (releases.rows.isEmpty()) {
                         history?.let { p(SECONDARY) { +it } }
-                        p { +message("milestones.empty") }
+                        empty(message("milestones.empty"))
                     } else {
                         figures(releases, history)
                         releaseTable(releases, delivery.project)

@@ -239,7 +239,7 @@ private fun import(
         export.descriptionBackups.requests.size to "of requests: HERMES saves none",
     )
     kind("history entries", export.history.size, history.size)
-    out("  in ${history.map { it.run }.distinct().size} runs, shown as \"${message("history.source.$REFERENCE_SOURCE")}\"")
+    out("  in ${history.map { it.run }.distinct().size} runs, shown as \"${catalogueText("history.source.$REFERENCE_SOURCE")}\"")
     out("\"To do\" page: queue limit ${export.toDo.queueLimit}, ${export.toDo.initiatives.size} initiatives, weight of the other themes ${export.toDo.otherWeight}, $verb")
     out(if (export.share.token.isBlank()) "share link: none in the export" else "share link: its token and its address, $verb")
     kind("snapshots", snapshots.size, newSnapshots.size, snapshots.size - newSnapshots.size to "that the store already has for that release and day")

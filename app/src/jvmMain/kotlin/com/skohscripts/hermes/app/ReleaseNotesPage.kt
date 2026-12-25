@@ -108,7 +108,7 @@ internal fun Application.releaseNotesPages(
                 try {
                     if (Capability.ATTACHMENTS in tracker.capabilities) tracker.attachment(address) else null
                 } catch (e: TrackerException) {
-                    err(message("releaseNote.images.failed", address, e.message.orEmpty()))
+                    err(catalogueText("releaseNote.images.failed", address, e.message.orEmpty()))
                     null
                 }
             }
@@ -118,9 +118,9 @@ internal fun Application.releaseNotesPages(
         val printed = note.copy(intro = embedded(note.intro), extra = embedded(note.extra), sections = note.sections.map { if (it.included) it.copy(body = embedded(it.body)) else it })
         val hints = (listOf(note.intro, note.extra) + note.sections.filter { it.included }.map { it.body }).sumOf { UPLOAD_HINT.findAll(it).count() }
         if (counts.found > 0) {
-            err(message("releaseNote.images", "${note.id}", "${counts.found}", "${counts.embedded}", "${counts.unresolved}", "${counts.failed}", "${counts.skipped}"))
+            err(catalogueText("releaseNote.images", "${note.id}", "${counts.found}", "${counts.embedded}", "${counts.unresolved}", "${counts.failed}", "${counts.skipped}"))
         } else if (hints > 0) {
-            err(message("releaseNote.images.unrecognised", "${note.id}", "$hints"))
+            err(catalogueText("releaseNote.images.unrecognised", "${note.id}", "$hints"))
         }
         return printed
     }
@@ -160,7 +160,7 @@ internal fun Application.releaseNotesPages(
 
     fun BODY.header(current: String, heading: String, viewer: Viewer?, actions: (DIV.() -> Unit)? = null) {
         pagesNav(current, viewer)
-        pageTitle(heading, { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }, actions)
+        pageTitle(heading, { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }, actions = actions)
         notice.take()?.let {
             p {
                 role = "status"
@@ -178,7 +178,7 @@ internal fun Application.releaseNotesPages(
                     header("/release-notes", message("releaseNotes.heading"), call.viewer)
                     p { +message("releaseNotes.intro") }
                     if (drafts.isEmpty()) {
-                        p { +message("releaseNotes.none") }
+                        empty(message("releaseNotes.none"))
                     } else {
                         cardTable(message("releaseNotes.heading"), captioned = false) {
                             thead { tr { for (column in listOf("title", "parents", "sections", "state", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
@@ -288,9 +288,10 @@ internal fun Application.releaseNotesPages(
         }
         get("/release-notes/{id}/export.pdf") {
             val note = draft(call) ?: return@get call.respond(HttpStatusCode.NotFound)
+            // The texts of a file: as the catalogue holds them (application-theme R25).
             val texts = NotePdfTexts(
-                message("releaseNotes.name"), message("releaseNote.pdf.generated", today()), message("releaseNote.pdf.summary"), message("releaseNote.pdf.details"),
-                message("releaseNote.extra"), message("releaseNote.pdf.noContent"), message("releaseNote.pdf.noSection"), COMPONENT_FIELDS.associateWith { message("releaseNote.field.$it") },
+                catalogueText("releaseNotes.name"), catalogueText("releaseNote.pdf.generated", today()), catalogueText("releaseNote.pdf.summary"), catalogueText("releaseNote.pdf.details"),
+                catalogueText("releaseNote.extra"), catalogueText("releaseNote.pdf.noContent"), catalogueText("releaseNote.pdf.noSection"), COMPONENT_FIELDS.associateWith { catalogueText("releaseNote.field.$it") },
             )
             val printed = withImages(note)
             val bytes = withContext(Dispatchers.Default) { pdf(releaseNoteHtml(printed, texts)) }
@@ -481,11 +482,11 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
         +" "
         button(type = ButtonType.submit) { +message("releaseNote.add") }
     }
-    p(SECONDARY) { +message("releaseNote.add.hint") }
+    note { +message("releaseNote.add.hint") }
     h2 { +message("releaseNote.extra") }
     area("releaseNote.extra.hint", "extra", note.extra, 6)
     p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("releaseNote.save") } }
-    p(SECONDARY) { +message("releaseNote.export.hint") }
+    note { +message("releaseNote.export.hint") }
     p(SECONDARY) {
         id = "draft-autosave"
         hidden = true

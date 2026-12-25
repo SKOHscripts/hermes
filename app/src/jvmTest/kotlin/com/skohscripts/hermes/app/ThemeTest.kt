@@ -133,6 +133,69 @@ class ThemeTest {
         assertEquals(emptyList(), err)
     }
 
+    /**
+     * application-theme R20: a line under a value, a note and the sentence of an empty list are written with their role, and so are, on
+     * the pages, the cell that names a row, the key of a setting and what qualifies its name.
+     */
+    @Test
+    fun writesTheRoleOfATextInItsMarkup() = runTest {
+        assertEquals("<p>#12<br><span class=\"sub\">waits for #10</span></p>", flat(createHTML().p { +"#12"; under { +"waits for #10" } }))
+        assertEquals("<div><p class=\"note\">Counted over 26 weeks.</p></div>", flat(createHTML().div { note { +"Counted over 26 weeks." } }))
+        assertEquals("<div><p class=\"empty\">None.</p></div>", flat(createHTML().div { empty("None.") }))
+
+        val err = mutableListOf<String>()
+        val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-roles").toString())
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        try {
+            HttpClient().use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                // The cell that names a row, and no other, has the class the stylesheet makes stronger.
+                val items = client.get("$address/work-items").bodyAsText()
+                val rows = Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(items.substringAfter("<tbody>")).map { it.groupValues[1] }.filter { "<td class=\"col-" in it }.toList()
+                assertTrue(rows.size > 5)
+                for (row in rows) assertEquals(1, Regex("<td class=\"col-main\">").findAll(row).count(), row)
+                // An empty list says so in a sentence of its own role.
+                assertTrue("<p class=\"empty\">Nothing was held back since HERMES started.</p>" in client.get("$address/sync/held").bodyAsText())
+            }
+        } finally {
+            running.stop()
+        }
+        assertEquals(emptyList(), err)
+
+        // On the page of the settings: a key in the monospace, what qualifies it apart, and the help under the field in its element.
+        val text = File("../profiles/example.json").readText()
+        val folder = createTempDirectory("theme-settings")
+        val file = folder.resolve("profile.json").also { Files.writeString(it, text) }
+        testApplication {
+            application { settingsPage(parseProfile(text), file, folder, emptyMap(), MemoryKeyring(), Notice()) }
+            val settings = createClient { followRedirects = false }.get("/settings").bodyAsText()
+            assertTrue("<code>name</code> <span class=\"qualifier\">(required)</span>" in settings)
+            assertFalse("</code> (required)" in settings)
+            assertTrue(Regex("<small id=\"help:name\">[^<]+</small>").containsMatchIn(settings))
+        }
+    }
+
+    /**
+     * application-theme R21: a zero, a share of zero, a dash, an unchanged and an unknown value say nothing, in the language of the
+     * page, and a figure that holds one is written as receding; a number that is not zero is left alone.
+     */
+    @Test
+    fun recedesWhatSaysNothing() {
+        for (quiet in listOf("0", " 0 ", "0 %", "0%", "0\u202F%", "0.0", "0,00 %", "–", "-", "=", "n/a")) assertTrue(recedes(quiet), quiet)
+        for (said in listOf("", "1", "10", "0.5", "40 %", "100 %", "#0", "0 d", "2026-01-01", "none", "n/d")) assertFalse(recedes(said), said)
+        try {
+            useLanguage("fr")
+            assertTrue(recedes("n/d"))
+            assertFalse(recedes("n/a"))
+        } finally {
+            useLanguage("en")
+        }
+        val figures = flat(createHTML().dl { figure("late", "0", "none"); figure("open", "12", "of 40"); figure("share", "0 %"); figure("due", NO_VALUE) })
+        assertTrue("<span class=\"figure zero\">0</span><span class=\"muted\">none</span>" in figures, figures)
+        assertTrue("<span class=\"figure\">12</span><span class=\"muted\">of 40</span>" in figures, figures)
+        assertTrue("<span class=\"figure zero\">0 %</span>" in figures && "<span class=\"figure zero\">–</span>" in figures, figures)
+    }
+
     /** application-theme R5: the line under the title of a page that reads the project names the project and its tracker in the secondary colour of the theme, and the other pages have none. */
     @Test
     fun mutesTheProjectLine() = runTest {
@@ -212,7 +275,7 @@ class ThemeTest {
                 val table = html.substringAfter("<form action=\"/work-items/bulk?state=open\"").substringBefore("</table>")
                 for (part in listOf(
                     "<span class=\"$MONO\"><a href=", "<td class=\"col-key fold-3\"><span class=\"$MONO\">0.2</span></td>", "<td class=\"col-date fold-4\"><span class=\"$MONO\">2026-",
-                    "<span class=\"chips\"><span class=\"chip\" title=", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
+                    "<span class=\"chips\"><span class=\"chip chip-label\" title=", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
                 )) assertTrue(part in table, part)
             }
         } finally {
@@ -301,7 +364,7 @@ class ThemeTest {
     @Test
     fun showsTheHeader() {
         val open = flat(header("/links", Viewer(null, Permission.entries.toSet(), open = true)))
-        assertTrue(open.startsWith("<div><header class=\"app-bar\"><div class=\"app-row\"><span class=\"app-name\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Home</a></li>"), open)
+        assertTrue(open.startsWith("<div><header class=\"app-bar\"><div class=\"app-band\"><div class=\"app-row\"><span class=\"app-name\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Home</a></li>"), open)
         assertEquals(listOf("Home", "Work items", "Releases", "Links", "Report", "Settings"), entries(open, "tabs"))
         assertEquals(listOf("/", "/to-do", "/milestones", "/links", "/report", "/settings"), Regex("href=\"([^\"]+)\"").findAll(row(open, "tabs")).map { it.groupValues[1] }.toList())
         assertTrue("<nav class=\"subtabs\" aria-label=\"Links\">" in open, open)
@@ -326,8 +389,41 @@ class ThemeTest {
         assertTrue("Signed in as Reader" in visible(reader) && "<form action=\"/logout\" method=\"post\">" in reader)
         assertTrue("<form action=\"/quit\" method=\"post\">" in reader && "role=\"note\"" !in reader)
         // The session closes the first row, and everything of the header is inside it: the pages start after it.
-        assertTrue(Regex("</nav><form action=\"/logout\" method=\"post\">.*?</form><form action=\"/quit\" method=\"post\">.*?</form></div><nav class=\"subtabs\"").containsMatchIn(reader), reader)
+        assertTrue(Regex("</nav><form action=\"/logout\" method=\"post\">.*?</form><form action=\"/quit\" method=\"post\">.*?</form></div></div><nav class=\"subtabs\"").containsMatchIn(reader), reader)
         assertTrue(reader.endsWith("</header></div>"), reader)
+    }
+
+    /**
+     * application-theme R24: the first row of the header, and nothing else of it, stands in the band, on a page and in a shared
+     * view; a page without a header, the sign-in, has no band.
+     */
+    @Test
+    fun drawsTheHeaderAsABand() = testApplication {
+        val page = flat(header("/links", Viewer("Reader", setOf(Permission.LINKS_READ, Permission.OWN_SETTINGS), open = false, window = true, dryRun = true)))
+        val band = Regex("<header class=\"app-bar\"><div class=\"app-band\">(<div class=\"app-row\">.*?</div>)</div>(.*)</header>").find(page)
+        assertTrue(band != null, page)
+        // In the band: the name, the headings, the session and its buttons.
+        val (row, rest) = band!!.destructured
+        for (part in listOf("<span class=\"app-name\">HERMES</span>", "<nav class=\"tabs\"", "<form action=\"/logout\" method=\"post\">", "<form action=\"/quit\" method=\"post\">")) {
+            assertTrue(part in row && part !in rest, part)
+        }
+        // Under it, on the colours of the page: the second row and the notes of the header.
+        assertTrue(rest.startsWith("<nav class=\"subtabs\"") && "<p class=\"dry-run\" role=\"note\">" in rest, rest)
+        assertFalse("subtabs" in row || "role=\"note\"" in row, row)
+        assertEquals(1, Regex("class=\"app-band\"").findAll(page).count())
+
+        // A heading with one page: the band closes the header when it has no note.
+        val home = flat(header("/", Viewer("Admin", Permission.entries.toSet(), open = false)))
+        assertTrue(home.endsWith("</form></div></div></header></div>"), home)
+        // A shared view has the band too.
+        val shared = flat(header("/links", Viewer(null, SHARED_RIGHTS, open = false, shared = true)))
+        assertTrue("<header class=\"app-bar\" data-shared=\"true\"><div class=\"app-band\"><div class=\"app-row\">" in shared, shared)
+
+        // The sign-in page has no header, so no band.
+        application { rolesPages(roles, Notice()) }
+        val signIn = createClient { followRedirects = false }.get("/login").bodyAsText()
+        assertTrue("<form action=\"/login" in signIn, signIn)
+        assertFalse("app-band" in signIn || "app-bar" in signIn, signIn)
     }
 
     /** application-theme R4: the home page and a heading with one page have no second row and are current as the page; a page under a page of the navigation marks that page in both rows and keeps it a link; a page outside the navigation marks nothing. */

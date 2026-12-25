@@ -75,7 +75,7 @@ class CategorisationPageTest {
     private fun flat(html: String) = html.replace(Regex(">\\s+<"), "><")
 
     /** The figures of the page: "name: value", with the note in parentheses. */
-    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
+    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
         it.groupValues[1] + ": " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " ($note)" }
     }.toList()
 
@@ -108,7 +108,7 @@ class CategorisationPageTest {
                 "<caption>Work items to categorise of $PROJECT</caption>",
                 "<span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a></span> Export &lt;all&gt;", "<td class=\"col-date fold-4\"><span class=\"mono\">2026-03-16</span></td>",
                 // What a row has is in chips, what it lacks or must specify in outlined ones, as its score while a criterion is missing.
-                "<span class=\"chips\"><span class=\"chip\" title=\"theme:billing\">theme:billing</span><span class=\"chip chip-short\">to specify</span></span>",
+                "<span class=\"chips\"><span class=\"chip chip-label kind kind-1\" title=\"theme:billing\"><span class=\"scope\">theme:</span>billing</span><span class=\"chip chip-short\">to specify</span></span>",
                 "<span class=\"chips\"><span class=\"chip chip-short\">missing</span></span>", "<td class=\"col-state fold-2\"><span class=\"chip chip-short\">2/3</span></td>",
                 // The criteria share the cell of "Fix", each under its name.
                 "<td class=\"col-controls\"><div class=\"controls\"><span class=\"control\"><span class=\"control-name\">Priority</span>",
@@ -151,7 +151,7 @@ class CategorisationPageTest {
             assertTrue("<option value=\"14\">14 days</option><option value=\"21\" selected=\"selected\">21 days</option><option value=\"30\">" in flat(client.get("/categorisation?days=21").bodyAsText()))
             assertEquals(listOf("#12 Export <all>"), listed(client.get("/categorisation?days=7").bodyAsText()).map { it[0] })
             val none = client.get("/categorisation?missing=2&days=14").bodyAsText()
-            assertTrue("<p>Nothing to categorise.</p>" in none && "<table" !in none, none)
+            assertTrue("<p class=\"empty\">Nothing to categorise.</p>" in none && "<table" !in none, none)
         }
         // A criterion that no label fills yet is named.
         pages(example.copy(categorisation = CategorisationSettings(listOf("Team=team:", "Priority=priority::")))) { client ->

@@ -263,7 +263,7 @@ internal fun Application.learningPage(
                             }
                         }
                         if (copies.isEmpty()) {
-                            p { +message("learning.copies.none") }
+                            empty(message("learning.copies.none"))
                         } else {
                             // A copy is restored into a base that the record holds open (R43).
                             val restores = administers && held != null
@@ -295,7 +295,7 @@ internal fun Application.learningPage(
                         }
 
                         h2 { +message("learning.models.heading") }
-                        p { +message("learning.models.none") }
+                        empty(message("learning.models.none"))
 
                         if (record != null && held != null && administers) {
                             h2 { +message("learning.save.heading") }

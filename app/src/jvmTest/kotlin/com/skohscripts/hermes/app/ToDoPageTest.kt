@@ -447,7 +447,7 @@ class ToDoPageTest {
     /** work-queues R40: the card of figures counts the open items, each queue and the waiting items, outside what a copy takes. */
     @Test
     fun showsTheFigures() = pages { client ->
-        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
+        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
             listOf(it.groupValues[1], it.groupValues[2], it.groupValues[3])
         }.toList()
         cache(

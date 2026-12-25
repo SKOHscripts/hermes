@@ -189,7 +189,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
                     }
                     imported?.let { (file, time) -> p { +message("roles.imported", file, localTime(Instant.parse(time))) } }
                     if (all.isEmpty()) {
-                        p { +message("roles.none") }
+                        empty(message("roles.none"))
                     } else {
                         cardTable(message("roles.caption")) {
                             thead { tr { for (column in listOf("role", "rights", "state", "delete")) th(ThScope.col) { +message("roles.column.$column") } } }

@@ -116,17 +116,17 @@ internal fun recallText(filters: LinkFilters, always: Boolean = false): String {
     val set = filterRecall(filters)
     val said = if (always) LISTS.map { kind -> kind to set.firstOrNull { it.first == kind }?.second.orEmpty() } + set.filter { it.first !in LISTS } else set
     return said.joinToString(" \u00b7 ") { (kind, values) ->
-        message("exports.recall.$kind", values.joinToString(", ") { it ?: message("exports.notRated") }.ifEmpty { message("exports.all") })
+        catalogueText("exports.recall.$kind", values.joinToString(", ") { it ?: catalogueText("exports.notRated") }.ifEmpty { catalogueText("exports.all") })
     }
 }
 
 /** The name of a group of links, as an export heads it (exports-and-sharing R4, R6). */
 private fun groupName(name: String?, byVersion: Boolean, count: Int): String {
     val kind = if (byVersion) "version" else "batch"
-    return message("exports.group", name?.let { message("exports.$kind", it) } ?: message(if (byVersion) "links.noVersion" else "links.noBatch"), "$count")
+    return catalogueText("exports.group", name?.let { catalogueText("exports.$kind", it) } ?: catalogueText(if (byVersion) "links.noVersion" else "links.noBatch"), "$count")
 }
 
-private fun state(row: LinkRow) = message(if (row.closed) "workbook.closed" else "workbook.open")
+private fun state(row: LinkRow) = catalogueText(if (row.closed) "workbook.closed" else "workbook.open")
 
 // An e-mail program keeps the style attributes only: no style sheet, no class, and colours as literal values (R5),
 // which are the light ones of the suite theme, by the name of their token (application-theme R14).
@@ -151,13 +151,13 @@ private fun TR.cell(text: String, cellStyle: String = CELL) = td {
 internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE html>\n" + createHTML().html {
     val stakeholders = view.stakeholders
     val owner = stakeholders.first { it.owner }
-    val columns = listOf(message("exports.column.final"), message("links.column.request"), message("workbook.label.subject"), message("links.column.status"), message("links.column.version")) +
-        view.followed + listOf(message("exports.column.modified"), message("links.column.workItems")) + stakeholders.map { it.name } +
-        listOf(message("links.column.mean"), message("links.column.arbitration"), message("exports.column.comment", owner.name))
-    lang = message("language")
+    val columns = listOf(catalogueText("exports.column.final"), catalogueText("links.column.request"), catalogueText("workbook.label.subject"), catalogueText("links.column.status"), catalogueText("links.column.version")) +
+        view.followed + listOf(catalogueText("exports.column.modified"), catalogueText("links.column.workItems")) + stakeholders.map { it.name } +
+        listOf(catalogueText("links.column.mean"), catalogueText("links.column.arbitration"), catalogueText("exports.column.comment", owner.name))
+    lang = catalogueText("language")
     head {
         meta(charset = "utf-8")
-        title(message("exports.pdf.title"))
+        title(catalogueText("exports.pdf.title"))
     }
     body {
         table {
@@ -189,7 +189,7 @@ internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE ht
                                 linked("#${link.request}", view.requestAddress?.replace("{id}", "${link.request}"), LINK)
                             }
                             cell(link.subject)
-                            cell(if (row.resolved) message("links.closed", link.status.ifEmpty { "-" }) else link.status)
+                            cell(if (row.resolved) catalogueText("links.closed", link.status.ifEmpty { "-" }) else link.status)
                             cell(link.version.orEmpty())
                             for (field in view.followed) cell(link.followed[field].orEmpty())
                             cell(link.updatedAt.orEmpty().take(10))
@@ -214,7 +214,7 @@ internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE ht
                         td {
                             colSpan = "${columns.size}"
                             style = CELL
-                            +message("exports.noRequest")
+                            +catalogueText("exports.noRequest")
                         }
                     }
                 }
@@ -222,8 +222,8 @@ internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE ht
         }
         p {
             style = FOOT
-            val filters = recallText(view.query.filters).let { if (it.isEmpty()) "" else " \u00b7 " + message("exports.filters", it) }
-            +message("exports.footer", view.rows.size, filters, time)
+            val filters = recallText(view.query.filters).let { if (it.isEmpty()) "" else " \u00b7 " + catalogueText("exports.filters", it) }
+            +catalogueText("exports.footer", view.rows.size, filters, time)
         }
     }
 }
@@ -254,23 +254,23 @@ private val REPORT_STYLE = """
  */
 internal fun linksReport(view: ExportView, project: String, time: String): String = "<!DOCTYPE html>\n" + createHTML().html {
     val stakeholders = view.stakeholders
-    val columns = listOf(message("exports.column.priority"), message("links.column.mean"), message("links.column.request"), message("workbook.label.subject"), message("links.column.status"), message("links.column.version")) +
-        view.followed + message("links.column.workItems")
-    lang = message("language")
+    val columns = listOf(catalogueText("exports.column.priority"), catalogueText("links.column.mean"), catalogueText("links.column.request"), catalogueText("workbook.label.subject"), catalogueText("links.column.status"), catalogueText("links.column.version")) +
+        view.followed + catalogueText("links.column.workItems")
+    lang = catalogueText("language")
     head {
         meta(charset = "utf-8")
-        title(message("exports.pdf.title"))
+        title(catalogueText("exports.pdf.title"))
         style { unsafe { +REPORT_STYLE } }
     }
     body {
         div("cover") {
-            h1 { +message("exports.pdf.title") }
+            h1 { +catalogueText("exports.pdf.title") }
             p("subtitle") { +project }
-            p { +message("exports.pdf.generated", time) }
-            p { +message("exports.count", view.rows.size) }
-            p { +message("exports.filters", recallText(view.query.filters, always = true)) }
+            p { +catalogueText("exports.pdf.generated", time) }
+            p { +catalogueText("exports.count", view.rows.size) }
+            p { +catalogueText("exports.filters", recallText(view.query.filters, always = true)) }
         }
-        if (view.rows.isEmpty()) p("empty") { +message("exports.pdf.empty") }
+        if (view.rows.isEmpty()) p("empty") { +catalogueText("exports.pdf.empty") }
         for ((batch, rows) in groupRows(view.rows, byVersion = false)) {
             h2 { +groupName(batch, false, rows.size) }
             table {
@@ -283,14 +283,14 @@ internal fun linksReport(view: ExportView, project: String, time: String): Strin
                             td("number") { +shownPriority(weightedMean(link.reviews, stakeholders)).ifEmpty { "-" } }
                             td {
                                 linked("#${link.request}", view.requestAddress?.replace("{id}", "${link.request}"))
-                                link.parent?.let { div("small") { +message("links.subRequest", "$it") } }
+                                link.parent?.let { div("small") { +catalogueText("links.subRequest", "$it") } }
                             }
                             td { +link.subject.ifEmpty { "-" } }
                             td {
                                 +link.status.ifEmpty { "-" }
                                 if (row.resolved) {
                                     +" "
-                                    span("badge") { +message("workbook.closed") }
+                                    span("badge") { +catalogueText("workbook.closed") }
                                 }
                             }
                             td { +link.version.orEmpty().ifEmpty { "-" } }

@@ -84,7 +84,7 @@ class SharePagesTest {
         val admin = client.signIn("Admin", "admin-password")
         val empty = client.page("/roles", admin).bodyAsText()
         assertParts(
-            empty, "<h2>Share link</h2>", "<p>No share link: nobody reads HERMES without a role.</p>",
+            empty, "<h2>Share link</h2>", "<p class=\"empty\">No share link: nobody reads HERMES without a role.</p>",
             "<p>HERMES answers on this machine only: start it with --network for the link to open elsewhere.</p>", "<form action=\"/roles/share\" method=\"post\">",
             "<input type=\"text\" name=\"base\" value=\"\" size=\"40\">", "<button name=\"action\" type=\"submit\" value=\"save\">Save the address</button>",
             "<button name=\"action\" type=\"submit\" value=\"create\">Create a new link</button>",
@@ -119,7 +119,7 @@ class SharePagesTest {
         assertParts(client.page("/roles", admin).bodyAsText(), "<p role=\"status\">A new share link was created: the link before it no longer works.</p>")
         client.form("/roles/share", "action" to "stop", "base" to "http://desk.example:8000", cookie = admin)
         assertNull(share.token)
-        assertParts(client.page("/roles", admin).bodyAsText(), "<p role=\"status\">Sharing stopped: the link no longer works.</p>", "<p>No share link: nobody reads HERMES without a role.</p>")
+        assertParts(client.page("/roles", admin).bodyAsText(), "<p role=\"status\">Sharing stopped: the link no longer works.</p>", "<p class=\"empty\">No share link: nobody reads HERMES without a role.</p>")
 
         // The form is the administrator's, and its own site's.
         assertEquals(HttpStatusCode.Forbidden, client.form("/roles/share", "action" to "create", cookie = client.signIn("reader", "reader-password")).status)

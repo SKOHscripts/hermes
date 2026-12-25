@@ -208,7 +208,7 @@ class BacklogPageTest {
         val empty = dashboard(client.get("/work-items?milestone=0.3").bodyAsText())
         for (part in listOf(
             "<h2>Version 0.3</h2>", "<p class=\"muted\"><span class=\"chip\">empty</span> · no due date</p>",
-            "<p>No open work item has a workflow state.</p>", "<p>No work item of this version has a creation date: no burn-up.</p>",
+            "<p class=\"empty\">No open work item has a workflow state.</p>", "<p class=\"empty\">No work item of this version has a creation date: no burn-up.</p>",
             "<li>ok: every work item of the version is closed</li>", "<li>no: the version has a due date</li>", "<li>ok: no projected slip</li>",
         )) assertTrue(part in empty, "$part\n$empty")
         assertEquals(listOf("progress: 0 % (0 of 0 done)", "work items remaining: 0", "projected end: –", "cautious date (P85): –"), dashboardFigures(empty))
@@ -285,7 +285,7 @@ class BacklogPageTest {
     fun showsTheDashboardWithoutWorkflow() = pages(example.copy(dependencies = null, workQueues = null)) { client ->
         store.replaceProjectCache(API, PROJECT, listOf(item(1, "state::doing", milestone = "0.2").copy(createdAt = "2026-03-02T09:00:00Z")), emptyList())
         val section = dashboard(client.get("/work-items?milestone=0.2").bodyAsText())
-        for (part in listOf("<h2>Version 0.2</h2>", "<p>No open work item has a workflow state.</p>", "<svg", "<p>Team throughput: undetermined")) assertTrue(part in section, "$part\n$section")
+        for (part in listOf("<h2>Version 0.2</h2>", "<p class=\"empty\">No open work item has a workflow state.</p>", "<svg", "<p>Team throughput: undetermined")) assertTrue(part in section, "$part\n$section")
         // Items remain and nothing says when they end: the dash of the projected end says why.
         assertEquals(listOf("progress: 0 % (0 of 1 done)", "work item remaining: 1", "projected end: – (undetermined)", "cautious date (P85): –"), dashboardFigures(section))
         assertFalse("Go / no-go" in section || "Open in the tracker" in section, section)
@@ -304,7 +304,7 @@ class BacklogPageTest {
             "<a href=\"/work-items\" aria-current=\"page\">Work items</a>", "<a href=\"/to-do\">To do</a>",
         )) assertTrue(part in nothing, part)
         for (absent in listOf("<table", "action=\"/work-items\"", "work-items.csv", "<details", "class=\"figures\"")) assertFalse(absent in nothing, absent)
-        fun cached(html: String) = Regex("<dt>in the cache</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>").find(html)?.groupValues?.get(1)
+        fun cached(html: String) = Regex("<dt>in the cache</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span>").find(html)?.groupValues?.get(1)
 
         cache(item(1))
         assertEquals("1", cached(client.get("/work-items").bodyAsText()))
@@ -387,7 +387,7 @@ class BacklogPageTest {
 
         // A filter that nothing passes: the message, and the filter still shown to be removed.
         val none = client.get("/work-items?milestone=2.0").bodyAsText()
-        assertTrue("<p>No work item passes these filters.</p>" in none, none)
+        assertTrue("<p class=\"empty\">No work item passes these filters.</p>" in none, none)
         assertTrue("<a href=\"/work-items\">Milestone: 2.0</a>" in none, none)
         assertFalse("<table" in none)
         assertFalse("Backlog hygiene" in none)
@@ -398,7 +398,7 @@ class BacklogPageTest {
     fun countsTheFilteredList() = pages { client ->
         cache(item(1, milestone = "1.0"), item(2, open = false, milestone = "1.0"), item(3, open = false, milestone = "1.0"), item(4))
         linked(2)
-        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html.substringAfter("aria-label=\"Figures\">").substringBefore("</section>")).map {
+        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html.substringAfter("aria-label=\"Figures\">").substringBefore("</section>")).map {
             it.groupValues[1] + " " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " ($note)" }
         }.toList()
         val all = client.get("/work-items").bodyAsText()
@@ -459,9 +459,9 @@ class BacklogPageTest {
             for (part in listOf(
                 "<td class=\"col-state fold-2\"><span class=\"chip chip-done\">closed</span></td>", "<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>",
                 // A label is cut at the width of a chip: its title says it whole.
-                "<td class=\"col-labels fold-5\"><span class=\"chips\"><span class=\"chip\" title=\"state::doing\">state::doing</span>" +
-                    "<span class=\"chip\" title=\"theme:core\">theme:core</span><span class=\"chip\" title=\"bug\">bug</span></span></td>",
-                "<td class=\"col-text fold-3\"><span class=\"chip\">4/4</span></td>", "<span class=\"chip chip-short\">2/4</span><br><span class=\"muted\">no theme, no assignee</span>",
+                "<td class=\"col-labels fold-5\"><span class=\"chips\"><span class=\"chip chip-label\" title=\"state::doing\"><span class=\"scope\">state::</span>doing</span>" +
+                    "<span class=\"chip chip-label kind kind-1\" title=\"theme:core\"><span class=\"scope\">theme:</span>core</span><span class=\"chip chip-label\" title=\"bug\">bug</span></span></td>",
+                "<td class=\"col-text fold-3\"><span class=\"chip\">4/4</span></td>", "<span class=\"chip chip-short\">2/4</span><br><span class=\"sub\">no theme, no assignee</span>",
                 "<td class=\"col-key fold-3\"><span class=\"mono\">1.0</span></td>", "<td class=\"col-date fold-4\"><span class=\"mono\">2026-03-10</span></td>",
             )) assertTrue(part in html, part)
             assertFalse("javascript:" in html)
@@ -509,8 +509,8 @@ class BacklogPageTest {
         assertEquals(4, Regex("<input type=\"checkbox\" name=\"item\"").findAll(html).count())
         assertTrue("<td class=\"col-key\"><span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/work_items/40\">#40</a></span></td>" in html, html)
         assertTrue("<td class=\"col-key\"><span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\">#41</span></td>" in html, html)
-        assertTrue("<br><span class=\"muted\">child of <a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">#1</a></span>" in html, html)
-        assertTrue("<span class=\"muted\">child of #3</span>" in html, html)
+        assertTrue("<br><span class=\"sub\">child of <a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">#1</a></span>" in html, html)
+        assertTrue("<span class=\"sub\">child of #3</span>" in html, html)
         assertTrue("A &lt;task&gt;" in html && "Looks &lt;fine&gt;." in html, html)
         assertFalse("javascript:" in html)
         assertTrue("<p>Hierarchy at the last refresh: 6 work items read, 3 listed under their parent, 2 tasks.</p>" in html, html)

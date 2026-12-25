@@ -55,7 +55,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   line (`work-queues.md` R25, `application-theme.md` R10), then a card of figures (`application-theme.md` R11):
   "themes", those of R1 (SUB-07); "themes without work item", those of R10, "–" when the labels could not be read; and
   "open work items without theme", those of R5. Then comes a table with one row per theme, in the order of R1, a row a
-  step further to the right for each level of depth (SUB-10): its short name, linked to its report (SUB-26), with its
+  step further to the right for each level of depth (SUB-10): its short name after the dot of its colour
+  (`application-theme.md` R22), linked to its report (SUB-26), with its
   full label under it, in the monospace; its work items, closed, open, must-have and optional counts; its progress as a
   bar with "<p> %" beside it and "<c> % closed" under them; its open items by state, each state in a chip with its
   count, a near-final state followed by the chip "development done", in green (`application-theme.md` R8); and its open

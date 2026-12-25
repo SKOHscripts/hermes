@@ -102,7 +102,7 @@ class SyncPageTest {
     private fun blockedBy(number: Long) = fake.workItem(PROJECT, number).description.substringAfter("## Blocked by", "")
 
     /** The card of figures of a page: each name with its number. */
-    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">(\\d+)</span></dd>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
+    private fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span></dd>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
 
     /** What the page "Synchronise" says it does, step by step. */
     private fun steps(html: String) = Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringAfter("<h2>What it does</h2>").substringBefore("</ol>")).map { visible(it.groupValues[1]) }.toList()
@@ -308,7 +308,7 @@ class SyncPageTest {
     @Test
     fun wordsTheWritesInTheLanguageOfTheProfile() = pages { client, sync ->
         sync.links.change { listOf(RequestLink(101, listOf(12))) }
-        val said = listOf("bloquants de demande venus des liaisons : +#101", "« state::blocked » posé")
+        val said = listOf("bloquants de demande venus des liaisons\u202F: +#101", "«\u00A0state::blocked\u00A0» posé")
         try {
             useLanguage("fr")
             val preview = client.get("/sync/preview").bodyAsText()
@@ -354,7 +354,7 @@ class SyncPageTest {
         assertTrue("<h3>Notes</h3>" in html && "<li>milestone &quot;v0.2 - maintenance&quot; not found: not set on #12</li>" in html, html)
         sync.links.change { emptyList() }
         val empty = client.get("/sync/preview").bodyAsText()
-        assertTrue(figures(empty).all { it.second == "0" } && "<p class=\"muted\">2 work items read.</p>" in empty && "<p>Nothing to write.</p>" in empty && "<table" !in empty, empty)
+        assertTrue(figures(empty).all { it.second == "0" } && "<p class=\"muted\">2 work items read.</p>" in empty && "<p class=\"empty\">Nothing to write.</p>" in empty && "<table" !in empty, empty)
         fake.fault = Fault.Status(500)
         val failed = client.get("/sync/preview").bodyAsText()
         assertTrue("<p>Dependency run impossible: the tracker answered HTTP 500</p>" in failed && "<table" !in failed, failed)

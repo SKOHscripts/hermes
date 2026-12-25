@@ -82,7 +82,7 @@ class LinksPageTest {
     fun listsTheLinks() {
         pages { client ->
             val empty = client.get("/links").bodyAsText()
-            assertTrue("<p>No link recorded.</p>" in empty && "<table" !in empty && "class=\"figures\"" !in empty, empty)
+            assertTrue("<p class=\"empty\">No link recorded.</p>" in empty && "<table" !in empty && "class=\"figures\"" !in empty, empty)
             // The form that records the first link is there all the same.
             assertTrue("<form action=\"/links\" method=\"post\">" in empty, empty)
             links.change { listOf(RequestLink(205, listOf(13, 12, 99)), RequestLink(101)) }
@@ -100,7 +100,7 @@ class LinksPageTest {
                 "<details class=\"fold\"><summary>New link <span class=\"muted\">a request and the work items that answer it</span></summary>",
                 "<form action=\"/links\" method=\"post\">", "<input type=\"number\" name=\"request\" min=\"1\" required=\"required\">",
                 "<input type=\"text\" name=\"workItems\">", "<button type=\"submit\" class=\"button-primary\">Record the link</button>",
-                "<p class=\"muted\">The work items are those of $PROJECT.</p>",
+                "<p class=\"note\">The work items are those of $PROJECT.</p>",
                 // The forms of a row open from a menu named for who does not see the row.
                 "<details class=\"menu menu-end\" name=\"menu\"><summary aria-label=\"Edit the link of request #205\">Edit</summary>", "<form action=\"/links/205\" method=\"post\">",
                 "<input type=\"text\" name=\"workItems\" value=\"13, 12, 99\">", "<form action=\"/links/205/delete\" method=\"post\">",
@@ -209,8 +209,8 @@ class LinksPageTest {
             table.drop(1).map { listOf(it[0]) + it.subList(6, 10) },
         )
         // The final priority is a chip, in the monospace as the ratings; a comment is a line under the request.
-        assertTrue("<td><span class=\"chip mono\">1.5</span><br><span class=\"muted\">mean</span></td>" in html && "<td><span class=\"mono\">·</span></td>" in html, html)
-        assertTrue("<br><span class=\"muted\">Amy Lind: Needs &lt;it&gt; first</span><br><span class=\"muted\">Cy Moreau: After the audit</span></td>" in html, html)
+        assertTrue("<td><span class=\"chip mono\">1.5</span><br><span class=\"sub\">mean</span></td>" in html && "<td><span class=\"mono\">·</span></td>" in html, html)
+        assertTrue("<br><span class=\"sub\">Amy Lind: Needs &lt;it&gt; first</span><br><span class=\"sub\">Cy Moreau: After the audit</span></td>" in html, html)
         // Without stakeholders in the profile, the four defaults.
         pages(example.copy(priorities = null)) { defaults ->
             assertEquals(listOf("Lead", "Reviewer 1", "Reviewer 2", "Reviewer 3", "Priority"), rows(defaults.get("/links").bodyAsText())[0].subList(6, 11))
@@ -314,8 +314,8 @@ class LinksPageTest {
             assertEquals("#12 Export <the> list", table[2][5])
             // A link that could not be read has no status: the row says so, and why.
             assertEquals(listOf("#205", "not synchronised failed request #205 was not found (HTTP 404)", "", "", "Synchronise", "no work item"), table[3].take(6))
-            assertTrue("<span class=\"chip chip-error\">failed</span><br><span class=\"muted\">request #205 was not found (HTTP 404)</span>" in html, html)
-            assertTrue("<span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\"><a href=\"https://requests.example.org/issues/102\">#102</a></span> Export as CSV<br><span class=\"muted\">sub-request of #101</span>" in html, html)
+            assertTrue("<span class=\"chip chip-error\">failed</span><br><span class=\"sub\">request #205 was not found (HTTP 404)</span>" in html, html)
+            assertTrue("<span aria-hidden=\"true\">↳\u00A0</span><span class=\"mono\"><a href=\"https://requests.example.org/issues/102\">#102</a></span> Export as CSV<br><span class=\"sub\">sub-request of #101</span>" in html, html)
             assertTrue("<span class=\"chip\">In progress</span>" in html && "<button type=\"submit\" class=\"button-text\" aria-label=\"Synchronise request #101\">Synchronise</button>" in html, html)
 
             // A followed field that changed says what it was; a form sent during the sync keeps its work items and its deletion.
@@ -434,7 +434,7 @@ class LinksPageTest {
     private fun listed(html: String) = rows(html).map { request(it[0]) }.filter { it.startsWith("#") }.map { it.substringBefore(" ") }
 
     /** The card of figures: each name, the address it leads to, its value and its note. */
-    private fun figures(html: String) = Regex("<dt>(?:<a href=\"([^\"]*)\">)?([^<]+)(?:</a>)?</dt>\\s*<dd><span class=\"figure\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>")
+    private fun figures(html: String) = Regex("<dt>(?:<a href=\"([^\"]*)\">)?([^<]+)(?:</a>)?</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>")
         .findAll(html).map { listOf(it.groupValues[2], it.groupValues[3], it.groupValues[4], it.groupValues[1]) }.toList()
 
     /** links R3, R10, R16, R17, R19: the page counts every link in a card of figures, each count but the first two a link to its filter, says the drift of a row, and shows one table per batch, or per version, in the order of the dashboard. A table leaves out the column that its caption says, and a link never read says so. */
@@ -465,7 +465,7 @@ class LinksPageTest {
         assertEquals(listOf("New", "Resolved", "not synchronised"), listOf("#103", "#104", "#105").map { statuses[it] })
         // The state of a request is a chip, green once resolved; a drift is an outlined chip, with its sentence under it.
         assertTrue(
-            "<td><span class=\"chip chip-done\">Resolved</span> <span class=\"chip chip-watch\">to close</span><br><span class=\"muted\">The request is resolved, the work is open.</span></td>" in html &&
+            "<td><span class=\"chip chip-done\">Resolved</span> <span class=\"chip chip-watch\">to close</span><br><span class=\"sub\">The request is resolved, the work is open.</span></td>" in html &&
                 "<td><span class=\"chip\">New</span></td>" in html && "<td><span class=\"muted\">not synchronised</span></td>" in html,
             html,
         )
@@ -513,7 +513,7 @@ class LinksPageTest {
             "<a href=\"https://gitlab.example.org/$PROJECT/-/issues/13\">#13</a></span> Old import <span class=\"chip chip-done\">closed</span>",
             "<a href=\"https://requests.example.org/issues/104\">#104</a></span> (Closed &lt;late&gt;)",
             "<span class=\"chip chip-watch\">shared by 2 requests</span>", "<span class=\"chip chip-done\">all resolved</span>",
-            "<p class=\"muted\">A work item shared by several requests: check that it answers each of them. " +
+            "<p class=\"note\">A work item shared by several requests: check that it answers each of them. " +
                 "When all the requests of a work item are resolved, check that no other request is still to link to it.</p>",
             "<button name=\"view\" type=\"submit\" value=\"work-items\" aria-pressed=\"true\">work item</button>",
             "<button name=\"view\" type=\"submit\" value=\"batch\" aria-pressed=\"false\">batch</button>",
@@ -535,7 +535,7 @@ class LinksPageTest {
         assertTrue("<caption>Work items of the links: 1 work item</caption>" in one, one)
         // No listed link has a work item.
         val none = client.get("/links?view=work-items&unlinked=1").bodyAsText()
-        assertTrue("<p>No work item is linked.</p>" in none && "<caption>" !in none, none)
+        assertTrue("<p class=\"empty\">No work item is linked.</p>" in none && "<caption>" !in none, none)
         // The other views are unchanged, and offer the third one.
         assertTrue("<button name=\"view\" type=\"submit\" value=\"work-items\" aria-pressed=\"false\">work item</button>" in client.get("/links").bodyAsText())
     }
@@ -587,7 +587,7 @@ class LinksPageTest {
             "<p>2 of 5 links shown. <a href=\"/links?view=version\">Show all links</a></p>",
         )) assertTrue(part in flagged, "$part\n$flagged")
         val none = at("?status=Nope")
-        assertTrue("<p>No link matches the filters.</p>" in none && "<table" !in none && "<p>0 of 5 links shown. " in none, none)
+        assertTrue("<p class=\"empty\">No link matches the filters.</p>" in none && "<table" !in none && "<p>0 of 5 links shown. " in none, none)
         // Empty values are no filter.
         val all = at("?batch=&status=&drift=")
         assertTrue(listed(all).size == 5 && "links shown" !in all, all)

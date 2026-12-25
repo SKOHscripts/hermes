@@ -9,15 +9,15 @@ body {
 
 /* ---- Header: the name, the navigation on two rows, the session (R4). The rows of the navigation are the theme's
    components (.tabs, .subtabs); what follows places them and the rest of the header. --------------------------- */
-.app-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-6); padding-top: var(--space-2); }
+.app-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-6); padding: var(--space-1) 0; }
 .app-name {
   font-family: var(--font-mono); font-size: var(--type-title-l); line-height: var(--line-title-l);
   font-weight: var(--weight-bold);
 }
 .app-row > nav { flex: 1 1 0; min-width: min(var(--card-min), 100%); }
-/* The line under the navigation: under its second row, or under the first when the heading has one page. */
-.app-bar > .subtabs, .app-row:not(:has(+ .subtabs)) { border-bottom: var(--line-width) solid var(--separator); }
-.app-row > form, .app-row > form > p { margin: 0; color: var(--text-2); }
+/* The line under the navigation, under its second row: the band needs none. */
+.app-bar > .subtabs { border-bottom: var(--line-width) solid var(--separator); }
+.app-row > form, .app-row > form > p { margin: 0; }
 .app-row > form > p { display: flex; align-items: center; gap: var(--space-2); }
 /* The notes of the header (the dry run, an open application) follow the navigation, each on its own line. */
 .app-bar > p {
@@ -25,6 +25,24 @@ body {
 }
 /* The note of the dry run stands out by its weight, on top of its sentence (dry-run R5). */
 .app-bar > .dry-run { color: var(--text); font-weight: var(--weight-medium); }
+
+/* ---- The band (R24): the first row of the header on the deep blue of the suite, the same in the light and in the
+   dark theme. The row keeps the width of the page; the ground of the band reaches the edges of the window by a
+   shadow, cut above and below: a shadow is not laid out, so the page never scrolls sideways for it --------------- */
+.app-band {
+  background: var(--brand); color: var(--on-brand-2);
+  box-shadow: 0 0 0 100vmax var(--brand); clip-path: inset(0 -100vmax);
+}
+.app-band .app-name { color: var(--on-brand); }
+.app-band .tabs li > * { color: var(--on-brand-2); }
+.app-band .tabs a:hover { color: var(--on-brand); }
+/* The heading of the page shown: white, with a line under it. */
+.app-band .tabs a[aria-current] { color: var(--on-brand); box-shadow: inset 0 calc(-1 * var(--critical-bar)) 0 var(--on-brand); }
+.app-band :focus-visible { outline-color: var(--on-brand); }
+/* The session and its button, raised on the band; under the pointer the button keeps its ground. */
+.app-band form, .app-band form > p { color: var(--on-brand-2); }
+.app-band button, .app-band button:hover { background: var(--brand-raised); color: var(--on-brand); }
+.app-band button:hover { text-decoration: underline; }
 
 /* ---- The title of a page: its name and the line under it, then its buttons, which go under them when the width
    lacks (R10) ------------------------------------------------------------------------------------------------------ */
@@ -122,8 +140,102 @@ td:has(> progress) { white-space: nowrap; }
 /* The line that says what a copied block is stands apart from what precedes it, and close to the block. */
 .sheet-label { margin-top: var(--space-6); }
 .sheet-label + div { margin-top: var(--space-2); }
-/* Bars are neutral: the accent is for links and the current page (theme, direction point 2). */
-progress, meter { accent-color: var(--text-2); }
+/* ---- The dot of a theme (R22): before its name, in one of five colours of the theme, then the neutral one. It
+   is a mark, never a ground: a filled chip is a state ------------------------------------------------------------ */
+.kind::before {
+  content: ""; display: inline-block; width: var(--dot); height: var(--dot); margin-right: var(--space-2);
+  border-radius: var(--radius-pill); background: var(--text-2); vertical-align: middle;
+}
+.kind-1::before { background: var(--kind-1); }
+.kind-2::before { background: var(--kind-2); }
+.kind-3::before { background: var(--kind-3); }
+.kind-4::before { background: var(--kind-4); }
+.kind-5::before { background: var(--kind-5); }
+/* In a tag the dot stands closer to the name. */
+.chip.kind::before { margin-right: var(--space-1); }
+
+/* ---- Bars (R23): drawn here, the same in every browser. A track in the fill colour, a neutral value; a colour
+   only when the row has a state, which its chip says in a word. An engine that does not draw them so shows its
+   own bar, in the neutral colour ---------------------------------------------------------------------------------- */
+progress {
+  appearance: none; height: var(--bar-height); border: 0; border-radius: var(--radius-pill); overflow: hidden;
+  background: var(--fill); accent-color: var(--text-2); vertical-align: middle;
+}
+progress::-webkit-progress-bar { background: var(--fill); }
+progress::-webkit-progress-value { background: var(--text-2); border-radius: var(--radius-pill); }
+progress::-moz-progress-bar { background: var(--text-2); border-radius: var(--radius-pill); }
+progress.done::-webkit-progress-value { background: var(--green); }
+progress.done::-moz-progress-bar { background: var(--green); }
+progress.late::-webkit-progress-value { background: var(--red); }
+progress.late::-moz-progress-bar { background: var(--red); }
+progress.watch::-webkit-progress-value { background: var(--amber); }
+progress.watch::-moz-progress-bar { background: var(--amber); }
+/* With the colours of the system forced, a ground is not drawn: the bar of the browser comes back. */
+@media (forced-colors: active) { progress { appearance: auto; } }
+
+/* ---- Type by role (R20): what names a thing is told from what explains it. One rule per role, each from the type
+   tokens of the theme; the titles, the figures, the chips and the navigation are the theme's ---------------------- */
+/* The caption of a table names it, in the body size: it often stands right under the title of a section. */
+.table-card caption {
+  font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-semibold); color: var(--text);
+}
+/* A cell: the body size, and figures of one width, so that the numbers of a column line up. */
+.table-card td {
+  font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-regular); color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+/* The first line of the cell that names its row is a half step stronger than the other cells. */
+.table-card td.col-main { font-weight: var(--weight-medium); }
+/* What explains: a line under the first line of a cell, the line of a folded value, what a bar adds; a note, what
+   the figures of a card rest on, the help under a field. */
+.sub, .folded, .bar-note, .note, .method p, .setting > small {
+  font-size: var(--type-body-s); line-height: var(--line-note); font-weight: var(--weight-regular); color: var(--text-2);
+}
+/* A line under a value is a block with the line of a note: the break that precedes it in the markup is not drawn.
+   In the line of a folded value it follows its value. */
+.sub { display: block; }
+br:has(+ .sub) { display: none; }
+.folded .sub { display: inline; }
+.note { max-width: var(--measure); }
+/* The sentence of an empty list or section is not a value. */
+.empty {
+  font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-regular); color: var(--text-2);
+}
+/* The name of a field is stronger than its value and its help; beside a box it is the text of a choice. */
+label, .setting > span {
+  font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-medium); color: var(--text);
+}
+label:has(> input:is([type="checkbox"], [type="radio"])), label :is(input, select, textarea) { font-weight: var(--weight-regular); }
+/* What qualifies the name of a field: "(required)". */
+.qualifier {
+  font-size: var(--type-label-m); line-height: var(--line-label-m); font-weight: var(--weight-regular); color: var(--text-2);
+}
+/* The key of a setting, the name of an environment variable: what a person copies into a file. */
+.setting code { font-size: var(--type-body-m); line-height: var(--line-body-m); font-weight: var(--weight-bold); color: var(--text); }
+/* The monospace has figures of one width; inside a text of 12 px it takes the size of that text, so that no text
+   of a page is under 12 px. */
+.mono, code, kbd { font-variant-numeric: tabular-nums; }
+:is(.sub, .folded, .bar-note, .note, .method, small, thead, .chip, .figures dt, .qualifier, .control-name, .app-bar > p) :is(.mono, code, kbd) {
+  font-size: var(--type-mono-in-note);
+}
+/* A phone: the title of the page one step down; a field at 16 px, so that the browser of a phone does not zoom
+   into the page when the field takes the focus. 40rem is the narrow screen of this sheet. */
+@media (max-width: 40rem) {
+  h1 { font-size: var(--type-headline-s); line-height: var(--line-headline-s); font-weight: var(--weight-bold); }
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea {
+    font-size: var(--type-body-l); line-height: var(--line-body-l);
+  }
+}
+
+/* ---- What says nothing recedes (R21): a zero, an empty value, a dash, an unchanged or an unknown one, in a card
+   of figures and in the cell of a number; a bar at zero, with its percentage ------------------------------------- */
+.zero, .figure.zero, .table-card td.zero { color: var(--text-2); }
+/* A label of the tracker is a quiet tag, set into its card with a hairline ring: a filled chip is always a state
+   that the application tells (R8). Its scope is quiet, its value is read. */
+.chip-label { background: var(--sunken); color: var(--text); box-shadow: inset 0 0 0 var(--line-width) var(--hairline); }
+.chip-label .scope { color: var(--text-2); }
+/* Under the pointer its row takes a veil: the tag stands out of it on the colour of the card. */
+tr:hover .chip-label { background: var(--card); }
 
 /* ---- Notices: a status, an alert, a note ------------------------------------------------------------------------ */
 [role="status"], [role="alert"] { padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); }
@@ -168,7 +280,7 @@ progress, meter { accent-color: var(--text-2); }
 .table-card tbody tr + tr > * { border-top: var(--line-width) solid var(--hairline); }
 .table-card tbody tr:hover > * { background: var(--veil-hover); }
 .table-card tbody th { font-weight: var(--weight-medium); }
-.table-card caption { padding: var(--space-3) var(--space-4) var(--space-1); text-align: left; font-weight: var(--weight-bold); }
+.table-card caption { padding: var(--space-3) var(--space-4) var(--space-1); text-align: left; }
 /* While a card scrolls sideways its first column stays in view, with the number that follows a box (R17). */
 .table-card:not([data-fits]) tr > :first-child, .table-card:not([data-fits]) tr > .col-check + .col-key {
   position: sticky; left: 0; z-index: 1; background: var(--card);
@@ -210,9 +322,9 @@ td details:not([open]) > :not(summary) { display: none; }
 /* A bar takes the room its column has, and its percentage follows it; what the row adds goes under them. */
 .col-progress { min-width: var(--col-progress); }
 .bar { display: flex; align-items: center; gap: var(--space-2); }
-.bar > progress { flex: 1 1 var(--bar-min); width: var(--bar-min); min-width: var(--bar-min); height: var(--bar-height); }
+.bar > progress { flex: 1 1 var(--bar-min); width: var(--bar-min); min-width: var(--bar-min); }
 .bar-value { min-width: var(--bar-value-min); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.bar-note { display: block; font-size: var(--type-body-s); line-height: var(--line-body-s); white-space: nowrap; }
+.bar-note { display: block; white-space: nowrap; }
 /* The fields of a row: each under its name, wrapping in their cell, which takes half of a narrow card at most. */
 .col-controls { min-width: min(var(--col-controls), var(--col-controls-share)); }
 .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
@@ -226,7 +338,6 @@ td details:not([open]) > :not(summary) { display: none; }
 /* ---- The ranks of the columns (R16): a column that lacks room folds into the cell that names the row ----------- */
 /* The value of each column that folds is written twice, in its cell and here, and drawn once: the queries below
    hide the column and show its line together. */
-.folded { color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s); }
 /* A value and its name stay together: each line item is a box that wraps as one. */
 .folded > span { display: none; max-width: 100%; margin-right: var(--space-3); vertical-align: top; }
 .folded-name { font-size: var(--type-label-m); font-weight: var(--weight-medium); white-space: nowrap; }
@@ -312,7 +423,7 @@ p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(-
 /* A setting of the profile: its name, what it changes, then its field, one under the other (settings R7). */
 .setting { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-1); margin-top: var(--space-5); max-width: none; overflow-wrap: anywhere; }
 .setting code { min-width: 0; }
-.setting > small { max-width: var(--measure); color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s); }
+.setting > small { max-width: var(--measure); }
 ::placeholder { color: var(--text-2); opacity: 1; }
 /* A group of fields is a card, with the hairline edge of the theme's cards (R5). */
 fieldset {

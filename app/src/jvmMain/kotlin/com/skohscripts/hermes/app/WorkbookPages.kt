@@ -63,14 +63,17 @@ import java.util.concurrent.atomic.AtomicReference
 internal const val IMPORTED_AT = "linksImportedAt"
 private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-/** The words of the workbook and of the CSV file of the links (collaborative-priorities R9, exports-and-sharing R2). */
+/**
+ * The words of the workbook and of the CSV file of the links (collaborative-priorities R9, exports-and-sharing R2), as the
+ * catalogue holds them: an import reads them back, so the typography of a page does not reach them (application-theme R25).
+ */
 internal fun workbookTexts() = WorkbookTexts(
-    label = { message("workbook.label.$it") },
-    priority = { message("workbook.label.priority", it) },
-    comment = { message("workbook.label.comment", it) },
-    subRequest = { request, parent -> message("workbook.subRequest", "$request", "$parent") },
-    open = message("workbook.open"),
-    closed = message("workbook.closed"),
+    label = { catalogueText("workbook.label.$it") },
+    priority = { catalogueText("workbook.label.priority", it) },
+    comment = { catalogueText("workbook.label.comment", it) },
+    subRequest = { request, parent -> catalogueText("workbook.subRequest", "$request", "$parent") },
+    open = catalogueText("workbook.open"),
+    closed = catalogueText("workbook.closed"),
 )
 
 /**

@@ -362,7 +362,7 @@ internal fun Application.linksPage(
                     }
                     if (requests == null) p { +message("links.noKey") }
                     if (recorded.isEmpty()) {
-                        p { +message("links.empty") }
+                        empty(message("links.empty"))
                     } else {
                         figures(linkStats(rows), recorded.count { it.syncedAt == null }, query)
                         filterForm(rows, query)
@@ -373,13 +373,13 @@ internal fun Application.linksPage(
                                 a(href = query.with(LinkFilters())) { +message("links.all") }
                             }
                         }
-                        if (listed.isEmpty()) p { +message("links.noMatch") }
+                        if (listed.isEmpty()) empty(message("links.noMatch"))
                         if (query.view == LinkView.WORK_ITEMS) {
                             val targeted = linkedWorkItems(recorded, listed.map { it.link }, profile.requestTracker?.solvableStatuses.orEmpty())
                             if (targeted.isNotEmpty()) {
                                 workItemTable(targeted, cached, profile.dependencies?.requestAddress)
                             } else if (listed.isNotEmpty()) {
-                                p { +message("links.workItems.none") }
+                                empty(message("links.workItems.none"))
                             }
                         } else {
                             for ((name, group) in groupRows(listed, query.byVersion)) {
@@ -406,7 +406,7 @@ internal fun Application.linksPage(
                                 ratingFields(null)
                                 button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("links.record") }
                             }
-                            p(SECONDARY) { +message("links.projectHint", delivery.project) }
+                            note { +message("links.projectHint", delivery.project) }
                         }
                     }
                     workbookSection(profile, importedAt, query.query, now())
@@ -645,7 +645,7 @@ private fun FlowOrPhrasingContent.subRequestMark() = span {
  * it and what to check, after the sentence that says why. A row is a work item, so it has no form of a link.
  */
 private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: Map<Long, WorkItem>, requestAddress: String?) {
-    p(SECONDARY) { +message("links.workItems.hint") }
+    note { +message("links.workItems.hint") }
     cardTable(message("links.workItems.caption", workItems.size)) {
         thead {
             tr {

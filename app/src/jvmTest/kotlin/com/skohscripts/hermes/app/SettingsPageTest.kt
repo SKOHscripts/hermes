@@ -73,7 +73,7 @@ class SettingsPageTest {
             assertParts(
                 html, "<h1>Settings</h1>", "<p>A setting saved here applies at the next start of HERMES.</p>", "<p>The profile is the file $file; the data folder is $folder.</p>",
                 "<form action=\"/settings/profile\" method=\"post\">", "<details open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
-                "<label for=\"v:name\"><code>name</code> (required)</label>",
+                "<label for=\"v:name\"><code>name</code> <span class=\"qualifier\">(required)</span></label>",
                 "<input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\" id=\"v:name\" aria-describedby=\"help:name\">",
                 "<select id=\"v:deliveryTracker.provider\" name=\"v:deliveryTracker.provider\" aria-describedby=\"help:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option></select>",
                 "<textarea rows=\"4\" cols=\"70\" id=\"v:priorities.stakeholders\" name=\"v:priorities.stakeholders\" aria-describedby=\"help:priorities.stakeholders\">amy=Amy Lind*2\nbo=Bo Chen\ncy=Cy Moreau</textarea>",
@@ -102,7 +102,7 @@ class SettingsPageTest {
         pages { client ->
             for ((language, address) in listOf(
                 "en" to "Address of a work item, its number in place of {id}, for the links written in the descriptions. Blank: the number alone.",
-                "fr" to "Adresse d'une fiche, son numéro à la place de {id}, pour les liens écrits dans les descriptions. Vide : le numéro seul.",
+                "fr" to "Adresse d’une fiche, son numéro à la place de {id}, pour les liens écrits dans les descriptions. Vide\u202F: le numéro seul.",
             )) {
                 try {
                     useLanguage(language)

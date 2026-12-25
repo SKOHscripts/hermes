@@ -98,14 +98,19 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"ThemesPage.kt": ['private const val THEME_COLOR = "#6699cc"']}, typed)
 
     def test_navigation_rows_come_from_the_theme(self):
-        """application-theme R5: the two rows of the navigation are components of the suite theme at the pin, and the application's stylesheet only draws the line under them."""
+        """application-theme R5: the two rows of the navigation are components of the suite theme at the pin, and the application's stylesheet only draws the line under the second and the colours of the first on the band."""
         theme = (ROOT / "wip" / "tools" / "suite" / "theme.css").read_text(encoding="utf-8")
         for selector in (".tabs ul, .subtabs ul", ".tabs a[aria-current]", ".subtabs a[aria-current]", '.tabs [aria-disabled="true"]'):
             self.assertIn(selector, theme)
         sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
         rules = [(selector.strip(), body) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet) if re.search(r"\.(?:sub)?tabs\b", selector)]
-        self.assertEqual([".app-bar > .subtabs, .app-row:not(:has(+ .subtabs))"], [selector for selector, _ in rules])
+        self.assertEqual(
+            [".app-bar > .subtabs", ".app-band .tabs li > *", ".app-band .tabs a:hover", ".app-band .tabs a[aria-current]"], [selector for selector, _ in rules],
+        )
         self.assertEqual(["border-bottom"], re.findall(r"([a-z-]+)\s*:", rules[0][1]))
+        # On the band (R24) a heading takes a colour, and the current one its line: nothing of their layout.
+        for _, body in rules[1:]:
+            self.assertEqual(set(), set(re.findall(r"([a-z-]+)\s*:", body)) - {"color", "box-shadow"})
 
     def test_cards_have_an_edge(self):
         """application-theme R5: the card of a table is the theme's, with its hairline edge, a group of fields has the same edge, and a table the header and the rules of the theme's."""
@@ -329,6 +334,203 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"justify-content": "flex-end"}, rules[".figures > div"])
         # A card that says a state in words is as wide as a text.
         self.assertEqual({"max-width": "var(--measure)"}, rules[".state"])
+
+    def test_type_by_role(self):
+        """application-theme R20: each role of a text has its size, its line, its weight and its colour from the tokens, the monospace its figures of one width and the size of a note around it, and a phone its title and its fields."""
+        rules, media, tokens = RULES(), MEDIA(), TOKENS()
+
+        def look(selector):
+            rule = next(body for name, body in rules.items() if selector in [part.strip() for part in name.split(",")] and "font-size" in body)
+            size, line = rule["font-size"], rule["line-height"]
+            return (tokens[size[6:-1]], tokens[line[6:-1]], tokens[rule["font-weight"][6:-1]], rule["color"])
+
+        roles = {
+            ".table-card caption": ("14px", "20px", 600, "var(--text)"),
+            ".table-card thead th": ("12px", "16px", 600, "var(--text-2)"),
+            ".table-card td": ("14px", "20px", 400, "var(--text)"),
+            ".sub": ("12px", "18px", 400, "var(--text-2)"),
+            ".folded": ("12px", "18px", 400, "var(--text-2)"),
+            ".note": ("12px", "18px", 400, "var(--text-2)"),
+            ".method p": ("12px", "18px", 400, "var(--text-2)"),
+            ".setting > small": ("12px", "18px", 400, "var(--text-2)"),
+            ".empty": ("14px", "20px", 400, "var(--text-2)"),
+            "label": ("14px", "20px", 500, "var(--text)"),
+            ".qualifier": ("12px", "16px", 400, "var(--text-2)"),
+            ".setting code": ("14px", "20px", 700, "var(--text)"),
+        }
+        for selector, expected in roles.items():
+            self.assertEqual(expected, tuple(str(part) if isinstance(expected[i], str) else int(part) for i, part in enumerate(look(selector))), selector)
+        # The cell that names its row is a half step stronger, and the name of a choice beside its box is not.
+        self.assertEqual({"font-weight": "var(--weight-medium)"}, rules[".table-card td.col-main"])
+        self.assertEqual("tabular-nums", rules[".table-card td"]["font-variant-numeric"])
+        self.assertEqual(
+            {"font-weight": "var(--weight-regular)"},
+            rules['label:has(> input:is([type="checkbox"], [type="radio"])), label :is(input, select, textarea)'],
+        )
+        # A line under a value is a block with its own line; the break written before it is not drawn.
+        self.assertEqual({"display": "block"}, rules[".sub"])
+        self.assertEqual({"display": "none"}, rules["br:has(+ .sub)"])
+        # The monospace: figures of one width, and the size of the text around it wherever that text is at 12 px.
+        self.assertEqual({"font-variant-numeric": "tabular-nums"}, rules[".mono, code, kbd"])
+        inside = next(name for name, body in rules.items() if body == {"font-size": "var(--type-mono-in-note)"})
+        for role in [".sub", ".folded", ".note", ".method", "small", "thead", ".chip", ".qualifier"]:
+            self.assertIn(role, re.match(r":is\((.*?)\) :is\(\.mono, code, kbd\)$", inside).group(1).split(", "))
+        self.assertEqual("1em", tokens["type-mono-in-note"])
+        # Under 40rem: the title one step down, and a field at 16 px.
+        phone = _rules(media["(max-width: 40rem)"])
+        self.assertEqual(
+            {"font-size": "var(--type-headline-s)", "line-height": "var(--line-headline-s)", "font-weight": "var(--weight-bold)"}, phone["h1"],
+        )
+        self.assertEqual(("24px", "32px"), (tokens["type-headline-s"], tokens["line-headline-s"]))
+        field = phone['input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea']
+        self.assertEqual({"font-size": "var(--type-body-l)", "line-height": "var(--line-body-l)"}, field)
+        self.assertEqual(("16px", "24px"), (tokens["type-body-l"], tokens["line-body-l"]))
+        # No size under 12 px, no upper case and no italic of the page's own.
+        sizes = {value[6:-1] for value in re.findall(r"font-size:\s*([^;]+);", SHEET_TEXT())}
+        self.assertEqual(set(), {name for name in sizes if tokens[name].endswith("px") and int(tokens[name][:-2]) < 12})
+        self.assertNotRegex(SHEET_TEXT(), r"text-transform|font-style|font-variant-caps")
+        # The check in a browser lists a text drawn under 12 px.
+        check = (ROOT / "tools" / "layout_check.mjs").read_text(encoding="utf-8")
+        self.assertIn("size < 12", check)
+        self.assertIn('closest("#plan-copy, #release-copy, table[style], svg', check)
+
+    def test_quiet_values_and_label_tags(self):
+        """application-theme R21: a value that says nothing is in the secondary colour, a label is a tag on the set-in ground with a hairline ring, its scope quiet, and no chip but the three states has a hue."""
+        rules = RULES()
+        self.assertEqual({"color": "var(--text-2)"}, rules[".zero, .figure.zero, .table-card td.zero"])
+        self.assertEqual(
+            {"background": "var(--sunken)", "color": "var(--text)", "box-shadow": "inset 0 0 0 var(--line-width) var(--hairline)"},
+            rules[".chip-label"],
+        )
+        self.assertEqual({"color": "var(--text-2)"}, rules[".chip-label .scope"])
+        self.assertEqual({"background": "var(--card)"}, rules["tr:hover .chip-label"])
+        # The application's stylesheet gives a chip no colour but the neutral ones of the tag.
+        neutral = {"sunken", "card", "text", "text-2", "hairline", "line-width"}
+        for selector, body in rules.items():
+            if ".chip" in selector:
+                read = set(re.findall(r"var\(--([a-z0-9-]+)", " ".join(value for name, value in body.items() if name in ("background", "color", "box-shadow"))))
+                self.assertEqual(set(), read - neutral, selector)
+        # The pages write the three states, a value that falls short and the tag: never a chip of another hue of the theme.
+        sources = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "app" / "src" / "jvmMain" / "kotlin").rglob("*.kt"))
+        self.assertEqual(set(), set(re.findall(r"chip-([a-z]+)", sources)) - {"label", "watch", "error", "done", "short"})
+        tones = set(re.findall(r'\bchip\((?:[^()]|\([^()]*\))*, "([a-z]+)"\)', sources)) | set(re.findall(r'tone = "([a-z]+)"', sources))
+        self.assertEqual(set(), tones - {"watch", "error", "done", "short"})
+        self.assertGreaterEqual(tones, {"watch", "error", "done"})
+
+    def test_dots_never_fill_a_chip(self):
+        """application-theme R22: the dot of a theme is a mark of 8 px before its name, in one of five tokens or the secondary colour, and never the ground of what it marks."""
+        rules, tokens = RULES(), TOKENS()
+        dot = rules[".kind::before"]
+        self.assertEqual(("var(--dot)", "var(--dot)", "var(--text-2)", '""'), (dot["width"], dot["height"], dot["background"], dot["content"]))
+        self.assertEqual("8px", tokens["dot"])
+        self.assertEqual("var(--radius-pill)", dot["border-radius"])
+        for place in range(1, 6):
+            self.assertEqual({"background": f"var(--kind-{place})"}, rules[f".kind-{place}::before"])
+        self.assertNotIn(".kind-6::before", rules)
+        # Nothing but the dot takes a colour of a theme: no ground, no text, no edge.
+        for selector, body in rules.items():
+            if "var(--kind-" in " ".join(body.values()):
+                self.assertRegex(selector, r"^\.kind-[1-5]::before$")
+        self.assertEqual([], [selector for selector in rules if ".kind" in selector and "::before" not in selector])
+        colours = json.loads((ROOT / "wip" / "theme" / "tokens.json").read_text(encoding="utf-8"))["color"]
+        self.assertEqual(5, len({colours[f"kind-{place}"]["light"] for place in range(1, 6)}))
+
+    def test_bars_are_drawn_by_the_stylesheet(self):
+        """application-theme R23: a bar is 6 px high and rounded, its track in the fill colour and its value neutral, for both engines, and only done, late and at risk give it a colour."""
+        rules, tokens = RULES(), TOKENS()
+        bar = rules["progress"]
+        self.assertEqual(("none", "var(--bar-height)", "var(--radius-pill)", "var(--fill)", "0"), (bar["appearance"], bar["height"], bar["border-radius"], bar["background"], bar["border"]))
+        self.assertEqual("6px", tokens["bar-height"])
+        self.assertEqual({"background": "var(--fill)"}, rules["progress::-webkit-progress-bar"])
+        value = {"background": "var(--text-2)", "border-radius": "var(--radius-pill)"}
+        self.assertEqual(value, rules["progress::-webkit-progress-value"])
+        self.assertEqual(value, rules["progress::-moz-progress-bar"])
+        states = {"done": "green", "late": "red", "watch": "amber"}
+        for state, colour in states.items():
+            for engine in ("-webkit-progress-value", "-moz-progress-bar"):
+                self.assertEqual({"background": f"var(--{colour})"}, rules[f"progress.{state}::{engine}"])
+        # No other state, and an engine is never grouped with the other: an unknown one would void the rule.
+        drawn = [selector for selector in rules if selector.startswith("progress")]
+        self.assertEqual(4 + 2 * len(states), len(drawn), drawn)
+        self.assertEqual([], [selector for selector in drawn if "," in selector])
+        # With forced colours the bar of the browser comes back; the bar is still the element that says its value.
+        self.assertEqual({"progress": {"appearance": "auto"}}, _rules(MEDIA()["(forced-colors: active)"]))
+        tables = (ROOT / "app" / "src" / "jvmMain" / "kotlin" / "com" / "skohscripts" / "hermes" / "app" / "Tables.kt").read_text(encoding="utf-8")
+        self.assertIn("progress(state?.css)", tables)
+        self.assertEqual(["done", "late", "watch"], re.findall(r'[A-Z]+\("([a-z]+)"\)', tables.split("enum class BarState")[1].split("}")[0]))
+
+    def test_band_of_the_header(self):
+        """application-theme R24: the band has the deep blue of the suite to the edges of the window, the name and the current heading in on-brand, the other headings and the session in on-brand-2, the button raised, the focus ring in on-brand, and the second row is left alone."""
+        rules, tokens = RULES(), TOKENS()
+        band = rules[".app-band"]
+        self.assertEqual(("var(--brand)", "var(--on-brand-2)"), (band["background"], band["color"]))
+        # The ground reaches the edges of the window by a shadow cut above and below: nothing is laid out wider than the page.
+        self.assertEqual(("0 0 0 100vmax var(--brand)", "inset(0 -100vmax)"), (band["box-shadow"], band["clip-path"]))
+        self.assertFalse({"width", "margin", "margin-left", "margin-right", "position"} & set(band))
+        self.assertEqual({"color": "var(--on-brand)"}, rules[".app-band .app-name"])
+        self.assertEqual({"color": "var(--on-brand-2)"}, rules[".app-band .tabs li > *"])
+        self.assertEqual({"color": "var(--on-brand)"}, rules[".app-band .tabs a:hover"])
+        self.assertEqual(
+            {"color": "var(--on-brand)", "box-shadow": "inset 0 calc(-1 * var(--critical-bar)) 0 var(--on-brand)"},
+            rules[".app-band .tabs a[aria-current]"],
+        )
+        self.assertEqual("3px", tokens["critical-bar"])
+        self.assertEqual({"outline-color": "var(--on-brand)"}, rules[".app-band :focus-visible"])
+        self.assertEqual({"color": "var(--on-brand-2)"}, rules[".app-band form, .app-band form > p"])
+        self.assertEqual({"background": "var(--brand-raised)", "color": "var(--on-brand)"}, rules[".app-band button, .app-band button:hover"])
+        # A greyed heading keeps the opacity of the theme: the sheet says nothing of it on the band.
+        self.assertEqual([], [selector for selector in rules if "aria-disabled" in selector])
+        self.assertIn('.tabs [aria-disabled="true"], .subtabs [aria-disabled="true"] { opacity: var(--press-opacity);', THEME())
+        # The second row, the notes of the header and the page: no colour of the band, and no rule of the band reaches them.
+        for selector, body in rules.items():
+            if "brand" in " ".join(body.values()):
+                self.assertTrue(selector.startswith(".app-band"), selector)
+            if selector.startswith(".app-band"):
+                self.assertNotIn("subtabs", selector)
+        self.assertEqual({"border-bottom": "var(--line-width) solid var(--separator)"}, rules[".app-bar > .subtabs"])
+        # The band is the same in both themes.
+        colours = json.loads((ROOT / "wip" / "theme" / "tokens.json").read_text(encoding="utf-8"))["color"]
+        for name in ("brand", "on-brand", "on-brand-2", "brand-raised"):
+            self.assertEqual(colours[name]["light"], colours[name]["dark"], name)
+
+    def test_contrast_of_the_pairs_of_the_application(self):
+        """application-theme R21, R22, R23, R24: every text the application sets on a ground has 4.5:1 against it and every mark 3:1, in the light and in the dark theme, from the tokens of the pin."""
+        colours = json.loads((ROOT / "wip" / "theme" / "tokens.json").read_text(encoding="utf-8"))["color"]
+
+        def luminance(colour):
+            channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        def contrast(a, b):
+            high, low = sorted((luminance(a), luminance(b)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        self.assertAlmostEqual(21, contrast("#000000", "#FFFFFF"), places=6)
+        texts = [
+            # The band: the name and the current heading, the other headings and the session, the word of the button.
+            ("on-brand", "brand"), ("on-brand-2", "brand"), ("on-brand", "brand-raised"),
+            # The tag of a label: its value and its scope, at rest and on a row under the pointer.
+            ("text", "sunken"), ("text-2", "sunken"), ("text", "card"), ("text-2", "card"),
+            # A value that recedes: on a card, on the head of a table, on a row under the pointer, on the page.
+            ("text-2", "veil-hover"), ("text-2", "page"),
+        ]
+        marks = [(value, "fill") for value in ("text-2", "green", "red", "amber")]
+        # A dot: in a row, in a tag or on the head of a table, on a row under the pointer, before the title of a page.
+        marks += [(f"kind-{place}", ground) for place in range(1, 6) for ground in ("card", "sunken", "veil-hover", "page")]
+        rules = RULES()
+        # Each colour of the list is one the pages use, in this sheet or in the components of the theme (the ground of the page).
+        read = set(re.findall(r"var\(--([a-z0-9-]+)", SHEET_TEXT() + THEME()))
+        for pairs, least in ((texts, 4.5), (marks, 3)):
+            for foreground, ground in pairs:
+                self.assertIn(foreground, read)
+                self.assertIn(ground, read)
+                for theme in ("light", "dark"):
+                    ratio = contrast(colours[foreground][theme], colours[ground][theme])
+                    self.assertGreaterEqual(ratio, least, f"{foreground} on {ground}, {theme}: {ratio:.2f}")
+        # The sheet pairs them as the list says: the track and the values of a bar, the ground and the texts of a tag.
+        self.assertEqual("var(--fill)", rules["progress::-webkit-progress-bar"]["background"])
+        self.assertEqual(("var(--sunken)", "var(--text)"), (rules[".chip-label"]["background"], rules[".chip-label"]["color"]))
 
 
 if __name__ == "__main__":

@@ -72,7 +72,7 @@ class ReportPageTest {
     private fun section(html: String, heading: String) = visible(html.substringAfter(">$heading</h2>").substringBefore("<h2"))
 
     /** The essentials, in their card of figures: each name with its number, then its note. */
-    private fun essentials(html: String) = Regex("<dt>(.*?)</dt>\\s*<dd><span class=\"figure\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>", RegexOption.DOT_MATCHES_ALL)
+    private fun essentials(html: String) = Regex("<dt>(.*?)</dt>\\s*<dd><span class=\"figure(?: zero)?\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>", RegexOption.DOT_MATCHES_ALL)
         .findAll(html).map { listOf(visible(it.groupValues[1]), it.groupValues[2], it.groupValues[3]).filter(String::isNotEmpty).joinToString(" ") }.toList()
 
     /** The lines of the list under the heading [heading]. */
@@ -115,7 +115,7 @@ class ReportPageTest {
         LocalStore.open(createTempDirectory("report-empty").resolve("hermes.db")).use { empty ->
             testApplication {
                 application { reportPage(profile, empty) { LocalDate.of(2026, 3, 18) } }
-                assertParts(createClient { }.get("/report").bodyAsText(), " · never refreshed</p>", "<p>No work item was created or closed in the period.</p>", "<p>No ongoing release.</p>")
+                assertParts(createClient { }.get("/report").bodyAsText(), " · never refreshed</p>", "<p class=\"empty\">No work item was created or closed in the period.</p>", "<p class=\"empty\">No ongoing release.</p>")
             }
         }
     }

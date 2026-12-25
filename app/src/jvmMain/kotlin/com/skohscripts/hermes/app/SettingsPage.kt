@@ -199,7 +199,10 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
         label {
             htmlFor = name
             code { +rule.key }
-            if (rule.required) +" ${message("settings.required")}"
+            if (rule.required) {
+                +" "
+                span(QUALIFIER) { +message("settings.required") }
+            }
         }
         help(rule)
         when {
@@ -321,7 +324,8 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                                     if (rule.required) {
                                         span {
                                             code { +rule.key }
-                                            +" ${message("settings.required")}"
+                                            +" "
+                                            span(QUALIFIER) { +message("settings.required") }
                                         }
                                     } else {
                                         label {
