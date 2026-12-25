@@ -450,8 +450,8 @@ then the one user of the machine sees everything.
   the links then the section in one write, the backup, the same set that writes nothing, the form without the
   field, a link that fails (`BacklogEditTest.kt::changesTheBlockers`); a blocker declared in the tracker since the
   refresh, kept with its link when a number is typed and when another box is unticked
-  (`BacklogEditTest.kt::keepsABlockerDeclaredSinceTheRefresh`); the alert of a link that failed
-  (`BacklogEditTest.kt::saysALinkThatCouldNotBeWritten`).
+  (`BacklogEditTest.kt::keepsABlockerDeclaredSinceTheRefresh`). The alert of a link that failed is tested with
+  `application-theme.md` R27.
 - R15: the navigation, the order of the rows, their eight cells, a closed milestone in the column of the risk, the
   link of each title with every state, the start date under the due date and alone without one, the menu of an open
   milestone and of a closed one with its label, the creation form, the empty cache
