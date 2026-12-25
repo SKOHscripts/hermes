@@ -297,8 +297,10 @@ private fun FlowContent.progress(figures: ThemeFigures) =
 /** The open items of a theme by state, each state in a chip with its count; a near-final one says so, in green (themes R4, R8). */
 private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: Int = 0, noState: String = "theme.noState") = span("chips") {
     for (state in figures.byState) {
-        span("chip") {
-            +"${state.state} "
+        // A quiet tag of the value alone, the whole label in its title (application-theme R21).
+        span("chip chip-label") {
+            title = state.state
+            +"${labelValue(state.state)} "
             span(MONO) { +"${state.count}" }
         }
         if (state.nearFinal) chip(message("themes.nearFinal"), "done")
@@ -491,7 +493,7 @@ private fun MAIN.report(themes: Themes, report: ThemeReport, planned: Map<Long, 
         dl("figures") {
             figure(message("theme.figure.progress"), message("readiness.percent", "${figures.progress}"), message("theme.figure.closedShare", "${figures.closedPercent}"))
             figure(message("theme.figure.total"), "${figures.total}", message("theme.closed", "${figures.closed}"))
-            figure(message("theme.figure.open"), "${figures.open}", "${message("theme.mustHave", "${figures.mustHave}")} · ${message("theme.optional", "${figures.optional}")}")
+            figure(message("theme.figure.open"), "${figures.open}", "${message("theme.mustHave", "${figures.mustHave}")} · ${message("theme.optional", figures.optional)}")
             if (report.withoutState.isNotEmpty()) figure(message("theme.figure.withoutState"), "${report.withoutState.size}")
             if (report.blockedCount > 0) figure(message("theme.figure.blocked"), "${report.blockedCount}")
         }

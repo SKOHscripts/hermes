@@ -335,7 +335,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
                         check.count != null -> message("gate.${check.check.name.lowercase()}.failed", check.count!!)
                         else -> null
                     }
-                    +"${message(if (check.ok) "gate.ok" else "gate.no")}: $name${detail?.let { " ($it)" }.orEmpty()}"
+                    +"${message(if (check.ok) "gate.ok" else "gate.no")}${colon()}$name${detail?.let { " ($it)" }.orEmpty()}"
                 }
             }
         }

@@ -202,12 +202,12 @@ class ReportPageTest {
             assertEquals(
                 listOf(
                     listOf("Work item", "State", "Workflow state", "Release", "Last update"),
-                    listOf("#5 Title <5>", "open", "state::ready", "0.2", "2026-03-17"), listOf("#1 Title <1>", "open", "state::doing", "0.2", "2026-03-16"),
+                    listOf("#5 Title <5>", "open", "ready", "0.2", "2026-03-17"), listOf("#1 Title <1>", "open", "doing", "0.2", "2026-03-16"),
                     listOf("#2 Title <2>", "closed", "", "0.2", "2026-03-17"),
                 ),
                 rows(html.substringAfter("<h2 id=\"to-raise\">").substringBefore("<h2")),
             )
-            assertParts(html, "<td><span class=\"chip\">open</span></td>", "<td><span class=\"chip chip-done\">closed</span></td>", "<td><span class=\"chip\">state::ready</span></td>")
+            assertParts(html, "<td><span class=\"chip\">open</span></td>", "<td><span class=\"chip chip-done\">closed</span></td>", "<td><span class=\"chip\" title=\"state::ready\">ready</span></td>")
         }
         page("/report", profile.copy(weeklyReport = null)) { html -> assertFalse("to raise" in html || "To raise" in html) }
         store.replaceProjectCache(API, PROJECT, items.take(0), milestones)

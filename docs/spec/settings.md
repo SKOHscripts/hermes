@@ -36,7 +36,8 @@ changes without opening a specification.
   to the roles. In a demo, which has no profile file and no keyring, it says "The demo has no settings to
   change." and shows no form (CFG-01, CFG-02, CFG-29).
 - **R2.** The form of the profile has one section per part of the profile, in the order of the profile's keys:
-  "General" for the keys of the first level, then one per object of the first level. Each key has one field,
+  "General" for the keys of the first level, then one per object of the first level, each a folded panel of the
+  theme (`application-theme.md` R11). Each key has one field,
   labelled by its key and filled with the value of the profile file: a text; a list of texts, one per line; a
   whole number; a choice among "default", "yes" and "no" for a key that is true or false; a choice among its
   values for a key that allows only some. An object that the profile may leave out has a box "Present": its
@@ -58,7 +59,7 @@ changes without opening a specification.
 #### The secrets
 
 - **R5.** The page lists the secrets of the profile: the token of the delivery tracker, and the key of the
-  request tracker when the profile names one. For each it says "defined in the keyring", "given by the
+  request tracker when the profile names one. For each it says, under its name, "defined in the keyring", "given by the
   variable <name>" when the environment gives it, or "not defined", with what the keyring answered when it gave
   no secret; then a field that never shows the secret, and a box "Clear". `POST /settings/secrets`, for "own
   settings", stores in the keyring each secret typed, deletes from it each secret whose box is ticked, and

@@ -451,7 +451,7 @@ class ToDoPageTest {
         // Its colours are the light ones of the theme: the text, the lines of a table and the head on the colour of the page.
         val light = PRINT_COLOURS
         assertTrue(html.contains("<div id=\"plan-copy\" style=\"font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: ${light["text"]};\">"), html)
-        assertTrue("<th scope=\"col\" style=\"border: 1px solid ${light["separator"]}; background: ${light["page"]}; padding: 3px 6px; text-align: left;\">" in list, list)
+        assertTrue("<th scope=\"col\" style=\"border-bottom: 1px solid ${light["separator"]}; background: ${light["page"]}; padding: 5px 10px; text-align: left;\">" in list, list)
         assertTrue("style=\"color: $ACCENT;\">#" in list && "color: ${light["text-2"]};" in list)
         val typed = Regex("#[0-9A-Fa-f]{6}\\b").findAll(list).map { it.value }.toSet()
         assertEquals(emptySet(), typed - light.values.toSet())

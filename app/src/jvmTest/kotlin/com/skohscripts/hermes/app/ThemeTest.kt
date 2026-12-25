@@ -275,7 +275,7 @@ class ThemeTest {
                 val table = html.substringAfter("<form action=\"/work-items/bulk\"").substringBefore("</table>")
                 for (part in listOf(
                     "<span class=\"$MONO\"><a href=", "<td class=\"col-key fold-3\"><span class=\"$MONO\">0.2</span></td>", "<td class=\"col-date fold-5\"><span class=\"$MONO\">2026-",
-                    "<td class=\"col-state fold-2\"><span class=\"chips\"><span class=\"chip\">state::", "<td class=\"col-key fold-3\"><span class=\"$MONO\">priority::",
+                    "<td class=\"col-state fold-2\"><span class=\"chips\"><span class=\"chip\" title=\"state::", "<td class=\"col-key fold-3\"><span class=\"$MONO\" title=\"priority::",
                 )) assertTrue(part in table, part)
             }
         } finally {

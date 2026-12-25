@@ -60,7 +60,7 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   colour (`application-theme.md` R22), linked to its report (SUB-26), with its full label under it, in the monospace;
   its progress as a bar with "<p> %" beside it and, under them, "<c> of <n> closed (<s> %)", its closed work items
   among all of them and their share; "Open", the count of its open items with, under it, "<m> must-have" and "<k>
-  optional", each only when it is not zero; "By state", its open items by state, each state in a chip with its count,
+  optional", each only when it is not zero; "By state", its open items by state, each state in a quiet tag of its value alone (`application-theme.md` R21) with its count,
   a near-final state followed by the chip "development done", in green, then "<n> without state" in a chip with an
   outline when some have none (`application-theme.md` R8); and the menu of R11 (SUB-01, SUB-08). The table has no
   column for the count of all the work items, of the closed, of the must-have, of the optional ones or of those

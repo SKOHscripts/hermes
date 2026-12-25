@@ -167,7 +167,7 @@ class ThemesPageTest {
                 // The open items, with those that are must-have under their count; a zero is left out.
                 "<td class=\"col-number fold-2\">3<br><span class=\"sub\">1 must-have</span></td>", "<td class=\"col-number fold-2\">1</td>",
                 // A state is a chip with its count; a near-final one says so in a green chip; those without state come last, in a chip with an outline.
-                "<td class=\"col-labels fold-3\"><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
+                "<td class=\"col-labels fold-3\"><span class=\"chips\"><span class=\"chip chip-label\" title=\"state::doing\">doing <span class=\"mono\">1</span></span><span class=\"chip chip-label\" title=\"state::review\">review <span class=\"mono\">1</span></span>" +
                     "<span class=\"chip chip-done\">development done</span><span class=\"chip chip-short\">1 without state</span></span></td>",
             )
             assertEquals(listOf("themes: 3", "themes without work item: 0", "open work items without theme: 2"), figures(html))
@@ -176,10 +176,10 @@ class ThemesPageTest {
                 listOf(
                     // Five columns: a count stands under the value it explains.
                     listOf("Theme", "Progress", "Open", "By state", "Edit"),
-                    listOf("billing theme:billing", "50 % 1 of 4 closed (25 %)", "3 1 must-have", "state::doing 1 state::review 1 development done 1 without state"),
+                    listOf("billing theme:billing", "50 % 1 of 4 closed (25 %)", "3 1 must-have", "doing 1 review 1 development done 1 without state"),
                     listOf("invoices theme:billing:invoices", "0 % 0 of 1 closed (0 %)", "1", "1 without state"),
                     // In the blocked state: not on its way, and not without state.
-                    listOf("ops theme:ops", "0 % 0 of 1 closed (0 %)", "1", "state::blocked 1"),
+                    listOf("ops theme:ops", "0 % 0 of 1 closed (0 %)", "1", "blocked 1"),
                 ),
                 themeRows(html).mapIndexed { index, row -> if (index == 0) row else row.dropLast(1) },
             )
@@ -351,7 +351,7 @@ class ThemesPageTest {
             assertParts(
                 flat(html),
                 "<div class=\"actions\"><a href=\"/themes\" class=\"button button-secondary\">All themes</a><a href=\"/work-items?state=all&amp;label=theme%3Abilling\" class=\"button button-secondary\">Its work items</a></div>",
-                "<p><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
+                "<p><span class=\"chips\"><span class=\"chip chip-label\" title=\"state::doing\">doing <span class=\"mono\">1</span></span><span class=\"chip chip-label\" title=\"state::review\">review <span class=\"mono\">1</span></span>" +
                     "<span class=\"chip chip-done\">development done</span><span class=\"chip chip-short\">no state: 1</span></span></p>",
                 "<li><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\">#2</a></span> Title &lt;2&gt; · unassigned</li>",
             )
@@ -368,7 +368,7 @@ class ThemesPageTest {
         page("/themes/ops") { html ->
             // Blocked by an item of another theme, and in the blocked state: neither stateless nor on its way.
             assertEquals(listOf("progress: 0 % (0 % closed)", "work items: 1 (0 closed)", "open: 1 (0 must-have · 0 optional)", "blocked: 1"), figures(html))
-            assertEquals("state::blocked 1", section(html, "Progress by state"))
+            assertEquals("blocked 1", section(html, "Progress by state"))
             assertEquals("None.", section(html, "Closed work items (0)"))
         }
         page("/themes/nowhere") { html ->

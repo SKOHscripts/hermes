@@ -49,6 +49,9 @@ class TextsTest {
         try {
             useLanguage("fr")
             assertEquals("Le profil example n’a pas d’objet `workQueues`$narrow: le plan en a besoin.", message("toDo.profileLacks", "example", "workQueues"))
+            // The colon that a page composes between a name and its value, and a count of one in the singular.
+            assertEquals("$narrow: ", colon())
+            assertEquals(listOf(", dont 1 optionnelle", ", dont 3 optionnelles"), listOf(1, 3).map { message("list.optional", it) })
             // What the profile and the tracker bring is written as it is.
             assertEquals("Le profil l'équipe : « nous » n’a pas d’objet `a ?`$narrow: le plan en a besoin.", message("toDo.profileLacks", "l'équipe : « nous »", "a ?"))
             // A file and a terminal get the text of the catalogue, and so do the words of the workbook, which an import reads back.
@@ -70,6 +73,7 @@ class TextsTest {
             useLanguage("en")
         }
         // A page in English changes nothing.
+        assertEquals(": ", colon())
         for (key in messageKeys()) assertEquals(catalogueText(key, 2, 3, 4, 5), message(key, 2, 3, 4, 5), key)
         assertEquals("The profile example has no `workQueues` object: the plan needs it.", message("toDo.profileLacks", "example", "workQueues"))
     }
