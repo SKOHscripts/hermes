@@ -232,29 +232,36 @@ then the one user of the machine sees everything.
 
 #### The blockers of one work item
 
-- **R13.** When the edit page of R8 is shown, the profile has dependencies and the tracker writes descriptions, the
-  form gives "Blocked by": first the work-item blockers that the item's cached description declares
-  (`dependencies.md` R2), each a ticked box named "#<number> <title>", a closed one followed by "(closed)", and
-  one that the cache does not hold named "#<number>", so that saving the form does not drop it; "none" when it
-  declares none; then the field "Add blockers", "numbers, separated by spaces or commas", where a number may start
-  with "#". The blockers that the form sends are the boxes left ticked and the numbers typed, in the order of
-  their numbers; a typed piece that is no number is left out. A hidden field says that the form manages the
-  blockers (BKL-25), and the numbers typed mean nothing without it.
-- **R14.** When `POST /work-items/<number>` carries that field, the wanted blockers are the chosen numbers, without
-  the item itself, a number that is not positive or a second copy. When their set is not the set the cached
-  description declares, HERMES reads the item live, then, when the profile keeps native links and the tracker has
-  links, makes the links follow first: it reads the item's links to items of its project, creates an "is blocked
-  by" link to each wanted blocker that has none, after removing a "relates to" link to it, creates none to an item
-  that the item itself blocks, and removes the "is blocked by" links to the items that are not wanted. A link write
-  that fails, like a link not created, is written on the standard error after "edit: " and the edit goes on. It then
-  writes the blocked-by section of the live description with the wanted blockers (`dependencies.md` R13, R14), the
-  requests and the statuses of the rows kept, the "is blocked by" links then present recorded as synchronised, and
-  sends the description, when it is not equivalent to the live one (`dependencies.md` R4), in the one write of R10.
-  The connector guards that write and saves the previous description in the local store before it (`providers.md`
-  R12, R13, `storage.md` R5). When the set is the same, or without the field, no link is read and no description is
-  written. A change of links alone counts as a change for the notice of R10; a read that fails is a failed edit
-  (BKL-25). While the dry run is on, the links are planned with the change, and the notice says them (`dry-run.md`
-  R11).
+- **R13.** When the edit page of R8 is shown, the profile has dependencies and the tracker writes descriptions, the form
+  gives "Blocked by": first the work-item blockers that the item's cached description declares (`dependencies.md` R2),
+  each a ticked box named "#<number> <title>", a closed one followed by "(closed)", and one that the cache does not hold
+  named "#<number>", so that saving the form does not drop it; "none" when it declares none; then the field "Add
+  blockers", "numbers, separated by spaces or commas", where a number may start with "#". The form sends each box it
+  showed in a hidden field, the boxes left ticked and the numbers typed: a box shown and no longer ticked takes its
+  blocker away, a typed number adds one, and a box that the page did not show removes nothing. Each typed piece is the
+  number of another work item of the project that the cache holds, open or closed; when one is not,
+  `POST /work-items/<number>` writes nothing, not even the properties asked with it, and leaves the alert
+  (`application-theme.md` R27) "#<number>: nothing was written. "Add blockers" takes the numbers of work items of the
+  project, other than #<number>; refused: <the pieces>.", in the dry run as well. A hidden field says that the form
+  manages the blockers (BKL-25), and the boxes and the numbers typed mean nothing without it.
+- **R14.** When `POST /work-items/<number>` carries that field and the form takes a blocker away or adds one (R13),
+  HERMES reads the item live: the wanted blockers are those that the live description declares, without the ones taken
+  away and with the ones added, in the order of their numbers, without the item itself, a number that is not positive or
+  a second copy. A blocker declared in the tracker since the last refresh therefore stays, with its link. When their set
+  is not the set the live description declares, then, when the profile keeps native links and the tracker has links,
+  HERMES makes the links follow first: it reads the item's links to items of its project, creates an "is blocked by"
+  link to each wanted blocker that has none, after removing a "relates to" link to it, creates none to an item that the
+  item itself blocks, and removes the "is blocked by" links to the items that are not wanted. A link write that fails,
+  like a link not created, is written on the standard error after "edit: " and the edit goes on. It then writes the
+  blocked-by section of the live description with the wanted blockers (`dependencies.md` R13, R14), the requests and the
+  statuses of the rows kept, the "is blocked by" links then present recorded as synchronised, and sends the description,
+  when it is not equivalent to the live one (`dependencies.md` R4), in the one write of R10. The connector guards that
+  write and saves the previous description in the local store before it (`providers.md` R12, R13, `storage.md` R5). When
+  the form takes no blocker away and adds none, or without the field, nothing is read from the tracker for the blockers;
+  when the set is the same, no link is read and no description is written. A change of links alone counts as a change
+  for the notice of R10; when a link write failed, the notice is the alert "#<number> changed, except its "blocked by"
+  links: <count> failed, detailed on the error output." (`application-theme.md` R27); a read that fails is a failed edit
+  (BKL-25). While the dry run is on, the links are planned with the change, and the notice says them (`dry-run.md` R11).
 
 #### The milestones
 
@@ -434,11 +441,15 @@ then the one user of the machine sees everything.
   nothing asked, 403 (`BacklogEditTest.kt::changesTheSelectedItems`).
 - R13: the ticked boxes of the declared blockers, a closed one, one the cache does not hold, none declared, the
   field of the numbers, a profile without dependencies (`BacklogEditTest.kt::showsTheBlockers`); a box unticked, a
-  number typed with and without "#", a piece that is no number, sent as the wanted blockers of R14
-  (`BacklogEditTest.kt::sendsTheBlockersOfTheForm`).
+  number typed with and without "#", one declared already, a box that the page did not show, the form without the
+  field (`BacklogEditTest.kt::sendsTheBlockersOfTheForm`); a piece that is no number, an unknown number, the item
+  itself, refused with nothing written and the alert (`BacklogEditTest.kt::refusesATypedBlockerThatIsNoWorkItem`).
 - R14: the links to create, to replace and to remove, the mutual block (`BacklogTest.kt::plansTheBlockerLinks`);
   the links then the section in one write, the backup, the same set that writes nothing, the form without the
-  field, a link that fails (`BacklogEditTest.kt::changesTheBlockers`).
+  field, a link that fails (`BacklogEditTest.kt::changesTheBlockers`); a blocker declared in the tracker since the
+  refresh, kept with its link when a number is typed and when another box is unticked
+  (`BacklogEditTest.kt::keepsABlockerDeclaredSinceTheRefresh`); the alert of a link that failed
+  (`BacklogEditTest.kt::saysALinkThatCouldNotBeWritten`).
 - R15: the navigation, the order of the rows, their eight cells, a closed milestone in the column of the risk and
   its link with every state, the start date under the due date and alone without one, the menu of an open
   milestone and of a closed one with its label, the creation form, the empty cache
@@ -491,15 +502,16 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **`core`** (commonMain, `backlog/Edit.kt`): `ItemEdit`, what the form says; `themeChanges` (R9, BKL-28); and
   `planEdit`, which turns an edit into the connector's `WorkItemChange` (R9); `blockerLinks`, the link writes that
   make the "is blocked by" links of an item the wanted ones (R14).
-- **`app`** (jvmMain): `BacklogEdit.kt` holds `GET /work-items/<number>/edit` and `POST /work-items/<number>` (R8,
-  R10): it reads the members live, the item and the milestones from the cache, and saves the tracker's answer with
-  `LocalStore.saveWorkItem`; and `POST /work-items/bulk` (R12), one `planEdit` and one write per selected item. The
-  form of R11 is written by `BacklogPage.kt` around the table; `bulk.js`, a resource the page carries inline, works
-  the header box and the count. For R14 the route sends the link writes of `blockerLinks`, then writes the section
-  with `withBlockedBySection`. `Main.kt` builds the tracker with `descriptionWrites(profile, store)`: the managed
-  regions of the profile, and `LocalStore.saveDescriptionBackup` as the backup. `MilestonesPage.kt` holds the page
-  of the milestones and its two writes (R15 to R17), each followed by `refreshCache`; `RefreshRoute.kt` lets a
-  refresh return to it.
+- **`app`** (jvmMain): `BacklogEdit.kt` holds `GET /work-items/<number>/edit` and `POST /work-items/<number>` (R8, R10):
+  it reads the members live, the item and the milestones from the cache, and saves the tracker's answer with
+  `LocalStore.saveWorkItem`; and `POST /work-items/bulk` (R12), one `planEdit` and one write per selected item. The form
+  of R11 is written by `BacklogPage.kt` around the table; `bulk.js`, a resource the page carries inline, works the
+  header box and the count. For R13 and R14 the route reads what the form asks (`blockerDelta`), refuses a typed piece
+  that names no work item, applies the rest to the live description (`withBlockers`), sends the link writes of
+  `blockerLinks`, then writes the section with `withBlockedBySection`. `Main.kt` builds the tracker with
+  `descriptionWrites(profile, store)`: the managed regions of the profile, and `LocalStore.saveDescriptionBackup` as the
+  backup. `MilestonesPage.kt` holds the page of the milestones and its two writes (R15 to R17), each followed by
+  `refreshCache`; `RefreshRoute.kt` lets a refresh return to it.
 - **`app`** (jvmMain): `BacklogPage.kt` holds `GET /work-items`, `GET /work-items.csv` and the answer to
   any other path (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue
   (`work-queues.md` R35). For R18 it reads the links with the `LinkStore` of `LinksPage.kt` (`links.md`), once per
@@ -523,7 +535,7 @@ None: the page reads the cache of `storage.md` R13.
 | `GET /work-items[?state=&milestone=&label=&type=]` | 200, the inventory (R1 to R6, R18). |
 | `GET /work-items.csv[?state=&milestone=&label=&type=]` | 200, the export (R7). |
 | `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). |
-| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The blockers: `blockedBy` (one per chosen item) and `manageBlockers` (R14). |
+| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
 | `GET /milestones` | 200, the page of the milestones (R15). |
 | `POST /milestones` | 303 to the page; 403 (R16). Fields: `title`, `startDate`, `dueDate`, `description`. |
 | `POST /milestones/<id>` | 303 to the page; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |
@@ -571,7 +583,7 @@ catalogue.
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
 | R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
-| R13 | `BacklogEdit.kt` (`editForm`, `withBlockers`) | `BacklogEditTest.kt` |
+| R13 | `BacklogEdit.kt` (`editForm`, `blockerDelta`, `withBlockers`) | `BacklogEditTest.kt` |
 | R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt` | `MilestonesPageTest.kt` |
 | R14 | `BacklogEdit.kt`, `Edit.kt`, `Main.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R18 | `Backlog.kt` (`itemType`), `BacklogPage.kt`, `LinksPage.kt` (`LinkStore`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
@@ -618,6 +630,19 @@ catalogue.
   Rejected: a search field with suggestions, which needs a script. The route sorts what the form sends
   (`withBlockers`): the list sent its numbers in order, and the section must not be rewritten because a number was
   typed before a box. The hint of the field is its placeholder, as the search of the inventory.
+- **The form sends a change of blockers, not their list** (2026-12-25, #245, review of the pull request): the
+  route compared what the form sent with the cached description, then wrote that list over the live one, so a
+  blocker that a colleague declared in the tracker after the last refresh was dropped, with its link, by anyone who
+  saved the page (also true of the list that the boxes replace). The page now says what it showed, and only a box
+  shown then unticked removes. Rejected: reading the item live to draw the page, which makes a page of the cache
+  wait for the tracker and still leaves the time between the page and the save.
+- **A typed blocker that names no work item refuses the save** (2026-12-25, #245, review of the pull request):
+  reopens "a typed piece that is no number is left out" of the first draft of R13. A slip of the keyboard would
+  otherwise be dropped while the notice says the item changed, or declare and link another item than the one
+  meant; the list that the field replaces, like the page of the reference implementation, offered only known
+  items. The whole save is refused, properties included, so that nothing is half done: the page is filled again.
+  A number of the cache that is the wrong one cannot be told from the right one; the boxes show its title at the
+  next opening. The item must be in the cache: an item created since the last refresh needs a refresh first.
 - **"Save" stays in sight** (2026-12-25, #245): with the labels shown and the blockers in a card of their own the
   form is taller than a window of 1280 by 800, so its main button is in the bar of `application-theme.md` R28.
   Rejected: two columns of fields, which would separate what is read (the labels) from what changes it.

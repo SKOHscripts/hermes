@@ -586,7 +586,8 @@ no value of its own and nothing fetched from elsewhere.
 - R27: the notice of an action done as a status, of one that failed and of a change of several of which one
   failed as an alert with its chip, a notice shown once and nothing without one
   (`ThemeTest.kt::saysWhenANoticeFailed`); each action that fails is read as an alert by the test of its own
-  requirement, in its spec.
+  requirement, in its spec; the edit of a work item whose link write failed while the rest was written
+  (`BacklogEditTest.kt::saysALinkThatCouldNotBeWritten`).
 - R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items", above its bar,
   and of "To do", and the main button of "Synchronise", of "Links", by the line of its panel, and of the edit page
   of a work item inside the window, and the bar of "Work items" and of the edit page still inside it once the page

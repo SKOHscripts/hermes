@@ -138,7 +138,7 @@ class DryRunTest {
             Form("/links/{request}", false, "workItems" to "5,6,7,8,11", sentTo = "/links/4021"),
             Form("/sync", true),
             Form("/links/import", false),
-            Form("/work-items/{number}", true, "addLabels" to "seen", "milestone" to "0.1", "manageBlockers" to "1", "blockedBy" to "11", sentTo = "/work-items/7"),
+            Form("/work-items/{number}", true, "addLabels" to "seen", "milestone" to "0.1", "manageBlockers" to "1", "addBlockers" to "11", sentTo = "/work-items/7"),
             Form("/work-items/bulk", true, "item" to "5", "item" to "6", "addLabels" to "seen"),
             Form("/categorisation/{number}", true, "label" to "priority::3", sentTo = "/categorisation/12"),
             Form("/milestones", true, "title" to "0.3"), Form("/milestones/{id}", true, "title" to "0.1", "dueDate" to "2027-01-31", sentTo = "/milestones/1"),
@@ -587,7 +587,7 @@ class DryRunTest {
         assertEquals(HttpStatusCode.SeeOther to "/work-items?label=x", answer.goesTo())
         assertEquals("Dry run, nothing was sent. #12: labels added: seen; labels removed: state::ready; milestone 0.1 → 0.2; assignees ana → ben.", client.notice("/work-items"))
         // The blocking link that replaces the "relates to" link is one change.
-        client.form("/work-items/12", "manageBlockers" to "1", "blockedBy" to "13")
+        client.form("/work-items/12", "manageBlockers" to "1", "addBlockers" to "13")
         assertEquals("Dry run, nothing was sent. #12: description updated; blocked by #13.", client.notice("/work-items"))
         client.form("/work-items/13", "milestone" to "0.1")
         assertEquals("Dry run, nothing was sent. #13: milestone - → 0.1.", client.notice("/work-items"))
@@ -603,10 +603,10 @@ class DryRunTest {
         assertEquals(emptyList(), err)
         // A blocker taken away, once it was there.
         dryRun.turn(false)
-        client.form("/work-items/12", "manageBlockers" to "1", "blockedBy" to "13")
+        client.form("/work-items/12", "manageBlockers" to "1", "addBlockers" to "13")
         assertEquals("#12 changed.", client.notice("/work-items"))
         dryRun.turn(true)
-        client.form("/work-items/12", "manageBlockers" to "1")
+        client.form("/work-items/12", "manageBlockers" to "1", "shownBlockers" to "13")
         assertEquals("Dry run, nothing was sent. #12: description updated; no longer linked to #13.", client.notice("/work-items"))
     }
 
