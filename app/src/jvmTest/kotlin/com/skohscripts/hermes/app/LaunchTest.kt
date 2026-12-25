@@ -78,13 +78,13 @@ class LaunchTest {
                 mapOf(
                     null to "GET /, GET /assets/{...}, GET /login, GET /shared/{token}, POST /login, POST /login/setup, POST /logout",
                     Permission.OWN_SETTINGS to "GET /settings, POST /settings/secrets",
-                    Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /roles, POST /roles/delete, POST /roles/share, POST /settings/profile",
+                    Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /learning/forget, POST /roles, POST /roles/delete, POST /roles/share, POST /settings/profile",
                     Permission.HISTORY_READ to "GET /history",
                     Permission.LINKS_READ to "GET /links, GET /links/export.csv, GET /links/export.html, GET /links/export.pdf, GET /links/export.xlsx, GET /links/import",
                     Permission.LINKS_WRITE to "POST /links, POST /links/import, POST /links/sync, POST /links/{request}, POST /links/{request}/delete, POST /links/{request}/sync",
                     Permission.RELEASE_NOTES_READ to "GET /release-notes, GET /release-notes/{id}, GET /release-notes/{id}/export.pdf",
                     Permission.RELEASE_NOTES_WRITE to "POST /release-notes, POST /release-notes/{id}, POST /release-notes/{id}/delete, POST /release-notes/{id}/refresh",
-                    Permission.DELIVERY_READ to "GET /categorisation, GET /milestones, GET /report, GET /sync, GET /sync/held, GET /sync/preview, GET /themes, GET /themes/{name}, GET /to-do, GET /work-items, " +
+                    Permission.DELIVERY_READ to "GET /categorisation, GET /learning, GET /milestones, GET /report, GET /sync, GET /sync/held, GET /sync/preview, GET /themes, GET /themes/{name}, GET /to-do, GET /work-items, " +
                         "GET /work-items.csv, GET /work-items/{number}/edit, POST /refresh, POST /refresh/history",
                     Permission.PROJECT_MANAGE to "POST /milestones, POST /milestones/{id}, POST /sync, POST /sync/dry-run, POST /themes, POST /themes/delete, POST /themes/rename",
                     Permission.WORK_ITEMS_WRITE to "POST /categorisation/{number}, POST /to-do/initiatives, POST /to-do/limit, POST /work-items/bulk, POST /work-items/{number}",

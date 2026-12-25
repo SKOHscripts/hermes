@@ -15,11 +15,14 @@ import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.BaseContent
 import com.skohscripts.hermes.storage.BaseCopy
+import com.skohscripts.hermes.storage.BaseCounts
 import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.NewerStoreException
+import com.skohscripts.hermes.storage.ProjectCounts
 import com.skohscripts.hermes.storage.RecordCounts
 import java.nio.file.Files
 import java.nio.file.Path
@@ -59,6 +62,9 @@ internal data class FirstReading(val read: Int, val refused: String? = null)
  * before it was asked for them, [askedAt], on the clock of the record ([Record.now]).
  */
 internal class ItemEvents(val number: Long, val milestoneEvents: List<HistoryEvent>, val labelEvents: List<HistoryEvent>, val askedAt: Instant)
+
+/** What the base holds, for the learning page (machine-learning R35): in all, project by project, and what a copy of it would hold. */
+internal class BaseState(val counts: BaseCounts, val projects: List<ProjectCounts>, val content: BaseContent)
 
 /**
  * The record of the learning base (machine-learning R38): what each refresh of the project of [profile] adds to
@@ -107,7 +113,8 @@ internal class Record(
     suspend fun refreshed(items: List<WorkItem>, hierarchy: Hierarchy?): RecordCounts? = turn.withLock {
         withContext(Dispatchers.IO) {
             try {
-                excluded.forEach { base.removeProject(delivery.apiUrl, it) }
+                // What left the base leaves its file too (R8).
+                if (excluded.sumOf { base.removeProject(delivery.apiUrl, it) } > 0) base.compact()
                 failing = false
                 if (delivery.project in excluded) return@withContext null
                 val parents = hierarchy?.takeIf { it.failure == null }?.parents
@@ -230,7 +237,13 @@ internal class Record(
             if (copyIsDue(io { copies.list() }.map { it.day }, day, keeps.backupDays, keeps.backupWeeks)) {
                 val snapshot = turn.withLock { io { if (base.changedSinceCopy()) base.snapshot(copies.snapshotFile(day)) else null } }
                 if (snapshot != null) {
-                    written = io { copies.write(day, snapshot) }
+                    // A copy stopped before it is written leaves no snapshot behind.
+                    written = try {
+                        io { copies.write(day, snapshot) }
+                    } catch (e: CancellationException) {
+                        Files.deleteIfExists(snapshot.file)
+                        throw e
+                    }
                     turn.withLock { io { base.copied(snapshot.revision) } }
                 }
             }
@@ -252,6 +265,27 @@ internal class Record(
     /** Starts the automatic copy of the day in the background, unless one is running, and answers its job: no page waits for it. */
     fun backUp(): Job = synchronized(this) {
         copying?.takeIf { it.isActive } ?: background.launch { copyOfTheDay() }.also { copying = it }
+    }
+
+    /** What the base holds now (machine-learning R35); a base that cannot be read throws. */
+    suspend fun state(): BaseState = io { BaseState(base.counts(), base.projects(), base.content()) }
+
+    /**
+     * Forgets what was learned (machine-learning R8): the base is emptied and its file written again without its
+     * texts, and the automatic copies are deleted with what an unfinished copy left, a base set aside or not; the
+     * number of copies deleted. The first reading and the copy that run are stopped first, so that neither writes
+     * again what is forgotten. The record goes on: the next refresh starts the base again.
+     */
+    suspend fun forget(): Int {
+        synchronized(this) { listOfNotNull(reading, copying) }.forEach { it.cancelAndJoin() }
+        val deleted = turn.withLock {
+            io {
+                base.forget()
+                copies.clear().size
+            }
+        }
+        copyFailure = null
+        return deleted
     }
 
     /** Stops the first reading and the copy, then closes the base. */

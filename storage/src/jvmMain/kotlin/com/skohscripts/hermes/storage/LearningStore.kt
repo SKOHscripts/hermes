@@ -26,6 +26,9 @@ data class RecordCounts(val items: Int, val added: Int, val events: Int)
  */
 data class BaseCounts(val projects: Int, val items: Long, val closed: Long, val events: Long, val since: String?, val waiting: Long)
 
+/** What the learning base holds of one project: its work items, the [closed] ones among them, and those [waiting] for the first reading of their history. */
+data class ProjectCounts(val tracker: String, val project: String, val items: Long, val closed: Long, val waiting: Long)
+
 /**
  * The learning base, one SQLite file apart from the cache (docs/spec/machine-learning.md R5, R41): what is known of
  * every work item of the projects recorded, open or closed, and what happened to each. Its functions are blocking,
@@ -152,6 +155,32 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
             q.projects().executeAsList().size, q.countItems().executeAsOne(), q.countClosedItems().executeAsOne(), q.countEvents().executeAsOne(),
             q.meta(SINCE).executeAsOneOrNull(), q.countWaiting().executeAsOne(),
         )
+    }
+
+    /** What the base holds of each project, by tracker then by project, for the learning page (machine-learning R35). */
+    fun projects(): List<ProjectCounts> = database.learningQueries.projectCounts(::ProjectCounts).executeAsList()
+
+    /**
+     * Forgets what was learned (machine-learning R8): every work item, event and forecast, and what the base says of
+     * itself, then the file is written again without them. The base is then an empty one, which the next refresh
+     * starts again, and which no copy is owed to.
+     */
+    fun forget() {
+        database.transaction {
+            database.learningQueries.deleteAllEvents()
+            database.learningQueries.deleteAllForecasts()
+            database.learningQueries.deleteAllItems()
+            database.learningQueries.deleteAllMeta()
+        }
+        compact()
+    }
+
+    /**
+     * Writes the file again without what was deleted from it (machine-learning R8): SQLite keeps the rows it
+     * deleted in the pages it freed, readable in the file, until a `VACUUM`. It keeps the version of the format.
+     */
+    fun compact() {
+        driver.execute(null, "VACUUM", 0)
     }
 
     /** What the base holds of what cannot be computed again, compared with a copy of it (machine-learning R42, R44). */

@@ -496,7 +496,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **The home page links to the documentation site**, where the reference rendered the README of the project in a
   folded section with its table of contents (CFG-34): the users of the suite read the sites (decision 0002 of
   SKOHscripts/wip), and the README keeps one sentence and a link per section, so there is nothing to render.
-- **One tile per page of the navigation**, twelve where the reference had eight: a page that the navigation shows
+- **One tile per page of the navigation**, thirteen where the reference had eight: a page that the navigation shows
   and the home page forgets would be a page nobody explains.
 
 ### Open questions

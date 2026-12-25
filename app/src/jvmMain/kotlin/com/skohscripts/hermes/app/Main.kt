@@ -217,8 +217,13 @@ suspend fun launch(
     val store = openStore(env, err) ?: return Launch.Exit(2).also { lock?.release() }
     // The roles of the data folder, or else those handed with the image (desktop R7).
     val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
-    val record = openRecord(profile, folder, err)
-    return serve(profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock, outbound, dryRun, record)
+    // What the start says of the base is kept for the learning page (machine-learning R35).
+    val saidOfTheBase = mutableListOf<String>()
+    val record = openRecord(profile, folder, { saidOfTheBase += it; err(it) })
+    return serve(
+        profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
+        outbound, dryRun, record, saidOfTheBase,
+    )
 }
 
 private fun usageError(err: (String) -> Unit, message: String): Launch {
@@ -320,6 +325,8 @@ private suspend fun serve(
     forceDryRun: Boolean = false,
     /** What each refresh adds to the learning base (machine-learning R38); a demo records nothing. */
     record: Record? = null,
+    /** What the start said of the learning base, for the learning page (machine-learning R35). */
+    saidOfTheBase: List<String> = emptyList(),
 ): Launch {
     useLanguage(profile.language)
     val settings = profile.deliveryTracker
@@ -374,6 +381,7 @@ private suspend fun serve(
         syncPage(profile, store, notice, linkSync, tracker, err, dryRun, journal, record)
         dryRunPages(profile, store, notice, dryRun)
         historyPage(profile, store)
+        learningPage(profile, record, dataFolder, saidOfTheBase, notice)
         toDoPage(profile, store, notice)
         reportPage(profile, store)
         themesPages(profile, tracker, store, notice, err, dryRun, record)

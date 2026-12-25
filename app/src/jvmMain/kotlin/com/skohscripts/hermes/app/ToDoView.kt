@@ -92,7 +92,7 @@ internal val HEADINGS = listOf(
     Heading("nav.heading.releases", listOf("/milestones" to "nav.milestones", "/release-notes" to "nav.releaseNotes")),
     Heading("nav.heading.links", listOf("/links" to "nav.links", "/sync" to "nav.sync", "/history" to "nav.history")),
     Heading("nav.report", listOf("/report" to "nav.report")),
-    Heading("nav.heading.settings", listOf("/settings" to "nav.settings", "/roles" to "nav.roles")),
+    Heading("nav.heading.settings", listOf("/settings" to "nav.settings", "/roles" to "nav.roles", "/learning" to "nav.learning")),
 )
 
 /** The pages of the navigation, in its order, the home page first (skeleton R11). */

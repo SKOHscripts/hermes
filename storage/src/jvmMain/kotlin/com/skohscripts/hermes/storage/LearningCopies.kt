@@ -74,8 +74,21 @@ class LearningCopies(private val directory: Path) {
     /** Deletes the copies of the days that are not in [keep], and nothing else; the days deleted. */
     fun prune(keep: Set<String>): List<String> = list().filter { it.day !in keep }.map { Files.delete(it.file); it.day }
 
+    /**
+     * Deletes every copy, and what a copy that did not end left beside them: its snapshot, with the journal SQLite
+     * may have left, and its compressed file (machine-learning R8). No other file of the directory is touched; the
+     * days of the copies deleted.
+     */
+    fun clear(): List<String> {
+        if (Files.isDirectory(directory)) Files.list(directory).use { files -> files.toList() }.filter { UNFINISHED.matches(it.name) }.forEach(Files::delete)
+        return prune(emptySet())
+    }
+
     private companion object {
         val COPY = Regex("""learning-(\d{4}-\d{2}-\d{2})\.db\.gz""")
+
+        /** What a copy that did not end leaves: `learning-<day>.db.tmp`, its journal, and `learning-<day>.db.gz.partial`. */
+        val UNFINISHED = Regex("""learning-\d{4}-\d{2}-\d{2}\.db\.(tmp(-journal|-wal|-shm)?|gz\.partial)""")
 
         /** The SHA-256 of what [input] gives, written to [output] on the way when there is one; both are closed. */
         fun sha256(input: InputStream, output: OutputStream?): ByteArray {

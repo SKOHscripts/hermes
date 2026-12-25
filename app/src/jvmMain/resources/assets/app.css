@@ -46,6 +46,8 @@ h3 { margin-top: var(--space-5); }
 p, ul, ol, dl, table, form, fieldset, pre, details, section, section + section { margin-top: var(--space-3); margin-bottom: 0; }
 :is(td, th, li, fieldset, form, details, section, label) > :first-child { margin-top: 0; }
 body > p, section > p, form > p, li { max-width: var(--measure); }
+/* A word longer than its line, the path of a file, breaks: the page never scrolls sideways (application-theme R5). */
+p, li, dd { overflow-wrap: break-word; }
 ul, ol { padding-left: var(--space-5); }
 dt { color: var(--text-2); margin-top: var(--space-2); }
 dd { margin: 0; }

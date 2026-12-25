@@ -64,6 +64,24 @@ SELECT count(*) FROM learning_forecast;
 projects:
 SELECT DISTINCT tracker, project FROM learning_item ORDER BY tracker, project;
 
+-- What the base holds of each project: its work items, the closed ones among them, and those whose history waits.
+projectCounts:
+SELECT tracker, project, count(*), count(CASE WHEN state = 'CLOSED' THEN 1 END), count(CASE WHEN read_at IS NULL THEN 1 END)
+FROM learning_item GROUP BY tracker, project ORDER BY tracker, project;
+
+-- "Forget what was learned" (R8): every table, and what the base says of itself.
+deleteAllEvents:
+DELETE FROM learning_event;
+
+deleteAllForecasts:
+DELETE FROM learning_forecast;
+
+deleteAllItems:
+DELETE FROM learning_item;
+
+deleteAllMeta:
+DELETE FROM learning_meta;
+
 meta:
 SELECT value FROM learning_meta WHERE key = ?;
 

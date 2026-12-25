@@ -266,4 +266,68 @@ class LearningBaseTest {
             assertEquals(listOf(first), base.forecasts(tracker, "group/other"))
         }
     }
+
+    private fun holds(file: Path, text: String) = String(file.readBytes(), Charsets.ISO_8859_1).contains(text)
+
+    /**
+     * machine-learning R35: the base says what it holds of each project, for the learning page: its work items, the
+     * closed ones among them, and those whose history still waits to be read.
+     */
+    @Test
+    fun countsEachProject() {
+        LearningStore.open(file()).use { base ->
+            assertEquals(emptyList(), base.projects())
+            base.refresh(tracker, project, listOf(item(1), item(2, WorkItemState.CLOSED), item(3, WorkItemState.CLOSED)), "2026-03-10")
+            base.refresh(tracker, "group/other", listOf(item(1)), "2026-03-10")
+            base.recordHistory(tracker, project, 2, "2026-03-11") { TrackerHistory(emptyList(), emptySet()) }
+            assertEquals(
+                listOf(ProjectCounts(tracker, project, items = 3, closed = 2, waiting = 2), ProjectCounts(tracker, "group/other", items = 1, closed = 0, waiting = 1)),
+                base.projects(),
+            )
+        }
+    }
+
+    /**
+     * machine-learning R8: "Forget what was learned" leaves nothing in the base, neither a work item, an event, a
+     * forecast nor the day its record began, and nothing of their texts in its file; the base then records again,
+     * from the day of the next refresh.
+     */
+    @Test
+    fun forgetsEverything() {
+        LearningStore.open(file()).use { base ->
+            base.refresh(tracker, project, listOf(item(1).copy(title = "Export the yearly report", description = "A goal nobody else should read")), "2026-03-10")
+            base.refresh(tracker, project, listOf(item(1, WorkItemState.CLOSED).copy(title = "Export the yearly report", description = "A goal nobody else should read")), "2026-03-11")
+            base.recordForecasts(tracker, project, listOf(RecordedForecast("1.0", "2026-03-11", "2026-04-01", "2026-04-08", "2026-04-15", 4, 1, null)))
+            assertTrue(holds(file(), "Export the yearly report") && holds(file(), "A goal nobody else should read"))
+            assertTrue(base.changedSinceCopy())
+
+            base.forget()
+
+            assertEquals(BaseCounts(0, 0, 0, 0, null, 0), base.counts())
+            assertEquals(BaseContent(0, 0, 0, null, null), base.content())
+            assertEquals(emptyList(), base.forecasts(tracker, project))
+            // An empty base is not copied.
+            assertFalse(base.changedSinceCopy())
+            assertFalse(holds(file(), "Export the yearly report") || holds(file(), "A goal nobody else should read"))
+
+            assertEquals(RecordCounts(1, 1, 0), base.refresh(tracker, project, listOf(item(1)), "2026-03-20"))
+            assertEquals(BaseCounts(1, 1, 0, 0, "2026-03-20", 1), base.counts())
+        }
+        // The file is still a base that opens, at the version of its format.
+        LearningStore.open(file()).use { assertEquals(1, it.counts().items) }
+    }
+
+    /** machine-learning R8: a project that leaves the base leaves nothing of its texts in the file once the base is compacted. */
+    @Test
+    fun aProjectTakenOutLeavesNoTextInTheFile() {
+        LearningStore.open(file()).use { base ->
+            base.refresh(tracker, project, listOf(item(1).copy(description = "The plan of the excluded project")), "2026-03-10")
+            base.refresh(tracker, "group/kept", listOf(item(1).copy(description = "The plan of the project kept")), "2026-03-10")
+            assertEquals(1, base.removeProject(tracker, project))
+            base.compact()
+            assertFalse(holds(file(), "The plan of the excluded project"))
+            assertTrue(holds(file(), "The plan of the project kept"))
+            assertEquals(listOf(ProjectCounts(tracker, "group/kept", 1, 0, 1)), base.projects())
+        }
+    }
 }

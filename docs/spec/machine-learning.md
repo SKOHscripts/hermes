@@ -9,21 +9,23 @@ refresh and the copies of the base: `core/src/commonMain/kotlin/com/skohscripts/
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Copies.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`, the migrations and queries of
-`storage/src/commonMain/sqldelight-learning/`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Record.kt`;
-§ Design names the planned ones. Tests: `RecordRulesTest.kt`, `CopyRulesTest.kt`, `LearningBaseTest.kt`,
-`LearningCopiesTest.kt`, `RecordTest.kt`, `CatchUpTest.kt`, `BackupTest.kt`, `ProfileTest.kt`; § Success criteria
-names the planned ones._
+`storage/src/commonMain/sqldelight-learning/`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Record.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LearningPage.kt`; § Design names the planned ones. Tests:
+`RecordRulesTest.kt`, `CopyRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`, `RecordTest.kt`,
+`CatchUpTest.kt`, `BackupTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt`; § Success criteria names the planned
+ones._
 
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the record of a refresh and
 the history of the tracker, on 2026-12-24 (#218): the base in its own file (R41), the work items and the events that
 a refresh shows (R5, R6), the history of the tracker with its real days and its first reading in the background, the
 closed work items first (R6, R57, but the older comments, which come with R39), the forecast of each open release at
 each refresh (the second sentence of R19), the automatic copies of the base and a damaged base set aside (R42,
-R43, but what the learning page says and offers of them, which comes with R35 and R44), the switch of the record
-(R38), the exclusion of a project (R8) and the keys `record`,
-`excluded`, `backupDays` and `backupWeeks` (R36); § What a refresh records, § What the history of the tracker gives
-and § The automatic copies say exactly what. Tickets: #215 and #30; one by wave: #218 (the
-record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
+R43, but "Restore", which comes with R44), the switch of the record (R38), the exclusion of a project and "Forget
+what was learned" (R8), the learning page for what exists (R35: the record, the base, its copies and a base set
+aside; not the text model, the uses, "Train now", "Save the base to a file" and "Restore") and the keys `record`,
+`excluded`, `backupDays` and `backupWeeks` (R36); § What a refresh records, § What the history of the tracker
+gives, § The automatic copies and § The learning page say exactly what. Tickets: #215 and #30; one by wave: #218
+(the record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
 
 Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
 [0012](../decisions/0012-machine-learning-across-steering.md) (the pooled base, the other uses, the text model),
@@ -491,9 +493,44 @@ background: no page waits for it, and one copy is written at a time.
   written and none is deleted: they are what the base can be restored from. The administrator deals with it by
   deleting the file set aside, or, with R44, by restoring a copy.
 - **A copy made before a project was excluded still holds it**, until it is deleted in its turn. "Forget what was
-  learned" deletes every copy at once (R8, planned).
+  learned" deletes every copy at once (R8, § The learning page).
 - **The copies are not encrypted**, as the base is not: the directory is readable by its user only (`storage.md`
   R14). Encrypting them is #227.
+
+#### The learning page
+
+What R35 and R8 do today. The page reads the base and the data directory at each request, and keeps no figure of
+its own. It is the third page of the heading "Settings" (`application-theme.md` R4), read with the right
+"delivery"; what changes the base asks for "settings and roles" (`roles-permissions.md` R10).
+
+- **The record**: "The record is on since <day>; the last refresh recorded is of <day>.", or, while no refresh was
+  recorded, that the next one starts the base. With the record off: that nothing is recorded, the key to set and
+  that HERMES must be restarted, then the size of the base recorded before, when there is one. With the record on
+  and no base open (a newer base, R41): "The base is not open during this run, and nothing is recorded." In each
+  case, the lines HERMES wrote about the base when it started follow, as they were written. A demo says "The demo
+  records nothing: its project is synthetic.", and the page shows nothing else.
+- **The base**, when the record holds one: the projects, the work items and the closed ones among them, the events,
+  the forecasts of releases, the work items whose history waits (R57), the oldest day and the size of the file, in
+  a card of figures (`application-theme.md` R11); then a row per project: its path, the host of its tracker, its
+  work items, the closed ones and those whose history waits. The page counts: no title, description or label of a
+  work item is on it.
+- **The automatic copies**: where they are written and what the profile keeps of them, or that it keeps none; why
+  the last copy failed, when it did; each base set aside (R43), by its name, with what it holds back; then the
+  copies, the last one first, each with its day and its size. A size is in units of a thousand, with one decimal
+  from the kilobyte: "512 B", "2.1 kB", "16.0 MB".
+- **What is learned**: nothing yet, and the page says so.
+- **"Forget what was learned"** (R8) is a form of the page. It names what it deletes, counted (the work items, the
+  events, the forecasts, the automatic copies), behind a box to tick; who may not change the settings does not see
+  it. Sent without the box, it deletes nothing. Confirmed, HERMES stops the first reading and the copy that run,
+  empties the base, writes its file again so that no deleted text stays in it, deletes every automatic copy,
+  those that a base set aside holds back (R43) and what a copy that did not end left beside them included, and
+  says "What was learned is forgotten: the base is empty, and <n> automatic copies were deleted." The record stays
+  on: the next refresh starts the base again, from that day, and the page says which key stops it. When the record
+  holds no base (the record off, or a base that did not open), the file of the base is deleted with its copies
+  instead. The cache, the profile, the roles and a base set aside are not touched. A form that another site sends
+  is refused (403), and a demo has nothing to forget (404).
+- **A project that leaves the base** (R8) leaves its file too: the file is written again at the end of the refresh
+  that took it out.
 
 #### Measures
 
@@ -578,10 +615,14 @@ changes nothing is not accepted.
   <message>", then "The history of the work items is not recorded during this run.", or "learning base:
   <message>" for one refresh), leaves the file as it is, refreshes the cache and answers every page (R41).
 - **A demo**: its trackers are synthetic; no base is opened and nothing is recorded.
+- **A base that cannot be read while HERMES runs** (its file replaced or damaged under it): the learning page says
+  "The base could not be read: <message>" in place of its figures and offers nothing to forget; the next start sets
+  the base aside (R43). **Forgetting that fails** (a file that cannot be written): "Nothing was forgotten:
+  <message>", and nothing is deleted halfway: the base is emptied in one transaction, before any copy is deleted.
 - **A damaged base** (a file that is no learning base, a base SQLite does not open or that fails its check): set aside,
   and an empty one records (R43, § The automatic copies). **A copy that cannot be written** (a full disk, a directory
-  that cannot be created): "learning base: the copy of <day> failed: <message>" on the error output and, with R35, on
-  the learning page; the record goes on, and the next refresh tries again.
+  that cannot be created): "learning base: the copy of <day> failed: <message>" on the error output and on the
+  learning page (R35); the record goes on, and the next refresh tries again.
 - **No automatic copy asked** (`backupDays` and `backupWeeks` at 0): none is written, the existing ones are deleted
   at the next refresh, and the learning page says that the base has no copy.
 - **A restored base that holds projects the installation does not follow**: they stay in the base as other projects
@@ -637,9 +678,11 @@ the others are planned.
   (`LearningBaseTest.kt::recordsTheEventsOfARefresh`, `LearningBaseTest.kt::theTrackerHistoryReplacesRefreshDays`).
 - R7: a source is read and never written, an unreadable one skipped
   (`LearningBaseTest.kt::readsASourceWithoutWriting`).
-- R8: no age limit, an excluded project leaves, forgetting deletes the base and its copies
-  (`LearningBaseTest.kt::takesAProjectOutOfTheBase`, `RecordTest.kt::anExcludedProjectLeavesTheBase`,
-  `LearningBaseTest.kt::forgetsWhatWasLearned`).
+- R8: no age limit, an excluded project leaves, forgetting deletes the base and its copies, and neither leaves a
+  text in the file (`LearningBaseTest.kt::takesAProjectOutOfTheBase`, `RecordTest.kt::anExcludedProjectLeavesTheBase`,
+  `LearningBaseTest.kt::aProjectTakenOutLeavesNoTextInTheFile`, `LearningBaseTest.kt::forgetsEverything`,
+  `LearningPageTest.kt::forgetsWhatWasLearned`). To come with the models: forgetting deletes them and the recorded
+  predictions and answers too.
 - R39, R40: the comments without their authors, an edited and a deleted comment, a mention with its sentence
   (`CommentsTest.kt::keepsCommentsWithoutAuthors`, `CommentsTest.kt::followsAnEditedOrDeletedComment`,
   `MentionsTest.kt::keepsAMentionWithItsSentence`).
@@ -712,8 +755,11 @@ the others are planned.
   `FinishedTest.kt::proposesToCloseADoneMilestone`.
 - R33, R34: the page, its right, and the absence of any figure by person elsewhere (`LoadTest.kt::givesTheLoad`,
   `LoadTest.kt::neverUsesAPersonAsAFactor`, `RolesTest.kt`, the inventory tests of the rights).
-- R35 to R37: `LearningPagesTest.kt::showsTheRecordAndTheStateOfEachUse`, `ProfileTest.kt::checksTheLearningKeys`,
-  `GateTest.kt::everyUseGoesThroughTheGate`.
+- R35: the record, the base in all and project by project, the copies, and why nothing is recorded
+  (`LearningPageTest.kt::showsTheRecordAndTheBase`, `LearningPageTest.kt::saysWhyNothingIsRecorded`,
+  `LearningBaseTest.kt::countsEachProject`). To come with learning: the state of each use
+  (`LearningPagesTest.kt::showsTheRecordAndTheStateOfEachUse`).
+- R36, R37: `ProfileTest.kt::checksTheLearningKeys`, `GateTest.kt::everyUseGoesThroughTheGate`.
 - Performance: budgets measured by tests kept out of the default run (`LearningBudgetTest.kt`).
 
 ### Out of scope / deferred
@@ -741,7 +787,8 @@ the others are planned.
 
 ## 2. Technical solution
 
-The record of a refresh and the reading of the tracker's history exist (#218); everything else below is planned.
+The record of a refresh, the reading of the tracker's history, the automatic copies and the first learning page
+exist (#218); everything else below is planned.
 
 ### The record of a refresh, as built
 
@@ -803,6 +850,18 @@ The record of a refresh and the reading of the tracker's history exist (#218); e
   record after the store, `serve` hands it to the four pages that refresh (`refreshRoute`, `milestonesPage`, `syncPage`,
   `themesPages`) and prints the line of R38, and `Launch.Running.stop` closes it first, so that a reading ends before
   what it reads from closes. A demo is served without record.
+- `LearningPage.kt` of `app`: `learningPage(profile, record, dataFolder, start, notice)` serves `GET /learning` and
+  `POST /learning/forget` (§ The learning page); `fileSize(bytes)` writes a size; `forgetFiles(directory)` deletes
+  the file of a base that no record holds, with what SQLite left beside it, and its copies. The page reads
+  `Record.state()`, a `BaseState` of three readings of the base: `counts()`, `projects()` (a `ProjectCounts` per
+  project) and `content()`. `Record.forget()` cancels the first reading and the copy and waits for them, then, in
+  the turn of the writes, calls `LearningStore.forget()` (the four tables emptied in one transaction, then
+  `compact()`, a `VACUUM`) and `LearningCopies.clear()`, which deletes every copy and the files of an unfinished
+  one. A copy that is stopped between its snapshot and its file deletes the snapshot. `refreshed` calls `compact()`
+  when an excluded project left
+  work items behind. `launch` keeps the lines `openRecord` wrote and hands them to `serve`, which hands them to
+  the page; `permissionFor` gives `GET /learning` the right "delivery", and `HEADINGS` of `ToDoView.kt` lists the
+  page under "Settings".
 - The profile: `LearningSettings(record, excluded, backupDays, backupWeeks)` in `Profile.kt`, its five rules in
   `PROFILE_RULES`, mirrored in `profiles/profile.schema.json`, and the sentences of the settings page (`settings.md`
   R7) in both languages. A rule of the profile bounds a whole number by its `maximum` too (`skeleton.md`).
@@ -857,8 +916,9 @@ refused, day; "Not unusual" is one of them). None is in an export of `exports-an
 
 ### Interfaces
 
-- `GET /learning` (the right "delivery"); `POST /learning/train`, `POST /learning/forget`, `GET /learning/backup`,
-  `POST /learning/restore` and its confirmation ("settings and roles").
+- `GET /learning` (the right "delivery") and `POST /learning/forget` ("settings and roles", the field `confirm`)
+  exist; `POST /learning/train`, `GET /learning/backup`, `POST /learning/restore` and its confirmation ("settings
+  and roles") are planned.
 - `GET /load` (the new right `load.read`, which no existing role gets by itself).
 - `POST /learning/answer` (the right of the page the proposal is on), for "Not this" and "Not unusual" (R47, R28).
 - `GET /milestones/<id>/what-if` ("delivery"), for the scenarios of R49: a read.
@@ -870,10 +930,11 @@ refused, day; "Not unusual" is one of them). None is in an export of `exports-an
 
 ### Traceability
 
-The first six rows exist; the others are planned.
+The first seven rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
+| R35 (the record, the base and its copies on the page), R8 ("Forget what was learned") | `LearningPage.kt`, `app/Record.kt`, `LearningStore.kt`, `Learning.sq`, `RoleGate.kt`, `ToDoView.kt`, `Main.kt` | `LearningPageTest.kt`, `LearningBaseTest.kt` |
 | R43 (a damaged base set aside) | `app/Record.kt`, `LearningStore.kt` | `BackupTest.kt` |
 | R42 (the automatic copies), R36 (their two keys) | `core/learning/Copies.kt`, `LearningCopies.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt`, `Profile.kt` | `CopyRulesTest.kt`, `LearningCopiesTest.kt`, `BackupTest.kt`, `ProfileTest.kt` |
 | R19 (the forecasts of a refresh) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt` |
@@ -1081,6 +1142,31 @@ The first six rows exist; the others are planned.
   - *The check at start is SQLite's `quick_check`*: 0.27 s on a base of 100,000 work items and a million events
     (308 MB), measured with SQLite on 2026-12-24; `integrity_check`, 1.0 s on the same base, was left out of the
     start. On that base a snapshot took 0.5 s and its compression 1.9 s, for a copy of 16 MB.
+- **Forgetting empties the base, it does not delete its file** (2026-12-25, #218): the record holds the base open
+  and goes on recording, so the four tables are emptied in one transaction, what the base says of itself included:
+  the day its record began starts again with the next refresh. Only a base that no record holds is deleted as a
+  file. Rejected: closing and reopening the record around a deletion, which leaves a moment where a refresh finds no
+  base, for the same result.
+- **What is deleted leaves the file** (2026-12-25, #218): SQLite keeps deleted rows in its free pages until they are
+  reused, and the texts of the work items are what must not stay. The file is written again (`VACUUM`) after
+  "Forget what was learned" and after a refresh that took an excluded project out; the tests read the bytes of the
+  file. The cost is a full rewrite, in the turn of the writes: seconds on a large base, on two rare actions.
+  Rejected: `secure_delete`, which overwrites at every deletion and slows every refresh for those two cases.
+- **A base set aside is not forgotten**: HERMES cannot read it, so it cannot say what it would delete, and it may
+  be the only trace of a history the administrator wants back. The form says that it stays, and the page names
+  the file to delete.
+- **The confirmation is a box to tick on the page**, as for a role (`roles-permissions.md`): it names what is
+  deleted, counted, where the button is. Rejected: a second page, for a single sentence.
+- **Forgetting does not turn the record off**: R38 records unless the profile says otherwise, and one switch is
+  enough. The form says so and names the key, so that nobody believes the history stopped.
+- **The page reads the delivery right, the form the administrator's**: the figures say no more than the pages of
+  the delivery do, and a role that reads them is often the one that asks why a forecast is not learned yet.
+- **The start lines are kept for the page**: why a base was set aside or did not open is said once, at the start, on
+  an output nobody reads on a desktop. The page shows those lines as they were written, for the run only.
+- **No project line under the title of the page**: the base pools every project of the installation, and the
+  line would name one (`application-theme.md` R5).
+- **Sizes in units of a thousand**, "kB" and "MB", as file managers show them, written by the page: the theme has
+  no component for it.
 
 ### Open questions
 

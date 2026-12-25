@@ -130,6 +130,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/roles` and under | `settings.admin` | `settings.admin` |
   | `/shared/<token>` | none | |
   | `/history` | `history.read` | |
+  | `/learning` | `delivery.read` | |
   | `/settings` | `settings.own` | |
   | `/settings/secrets` | | `settings.own` |
   | `/links` and under | `links.read` | `links.write` |

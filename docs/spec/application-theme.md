@@ -59,8 +59,8 @@ no value of its own and nothing fetched from elsewhere.
   page writes a style of its own either: only what a copy takes keeps inline styles (the to-do list, the summary of
   a theme, the table of the links to copy), and a drawing, the burn-up of a version or the bar of a release, takes
   its size from the stylesheet. No page is wider than a screen of 360 px: under 40rem of width, a table wider than
-  the page scrolls sideways inside its card. Under its title, a page that reads the project names it and its tracker
-  in one line, in the secondary colour.
+  the page scrolls sideways inside its card, and a word longer than its line, the path of a file, breaks. Under
+  its title, a page that reads the project names it and its tracker in one line, in the secondary colour.
 - **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
   followed, it is shown at the scroll position it was left at (CFG-35).
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and loses
@@ -174,7 +174,7 @@ no value of its own and nothing fetched from elsewhere.
   | Releases / Versions | Milestones, Release notes |
   | Links / Liaisons | Links, Synchronise, History |
   | Report / Rapport | Report |
-  | Settings / Réglages | Settings, Roles |
+  | Settings / Réglages | Settings, Roles, Learning |
 
   Nothing opens under the pointer and no script is needed: the second row is always shown. The addresses of the
   pages do not change. A shared view keeps the headings that still hold one of its pages (`exports-and-sharing.md`
@@ -220,14 +220,15 @@ no value of its own and nothing fetched from elsewhere.
   that hold a copy writes an inline style, and the two drawings are sized by the stylesheet
   (`tools/test_application_theme.py::ApplicationThemeTest.test_pages_write_no_style_of_their_own`); the rows of the
   navigation are components of the theme at the pin, and the stylesheet only draws the line under them
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the rule of
-  the narrow screen is in the stylesheet, and leaves a table with inline styles alone
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_narrow_screen_keeps_a_table_in_its_card`); the
-  thirteen pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider than
-  the screen, and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the project line under
-  the title of the pages that read the project, and none on the home page, the settings and the roles
-  (`ThemeTest.kt::mutesTheProjectLine`); the pages looked at in Firefox at 1280 and 360 px, light and dark (manual
-  check, listed in the pull request).
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the rule of the
+  narrow screen is in the stylesheet, and leaves a table with inline styles alone
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_narrow_screen_keeps_a_table_in_its_card`); the thirteen
+  pages of the navigation and six other pages measured in Chromium at 360 px on the demo, none wider than the screen,
+  and sixteen pages identical to the pixel at 1280 px (manual check, 2026-12-24); the project line under the title of
+  the pages that read the project, and none on the home page, the settings, the roles and the learning page
+  (`ThemeTest.kt::mutesTheProjectLine`); the learning page, with the path of its copies, measured in Chromium at 360 px,
+  not wider than the screen (manual check, 2026-12-25); the pages looked at in Firefox at 1280 and 360 px, light and
+  dark (manual check, listed in the pull request).
 - R6: the position kept after a form and after a link to the same page, not after a link to another page
   (manual check with the script run on a stand-in page, listed in the pull request).
 - R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it, with
@@ -367,9 +368,10 @@ None. The script keeps the path and the position of the page in the session stor
   their separators, which is enough inside a panel.
 - **No main button on the pages that edit a list in place** ("Work items", "Categorise", "Themes", "Milestones"):
   each row or panel has its own "Save", and none of them is what the page is for.
-- **The navigation on two rows** (owner, 2026-12-22, approved on the preview on 2026-12-24, #204): thirteen entries
-  of equal weight became "Home" and five headings. Rejected: a menu that opens under the pointer or by a script
-  (it hides the pages and asks for a script on every page); a side panel that folds (CFG-35).
+- **The navigation on two rows** (owner, 2026-12-22, approved on the preview on 2026-12-24, #204): thirteen entries of
+  equal weight became "Home" and five headings; "Learning" is the fourteenth, under "Settings" (#218). Rejected: a menu
+  that opens under the pointer or by a script (it hides the pages and asks for a script on every page); a side panel
+  that folds (CFG-35).
 - **A heading leads to a page, it is not a page**: the first page of its list that the role may read, so that a
   heading is never a dead end. "Work items" leads to "To do", the page of every day.
 - **A page under a page of the navigation marks it** (2026-12-24): the form of a work item shows the second row of
