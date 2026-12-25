@@ -235,25 +235,28 @@ its assignees, its blockers, its closing. It also records the forecast of each o
 later see how a forecast moved. Nothing of it is shown yet, and nothing leaves your machine: this history is what the
 learned forecasts will read when they arrive, and what is not recorded today cannot be learned later. After each
 refresh, HERMES also reads in the background the history that your tracker keeps of the work items it has not read yet,
-500 at most, the closed ones first: reads only, so that the days recorded are the real ones. HERMES says at each start
-that it records, and in which file. To turn the record off, set `learning.record` to "no" on the "Settings" page; to
-keep one project out of it, list its path under `learning.excluded`. Once a day, after the first refresh, HERMES also
-writes a compressed copy of that file into `backups/` of the data directory, checks that the copy reads back, and keeps
-the copies of the last 7 days and the first copy of each of the last 4 weeks (`learning.backupDays` and
+500 at most, the closed ones first: reads only, so that the days recorded are the real ones. It records the **comments**
+people wrote on the work items too, with their text and their date and without their author, and the work items and
+requests that the descriptions and the comments name, with the sentence around each. HERMES says at each start that it
+records, and in which file. To turn the record off, set `learning.record` to "no" on the "Settings" page; to keep one
+project out of it, list its path under `learning.excluded`. To keep the comments out of it, set `learning.comments` to
+"no": those already recorded for the project are deleted at the next refresh. Once a day, after the first refresh,
+HERMES also writes a compressed copy of that file into `backups/` of the data directory, checks that the copy reads
+back, and keeps the copies of the last 7 days and the first copy of each of the last 4 weeks (`learning.backupDays` and
 `learning.backupWeeks` on the "Settings" page; 0 for both writes none). If `learning.db` is damaged, HERMES sets it
 aside as `learning-damaged-<day>.db`, starts a new one, says so at its start, and deletes no copy until you have deleted
 the file set aside. The "Learning" page, under "Settings", shows what is recorded: since when, how many work items,
-events and forecasts, project by project, the size of the file, and the copies kept; it never shows a title or a
-description. Its button "Forget what was learned" deletes the base and its copies after a box is ticked, and nothing
-else; the record then starts again at the next refresh, unless you turn it off.
+events, comments and forecasts, project by project, the size of the file, and the copies kept; it never shows a title, a
+description or a comment. Its button "Forget what was learned" deletes the base and its copies after a box is ticked,
+and nothing else; the record then starts again at the next refresh, unless you turn it off.
 
 The administrator also finds there what moves a base or brings one back:
 
-- **"Save the base to a file"** downloads the whole base as one file, `hermes-learning-<day>.db.gz`, to keep
-  elsewhere or to take to another machine. It holds the titles and the descriptions of your work items: keep it
-  where they may be. On an encrypted installation, the page asks twice for a passphrase of the file, 12 characters
-  or more, and the file is `hermes-learning-<day>.rows.gz.enc`: it opens on any installation with that passphrase,
-  which HERMES keeps nowhere.
+- **"Save the base to a file"** downloads the whole base as one file, `hermes-learning-<day>.db.gz`, to keep elsewhere
+  or to take to another machine. It holds the titles, the descriptions and the comments of your work items: keep it
+  where they may be. On an encrypted installation, the page asks twice for a passphrase of the file, 12 characters or
+  more, and the file is `hermes-learning-<day>.rows.gz.enc`: it opens on any installation with that passphrase, which
+  HERMES keeps nowhere.
 - **"Restore"** replaces the base with a saved one: a file you choose, or an automatic copy, by its button
   "Restore the copy of <day>" in the table of the copies. HERMES first shows what the saved base holds next to
   what yours holds now, and replaces nothing before you tick "Replace the base with this one". A restore replaces:

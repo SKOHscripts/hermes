@@ -1,11 +1,19 @@
 package com.skohscripts.hermes.storage
 
+import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.Mention
+import com.skohscripts.hermes.core.learning.MentionKind
+import com.skohscripts.hermes.core.learning.RecordedComment
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.RecordedForecast
 import com.skohscripts.hermes.core.learning.RecordedItem
+import com.skohscripts.hermes.core.learning.RecordedMention
 import com.skohscripts.hermes.core.learning.TrackerHistory
+import com.skohscripts.hermes.core.learning.mentionRules
 import java.nio.file.Path
 import java.sql.DriverManager
 import kotlin.io.path.createTempDirectory
@@ -144,13 +152,13 @@ class LearningBaseTest {
         val version = DriverManager.getConnection("jdbc:sqlite:${file()}").use { c ->
             c.createStatement().use { s -> s.executeQuery("PRAGMA user_version").use { it.next(); it.getLong(1) } }
         }
-        assertEquals(1, version)
+        assertEquals(2, version)
 
         val newer = file("newer.db")
         sql(newer, "CREATE TABLE learning_item (number INTEGER)", "PRAGMA user_version = 99")
         val bytes = newer.readBytes()
         val refused = assertFailsWith<StoreOpenException> { LearningStore.open(newer) }
-        assertTrue("schema version 99, newer than version 1" in refused.message!!, refused.message)
+        assertTrue("schema version 99, newer than version 2" in refused.message!!, refused.message)
         assertContentEquals(bytes, newer.readBytes())
 
         val foreign = file("foreign.db")
@@ -328,6 +336,127 @@ class LearningBaseTest {
             assertFalse(holds(file(), "The plan of the excluded project"))
             assertTrue(holds(file(), "The plan of the project kept"))
             assertEquals(listOf(ProjectCounts(tracker, "group/kept", 1, 0, 1)), base.projects())
+        }
+    }
+
+    private fun version(file: Path) = DriverManager.getConnection("jdbc:sqlite:$file").use { c ->
+        c.createStatement().use { s -> s.executeQuery("PRAGMA user_version").use { it.next(); it.getLong(1) } }
+    }
+
+    /**
+     * machine-learning R41: a base written at the first version of the format, which held neither comments nor
+     * mentions, is upgraded when it is opened and keeps what it held.
+     */
+    @Test
+    fun upgradesABaseOfTheFirstVersion() {
+        LearningStore.open(file()).use { it.refresh(tracker, project, listOf(item(1)), "2026-03-10") }
+        sql(file(), "DROP TABLE learning_comment", "DROP TABLE learning_mention", "PRAGMA user_version = 1")
+        LearningStore.open(file()).use { base ->
+            assertEquals(listOf(item(1)), base.items(tracker, project))
+            assertEquals(1, base.recordComments(tracker, project, mapOf(1L to RecentComments(listOf(HumanComment("Ana Example", "Seen", "2026-03-10T09:00:00Z")))), "2026-03-11"))
+            assertEquals(1, base.counts().comments)
+        }
+        assertEquals(2, version(file()))
+    }
+
+    private fun said(day: Int, text: String) = HumanComment("Ana Example", text, "2026-03-0${day}T10:00:00Z")
+
+    private fun kept(day: Int, text: String) = RecordedComment("2026-03-0${day}T10:00:00Z", text)
+
+    /**
+     * machine-learning R39: the comments people wrote among the last notes of a work item are kept with their text
+     * and their instant, without their author. The recent ones replace those from the time they start at: an edited
+     * comment gets its new text, one the tracker no longer gives leaves, and the older ones stay; those read with
+     * the history replace every comment up to their latest. A profile that reads none takes them out of the file, a
+     * project that leaves takes its own, and forgetting takes all.
+     */
+    @Test
+    fun keepsTheCommentsPeopleWrote() {
+        LearningStore.open(file()).use { base ->
+            base.refresh(tracker, project, listOf(item(1), item(2)), "2026-03-10")
+            // All the notes of the work item. A work item the base does not hold is passed over.
+            val first = mapOf(1L to RecentComments(listOf(said(1, "First"), said(2, "Second"))), 9L to RecentComments(listOf(said(1, "Elsewhere"))))
+            assertEquals(1, base.recordComments(tracker, project, first, "2026-03-10"))
+            assertEquals(mapOf(1L to listOf(kept(1, "First"), kept(2, "Second"))), base.comments(tracker, project))
+            assertFalse(holds(file(), "Ana Example"))
+            assertEquals(0, base.recordComments(tracker, project, first, "2026-03-10"))
+
+            // The last notes start on the 2nd: its comment was edited, one arrives, and the first stays.
+            val next = RecentComments(listOf(said(2, "Second, edited"), said(3, "Third")), since = "2026-03-02T09:00:00Z")
+            assertEquals(1, base.recordComments(tracker, project, mapOf(1L to next), "2026-03-11"))
+            assertEquals(listOf(kept(1, "First"), kept(2, "Second, edited"), kept(3, "Third")), base.comments(tracker, project)[1])
+            // A comment the tracker no longer gives leaves.
+            assertEquals(1, base.recordComments(tracker, project, mapOf(1L to next.copy(comments = listOf(said(3, "Third")))), "2026-03-11"))
+            assertEquals(listOf(kept(1, "First"), kept(3, "Third")), base.comments(tracker, project)[1])
+
+            // Read with the history: every comment up to the latest one read, and those a refresh read since.
+            assertTrue(base.recordOlderComments(tracker, project, 1, listOf(said(2, "Second, read again"), said(1, "First, as it is")), "2026-03-12"))
+            assertEquals(listOf(kept(1, "First, as it is"), kept(2, "Second, read again"), kept(3, "Third")), base.comments(tracker, project)[1])
+            assertFalse(base.recordOlderComments(tracker, project, 1, emptyList(), "2026-03-12"))
+            assertEquals(3, base.counts().comments)
+            assertEquals(3, base.content().comments)
+
+            base.refresh(tracker, "group/kept", listOf(item(1)), "2026-03-10")
+            base.recordComments(tracker, "group/kept", mapOf(1L to RecentComments(listOf(said(1, "Kept elsewhere")))), "2026-03-10")
+            assertEquals(3, base.removeComments(tracker, project))
+            assertEquals(0, base.removeComments(tracker, project))
+            base.compact()
+            assertFalse(holds(file(), "First, as it is"))
+            assertTrue(holds(file(), "Kept elsewhere"))
+            assertEquals(1, base.removeProject(tracker, "group/kept"))
+            assertEquals(0, base.counts().comments)
+
+            base.recordComments(tracker, project, first, "2026-03-13")
+            base.forget()
+            assertEquals(0, base.counts().comments)
+            assertFalse(holds(file(), "Second"))
+        }
+    }
+
+    /**
+     * machine-learning R40: the mentions of a description are kept with the day of the text: the day the work item
+     * was created when it enters the base, the day of the refresh for a mention that arrives later; a mention that
+     * stays keeps its day, and one that leaves the text leaves the base. Those of a comment bear the day of the
+     * comment. When the rule reads otherwise, a project followed since, every text is read again.
+     */
+    @Test
+    fun keepsTheMentionsOfTheTexts() {
+        val link = Regex("/-/(?:issues|work_items)/(\\d+)")
+        val rules = mentionRules(project, emptySet(), link, Regex("""requests\.example\.org/issues/(\d+)"""))
+        fun described(text: String) = item(1).copy(description = text)
+        val other = item(7).copy(description = "Uses group/lib#3.")
+        fun refresh(base: LearningStore, text: String, day: String, with: com.skohscripts.hermes.core.learning.MentionRules = rules) =
+            base.recordRefresh(tracker, project, listOf(described(text), other), day, "${day}T10:00:00Z", mentions = with)
+        LearningStore.open(file()).use { base ->
+            refresh(base, "Needs #7 first.", "2026-03-10")
+            assertEquals(listOf(RecordedMention(1, DESCRIPTION, "2026-01-05", Mention(MentionKind.WORK_ITEM, project, 7, "Needs #7 first."))), base.mentions(tracker, project))
+
+            refresh(base, "Needs #7 first. See https://requests.example.org/issues/104 too.", "2026-03-12")
+            assertEquals(listOf("2026-01-05" to 7L, "2026-03-12" to 104L), base.mentions(tracker, project).map { it.day to it.mention.number })
+            refresh(base, "See https://requests.example.org/issues/104 too.", "2026-03-13")
+            assertEquals(listOf("2026-03-12" to 104L), base.mentions(tracker, project).map { it.day to it.mention.number })
+
+            val asked = mapOf(1L to RecentComments(listOf(HumanComment("Ana Example", "Same as #7? Not sure.", "2026-03-11T08:00:00Z"))))
+            assertEquals(1, base.recordComments(tracker, project, asked, "2026-03-13", rules))
+            assertEquals(
+                RecordedMention(1, "2026-03-11T08:00:00Z", "2026-03-11", Mention(MentionKind.WORK_ITEM, project, 7, "Same as #7?")),
+                base.mentions(tracker, project).last(),
+            )
+            assertEquals(2, base.counts().mentions)
+
+            // Another project is followed, and the requests are no longer read: every text is read again.
+            val wider = mentionRules(project, setOf("group/lib"), link, null)
+            refresh(base, "See https://requests.example.org/issues/104 too.", "2026-03-14", wider)
+            assertEquals(0, base.recordComments(tracker, project, asked, "2026-03-14", wider))
+            assertEquals(
+                listOf(Triple(1L, "2026-03-11", 7L), Triple(7L, "2026-01-05", 3L)),
+                base.mentions(tracker, project).map { Triple(it.number, it.day, it.mention.number) },
+            )
+            assertEquals("group/lib", base.mentions(tracker, project).last().mention.project)
+
+            // A project that leaves takes its mentions.
+            base.removeProject(tracker, project)
+            assertEquals(0, base.counts().mentions)
         }
     }
 }

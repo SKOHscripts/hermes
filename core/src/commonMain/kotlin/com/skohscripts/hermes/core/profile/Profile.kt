@@ -82,11 +82,18 @@ data class WeeklyReportSettings(val flagLabel: String? = null)
 
 /**
  * What the learning base reads of a profile (machine-learning R36, R38, R42): whether the history of the project is
- * recorded, which it is without the key, the projects kept out of the base, each by its path, and the automatic
- * copies kept: those of [backupDays] days and the first one of [backupWeeks] weeks.
+ * recorded, which it is without the key, the projects kept out of the base, each by its path, whether the
+ * [comments] people wrote are read (R39), which they are without the key, and the automatic copies kept: those of
+ * [backupDays] days and the first one of [backupWeeks] weeks.
  */
 @Serializable
-data class LearningSettings(val record: Boolean = true, val excluded: List<String> = emptyList(), val backupDays: Int = 7, val backupWeeks: Int = 4)
+data class LearningSettings(
+    val record: Boolean = true,
+    val excluded: List<String> = emptyList(),
+    val backupDays: Int = 7,
+    val backupWeeks: Int = 4,
+    val comments: Boolean = true,
+)
 
 /** The holidays the projections skip: the national ones of a country of the shared module, and the team's own days (forecast R15). */
 @Serializable
@@ -334,6 +341,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("learning", ValueType.OBJECT, required = false),
     ProfileRule("learning.record", ValueType.BOOLEAN, required = false),
     ProfileRule("learning.excluded", ValueType.STRINGS, required = false, minLength = 1, minItems = 0),
+    ProfileRule("learning.comments", ValueType.BOOLEAN, required = false),
     ProfileRule("learning.backupDays", ValueType.INTEGER, required = false, minimum = 0, maximum = 30),
     ProfileRule("learning.backupWeeks", ValueType.INTEGER, required = false, minimum = 0, maximum = 52),
     ProfileRule("weeklyReport", ValueType.OBJECT, required = false),

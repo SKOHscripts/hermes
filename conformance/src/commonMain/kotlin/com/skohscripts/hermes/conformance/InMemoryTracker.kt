@@ -7,7 +7,7 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HistoryEvent
-import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
@@ -86,7 +86,7 @@ class InMemoryTracker(
 
     override suspend fun hierarchy(): List<HierarchyItem> = unsupported(Capability.HIERARCHY)
 
-    override suspend fun lastComments(): Map<Long, HumanComment> = unsupported(Capability.COMMENTS)
+    override suspend fun recentComments(): Map<Long, RecentComments> = unsupported(Capability.COMMENTS)
 
     override suspend fun attachment(url: String): ByteArray = unsupported(Capability.ATTACHMENTS)
 

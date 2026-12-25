@@ -95,6 +95,15 @@ class LearningPageTest {
     private fun holds(file: java.nio.file.Path, text: String) = String(file.readBytes(), Charsets.ISO_8859_1).contains(text)
 
     /**
+     * machine-learning R39: with the comments turned off in the profile, the learning page says under their count
+     * that they are not read, and why.
+     */
+    @Test
+    fun saysWhyNoCommentIsRead() = recorded(profile.copy(learning = profile.learning!!.copy(comments = false))) { client, _, _ ->
+        assertParts(client.get("/learning").bodyAsText(), "Comments 0 not read: learning.comments is false in the settings", "Mentions 0")
+    }
+
+    /**
      * machine-learning R35: the learning page says that the record is on and since when, what the base holds, in
      * all and project by project, with the work items whose history still waits, its size, its automatic copies
      * with their day and size and what the profile keeps of them, and that nothing is learned yet. It reads the
@@ -110,6 +119,8 @@ class LearningPageTest {
             "Projects 1",
             "Work items 3 1 closed",
             "Events 1",
+            "Comments 0 the tracker has no comments",
+            "Mentions 0",
             "Forecasts of releases 0",
             "History to read 3 read from the tracker after the next refreshes",
             "Size ${fileSize(Files.size(dir.resolve("learning.db")))}",
@@ -198,7 +209,7 @@ class LearningPageTest {
                 client.get("/learning").bodyAsText(),
                 "Forget what was learned",
                 "Deletes the base and its automatic copies, and nothing else",
-                "Delete what is recorded: 3 work items, 1 event, no forecast, 1 automatic copy",
+                "Delete what is recorded: 3 work items, 1 event, no comment, no forecast, 1 automatic copy",
             )
             assertTrue(holds(base, "Export the yearly report"))
             // What a copy that did not end left, and a file that is not HERMES's.
@@ -284,7 +295,7 @@ class LearningPageTest {
         assertParts(
             client.get("/learning").bodyAsText(),
             "Save the base to a file",
-            "The file holds the titles and the descriptions of the work items",
+            "The file holds the titles, the descriptions and the comments of the work items",
             "This installation is in clear, and so is the file.",
             "A restore replaces: it never merges two bases.",
             "File to restore",
@@ -320,6 +331,7 @@ class LearningPageTest {
                 listOf("Content", "To restore", "The base now"),
                 listOf("Work items", "3", "5"),
                 listOf("Events", "1", "1"),
+                listOf("Comments", "0", "0"),
                 listOf("Forecasts of releases", "0", "0"),
                 listOf("First day", "2026-03-18", "2026-03-18"),
                 listOf("Last day", "2026-03-18", "2026-03-18"),

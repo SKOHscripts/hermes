@@ -68,6 +68,17 @@ data class Comment(val body: String, val system: Boolean = false)
 /** A comment a person wrote (providers R28): [author] is a name, else a username, else empty; [createdAt] may be empty. */
 data class HumanComment(val author: String, val body: String, val createdAt: String = "")
 
+/**
+ * The comments people wrote among the last notes of a work item (providers R32), the earliest first, and as the
+ * tracker lists them among equal times. [since] is the time of the earliest of those notes, whoever wrote it, when
+ * the tracker gave as many notes as it gives at most; `null` when they are all the notes of the work item.
+ */
+data class RecentComments(val comments: List<HumanComment>, val since: String? = null)
+
+/** The latest comment of each work item that has one (providers R32): the last of its recent ones. */
+fun latestComments(recent: Map<Long, RecentComments>): Map<Long, HumanComment> =
+    recent.mapNotNull { (number, notes) -> notes.comments.lastOrNull()?.let { number to it } }.toMap()
+
 /** A work item as a release note reads it (providers R28), with the comments people wrote, oldest first. */
 data class FamilyItem(
     val number: Long,

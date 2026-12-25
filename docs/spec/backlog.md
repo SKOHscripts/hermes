@@ -103,7 +103,8 @@ then the one user of the machine sees everything.
   cannot be read, every item is a development.
 - **R19.** When a refresh has replaced the cache (`storage.md` R16) and the tracker has the "hierarchy" capability,
   HERMES reads the hierarchy of the project (`providers.md` R31) and, when the tracker has the "comments"
-  capability, its last comments (`providers.md` R32), and keeps beside the cache, in place of what the refresh
+  capability, its recent comments (`providers.md` R32), of which it takes the last of each work item, and keeps
+  beside the cache, in place of what the refresh
   before kept (PRV-21):
   - the parent of each cached item whose parent is cached too and is not the item itself;
   - the tasks of each cached item: the work items the tracker lists under it that the cache does not hold, by
@@ -449,8 +450,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
   request, and keeps the numbers of their work items. For R20 and R21 it reads the kept hierarchy with
   `LocalStore.hierarchy` (`Store.kt`), orders the filtered list with `inventoryOrder` and writes the task rows after
   their item. `Store.kt`: `refreshCache` calls `readHierarchy` (R19) once the cache is replaced; it catches the
-  tracker's refusals, keeps the result under the key `hierarchy` and hands it to the record of the learning base
-  (`machine-learning.md` R5); every refresh goes through it, the one of the button, of the
+  tracker's refusals, keeps the result under the key `hierarchy` and hands it, with the comments read, to the
+  record of the learning base (`machine-learning.md` R5, R39), for which alone it asks the comments of a tracker
+  without hierarchy; every refresh goes through it, the one of the button, of the
   synchronisation, and those that follow a write of milestones or of theme labels. `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
   the refresh line and the check of `work-queues.md` R34.
 

@@ -2,12 +2,23 @@ package com.skohscripts.hermes.storage
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.Mention
+import com.skohscripts.hermes.core.learning.MentionKind
+import com.skohscripts.hermes.core.learning.MentionRules
+import com.skohscripts.hermes.core.learning.RecordedComment
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.RecordedForecast
 import com.skohscripts.hermes.core.learning.RecordedItem
+import com.skohscripts.hermes.core.learning.RecordedMention
 import com.skohscripts.hermes.core.learning.TrackerHistory
+import com.skohscripts.hermes.core.learning.afterHistory
+import com.skohscripts.hermes.core.learning.afterRefresh
+import com.skohscripts.hermes.core.learning.dayOf
 import com.skohscripts.hermes.core.learning.eventsOf
 import com.skohscripts.hermes.storage.learning.LearningDatabase
 import java.io.InputStream
@@ -25,9 +36,19 @@ data class RecordCounts(val items: Int, val added: Int, val events: Int)
 
 /**
  * What the learning base holds: its projects, its work items, the closed ones among them, its events, the day its
- * record began, and the work items that wait for the first reading of their history (machine-learning R57).
+ * record began, the work items that wait for the first reading of their history (machine-learning R57), the
+ * comments people wrote (R39) and the mentions their texts make (R40).
  */
-data class BaseCounts(val projects: Int, val items: Long, val closed: Long, val events: Long, val since: String?, val waiting: Long)
+data class BaseCounts(
+    val projects: Int,
+    val items: Long,
+    val closed: Long,
+    val events: Long,
+    val since: String?,
+    val waiting: Long,
+    val comments: Long = 0,
+    val mentions: Long = 0,
+)
 
 /** What the learning base holds of one project: its work items, the [closed] ones among them, and those [waiting] for the first reading of their history. */
 data class ProjectCounts(val tracker: String, val project: String, val items: Long, val closed: Long, val waiting: Long)
@@ -43,10 +64,24 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
      * Records what a refresh of [day], `YYYY-MM-DD`, read of a project at the instant [at], in ISO 8601, in one
      * transaction (machine-learning R5, R6): each work item as it is now, and the events that the base's own copy
      * of it shows. A work item that the refresh no longer lists keeps what the base holds of it (R8). When the
-     * refresh did not read the parents ([parentsRead] false), each item keeps the parent the base knew.
+     * refresh did not read the parents ([parentsRead] false), each item keeps the parent the base knew. With
+     * [mentions], the mentions of a description are read when the work item enters the base and when its
+     * description changes (R40), and those of every description when the rule no longer reads as it did: a mention
+     * keeps the day it was first read on, the day of the refresh, or the day the work item was created for one
+     * that enters or is read again.
      */
-    fun recordRefresh(tracker: String, project: String, items: List<RecordedItem>, day: String, at: String, parentsRead: Boolean = true): RecordCounts = database.transactionWithResult {
+    fun recordRefresh(
+        tracker: String,
+        project: String,
+        items: List<RecordedItem>,
+        day: String,
+        at: String,
+        parentsRead: Boolean = true,
+        mentions: MentionRules? = null,
+    ): RecordCounts = database.transactionWithResult {
         val q = database.learningQueries
+        val read = "$DESCRIPTIONS_READ $tracker $project"
+        val again = mentions != null && q.meta(read).executeAsOneOrNull() != mentions.signature
         if (q.meta(SINCE).executeAsOneOrNull() == null) q.saveMeta(SINCE, day)
         q.saveMeta(LAST, day)
         changed()
@@ -74,11 +109,106 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
                     item.createdAt, item.closedAt, item.dueDate, item.workflowState, blocked, blockers, tracker, project, item.number,
                 )
             }
+            if (mentions != null && (again || known == null || known.description != item.description)) {
+                describe(tracker, project, item, mentions, if (again || known == null) dayOf(item.createdAt, day) else day)
+            }
         }
+        if (again) q.saveMeta(read, mentions!!.signature)
         // The variables of one statement are bounded: the work items the refresh listed are marked by groups.
         items.map { it.number }.chunked(500).forEach { q.markSeen(at, tracker, project, it) }
         RecordCounts(items.size, items.count { it.number !in before }, events)
     }
+
+    /** Replaces the mentions of the description of [item] by those [rules] read in it now; one already kept keeps its day, a new one bears [day]. */
+    private fun describe(tracker: String, project: String, item: RecordedItem, rules: MentionRules, day: String) {
+        val q = database.learningQueries
+        val held = q.descriptionMentionsOfItem(tracker, project, item.number) { kept, kind, targetProject, target, sentence ->
+            kept to Mention(MentionKind.valueOf(kind), targetProject, target, sentence)
+        }.executeAsList()
+        val now = rules.read(item.number, item.description)
+        if (held.map { it.second } == now) return
+        val days = held.associate { (kept, mention) -> Triple(mention.kind, mention.project, mention.number) to kept }
+        q.deleteDescriptionMentionsOfItem(tracker, project, item.number)
+        for (mention in now) {
+            q.insertMention(tracker, project, item.number, DESCRIPTION, days[Triple(mention.kind, mention.project, mention.number)] ?: day, mention.kind.name, mention.project, mention.number, mention.sentence)
+        }
+    }
+
+    /**
+     * Records the comments that a refresh of [day] read among the last notes of the work items of a project, in one
+     * transaction (machine-learning R39): for each work item the base holds, what [afterRefresh] gives, with the
+     * mentions [mentions] reads in each comment (R40), dated the day of the comment. When the rule no longer reads
+     * as it did, the mentions of every comment of the project are read again. The work items whose comments changed.
+     */
+    fun recordComments(tracker: String, project: String, recent: Map<Long, RecentComments>, day: String, mentions: MentionRules? = null): Int = database.transactionWithResult {
+        val q = database.learningQueries
+        val known = q.numbersOfProject(tracker, project).executeAsList().toSet()
+        val held = comments(tracker, project)
+        val read = "$COMMENTS_READ $tracker $project"
+        val again = mentions != null && q.meta(read).executeAsOneOrNull() != mentions.signature
+        var changed = 0
+        for (number in (held.keys + recent.keys).sorted()) {
+            if (number !in known) continue
+            val before = held[number].orEmpty()
+            val now = recent[number]?.let { afterRefresh(before, it) } ?: before
+            if (now != before) changed++
+            if (now != before || again) replaceComments(tracker, project, number, now, day, mentions)
+        }
+        if (again) q.saveMeta(read, mentions!!.signature)
+        if (changed > 0 || again) changed()
+        changed
+    }
+
+    /**
+     * Records the comments of a work item that were [read] with its history, in one transaction (machine-learning
+     * R39, R57): what [afterHistory] gives, with their mentions. Whether the comments of the work item changed.
+     */
+    fun recordOlderComments(tracker: String, project: String, number: Long, read: List<HumanComment>, day: String, mentions: MentionRules? = null): Boolean = database.transactionWithResult {
+        val before = database.learningQueries.commentsOfItem(tracker, project, number, ::RecordedComment).executeAsList()
+        val now = afterHistory(before, read)
+        if (now == before) return@transactionWithResult false
+        replaceComments(tracker, project, number, now, day, mentions)
+        changed()
+        true
+    }
+
+    private fun replaceComments(tracker: String, project: String, number: Long, comments: List<RecordedComment>, day: String, mentions: MentionRules?) {
+        val q = database.learningQueries
+        q.deleteCommentsOfItem(tracker, project, number)
+        q.deleteCommentMentionsOfItem(tracker, project, number)
+        for (comment in comments) {
+            q.insertComment(tracker, project, number, comment.at, comment.body)
+            for (mention in mentions?.read?.invoke(number, comment.body).orEmpty()) {
+                q.insertMention(tracker, project, number, comment.at, dayOf(comment.at, day), mention.kind.name, mention.project, mention.number, mention.sentence)
+            }
+        }
+    }
+
+    /**
+     * Takes the comments of a project out of the base, with the mentions they made (machine-learning R39): what a
+     * profile that no longer reads the comments leaves. The comments deleted.
+     */
+    fun removeComments(tracker: String, project: String): Long = database.transactionWithResult {
+        val q = database.learningQueries
+        val held = q.countCommentsOfProject(tracker, project).executeAsOne()
+        if (held > 0) {
+            q.deleteCommentsOfProject(tracker, project)
+            q.deleteCommentMentionsOfProject(tracker, project)
+            q.deleteMeta("$COMMENTS_READ $tracker $project")
+            changed()
+        }
+        held
+    }
+
+    /** The comments the base holds for a project, by work item, each list in the order of the comments (machine-learning R39). */
+    fun comments(tracker: String, project: String): Map<Long, List<RecordedComment>> =
+        database.learningQueries.commentsOfProject(tracker, project) { number, at, body -> number to RecordedComment(at, body) }.executeAsList().groupBy({ it.first }, { it.second })
+
+    /** The mentions the base holds for a project, by work item then in the order they were recorded (machine-learning R40). */
+    fun mentions(tracker: String, project: String): List<RecordedMention> =
+        database.learningQueries.mentionsOfProject(tracker, project) { number, origin, day, kind, targetProject, target, sentence ->
+            RecordedMention(number, origin, day, Mention(MentionKind.valueOf(kind), targetProject, target, sentence))
+        }.executeAsList()
 
     /**
      * The work items of a project that wait for the first reading of their history, [limit] at most: the closed ones
@@ -131,6 +261,10 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         val held = database.learningQueries.itemsOfProject(tracker, project).executeAsList().size
         database.learningQueries.deleteEventsOfProject(tracker, project)
         database.learningQueries.deleteForecastsOfProject(tracker, project)
+        database.learningQueries.deleteCommentsOfProject(tracker, project)
+        database.learningQueries.deleteMentionsOfProject(tracker, project)
+        database.learningQueries.deleteMeta("$DESCRIPTIONS_READ $tracker $project")
+        database.learningQueries.deleteMeta("$COMMENTS_READ $tracker $project")
         database.learningQueries.deleteItemsOfProject(tracker, project)
         if (held > 0) changed()
         held
@@ -156,7 +290,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         val q = database.learningQueries
         return BaseCounts(
             q.projects().executeAsList().size, q.countItems().executeAsOne(), q.countClosedItems().executeAsOne(), q.countEvents().executeAsOne(),
-            q.meta(SINCE).executeAsOneOrNull(), q.countWaiting().executeAsOne(),
+            q.meta(SINCE).executeAsOneOrNull(), q.countWaiting().executeAsOne(), q.countComments().executeAsOne(), q.countMentions().executeAsOne(),
         )
     }
 
@@ -172,6 +306,8 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         database.transaction {
             database.learningQueries.deleteAllEvents()
             database.learningQueries.deleteAllForecasts()
+            database.learningQueries.deleteAllComments()
+            database.learningQueries.deleteAllMentions()
             database.learningQueries.deleteAllItems()
             database.learningQueries.deleteAllMeta()
         }
@@ -191,7 +327,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         val q = database.learningQueries
         return BaseContent(
             q.countItems().executeAsOne(), q.countEvents().executeAsOne(), q.countForecasts().executeAsOne(),
-            q.meta(SINCE).executeAsOneOrNull(), q.meta(LAST).executeAsOneOrNull(),
+            q.meta(SINCE).executeAsOneOrNull(), q.meta(LAST).executeAsOneOrNull(), q.countComments().executeAsOne(),
         )
     }
 
@@ -249,6 +385,10 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         /** The count of the writes of the base, and its value at the last copy kept. */
         private const val REVISION = "revision"
         private const val COPIED = "copiedRevision"
+
+        /** What the mentions of the descriptions, and of the comments, of a project were last read with: the key ends with the tracker and the project. */
+        private const val DESCRIPTIONS_READ = "descriptionMentions"
+        private const val COMMENTS_READ = "commentMentions"
 
         /**
          * Opens [file], creating it or upgrading its schema in one transaction, or refuses it without writing: a

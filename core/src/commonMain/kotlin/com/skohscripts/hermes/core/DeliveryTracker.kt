@@ -75,8 +75,8 @@ interface DeliveryTracker {
     /** Every work item of the project with its parent, the tasks that [workItems] leaves out included (R31). */
     suspend fun hierarchy(): List<HierarchyItem>
 
-    /** The last comment a person wrote on each work item that has one, by number (R32). */
-    suspend fun lastComments(): Map<Long, HumanComment>
+    /** The comments people wrote among the last notes of each work item, by number (R32). */
+    suspend fun recentComments(): Map<Long, RecentComments>
 
     /** The bytes of the file at the web address [url] (R29), read with the token only when the address is the tracker's. */
     suspend fun attachment(url: String): ByteArray

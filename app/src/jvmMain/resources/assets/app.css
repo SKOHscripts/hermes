@@ -59,6 +59,8 @@ summary { cursor: pointer; font-weight: var(--weight-medium); }
 /* The figures and the folded panels are the theme's components (R11); what follows places them in the flow. */
 .figures :is(dt, dd) { margin: 0; }
 section.card:has(> .figures) { margin-top: var(--space-5); }
+/* Two rows of figures of one card stand apart as the lines of one do. */
+.figures + .figures { margin-top: var(--space-4); }
 /* The numbers of a row stay on one line when a name takes several: the theme stacks a figure from its end. */
 .figures > div { justify-content: flex-end; }
 /* A card that says a state in words is as wide as a text, its chip in the middle of the line of its title. */

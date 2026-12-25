@@ -112,10 +112,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   each item with the entry days that the tracking of the profile gives it (R19); and gives the counts: the items read,
   the open ones, the closed ones and the pruned ones (the counts of PRV-20). The read of the hierarchy follows, and
   never fails the refresh (`backlog.md` R19); then the record of the learning base, when the profile has one, which
-  never fails it either (`machine-learning.md` R6, R19, R41) and, afterwards and in the background, writes the copy of
-  the day of that base (`machine-learning.md` R42) and reads the history of the work items (`machine-learning.md` R57).
-  When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the cache side of
-  PRV-20).
+  never fails it either (`machine-learning.md` R6, R19, R39, R41) and, afterwards and in the background, writes the copy
+  of the day of that base (`machine-learning.md` R42) and reads the history of the work items (`machine-learning.md`
+  R57). When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the cache
+  side of PRV-20).
 
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
@@ -393,10 +393,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     `null`, on which `launch` exits with code 2.
   - `openDemoStore()` (R15): `LocalStore.open` on a temporary file, deleted by `Launch.Running.stop()` and, failing
     that, when the JVM exits.
-  - `refreshCache(tracker, store, settings, track, record)` (R16): `workItems()`, then `milestones()` when the
-    tracker has the milestones capability, then `replaceProjectCache` on `Dispatchers.IO` under `settings.apiUrl`
-    and `settings.project`, then the hierarchy and `record?.refreshed` (`machine-learning.md` § The record of a
-    refresh, as built); returns `RefreshCounts(items, open, closed, pruned)`.
+  - `refreshCache(tracker, store, settings, track, record)` (R16): `workItems()`, then `milestones()` when the tracker
+    has the milestones capability, then `replaceProjectCache` on `Dispatchers.IO` under `settings.apiUrl` and
+    `settings.project`, then the hierarchy and the recent comments (`readHierarchy`) and `record?.refreshed` with both
+    (`machine-learning.md` § The record of a refresh, as built); returns `RefreshCounts(items, open, closed, pruned)`.
   - `launch` (`Main.kt`) opens the store after it has chosen the port, and `Launch.Running` holds it and closes it
     when it stops.
 - The application image gains the JDK module `java.sql`, which the SQLite driver needs (`build.md` § Design).

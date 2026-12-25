@@ -2,11 +2,17 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.RecordedComment
 import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LearningStore
@@ -196,6 +202,47 @@ class CatchUpTest {
                 assertEquals(emptyList(), base.waiting(settings.apiUrl, settings.project, 500))
             }
         }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R39, R57: the comments older than the last notes of a work item are read with its history,
+     * by the read that gives a work item with its comments: they join those a refresh read, which stay, and what
+     * they name is kept with them. A profile that keeps no comment reads none, and the history is read all the same.
+     */
+    @Test
+    fun readsTheOlderCommentsWithTheHistory() = runTest {
+        fun said(day: String, text: String) = HumanComment("Ana Example", text, "${day}T08:00:00Z")
+        val fake = history().apply {
+            setFamily(settings.project, WorkItemFamily(FamilyItem(3, "Three", comments = listOf(said("2026-01-15", "Blocked by #1."), said("2026-02-19", "Done, as planned.")))))
+        }
+        // The refresh read the last notes of the work item, which start after the first comment.
+        val recent = mapOf(3L to RecentComments(listOf(said("2026-02-19", "Done, as planned."), said("2026-03-01", "Reopen?")), since = "2026-02-01T00:00:00Z"))
+        openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+            record.refreshed(tracker(fake).workItems(), null, CommentsRead.Read(recent))
+            assertEquals(FirstReading(3), record.readWaiting(tracker(fake)))
+        }
+        base().use { base ->
+            assertEquals(
+                mapOf(3L to listOf(RecordedComment("2026-01-15T08:00:00Z", "Blocked by #1."), RecordedComment("2026-02-19T08:00:00Z", "Done, as planned."), RecordedComment("2026-03-01T08:00:00Z", "Reopen?"))),
+                base.comments(settings.apiUrl, settings.project),
+            )
+            assertEquals(listOf(Triple(3L, "2026-01-15", 1L)), base.mentions(settings.apiUrl, settings.project).map { Triple(it.number, it.day, it.mention.number) })
+            assertEquals(0, base.counts().waiting)
+            base.forget()
+        }
+
+        // Without comments: the history is read, and no comment enters the base.
+        val without = example.copy(learning = LearningSettings(comments = false))
+        openRecord(without, dir, err::add, clock("2026-03-18"))!!.use { record ->
+            record.refreshed(tracker(fake).workItems(), null)
+            assertEquals(FirstReading(3), record.readWaiting(tracker(fake)))
+        }
+        base().use { base ->
+            assertEquals(emptyMap(), base.comments(settings.apiUrl, settings.project))
+            assertEquals(0, base.counts().waiting)
+        }
+        assertEquals(0, fake.writeAttempts)
         assertEquals(emptyList(), err)
     }
 }
