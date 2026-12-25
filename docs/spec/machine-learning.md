@@ -14,21 +14,21 @@ refresh and the copies of the base: `core/src/commonMain/kotlin/com/skohscripts/
 `storage/src/commonMain/sqldelight-learning/`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Record.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LearningPage.kt`; § Design names the planned ones. Tests:
 `RecordRulesTest.kt`, `CopyRulesTest.kt`, `TextRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`,
-`SavedBaseTest.kt`, `RecordTest.kt`,
+`SavedBaseTest.kt`, `RecordTest.kt`, `SourcesTest.kt`,
 `CatchUpTest.kt`, `BackupTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt`; § Success criteria names the planned
 ones._
 
-Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the record of a refresh and
-the history of the tracker, on 2026-12-24 (#218): the base in its own file (R41), the work items and the events that
-a refresh shows (R5, R6), the history of the tracker with its real days and its first reading in the background, the
-closed work items first (R6, R57), the comments people wrote and what the texts mention (R39, R40), the forecast of
-each open release at
-each refresh (the second sentence of R19), the automatic copies of the base and a damaged base set aside (R42,
-R43), the file on request and the restore (R44), the switch of the record (R38), the exclusion of a project and
-"Forget what was learned" (R8), the learning page for what exists (R35: the record, the base, its copies, a base
-set aside, "Save the base to a file" and "Restore"; not the text model, the uses and "Train now") and the keys `record`,
-`excluded`, `comments`, `backupDays` and `backupWeeks` (R36); § What a refresh records, § What the history of the
-tracker gives, § The automatic copies and § The learning page say exactly what. Tickets: #215 and #30; one by wave:
+Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the record of a refresh and the
+history of the tracker, on 2026-12-24 (#218): the base in its own file (R41), the work items and the events that a
+refresh shows (R5, R6), the history of the tracker with its real days and its first reading in the background, the
+closed work items first (R6, R57), the comments people wrote and what the texts mention (R39, R40), the learning sources
+(R7), the forecast of each open release at each refresh (the second sentence of R19), the automatic copies of the base
+and a damaged base set aside (R42, R43), the file on request and the restore (R44), the switch of the record (R38), the
+exclusion of a project and "Forget what was learned" (R8), the learning page for what exists (R35: the record, the base,
+its copies, a base set aside, "Save the base to a file" and "Restore"; not the text model, the uses and "Train now") and
+the keys `record`, `excluded`, `sources`, `comments`, `backupDays` and `backupWeeks` (R36); § What a refresh records,
+§ What the history of the tracker gives, § The learning sources, § The automatic copies and § The learning page say
+exactly what. Tickets: #215 and #30; one by wave:
 #218 (the record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
 
 Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
@@ -117,12 +117,12 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   their real days, replace the events of the same kind that a refresh dated for the same work item.
 - **R7.** When the profile lists learning sources, other projects of the delivery tracker, HERMES reads their work
   items, their history and their comments for the base only: read-only, at most once a day, in the background; they
-  appear on no page and nothing is ever written to them. None by default, 50 at most; a source that cannot be read
-  is skipped and named on the learning page (R35).
+  appear on no page but the learning page, and nothing is ever written to them. None by default, 50 at most; a source
+  that cannot be read is skipped and named on the learning page (R35).
 - **R8.** When an event enters the base, it stays: the base has no age limit. When a project is excluded in the
-  settings, or removed, its work items leave the base at the next refresh. When the administrator confirms "Forget
-  what was learned", HERMES deletes the base, the models, the recorded predictions and answers, and the automatic
-  copies (R42), and nothing else: a file saved on request (R44) is the administrator's.
+  settings, or a learning source taken out of their list, its work items leave the base at the next refresh. When the
+  administrator confirms "Forget what was learned", HERMES deletes the base, the models, the recorded predictions and
+  answers, and the automatic copies (R42), and nothing else: a file saved on request (R44) is the administrator's.
 - **R39.** When a refresh of a project ends and its tracker has comments, HERMES adds to the base the comments people
   wrote among the last 20 notes of each work item (the request of `providers.md` R32), each with its text and the time
   it was written; the author is not kept, and the notes the tracker wrote itself are left out. The older comments of a
@@ -443,9 +443,9 @@ by refresh.
   last notes; an older comment stays as it was read. A work item that the read does not answer, a task, keeps its
   comments. When the tracker refuses the read, the comments stay as they are and the learning page says what the tracker
   said; the refresh and the rest of the record go on.
-- **With `comments` set to false** (R39), the comments of the project leave the base at the next refresh, with what they
-  mention, and the file is compacted as for an excluded project (R8); no older comment is read. The tracker is still
-  asked for the recent comments when the backlog shows them: the base keeps none of them.
+- **With `comments` set to false** (R39), the comments of the project and of its learning sources leave the base at the
+  next refresh, with what they mention, and the file is compacted as for an excluded project (R8); no older comment is
+  read. The tracker is still asked for the recent comments when the backlog shows them: the base keeps none of them.
 - **The mentions** (R40) are read in each description and each comment the base keeps. A text names a work item of the
   project by its number after `#`, or by its web address: the path of the project, then the address the tracker gives
   its work items (`/-/issues/<number>` or `/-/work_items/<number>`). It names a request by the pattern `requestLink` of
@@ -513,6 +513,44 @@ Implemented (#218). The rules are pure: `trackerHistory` in `Record.kt` and `aft
 - **The cache stays as it is**: the entry days and the state durations of the pages are those of `storage.md` R24
   and R25, read on request; the first reading feeds the base only.
 
+#### The learning sources
+
+Implemented (#218). The record reads them after the first reading of the project, in the same background work.
+
+- **Which projects**: the paths of `learning.sources`, on the tracker of the profile, in its order. The project of the
+  profile, a path listed twice and an excluded project (`learning.excluded`) are no sources. When the project of the
+  profile is itself excluded, nothing is read.
+- **The connector** of a source is the one of the delivery tracker, with its address and its token, for the path of the
+  source. Every write it could make is refused before anything is sent, whatever the dry run says: the base only reads,
+  and a mistake of the code cannot write either.
+- **When**: after each refresh, in the background, once the first reading of the project has ended (§ What the history
+  of the tracker gives); no page waits, and a refresh that ends while a reading runs starts no second one. The work
+  items of a source are read once a day, the day of the machine: a source already read that day is not asked for them
+  again. Nothing is read after a refresh that the base could not record: what failed is already said.
+- **What is read** of a source, by reads only: its work items, open and closed, as a refresh reads those of the project;
+  their parents when the tracker has a hierarchy; the comments people wrote among their last notes when the profile
+  keeps the comments (R39). They are recorded as § What a refresh records says, with the readings of the profile (its
+  workflow states, its blocked label, the blockers of the descriptions): a source is read with the conventions of the
+  project. The cache holds nothing of a source, no forecast is recorded for it (R19 reads the releases of the project),
+  and its reading does not move "the last refresh recorded" of the learning page.
+- **Its history** (R57): the work items of a source wait for the first reading as those of the project do, with their
+  older comments. They are read after those of the project, the sources in the order of the profile, within the same 500
+  work items after each refresh.
+- **The mentions** (R40): a text of the project or of a source names a work item of another of them by the path of that
+  project before `#`, or by its web address; the list of the sources is part of what the rule reads with, so that the
+  texts are read again when it changes.
+- **A source that cannot be read** (an unknown path, a right the token lacks, a tracker that does not answer, more work
+  items than the connector reads): it is skipped, the error output says "learning base: the source <path> could not be
+  read: <what the tracker said>", the learning page says it for the run, and the other sources are read. It is asked
+  again at the next refresh: "once a day" counts the readings that succeeded. When the tracker gives the work items and
+  refuses the hierarchy or the comments, the work items are recorded, the parents and the comments stay as they were,
+  and the error output says which was refused. A history that the tracker refuses stops for that source until the next
+  refresh, and the page says so too.
+- **A source taken out of the list** leaves the base at the next refresh, with its events, its comments and what its
+  texts mention, and the file is compacted (R8). The base keeps which profile listed which source, by the project of the
+  profile: a project stays when another profile of the installation still lists it, or when a profile follows it as its
+  own project.
+
 #### The automatic copies
 
 What R42 does today, at the end of each refresh, once the work items and the forecasts are recorded, in the
@@ -573,8 +611,11 @@ its own. It is the third page of the heading "Settings" (`application-theme.md` 
   its file; then a row per project: its path, the host of its tracker, its work items, the closed ones and those whose
   history waits. Under the count of the comments, a note says why none arrives, when it is so (R39): "not read:
   learning.comments is false in the settings", "the tracker has no comments", or "the last refresh could not read them:
-  <what the tracker said>", the last two as the last refresh of this run found them. The page counts: no title,
-  description, label or comment of a work item is on it.
+  <what the tracker said>", the last two as the last refresh of this run found them. A profile with learning sources
+  adds the table "The learning sources of the profile" (R7): each source with the day it was last read, "not read yet:
+  it is read after the next refresh", or "could not be read: <what the tracker said>", followed by "(last read on
+  <day>)" when it was read before; the sources read are among the projects of the first table. The page counts: no
+  title, description, label or comment of a work item is on it.
 - **The automatic copies**: where they are written and what the profile keeps of them, or that it keeps none; why
   the last copy failed, when it did; each base set aside (R43), by its name, with what it holds back; then the
   copies, the last one first, each with its day and its size. A size is in units of a thousand, with one decimal
@@ -637,7 +678,8 @@ own: each is shown when the uses it rests on are (ML1 and ML6; the use of each r
 #### Settings
 
 The keys of the `learning` object of the profile. Read today: `record`, `excluded`, a list of texts of 1
-character or more, `comments`, `backupDays` and `backupWeeks`, the last two refused out of their bounds with
+character or more, `sources`, such a list of 50 paths at most ("must hold from 0 to 50 items"), `comments`,
+`backupDays` and `backupWeeks`, the last two refused out of their bounds with
 "expected a whole number from <min> to <max>". The others arrive with the wave that reads them, and are unknown
 keys until then: a key that changes nothing is not accepted.
 
@@ -773,12 +815,16 @@ the others are planned.
   `CatchUpTest.kt::theHistoryReadOnRequestReachesTheBase`, `CatchUpTest.kt::aHistoryOlderThanTheRefreshWaits`).
 - R5, R6: the events of a refresh, then those of the tracker's history replacing them
   (`LearningBaseTest.kt::recordsTheEventsOfARefresh`, `LearningBaseTest.kt::theTrackerHistoryReplacesRefreshDays`).
-- R7: a source is read and never written, an unreadable one skipped
-  (`LearningBaseTest.kt::readsASourceWithoutWriting`).
+- R7: a source is read once a day and never written, with its history, its comments and its mentions; an unreadable one
+  is skipped and named; one taken out of the list leaves; the base knows which profile listed which
+  (`SourcesTest.kt::readsTheLearningSourcesWithoutWriting`, `SourcesTest.kt::aSourceThatCannotBeReadIsSkippedAndNamed`,
+  `SourcesTest.kt::aSourceTakenOutOfTheListLeavesTheBase`, `LearningBaseTest.kt::keepsTheSourcesOfAProfile`,
+  `LearningPageTest.kt::listsTheLearningSources`).
 - R8: no age limit, an excluded project leaves, forgetting deletes the base and its copies, and neither leaves a
   text in the file (`LearningBaseTest.kt::takesAProjectOutOfTheBase`, `RecordTest.kt::anExcludedProjectLeavesTheBase`,
   `LearningBaseTest.kt::aProjectTakenOutLeavesNoTextInTheFile`, `LearningBaseTest.kt::forgetsEverything`,
-  `LearningPageTest.kt::forgetsWhatWasLearned`). To come with the models: forgetting deletes them and the recorded
+  `LearningPageTest.kt::forgetsWhatWasLearned`, `SourcesTest.kt::aSourceTakenOutOfTheListLeavesTheBase`,
+  `LearningBaseTest.kt::keepsTheSourcesOfAProfile`). To come with the models: forgetting deletes them and the recorded
   predictions and answers too.
 - R39: the comments people wrote among the last notes enter the base at a refresh without their author nor the notes of
   the tracker, an edited one gets its text and a deleted one leaves from the time these notes start at, the older ones
@@ -872,10 +918,11 @@ the others are planned.
   `FinishedTest.kt::proposesToCloseADoneMilestone`.
 - R33, R34: the page, its right, and the absence of any figure by person elsewhere (`LoadTest.kt::givesTheLoad`,
   `LoadTest.kt::neverUsesAPersonAsAFactor`, `RolesTest.kt`, the inventory tests of the rights).
-- R35: the record, the base in all and project by project, the copies, and why nothing is recorded
+- R35: the record, the base in all and project by project, the learning sources, the copies, and why nothing is recorded
   (`LearningPageTest.kt::showsTheRecordAndTheBase`, `LearningPageTest.kt::saysWhyNothingIsRecorded`,
-  `LearningBaseTest.kt::countsEachProject`). To come with learning: the state of each use
-  (`LearningPagesTest.kt::showsTheRecordAndTheStateOfEachUse`).
+  `LearningPageTest.kt::listsTheLearningSources`, `LearningBaseTest.kt::countsEachProject`,
+  `SourcesTest.kt::keepsForThePageWhatTheStartSaidOnly`). To come with learning: the
+  state of each use (`LearningPagesTest.kt::showsTheRecordAndTheStateOfEachUse`).
 - R36, R37: `ProfileTest.kt::checksTheLearningKeys`, `GateTest.kt::everyUseGoesThroughTheGate`.
 - Performance: budgets measured by tests kept out of the default run (`LearningBudgetTest.kt`).
 
@@ -1008,12 +1055,22 @@ exist (#218); everything else below is planned.
   the base replaced (`Replaced`: kept, empty, not kept), closes it, deletes what SQLite left beside it, calls
   `SavedBase.replace` and opens the base that the file then is. A file given is kept as `learning-restore.given`
   only while its passphrase is asked. `openRecord` and `close` delete what a restore left.
+- The learning sources in `app`: `Record.sources` is the list the profile gives, without the project, the repeats and
+  the excluded ones; `Record.connect`, set by `launch` with `sourceConnector`, gives the connector of a source, a
+  `HeldTracker` that always holds; `catchUp` runs `readSources(limit)` after `readWaiting`, with what is left of the 500
+  work items; `readSources` reads each source not read today (`readSource`: the work items, the hierarchy and the recent
+  comments, recorded with `recordRefresh(…, followed = false)`, then `markSource`), then its waiting histories, and
+  keeps the refusals in `Record.sourceFailures` for the run; `refreshed` takes out the sources no longer listed
+  (`LearningStore.removeSource`); `sourcesRead()` gives the page the day of each. In `LearningStore`: `sources(tracker,
+  owner)`, `markSource`, `removeSource`, over the keys of `learning_meta` that the query `metaKeys` lists by their
+  beginning, and the mark of a followed project, written by `recordRefresh` and deleted by `removeProject`.
 - `LearningPage.kt` serves `POST /learning/save`, `POST /learning/restore` (a copy), `POST /learning/restore/file`
   (a file, as `multipart/form-data`, counted while it is read), `GET /learning/restore` (the passphrase of a file,
   or the comparison), `POST /learning/restore/open`, `POST /learning/restore/confirm` and
   `POST /learning/restore/give-up`; `restoreProblem` gives the sentence of a refusal. `permissionFor` gives them
   the right "settings and roles", as any address it does not name.
-- The profile: `LearningSettings(record, excluded, backupDays, backupWeeks, comments)` in `Profile.kt`, its six rules in
+- The profile: `LearningSettings(record, excluded, backupDays, backupWeeks, comments, sources)` in `Profile.kt`, its
+  seven rules in
   `PROFILE_RULES`, mirrored in `profiles/profile.schema.json`, and the sentences of the settings page (`settings.md`
   R7) in both languages. A rule of the profile bounds a whole number by its `maximum` too (`skeleton.md`).
 
@@ -1057,11 +1114,12 @@ waits), `learning_forecast` (release, day, the P50, P85 and P95 ends of the curr
 date; the learned ends join it with the first wave), `learning_event` (item, day, kind, value, whether the day comes
 from the tracker; kept in the order of their recording) and `learning_meta` (the day the record began, the day of the
 last refresh recorded, the count of the writes of the base and its value at the last copy kept, and from version 2 the
-signature of the rule that read the mentions of the descriptions and of the comments of each project). Version 2, which
-exists (`1.sqm`): `learning_comment` (item, the instant the tracker gives the comment, text; no author, and no
-identifier of the tracker's) and `learning_mention` (item, where it was read, `description` or the instant of the
-comment, day, kind, project and number of what is named, sentence). A base of version 1 is upgraded when it is opened.
-Planned, each in the migration of its wave:
+signature of the rule that read the mentions of the descriptions and of the comments of each project; without a new
+version, the day of the last refresh of each project a profile follows, and the day each learning source was last read,
+under the project of the profile that lists it). Version 2, which exists (`1.sqm`): `learning_comment` (item, the
+instant the tracker gives the comment, text; no author, and no identifier of the tracker's) and `learning_mention`
+(item, where it was read, `description` or the instant of the comment, day, kind, project and number of what is named,
+sentence). A base of version 1 is upgraded when it is opened. Planned, each in the migration of its wave:
 `learning_vector` (item, fingerprint of its text, vector), `learning_model` (use, project, day, measures, state),
 `learning_prediction` (use, item or release, day, range) and `learning_answer` (use, item, what was proposed, applied or
 refused, day; "Not unusual" is one of them). None is in an export of `exports-and-sharing.md`. The state durations of
@@ -1087,7 +1145,7 @@ refused, day; "Not unusual" is one of them). None is in an export of `exports-an
 
 ### Traceability
 
-The first eight rows exist; the others are planned.
+The first nine rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
@@ -1098,10 +1156,11 @@ The first eight rows exist; the others are planned.
 | R19 (the forecasts of a refresh) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt` |
 | R5, R6, R8, R57 (the record of a refresh, the history of the tracker) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt` |
 | R39, R40 (the comments, the mentions), R36 (the key `comments`) | `core/learning/Texts.kt`, `LearningStore.kt`, `Learning.sq`, `1.sqm`, `app/Record.kt`, `Store.kt`, `LearningPage.kt`, `GitLabTracker.kt`, `Profile.kt` | `TextRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
+| R7 (the learning sources), R8 (a source taken out), R36 (the key `sources`) | `app/Record.kt`, `Main.kt`, `LearningStore.kt`, `Learning.sq`, `LearningPage.kt`, `HeldTracker.kt`, `Profile.kt` | `SourcesTest.kt`, `LearningBaseTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
 | R38, R41 (the switch, the file) | `app/Record.kt`, `Main.kt`, `LearningStore.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt` |
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R1 to R4, R38 | `core/learning/`, `app` (switches, pages) | `LearningSwitchTest.kt`, `RecordTest.kt`, `LearningPagesTest.kt`, `SuggestionsTest.kt` |
-| R5 to R10, R57 | `storage` (the base), `Examples.kt`, `app` (record, sources, first reading) | `LearningBaseTest.kt`, `ExamplesTest.kt`, `CatchUpTest.kt` |
+| R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
 | R20 to R24, R48 to R50 | `RemainingTime.kt`, `EffortForecast.kt`, `Scenario.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `EffortForecastTest.kt`, `ScenarioTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
@@ -1357,6 +1416,30 @@ The first eight rows exist; the others are planned.
 - *The comments of a project are loaded whole at each refresh*, to compare them with what was read, and written only for
     the work items that changed: 10,000 work items with 20 comments of 500 characters are 100 MB of text for the time of
     the transaction. Loading by groups of work items comes if a base shows the need.
+- **The learning sources** (#218, 2026-12-25). What must not be decided again:
+- *The connector of the tracker, with its token, behind a wrapper that refuses every write*: R7 says that nothing is
+    ever written to a source. The record calls reads only, and `HeldTracker`, which the dry run already relies on, holds
+    every write of the interface, those added later included: a write to a source cannot be sent by mistake. Rejected: a
+    token of its own for the sources, one more secret to give for projects the token already reads.
+- *A source is read with the conventions of the project*: its workflow states, its blocked label and the blockers of its
+    descriptions are read with the settings of the profile, the only ones there are. A source that works otherwise gives
+    its labels, its releases and its texts, and fewer states.
+- *"At most once a day" counts the readings that succeeded*: a source the tracker refused is asked again at the next
+    refresh, by one request, so that a network cut in the morning does not cost the day.
+- *The sources share the 500 work items of the first reading*, after the project: the project is what the pages show,
+    and a source of 10,000 work items would otherwise hold the tracker for hours after each refresh.
+- *No forecast and no milestone for a source*: the forecasts recorded are those the pages give (R19), and no page shows
+    a source. The release of each work item is kept, which is what the learned uses read.
+- *The learning page names the sources*, which R7 said appear on no page: its last sentence asks that an unreadable
+    source be named there, and a list that shows only the failures would not say that the others are read. R7 now says
+    "no page but the learning page".
+- *A source is remembered by the profile that lists it*, under the project of that profile, and a project that a profile
+    refreshes is marked as followed: taking a source out of one profile deletes nothing that another profile of the
+    installation still lists or follows. Known limit: a base recorded before this version has no mark for the project of
+    another profile until that profile refreshes once; listing such a project as a source and taking it out before then
+    would take it out of the base.
+- *A source over the bound of the connector* (10,000 work items) is refused whole, and named: reading a part of a
+    project would give examples chosen by their number.
 - **A damaged base** (#218, 2026-12-24). What must not be decided again:
   - *Set aside means renamed, never deleted*, and HERMES restores nothing by itself: which copy is the right one is
     the administrator's call.
@@ -1387,7 +1470,10 @@ The first eight rows exist; the others are planned.
 - **The page reads the delivery right, the form the administrator's**: the figures say no more than the pages of
   the delivery do, and a role that reads them is often the one that asks why a forecast is not learned yet.
 - **The start lines are kept for the page**: why a base was set aside or did not open is said once, at the start, on
-  an output nobody reads on a desktop. The page shows those lines as they were written, for the run only.
+  an output nobody reads on a desktop. The page shows those lines as they were written, for the run only. What
+  the record says later (a refresh that could not be recorded, a learning source that could not be read) goes to
+  the error output alone: said again at each refresh, it would pile up on the page, whose table of the sources
+  says why one was not read (#218, 2026-12-25: `openStores` kept every line of the run until then).
 - **No project line under the title of the page**: the base pools every project of the installation, and the
   line would name one (`application-theme.md` R5).
 - **Sizes in units of a thousand**, "kB" and "MB", as file managers show them, written by the page: the theme has

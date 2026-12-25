@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.HeldTracker
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.HistoryEvent
@@ -9,6 +10,7 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.Hierarchy
+import com.skohscripts.hermes.core.backlog.projectHierarchy
 import com.skohscripts.hermes.core.learning.copiesToKeep
 import com.skohscripts.hermes.core.learning.copyIsDue
 import com.skohscripts.hermes.core.learning.forecastsOf
@@ -43,6 +45,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +81,12 @@ internal class ItemEvents(val number: Long, val milestoneEvents: List<HistoryEve
 
 /** What the base holds, for the learning page (machine-learning R35): in all, project by project, and what a copy of it would hold. */
 internal class BaseState(val counts: BaseCounts, val projects: List<ProjectCounts>, val content: BaseContent)
+
+/**
+ * The connectors of the learning sources (machine-learning R7), from what gives the connector of a project of the
+ * tracker: each refuses every write before anything is sent, whatever the dry run says.
+ */
+internal fun sourceConnector(connect: (String) -> DeliveryTracker): (String) -> DeliveryTracker = { source -> HeldTracker(connect(source)) { true } }
 
 /** What a refresh read of the comments of the project, for the learning base (machine-learning R39). */
 internal sealed interface CommentsRead {
@@ -185,8 +194,25 @@ internal class Record(
     private val states = profile.dependencies?.workflowStates.orEmpty()
     private val blockedLabel = profile.dependencies?.blockedLabel?.ifEmpty { null }
 
-    // What a text of a work item names (R40): the work items of the project, and the requests the profile reads.
-    private val mentions = mentionRules(delivery.project, emptySet(), GitLabTracker.WORK_ITEM_LINK, profile.dependencies?.requestLink?.let(::Regex))
+    /**
+     * The learning sources of the profile (machine-learning R7), in its order: other projects of its tracker, read
+     * for the base only. The project of the profile and an excluded one are none.
+     */
+    val sources: List<String> = profile.learning?.sources.orEmpty().distinct().filter { it != delivery.project && it !in excluded }
+
+    /** Gives the connector of a learning source, which reads and never writes (R7); set once the trackers are known. */
+    @Volatile
+    var connect: ((String) -> DeliveryTracker)? = null
+
+    /** Why a learning source could not be read during this run, by path, for the learning page (R7, R35). */
+    val sourceFailures: MutableMap<String, String> = ConcurrentHashMap()
+
+    private val requestLink = profile.dependencies?.requestLink?.let(::Regex)
+
+    // What a text of a work item names (R40): the work items of the projects the base follows for this profile, its
+    // own and its sources, and the requests the profile reads.
+    private fun rules(project: String) = mentionRules(project, (sources + delivery.project).toSet() - project, GitLabTracker.WORK_ITEM_LINK, requestLink)
+    private val mentions = rules(delivery.project)
 
     /** Whether the profile has the comments read into the base, which it has without the key (machine-learning R39). */
     val wantsComments: Boolean = profile.learning?.comments != false
@@ -214,16 +240,19 @@ internal class Record(
     suspend fun refreshed(items: List<WorkItem>, hierarchy: Hierarchy?, comments: CommentsRead = CommentsRead.NotAsked): RecordCounts? = turn.withLock {
         withContext(Dispatchers.IO) {
             try {
-                // What left the base leaves its file too (R8).
-                if (excluded.sumOf { base.removeProject(delivery.apiUrl, it) } > 0) base.compact()
+                // What left the base leaves its file too (R8): the excluded projects, and the sources no longer listed.
+                val unlisted = base.sources(delivery.apiUrl, delivery.project).keys - sources.toSet()
+                val left = excluded.sumOf { base.removeProject(delivery.apiUrl, it) } + unlisted.sumOf { base.removeSource(delivery.apiUrl, delivery.project, it) }
+                if (left > 0) base.compact()
                 failing = false
                 if (delivery.project in excluded) return@withContext null
                 val parents = hierarchy?.takeIf { it.failure == null }?.parents
                 val kept = items.map(recording(profile.dependencies, GitLabTracker.WORK_ITEM_LINK, parents.orEmpty()))
                 val counts = base.recordRefresh(delivery.apiUrl, delivery.project, kept, today(), now().toString(), parentsRead = parents != null, mentions = mentions)
                 if (!wantsComments) {
-                    // What left the base leaves its file too, as an excluded project does.
-                    if (base.removeComments(delivery.apiUrl, delivery.project) > 0) base.compact()
+                    // What left the base leaves its file too, as an excluded project does; the comments of the
+                    // learning sources leave with those of the project.
+                    if ((sources + delivery.project).sumOf { base.removeComments(delivery.apiUrl, it) } > 0) base.compact()
                 } else if (comments is CommentsRead.Read) {
                     base.recordComments(delivery.apiUrl, delivery.project, comments.recent, today(), mentions)
                 }
@@ -266,9 +295,9 @@ internal class Record(
      * history read may lack what that refresh recorded, so the work item waits for another reading. A base that
      * fails stops nothing (R41).
      */
-    suspend fun histories(read: List<ItemEvents>) = writing {
+    suspend fun histories(read: List<ItemEvents>, project: String = delivery.project) = writing {
         for (item in read) {
-            base.recordHistory(delivery.apiUrl, delivery.project, item.number, today()) { seenAt ->
+            base.recordHistory(delivery.apiUrl, project, item.number, today()) { seenAt ->
                 if (Instant.parse(seenAt) > item.askedAt) null else trackerHistory(item.number, item.milestoneEvents, item.labelEvents, states, blockedLabel, seenAt)
             }
         }
@@ -294,10 +323,13 @@ internal class Record(
      * refuses stops the reading until the next refresh, and is said on the error output; a work item that the
      * tracker no longer has stops waiting, with the events it had. A tracker without history is not asked.
      */
-    suspend fun readWaiting(tracker: DeliveryTracker, limit: Int = FIRST_READING_LIMIT): FirstReading {
-        if (Capability.HISTORY !in tracker.capabilities || delivery.project in excluded) return FirstReading(0)
+    suspend fun readWaiting(tracker: DeliveryTracker, limit: Int = FIRST_READING_LIMIT): FirstReading = readWaiting(tracker, delivery.project, limit)
+
+    /** The first reading of [project], the one of the profile or one of its sources, whose connector is [tracker]. */
+    private suspend fun readWaiting(tracker: DeliveryTracker, project: String, limit: Int): FirstReading {
+        if (Capability.HISTORY !in tracker.capabilities || delivery.project in excluded || limit <= 0) return FirstReading(0)
         val waiting = try {
-            turn.withLock { withContext(Dispatchers.IO) { base.waiting(delivery.apiUrl, delivery.project, limit) } }
+            turn.withLock { withContext(Dispatchers.IO) { base.waiting(delivery.apiUrl, project, limit) } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -306,6 +338,7 @@ internal class Record(
         }
         // The older comments come with the history (R39), by the request that reads a work item with its comments.
         val withComments = readsComments && Capability.COMMENTS in tracker.capabilities && Capability.HIERARCHY in tracker.capabilities
+        val named = if (project == delivery.project) mentions else rules(project)
         var read = 0
         for (number in waiting) {
             try {
@@ -313,21 +346,89 @@ internal class Record(
                 val events = ItemEvents(number, tracker.milestoneEvents(number), tracker.labelEvents(number), asked)
                 // Asked before the history is recorded: a refusal leaves the work item waiting for both.
                 val older = if (withComments) olderComments(tracker, number) else null
-                histories(listOf(events))
-                if (older != null) writing { base.recordOlderComments(delivery.apiUrl, delivery.project, number, older, today(), mentions) }
+                histories(listOf(events), project)
+                if (older != null) writing { base.recordOlderComments(delivery.apiUrl, project, number, older, today(), named) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if ((e as? TrackerException)?.reason !is TrackerError.WorkItemNotFound) {
-                    err("learning base: the reading of the history stopped at work item #$number: ${e.message}")
+                    val where = if (project == delivery.project) "" else " of the source $project"
+                    err("learning base: the reading of the history$where stopped at work item #$number: ${e.message}")
                     return FirstReading(read, e.message)
                 }
-                writing { base.skipHistory(delivery.apiUrl, delivery.project, number, today()) }
+                writing { base.skipHistory(delivery.apiUrl, project, number, today()) }
             }
             read++
         }
         return FirstReading(read)
     }
+
+    /**
+     * Reads the learning sources of the profile (machine-learning R7), in its order and by reads only: the work
+     * items of each source that was not read today, with their parents and their recent comments when the tracker
+     * gives them, then the history of those that wait (R57), [limit] work items at most for all the sources. A
+     * source that the tracker refuses is skipped, said on the error output and kept for the learning page; the
+     * others are read. The sources whose work items were read.
+     */
+    suspend fun readSources(limit: Int = FIRST_READING_LIMIT): Int {
+        val connect = connect ?: return 0
+        if (sources.isEmpty() || delivery.project in excluded || failing) return 0
+        val day = today()
+        val readOn = try {
+            turn.withLock { io { base.sources(delivery.apiUrl, delivery.project) } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            err("learning base: ${e.message}")
+            return 0
+        }
+        var left = limit
+        var read = 0
+        for (source in sources) {
+            val tracker = connect(source)
+            try {
+                if (readOn[source] != day) {
+                    readSource(tracker, source, day)
+                    read++
+                }
+                sourceFailures.remove(source)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: TrackerException) {
+                sourceFailures[source] = e.message.orEmpty()
+                err("learning base: the source $source could not be read: ${e.message}")
+                continue
+            }
+            val history = readWaiting(tracker, source, left)
+            left -= history.read
+            history.refused?.let { sourceFailures[source] = it }
+        }
+        return read
+    }
+
+    /** Reads the work items of a learning source from its connector and records them (machine-learning R7). */
+    private suspend fun readSource(tracker: DeliveryTracker, source: String, day: String) {
+        val items = tracker.workItems()
+        // What the tracker refuses beside the work items stops nothing: the parents and the comments stay as they are.
+        suspend fun <T> beside(what: String, read: suspend () -> T): T? = try {
+            read()
+        } catch (e: TrackerException) {
+            err("learning base: the $what of the source $source could not be read: ${e.message}")
+            null
+        }
+        val parents = if (Capability.HIERARCHY in tracker.capabilities) beside("hierarchy") { projectHierarchy(items.map { it.number }.toSet(), tracker.hierarchy(), emptyMap()).parents } else null
+        val comments = if (wantsComments && Capability.COMMENTS in tracker.capabilities) beside("comments") { tracker.recentComments() } else null
+        val named = rules(source)
+        writing {
+            val kept = items.map(recording(profile.dependencies, GitLabTracker.WORK_ITEM_LINK, parents.orEmpty()))
+            base.recordRefresh(delivery.apiUrl, source, kept, day, now().toString(), parentsRead = parents != null, mentions = named, followed = false)
+            if (comments != null) base.recordComments(delivery.apiUrl, source, comments, day, named)
+            base.markSource(delivery.apiUrl, delivery.project, source, day)
+        }
+    }
+
+    /** The day each learning source of the profile was last read, by path, for the learning page (machine-learning R35). */
+    suspend fun sourcesRead(): Map<String, String> = turn.withLock { io { base.sources(delivery.apiUrl, delivery.project) } }
 
     /**
      * The comments people wrote on a work item, as the tracker gives them with the work item (providers R28). A work
@@ -341,10 +442,11 @@ internal class Record(
 
     /**
      * Starts the first reading in the background, unless one is running, and answers its job: no page waits for it
-     * (machine-learning R57).
+     * (machine-learning R57). The learning sources follow (R7), within what the reading of the project left of
+     * its limit.
      */
     fun catchUp(tracker: DeliveryTracker): Job = synchronized(this) {
-        reading?.takeIf { it.isActive } ?: background.launch { readWaiting(tracker) }.also { reading = it }
+        reading?.takeIf { it.isActive } ?: background.launch { readSources(FIRST_READING_LIMIT - readWaiting(tracker).read) }.also { reading = it }
     }
 
     /**

@@ -114,9 +114,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   never fails the refresh (`backlog.md` R19); then the record of the learning base, when the profile has one, which
   never fails it either (`machine-learning.md` R6, R19, R39, R41) and, afterwards and in the background, writes the copy
   of the day of that base (`machine-learning.md` R42) and reads the history of the work items (`machine-learning.md`
-  R57). When a read fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the cache
-  side of PRV-20).
-
+  R57), then the learning sources of the profile (`machine-learning.md` R7). When a read fails, HERMES leaves the cache
+  as it was and raises the tracker's error to the caller (the cache side of PRV-20).
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
   reads none for a key never kept. Two projects keep their settings apart: the links, the choices of the "To do" page,

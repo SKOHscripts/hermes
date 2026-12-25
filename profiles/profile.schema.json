@@ -567,6 +567,15 @@
           },
           "minItems": 0
         },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "maxItems": 50
+        },
         "comments": {
           "type": "boolean"
         },

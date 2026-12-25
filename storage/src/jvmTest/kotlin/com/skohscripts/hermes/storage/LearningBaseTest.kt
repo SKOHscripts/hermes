@@ -459,4 +459,48 @@ class LearningBaseTest {
             assertEquals(0, base.counts().mentions)
         }
     }
+
+    /**
+     * machine-learning R7, R8: the base knows the learning sources that the profile of a project had read, with the
+     * day of each reading, and the reading of a source is no refresh of a followed project. A source that is no
+     * longer listed leaves the base with its texts, unless a profile follows the project or another one lists it.
+     */
+    @Test
+    fun keepsTheSourcesOfAProfile() {
+        fun LearningStore.source(project: String, day: String) = recordRefresh(tracker, project, listOf(item(1).copy(description = "The plan of $project")), day, "${day}T10:00:00Z", followed = false)
+        LearningStore.open(file()).use { base ->
+            base.refresh(tracker, project, listOf(item(1)), "2026-03-10")
+            base.source("group/lib", "2026-03-12")
+            base.markSource(tracker, project, "group/lib", "2026-03-12")
+            base.source("group/shared", "2026-03-12")
+            base.markSource(tracker, project, "group/shared", "2026-03-12")
+            base.markSource(tracker, "group/other", "group/shared", "2026-03-11")
+            // The project of another profile, which this one lists as a source too.
+            base.refresh(tracker, "group/followed", listOf(item(1)), "2026-03-11")
+            base.markSource(tracker, project, "group/followed", "2026-03-12")
+            base.markSource(tracker, project, "group/lib", "2026-03-13")
+
+            assertEquals(mapOf("group/followed" to "2026-03-12", "group/lib" to "2026-03-13", "group/shared" to "2026-03-12"), base.sources(tracker, project))
+            assertEquals(mapOf("group/shared" to "2026-03-11"), base.sources(tracker, "group/other"))
+            assertEquals(emptyMap(), base.sources("https://other.example.org/api/v4", project))
+            // The last refresh the base recorded is the one of a followed project.
+            assertEquals("2026-03-11", base.content().lastDay)
+
+            assertEquals(1, base.removeSource(tracker, project, "group/lib"))
+            assertEquals(0, base.removeSource(tracker, project, "group/shared"))
+            assertEquals(0, base.removeSource(tracker, project, "group/followed"))
+            assertEquals(emptyMap(), base.sources(tracker, project))
+            assertEquals(listOf("group/app", "group/followed", "group/shared"), base.projects().map { it.project })
+            base.compact()
+            assertFalse(holds(file(), "The plan of group/lib"))
+            // The last profile that listed it takes it out.
+            assertEquals(1, base.removeSource(tracker, "group/other", "group/shared"))
+            // An excluded project is followed no more: listed again as a source then taken out, it leaves.
+            base.removeProject(tracker, "group/followed")
+            base.source("group/followed", "2026-03-14")
+            base.markSource(tracker, project, "group/followed", "2026-03-14")
+            assertEquals(1, base.removeSource(tracker, project, "group/followed"))
+            assertEquals(listOf("group/app"), base.projects().map { it.project })
+        }
+    }
 }

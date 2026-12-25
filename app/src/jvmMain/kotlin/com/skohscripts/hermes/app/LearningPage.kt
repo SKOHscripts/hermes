@@ -130,6 +130,8 @@ internal fun Application.learningPage(
             val shown = notice.take()
             // What the base holds, or why it could not be read.
             val state = record?.let { open -> runCatching { open.state() } }
+            // The day each learning source was last read (R7); a base that cannot be read is said above.
+            val sourcesRead = record?.takeIf { it.sources.isNotEmpty() }?.let { open -> runCatching { open.sourcesRead() }.getOrNull() }
             val copies: List<BaseCopy> = dataFolder?.let { withContext(Dispatchers.IO) { LearningCopies(it.resolve(COPIES_DIRECTORY)).list() } }.orEmpty()
             val aside = dataFolder?.let { withContext(Dispatchers.IO) { basesSetAside(it).map { file -> file.fileName.toString() } } }.orEmpty()
             val baseBytes = dataFolder?.resolve(LEARNING_FILE)?.let { file -> withContext(Dispatchers.IO) { if (Files.isRegularFile(file)) Files.size(file) else null } }
@@ -209,6 +211,29 @@ internal fun Application.learningPage(
                                             td { +project.project }
                                             td { +(runCatching { Url(project.tracker).host }.getOrNull() ?: project.tracker) }
                                             for (count in listOf(project.items, project.closed, project.waiting)) td { span(MONO) { +"$count" } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (sourcesRead != null) {
+                            table {
+                                caption { +message("learning.sources.caption") }
+                                thead { tr { for (column in listOf("source", "sourceRead")) th(ThScope.col) { +message("learning.column.$column") } } }
+                                tbody {
+                                    for (source in record.sources) {
+                                        val day = sourcesRead[source]
+                                        val refused = record.sourceFailures[source]
+                                        tr {
+                                            td { +source }
+                                            td {
+                                                when {
+                                                    refused != null && day != null -> +message("learning.sources.refused.since", refused, day)
+                                                    refused != null -> +message("learning.sources.refused", refused)
+                                                    day != null -> span(MONO) { +day }
+                                                    else -> +message("learning.sources.waiting")
+                                                }
+                                            }
                                         }
                                     }
                                 }

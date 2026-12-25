@@ -240,15 +240,19 @@ people wrote on the work items too, with their text and their date and without t
 requests that the descriptions and the comments name, with the sentence around each. HERMES says at each start that it
 records, and in which file. To turn the record off, set `learning.record` to "no" on the "Settings" page; to keep one
 project out of it, list its path under `learning.excluded`. To keep the comments out of it, set `learning.comments` to
-"no": those already recorded for the project are deleted at the next refresh. Once a day, after the first refresh,
-HERMES also writes a compressed copy of that file into `backups/` of the data directory, checks that the copy reads
-back, and keeps the copies of the last 7 days and the first copy of each of the last 4 weeks (`learning.backupDays` and
-`learning.backupWeeks` on the "Settings" page; 0 for both writes none). If `learning.db` is damaged, HERMES sets it
-aside as `learning-damaged-<day>.db`, starts a new one, says so at its start, and deletes no copy until you have deleted
-the file set aside. The "Learning" page, under "Settings", shows what is recorded: since when, how many work items,
-events, comments and forecasts, project by project, the size of the file, and the copies kept; it never shows a title, a
-description or a comment. Its button "Forget what was learned" deletes the base and its copies after a box is ticked,
-and nothing else; the record then starts again at the next refresh, unless you turn it off.
+"no": those already recorded for the project are deleted at the next refresh. To give the future models more to learn
+from, list under `learning.sources` the paths of other projects of the same tracker, 50 at most: HERMES reads their work
+items once a day, after a refresh, with their history and their comments, never writes to them, and shows them on no
+page but "Learning"; a project taken out of the list is deleted from the file at the next refresh. Once a day, after the
+first refresh, HERMES also writes a compressed copy of that file into `backups/` of the data directory, checks that the
+copy reads back, and keeps the copies of the last 7 days and the first copy of each of the last 4 weeks
+(`learning.backupDays` and `learning.backupWeeks` on the "Settings" page; 0 for both writes none). If `learning.db` is
+damaged, HERMES sets it aside as `learning-damaged-<day>.db`, starts a new one, says so at its start, and deletes no
+copy until you have deleted the file set aside. The "Learning" page, under "Settings", shows what is recorded: since
+when, how many work items, events, comments and forecasts, project by project, the size of the file, and the copies
+kept; it never shows a title, a description or a comment. Its button "Forget what was learned" deletes the base and its
+copies after a box is ticked, and nothing else; the record then starts again at the next refresh, unless you turn it
+off.
 
 The administrator also finds there what moves a base or brings one back:
 
