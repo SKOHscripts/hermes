@@ -75,6 +75,9 @@ class MilestonesPageTest {
         setBody(FormDataContent(Parameters.build { fields.forEach { (name, value) -> append(name, value) } }))
     }
 
+    /** A page without the line breaks between its tags, to look for a part that spans several. */
+    private fun flat(html: String) = html.replace(Regex(">\\s+<"), "><")
+
     /** The rows of the table of the releases, the first of the page. */
     private fun releaseRows(html: String) = rows(html.substringBefore("</table>"))
 
@@ -83,7 +86,7 @@ class MilestonesPageTest {
     /** The notice of an action that failed (application-theme R27). */
     private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/milestones").bodyAsText())?.groupValues?.get(1)
 
-    /** backlog R15: the page lists the cached milestones, open first then by due date, each with its edit form, and the creation form; an empty cache says so. */
+    /** backlog R15: the page lists the cached milestones in eight columns, open first then by due date, each with the menu of its edit form, and the creation form; an empty cache says so. */
     @Test
     fun listsTheMilestones() = pages { client ->
         val answer = client.get("/milestones")
@@ -97,10 +100,17 @@ class MilestonesPageTest {
             "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?milestone=0.3\">0.3</a></span>",
             // The description of a milestone is a quieter line under its title.
             "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt;release&lt;/b&gt;</span>",
-            // The state is a chip, green when closed; the days are in the monospace.
-            "<td class=\"col-state fold-3\"><span class=\"chip\">open</span></td>", "<td class=\"col-state fold-3\"><span class=\"chip chip-done\">closed</span></td>",
-            "<td class=\"col-date fold-5\"><span class=\"mono\">2026-04-01</span></td>", "<td class=\"col-date fold-3\"><span class=\"mono\">2026-04-15</span> (in 28 days)</td>",
-            "<summary aria-label=\"Edit 0.2\">Edit</summary>", "<details class=\"fold\"><summary>New milestone <span class=\"muted\">its title, its dates and its description</span></summary>",
+            // A closed milestone lists its work items in every state: it has no open one, and the inventory opens on those.
+            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.1\">0.1</a></span>",
+            // A closed milestone says so in a green chip, before its risk; the days are in the monospace, the start date under the due date.
+            "<td class=\"col-text fold-2\"><span class=\"chip chip-done\">closed</span> <span class=\"chip",
+            "<td class=\"col-date fold-3\"><span class=\"mono\">2026-04-15</span> (in 28 days)</td>",
+            "<td class=\"col-date fold-3\"><span class=\"mono\">2026-06-30</span> (in 104 days)<br><span class=\"sub\">from 2026-04-01</span></td>",
+            // What is done stands under the bar.
+            "<span class=\"bar-note muted\">0 of 0 done</span>",
+            // The form of a row is a menu, which says its milestone to who does not see the row.
+            "<td class=\"col-actions\"><details class=\"menu menu-end\" name=\"menu\"><summary aria-label=\"Edit 0.2\">Edit</summary><div><form action=\"/milestones/2\" method=\"post\">",
+            "<details class=\"fold\"><summary>New milestone <span class=\"muted\">its title, its dates and its description</span></summary>",
             // The form of an open milestone, with what it holds.
             "<form action=\"/milestones/2\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"0.2\">",
             "<input type=\"date\" name=\"startDate\" value=\"2026-04-01\">", "<input type=\"date\" name=\"dueDate\" value=\"2026-06-30\">",
@@ -108,15 +118,20 @@ class MilestonesPageTest {
             // The creation form.
             "<form action=\"/milestones\" method=\"post\">", "<input type=\"text\" name=\"title\" required=\"required\">",
             "<input type=\"date\" name=\"startDate\">", "<button type=\"submit\">Create the milestone</button>",
-        )) assertTrue(part in html, "$part\n$html")
+        )) assertTrue(part in html || part in flat(html), "$part\n${flat(html)}")
+        // Eight columns: no column for the state, for the start date or for what is done.
+        assertEquals(listOf("Title", "Risk", "Progress", "Remaining", "Due date", "Projected end", "Cautious date (P85)", "Edit"), releaseRows(html).first())
         assertEquals(
             listOf(
-                listOf("Title", "State", "Start date", "Due date", "Progress", "Done", "Remaining", "Projected end", "Cautious date (P85)", "Risk", "Edit"),
-                listOf("0.1.1", "open", "", "2026-04-15 (in 28 days)"), listOf("0.2 Second <b>release</b>", "open", "2026-04-01", "2026-06-30 (in 104 days)"),
-                listOf("0.3", "open", "", ""), listOf("0.1 First", "closed", "2026-01-01", "2026-03-31 (in 13 days)"),
+                listOf("0.1.1", "2026-04-15 (in 28 days)"), listOf("0.2 Second <b>release</b>", "2026-06-30 (in 104 days) from 2026-04-01"),
+                listOf("0.3", ""), listOf("0.1 First", "2026-03-31 (in 13 days) from 2026-01-01"),
             ),
-            releaseRows(html).mapIndexed { index, row -> if (index == 0) row else row.take(4) },
+            releaseRows(html).drop(1).map { listOf(it[0], it[4]) },
         )
+        // Only the closed milestone says its state, and one menu per milestone, none open.
+        assertEquals(listOf(false, false, false, true), releaseRows(html).drop(1).map { it[1].startsWith("closed ") })
+        assertEquals(4, Regex("<td class=\"col-actions\"><details class=\"menu menu-end\" name=\"menu\">").findAll(flat(html)).count())
+        assertFalse("open" in releaseRows(html).drop(1).joinToString { it[1] })
         fun states(id: Int) = Regex("<option value=\"([^\"]*)\">([^<]*)</option>").findAll(html.substringAfter("<form action=\"/milestones/$id\"").substringBefore("</form>")).map { it.groupValues[1] to it.groupValues[2] }.toList()
         assertEquals(listOf("" to "unchanged", "close" to "close"), states(2))
         assertEquals(listOf("" to "unchanged", "reopen" to "reopen"), states(3))
@@ -133,10 +148,13 @@ class MilestonesPageTest {
         // The refresh of this page returns to it and fills the cache.
         assertEquals("/milestones", client.form("/refresh?back=%2Fmilestones").headers[HttpHeaders.Location])
         assertEquals(4, cached().size)
+        // A start date without a due date stands alone in the cell.
+        store.replaceProjectCache(API, PROJECT, emptyList(), listOf(Milestone(9, "0.9", true, "2026-05-01", null, "")))
+        assertEquals("from 2026-05-01", releaseRows(client.get("/milestones").bodyAsText())[1][4])
     }
 
     /**
-     * forecast R16: each release shows its progress, what is done and remains, its projected end in the working days of the
+     * forecast R16: each release shows its progress with what is done under the bar, what remains, its projected end in the working days of the
      * profile with its slip, its cautious date, its risk and its overlaps, under the throughput and what the cautious dates rest on.
      */
     @Test
@@ -169,27 +187,29 @@ class MilestonesPageTest {
             val date = Workdays.addBusinessDays(from, monteCarloForecast(samples, remaining).p85!! * 5, holidays)
             return "$date" + (due?.let { " (+${it.daysUntil(date)} d)" } ?: "")
         }
+        // The cells in the order of the specification: progress, remaining, projected end, cautious date, risk.
+        fun cells(row: List<String>) = listOf(row[0].substringBefore(" "), row[2], row[3], row[5], row[6], row[1])
         assertEquals(
             listOf(
                 // 2 items, the one in the second of four states weighing 0.75, at 0.5 a week: 18 working days, Easter Monday skipped, 13 days after the start of 0.2.
-                listOf("0.1.1", "40 %", "1 of 3", "2 (≈ 1.8 units)", "2026-04-14 (on time)", cautious(1.75, LocalDate(2026, 3, 18), LocalDate(2026, 4, 15)), "ok · overlaps 0.2 by 13 days"),
+                listOf("0.1.1", "40 % 1 of 3 done", "2 (≈ 1.8 units)", "2026-04-14 (on time)", cautious(1.75, LocalDate(2026, 3, 18), LocalDate(2026, 4, 15)), "ok · overlaps 0.2 by 13 days"),
                 // Projected from its start, in the future.
-                listOf("0.2", "0 %", "0 of 1", "1", "2026-04-16 (on time), from 2026-04-01", cautious(1.0, LocalDate(2026, 4, 1), LocalDate(2026, 6, 30)), "ok · overlapped by 0.1.1 by 13 days"),
-                listOf("0.3", "0 %", "0 of 0", "0", "", "", "empty"),
+                listOf("0.2", "0 % 0 of 1 done", "1", "2026-04-16 (on time), from 2026-04-01", cautious(1.0, LocalDate(2026, 4, 1), LocalDate(2026, 6, 30)), "ok · overlapped by 0.1.1 by 13 days"),
+                listOf("0.3", "0 % 0 of 0 done", "0", "", "", "empty"),
                 // A release that only a work item names: no state, no form.
-                listOf("Later", "0 %", "0 of 1", "1", "2026-04-01", cautious(1.0, LocalDate(2026, 3, 18), null), "ok"),
-                listOf("0.1", "100 %", "6 of 6", "0", "", "", "done"),
+                listOf("Later", "0 % 0 of 1 done", "1", "2026-04-01", cautious(1.0, LocalDate(2026, 3, 18), null), "ok"),
+                listOf("0.1", "100 % 6 of 6 done", "0", "", "", "closed done"),
             ),
-            releaseRows(html).drop(1).map { listOf(it[0].substringBefore(" ")) + it.subList(4, 10) },
+            releaseRows(html).drop(1).map(::cells),
         )
-        assertEquals(listOf("", ""), releaseRows(html).single { it[0] == "Later" }.let { listOf(it[1], it[10]) })
+        assertEquals(listOf("", ""), releaseRows(html).single { it[0] == "Later" }.let { listOf(it[4], it[7]) })
 
         // Nothing done yet: the throughput is undetermined and no end is projected.
         store.replaceProjectCache(API, PROJECT, items, milestones)
         val none = client.get("/milestones").bodyAsText()
         assertEquals("work items a week: – [no work item done yet: no end is projected]", figures(none).first())
         assertTrue("Cautious dates:" !in none, none)
-        assertEquals(listOf("0.2", "0 %", "0 of 1", "1", "undetermined", "", "at risk"), releaseRows(none).single { it[0].startsWith("0.2 ") }.let { listOf("0.2") + it.subList(4, 10) })
+        assertEquals(listOf("0.2", "0 % 0 of 1 done", "1", "undetermined", "", "at risk"), cells(releaseRows(none).single { it[0].startsWith("0.2 ") }))
         // Done long ago only: the throughput is measured since the first work item done.
         store.replaceProjectCache(API, PROJECT, items + item(2, "0.1", closed = "2025-03-19T10:00:00Z"), milestones)
         assertEquals("work items a week, since the first one done: 0.02 [none in the last 12 weeks]", figures(client.get("/milestones").bodyAsText()).first())

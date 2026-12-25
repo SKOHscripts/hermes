@@ -22,8 +22,7 @@ Status: the core of the forecast implemented on 2026-12-19 (#103), the working d
 on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123), the dashboard of a version
 on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12-19 (#131), the chance to be done
 by the due date on 2026-12-24 (#204). The cells of a release in the order of the table of the milestones (a part
-of R16: specified on 2026-12-25, not implemented yet (#245)). Tickets: #18, #38, #103, #123, #126, #129, #131, #204,
-#245.
+of R16, #245) implemented on 2026-12-25. Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245.
 
 ## 1. Business need
 

@@ -287,13 +287,15 @@ private const val FULL = 100
 
 private fun FlowContent.progress(figures: ThemeFigures) =
     bar(
-        figures.progress, message("readiness.percent", "${figures.progress}"), message("readiness.progress"), note = message("themes.progress.closed", "${figures.closedPercent}"),
+        figures.progress, message("readiness.percent", "${figures.progress}"), message("readiness.progress"),
+        // What is closed among all the work items of the theme, and their share (themes R4).
+        note = message("themes.progress.closedOf", "${figures.closed}", "${figures.total}", "${figures.closedPercent}"),
         // A theme whose work items are all done is green (application-theme R23).
         state = BarState.DONE.takeIf { figures.progress == FULL },
     )
 
 /** The open items of a theme by state, each state in a chip with its count; a near-final one says so, in green (themes R4, R8). */
-private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: Int = 0) = span("chips") {
+private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: Int = 0, noState: String = "theme.noState") = span("chips") {
     for (state in figures.byState) {
         span("chip") {
             +"${state.state} "
@@ -301,7 +303,7 @@ private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: In
         }
         if (state.nearFinal) chip(message("themes.nearFinal"), "done")
     }
-    if (withoutState > 0) chip(message("theme.noState", "$withoutState"), "short")
+    if (withoutState > 0) chip(message(noState, "$withoutState"), "short")
 }
 
 private fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {
@@ -311,10 +313,13 @@ private fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {
 /** The number of a work item in the monospace, outside the block that is copied (application-theme R12). */
 private fun FlowOrPhrasingContent.number(themes: Themes, number: Long) = span(MONO) { item(themes, number) }
 
-/** The forms that rename and delete the theme [name] and its sub-themes (themes R13, R14), closed under their name; in a row of the table that name is the [short] word of its column (application-theme R15). */
-private fun FlowContent.editForms(themes: Themes, name: String, short: Boolean = false) = details {
+/**
+ * The forms that rename and delete the theme [name] and its sub-themes (themes R11, R13, R14), in the menu "Edit"
+ * (application-theme R13), which says the label of the theme to who does not see its row; [atEnd] in a row of the
+ * table, where the menu opens against the end of the line.
+ */
+private fun FlowContent.editForms(themes: Themes, name: String, atEnd: Boolean = false) = menu({ +message("themes.column.edit") }, label = message("themes.edit", themes.prefix + name), atEnd = atEnd) {
     val label = themes.prefix + name
-    summary { if (short) rowAction(message("themes.column.edit"), message("themes.edit", label)) else +message("themes.edit", label) }
     form(action = "/themes/rename", method = FormMethod.post) {
         hiddenInput(name = "theme") { value = name }
         p {
@@ -367,7 +372,6 @@ private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
     } else {
         fun column(name: String, kind: Kind, rank: Int? = null, mark: (TD.(ThemeRow) -> Unit)? = null, cell: FlowContent.(ThemeRow) -> Unit) =
             Column(message("themes.column.$name"), kind, rank, mark = mark, cell = cell)
-        fun count(name: String, rank: Int, value: (ThemeRow) -> Int) = column(name, Kind.NUMBER, rank) { row -> +"${value(row)}" }
         val columns = listOf(
             column(
                 "theme", Kind.MAIN,
@@ -378,15 +382,18 @@ private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
                 span(themes.dots?.of(row.name) ?: KIND) { a(href = reportAddress(row.name)) { +row.shortName } }
                 under { span(MONO) { +"${themes.prefix}${row.name}" } }
             },
-            count("total", 2) { it.figures.total },
-            count("closed", 3) { it.figures.closed },
-            count("open", 3) { it.figures.open },
-            count("mustHave", 4) { it.figures.mustHave },
-            count("optional", 4) { it.figures.optional },
+            // Five columns (themes R4): a count stands under the value it explains, and a zero is left out.
             column("progress", Kind.PROGRESS) { row -> progress(row.figures) },
-            column("states", Kind.LABELS, 3) { row -> if (row.figures.byState.isNotEmpty()) states(row.figures) },
-            count("withoutState", 4) { it.withoutState },
-            column("edit", Kind.ACTIONS) { row -> editForms(themes, row.name, short = true) },
+            column("open", Kind.NUMBER, 2) { row ->
+                +"${row.figures.open}"
+                val parts = listOfNotNull(
+                    message("themes.open.mustHave", "${row.figures.mustHave}").takeIf { row.figures.mustHave > 0 },
+                    message("themes.open.optional", "${row.figures.optional}").takeIf { row.figures.optional > 0 },
+                )
+                for (part in parts) under { +part }
+            },
+            column("states", Kind.LABELS, 3) { row -> if (row.figures.byState.isNotEmpty() || row.withoutState > 0) states(row.figures, row.withoutState, "themes.withoutState") },
+            column("edit", Kind.ACTIONS) { row -> editForms(themes, row.name, atEnd = true) },
         )
         dataTable(columns, rows, name = message("themes.heading"))
     }

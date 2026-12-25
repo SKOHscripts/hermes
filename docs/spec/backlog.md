@@ -20,8 +20,8 @@ last comment (#176) on 2026-12-23, the head of the page, its figures, its filter
 table, and the figures and the folded panels of the milestones (#204) on 2026-12-24. The order of the page, the
 list that opens on the open items, the columns of a work item with what it misses and the panel of the selection
 (R1 to R5 and R11 as rewritten), and the edit page that shows what the item has, with its blockers as boxes and
-numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245). The columns and the menu of a row of the
-milestones (R15 as rewritten: specified on 2026-12-25, not implemented yet (#245)).
+numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245), as are the eight columns and the menu of a
+row of the milestones (R15 as rewritten).
 Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #245.
 
 ## 1. Business need
@@ -271,7 +271,8 @@ then the one user of the machine sees everything.
   the monospace, linked to the inventory filtered on that milestone, with every state for a closed one (R2), and
   with the description on a line under it; "Risk" (`forecast.md` R16), where a closed milestone says "closed", in a
   green chip, before its risk; the progress, with what is done under its bar; "Remaining"; the due date, a day in
-  the monospace, with "from <start date>" under it when the milestone has one; "Projected end"; "Cautious date
+  the monospace, with "from <start date>" under it when the milestone has one, alone in the cell when it has no
+  due date; "Projected end"; "Cautious date
   (P85)" (`forecast.md` R16, which says each cell and also lists the releases that only work items name); and
   "Edit", a menu (`application-theme.md` R13) named "Edit <title>" for who does not see the row, which opens the
   form of that milestone: its title, its start date and its due date as dates, its description, and its state, a
@@ -439,8 +440,9 @@ then the one user of the machine sees everything.
   the links then the section in one write, the backup, the same set that writes nothing, the form without the
   field, a link that fails (`BacklogEditTest.kt::changesTheBlockers`).
 - R15: the navigation, the order of the rows, their eight cells, a closed milestone in the column of the risk and
-  its link with every state, the start date under the due date, the menu of an open milestone and of a closed one
-  with its label, the creation form, the empty cache (`MilestonesPageTest.kt::listsTheMilestones`); a menu opened
+  its link with every state, the start date under the due date and alone without one, the menu of an open
+  milestone and of a closed one with its label, the creation form, the empty cache
+  (`MilestonesPageTest.kt::listsTheMilestones`); a menu opened
   in each row changes neither the height of its row nor the width of the page (`tools/layout_check.mjs`).
 - R16: a creation and its notice, the cache refreshed, a blank title, a bad date, a failure, 403
   (`MilestonesPageTest.kt::createsAMilestone`).

@@ -195,24 +195,41 @@ private fun FlowContent.figures(releases: Releases, history: String?) = section(
 
 private fun FlowContent.releaseTable(releases: Releases, project: String) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Readiness) -> Unit) = Column(message(name), kind, rank, cell = cell)
+    // Eight columns (backlog R15): what a milestone is, how it stands, then its dates; a state, a start date and what
+    // is done have no column, each stands with the value it goes with.
     val columns = listOf(
         column("milestones.title", Kind.MAIN) { row ->
-            span(MONO) { a(href = address(BacklogFilter(WorkItemState.OPEN, milestone = row.release))) { +row.release } }
+            // The inventory opens on the open items (backlog R2): a closed milestone has none, so its link lists every state.
+            val state = if (row.milestone?.open == false) null else WorkItemState.OPEN
+            span(MONO) { a(href = address(BacklogFilter(state, milestone = row.release))) { +row.release } }
             row.milestone?.description?.takeIf { it.isNotBlank() }?.let { under { +it } }
         },
-        column("milestones.state", Kind.STATE, 3) { row -> row.milestone?.let { stateChip(it.open) } },
-        column("milestones.startDate", Kind.DATE, 5) { row -> row.milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { span(MONO) { +it } } },
-        column("milestones.dueDate", Kind.DATE, 3) { row -> dated(dueText(row)) },
-        column("readiness.progress", Kind.PROGRESS) { row -> progressBar(row) },
-        column("readiness.done", Kind.KEY, 4) { row -> +message("readiness.doneOf", "${row.done}", "${row.total}") },
-        column("readiness.remaining", Kind.KEY, 4) { row -> +remainingText(row) },
+        column("readiness.risk", Kind.TEXT, 2) { row ->
+            if (row.milestone?.open == false) {
+                chip(message("state.closed"), "done")
+                +" "
+            }
+            risk(row, releases.overlaps[row.release])
+        },
+        column("readiness.progress", Kind.PROGRESS) { row ->
+            bar(
+                row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"),
+                note = message("readiness.doneUnder", "${row.done}", "${row.total}"), state = barState(row.risk),
+            )
+        },
+        column("readiness.remaining", Kind.KEY, 3) { row -> +remainingText(row) },
+        column("milestones.dueDate", Kind.DATE, 3) { row ->
+            val due = dueText(row)
+            val start = row.milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { message("readiness.from", it) }
+            dated(due)
+            if (start != null) if (due.isEmpty()) span(SECONDARY) { +start } else under { +start }
+        },
         column("readiness.projectedEnd", Kind.DATE, 2) { row -> dated(projectedWithMargin(row, releases.today)) },
         column("readiness.cautiousDate", Kind.DATE, 4) { row -> dated(cautiousText(row)) },
-        column("readiness.risk", Kind.TEXT, 2) { row -> risk(row, releases.overlaps[row.release]) },
         column("milestones.edit", Kind.ACTIONS) { row ->
             row.milestone?.let { milestone ->
-                details {
-                    summary { rowAction(message("milestones.edit"), message("milestones.editOne", milestone.title)) }
+                // The form of a row is a menu (application-theme R13): open, it changes neither the height of the row nor the width of the page.
+                menu({ +message("milestones.edit") }, label = message("milestones.editOne", milestone.title), atEnd = true) {
                     milestoneForm("/milestones/${milestone.id}", milestone)
                 }
             }

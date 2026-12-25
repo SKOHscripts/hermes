@@ -11,7 +11,7 @@ in the tracker. Files covered:
 Status: the overview and the report of a theme implemented on 2026-12-19 (#137), the writes of the theme labels and
 the themes without work item on 2026-12-19 (#138); the figures of the two pages, the states in chips and the folded
 form of a new theme (#204) on 2026-12-24. The dot of a theme (#244), fewer columns and the menu of a row (R4, R11
-as rewritten: specified on 2026-12-25, not implemented yet (#245)). Tickets: #17, #137, #138, #204, #244, #245.
+as rewritten, #245) implemented on 2026-12-25. Tickets: #17, #137, #138, #204, #244, #245.
 
 ## 1. Business need
 

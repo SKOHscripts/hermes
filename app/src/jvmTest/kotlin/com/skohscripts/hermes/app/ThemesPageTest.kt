@@ -162,21 +162,24 @@ class ThemesPageTest {
                 "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<section class=\"card\" aria-label=\"Figures\"><dl class=\"figures\">",
                 "<td class=\"col-main\"><span class=\"kind kind-1\"><a href=\"/themes/billing\">billing</a></span><br><span class=\"sub\"><span class=\"mono\">theme:billing</span></span>",
                 "<span class=\"kind kind-1\"><a href=\"/themes/billing:invoices\">invoices</a></span><br><span class=\"sub\"><span class=\"mono\">theme:billing:invoices</span></span>", "<td class=\"col-main\" style=\"padding-left: 1.5em;\">",
-                // The bar, its percentage beside it, and the share that is closed under them.
-                "<span class=\"bar\"><progress max=\"100\" value=\"50\" aria-label=\"Progress\"></progress><span class=\"bar-value\">50 %</span></span><span class=\"bar-note muted\">25 % closed</span>",
-                // A state is a chip with its count; a near-final one says so in a green chip.
+                // The bar, its percentage beside it and, under them, what is closed among all the work items, with their share.
+                "<span class=\"bar\"><progress max=\"100\" value=\"50\" aria-label=\"Progress\"></progress><span class=\"bar-value\">50 %</span></span><span class=\"bar-note muted\">1 of 4 closed (25 %)</span>",
+                // The open items, with those that are must-have under their count; a zero is left out.
+                "<td class=\"col-number fold-2\">3<br><span class=\"sub\">1 must-have</span></td>", "<td class=\"col-number fold-2\">1</td>",
+                // A state is a chip with its count; a near-final one says so in a green chip; those without state come last, in a chip with an outline.
                 "<td class=\"col-labels fold-3\"><span class=\"chips\"><span class=\"chip\">state::doing <span class=\"mono\">1</span></span><span class=\"chip\">state::review <span class=\"mono\">1</span></span>" +
-                    "<span class=\"chip chip-done\">development done</span></span></td>",
+                    "<span class=\"chip chip-done\">development done</span><span class=\"chip chip-short\">1 without state</span></span></td>",
             )
             assertEquals(listOf("themes: 3", "themes without work item: 0", "open work items without theme: 2"), figures(html))
             assertFalse("themes.</p>" in html, html)
             assertEquals(
                 listOf(
-                    listOf("Theme", "Work items", "Closed", "Open", "Must-have", "Optional", "Progress", "Open, by state", "Without state", "Edit"),
-                    listOf("billing theme:billing", "4", "1", "3", "1", "0", "50 % 25 % closed", "state::doing 1 state::review 1 development done", "1"),
-                    listOf("invoices theme:billing:invoices", "1", "0", "1", "0", "0", "0 % 0 % closed", "", "1"),
+                    // Five columns: a count stands under the value it explains.
+                    listOf("Theme", "Progress", "Open", "By state", "Edit"),
+                    listOf("billing theme:billing", "50 % 1 of 4 closed (25 %)", "3 1 must-have", "state::doing 1 state::review 1 development done 1 without state"),
+                    listOf("invoices theme:billing:invoices", "0 % 0 of 1 closed (0 %)", "1", "1 without state"),
                     // In the blocked state: not on its way, and not without state.
-                    listOf("ops theme:ops", "1", "0", "1", "0", "0", "0 % 0 % closed", "state::blocked 1", "0"),
+                    listOf("ops theme:ops", "0 % 0 of 1 closed (0 %)", "1", "state::blocked 1"),
                 ),
                 themeRows(html).mapIndexed { index, row -> if (index == 0) row else row.dropLast(1) },
             )
@@ -212,7 +215,7 @@ class ThemesPageTest {
             assertEquals("themes without work item: 2", figures(html)[1])
             // They come after the open work items without theme, and before the form of a new theme.
             assertTrue(html.indexOf("Open work items without theme (2)</h2>") < html.indexOf(">Themes without work item (2)</h2>"), html)
-            assertParts(listed, "<summary>Edit theme:spare</summary>", "<input type=\"hidden\" name=\"theme\" value=\"spare\">")
+            assertParts(listed, "<details class=\"menu\" name=\"menu\"><summary aria-label=\"Edit theme:spare\">Edit</summary>", "<input type=\"hidden\" name=\"theme\" value=\"spare\">")
             // The table has the same three themes; "ops" now has a sub-theme.
             assertEquals(4, themeRows(html).size)
         }
@@ -225,7 +228,7 @@ class ThemesPageTest {
         assertEquals(listOf("themes: the labels of the tracker were not read: the tracker answered HTTP 500"), errors)
     }
 
-    /** themes R11: each theme of the overview has its folded forms to rename and to delete it, and the page, at its end, the folded form to create one. */
+    /** themes R11: each theme of the overview has the menu of its forms to rename and to delete it, named with its label, and the page, at its end, the folded form to create one. */
     @Test
     fun showsTheFormsOfTheThemes() = page("/themes") { html ->
         assertParts(
@@ -239,8 +242,9 @@ class ThemesPageTest {
         val panel = flat(html).substringAfterLast("<details class=\"fold\">")
         assertTrue(panel.startsWith("<summary>New theme <span class=\"muted\">its name and its colour</span></summary><form action=\"/themes\" method=\"post\">"), panel)
         assertFalse("<h2" in panel || "<details" in panel || " open" in panel.substringBefore(">"), panel)
-        // One folded form per theme; the dependencies panel, folded too, is not one of them.
-        assertEquals(3, Regex("<td class=\"col-actions\"><details><summary aria-label=\"Edit ").findAll(flat(html)).count())
+        // One menu per theme, against the end of its row, none open; the dependencies panel, folded, is not one of them.
+        assertEquals(3, Regex("<td class=\"col-actions\"><details class=\"menu menu-end\" name=\"menu\"><summary aria-label=\"Edit theme:[a-z:]+\">Edit</summary><div><form action=\"/themes/rename\"").findAll(flat(html)).count())
+        assertFalse("<details open" in html || "<details class=\"menu menu-end\" name=\"menu\" open" in html)
     }
 
     /** themes R12: a theme is created under the prefix with its colour, its levels trimmed; a name with an empty level and a refusal of the tracker are said; a form of another site is refused. */

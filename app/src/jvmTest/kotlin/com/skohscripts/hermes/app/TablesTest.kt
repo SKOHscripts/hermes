@@ -167,16 +167,13 @@ class TablesTest {
         )
         assertEquals(
             mapOf(
-                "always" to listOf("Title", "Progress", "Edit"), "2" to listOf("Projected end", "Risk"), "3" to listOf("State", "Due date"),
-                "4" to listOf("Done", "Remaining", "Cautious date (P85)"), "5" to listOf("Start date"),
+                "always" to listOf("Title", "Progress", "Edit"), "2" to listOf("Risk", "Projected end"), "3" to listOf("Remaining", "Due date"),
+                "4" to listOf("Cautious date (P85)"),
             ),
             ranks("/milestones"),
         )
         assertEquals(
-            mapOf(
-                "always" to listOf("Theme", "Progress", "Edit"), "2" to listOf("Work items"), "3" to listOf("Closed", "Open", "Open, by state"),
-                "4" to listOf("Must-have", "Optional", "Without state"),
-            ),
+            mapOf("always" to listOf("Theme", "Progress", "Edit"), "2" to listOf("Open"), "3" to listOf("By state")),
             ranks("/themes"),
         )
         assertEquals(mapOf("always" to listOf("Work item", "Fix"), "2" to listOf("Score"), "4" to listOf("Author", "Created")), ranks("/categorisation"))

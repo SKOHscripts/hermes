@@ -22,10 +22,9 @@ fold and never widen the page and the forms on a grid (R15 to R19, #243, impleme
 of a text by its role, the values that recede, the dots of the themes, the bars and the band of the header (R20 to
 R25, #244, implemented on 2026-12-25), then the states of the header as chips, the list of a page before what
 explains it, the menu of a row on "Milestones" and "Themes", the landmarks, the notice that says a failure and the
-first screen (#245: R4 and R24 as rewritten, R26 and R27 implemented on 2026-12-25, as are R11 and R16 as
-rewritten on "Work items", with the row of panels and the bar of R28 in the stylesheet; R8 to R10 and R13 as
-rewritten, the ranks of "Milestones" and "Themes" and the rest of R28 specified on 2026-12-25, not implemented
-yet).
+first screen (#245: R4 and R24 as rewritten, R26 and R27 implemented on 2026-12-25, as are R11, R13 and R16 as
+rewritten, with the row of panels and the bar of R28 in the stylesheet; R8 to R10 as rewritten and the rest of
+R28 specified on 2026-12-25, not implemented yet).
 Tickets: #37, #204, #242, #243, #244, #245.
 
 ## 1. Business need
