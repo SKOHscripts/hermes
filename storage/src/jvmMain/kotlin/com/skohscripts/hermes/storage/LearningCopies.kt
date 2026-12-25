@@ -1,13 +1,10 @@
 package com.skohscripts.hermes.storage
 
 import java.io.InputStream
-import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 import kotlin.io.path.name
 
 /**
@@ -25,8 +22,14 @@ data class BaseContent(val items: Long, val events: Long, val forecasts: Long, v
  */
 data class BaseSnapshot(val file: Path, val content: BaseContent, val revision: Long)
 
-/** An automatic copy of the learning base: its day, `YYYY-MM-DD`, its file and its size in bytes. */
-data class BaseCopy(val day: String, val file: Path, val bytes: Long)
+/**
+ * An automatic copy of the learning base: its day, `YYYY-MM-DD`, its file and its size in bytes. A day has one copy,
+ * and one more for each base that a restore replaced on that day (machine-learning R44), whose [number] starts at 2.
+ */
+data class BaseCopy(val day: String, val file: Path, val bytes: Long, val number: Int = 1) {
+    /** What names the copy among the others: its day, followed by its number when it is not the first of the day. */
+    val id: String get() = if (number == 1) day else "$day-$number"
+}
 
 /**
  * The keys of the copies of an encrypted installation (encryption R12): the one of the [base], which its snapshot
@@ -46,8 +49,10 @@ class LearningCopies(private val directory: Path, private val keys: CopyKeys? = 
     fun list(): List<BaseCopy> {
         if (!Files.isDirectory(directory)) return emptyList()
         return Files.list(directory).use { files -> files.toList() }
-            .mapNotNull { file -> COPY.matchEntire(file.name)?.let { BaseCopy(it.groupValues[1], file, Files.size(file)) } }
-            .sortedBy { it.day }
+            .mapNotNull { file ->
+                COPY.matchEntire(file.name)?.let { BaseCopy(it.groupValues[1], file, Files.size(file), it.groupValues[2].ifEmpty { "1" }.toInt()) }
+            }
+            .sortedWith(compareBy({ it.day }, { it.number }))
     }
 
     /** Whether [copy] is one that an encrypted installation wrote. */
@@ -67,6 +72,22 @@ class LearningCopies(private val directory: Path, private val keys: CopyKeys? = 
         }
     }
 
+    /**
+     * Writes into [target] the base that [copy] holds, as the installation keeps its base, and opens it
+     * (machine-learning R43, R44): [SavedBase.restore].
+     */
+    fun restore(copy: BaseCopy, target: Path): LearningStore = SavedBase.restore({ Files.newInputStream(copy.file) }, target, keys?.base, copies = keys?.copies)
+
+    /**
+     * The files of a base being saved on request (machine-learning R44), under a name of their own in the directory
+     * of the copies, created when missing: the snapshot of the base, then the file to send.
+     */
+    fun savingFiles(): Pair<Path, Path> {
+        Files.createDirectories(directory)
+        val name = "learning-save-" + java.util.HexFormat.of().formatHex(ByteArray(8).also(java.security.SecureRandom()::nextBytes))
+        return directory.resolve("$name.db.tmp") to directory.resolve("$name.partial")
+    }
+
     /** The file the base writes its snapshot of [day] into, in the directory of the copies, created when missing. */
     fun snapshotFile(day: String): Path {
         Files.createDirectories(directory)
@@ -77,48 +98,30 @@ class LearningCopies(private val directory: Path, private val keys: CopyKeys? = 
      * Keeps [snapshot] as the copy of [day] (machine-learning R42): checks that it opens as a learning base and
      * holds what the base held, compresses it, reads the compressed file back, and only then gives it its name. A
      * copy that fails any of these leaves no file, and the copies of the other days stay; the snapshot is deleted
-     * either way.
+     * either way. With [beside], a day that has a copy keeps it, and the snapshot is one more copy of the day
+     * (machine-learning R44): what a restore replaced never takes the place of a copy.
      */
-    fun write(day: String, snapshot: BaseSnapshot): BaseCopy {
-        if (keys != null) return writeSealed(day, snapshot, keys)
-        val partial = directory.resolve("learning-$day.db.gz.partial")
+    fun write(day: String, snapshot: BaseSnapshot, beside: Boolean = false): BaseCopy {
+        val number = if (beside) (list().filter { it.day == day }.maxOfOrNull { it.number } ?: 0) + 1 else 1
+        val name = "learning-$day" + (if (number == 1) "" else "-$number") + if (keys != null) StoreFiles.SEALED_COPY else ".db.gz"
+        val partial = directory.resolve("$name.partial")
         try {
-            val held = LearningStore.open(snapshot.file).use { it.content() }
-            check(held == snapshot.content) { "the copy holds ${held.counts()}, and the base ${snapshot.content.counts()}" }
-            val written = sha256(Files.newInputStream(snapshot.file), GZIPOutputStream(Files.newOutputStream(partial)))
-            val read = sha256(GZIPInputStream(Files.newInputStream(partial)), null)
-            check(written.contentEquals(read)) { "the compressed copy does not read back as it was written" }
-            val file = directory.resolve("learning-$day.db.gz")
-            Files.move(partial, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            return BaseCopy(day, file, Files.size(file))
-        } finally {
-            Files.deleteIfExists(partial)
-            Files.deleteIfExists(snapshot.file)
-        }
-    }
-
-    /**
-     * The copy of an encrypted installation (encryption R12): the snapshot, which the key of the base encrypts, is
-     * opened and compared with the base as a copy in clear is; its rows are compressed, then sealed with the key of
-     * the copies, with no file in clear on the way; the sealed file is read back and its rows counted, and only then
-     * it gets its name.
-     */
-    private fun writeSealed(day: String, snapshot: BaseSnapshot, keys: CopyKeys): BaseCopy {
-        val partial = directory.resolve("learning-$day${StoreFiles.SEALED_COPY}.partial")
-        try {
-            val written = LearningStore.open(snapshot.file, keys.base).use { base ->
-                val held = base.content()
-                check(held == snapshot.content) { "the copy holds ${held.counts()}, and the base ${snapshot.content.counts()}" }
-                GZIPOutputStream(Sealed.output(Files.newOutputStream(partial), keys.copies)).use(base::writeRows)
+            if (keys != null) {
+                // The copy of an encrypted installation (encryption R12): the rows of the snapshot, compressed, then
+                // sealed with the key of the copies, with no file in clear on the way.
+                SavedBase.sealRows(snapshot, keys.base, partial, { Sealed.output(it, keys.copies) }, { Sealed.input(it, Sealed.head(it), keys.copies) })
+            } else {
+                SavedBase.compress(snapshot, partial)
             }
-            val read = rows(BaseCopy(day, partial, 0)).use { Rows.read(it).rows }
-            check(read == written) { "the encrypted copy does not read back as it was written" }
-            val file = directory.resolve("learning-$day${StoreFiles.SEALED_COPY}")
+            val file = directory.resolve(name)
+            // On the disk before it bears the name of a copy: a power cut leaves a whole copy, or none.
+            Durable.sync(partial)
             Files.move(partial, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            return BaseCopy(day, file, Files.size(file))
+            Durable.syncNames(directory)
+            return BaseCopy(day, file, Files.size(file), number)
         } finally {
             Files.deleteIfExists(partial)
-            for (suffix in listOf("", "-journal", "-wal", "-shm")) Files.deleteIfExists(snapshot.file.resolveSibling(snapshot.file.name + suffix))
+            SavedBase.deleteStore(snapshot.file)
         }
     }
 
@@ -131,34 +134,27 @@ class LearningCopies(private val directory: Path, private val keys: CopyKeys? = 
      * days of the copies deleted.
      */
     fun clear(): List<String> {
-        if (Files.isDirectory(directory)) Files.list(directory).use { files -> files.toList() }.filter { UNFINISHED.matches(it.name) }.forEach(Files::delete)
+        tidy()
         return prune(emptySet())
     }
 
+    /**
+     * Deletes what a copy that did not end, or a file on request that was not sent, left in the directory; called
+     * while none is being written.
+     */
+    fun tidy() {
+        if (Files.isDirectory(directory)) Files.list(directory).use { files -> files.toList() }.filter { UNFINISHED.matches(it.name) }.forEach(Files::delete)
+    }
+
     private companion object {
-        val COPY = Regex("""learning-(\d{4}-\d{2}-\d{2})\.(db\.gz|rows\.gz\.enc)""")
+        // The first copy of a day bears no number; the others start at 2.
+        val COPY = Regex("""learning-(\d{4}-\d{2}-\d{2})(?:-([2-9]|[1-9]\d{1,2}))?\.(?:db\.gz|rows\.gz\.enc)""")
 
         /**
          * What a copy that did not end leaves: `learning-<day>.db.tmp`, its journal, and `learning-<day>.db.gz.partial`
-         * or `learning-<day>.rows.gz.enc.partial`.
+         * or `learning-<day>.rows.gz.enc.partial`; and what a file on request that was not sent leaves,
+         * `learning-save-<number>.db.tmp` and `learning-save-<number>.partial`.
          */
-        val UNFINISHED = Regex("""learning-\d{4}-\d{2}-\d{2}\.(db\.(tmp(-journal|-wal|-shm)?|gz\.partial)|rows\.gz\.enc\.partial)""")
-
-        /** The SHA-256 of what [input] gives, written to [output] on the way when there is one; both are closed. */
-        fun sha256(input: InputStream, output: OutputStream?): ByteArray {
-            val digest = MessageDigest.getInstance("SHA-256")
-            input.use { source ->
-                (output ?: OutputStream.nullOutputStream()).use { sink ->
-                    val buffer = ByteArray(1 shl 16)
-                    while (true) {
-                        val n = source.read(buffer)
-                        if (n < 0) break
-                        digest.update(buffer, 0, n)
-                        sink.write(buffer, 0, n)
-                    }
-                }
-            }
-            return digest.digest()
-        }
+        val UNFINISHED = Regex("""learning-(\d{4}-\d{2}-\d{2}(-\d{1,3})?\.(db\.(tmp(-journal|-wal|-shm)?|gz\.partial)|rows\.gz\.enc\.partial)|save-[0-9a-f]+\.(db\.tmp(-journal|-wal|-shm)?|partial))""")
     }
 }

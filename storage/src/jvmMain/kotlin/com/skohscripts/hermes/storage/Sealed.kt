@@ -16,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /** Why a sealed file is not read (encryption R7, R13): it is not one, a newer HERMES wrote it, the key is not its key, or it was changed. */
-class SealedException(message: String) : IOException(message)
+class SealedException(message: String, /** Whether a newer HERMES wrote the file. */ val newer: Boolean = false) : IOException(message)
 
 /**
  * What the head of a sealed file says of its key: [salt] and [cost] of the derivation when a passphrase of its own
@@ -89,7 +89,7 @@ object Sealed {
         }
         if (!take(MAGIC.size + 1).contentEquals(MAGIC + 0)) throw SealedException("this is not a file that HERMES encrypted")
         val version = take(1)[0].toInt()
-        if (version > VERSION) throw SealedException("this file was encrypted by a newer HERMES (format $version)")
+        if (version > VERSION) throw SealedException("this file was encrypted by a newer HERMES (format $version)", newer = true)
         val kind = take(1)[0].toInt()
         if (version < 1 || kind !in 0..1) throw SealedException("this is not a file that HERMES encrypted")
         val salt = if (kind == 1) take(16) else null

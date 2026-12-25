@@ -21,7 +21,10 @@ class MigrationTest {
     private val passphrase = "correct horse battery"
     private val mark = "Zanzibar-7731"
 
-    /** An installation in clear, as an earlier HERMES left it: a cache, a learning base, two copies, and a base set aside with its journal. */
+    /**
+     * An installation in clear, as an earlier HERMES left it: a cache, a learning base, its copies of two days, of
+     * which the second has one more that a restore left, and a base set aside with its journal.
+     */
     private fun inClear(): Path {
         val dir = createTempDirectory("migration-test")
         LocalStore.open(dir.resolve("hermes.db")).use { store ->
@@ -34,6 +37,7 @@ class MigrationTest {
                 base.recordRefresh(tracker, project, (1L..30L).map { RecordedItem(it, "$mark title $it on $day", "$mark text", WorkItemState.OPEN, emptyList()) }, day, "${day}T10:00:00Z")
                 copies.write(day, base.snapshot(copies.snapshotFile(day)))
             }
+            copies.write("2026-03-18", base.snapshot(copies.snapshotFile("2026-03-18")), beside = true)
         }
         Files.writeString(dir.resolve("learning-damaged-2026-03-01.db"), "$mark in a base that no longer opens ".repeat(40))
         Files.writeString(dir.resolve("learning-damaged-2026-03-01.db-journal"), "$mark in its journal")
@@ -47,7 +51,8 @@ class MigrationTest {
         .filter { String(Files.readAllBytes(it), Charsets.ISO_8859_1).contains(mark) }.map { it.name }.sorted()
 
     private val encrypted = listOf(
-        "backups/learning-2026-03-17.rows.gz.enc", "backups/learning-2026-03-18.rows.gz.enc", "hermes.db", "learning-damaged-2026-03-01.db-journal.enc",
+        "backups/learning-2026-03-17.rows.gz.enc", "backups/learning-2026-03-18-2.rows.gz.enc", "backups/learning-2026-03-18.rows.gz.enc", "hermes.db",
+        "learning-damaged-2026-03-01.db-journal.enc",
         "learning-damaged-2026-03-01.db.enc", "learning.db", "protection.json", "roles.json",
     )
 
@@ -61,7 +66,7 @@ class MigrationTest {
             assertEquals("$mark title 7 on 2026-03-18", base.items(tracker, project).single { it.number == 7L }.title)
         }
         val copies = LearningCopies(dir.resolve("backups"), CopyKeys(key.of(KeyUse.LEARNING), key.of(KeyUse.COPIES)))
-        assertEquals(listOf("2026-03-17", "2026-03-18"), copies.list().map { it.day })
+        assertEquals(listOf("2026-03-17", "2026-03-18", "2026-03-18-2"), copies.list().map { it.id })
         for (copy in copies.list()) {
             LearningStore.fromRows(dir.resolve("read.db"), copies.rows(copy), key.of(KeyUse.LEARNING)).use { read ->
                 assertEquals("$mark title 7 on ${copy.day}", read.items(tracker, project).single { it.number == 7L }.title)

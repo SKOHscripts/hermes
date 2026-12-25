@@ -1,33 +1,51 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.protection.PASSPHRASE_MIN
+import com.skohscripts.hermes.core.protection.passphraseProblem
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.storage.BaseContent
 import com.skohscripts.hermes.storage.BaseCopy
 import com.skohscripts.hermes.storage.LearningCopies
+import com.skohscripts.hermes.storage.NewerStoreException
+import com.skohscripts.hermes.storage.SavedBaseException
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
+import io.ktor.http.content.PartData
+import io.ktor.http.content.forEachPart
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
+import io.ktor.server.request.receiveMultipart
 import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondOutputStream
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
+import kotlinx.html.FormEncType
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.ThScope
+import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
 import kotlinx.html.dl
+import kotlinx.html.fileInput
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
+import kotlinx.html.hiddenInput
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.p
@@ -39,6 +57,7 @@ import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.tr
+import java.nio.CharBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
@@ -60,16 +79,52 @@ private fun baseFiles(directory: Path) = listOf("", "-journal", "-wal", "-shm").
  */
 internal fun forgetFiles(directory: Path): Int {
     baseFiles(directory).forEach(Files::deleteIfExists)
+    deleteRestoreLeftovers(directory)
     return LearningCopies(directory.resolve(COPIES_DIRECTORY)).clear().size
 }
 
+/** Where a base to restore comes from, in words (machine-learning R44). */
+private fun named(from: RestoreSource): String = when (from) {
+    is RestoreSource.Copy -> message("learning.restore.from.copy", from.id)
+    is RestoreSource.File -> message("learning.restore.from.file", from.name)
+}
+
+/** Why a base was not read or restored, as the page says it (machine-learning R44, encryption R13). */
+private fun restoreProblem(e: Exception): String = when (e) {
+    is NewerStoreException -> message("learning.restore.newer")
+    is GivenTooLargeException -> message("learning.restore.tooLarge")
+    is SavedBaseException -> when (e.problem) {
+        SavedBaseException.Problem.NOT_A_BASE -> message("learning.restore.notABase")
+        SavedBaseException.Problem.WRONG_PASSPHRASE -> message("learning.restore.wrongPassphrase")
+        SavedBaseException.Problem.ANOTHER_INSTALLATION -> message("learning.restore.anotherInstallation")
+        SavedBaseException.Problem.TOO_LARGE -> message("learning.restore.tooLarge")
+    }
+    else -> message("learning.restore.failed", e.message ?: e::class.java.simpleName)
+}
+
+/** The name a browser gives of the file it sends, without the folders some add, and no longer than a name is. */
+private fun givenName(original: String?): String = original.orEmpty().substringAfterLast('/').substringAfterLast('\\').take(120).ifBlank { "file" }
+
 /**
- * The learning page (machine-learning R35) and "Forget what was learned" (R8). [record] is the record of the run,
- * `null` when nothing is recorded; [dataFolder] the data directory, which a demo does not have; [start] what HERMES
- * said of the base when it started, shown as it was said.
+ * The learning page (machine-learning R35), "Forget what was learned" (R8), "Save the base to a file" and "Restore"
+ * (R43, R44, encryption R13). [record] is the record of the run, `null` when nothing is recorded; [dataFolder] the
+ * data directory, which a demo does not have; [start] what HERMES said of the base when it started, shown as it was
+ * said; [elsewhere] says whether a call comes from another machine, where no passphrase of a file is typed on an
+ * encrypted installation (encryption R4).
  */
-internal fun Application.learningPage(profile: Profile, record: Record?, dataFolder: Path?, start: List<String>, notice: Notice) {
+internal fun Application.learningPage(
+    profile: Profile,
+    record: Record?,
+    dataFolder: Path?,
+    start: List<String>,
+    notice: Notice,
+    elsewhere: (ApplicationCall) -> Boolean = { false },
+) {
     val keeps = profile.learning ?: LearningSettings()
+
+    /** Whether the call may not type the passphrase of a file: an encrypted installation takes it from its own machine only. */
+    fun ApplicationCall.noPassphraseHere() = record?.encrypted == true && elsewhere(this)
+
     routing {
         get("/learning") {
             val shown = notice.take()
@@ -148,6 +203,8 @@ internal fun Application.learningPage(profile: Profile, record: Record?, dataFol
                         }
                     }
 
+                    // What changes the base is the administrator's, as its addresses.
+                    val administers = viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions
                     if (dataFolder != null) {
                         h2 { +message("learning.copies.heading") }
                         p {
@@ -172,15 +229,30 @@ internal fun Application.learningPage(profile: Profile, record: Record?, dataFol
                         if (copies.isEmpty()) {
                             p { +message("learning.copies.none") }
                         } else {
+                            // A copy is restored into a base that the record holds open (R43).
+                            val restores = administers && held != null
                             table {
                                 caption { +message("learning.copies.caption") }
-                                thead { tr { for (column in listOf("day", "size")) th(ThScope.col) { +message("learning.column.$column") } } }
+                                thead {
+                                    tr {
+                                        for (column in listOf("day", "size")) th(ThScope.col) { +message("learning.column.$column") }
+                                        if (restores) th(ThScope.col) { +message("learning.restore.column.restore") }
+                                    }
+                                }
                                 tbody {
                                     // The last copy first: the one a restore would take.
-                                    for (copy in copies.sortedByDescending { it.day }) {
+                                    for (copy in copies.reversed()) {
                                         tr {
-                                            td { span(MONO) { +copy.day } }
+                                            td { span(MONO) { +copy.id } }
                                             td { span(MONO) { +fileSize(copy.bytes) } }
+                                            if (restores) {
+                                                td {
+                                                    form(action = "/learning/restore", method = FormMethod.post) {
+                                                        hiddenInput(name = "copy") { value = copy.id }
+                                                        button(type = ButtonType.submit, classes = TEXT_BUTTON) { +message("learning.restore.copy", copy.id) }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -190,9 +262,49 @@ internal fun Application.learningPage(profile: Profile, record: Record?, dataFol
                         h2 { +message("learning.models.heading") }
                         p { +message("learning.models.none") }
 
+                        if (record != null && held != null && administers) {
+                            h2 { +message("learning.save.heading") }
+                            p { +message("learning.save.intro") }
+                            if (!record.encrypted) {
+                                p { +message("learning.save.clear") }
+                            } else {
+                                p { +message("learning.save.encrypted", "$PASSPHRASE_MIN") }
+                            }
+                            if (call.noPassphraseHere()) {
+                                p { +message("learning.passphrase.elsewhere") }
+                            } else {
+                                form(action = "/learning/save", method = FormMethod.post) {
+                                    if (record.encrypted) {
+                                        passphraseField("passphrase", message("learning.save.passphrase"), new = true)
+                                        passphraseField("again", message("learning.save.again"), new = true)
+                                    }
+                                    p { button(type = ButtonType.submit) { +message("learning.save.button") } }
+                                }
+                            }
+
+                            h2 { +message("learning.restore.heading") }
+                            if (record.waiting != null) {
+                                p {
+                                    chip(message("learning.restore.waiting"), "watch")
+                                    +" "
+                                    a(href = "/learning/restore") { +message("learning.restore.waiting.link") }
+                                }
+                            }
+                            p { +message("learning.restore.intro") }
+                            form(action = "/learning/restore/file", method = FormMethod.post, encType = FormEncType.multipartFormData) {
+                                p {
+                                    label {
+                                        +"${message("learning.restore.file")} "
+                                        fileInput(name = "file") { required = true }
+                                    }
+                                }
+                                p { button(type = ButtonType.submit) { +message("learning.restore.file.button") } }
+                            }
+                        }
+
                         // The form is the administrator's, as its address, and names what it deletes: a base that
                         // cannot be read has no form.
-                        if ((held != null || record == null) && (viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions)) {
+                        if ((held != null || record == null) && administers) {
                             h2 { +message("learning.forget.heading") }
                             p { +message("learning.forget.intro") }
                             form(action = "/learning/forget", method = FormMethod.post) {
@@ -213,6 +325,205 @@ internal fun Application.learningPage(profile: Profile, record: Record?, dataFol
                     }
                 }
             }
+        }
+        get("/learning/restore") {
+            val waiting = record?.waiting ?: return@get call.seeOther("/learning")
+            val shown = notice.take()
+            val now: BaseContent? = runCatching { record.state().content }.getOrNull()
+            val viewer = call.viewer
+            val typedHere = !call.noPassphraseHere()
+            call.respondHtml {
+                pageHead(message("learning.restore.pageTitle"))
+                body {
+                    pagesNav("/learning", viewer)
+                    h1 { +message("learning.restore.heading") }
+                    shown?.let {
+                        p {
+                            role = "alert"
+                            +it
+                        }
+                    }
+                    val saved = waiting.content
+                    if (saved == null) {
+                        // The file given is under a passphrase of its own (encryption R13).
+                        p { +message("learning.restore.passphrase.intro", (waiting.from as? RestoreSource.File)?.name.orEmpty()) }
+                        if (typedHere) {
+                            form(action = "/learning/restore/open", method = FormMethod.post) {
+                                passphraseField("passphrase", message("learning.restore.passphrase"), new = false, focus = true)
+                                p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("learning.restore.passphrase.button") } }
+                            }
+                        } else {
+                            p { +message("learning.passphrase.elsewhere") }
+                        }
+                    } else {
+                        p { +message("learning.restore.compare.intro", named(waiting.from)) }
+                        table {
+                            caption { +message("learning.restore.compare.caption") }
+                            thead { tr { for (column in listOf("what", "saved", "base")) th(ThScope.col) { +message("learning.restore.column.$column") } } }
+                            tbody {
+                                fun line(name: String, value: (BaseContent) -> String?) = tr {
+                                    th(ThScope.row) { +message("learning.restore.row.$name") }
+                                    for (content in listOf(saved, now)) td { span(MONO) { +(content?.let(value) ?: message("learning.restore.row.none")) } }
+                                }
+                                line("items") { "${it.items}" }
+                                line("events") { "${it.events}" }
+                                line("forecasts") { "${it.forecasts}" }
+                                line("first") { it.firstDay }
+                                line("last") { it.lastDay }
+                            }
+                        }
+                        // What becomes of the base replaced, said before the confirmation.
+                        p {
+                            +when {
+                                now != null && now.items + now.events + now.forecasts == 0L -> message("learning.restore.will.empty")
+                                !record.keepsCopies -> message("learning.restore.will.notKept")
+                                else -> message("learning.restore.will.keep", record.day())
+                            }
+                        }
+                        form(action = "/learning/restore/confirm", method = FormMethod.post) {
+                            p {
+                                label {
+                                    input(type = InputType.checkBox, name = "confirm") { required = true }
+                                    +" "
+                                    +message("learning.restore.confirm")
+                                }
+                            }
+                            p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("learning.restore.button") } }
+                        }
+                    }
+                    form(action = "/learning/restore/give-up", method = FormMethod.post) {
+                        p { button(type = ButtonType.submit, classes = TEXT_BUTTON) { +message("learning.restore.giveUp") } }
+                    }
+                }
+            }
+        }
+        post("/learning/save") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            // Refused without being read (encryption R4).
+            if (call.noPassphraseHere()) return@post call.respond(HttpStatusCode.Forbidden)
+            call.secretForm().use { form ->
+                if (open.encrypted) {
+                    passphraseProblem(CharBuffer.wrap(form["passphrase"]), CharBuffer.wrap(form["again"]))?.let { problem ->
+                        notice.set(sentence(problem))
+                        return@post call.seeOther("/learning")
+                    }
+                }
+                val file = try {
+                    open.save(form["passphrase"].takeIf { open.encrypted })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    notice.set(message("learning.save.failed", e.message ?: e::class.java.simpleName))
+                    return@post call.seeOther("/learning")
+                }
+                try {
+                    call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"${open.savedName()}\"")
+                    call.respondOutputStream(ContentType.Application.OctetStream) { Files.copy(file, this) }
+                } finally {
+                    withContext(Dispatchers.IO) { Files.deleteIfExists(file) }
+                }
+            }
+        }
+        post("/learning/restore") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            val id = call.receiveParameters()["copy"].orEmpty()
+            try {
+                if (open.copy(id) == null) {
+                    notice.set(message("learning.restore.noCopy", id.take(14)))
+                    return@post call.seeOther("/learning")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                notice.set(restoreProblem(e))
+                return@post call.seeOther("/learning")
+            }
+            call.seeOther("/learning/restore")
+        }
+        post("/learning/restore/file") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            var taken = false
+            var problem: String? = null
+            call.receiveMultipart(formFieldLimit = GIVEN_LIMIT + 1).forEachPart { part ->
+                if (part is PartData.FileItem && part.name == "file" && !taken) {
+                    taken = true
+                    try {
+                        open.given(givenName(part.originalFileName)) { out ->
+                            val channel = part.provider()
+                            val buffer = ByteArray(1 shl 16)
+                            var total = 0L
+                            while (true) {
+                                val read = channel.readAvailable(buffer)
+                                if (read < 0) break
+                                total += read
+                                if (total > GIVEN_LIMIT) throw GivenTooLargeException()
+                                out.write(buffer, 0, read)
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        problem = restoreProblem(e)
+                    }
+                }
+                part.dispose()
+            }
+            if (!taken) problem = message("learning.restore.noFile")
+            problem?.let {
+                notice.set(it)
+                return@post call.seeOther("/learning")
+            }
+            call.seeOther("/learning/restore")
+        }
+        post("/learning/restore/open") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            // Refused without being read (encryption R4).
+            if (call.noPassphraseHere()) return@post call.respond(HttpStatusCode.Forbidden)
+            call.secretForm().use { form ->
+                try {
+                    open.open(form["passphrase"])
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    notice.set(restoreProblem(e))
+                }
+            }
+            call.seeOther("/learning/restore")
+        }
+        post("/learning/restore/confirm") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            if (call.receiveParameters()["confirm"].isNullOrEmpty()) return@post call.seeOther("/learning/restore")
+            val said = try {
+                open.restore()?.let { done ->
+                    val restored = message("learning.restore.done", named(done.from), done.content.items, done.content.events)
+                    val replaced = when (val became = done.replaced) {
+                        is Replaced.Kept -> message("learning.restore.replaced.kept", became.id)
+                        Replaced.Empty -> message("learning.restore.replaced.empty")
+                        Replaced.NotKept -> message("learning.restore.replaced.notKept")
+                    }
+                    "$restored $replaced"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message("learning.restore.failed", e.message ?: e::class.java.simpleName)
+            }
+            said?.let(notice::set)
+            call.seeOther("/learning")
+        }
+        post("/learning/restore/give-up") {
+            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            if (open.waiting != null) {
+                open.giveUp()
+                notice.set(message("learning.restore.givenUp"))
+            }
+            call.seeOther("/learning")
         }
         post("/learning/forget") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)

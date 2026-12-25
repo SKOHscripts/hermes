@@ -242,12 +242,31 @@ writes a compressed copy of that file into `backups/` of the data directory, che
 the copies of the last 7 days and the first copy of each of the last 4 weeks (`learning.backupDays` and
 `learning.backupWeeks` on the "Settings" page; 0 for both writes none). If `learning.db` is damaged, HERMES sets it
 aside as `learning-damaged-<day>.db`, starts a new one, says so at its start, and deletes no copy until you have deleted
-the file set aside. To restore a copy, stop HERMES and unpack `backups/learning-<day>.db.gz` over `learning.db`. The
-"Learning" page, under "Settings", shows what is recorded: since when, how many work items, events and forecasts,
-project by project, the size of the file, and the copies kept; it never shows a title or a description. Its button
-"Forget what was learned" deletes the base and its copies after a box is ticked, and nothing else; the record then
-starts again at the next refresh, unless you turn it off. Neither the base nor its copies are encrypted yet: your data
-directory is readable by your user only, and a backup of your home directory copies them as they are. The rules are in the [machine learning specification](../spec/machine-learning.md).
+the file set aside. The "Learning" page, under "Settings", shows what is recorded: since when, how many work items,
+events and forecasts, project by project, the size of the file, and the copies kept; it never shows a title or a
+description. Its button "Forget what was learned" deletes the base and its copies after a box is ticked, and nothing
+else; the record then starts again at the next refresh, unless you turn it off.
+
+The administrator also finds there what moves a base or brings one back:
+
+- **"Save the base to a file"** downloads the whole base as one file, `hermes-learning-<day>.db.gz`, to keep
+  elsewhere or to take to another machine. It holds the titles and the descriptions of your work items: keep it
+  where they may be. On an encrypted installation, the page asks twice for a passphrase of the file, 12 characters
+  or more, and the file is `hermes-learning-<day>.rows.gz.enc`: it opens on any installation with that passphrase,
+  which HERMES keeps nowhere.
+- **"Restore"** replaces the base with a saved one: a file you choose, or an automatic copy, by its button
+  "Restore the copy of <day>" in the table of the copies. HERMES first shows what the saved base holds next to
+  what yours holds now, and replaces nothing before you tick "Replace the base with this one". A restore replaces:
+  it never merges two bases. The base it replaces is kept as one more automatic copy of the day (`<day>-2` in the
+  table), so that a restore can itself be undone by another; it is not kept when it is empty, nor when your
+  profile keeps no automatic copy, which the page says before you confirm.
+- A file in clear restores on an encrypted installation, where it becomes encrypted, and the encrypted file of
+  one installation restores on another, encrypted or not. An automatic copy of an encrypted installation opens
+  only there: to move a base, use "Save the base to a file".
+
+Unless you [encrypt your data](#encrypt-your-data), the base, its copies and the file you save are in clear: your
+data directory is readable by your user only, and a backup of your home directory copies them as they are. The
+rules are in the [machine learning specification](../spec/machine-learning.md).
 
 To show the state of the requests to a person who has no role, the administrator creates a share link on the
 "Roles" page. Whoever opens it reads the links, the work items, the milestones, the themes and the report, and

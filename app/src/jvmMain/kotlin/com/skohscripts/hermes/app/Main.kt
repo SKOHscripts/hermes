@@ -436,7 +436,7 @@ private suspend fun serve(
         syncPage(profile, store, notice, linkSync, tracker, err, dryRun, journal, record)
         dryRunPages(profile, store, notice, dryRun)
         historyPage(profile, store)
-        learningPage(profile, record, dataFolder, saidOfTheBase, notice)
+        learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         toDoPage(profile, store, notice)
         reportPage(profile, store)
         themesPages(profile, tracker, store, notice, err, dryRun, record)

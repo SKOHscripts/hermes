@@ -160,9 +160,10 @@ class Encrypting(private val directory: Path) {
         check(before == after) { "the encrypted file does not hold what the file in clear holds" }
     }
 
-    private fun copy(file: Path, day: String, key: ByteArray) {
-        val unzipped = file.resolveSibling("learning-$day.db.tmp")
-        val encrypted = file.resolveSibling("learning-$day${StoreFiles.SEALED_COPY}$TEMPORARY")
+    /** Encrypts the copy [file], named by its day, and by its number when the day has several (machine-learning R44). */
+    private fun copy(file: Path, named: String, key: ByteArray) {
+        val unzipped = file.resolveSibling("learning-$named.db.tmp")
+        val encrypted = file.resolveSibling("learning-$named${StoreFiles.SEALED_COPY}$TEMPORARY")
         try {
             GZIPInputStream(Files.newInputStream(file)).use { Files.copy(it, unzipped, StandardCopyOption.REPLACE_EXISTING) }
             val written = LearningStore.open(unzipped).use { base -> GZIPOutputStream(Sealed.output(Files.newOutputStream(encrypted), key)).use(base::writeRows) }
@@ -202,8 +203,8 @@ class Encrypting(private val directory: Path) {
             if (file.name.endsWith(TEMPORARY)) Files.move(file, file.resolveSibling(file.name.removeSuffix(TEMPORARY)), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         }
         for (file in files(copies)) {
-            val day = CLEAR_COPY.matchEntire(file.name)?.groupValues?.get(1)
-            if (day != null && Files.exists(file.resolveSibling("learning-$day${StoreFiles.SEALED_COPY}"))) Files.delete(file)
+            val named = CLEAR_COPY.matchEntire(file.name)?.groupValues?.get(1)
+            if (named != null && Files.exists(file.resolveSibling("learning-$named${StoreFiles.SEALED_COPY}"))) Files.delete(file)
         }
         for (file in files(directory)) {
             if (file.name.startsWith(StoreFiles.ASIDE) && !file.name.endsWith(StoreFiles.SEALED) && Files.exists(file.resolveSibling(file.name + StoreFiles.SEALED))) Files.delete(file)
@@ -222,9 +223,9 @@ class Encrypting(private val directory: Path) {
         /** The key file of an encryption that is replacing the files in clear. */
         const val PENDING = "protection.pending.json"
         val BESIDE_TEMPORARY = StoreFiles.BESIDE.map { TEMPORARY + it } + listOf("$PENDING.partial", "${ProtectionFile.NAME}.partial")
-        val CLEAR_COPY = Regex("""learning-(\d{4}-\d{2}-\d{2})\.db\.gz""")
+        val CLEAR_COPY = Regex("""learning-(\d{4}-\d{2}-\d{2}(?:-\d{1,3})?)\.db\.gz""")
 
         /** A copy in clear, unzipped to be read, and what SQLite may leave beside it. */
-        val UNZIPPED = Regex("""learning-\d{4}-\d{2}-\d{2}\.db\.tmp(-journal|-wal|-shm)?""")
+        val UNZIPPED = Regex("""learning-\d{4}-\d{2}-\d{2}(-\d{1,3})?\.db\.tmp(-journal|-wal|-shm)?""")
     }
 }
