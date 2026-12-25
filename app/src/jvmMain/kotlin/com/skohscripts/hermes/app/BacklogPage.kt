@@ -422,15 +422,18 @@ private fun FlowContent.filterForm(model: BacklogModel) = form(action = "/work-i
         choice("milestone", model.filter.milestone, model.cached.mapNotNull { it.milestone?.takeIf(String::isNotEmpty) }.distinct().sorted().map { it to it })
         choice("label", model.filter.label, model.cached.flatMap { it.labels }.distinct().sorted().map { it to it })
         choice("type", model.filter.type?.word(), listOf("development", "tracked").map { it to message("type.$it") })
-        input(InputType.search, name = "search") {
-            value = model.filter.search.orEmpty()
-            placeholder = message("filter.search.hint")
-            attributes["aria-label"] = message("filter.search.label")
-        }
-        // "Filter" keeps the state that the row shows as pressed.
-        button(type = ButtonType.submit, name = "state") {
-            value = model.filter.state?.word().orEmpty()
-            +message("filter.submit")
+        // The search and the button that sends it wrap as one (application-theme R19).
+        span("filters-send") {
+            input(InputType.search, name = "search") {
+                value = model.filter.search.orEmpty()
+                placeholder = message("filter.search.hint")
+                attributes["aria-label"] = message("filter.search.label")
+            }
+            // "Filter" keeps the state that the row shows as pressed.
+            button(type = ButtonType.submit, name = "state") {
+                value = model.filter.state?.word().orEmpty()
+                +message("filter.submit")
+            }
         }
     }
 }

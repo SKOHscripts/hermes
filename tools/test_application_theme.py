@@ -231,6 +231,46 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"flex": "1 1 var(--figure-min)", "max-width": "var(--figure-max)"}, figures[".page-data .figures > div"])
         self.assertEqual(("7rem", "14rem"), (tokens["figure-min"], tokens["figure-max"]))
 
+    def test_forms_on_a_grid(self):
+        """application-theme R19: the names of a form stand in one column and its fields in the next, a field is as wide as what it holds, the name goes over its field on a narrow screen, the fields of a change of several rows stand side by side, a field in a cell takes its column, and the search takes the room of its line with "Filter" beside it."""
+        rules, tokens = RULES(), TOKENS()
+        field = ':is(input:not([type="checkbox"], [type="radio"]), select, textarea)'
+        row = f"form p > label:has(> {field}):not(.filters *, td *)"
+        # The names in a column of the token, the fields in the next; the filters and the forms of a row keep their layout.
+        self.assertEqual(("grid", "var(--label-col) minmax(0, 1fr)", "start"), (rules[row]["display"], rules[row]["grid-template-columns"], rules[row]["justify-items"]))
+        self.assertEqual("14rem", tokens["label-col"])
+        # A box that follows a field starts where the fields do.
+        self.assertEqual({"margin-left": "calc(var(--label-col) + var(--space-4))"}, rules[f'{row} + label:has(> [type="checkbox"])'])
+        # A field is as wide as what it holds, and never wider than its line.
+        self.assertEqual({"width": "var(--field-m)"}, rules['input:is([type="text"], [type="password"], [type="search"])'])
+        self.assertEqual({"width": "var(--field-s)"}, rules['input:is([type="date"], [type="number"])'])
+        self.assertEqual({"width": "var(--field-l)"}, rules["input[size], select[multiple], textarea"])
+        self.assertEqual({"min-width": "min(100%, var(--field-list-min))"}, rules["form p > label:has(> select:not([multiple])):not(.filters *, td *) > select"])
+        self.assertEqual("100%", rules['input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea']["max-width"])
+        self.assertEqual(("6rem", "10rem", "24rem", "40rem", "8rem"), tuple(tokens[name] for name in ("field-xs", "field-s", "field-m", "field-l", "field-list-min")))
+        # Under 40rem the name stands over its field, and the box under them.
+        narrow = _rules(MEDIA()["(max-width: 40rem)"])
+        self.assertEqual({"grid-template-columns": "minmax(0, 1fr)"}, narrow[row])
+        self.assertEqual({"margin-left": "0"}, narrow[f'{row} + label:has(> [type="checkbox"])'])
+        # The fields of a change of several rows: columns of the token at least, each field under its name and as wide as its column.
+        several = "fieldset p:has(> label + label)"
+        self.assertEqual(("grid", "repeat(auto-fill, minmax(min(100%, var(--field-col-min)), 1fr))"), (rules[f"{several}:not(td *)"]["display"], rules[f"{several}:not(td *)"]["grid-template-columns"]))
+        self.assertEqual({"grid-template-columns": "minmax(0, 1fr)"}, rules[f"{several} > label:has(> {field}):not(.filters *, td *)"])
+        self.assertEqual({"width": "100%"}, rules[f'{several}:not(td *) > label > :is(input:not([type="checkbox"], [type="radio"]), select)'])
+        self.assertEqual("18rem", tokens["field-col-min"])
+        # A field in a cell is as wide as its column, a rank or a weight asks for little, and the fields of a form opened in a cell stand under their names.
+        self.assertEqual({"width": "100%", "min-width": "var(--field-cell-min)"}, rules[f"td > {field}"])
+        self.assertEqual({"width": "var(--field-xs)"}, rules['td:has(> input[type="number"])'])
+        self.assertEqual("minmax(min-content, 1fr)", rules[f"td form label:has(> {field})"]["grid-template-columns"])
+        self.assertEqual({"width": "100%", "min-width": "min(var(--control-max), var(--col-controls-share))"}, rules[f"td form label > {field}"])
+        # The search takes what the line has left, from the token up to the width of a name, and its button never leaves it.
+        send = rules[".filters-send"]
+        self.assertEqual(("inline-flex", "1 1 var(--search-min)", "var(--field-m)"), (send["display"], send["flex"], send["max-width"]))
+        self.assertEqual("14rem", tokens["search-min"])
+        self.assertEqual("1 1 auto", rules[".filters-send > input"]["flex"])
+        page = (ROOT / "app" / "src" / "jvmMain" / "kotlin" / "com" / "skohscripts" / "hermes" / "app" / "BacklogPage.kt").read_text(encoding="utf-8")
+        self.assertRegex(page, r'span\("filters-send"\) \{\s+input\(InputType\.search, name = "search"\)')
+
     def test_title_and_buttons_wrap(self):
         """application-theme R10: the title and its buttons share a row that wraps, and the buttons wrap among themselves."""
         sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)

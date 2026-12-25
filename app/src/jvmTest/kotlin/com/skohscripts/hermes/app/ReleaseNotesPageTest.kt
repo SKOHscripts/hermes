@@ -182,7 +182,7 @@ class ReleaseNotesPageTest {
             "<a href=\"/release-notes/1/export.pdf\" class=\"button button-secondary\">Export as PDF</a>", "<a href=\"/release-notes\" class=\"button button-secondary\">Back to the drafts</a>",
             "<p class=\"muted\">The PDF is the draft as last saved, with the included sections.</p>",
             "<form action=\"/release-notes/1\" method=\"post\" data-autosave=\"draft-line\">", "<input type=\"text\" name=\"title\" value=\"Spring &lt;1&gt;\" required=\"required\" maxlength=\"500\" size=\"80\">",
-            "Add parent work items, their numbers separated by spaces or commas <input type=\"text\" name=\"parents\" size=\"30\"></label> <button type=\"submit\">Add</button>",
+            "Add parent work items, their numbers separated by spaces or commas <input type=\"text\" name=\"parents\"></label> <button type=\"submit\">Add</button>",
             "<p class=\"muted\">Each one comes with its child work items; the sections already here are kept.</p>",
             "<textarea rows=\"4\" cols=\"100\" name=\"intro\">Summary text</textarea>", "<legend>Component 1</legend>", "<input type=\"text\" name=\"software\" value=\"Billing\">",
             "<input type=\"text\" name=\"version\" value=\"2.1.0\">", "<legend>New component</legend>", "<input type=\"text\" name=\"releaseNoteUrl\" value=\"\">", "<h2>Sections (3)</h2>",

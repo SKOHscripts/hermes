@@ -323,6 +323,51 @@ fieldset {
 legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); font-weight: var(--weight-bold); }
 legend + * { clear: both; }
 
+/* ---- The fields of a form, on a grid (R19) ------------------------------------------------------------------------ */
+/* A field is as wide as what it holds, and never wider than its line (max-width, above). */
+input:is([type="text"], [type="password"], [type="search"]) { width: var(--field-m); }
+input:is([type="date"], [type="number"]) { width: var(--field-s); }
+input[size], select[multiple], textarea { width: var(--field-l); }
+select[multiple] { min-height: var(--field-multiple-min); }
+/* The names in one column, the fields in the next: a label that holds a field is a row of that grid. The lines of
+   the filters and the forms of a row keep their own layout. */
+form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) {
+  display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr); align-items: center; justify-items: start;
+  gap: var(--space-1) var(--space-4); width: 100%; overflow-wrap: anywhere;
+}
+form p > label:has(> textarea):not(.filters *, td *) { align-items: start; }
+form p > label:has(> select:not([multiple])):not(.filters *, td *) > select { min-width: min(100%, var(--field-list-min)); }
+/* A box that follows a field, on its line or under it, starts where the fields do. */
+form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) + label:has(> [type="checkbox"]) {
+  margin-left: calc(var(--label-col) + var(--space-4));
+}
+/* The fields of a form that changes several rows at once: side by side, each under its name. */
+fieldset p:has(> label + label):not(td *) {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--field-col-min)), 1fr)); align-items: end;
+}
+fieldset p:has(> label + label) > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) {
+  grid-template-columns: minmax(0, 1fr);
+}
+fieldset p:has(> label + label):not(td *) > label > :is(input:not([type="checkbox"], [type="radio"]), select) { width: 100%; }
+/* A field in a cell is as wide as its column; a rank or a weight asks for little. The fields of a form opened in a
+   cell stand under their names, as wide as a field of a row at most (R15). */
+td > :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { width: 100%; min-width: var(--field-cell-min); }
+td > input[list] { min-width: var(--field-list-min); }
+td:has(> input[type="number"]) { width: var(--field-xs); }
+/* The column of such a form is no narrower than its fields: with a least width of zero they would leave their cell. */
+td form label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)) { display: grid; grid-template-columns: minmax(min-content, 1fr); gap: var(--space-1); }
+td form label > :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  width: 100%; min-width: min(var(--control-max), var(--col-controls-share));
+}
+/* In the line of the filters the search takes the room the line has left, and "Filter" stays beside it. */
+.filters-send { display: inline-flex; align-items: center; gap: var(--space-2); flex: 1 1 var(--search-min); min-width: 0; max-width: var(--field-m); }
+.filters-send > input { flex: 1 1 auto; width: var(--field-xs); min-width: var(--field-xs); }
+/* On a narrow screen the name stands over its field. */
+@media (max-width: 40rem) {
+  form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) { grid-template-columns: minmax(0, 1fr); }
+  form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) + label:has(> [type="checkbox"]) { margin-left: 0; }
+}
+
 /* ---- The tiles of the home page --------------------------------------------------------------------------------- */
 /* A tile is never wider than the page, so that the home page fits a phone. */
 .tiles {

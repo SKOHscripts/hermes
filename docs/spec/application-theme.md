@@ -17,8 +17,8 @@ folded panel on 2026-12-24 too, the last two on "To do" first, then the chips of
 line, page by page; the menu of a filter of several values and of the forms of a row came with "Links". After a
 week of real use the owner found that tables went past the right edge and that every text looked alike (#242): the
 design approved on 2026-12-25 comes in lots, the suite theme first (SKOHscripts/wip#74), then the tables whose columns
-fold and never widen the page (R15 to R18, #243, implemented on 2026-12-25); the forms on a grid and the run of the
-check of R17 by CI follow in the same lot.
+fold and never widen the page and the forms on a grid (R15 to R19, #243, implemented on 2026-12-25); the run of the
+check of R17 by CI follows in the same lot.
 Tickets: #37, #204, #242, #243.
 
 ## 1. Business need
@@ -223,12 +223,25 @@ no value of its own and nothing fetched from elsewhere.
   the top of the window when the table fits its card, which the script of the page finds and marks; against the top
   of its card otherwise, and without script, the card being never taller than the window. `tools/layout_check.mjs`
   opens every page of the navigation of the demo in a browser at 360, 683, 960, 1280 and 1920 px, as the demo gives
-  them and with the long contents above written into their tables, and fails when a page, or the card of one of the
-  four tables of R16, scrolls sideways.
+  them, with the long contents above written into their tables, then with every menu and every form of a row
+  opened, and fails when a page, or the card of one of the four tables of R16, scrolls sideways; a form opened in a
+  row may scroll its card, never the page.
 - **R18.** A page whose main content is a table of eight columns or more, "Work items", "Milestones" and "Themes",
   is as wide as the window up to 100rem; the other pages keep 76rem. Its header, its figures, its panels and its
   table share the same edges, and its figures do not spread: each is 14rem wide at most, so that a number stays
   near its neighbours. A text keeps the measure of the theme.
+- **R19.** The fields of a form are aligned: a name and its field are a row, the names in one column of 14rem, the
+  fields in the next, each as wide as what it holds: 24rem for a name, labels or a password; 10rem for a day or a
+  number; a list as wide as its longest choice, 8rem at least; 40rem for a field that its page declares long (an
+  address, a path, a title), a list of several choices or a text of several lines. A field is never wider than its
+  line. A box that follows a field starts where the fields do. Under 40rem of width the name stands over its
+  field. A button keeps the width of its words. In a group of fields, a line of several fields, the change of
+  several work items, puts them side by side, each under its name and as wide as its column, in columns of 18rem at
+  least. A field in a cell of a table is as wide as its column, 4rem at least, 8rem when it suggests values, and
+  the column of a rank or of a weight asks for 6rem; the fields of a form opened in a cell stand under their names,
+  13rem wide or half of the card when it is narrower. The lines of the filters (R12) keep their layout: there the
+  search field takes the room the line has left, from 14rem to 24rem, and "Filter" stays beside it. The settings of
+  the profile keep theirs too, the name, what it changes, then the field (`settings.md` R7).
 
 ### Business rules and data
 
@@ -267,7 +280,7 @@ no value of its own and nothing fetched from elsewhere.
   the menu of a row opens inside its cell, in every card (R13, R17).
 - **A name hidden from the eye inside a card that scrolls** (the label of a menu): the card is positioned, so that
   the name scrolls with its column and never widens the page.
-- **A text at twice its size**: the widths of R15 to R18 are in rem and follow it; a window of 1280 px then folds
+- **A text at twice its size**: the widths of R15 to R19 are in rem and follow it; a window of 1280 px then folds
   as one of 640 px does.
 - **An address that only starts like a page** (`/themesque` for `/themes`, `/work-items.csv`): it is not under
   that page, and marks nothing.
@@ -361,12 +374,20 @@ no value of its own and nothing fetched from elsewhere.
   scroll and not the page, keeps the first column and the header, positions the card and limits it to the window,
   and opens the menu of a row in its cell there
   (`tools/test_application_theme.py::ApplicationThemeTest.test_table_scrolls_in_its_card`); the pages measured in
-  a browser at the five widths, with the demo's contents and the long ones, none scrolling sideways
+  a browser at the five widths, with the demo's contents, the long ones, then every menu and form opened, none
+  scrolling sideways
   (`tools/layout_check.mjs`, listed in the pull request); the header of a table against the window
   with the script and against its card without (manual check, listed in the pull request).
 - R18: the three wide pages marked, the others not (`TablesTest.kt::widensThePagesOfWideTables`); the stylesheet
   gives them the wide maximum and keeps their figures together
   (`tools/test_application_theme.py::ApplicationThemeTest.test_wide_pages`).
+- R19: the stylesheet aligns the names and the fields of a form, sizes a field by what it holds, puts the name over
+  the field on a narrow screen, the fields of a change of several rows side by side and a field of a cell at the
+  width of its column, and gives the search the room of its line
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_forms_on_a_grid`); the search and "Filter" written
+  as one piece of the line (`ThemeTest.kt::showsFiltersOnOneLine`); the forms of the edit page of a work item, of
+  "Roles", of "Settings", of "Milestones" and of the change of several work items looked at in Chromium at 1280 and
+  360 px, in French (manual check, listed in the pull request).
 
 ### Out of scope
 
@@ -423,14 +444,17 @@ no value of its own and nothing fetched from elsewhere.
 - `assets/app.css`: the kinds (`.col-<kind>`), the ranks (`.fold-<n>` on a column, `.folded-<n>` on the line of its
   value), the widths of the card under which a rank folds (container queries on `.table-card`, which repeat the
   values of the tokens `fold-2` to `fold-5`, since a query cannot read a custom property; a test compares them), the
-  card that scrolls, the wide page (`body.page-data`).
+  card that scrolls, the wide page (`body.page-data`), the grid of the forms (R19), by the elements of a form and
+  without a class but `filters-send`, the piece of a line of filters that holds the search and its button.
 - `assets/app.js`: marks the card of a table that fits it (`data-fits`), on load and when the card or the table
   changes size, so that its header stays against the window and the menu of a row opens over the page (R17).
 - `tools/layout_check.mjs`: a Node script on `playwright-core`, or `playwright`, and the browser of the machine
   (`CHROME_PATH`, else the installed Chrome, else the one of the library); it takes the address of an application
   started on the demo, finds the pages in its navigation and on its home page, opens them at the five widths,
-  writes the long contents of R17 into the tables and opens the folded panels for its second pass, and lists each
-  page or card that scrolls sideways with the number of pixels; exit status 1 when one does, 2 when it cannot run.
+  writes the long contents of R17 into the tables and opens the folded panels for its second pass, opens every
+  other `details` element, the menus and the forms of a row, for a third pass that measures the page alone, and
+  lists each page or card that scrolls sideways with the number of pixels; exit status 1 when one does, 2 when it
+  cannot run.
 
 ### Data model and migrations
 
@@ -467,6 +491,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R16 | `Tables.kt` (`dataTable`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `CategorisationPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
 | R17 | `Tables.kt` (`dataTable`, `cardTable`, `tableCard`), the pages that write a table, `assets/app.css`, `assets/app.js`, `tools/layout_check.mjs` | `TablesTest.kt`, `tools/test_application_theme.py` |
 | R18 | `Tables.kt` (`WIDE`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
+| R19 | `assets/app.css`, `BacklogPage.kt` | `tools/test_application_theme.py`, `ThemeTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -624,6 +649,18 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   ranks. Rejected: classes typed by hand on every cell, which a helper would then replace.
 - **A row of a task writes every cell** (2026-12-25, #243): it spanned seven columns; a spanned cell stays when its
   columns fold, and pushed the table past its card. Its cells are empty instead (`backlog.md` R20).
+- **The grid of the forms is a rule on the elements** (2026-12-25, #243): every form writes a name and its field in
+  a `label`, in a paragraph; the stylesheet makes that label a row of two columns, and no page changes. Rejected: a
+  class on each form, the prototype's choice, which the next form would forget. The one class is `filters-send`: two
+  elements wrap as one only inside a common parent.
+- **A list is as wide as its longest choice** (2026-12-25, #243): the draft gave a short list 10rem; a list cut
+  shorter than its choices hides the one that is chosen.
+- **A form opened in a cell stays narrow** (2026-12-25, #243): at the width of a name it widened its column until
+  the card scrolled. It keeps the width of a field of a row, until the forms of a row of "Milestones" and "Themes"
+  open as a menu (#245). Opened, it may still scroll its card, which the check of R17 accepts in its third pass:
+  the page never scrolls. **Pitfall**: in a grid whose column may shrink to zero, the fields left their cell and
+  widened the page by 70 px while the script still read the table as fitting; the column is as wide as its fields
+  at least.
 - **A wide page is the whole page, not its table alone** (owner, 2026-12-25): the header, the figures and the table
   keep the same edges. Rejected: the card of the table alone wider than the page (two widths on one page); 76rem
   everywhere with more folding.

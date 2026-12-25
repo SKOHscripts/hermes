@@ -3,10 +3,11 @@
 //   node tools/layout_check.mjs http://127.0.0.1:8000
 //
 // The address is that of an application started on the demo. The script opens every page of its navigation at
-// five widths, as the demo gives them and then with long contents written into their tables (a title of 150
+// five widths, as the demo gives them, then with long contents written into their tables (a title of 150
 // characters, five scoped labels, full names, a label of 60 characters without a space, every folded panel open),
-// and lists each page that is wider than its window, and each card of a table whose columns fold (R16) that still
-// scrolls sideways. Exit status 1 when it lists one, 2 when it cannot run.
+// then with every menu and every form of a row opened, and lists each page that is wider than its window, and each
+// card of a table whose columns fold (R16) that still scrolls sideways; the card of a row whose form is opened may
+// scroll. Exit status 1 when it lists one, 2 when it cannot run.
 //
 // It needs `playwright-core` (or `playwright`) where Node finds it, NODE_PATH included, and a browser: the one
 // CHROME_PATH names, else the Chrome of the machine, else the browser that the library installed.
@@ -81,6 +82,11 @@ function lengthen() {
   for (const panel of document.querySelectorAll("details.fold")) panel.open = true;
 }
 
+// Runs in the page: opens the menus and the forms of a row, which must not widen the page either.
+function open() {
+  for (const panel of document.querySelectorAll("details")) panel.open = true;
+}
+
 // Runs in the page: how far the page, and each card whose table folds, scroll sideways.
 function measure(folding) {
   const page = document.documentElement.scrollWidth - document.documentElement.clientWidth;
@@ -132,10 +138,12 @@ try {
         failures.push(`${path} at ${width} px: answered ${answer ? answer.status() : "nothing"}`);
         continue;
       }
-      for (const contents of ["demo", "long"]) {
+      for (const contents of ["demo", "long", "long and opened"]) {
         if (contents === "long") await page.evaluate(lengthen);
+        if (contents === "long and opened") await page.evaluate(open);
         await settled(page);
-        const { page: over, card } = await page.evaluate(measure, FOLDING.includes(path));
+        // The form of a row, opened, may scroll its card: only the page is measured then.
+        const { page: over, card } = await page.evaluate(measure, FOLDING.includes(path) && contents !== "long and opened");
         checks++;
         worst = Math.max(worst, over, card);
         if (over > 0) failures.push(`${path} at ${width} px, ${contents} contents: the page scrolls sideways by ${over} px`);
@@ -145,7 +153,7 @@ try {
     await page.close();
   }
   for (const failure of failures) console.error(failure);
-  console.log(`layout check: ${paths.length} pages at ${WIDTHS.join(", ")} px, with the demo's contents and long ones: ${checks} checks, ${failures.length} failure(s), widest overflow ${worst} px`);
+  console.log(`layout check: ${paths.length} pages at ${WIDTHS.join(", ")} px, with the demo's contents, long ones, then every menu and form opened: ${checks} checks, ${failures.length} failure(s), widest overflow ${worst} px`);
 } finally {
   await browser.close();
 }

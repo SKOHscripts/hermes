@@ -190,7 +190,7 @@ class ThemeTest {
         assertEquals("<p> · last refresh <span class=\"mono\">2026-03-18 09:30</span></p>", flat(createHTML().p { refreshed("2026-03-18 09:30") }))
     }
 
-    /** application-theme R12: the filters of a list are one form, the state a segmented row with its counts in the monospace; a table of work items writes numbers, versions and days in the monospace and each label as a chip. */
+    /** application-theme R12, R19: the filters of a list are one form, the state a segmented row with its counts in the monospace, the search and "Filter" one piece of the line; a table of work items writes numbers, versions and days in the monospace and each label as a chip. */
     @Test
     fun showsFiltersOnOneLine() = runTest {
         val err = mutableListOf<String>()
@@ -206,7 +206,8 @@ class ThemeTest {
                 assertEquals(listOf("All" to "false", "Open" to "true", "Closed" to "false"), segments)
                 // Then the lists and "Filter", in the same form.
                 assertEquals(listOf("milestone", "label", "type"), Regex("<select name=\"([a-z]+)\">").findAll(form).map { it.groupValues[1] }.toList())
-                assertTrue(form.endsWith(">Filter</button>"), form)
+                // The search and "Filter" wrap as one (R19).
+                assertTrue(Regex("<span class=\"filters-send\"><input type=\"search\" name=\"search\"[^>]*><button name=\"state\" type=\"submit\" value=\"open\">Filter</button></span>$").containsMatchIn(form), form)
                 // The inventory, after the tables that the folded panels hold.
                 val table = html.substringAfter("<form action=\"/work-items/bulk?state=open\"").substringBefore("</table>")
                 for (part in listOf(

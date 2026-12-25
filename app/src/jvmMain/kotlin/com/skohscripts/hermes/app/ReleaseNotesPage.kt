@@ -476,7 +476,7 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
     p {
         label {
             +"${message("releaseNote.addParents")} "
-            textInput(name = "parents") { size = "30" }
+            textInput(name = "parents")
         }
         +" "
         button(type = ButtonType.submit) { +message("releaseNote.add") }
