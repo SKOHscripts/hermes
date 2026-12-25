@@ -116,8 +116,8 @@ internal val ApplicationCall.viewer: Viewer? get() = attributes.getOrNull(VIEWER
 /** Whether the page at [address] opens for this viewer (roles-permissions R10); an application without gate opens all of them. */
 internal fun Viewer?.mayRead(address: String): Boolean = permissionFor(HttpMethod.Get, address).let { it == null || this == null || it in permissions }
 
-/** The addresses of signing in and out, which ask for nothing (roles-permissions R9). */
-private val SIGN_IN = setOf("/login", "/login/setup", "/logout")
+/** The addresses of signing in and out, which ask for nothing (roles-permissions R9), and of the unlock, which is before them (encryption R16). */
+private val SIGN_IN = setOf("/login", "/login/setup", "/logout", "/unlock")
 
 /** The right that [path] asks for under [method], or `null` for none (roles-permissions R10). */
 /** Whether a call reads the theme, which asks for nobody (application-theme R2). */

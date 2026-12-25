@@ -11,6 +11,18 @@
     if (path === location.pathname) scrollTo(0, y);
   } catch (e) { /* no storage, or a value that is not ours */ }
   addEventListener("submit", keep);
+  // Shows what is typed in a passphrase field, and hides it again (docs/spec/encryption.md, § Non-functional requirements).
+  for (const button of document.querySelectorAll("button[data-shows]")) {
+    const field = document.getElementById(button.dataset.shows);
+    const [show, hide] = [button.textContent, button.dataset.hide];
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const shown = field.type === "password";
+      field.type = shown ? "text" : "password";
+      button.textContent = shown ? hide : show;
+      button.setAttribute("aria-pressed", String(shown));
+    });
+  }
   addEventListener("click", (event) => {
     const link = event.target.closest && event.target.closest("a[href]");
     if (link && link.origin === location.origin && link.pathname === location.pathname) keep();

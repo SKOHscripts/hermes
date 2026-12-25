@@ -47,7 +47,8 @@ set of rights, and a page that a role may not use says so instead of acting.
 - **R4.** Until an enabled role that has "settings and roles" has a password, the application is open: nobody
   signs in and everything is allowed. Every page then says under its navigation "Anyone who reaches this
   application can do everything in it." with a link "Set an administrator password" to the sign-in page
-  (CFG-16).
+  (CFG-16). On an encrypted installation, "anyone" is anyone who typed its passphrase in their browser
+  (`encryption.md` R16).
 - **R5.** While the application is open, the sign-in page asks for a password and its confirmation.
   `POST /login/setup` refuses a password of less than 8 characters ("The password needs 8 characters or more.")
   and two entries that differ ("The two passwords differ."), each with the form again; otherwise it creates the
@@ -71,7 +72,9 @@ set of rights, and a page that a role may not use says so instead of acting.
 
 - **R9.** Once an administrator exists, every address but the sign-in page, its two forms and the sign-out goes
   to the sign-in page for a request that carries no accepted cookie, whatever its method (CFG-19). A share link
-  and the view it opens are the exception (`exports-and-sharing.md` R10, R11).
+  and the view it opens are the exception (`exports-and-sharing.md` R10, R11). While an encrypted installation is
+  locked, nobody signs in: the roles are in the store, which opens with the passphrase (`encryption.md` R2); a
+  person signed in before stays so once it is unlocked.
 - **R10.** Every address asks for one right, by its path and its method (§ Business rules and data), and an
   address that the table does not name asks for "settings and roles". A request whose role lacks the right is
   answered 403 with "The role <role> cannot do this: it lacks the right "<right>"." and nothing is done (CFG-07,
@@ -127,6 +130,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   |---|---|---|
   | `/` | none | |
   | `/login`, `/login/setup`, `/logout` | none | none |
+  | `/unlock` (`encryption.md` R3) | none | none |
   | `/roles` and under | `settings.admin` | `settings.admin` |
   | `/shared/<token>` | none | |
   | `/history` | `history.read` | |
@@ -138,7 +142,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/refresh`, `/refresh/history` | | `delivery.read` |
   | `/milestones`, `/themes` and under, `/sync` and under | `delivery.read` | `project.manage` |
   | `/work-items` and under, `/work-items.csv`, `/categorisation` and under, `/to-do` and under, `/report` | `delivery.read` | `workItems.write` |
-  | anything else | `settings.admin` | `settings.admin` |
+  | anything else, as `/protect` and `/settings/passphrase` (`encryption.md` R9, R11) | `settings.admin` | `settings.admin` |
 
 - **The delivery pages** are those that read the cache of the delivery tracker: the work items, "To do", the
   categorisation, the milestones, the themes, the report and the sync page. Refreshing the cache changes

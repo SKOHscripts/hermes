@@ -7,6 +7,8 @@ import com.skohscripts.hermes.core.profile.ProfileRule
 import com.skohscripts.hermes.core.profile.ValueType
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.storage.Protection
+import com.skohscripts.hermes.storage.ProtectionFile
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.Application
@@ -32,6 +34,7 @@ import kotlinx.html.details
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
+import kotlinx.html.h3
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
@@ -120,7 +123,11 @@ internal fun stateOf(secret: Secret, env: Map<String, String>, keyring: Keyring)
     }
 }
 
-/** `hermes --check-keyring` (settings R6): what gives each secret of [profile], without any secret. */
+/**
+ * `hermes --check-keyring` (settings R6): what gives each secret of [profile], without any secret; then, on an
+ * encrypted installation, whether the keyring holds its passphrase, without the passphrase nor its length
+ * (encryption R17).
+ */
 internal fun checkKeyring(path: String, profile: Profile, env: Map<String, String>, keyring: Keyring, out: (String) -> Unit) {
     out("Profile: $path")
     out("Session bus: DBUS_SESSION_BUS_ADDRESS is ${if (env["DBUS_SESSION_BUS_ADDRESS"].isNullOrEmpty()) "not set" else "set"}")
@@ -131,6 +138,40 @@ internal fun checkKeyring(path: String, profile: Profile, env: Map<String, Strin
             is SecretState.Missing -> "not in the keyring" + found.answer?.let { " (the keyring answered: $it)" }.orEmpty()
         }
         out("${secret.account}: $state")
+    }
+    val directory = dataDirectory(env)
+    // A key file that cannot be read is said by the start, not here.
+    if (runCatching { ProtectionFile.read(directory) }.getOrNull() !is Protection.Encrypted) return
+    val state = try {
+        if (keyring.get(passphraseAccount(directory)).isNullOrEmpty()) "not in the keyring" else "present in the keyring"
+    } catch (e: KeyringException) {
+        "not in the keyring (the keyring answered: ${e.message})"
+    }
+    out("passphrase of $directory: $state")
+}
+
+/** What the settings page says of the encryption of the installation (encryption R9, R11): how to encrypt one in clear, and the passphrase of an encrypted one. */
+private fun FlowContent.encryption(door: Door) {
+    val directory = "${door.directory}"
+    h2 { +message("settings.encryption") }
+    if (door.state !is DoorState.Unlocked) {
+        p { +message("settings.encryption.clear", directory) }
+        p { a(href = "/protect", classes = LINK_BUTTON) { +message("settings.encryption.encrypt") } }
+        return
+    }
+    p { +message("settings.encryption.on") }
+    p {
+        +when (val copy = door.keyringCopy) {
+            is KeyringCopy.Refused -> message("keyring.unavailable", copy.answer)
+            else -> message("settings.encryption.keyring", directory)
+        }
+    }
+    h3 { +message("settings.passphrase.heading") }
+    form(action = "/settings/passphrase", method = FormMethod.post) {
+        passphraseField("current", message("settings.passphrase.current"), new = false)
+        passphraseField("passphrase", message("settings.passphrase.new"), new = true)
+        passphraseField("again", message("settings.passphrase.again"), new = true)
+        p { button(type = ButtonType.submit) { +message("settings.passphrase.submit") } }
     }
 }
 
@@ -208,7 +249,7 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
  * The settings page (settings R1 to R5): the profile of [file] as a form, and the secrets of [profile] in [keyring].
  * A demo has no [file]: it shows no form.
  */
-internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder: Path?, env: Map<String, String>, keyring: Keyring?, notice: Notice) {
+internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder: Path?, env: Map<String, String>, keyring: Keyring?, notice: Notice, door: Door? = null) {
     val secrets = secretsOf(profile)
     val sections = listOf("" to PROFILE_RULES.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
         PROFILE_RULES.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to PROFILE_RULES.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
@@ -254,6 +295,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                 p { button(type = ButtonType.submit) { +message("settings.secrets.save") } }
             }
             if (viewer != null && Permission.ADMIN_SETTINGS !in viewer.permissions) return@body
+            door?.let { encryption(it) }
             h2 { +message("settings.profile") }
             if (json == null) {
                 p { +message("settings.unreadable") }

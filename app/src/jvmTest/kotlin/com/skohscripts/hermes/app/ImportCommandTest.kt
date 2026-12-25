@@ -15,7 +15,12 @@ import com.skohscripts.hermes.core.queues.Initiative
 import com.skohscripts.hermes.core.releasenotes.NoteSection
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.storage.DescriptionBackup
+import com.skohscripts.hermes.storage.Encrypting
+import com.skohscripts.hermes.storage.KeyUse
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.storage.Protection
+import com.skohscripts.hermes.storage.ProtectionFile
+import com.skohscripts.hermes.storage.notInClear
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -151,6 +156,87 @@ class ImportCommandTest {
         assertEquals(listOf("option --profile needs a value", USAGE), launched(file.path, "--profile"))
         assertTrue(launched("${file.path}.missing").single().startsWith("cannot read ${file.path}.missing: "))
         assertTrue("hermes import FILE [--profile PATH] [--write]" in USAGE)
+    }
+
+    /**
+     * encryption R5: on an encrypted installation, the import asks for the passphrase on the terminal: the right one
+     * opens the cache with its key, a wrong one, or none, stops with code 2 and changes nothing; what was typed is
+     * cleared; a missing key file is said, and nothing is asked.
+     */
+    @Test
+    fun asksForThePassphrase() = runTest {
+        createDataDirectory(folder)
+        val (protection, installation) = ProtectionFile.choose("correct horse battery".toCharArray(), 1_000)
+        Encrypting(folder).encrypt(protection, installation)
+        val key = installation.of(KeyUse.CACHE)
+        val cache = folder.resolve("hermes.db")
+        fun <T> opened(block: (LocalStore) -> T): T = LocalStore.open(cache, clock, key).use(block)
+        opened { store ->
+            store.replaceProjectCache(api, project, listOf(item(1, "0.2", "state::doing")), emptyList()) { _, item, _ ->
+                TrackedItem(item.copy(releaseSince = "2026-03-01", stateSince = "2026-03-02"))
+            }
+        }
+        fun links() = opened { LinkStore(it, profile.deliveryTracker).all().map { link -> link.request } }
+        var asked = 0
+        val typed = mutableListOf<CharArray>()
+        fun run(passphrase: String?, vararg options: String): Int {
+            out.clear()
+            err.clear()
+            file.writeText(export(links = link(4021, "1")))
+            return importCommand(listOf(file.path, "--profile", profilePath) + options, env, out::add, err::add, clock) {
+                asked++
+                passphrase?.toCharArray()?.also(typed::add)
+            }
+        }
+        val before = Files.readAllBytes(cache).toList()
+        for (wrong in listOf("correct horse batterx", "", null)) {
+            assertEquals(2, run(wrong, "--write"), "$wrong")
+            assertEquals(listOf("This is not the passphrase of this installation."), err)
+            assertEquals(emptyList(), out)
+        }
+        assertEquals(before, Files.readAllBytes(cache).toList())
+        assertEquals(emptyList(), links())
+
+        assertEquals(0, run("correct horse battery"))
+        assertEquals("Nothing was written: run again with --write.", out.last())
+        assertEquals(emptyList(), links())
+        assertEquals(0, run("correct horse battery", "--write"))
+        assertEquals(emptyList(), err)
+        assertEquals(listOf(4021L), links())
+        assertEquals(5, asked)
+        assertTrue(typed.all { characters -> characters.all { it == '\u0000' } }, "what was typed is cleared")
+        assertTrue(notInClear(cache), "the cache stays encrypted")
+
+        // The launcher reads the passphrase on the terminal of the machine.
+        out.clear()
+        val machine = Machine(appPath = null, readPassphrase = { "correct horse batterx".toCharArray() }) { }
+        assertEquals(Launch.Exit(2), launch(listOf("import", file.path, "--profile", profilePath), env, MemoryKeyring(), out::add, err::add, machine) { null })
+        assertEquals(listOf("This is not the passphrase of this installation."), err)
+
+        // Without its key file, the installation is not asked for a passphrase that could open nothing.
+        Files.delete(folder.resolve(ProtectionFile.NAME))
+        assertEquals(2, run("correct horse battery", "--write"))
+        assertEquals(listOf("The data of $folder is encrypted and its key file protection.json is missing: put the file back from a backup, or move the directory away to start over."), err)
+        assertEquals(5, asked)
+    }
+
+    /** encryption R5, R15: an installation in clear, or one that never chose, is imported as before: no passphrase is asked, and the import decides nothing. */
+    @Test
+    fun asksNoPassphraseInClear() = runTest {
+        refreshed()
+        var asked = 0
+        fun run(): Int {
+            out.clear()
+            file.writeText(export(links = link(4021, "1")))
+            return importCommand(listOf(file.path, "--profile", profilePath), env, out::add, err::add, clock) { null.also { asked++ } }
+        }
+        assertEquals(0, run())
+        assertEquals(Protection.Undecided, ProtectionFile.read(folder))
+        inClear(env)
+        assertEquals(0, run())
+        assertEquals(Protection.Clear, ProtectionFile.read(folder))
+        assertEquals(0, asked)
+        assertEquals(emptyList(), err)
     }
 
     /**

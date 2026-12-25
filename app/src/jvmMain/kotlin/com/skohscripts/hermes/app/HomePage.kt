@@ -13,21 +13,32 @@ import kotlinx.html.h2
 import kotlinx.html.h3
 import kotlinx.html.li
 import kotlinx.html.p
+import kotlinx.html.role
 import kotlinx.html.section
 import kotlinx.html.ul
 
 internal const val DOCUMENTATION = "https://skohscripts.github.io/hermes/"
 
-/** The home page (skeleton R11): one tile per page that the navigation shows to the viewer, under its heading. */
-internal fun Application.homePage() {
+/**
+ * The home page (skeleton R11): one tile per page that the navigation shows to the viewer, under its heading. It
+ * is the page shown after an unlock, so it says what the unlock left to say (encryption R10).
+ */
+internal fun Application.homePage(notice: Notice? = null) {
     routing {
         get("/") {
             val viewer = call.viewer
+            val shown = notice?.take()
             call.respondHtml {
                 pageHead(message("home.pageTitle"))
                 body {
                     pagesNav("/", viewer)
                     h1 { +message("home.heading") }
+                    shown?.let {
+                        p {
+                            role = "status"
+                            +it
+                        }
+                    }
                     p { +message("home.intro") }
                     // The tiles stand under the headings of the navigation, the home page itself aside.
                     for (heading in headingsFor(viewer).drop(1)) {

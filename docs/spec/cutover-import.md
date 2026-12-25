@@ -51,7 +51,9 @@ links, the same drafts and the same dates as the reference, and the reference ca
 - **R5.** Before it writes, the import checks, in this order, and stops at the first that fails, with exit code 2
   and one sentence that says what to do:
   1. the profile loads, as at a start of the application (`skeleton.md` R6);
-  2. no HERMES runs on the data folder (`desktop.md` R3): the import holds its lock while it works;
+  2. no HERMES runs on the data folder (`desktop.md` R3): the import holds its lock while it works; on an
+     encrypted installation it then asks for the passphrase on the terminal, and stops on a wrong one
+     (`encryption.md` R5);
   3. the project of the export is the project of the profile's delivery tracker, compared as texts without the
      spaces around them;
   4. the cache of the project was refreshed at least once (`storage.md` R12): the entry days of R9 are set on its

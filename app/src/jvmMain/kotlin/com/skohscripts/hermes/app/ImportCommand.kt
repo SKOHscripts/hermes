@@ -14,12 +14,15 @@ import com.skohscripts.hermes.core.links.workItemIds
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.KeyUse
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.storage.ProtectionFile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.LocalDate
@@ -38,7 +41,15 @@ private const val IMPORT_EXPORTED_AT = "import.exportedAt"
  * checks that the application can take it, and prints what it writes, or would write without `--write`. The exit
  * code: 0 when the report was printed, 2 otherwise.
  */
-internal fun importCommand(args: List<String>, env: Map<String, String>, out: (String) -> Unit, err: (String) -> Unit, clock: Clock = Clock.systemUTC()): Int {
+internal fun importCommand(
+    args: List<String>,
+    env: Map<String, String>,
+    out: (String) -> Unit,
+    err: (String) -> Unit,
+    clock: Clock = Clock.systemUTC(),
+    /** Reads the passphrase of an encrypted installation on the terminal, without echo (encryption R5). */
+    readPassphrase: () -> CharArray? = { null },
+): Int {
     var file: String? = null
     var profilePath: String? = null
     var write = false
@@ -77,7 +88,23 @@ internal fun importCommand(args: List<String>, env: Map<String, String>, out: (S
         null
     }
     try {
-        val store = openStore(env, err, clock) ?: return 2
+        // An encrypted installation opens with its passphrase; an undecided one works in clear, and decides nothing (encryption R5).
+        val key = when (val standing = if (Files.isDirectory(folder)) doorState(folder) else DoorState.Undecided) {
+            is DoorState.Locked -> {
+                val typed = readPassphrase() ?: CharArray(0)
+                try {
+                    ProtectionFile.unlock(standing.protection, typed)?.of(KeyUse.CACHE) ?: return 2.also { err("This is not the passphrase of this installation.") }
+                } finally {
+                    typed.fill('\u0000')
+                }
+            }
+            is DoorState.Broken -> return 2.also {
+                err(standing.why?.let { "The key file of $folder cannot be used ($it): put the file back from a backup, or move the directory away to start over." }
+                    ?: "The data of $folder is encrypted and its key file ${ProtectionFile.NAME} is missing: put the file back from a backup, or move the directory away to start over.")
+            }
+            else -> null
+        }
+        val store = openStore(env, err, clock, key) ?: return 2
         return store.use { import(export, profile, Json.parseToJsonElement(File(path).readText()), it, folder, write, out, err, clock) }
     } finally {
         lock?.release()

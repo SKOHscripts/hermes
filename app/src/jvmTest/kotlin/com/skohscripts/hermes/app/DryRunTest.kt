@@ -221,7 +221,7 @@ class DryRunTest {
     /** dry-run R3: the option goes with those of a start, keeps the mode on whatever was chosen, leaves the choice as it is, and the start says so; a second launch says that it changes nothing; `import` and `token set` do not take it. */
     @Test
     fun theOptionForcesTheMode() = runTest {
-        val env = mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to createTempDirectory("hermes-data").toString())
+        val env = inClear(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to createTempDirectory("hermes-data").toString()))
         val out = mutableListOf<String>()
         suspend fun start(vararg args: String): Launch {
             out.clear()

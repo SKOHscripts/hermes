@@ -18,12 +18,18 @@ import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.BaseContent
 import com.skohscripts.hermes.storage.BaseCopy
 import com.skohscripts.hermes.storage.BaseCounts
+import com.skohscripts.hermes.storage.CopyKeys
+import com.skohscripts.hermes.storage.InstallationKey
+import com.skohscripts.hermes.storage.KeyUse
 import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.NewerStoreException
 import com.skohscripts.hermes.storage.ProjectCounts
 import com.skohscripts.hermes.storage.RecordCounts
+import com.skohscripts.hermes.storage.Sealed
+import com.skohscripts.hermes.storage.StoreFiles
+import com.skohscripts.hermes.storage.notInClear
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -43,10 +49,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The file of the learning base in the data directory, apart from the cache (machine-learning R41). */
-internal const val LEARNING_FILE = "learning.db"
+internal const val LEARNING_FILE = StoreFiles.LEARNING
 
 /** The directory of the automatic copies of the learning base, in the data directory (machine-learning R42). */
-internal const val COPIES_DIRECTORY = "backups"
+internal const val COPIES_DIRECTORY = StoreFiles.COPIES
 
 /** The work items whose history is read from the tracker after each refresh, at most (machine-learning R57). */
 internal const val FIRST_READING_LIMIT = 500
@@ -77,6 +83,8 @@ internal class Record(
     private val directory: Path,
     private val err: (String) -> Unit,
     private val clock: Clock = Clock.systemUTC(),
+    /** The keys of an encrypted installation, which its copies are written with (encryption R12). */
+    keys: CopyKeys? = null,
 ) : AutoCloseable {
     // Two pages may refresh at once, and the first reading writes beside them: each write reads the base's copies
     // before it writes, so they take turns.
@@ -84,7 +92,7 @@ internal class Record(
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var reading: Job? = null
     private var copying: Job? = null
-    private val copies = LearningCopies(directory.resolve(COPIES_DIRECTORY))
+    private val copies = LearningCopies(directory.resolve(COPIES_DIRECTORY), keys)
     private val keeps = profile.learning ?: LearningSettings()
 
     /** Why the last automatic copy failed, for the learning page; `null` once a copy went well (machine-learning R42). */
@@ -297,26 +305,42 @@ internal class Record(
 }
 
 /** The name a damaged base is set aside under, with its day, in the data directory (machine-learning R43). */
-internal const val DAMAGED_PREFIX = "learning-damaged-"
+internal const val DAMAGED_PREFIX = StoreFiles.ASIDE
 
-/** The bases set aside in the data [directory], which wait for the administrator (machine-learning R43). */
+/**
+ * The bases set aside in the data [directory], which wait for the administrator (machine-learning R43): as they
+ * were, or sealed when the installation was encrypted after them (encryption R8).
+ */
 internal fun basesSetAside(directory: Path): List<Path> {
     if (!Files.isDirectory(directory)) return emptyList()
-    return Files.list(directory).use { files -> files.toList() }.filter { it.fileName.toString().let { name -> name.startsWith(DAMAGED_PREFIX) && name.endsWith(".db") } }.sorted()
+    return Files.list(directory).use { files -> files.toList() }
+        .filter { it.fileName.toString().let { name -> name.startsWith(DAMAGED_PREFIX) && (name.endsWith(".db") || name.endsWith(".db" + StoreFiles.SEALED)) } }.sorted()
 }
 
 /**
  * Sets the base [file] aside under a name of the [day] that no file bears; the new name (machine-learning R43). A
  * journal or a write-ahead log that SQLite left beside it goes with it: SQLite deletes the stale ones itself, and
- * one it kept would be replayed into the base that replaces this one.
+ * one it kept would be replayed into the base that replaces this one. On an encrypted installation, a file that is
+ * in clear, put there from outside HERMES, is sealed with the key [seal] of the copies, so that nothing of it stays
+ * readable (encryption R7); the base that HERMES encrypted is kept as it is.
  */
-private fun setAside(file: Path, day: String): Path {
+private fun setAside(file: Path, day: String, seal: ByteArray? = null): Path {
     val directory = file.parent
-    val aside = generateSequence(1) { it + 1 }.map { directory.resolve(DAMAGED_PREFIX + day + (if (it == 1) "" else "-$it") + ".db") }.first { !Files.exists(it) }
-    Files.move(file, aside)
-    for (suffix in listOf("-journal", "-wal", "-shm")) {
+    val sealed = seal != null && !notInClear(file)
+    val end = if (sealed) ".db" + StoreFiles.SEALED else ".db"
+    val aside = generateSequence(1) { it + 1 }.map { directory.resolve(DAMAGED_PREFIX + day + (if (it == 1) "" else "-$it") + end) }.first { !Files.exists(it) }
+    fun put(from: Path, to: Path) {
+        if (sealed) {
+            Sealed.output(Files.newOutputStream(to), seal!!).use { Files.copy(from, it) }
+            Files.delete(from)
+        } else {
+            Files.move(from, to)
+        }
+    }
+    put(file, aside)
+    for (suffix in StoreFiles.BESIDE) {
         val beside = directory.resolve(file.fileName.toString() + suffix)
-        if (Files.exists(beside)) Files.move(beside, directory.resolve(aside.fileName.toString() + suffix))
+        if (Files.exists(beside)) put(beside, directory.resolve(aside.fileName.toString().removeSuffix(end) + ".db" + suffix + if (sealed) StoreFiles.SEALED else ""))
     }
     return aside
 }
@@ -325,9 +349,11 @@ private fun setAside(file: Path, day: String): Path {
  * Opens the record of [profile] in the data [directory] (machine-learning R38, R41, R43): `null` for a profile that
  * turns the record off, whose base is then left as it is. A base that a newer HERMES wrote is left as it is too,
  * and nothing is recorded during the run. A base that does not open otherwise, or that fails its check, is set
- * aside, unchanged, and an empty one records in its place. Each case is said on the error output.
+ * aside, unchanged, and an empty one records in its place. Each case is said on the error output. On an encrypted
+ * installation the base opens with its key, drawn from the [key] of the installation, and a base set aside stays
+ * encrypted as it was (encryption R7).
  */
-internal fun openRecord(profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC()): Record? {
+internal fun openRecord(profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC(), key: InstallationKey? = null): Record? {
     if (profile.learning?.record == false) return null
     val file = directory.resolve(LEARNING_FILE)
     fun notRecorded(e: Exception): Record? {
@@ -335,21 +361,22 @@ internal fun openRecord(profile: Profile, directory: Path, err: (String) -> Unit
         err("The history of the work items is not recorded during this run.")
         return null
     }
+    val baseKey = key?.of(KeyUse.LEARNING)
     val base = try {
         createDataDirectory(directory)
-        LearningStore.open(file)
+        LearningStore.open(file, baseKey)
     } catch (e: NewerStoreException) {
         return notRecorded(e)
     } catch (e: Exception) {
         if (!Files.isRegularFile(file)) return notRecorded(e)
         try {
-            val aside = setAside(file, LocalDate.now(clock.withZone(ZoneId.systemDefault())).toString())
+            val aside = setAside(file, LocalDate.now(clock.withZone(ZoneId.systemDefault())).toString(), key?.of(KeyUse.COPIES))
             err("learning base $file: ${e.message}")
             err("The base was set aside as ${aside.fileName}, and an empty one records again; the copies of $COPIES_DIRECTORY/ are kept until it is dealt with.")
-            LearningStore.open(file)
+            LearningStore.open(file, baseKey)
         } catch (second: Exception) {
             return notRecorded(e)
         }
     }
-    return Record(base, profile, directory, err, clock)
+    return Record(base, profile, directory, err, clock, key?.let { CopyKeys(it.of(KeyUse.LEARNING), it.of(KeyUse.COPIES)) })
 }

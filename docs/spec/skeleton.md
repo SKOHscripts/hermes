@@ -68,7 +68,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `HERMES_DELIVERY_TRACKER_TOKEN` when it is set and not empty, otherwise from the system keyring (service "HERMES",
   account "<profile name>/delivery-tracker"). When neither holds one, or the keyring cannot be read, it stops with
   "no token for the delivery tracker of profile <name>: run `hermes token set` or set HERMES_DELIVERY_TRACKER_TOKEN"
-  and, for an unreadable keyring, the keyring's error (CFG-03, keyring read only).
+  and, for an unreadable keyring, the keyring's error (CFG-03, keyring read only). The same service keeps, under the
+  account "passphrase/<data directory>", the copy of the passphrase of an encrypted installation (`encryption.md`
+  R10), which no start reads to open anything.
 - **R9.** When the owner runs `hermes token set [--profile PATH]`, HERMES reads one line from the standard input
   without echoing it when it is a terminal, stores it in the keyring under the account of R8, replacing any previous
   one, and prints "Token stored in the keyring for profile <name>." An empty line stores nothing and stops with
@@ -83,7 +85,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
   reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
   opens its local store (`storage.md` R14). While the dry run is on, by the choice kept or by `--dry-run`, a second line
-  says so (`dry-run.md` R2, R3). A second launch on the same data folder starts nothing (`desktop.md` R3).
+  says so (`dry-run.md` R2, R3). A second launch on the same data folder starts nothing (`desktop.md` R3). An
+  installation that is encrypted, or that has not said how it is protected, listens before it opens its store, and
+  prints the line of `encryption.md` R1 or R9 in place of this one, which it prints when its store opens.
 - **R11.** When `GET /` is requested, HERMES answers the home page "HERMES": one tile per page of the navigation, in
   its order and under the headings of the navigation (`application-theme.md` R4), with the name of the page, which
   links to it, one sentence that says what the page is for, and the list of what can be done there; then a link
