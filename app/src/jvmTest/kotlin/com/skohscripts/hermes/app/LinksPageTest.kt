@@ -77,14 +77,18 @@ class LinksPageTest {
 
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/links").bodyAsText())?.groupValues?.get(1)
 
-    /** links R3: the page lists the links by request number with their cached work items and the menu of the forms of each, then the creation form in a folded panel; without a request tracker it says so. */
+    /** The notice of an action that failed (application-theme R27). */
+    private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/links").bodyAsText())?.groupValues?.get(1)
+
+    /** links R3: the page lists the links by request number with their cached work items and the menu of the forms of each, the creation form in a folded panel above the tables, open when no link is recorded; without a request tracker it says so. */
     @Test
     fun listsTheLinks() {
         pages { client ->
             val empty = client.get("/links").bodyAsText()
             assertTrue("<p class=\"empty\">No link recorded.</p>" in empty && "<table" !in empty && "class=\"figures\"" !in empty, empty)
-            // The form that records the first link is there all the same.
+            // The form that records the first link is there all the same, open: the page has nothing else to show.
             assertTrue("<form action=\"/links\" method=\"post\">" in empty, empty)
+            assertTrue(Regex("<p class=\"empty\">No link recorded.</p>\\s*<details class=\"fold\" open=\"open\">\\s*<summary>New link ").containsMatchIn(empty), empty)
             links.change { listOf(RequestLink(205, listOf(13, 12, 99)), RequestLink(101)) }
             val answer = client.get("/links")
             assertEquals(HttpStatusCode.OK, answer.status)
@@ -110,8 +114,9 @@ class LinksPageTest {
                 listOf(listOf("Request", "Work items", "Edit"), listOf("#101", "no work item"), listOf("#205", "#13 Old import closed #12 Export <the> list #99")),
                 rows(html).mapIndexed { index, row -> if (index == 0) listOf(row[0], row[5], row.last()) else listOf(row[0], row[5]) },
             )
-            // The page opens on the links: what changes them comes after the tables.
-            assertTrue(html.indexOf("</table>") < html.indexOf("<summary>New link "), html)
+            // The panel of a new link stands above the tables, after the figures and before the filters, folded: its main button is a press away on the first screen.
+            assertTrue(html.indexOf("class=\"figures\"") < html.indexOf("<summary>New link ") && html.indexOf("<summary>New link ") < html.indexOf("class=\"filters\""), html)
+            assertTrue(html.indexOf("<summary>New link ") < html.indexOf("<table") && "<details class=\"fold\" open" !in html, html)
             for (name in listOf("Request number", "Work item numbers, separated by commas")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(html), name)
         }
         // Without an address for requests, the number is not a link.
@@ -143,10 +148,10 @@ class LinksPageTest {
             assertEquals(listOf(RequestLink(101), RequestLink(150, listOf(12)), RequestLink(205, listOf(12, 13))), links.all())
 
             client.form("/links", "request" to "205", "workItems" to "99")
-            assertEquals("Request #205 already has a link: change it in the list.", client.notice())
+            assertEquals("Request #205 already has a link: change it in the list.", client.failure())
             for (bad in listOf("", "x", "0", "-4", "1.5")) {
                 client.form("/links", "request" to bad, "workItems" to "12")
-                assertEquals("A link needs the number of a request.", client.notice(), bad)
+                assertEquals("A link needs the number of a request.", client.failure(), bad)
             }
             assertEquals(HttpStatusCode.Forbidden, client.form("/links", "request" to "300", origin = "https://elsewhere.example.org").status)
             assertEquals(3, links.all().size)
@@ -226,7 +231,7 @@ class LinksPageTest {
         assertEquals(RequestLink(102), links.all().last())
         for (bad in listOf("-1", "1.5", "high")) {
             client.form("/links", "request" to "103", "priority" to bad)
-            assertEquals("A priority is a whole number, 0 or more: nothing was changed.", client.notice(), bad)
+            assertEquals("A priority is a whole number, 0 or more: nothing was changed.", client.failure(), bad)
         }
         assertEquals(listOf(101L, 102L), links.all().map { it.request })
 
@@ -251,7 +256,7 @@ class LinksPageTest {
         for ((field, bad) in listOf("priority" to "-2", "arbitration" to "soon")) {
             val answer = client.form("/links/101", "workItems" to "", field to bad, "back" to "batch=Batch+A")
             assertEquals(HttpStatusCode.SeeOther to "/links?batch=Batch+A", answer.status to answer.headers[HttpHeaders.Location])
-            assertEquals("A priority is a whole number, 0 or more: nothing was changed.", client.notice())
+            assertEquals("A priority is a whole number, 0 or more: nothing was changed.", client.failure())
         }
         assertEquals(rated.copy(workItems = listOf(12, 13)), links.all().first())
         // Blank fields clear the owner's rating and the arbitration, and nobody else's.
@@ -264,7 +269,7 @@ class LinksPageTest {
     fun deletesALink() = pages { client ->
         links.change { listOf(RequestLink(101, listOf(12)), RequestLink(205, listOf(13))) }
         client.form("/links/205/delete")
-        assertEquals("Tick the box to delete the link of request #205.", client.notice())
+        assertEquals("Tick the box to delete the link of request #205.", client.failure())
         assertEquals(2, links.all().size)
         assertEquals(HttpStatusCode.Forbidden, client.form("/links/205/delete", "confirm" to "on", origin = "https://elsewhere.example.org").status)
         assertEquals(HttpStatusCode.NotFound, client.form("/links/999/delete", "confirm" to "on").status)
@@ -303,7 +308,7 @@ class LinksPageTest {
             val answer = client.form("/links/sync")
             assertEquals(HttpStatusCode.SeeOther to "/links", answer.status to answer.headers[HttpHeaders.Location])
             val html = client.get("/links").bodyAsText()
-            assertTrue("<p role=\"status\">Synchronised: 2 requests read, 1 failed, 1 sub-request discovered.</p>" in html, html)
+            assertTrue("${FAILED_NOTICE}Synchronised: 2 requests read, 1 failed, 1 sub-request discovered.</p>" in html, html)
             assertEquals(listOf("sync: #205: request #205 was not found (HTTP 404)"), err)
             // One table per batch, which its caption names: the heading once, then the rows by request.
             val table = rows(html).let { all -> listOf(all[0]) + all.drop(1).map { listOf(request(it[0])) + it.drop(1) }.filter { it[0].startsWith("#") }.sortedBy { it[0] } }
@@ -356,7 +361,7 @@ class LinksPageTest {
             client.form("/links/sync")
             val html = client.get("/links").bodyAsText()
             assertTrue(
-                "<p role=\"status\">Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 2 changed, 1 failed; related marks added: 1.</p>" in html,
+                "${FAILED_NOTICE}Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 2 changed, 1 failed; related marks added: 1.</p>" in html,
                 html,
             )
             assertEquals(listOf("state::solvable", "version:2.1"), fake.workItem(PROJECT, 12).labels)
@@ -377,7 +382,7 @@ class LinksPageTest {
 
             // A second sync has nothing to change, and tries the failed ones again.
             client.form("/links/sync")
-            assertEquals("Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 0 changed, 1 failed; related marks added: 0.", client.notice())
+            assertEquals("Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 0 changed, 1 failed; related marks added: 0.", client.failure())
             assertEquals(listOf("state::solvable", "version:2.1"), fake.workItem(PROJECT, 12).labels)
             assertEquals(1, fake.links(PROJECT, 12).size)
         }

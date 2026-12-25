@@ -10,7 +10,8 @@ in the tracker. Files covered:
 
 Status: the overview and the report of a theme implemented on 2026-12-19 (#137), the writes of the theme labels and
 the themes without work item on 2026-12-19 (#138); the figures of the two pages, the states in chips and the folded
-form of a new theme (#204) on 2026-12-24. Tickets: #17, #137, #138, #204.
+form of a new theme (#204) on 2026-12-24. The dot of a theme (#244), fewer columns and the menu of a row (R4, R11
+as rewritten, #245) implemented on 2026-12-25. Tickets: #17, #137, #138, #204, #244, #245.
 
 ## 1. Business need
 
@@ -55,16 +56,19 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   line (`work-queues.md` R25, `application-theme.md` R10), then a card of figures (`application-theme.md` R11):
   "themes", those of R1 (SUB-07); "themes without work item", those of R10, "–" when the labels could not be read; and
   "open work items without theme", those of R5. Then comes a table with one row per theme, in the order of R1, a row a
-  step further to the right for each level of depth (SUB-10): its short name after the dot of its colour
-  (`application-theme.md` R22), linked to its report (SUB-26), with its
-  full label under it, in the monospace; its work items, closed, open, must-have and optional counts; its progress as a
-  bar with "<p> %" beside it and "<c> % closed" under them; its open items by state, each state in a chip with its
-  count, a near-final state followed by the chip "development done", in green (`application-theme.md` R8); and its open
-  items without state (SUB-01, SUB-08). When no cached work item bears a theme, the page says "No work item of the cache
-  bears a theme." and has no table. Above the table, the page shows the panel of the dependencies, with the order to
-  treat the themes in (`dependencies.md` R37, R38). When the profile has no `dependencies.themes`, the page says "The
-  profile <name> names no theme labels: `dependencies.themes` gives their prefix and their separator." and nothing else
-  under its header.
+  step further to the right for each level of depth (SUB-10), in five columns: its short name after the dot of its
+  colour (`application-theme.md` R22), linked to its report (SUB-26), with its full label under it, in the monospace;
+  its progress as a bar with "<p> %" beside it and, under them, "<c> of <n> closed (<s> %)", its closed work items
+  among all of them and their share; "Open", the count of its open items with, under it, "<m> must-have" and "<k>
+  optional", each only when it is not zero; "By state", its open items by state, each state in a chip with its count,
+  a near-final state followed by the chip "development done", in green, then "<n> without state" in a chip with an
+  outline when some have none (`application-theme.md` R8); and the menu of R11 (SUB-01, SUB-08). The table has no
+  column for the count of all the work items, of the closed, of the must-have, of the optional ones or of those
+  without state: each stands with the value it goes with. When no cached work item bears a theme, the page says "No
+  work item of the cache bears a theme." and has no table. Above the table, the page shows the panel of the
+  dependencies, with the order to treat the themes in (`dependencies.md` R37, R38). When the profile has no
+  `dependencies.themes`, the page says "The profile <name> names no theme labels: `dependencies.themes` gives their
+  prefix and their separator." and nothing else under its header.
 - **R5.** When the page of R4 is shown, HERMES lists under the table, under "Open work items without theme (<n>)",
   every open work item that bears no theme, in the order of the cache: its number, in the monospace and linked to
   the tracker, its title, and the link "Assign a theme" to its edit form on the page of work items (`backlog.md`
@@ -120,12 +124,12 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   tracker has a work item." when there is none. When the labels cannot be read, the page says "The labels of the
   tracker could not be read: the themes without work item are not listed.", shows the rest, and the failure is
   logged (SUB-11).
-- **R11.** When the page of R4 lists a theme, in its table or under R10, it gives it a folded part "Edit <label>", shown
-  as "Edit" with that label in the table (`application-theme.md` R15), with two forms: one with the name of the theme,
-  to change, and the button "Rename"; one with a box to tick, "Delete <label> and its sub-themes; the work items stay,
-  without them.", and the button "Delete". At its end the page has the folded panel "New theme", "its name and its
-  colour" (`application-theme.md` R11), with a form that has the name of the theme, to type after the prefix, its
-  colour, `#6699cc` at first, and the button "Create the theme" (BKL-07).
+- **R11.** When the page of R4 lists a theme, in its table or under R10, it gives it the menu "Edit"
+  (`application-theme.md` R13), named "Edit <label>" for who does not see the row, which opens two forms: one with the
+  name of the theme, to change, and the button "Rename"; one with a box to tick, "Delete <label> and its sub-themes;
+  the work items stay, without them.", and the button "Delete". At its end the page has the folded panel "New theme",
+  "its name and its colour" (`application-theme.md` R11), with a form that has the name of the theme, to type after
+  the prefix, its colour, `#6699cc` at first, and the button "Create the theme" (BKL-07).
 - **R12.** When the form "New theme" is sent (`POST /themes`), HERMES reads the name: the prefix of the theme
   labels is taken off when it was typed, in any case, and each level is trimmed. When a level is empty, it says "A
   theme needs a name, and each of its levels, separated by "<separator>", needs one too." and sends nothing. Else
@@ -195,9 +199,10 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   blocked item, and of a theme wholly closed (`ThemesTest.kt::weighsTheProgressOfATheme`).
 - R3: the states in workflow order, only those that have items, the near-final one marked
   (`ThemesTest.kt::countsTheOpenItemsByState`).
-- R4: the title, the navigation, the header, the three figures, each column of each row, the states in their chips,
-  the step of a sub-theme, the link of a report, a cache without theme, one theme, a profile without theme labels on
-  both pages (`ThemesPageTest.kt::showsTheOverviewOfTheThemes`).
+- R4: the title, the navigation, the header, the three figures, the five columns of each row with what stands under
+  the bar and under the count of the open items, a zero left out, the states in their chips, the step of a sub-theme,
+  the link of a report, a cache without theme, one theme, a profile without theme labels on both pages
+  (`ThemesPageTest.kt::showsTheOverviewOfTheThemes`).
 - R5: the open items without theme and none (`ThemesTest.kt::findsTheItemsWithoutTheme`); the list with its two
   links, its place under the table, a label of another family, and the sentence without any
   (`ThemesPageTest.kt::listsTheItemsWithoutTheme`).
@@ -213,8 +218,9 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 - R10: no theme without work item, two of them sorted with their forms, a label of another family left out, a parent
   that gains a child, their figure, their place on the page, and a tracker that fails
   (`ThemesPageTest.kt::listsTheThemesWithoutWorkItem`).
-- R11: the three forms and their fields, one folded part per theme, the folded panel of a new theme at the end of
-  the page (`ThemesPageTest.kt::showsTheFormsOfTheThemes`).
+- R11: the three forms and their fields, one menu per theme with its label, the folded panel of a new theme at
+  the end of the page (`ThemesPageTest.kt::showsTheFormsOfTheThemes`); a menu opened in each row changes neither
+  the height of its row nor the width of the page (`tools/layout_check.mjs`).
 - R12: the label and the colour sent, the prefix typed, a colour that is none, each kind of empty level, a refusal
   of the tracker, a form of another site (`ThemesPageTest.kt::createsATheme`).
 - R13: the two requests, the cache after them, an unchanged name, an empty level, an unknown theme, a name taken,
@@ -235,7 +241,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   history".
 - **The edit panel and the bulk bar inside the report** (the rest of SUB-04), and **the table of the open items
   with its badges** (the rest of SUB-20 and SUB-21, a lifted blocker struck through): the report has one list,
-  R9, and links the page of work items filtered on the theme, which edits (§ Decisions).
+  R9, and links the page of work items filtered on the theme, with every state (`backlog.md` R2), which edits
+  (§ Decisions).
 - **The colours of the states and of the importance** (a part of SUB-20): the list is made to be copied, and a
   copy keeps no stylesheet (`application-theme.md`, § Decisions).
 
@@ -287,6 +294,12 @@ None.
 
 ### Decisions and pitfalls
 
+- **Five columns for ten, and a menu for the forms of a row** (2026-12-25, #245, asked to the owner with the
+  approval): the counts of all, closed, open, must-have, optional and stateless items were six columns of small
+  numbers around one bar, and the row folded at every width. Each count now stands under the value it explains.
+  The two forms opened in the row and made it as tall as they were: they are the menu of a row
+  (`application-theme.md` R13). Rejected: dropping the full label under the name, as the audit proposed: it is the
+  one place that shows what the tracker calls the theme.
 - **The figures of a theme are a card, and its bar is gone from its report** (2026-12-24, #204): the report gave one
   line of seven counts and a bar. It now gives three figures, each with what details it (the progress with the share
   closed, the work items with the closed ones, the open ones with the must-have and the optional), and two more only

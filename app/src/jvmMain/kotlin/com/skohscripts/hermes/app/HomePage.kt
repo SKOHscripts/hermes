@@ -30,15 +30,9 @@ internal fun Application.homePage(notice: Notice? = null) {
             val shown = notice?.take()
             call.respondHtml {
                 pageHead(message("home.pageTitle"))
-                body {
-                    pagesNav("/", viewer)
+                page("/", viewer) {
                     h1 { +message("home.heading") }
-                    shown?.let {
-                        p {
-                            role = "status"
-                            +it
-                        }
-                    }
+                    lastNotice(shown)
                     p { +message("home.intro") }
                     // The tiles stand under the headings of the navigation, the home page itself aside.
                     for (heading in headingsFor(viewer).drop(1)) {

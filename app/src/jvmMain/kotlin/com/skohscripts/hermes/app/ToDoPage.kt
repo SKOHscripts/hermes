@@ -58,7 +58,7 @@ internal class ToDoModel(
     /** The objects of the profile that the plan needs and does not find (R23). */
     val lacks: List<String>,
     val refreshedAt: String?,
-    val notice: String?,
+    val notice: Said?,
     val today: String,
     val keptLimit: Int,
     val limit: Int,

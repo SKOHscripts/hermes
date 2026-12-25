@@ -21,8 +21,9 @@ in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, the pure engine (#70) and the run (#73), and on 2026-12-19 the requests in the
 run (#110) and the run in the application, with its preview (#112), and on 2026-12-23 the panels of the work items
-and themes pages (#114), and on 2026-12-25 the progress of a synchronisation and its time left (#113). Ticket: #70,
-#73, #110, #112, #113, #114.
+and themes pages (#114), and on 2026-12-25 the progress of a synchronisation and its time left (#113). The buttons
+of "Synchronise" beside its title (a part of R30, #245) implemented on 2026-12-25. Tickets: #70, #73, #110, #112,
+#113, #114, #245.
 
 ## 1. Business need
 
@@ -255,26 +256,26 @@ reference's order and applies them, so that native WALL-E replaces the generated
   request tracker is known, for each other request that a cached description declares, what the request tracker
   answers, a request that cannot be read staying unknown (the reading of DEP-23). It also gives it the requests of
   the links of each work item (`links.md` R15).
-- **R30.** When `POST /sync` is requested, HERMES does in order, one such operation at a time: the reads of the sync of
-  the requests (`links.md` R8 to R14), when the key of the request tracker is known, and the plan of its writes; the
-  refresh of the cache (`storage.md` R16); then, when the refresh succeeded and the profile holds the `dependencies`
-  object, the plan of the run (R15, R29) on what these writes would leave; then it sends the writes of the links and
-  those of the run, in the planned order (R22), and refreshes again when the run sent one, so that the pages show what
-  was written (PRV-07). While the dry run is on, or above 50 writes, it sends none and shows them (`dry-run.md` R6 to
-  R9). A refresh or a plan that fails is said in the notice, as "Dependency run
-  impossible: <error>" for the plan, and written on the standard error after "sync: "; the notes of the run are
-  written there as "sync: note: <note>", and each write that failed as "sync: #<n>: <text>: <error>". HERMES then
-  redirects (303) to `/sync`, whose notice holds the sentence of the request sync, the sentence of the refresh, then
-  "Dependency run: <w> writes sent, <f> failed (<a> request blockers, <b> ancestor labels and must-have milestone, <c>
-  native links, <d> propagation, <e> blocked-by sections, <g> derived states)." or "Dependency run: nothing to write."
-  (the summary of DEP-28). A form sent from another origin gets 403. `GET /sync` is the page of the operation: the
-  state of the dry run in its card (`dry-run.md` R4); under "What it does", the three steps in order, the requests,
-  the refresh and the run, a step that the profile leaves out saying why on a line under it, in the secondary
-  colour: "No key for the request tracker: …" (`links.md` R7) or "The profile names no request tracker: the requests
-  are left out." for the first, "The profile has no dependency settings: the dependency run is left out." for the
-  third; then "Synchronise everything", the main button of the page, and beside it "Preview the synchronisation", a
-  neutral button, when the dry run is off and the profile has dependency settings or a request tracker. The
-  navigation of every page gains "Synchronise".
+- **R30.** When `POST /sync` is requested, HERMES does in order, one such operation at a time: the reads of the sync
+  of the requests (`links.md` R8 to R14), when the key of the request tracker is known, and the plan of its writes;
+  the refresh of the cache (`storage.md` R16); then, when the refresh succeeded and the profile holds the
+  `dependencies` object, the plan of the run (R15, R29) on what these writes would leave; then it sends the writes of
+  the links and those of the run, in the planned order (R22), and refreshes again when the run sent one, so that the
+  pages show what was written (PRV-07). While the dry run is on, or above 50 writes, it sends none and shows them
+  (`dry-run.md` R6 to R9). A refresh or a plan that fails is said in the notice, as "Dependency run impossible:
+  <error>" for the plan, and written on the standard error after "sync: "; the notes of the run are written there as
+  "sync: note: <note>", and each write that failed as "sync: #<n>: <text>: <error>". HERMES then redirects (303) to
+  `/sync`, whose notice holds the sentence of the request sync, the sentence of the refresh, then "Dependency run: <w>
+  writes sent, <f> failed (<a> request blockers, <b> ancestor labels and must-have milestone, <c> native links, <d>
+  propagation, <e> blocked-by sections, <g> derived states)." or "Dependency run: nothing to write." (the summary of
+  DEP-28). A form sent from another origin gets 403. `GET /sync` is the page of the operation: beside its title
+  (`application-theme.md` R10), "Synchronise everything", the main button of the page, and "Preview the
+  synchronisation", a neutral button, when the dry run is off and the profile has dependency settings or a request
+  tracker; then the state of the dry run in its card (`dry-run.md` R4); under "What it does", the three steps in
+  order, the requests, the refresh and the run, a step that the profile leaves out saying why on a line under it, in
+  the secondary colour: "No key for the request tracker: …" (`links.md` R7) or "The profile names no request tracker:
+  the requests are left out." for the first, "The profile has no dependency settings: the dependency run is left out."
+  for the third. The navigation of every page gains "Synchronise".
 - **R31.** When `GET /sync/preview` is requested, HERMES plans the run (R15, R29) and writes nothing; with a request
   tracker, it first plans the sync of the links, and the run on what that sync would leave, under the heading
   "Dependency run" (`links.md` R24). The page, "Preview of the synchronisation", has "Back to "Synchronise
@@ -291,8 +292,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - **R41.** When `POST /sync` is accepted, HERMES runs the synchronisation of R30 apart from the request, so that it
   goes on to its end whatever becomes of the page that asked, and waits for it one second: ended by then, it answers
   as R30 says; else it redirects (303) to `/sync/progress`. While a synchronisation runs, another `POST /sync` starts
-  none and redirects there too, and the page `/sync` shows, in place of its buttons, "A synchronisation is running."
-  and the link "Follow it". When it ends, its notice waits for the next display of `/sync`, or the writes it held back
+  none and redirects there too, and the page `/sync` shows, in place of its buttons, beside its title, "A
+  synchronisation is running." and the link "Follow it". When it ends, its notice waits for the next display of `/sync`, or the writes it held back
   for their page (`dry-run.md` R7, R9). A synchronisation that stops on an error R30 does not name says "The
   synchronisation stopped: <error>. The history says what was done." in that notice, and "sync: <error>" on the
   standard error.
@@ -510,8 +511,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - R29: a request known from its link, resolved by its date or its status, a link never read, a request read from
   the request tracker, one that cannot be read (`SyncPageTest.kt::gathersWhatIsKnownOfTheRequests`).
 - R30: the three phases in order and their notice, the cache after the writes, the notes on the standard error, a
-  failed refresh, the page with its steps and its buttons, a profile without dependency settings, without the key
-  of the request tracker and without request tracker, 403 (`SyncPageTest.kt::synchronisesEverything`).
+  failed refresh, the page with its buttons beside the title and its steps, a profile without dependency settings,
+  without the key of the request tracker and without request tracker, 403 (`SyncPageTest.kt::synchronisesEverything`).
 - R41: a synchronisation that outlasts the wait answers the progress page and goes on, a second one starts none,
   the page "Synchronise" names the one that runs, the notice waits for its end, and one that stops says why
   (`SyncPageTest.kt::followsALongSynchronisation`).

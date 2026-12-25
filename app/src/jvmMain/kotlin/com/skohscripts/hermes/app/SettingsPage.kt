@@ -248,6 +248,9 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
     }
 }
 
+/** The name of the form of the profile, which its button names from the bar under it (application-theme R28). */
+private const val PROFILE_FORM = "profile"
+
 /**
  * The settings page (settings R1 to R5): the profile of [file] as a form, and the secrets of [profile] in [keyring].
  * A demo has no [file]: it shows no form.
@@ -258,20 +261,14 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
         PROFILE_RULES.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to PROFILE_RULES.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
 
     /** The page; [sent] is a form that was refused, with its [problems] (R3). */
-    fun HTML.page(viewer: Viewer?, shown: String?, json: JsonObject?, ticked: (String) -> Boolean, problems: List<String>, states: List<SecretState>) {
+    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: List<String>, states: List<SecretState>) {
         pageHead(message("settings.pageTitle"))
-        body {
-            pagesNav("/settings", viewer)
+        page("/settings", viewer) {
             h1 { +message("settings.heading") }
-            shown?.let {
-                p {
-                    role = "status"
-                    +it
-                }
-            }
+            lastNotice(shown)
             if (file == null || keyring == null) {
                 p { +message("settings.demo") }
-                return@body
+                return@page
             }
             p { +message("settings.restart") }
             p { +message("settings.where", "$file", "$dataFolder") }
@@ -297,12 +294,12 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                 }
                 p { button(type = ButtonType.submit) { +message("settings.secrets.save") } }
             }
-            if (viewer != null && Permission.ADMIN_SETTINGS !in viewer.permissions) return@body
+            if (viewer != null && Permission.ADMIN_SETTINGS !in viewer.permissions) return@page
             door?.let { encryption(it) }
             h2 { +message("settings.profile") }
             if (json == null) {
                 p { +message("settings.unreadable") }
-                return@body
+                return@page
             }
             val byKey = problems.groupBy { problem -> problem.substringBefore(": ").replace(Regex("\\[\\d+]$"), "").takeIf { it in RULES }.orEmpty() }
             byKey[""]?.let { others ->
@@ -312,6 +309,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                 }
             }
             form(action = "/settings/profile", method = FormMethod.post) {
+                id = PROFILE_FORM
                 for ((name, rules) in sections) {
                     details {
                         if (name.isEmpty() || rules.any { it.key in byKey }) attributes["open"] = "open"
@@ -350,7 +348,15 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                         }
                     }
                 }
-                p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("settings.save") } }
+            }
+            // The form is longer than the window, and starts under the secrets: its button stays at the bottom of the
+            // window from the top of the page on (application-theme R28). A bar inside the form would only show once
+            // the form is reached, so the button stands after the form and names it.
+            p("stay") {
+                button(type = ButtonType.submit, classes = MAIN_BUTTON) {
+                    attributes["form"] = PROFILE_FORM
+                    +message("settings.save")
+                }
             }
             p { a(href = "/roles") { +message("nav.roles") } }
         }
@@ -363,7 +369,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
         get("/settings") {
             val (json, found) = withContext(Dispatchers.IO) { stored() to states() }
             val shown = notice.take()
-            call.respondHtml { page(call.viewer, shown, json, { json?.at(it) != null }, emptyList(), found) }
+            call.respondHtml { settings(call.viewer, shown, json, { json?.at(it) != null }, emptyList(), found) }
         }
         post("/settings/profile") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -387,7 +393,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             }
             if (problems != null) {
                 val found = withContext(Dispatchers.IO) { states() }
-                return@post call.respondHtml(HttpStatusCode.BadRequest) { page(call.viewer, null, sent, { fields["has:$it"] != null || RULES[it]?.required == true }, problems, found) }
+                return@post call.respondHtml(HttpStatusCode.BadRequest) { settings(call.viewer, null, sent, { fields["has:$it"] != null || RULES[it]?.required == true }, problems, found) }
             }
             notice.set(message("settings.saved"))
             call.seeOther("/settings")
@@ -411,11 +417,11 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                         }
                     }
                 }
-                if (stored + cleared == 0) message("settings.secrets.none") else message("settings.secrets.done", "$stored", "$cleared")
+                (if (stored + cleared == 0) message("settings.secrets.none") else message("settings.secrets.done", "$stored", "$cleared")) to false
             } catch (e: KeyringException) {
-                message("settings.secrets.refused", e.message.orEmpty())
+                message("settings.secrets.refused", e.message.orEmpty()) to true
             }
-            notice.set(said)
+            notice.set(said.first, failed = said.second)
             call.seeOther("/settings")
         }
     }

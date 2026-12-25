@@ -74,9 +74,9 @@ internal fun importRolesFile(roles: RoleStore, file: Path, err: (String) -> Unit
 
 private fun label(permission: Permission) = message("permission.${permission.key}")
 
-private fun HTML.frame(title: String, content: kotlinx.html.BODY.() -> Unit) {
+private fun HTML.frame(title: String, content: kotlinx.html.MAIN.() -> Unit) {
     pageHead(title)
-    body { content() }
+    bare { content() }
 }
 
 /** The sign-in page (roles-permissions R5, R6): the form of the first administrator while [roles] has none, the roles and a password after. */
@@ -178,15 +178,10 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
             val shared = withContext(Dispatchers.IO) { share?.let { it.address(call) to it.base } }
             val shown = notice.take()
             call.respondHtml {
-                frame(message("roles.pageTitle")) {
-                    pagesNav("/roles", call.viewer)
+                pageHead(message("roles.pageTitle"))
+                page("/roles", call.viewer) {
                     h1 { +message("roles.heading") }
-                    shown?.let {
-                        p {
-                            role = "status"
-                            +it
-                        }
-                    }
+                    lastNotice(shown)
                     imported?.let { (file, time) -> p { +message("roles.imported", file, localTime(Instant.parse(time))) } }
                     if (all.isEmpty()) {
                         empty(message("roles.none"))
@@ -302,19 +297,19 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
             val ticked = form.getAll("permission").orEmpty()
             val rights = PRESETS[form["preset"]] ?: Permission.entries.filter { it.key in ticked }.ifEmpty { READER }
             val said = when {
-                name.isEmpty() || password.isEmpty() -> message("roles.incomplete")
+                name.isEmpty() || password.isEmpty() -> message("roles.incomplete") to true
                 else -> {
                     val saved = withContext(Dispatchers.Default) { all + (name to roles.role(rights, password, all[name]?.enabled ?: true)) }
                     // Without an administrator the application would open to everybody again.
                     if (adminConfigured(all) && !adminConfigured(saved)) {
-                        message("roles.lastAdministrator.kept")
+                        message("roles.lastAdministrator.kept") to true
                     } else {
                         withContext(Dispatchers.IO) { roles.save(saved) }
-                        message("roles.saved", name)
+                        message("roles.saved", name) to false
                     }
                 }
             }
-            notice.set(said)
+            notice.set(said.first, failed = said.second)
             call.seeOther("/roles")
         }
         post("/roles/delete") {
@@ -325,7 +320,7 @@ internal fun Application.rolesPages(roles: RoleStore, notice: Notice, share: Sha
             if (name in all && !form["confirm"].isNullOrEmpty()) {
                 val left = all - name
                 if (adminConfigured(all) && !adminConfigured(left)) {
-                    notice.set(message("roles.lastAdministrator"))
+                    notice.set(message("roles.lastAdministrator"), failed = true)
                 } else {
                     withContext(Dispatchers.IO) { roles.save(left) }
                     notice.set(message("roles.deleted", name))

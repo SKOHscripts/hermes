@@ -19,12 +19,19 @@ body {
 .app-bar > .subtabs { border-bottom: var(--line-width) solid var(--separator); }
 .app-row > form, .app-row > form > p { margin: 0; }
 .app-row > form > p { display: flex; align-items: center; gap: var(--space-2); }
-/* The notes of the header (the dry run, an open application) follow the navigation, each on its own line. */
-.app-bar > p {
-  margin: var(--space-2) 0 0; color: var(--text-2); font-size: var(--type-body-s); line-height: var(--line-body-s);
+/* The states of the installation (the dry run, an open application): chips of the first row, between the
+   navigation and the session; a chip that leads to its page is underlined under the pointer only. */
+.app-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.app-state a.chip { text-decoration: none; }
+.app-state a.chip:hover { text-decoration: underline; }
+
+/* ---- Landmarks (R26): the link that skips the navigation is the first thing the keyboard reaches, and is drawn
+   only while it has the focus, over the band ------------------------------------------------------------------ */
+.skip {
+  position: absolute; z-index: 6; top: var(--space-2); left: var(--space-4); padding: var(--space-2) var(--space-3);
+  background: var(--raised); color: var(--text); border-radius: var(--radius-chip); box-shadow: var(--shadow);
 }
-/* The note of the dry run stands out by its weight, on top of its sentence (dry-run R5). */
-.app-bar > .dry-run { color: var(--text); font-weight: var(--weight-medium); }
+.skip:not(:focus) { width: var(--line-width); height: var(--line-width); padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- The band (R24): the first row of the header on the deep blue of the suite, the same in the light and in the
    dark theme. The row keeps the width of the page; the ground of the band reaches the edges of the window by a
@@ -43,6 +50,8 @@ body {
 .app-band form, .app-band form > p { color: var(--on-brand-2); }
 .app-band button, .app-band button:hover { background: var(--brand-raised); color: var(--on-brand); }
 .app-band button:hover { text-decoration: underline; }
+/* A chip with an outline cannot keep the colours of the page on the band, dark on dark: it takes those of the band. */
+.app-band .chip-short { color: var(--on-brand); box-shadow: inset 0 0 0 var(--line-width) var(--on-brand-2); }
 
 /* ---- The title of a page: its name and the line under it, then its buttons, which go under them when the width
    lacks (R10) ------------------------------------------------------------------------------------------------------ */
@@ -63,7 +72,7 @@ h2 { margin-top: var(--space-7); }
 h3 { margin-top: var(--space-5); }
 p, ul, ol, dl, table, form, fieldset, pre, details, section, section + section { margin-top: var(--space-3); margin-bottom: 0; }
 :is(td, th, li, fieldset, form, details, section, label) > :first-child { margin-top: 0; }
-body > p, section > p, form > p, li { max-width: var(--measure); }
+main > p, section > p, form > p, li { max-width: var(--measure); }
 /* A word longer than its line, the path of a file, breaks: the page never scrolls sideways (application-theme R5). */
 p, li, dd { overflow-wrap: break-word; }
 ul, ol { padding-left: var(--space-5); }
@@ -86,6 +95,36 @@ section.card:has(> .figures) { margin-top: var(--space-5); }
 .state > h2 > .chip { vertical-align: middle; }
 :not(.fold) + .fold { margin-top: var(--space-5); }
 .fold > p { max-width: var(--measure); }
+/* The panels that follow one another above a list (R11): side by side on one row, each as wide as the others and
+   never narrower than a panel; an open one takes the whole row, and the line of a closed one is cut rather than
+   push its neighbours. */
+.insights {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--panel-min)), 1fr)); align-items: start;
+  gap: var(--space-3); margin-top: var(--space-5);
+}
+.insights > .fold { min-width: 0; margin-top: 0; }
+.insights > .fold[open] { grid-column: 1 / -1; }
+.insights > .fold:not([open]) > summary { flex-wrap: nowrap; white-space: nowrap; }
+.insights > .fold:not([open]) > summary > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A bar that stays at the bottom of the window while its form scrolls (R28): on the raised ground with the shadow
+   of what floats, above the header of a table and under an open menu; at the end of the page it rests in its place
+   in the form. An open panel in it is never taller than a table in its card, and scrolls past that. */
+.stay { position: sticky; bottom: 0; z-index: 4; background: var(--raised); box-shadow: var(--shadow); }
+.stay[open] { max-height: var(--table-max-height); overflow-y: auto; }
+/* The button that ends a long form, in the bar, which is as wide as the form and not as a text. */
+p.stay {
+  display: flex; align-items: center; gap: var(--space-3); max-width: none; padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-card);
+}
+/* The fields of a panel in the bar need no card of their own: the panel is the card. */
+.stay > fieldset { padding: 0; background: none; box-shadow: none; }
+/* A field that takes the focus is scrolled clear of the bar. */
+html:has(.stay) { scroll-padding-bottom: calc(var(--target) + var(--space-5)); }
+/* The lines of one cell, one under the other: the themes of a work item (backlog R4). */
+.line { display: block; }
+/* In the line of a folded value they follow their name, one after the other. */
+.folded .line { display: inline; }
+.folded .line + .line { margin-left: var(--space-2); }
 /* The dashboard of a version: its risk and its dates on a line close under its title (forecast R17). */
 .dashboard > h2 + p { margin-top: var(--space-1); }
 /* Its chart stands clear of its heading: the line of the scope is drawn on the top edge. */
@@ -117,12 +156,18 @@ button[hidden] { display: none; }
 .menu { position: relative; margin: 0; }
 .menu > summary { font-weight: var(--weight-regular); white-space: nowrap; }
 .menu > div {
-  position: absolute; z-index: 4; top: 100%; left: 0; display: grid; gap: var(--space-2); width: max-content;
+  position: absolute; z-index: 5; top: 100%; left: 0; display: grid; gap: var(--space-2); width: max-content;
   max-width: var(--card-min); max-height: var(--card-min); overflow-y: auto; margin-top: var(--space-1);
   padding: var(--space-3) var(--space-4); background: var(--raised); border-radius: var(--radius-card);
   box-shadow: var(--shadow);
 }
 .menu-end > div { left: auto; right: 0; max-height: none; }
+/* The name of the menu of a row is a word in the colour of a link, without the mark of a folded part: its column
+   stays as narrow as the word. */
+td .menu > summary { list-style: none; color: var(--accent); }
+td .menu > summary::-webkit-details-marker { display: none; }
+/* The panel of the menu of a row opens towards the start of the line: on a phone it is no wider than the window. */
+td .menu-end > div { max-width: min(var(--card-min), calc(100vw - 3 * var(--space-4))); }
 .menu > div > form { margin: 0; }
 .filters .menu > summary {
   display: flex; align-items: center; gap: var(--space-2); min-height: var(--button-height); padding: 0 var(--space-3);
@@ -215,7 +260,7 @@ label:has(> input:is([type="checkbox"], [type="radio"])), label :is(input, selec
 /* The monospace has figures of one width; inside a text of 12 px it takes the size of that text, so that no text
    of a page is under 12 px. */
 .mono, code, kbd { font-variant-numeric: tabular-nums; }
-:is(.sub, .folded, .bar-note, .note, .method, small, thead, .chip, .figures dt, .qualifier, .control-name, .app-bar > p) :is(.mono, code, kbd) {
+:is(.sub, .folded, .bar-note, .note, .method, small, thead, .chip, .figures dt, .qualifier, .control-name) :is(.mono, code, kbd) {
   font-size: var(--type-mono-in-note);
 }
 /* A phone: the title of the page one step down; a field at 16 px, so that the browser of a phone does not zoom
@@ -375,6 +420,8 @@ td.col-main .folded .mono { white-space: nowrap; }
   .col-progress { width: 1%; }
   .bar > progress { display: none; }
   .bar-value { min-width: 0; }
+  /* What stands under the bar wraps there: on one line it would be the widest thing of the row. */
+  .bar-note { white-space: normal; }
   /* A row with fields is a block: what names it, then its fields. */
   .table-card:has(.col-controls) :is(table, caption, tbody, tr, td:not([class*="fold-"])) { display: block; }
   .table-card:has(.col-controls) thead { display: none; }
@@ -419,6 +466,9 @@ label {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); max-width: 100%;
 }
 label:has(textarea) { flex-direction: column; align-items: flex-start; }
+/* A box stays beside its sentence, which wraps in its own column and not under the box. */
+label:has(> input:is([type="checkbox"], [type="radio"])) { flex-wrap: nowrap; align-items: baseline; }
+label > input:is([type="checkbox"], [type="radio"]) { flex: none; }
 p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); max-width: none; }
 /* A setting of the profile: its name, what it changes, then its field, one under the other (settings R7). */
 .setting { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-1); margin-top: var(--space-5); max-width: none; overflow-wrap: anywhere; }
@@ -447,6 +497,8 @@ form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, t
   gap: var(--space-1) var(--space-4); width: 100%; overflow-wrap: anywhere;
 }
 form p > label:has(> textarea):not(.filters *, td *) { align-items: start; }
+/* A value that a form shows without a field stands on the same grid: its name, then what the item has. */
+form p.shown { display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-4); }
 form p > label:has(> select:not([multiple])):not(.filters *, td *) > select { min-width: min(100%, var(--field-list-min)); }
 /* A box that follows a field, on its line or under it, starts where the fields do. */
 form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) + label:has(> [type="checkbox"]) {
@@ -476,6 +528,7 @@ td form label > :is(input:not([type="checkbox"], [type="radio"]), select, textar
 /* On a narrow screen the name stands over its field. */
 @media (max-width: 40rem) {
   form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) { grid-template-columns: minmax(0, 1fr); }
+  form p.shown { grid-template-columns: minmax(0, 1fr); }
   form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) + label:has(> [type="checkbox"]) { margin-left: 0; }
 }
 

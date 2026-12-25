@@ -1,9 +1,8 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.forecast.Risk
-import kotlinx.html.FlowOrPhrasingContent
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.forecast.BurnPoint
@@ -17,13 +16,13 @@ import com.skohscripts.hermes.core.forecast.MIN_ACTIVE_WEEKS
 import com.skohscripts.hermes.core.forecast.MIN_COST_SAMPLES
 import com.skohscripts.hermes.core.forecast.Overlap
 import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.forecast.Roadmap
-import com.skohscripts.hermes.core.forecast.StateCosts
-import com.skohscripts.hermes.core.forecast.WORKING_DAYS_PER_WEEK
-import com.skohscripts.hermes.core.forecast.releaseRoadmap
 import com.skohscripts.hermes.core.forecast.SAMPLE_WEEKS
+import com.skohscripts.hermes.core.forecast.StateCosts
 import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.forecast.Throughput
+import com.skohscripts.hermes.core.forecast.WORKING_DAYS_PER_WEEK
 import com.skohscripts.hermes.core.forecast.burnSeries
 import com.skohscripts.hermes.core.forecast.burnupChart
 import com.skohscripts.hermes.core.forecast.flowItems
@@ -31,6 +30,7 @@ import com.skohscripts.hermes.core.forecast.gateItems
 import com.skohscripts.hermes.core.forecast.goNoGo
 import com.skohscripts.hermes.core.forecast.reconstructBurn
 import com.skohscripts.hermes.core.forecast.releaseReadiness
+import com.skohscripts.hermes.core.forecast.releaseRoadmap
 import com.skohscripts.hermes.core.forecast.scopeGrowth
 import com.skohscripts.hermes.core.forecast.stateCosts
 import com.skohscripts.hermes.core.forecast.teamThroughput
@@ -39,11 +39,13 @@ import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.wip.holidays.Workdays
+import java.util.Locale
 import kotlinx.datetime.LocalDate
+import kotlinx.html.DL
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.ThScope
 import kotlinx.html.a
-import kotlinx.html.DL
 import kotlinx.html.caption
 import kotlinx.html.div
 import kotlinx.html.dl
@@ -65,7 +67,6 @@ import kotlinx.html.thead
 import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
-import java.util.Locale
 
 /** What the pages show of the releases on a day (forecast R16, R17), with the costs of the states, `null` without workflow, and the scope growth (forecast R32). */
 internal class Releases(
@@ -160,15 +161,16 @@ internal fun FlowOrPhrasingContent.risk(row: Readiness, overlap: Overlap?) {
 }
 
 /** The bar of a release, in the colour of its risk (application-theme R23, forecast R16): done, overdue, at risk; neutral otherwise. */
-internal fun FlowContent.progressBar(row: Readiness) = bar(
-    row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"),
-    state = when (row.risk) {
-        Risk.DONE -> BarState.DONE
-        Risk.OVERDUE -> BarState.LATE
-        Risk.AT_RISK -> BarState.WATCH
-        Risk.EMPTY, Risk.OK -> null
-    },
-)
+internal fun FlowContent.progressBar(row: Readiness) =
+    bar(row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"), state = barState(row.risk))
+
+/** The colour of the bar of a release at that [risk]. */
+internal fun barState(risk: Risk) = when (risk) {
+    Risk.DONE -> BarState.DONE
+    Risk.OVERDUE -> BarState.LATE
+    Risk.AT_RISK -> BarState.WATCH
+    Risk.EMPTY, Risk.OK -> null
+}
 
 /** The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` without a profile's `dependencies`. */
 internal class VersionDashboard(val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?)
@@ -340,7 +342,11 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
     }
 }
 
-private fun FlowContent.inventory(release: String) = a(href = address(BacklogFilter(milestone = release))) { +release }
+/**
+ * The link from the name of [release] to its work items (backlog R2): those of [every] state from a row that counts
+ * what is done with what remains, the open ones from a row that counts what remains.
+ */
+private fun FlowContent.inventory(release: String, every: Boolean = false) = a(href = address(BacklogFilter(if (every) null else WorkItemState.OPEN, milestone = release))) { +release }
 
 /** The roadmap of the page "Milestones" (forecast R28): the placed releases on one axis, their overlaps, their gaps and their overloads. */
 internal fun FlowContent.roadmap(releases: Releases, project: String) {
@@ -370,7 +376,7 @@ private fun FlowContent.roadmapBody(releases: Releases, project: String) {
                 // A late end is red whatever the risk says (FCS-29).
                 val tone = if (row.late || row.excess > 0) "error" else tone(readiness.getValue(row.release).risk).takeIf { it != "watch" }
                 tr {
-                    td { inventory(row.release) }
+                    td { inventory(row.release, every = true) }
                     td { +if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}" }
                     td { +if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}" }
                     td {

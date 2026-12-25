@@ -47,12 +47,20 @@ private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").repla
 /** The scope of a label tag (application-theme R21), which a reader sees joined to its value. */
 private val SCOPE = Regex("<span class=\"scope\">([^<]*)</span>")
 
+/** The start of the notice of an action that failed (application-theme R27): an alert, with its chip. */
+const val FAILED_NOTICE = "<p role=\"alert\"><span class=\"chip chip-error\">failed</span> "
+
+/** The notice of a page: its sentence, after "failed: " when it is the alert of an action that failed (application-theme R27). */
+fun noticeOf(html: String): String? =
+    Regex("<p role=\"status\">([^<]*)</p>").find(html)?.groupValues?.get(1)
+        ?: Regex("$FAILED_NOTICE([^<]*)</p>").find(html)?.let { "failed: ${it.groupValues[1]}" }
+
 /** What a reader sees of a page: without its script and its tags, its spaces collapsed. */
 fun visible(html: String): String =
     html.replace(Regex("<script>.*?</script>", RegexOption.DOT_MATCHES_ALL), "").replace(SCOPE, "$1").replace(Regex("<[^>]+>"), " ").unescaped().replace(Regex("\\s+"), " ").trim()
 
 /** The lines of the folded values of a row (application-theme R16), which a card at its full width does not draw. */
-private val FOLDED = Regex("<div class=\"folded\">.*?</div>", RegexOption.DOT_MATCHES_ALL)
+val FOLDED = Regex("<div class=\"folded\">.*?</div>", RegexOption.DOT_MATCHES_ALL)
 
 /** The rows of every table of a page, each as the visible text of its cells, as a card at its full width shows them. */
 fun rows(html: String): List<List<String>> = Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(html.replace(FOLDED, "")).map { row ->

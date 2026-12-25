@@ -105,8 +105,11 @@ internal class LinkStore(private val store: LocalStore, private val delivery: De
     }
 }
 
-/** How a synchronisation ended: what it says, and whether its writes were [held] back, to be read on their page (dry-run R7, R9). */
-internal class SyncEnd(val text: String, val held: Boolean)
+/**
+ * How a synchronisation ended: what it says, whether its writes were [held] back, to be read on their page (dry-run
+ * R7, R9), and whether something of it [failed] (application-theme R27).
+ */
+internal class SyncEnd(val text: String, val held: Boolean, val failed: Boolean = false)
 
 /**
  * The sync of the requests of [profile]'s project (links R8 to R14), shared by the pages that start it: it reads the
@@ -199,9 +202,12 @@ internal class LinkSync(
         }
     }
 
-    /** Sends the writes of [reading] (links R14, dry-run R6), and keeps what the tracker answered; the sentence of the notice. */
-    suspend fun send(reading: Reading, entries: Journal.Run?): String {
-        if (tracker == null || reading.planned == null) return reading.sentence
+    /**
+     * Sends the writes of [reading] (links R14, dry-run R6), and keeps what the tracker answered; the sentence of the
+     * notice, and whether a request or a work item failed (application-theme R27).
+     */
+    suspend fun send(reading: Reading, entries: Journal.Run?): Pair<String, Boolean> {
+        if (tracker == null || reading.planned == null) return reading.sentence to (reading.result.failed > 0)
         val delivery = profile.deliveryTracker
         val sent = sendWorkItems(reading.changes, tracker, failures(entries))
         withContext(Dispatchers.IO) {
@@ -214,7 +220,8 @@ internal class LinkSync(
         // A link recorded meanwhile was not read: it does not take the time of this sync.
         val synced = reading.result.links.map { it.request }.toSet()
         links.change { current -> current.map { if (it.request in synced) it.afterWrites(sent, reading.now.toString()) else it } }
-        return reading.sentence + " " + message("links.written", "${sent.written.size}", "${sent.related}", "${reading.planned.errors.size + sent.errors.size}")
+        val refused = reading.planned.errors.size + sent.errors.size
+        return (reading.sentence + " " + message("links.written", "${sent.written.size}", "${sent.related}", "$refused")) to (reading.result.failed > 0 || refused > 0)
     }
 
     private suspend fun sync(requests: RequestTracker, only: Long?, confirmed: Int?, back: String, entries: Journal.Run?): SyncEnd {
@@ -223,7 +230,7 @@ internal class LinkSync(
         keep(reading, entries)
         val operation = if (only == null) Operation(message("links.sync"), back, "/links/sync") else Operation(message("links.syncOneLabel", "$only"), back, "/links/$only/sync")
         val planned = Planned(reading.sentence, reading.failures, reading.changes)
-        val note = dryRun.hold(operation, planned, dry, confirmed) ?: return SyncEnd(send(reading, entries), held = false)
+        val note = dryRun.hold(operation, planned, dry, confirmed) ?: return send(reading, entries).let { (sentence, failed) -> SyncEnd(sentence, held = false, failed = failed) }
         if (planned.size > 0) entries?.info(note)
         return SyncEnd(note, held = true)
     }
@@ -231,7 +238,7 @@ internal class LinkSync(
 
 /** After a synchronisation: the page of what was held back, or [back] with its [notice] (dry-run R7, R9). */
 internal suspend fun ApplicationCall.afterSync(end: SyncEnd, notice: Notice, back: String) {
-    if (!end.held) notice.set(end.text)
+    if (!end.held) notice.set(end.text, failed = end.failed)
     seeOther(if (end.held) HELD_PAGE else back)
 }
 
@@ -342,29 +349,47 @@ internal fun Application.linksPage(
             val listed = dashboardRows(rows, query.filters)
             call.respondHtml {
                 pageHead(message("links.pageTitle"))
-                body {
-                    pagesNav("/links", call.viewer)
+                page("/links", call.viewer) {
                     pageTitle(
                         message("links.heading"),
                         line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
                         // The sync of every request stands beside the title, as the refresh of the other pages.
                         actions = if (requests == null) null else ({ form(action = "/links/sync", method = FormMethod.post) { button(type = ButtonType.submit) { +message("links.sync") } } }),
                     )
-                    shown?.let {
-                        p {
-                            role = "status"
-                            +it
-                        }
-                    }
+                    lastNotice(shown)
                     if (!configured) {
                         p { +message("links.noTracker") }
-                        return@body
+                        return@page
                     }
                     if (requests == null) p { +message("links.noKey") }
+                    // The form of a new link stands above the tables, where the main button of the page is in sight
+                    // (links R3, application-theme R28): folded when the page has links to show, open when it has none.
+                    fun newLink(open: Boolean) = fold(message("links.new"), message("links.new.holds"), open) {
+                        form(action = "/links", method = FormMethod.post) {
+                            p {
+                                label {
+                                    +message("links.request")
+                                    +" "
+                                    input(type = InputType.number, name = "request") {
+                                        min = "1"
+                                        required = true
+                                    }
+                                }
+                                +" "
+                                workItemsField("")
+                                +" "
+                                ratingFields(null)
+                                button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("links.record") }
+                            }
+                            note { +message("links.projectHint", delivery.project) }
+                        }
+                    }
                     if (recorded.isEmpty()) {
                         empty(message("links.empty"))
+                        newLink(open = true)
                     } else {
                         figures(linkStats(rows), recorded.count { it.syncedAt == null }, query)
+                        newLink(open = false)
                         filterForm(rows, query)
                         if (!query.filters.none) {
                             p {
@@ -388,27 +413,6 @@ internal fun Application.linksPage(
                             }
                         }
                     }
-                    // What changes the links comes after them, folded: the page opens on what it knows.
-                    fold(message("links.new"), message("links.new.holds")) {
-                        form(action = "/links", method = FormMethod.post) {
-                            p {
-                                label {
-                                    +message("links.request")
-                                    +" "
-                                    input(type = InputType.number, name = "request") {
-                                        min = "1"
-                                        required = true
-                                    }
-                                }
-                                +" "
-                                workItemsField("")
-                                +" "
-                                ratingFields(null)
-                                button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("links.record") }
-                            }
-                            note { +message("links.projectHint", delivery.project) }
-                        }
-                    }
                     workbookSection(profile, importedAt, query.query, now())
                     exportsSection(query.query)
                     shareAddress?.let { address -> p { a(href = address + if (query.query.isEmpty()) "" else "?${query.query}") { +message("share.thisView") } } }
@@ -422,13 +426,13 @@ internal fun Application.linksPage(
             val request = form["request"]?.trim()?.toLongOrNull()?.takeIf { it > 0 }
             val rated = form.rated(RequestLink(request ?: 0), owner)
             if (request == null) {
-                notice.set(message("links.noRequest"))
+                notice.set(message("links.noRequest"), failed = true)
             } else if (rated == null) {
-                notice.set(message("links.badPriority"))
+                notice.set(message("links.badPriority"), failed = true)
             } else {
                 val workItems = workItemIds(form["workItems"].orEmpty())
                 val added = links.change { all -> if (all.any { it.request == request }) null else all + rated.copy(workItems = workItems) }
-                notice.set(message(if (added) "links.recorded" else "links.exists", "$request") + discovered(request.takeIf { added && workItems.isNotEmpty() }))
+                notice.set(message(if (added) "links.recorded" else "links.exists", "$request") + discovered(request.takeIf { added && workItems.isNotEmpty() }), failed = !added)
             }
             call.seeOther("/links")
         }
@@ -447,7 +451,7 @@ internal fun Application.linksPage(
                 rated?.let { all.map { other -> if (other.request == request) it.copy(workItems = workItems) else other } }
             }
             if (refused) {
-                notice.set(message("links.badPriority"))
+                notice.set(message("links.badPriority"), failed = true)
                 return@post call.seeOther(form.back())
             }
             if (!changed) return@post call.respond(HttpStatusCode.NotFound)
@@ -474,7 +478,7 @@ internal fun Application.linksPage(
             // Without the box the list is written back as it is: only the answer says whether the link exists.
             val known = links.change { all -> if (all.none { it.request == request }) null else all.filterNot { confirmed && it.request == request } }
             if (!known) return@post call.respond(HttpStatusCode.NotFound)
-            notice.set(message(if (confirmed) "links.deleted" else "links.unconfirmed", "$request"))
+            notice.set(message(if (confirmed) "links.deleted" else "links.unconfirmed", "$request"), failed = !confirmed)
             call.seeOther(form.back())
         }
     }

@@ -145,7 +145,7 @@ internal fun Application.sharePages(share: ShareLink, notice: Notice) {
             val fields = call.receiveParameters()
             val base = shareBase(fields["base"].orEmpty()).orEmpty()
             val said = if (base.isNotEmpty() && !ADDRESS.matches(base)) {
-                message("share.base.refused", base)
+                message("share.base.refused", base) to true
             } else {
                 withContext(Dispatchers.IO) {
                     share.base = base
@@ -153,10 +153,10 @@ internal fun Application.sharePages(share: ShareLink, notice: Notice) {
                         "create" -> message("share.created").also { share.create() }
                         "stop" -> message("share.stopped").also { share.token = null }
                         else -> message("share.base.saved")
-                    }
+                    } to false
                 }
             }
-            notice.set(said)
+            notice.set(said.first, failed = said.second)
             call.seeOther("/roles")
         }
     }

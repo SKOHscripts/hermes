@@ -160,23 +160,20 @@ class TablesTest {
         fun ranks(page: String) = header(pages.getValue(page)).groupBy({ it.second.substringAfter(" fold-", "always") }, { it.first })
         assertEquals(
             mapOf(
-                "always" to listOf("", "Item", "Title"), "2" to listOf("State", "Edit"), "3" to listOf("Milestone", "Completeness"),
-                "4" to listOf("Type", "Assignees", "Updated"), "5" to listOf("Labels"),
+                "always" to listOf("", "Item", "Title"), "2" to listOf("State", "Edit"), "3" to listOf("Priority", "Milestone"),
+                "4" to listOf("Theme", "Assignee"), "5" to listOf("Other labels", "Updated"),
             ),
             ranks("/work-items"),
         )
         assertEquals(
             mapOf(
-                "always" to listOf("Title", "Progress", "Edit"), "2" to listOf("Projected end", "Risk"), "3" to listOf("State", "Due date"),
-                "4" to listOf("Done", "Remaining", "Cautious date (P85)"), "5" to listOf("Start date"),
+                "always" to listOf("Title", "Progress", "Edit"), "2" to listOf("Risk", "Projected end"), "3" to listOf("Due date"),
+                "4" to listOf("Remaining", "Cautious date (P85)"),
             ),
             ranks("/milestones"),
         )
         assertEquals(
-            mapOf(
-                "always" to listOf("Theme", "Progress", "Edit"), "2" to listOf("Work items"), "3" to listOf("Closed", "Open", "Open, by state"),
-                "4" to listOf("Must-have", "Optional", "Without state"),
-            ),
+            mapOf("always" to listOf("Theme", "Progress", "Edit"), "2" to listOf("Open"), "3" to listOf("By state")),
             ranks("/themes"),
         )
         assertEquals(mapOf("always" to listOf("Work item", "Fix"), "2" to listOf("Score"), "4" to listOf("Author", "Created")), ranks("/categorisation"))
@@ -186,9 +183,9 @@ class TablesTest {
             val rows = body(html)
             assertTrue(rows.isNotEmpty(), page)
             for (row in rows) {
-                // The ranks of the cells that hold a value, and those of the lines of the main cell: the same, one for one.
+                // The ranks of the cells that hold a value, and those of the lines of the main cell: the same, one for one. The dash of a value that lacks is no value.
                 val cells = Regex("<td class=\"col-[a-z]+ fold-(\\d)(?: zero)?\"(?: [^>]*)?>(.*?)</td>", RegexOption.DOT_MATCHES_ALL).findAll(row.replace(Regex("<div class=\"folded\">.*?</div>", RegexOption.DOT_MATCHES_ALL), ""))
-                    .filter { it.groupValues[2].isNotEmpty() }.map { it.groupValues[1] }.toList()
+                    .filter { it.groupValues[2].isNotEmpty() && it.groupValues[2] != "<span class=\"zero\">–</span>" }.map { it.groupValues[1] }.toList()
                 val lines = Regex("<span class=\"folded-(\\d)(?: folded-labels)?\">").findAll(row).map { it.groupValues[1] }.toList()
                 assertEquals(cells.sorted(), lines.sorted(), "$page\n$row")
                 // A line never holds a field, a form or an identifier: a control cannot be written twice.
@@ -198,6 +195,7 @@ class TablesTest {
             }
         }
         // The lines of a row of "Work items": the labels last.
+        assertTrue(body(pages.getValue("/work-items")).any { "<span class=\"zero\">–</span>" in it }, "a row of the demo lacks a value")
         val first = body(pages.getValue("/work-items")).first { "folded-labels" in it }
         assertTrue(Regex("<div class=\"folded\">(?:<span class=\"folded-\\d\">.*?</span>)+<span class=\"folded-5 folded-labels\"><span class=\"chips\">.*?</span></span></div>").containsMatchIn(first), first)
     }

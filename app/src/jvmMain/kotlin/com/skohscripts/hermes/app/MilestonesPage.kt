@@ -6,6 +6,9 @@ import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
+import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -19,6 +22,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -26,12 +30,14 @@ import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
-import kotlinx.html.a
 import kotlinx.html.ThScope
+import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
 import kotlinx.html.details
+import kotlinx.html.div
+import kotlinx.html.dl
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.input
@@ -39,7 +45,9 @@ import kotlinx.html.label
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
+import kotlinx.html.section
 import kotlinx.html.select
+import kotlinx.html.span
 import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
@@ -49,14 +57,6 @@ import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.title
 import kotlinx.html.tr
-import com.skohscripts.hermes.core.forecast.Readiness
-import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
-import com.skohscripts.hermes.core.forecast.ThroughputBasis
-import java.util.Locale
-import kotlinx.html.span
-import kotlinx.html.div
-import kotlinx.html.dl
-import kotlinx.html.section
 
 private val DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
@@ -83,7 +83,7 @@ internal fun Application.milestonesPage(
     suspend fun save(call: ApplicationCall, form: Parameters, done: String, write: suspend DeliveryTracker.(MilestoneChange) -> Milestone) {
         val dates = listOf(form["startDate"], form["dueDate"]).map { it.orEmpty().trim() }
         if (dates.any { it.isNotEmpty() && !DATE.matches(it) }) {
-            notice.set(message("milestones.badDate"))
+            notice.set(message("milestones.badDate"), failed = true)
         } else {
             try {
                 val planning = dryRun.planning(tracker)
@@ -93,7 +93,7 @@ internal fun Application.milestonesPage(
             } catch (e: TrackerException) {
                 val failed = message("milestones.failed", e.message.orEmpty())
                 err("milestones: $failed")
-                notice.set(failed)
+                notice.set(failed, failed = true)
             }
         }
         call.seeOther("/milestones")
@@ -113,8 +113,7 @@ internal fun Application.milestonesPage(
             val history = if (Capability.HISTORY in tracker.capabilities) historySentence(historyReadAt, java.time.LocalDate.parse(today())) else null
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))
-                body(WIDE) {
-                    pagesNav("/milestones", call.viewer)
+                page("/milestones", call.viewer, WIDE) {
                     pageTitle(
                         message("milestones.heading"),
                         line = {
@@ -125,12 +124,7 @@ internal fun Application.milestonesPage(
                         refreshButton("/milestones")
                         if (history != null) historyButton()
                     }
-                    shown?.let {
-                        p {
-                            role = "status"
-                            +it
-                        }
-                    }
+                    lastNotice(shown)
                     if (releases.rows.isEmpty()) {
                         history?.let { p(SECONDARY) { +it } }
                         empty(message("milestones.empty"))
@@ -147,7 +141,7 @@ internal fun Application.milestonesPage(
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val form = call.receiveParameters()
             if (form["title"].isNullOrBlank()) {
-                notice.set(message("milestones.noTitle"))
+                notice.set(message("milestones.noTitle"), failed = true)
                 return@post call.seeOther("/milestones")
             }
             save(call, form, "milestones.created") { createMilestone(it) }
@@ -200,24 +194,41 @@ private fun FlowContent.figures(releases: Releases, history: String?) = section(
 
 private fun FlowContent.releaseTable(releases: Releases, project: String) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Readiness) -> Unit) = Column(message(name), kind, rank, cell = cell)
+    // Eight columns (backlog R15): what a milestone is, how it stands, then its dates; a state, a start date and what
+    // is done have no column, each stands with the value it goes with.
     val columns = listOf(
         column("milestones.title", Kind.MAIN) { row ->
+            // The row counts what is done with what remains: its link lists every state (backlog R2).
             span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
             row.milestone?.description?.takeIf { it.isNotBlank() }?.let { under { +it } }
         },
-        column("milestones.state", Kind.STATE, 3) { row -> row.milestone?.let { stateChip(it.open) } },
-        column("milestones.startDate", Kind.DATE, 5) { row -> row.milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { span(MONO) { +it } } },
-        column("milestones.dueDate", Kind.DATE, 3) { row -> dated(dueText(row)) },
-        column("readiness.progress", Kind.PROGRESS) { row -> progressBar(row) },
-        column("readiness.done", Kind.KEY, 4) { row -> +message("readiness.doneOf", "${row.done}", "${row.total}") },
+        column("readiness.risk", Kind.TEXT, 2) { row ->
+            if (row.milestone?.open == false) {
+                chip(message("state.closed"), "done")
+                +" "
+            }
+            risk(row, releases.overlaps[row.release])
+        },
+        column("readiness.progress", Kind.PROGRESS) { row ->
+            bar(
+                row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"),
+                note = message("readiness.doneUnder", "${row.done}", "${row.total}"), state = barState(row.risk),
+            )
+        },
+        // Rank 4, not 3: with it the seven columns of a card of 58rem need more than the card has, in French.
         column("readiness.remaining", Kind.KEY, 4) { row -> +remainingText(row) },
+        column("milestones.dueDate", Kind.DATE, 3) { row ->
+            val due = dueText(row)
+            val start = row.milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { message("readiness.from", it) }
+            dated(due)
+            if (start != null) if (due.isEmpty()) span(SECONDARY) { +start } else under { +start }
+        },
         column("readiness.projectedEnd", Kind.DATE, 2) { row -> dated(projectedWithMargin(row, releases.today)) },
         column("readiness.cautiousDate", Kind.DATE, 4) { row -> dated(cautiousText(row)) },
-        column("readiness.risk", Kind.TEXT, 2) { row -> risk(row, releases.overlaps[row.release]) },
         column("milestones.edit", Kind.ACTIONS) { row ->
             row.milestone?.let { milestone ->
-                details {
-                    summary { rowAction(message("milestones.edit"), message("milestones.editOne", milestone.title)) }
+                // The form of a row is a menu (application-theme R13): open, it changes neither the height of the row nor the width of the page.
+                menu({ +message("milestones.edit") }, label = message("milestones.editOne", milestone.title), atEnd = true) {
                     milestoneForm("/milestones/${milestone.id}", milestone)
                 }
             }

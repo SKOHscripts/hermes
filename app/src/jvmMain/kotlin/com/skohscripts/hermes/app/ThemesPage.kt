@@ -32,14 +32,14 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.html.BODY
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.FlowContent
-import kotlinx.html.TD
 import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
+import kotlinx.html.MAIN
+import kotlinx.html.TD
 import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.body
@@ -114,7 +114,7 @@ internal fun themeDots(cached: Collection<WorkItem>, settings: ThemeSettings?): 
  * What the pages of the themes read of the cache (themes R1): `null` plan items when the profile names no theme
  * labels; [labels] holds the labels of the tracker, `null` when they were not read or could not be (themes R10).
  */
-private class Themes(val profile: Profile, val items: Map<Long, WorkItem>, val plan: List<PlanItem>?, val refreshedAt: String?, val labels: List<String>? = null, val notice: String? = null) {
+private class Themes(val profile: Profile, val items: Map<Long, WorkItem>, val plan: List<PlanItem>?, val refreshedAt: String?, val labels: List<String>? = null, val notice: Said? = null) {
     val dependencies: DependencySettings? = profile.dependencies
     val rules: ThemeRules? = dependencies?.themes?.let { ThemeRules(it.separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel) }
     val prefix: String = dependencies?.themes?.prefix.orEmpty()
@@ -176,7 +176,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
         val planning = dryRun.planning(tracker)
         try {
             val family = tracker.labels().map { it.name }.filter { it == label || it.startsWith(label + themes.separator) }
-            if (family.isEmpty()) return notice.set(message("themes.unknown", label))
+            if (family.isEmpty()) return notice.set(message("themes.unknown", label), failed = true)
             for (one in family) {
                 try {
                     (planning ?: tracker).write(one)
@@ -192,17 +192,16 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             failures += e.message.orEmpty()
         }
         failures.forEach { err("themes: $it") }
-        notice.set(listOfNotNull(message(done, written, label), failures.takeIf { it.isNotEmpty() }?.let { message("themes.failed", it.size, it.first()) }).joinToString(" "))
+        notice.set(listOfNotNull(message(done, written, label), failures.takeIf { it.isNotEmpty() }?.let { message("themes.failed", it.size, it.first()) }).joinToString(" "), failed = failures.isNotEmpty())
     }
 
     fun HTML.page(
         title: String, heading: String, themes: Themes, viewer: Viewer?, actions: (DIV.() -> Unit)? = null, wide: Boolean = false, mark: String? = null,
-        content: BODY.(List<PlanItem>, ThemeRules) -> Unit,
+        content: MAIN.(List<PlanItem>, ThemeRules) -> Unit,
     ) {
         pageHead(title)
         // The overview holds the table of the themes, a wide one (application-theme R18).
-        body(WIDE.takeIf { wide }) {
-            pagesNav("/themes", viewer)
+        page("/themes", viewer, WIDE.takeIf { wide }) {
             pageTitle(
                 heading,
                 line = {
@@ -213,12 +212,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
                 actions = actions.takeIf { themes.rules != null && themes.plan != null },
                 mark = mark,
             )
-            themes.notice?.let {
-                p {
-                    role = "status"
-                    +it
-                }
-            }
+            lastNotice(themes.notice)
             val plan = themes.plan
             val rules = themes.rules
             if (plan == null || rules == null) p { +message("themes.noProfile", profile.name) } else content(plan, rules)
@@ -232,7 +226,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             val form = call.receiveParameters()
             val name = themeName(form["name"], settings)
             if (name == null) {
-                notice.set(message("themes.badName", settings.separator))
+                notice.set(message("themes.badName", settings.separator), failed = true)
             } else {
                 try {
                     val planning = dryRun.planning(tracker)
@@ -241,7 +235,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
                 } catch (e: TrackerException) {
                     val failed = message("themes.failed", 1, e.message.orEmpty())
                     err("themes: $failed")
-                    notice.set(failed)
+                    notice.set(failed, failed = true)
                 }
             }
             call.seeOther("/themes")
@@ -253,7 +247,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             val old = themeName(form["theme"], settings) ?: return@post call.respond(HttpStatusCode.NotFound)
             val name = themeName(form["name"], settings)
             when (name) {
-                null -> notice.set(message("themes.badName", settings.separator))
+                null -> notice.set(message("themes.badName", settings.separator), failed = true)
                 old -> notice.set(message("themes.unchanged", settings.prefix + old))
                 // A sub-theme keeps what follows the name of the theme renamed.
                 else -> writeFamily(old, "themes.renamed") { renameLabel(it, settings.prefix + name + it.substring(settings.prefix.length + old.length)) }
@@ -265,7 +259,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             val settings = profile.dependencies?.themes ?: return@post call.respond(HttpStatusCode.NotFound)
             val form = call.receiveParameters()
             val old = themeName(form["theme"], settings) ?: return@post call.respond(HttpStatusCode.NotFound)
-            if (form["confirm"] == "yes") writeFamily(old, "themes.deleted") { deleteLabel(it) } else notice.set(message("themes.notConfirmed", settings.prefix + old))
+            if (form["confirm"] == "yes") writeFamily(old, "themes.deleted") { deleteLabel(it) } else notice.set(message("themes.notConfirmed", settings.prefix + old), failed = true)
             call.seeOther("/themes")
         }
         get("/themes") {
@@ -278,6 +272,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             call.respondHtml {
                 val links: DIV.() -> Unit = {
                     a(href = "/themes", classes = LINK_BUTTON) { +message("theme.back") }
+                    // The page of a theme counts its closed items with the open ones: its link lists every state (backlog R2).
                     a(href = address(BacklogFilter(label = themes.prefix + name)), classes = LINK_BUTTON) { +message("theme.items") }
                 }
                 page(message("theme.pageTitle", themes.prefix + name), message("theme.heading", themes.prefix + name), themes, call.viewer, links, mark = themes.dots?.of(name)) { plan, rules ->
@@ -292,13 +287,15 @@ private const val FULL = 100
 
 private fun FlowContent.progress(figures: ThemeFigures) =
     bar(
-        figures.progress, message("readiness.percent", "${figures.progress}"), message("readiness.progress"), note = message("themes.progress.closed", "${figures.closedPercent}"),
+        figures.progress, message("readiness.percent", "${figures.progress}"), message("readiness.progress"),
+        // What is closed among all the work items of the theme, and their share (themes R4).
+        note = message("themes.progress.closedOf", "${figures.closed}", "${figures.total}", "${figures.closedPercent}"),
         // A theme whose work items are all done is green (application-theme R23).
         state = BarState.DONE.takeIf { figures.progress == FULL },
     )
 
 /** The open items of a theme by state, each state in a chip with its count; a near-final one says so, in green (themes R4, R8). */
-private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: Int = 0) = span("chips") {
+private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: Int = 0, noState: String = "theme.noState") = span("chips") {
     for (state in figures.byState) {
         span("chip") {
             +"${state.state} "
@@ -306,7 +303,7 @@ private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: In
         }
         if (state.nearFinal) chip(message("themes.nearFinal"), "done")
     }
-    if (withoutState > 0) chip(message("theme.noState", "$withoutState"), "short")
+    if (withoutState > 0) chip(message(noState, "$withoutState"), "short")
 }
 
 private fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {
@@ -316,10 +313,13 @@ private fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {
 /** The number of a work item in the monospace, outside the block that is copied (application-theme R12). */
 private fun FlowOrPhrasingContent.number(themes: Themes, number: Long) = span(MONO) { item(themes, number) }
 
-/** The forms that rename and delete the theme [name] and its sub-themes (themes R13, R14), closed under their name; in a row of the table that name is the [short] word of its column (application-theme R15). */
-private fun FlowContent.editForms(themes: Themes, name: String, short: Boolean = false) = details {
+/**
+ * The forms that rename and delete the theme [name] and its sub-themes (themes R11, R13, R14), in the menu "Edit"
+ * (application-theme R13), which says the label of the theme to who does not see its row; [atEnd] in a row of the
+ * table, where the menu opens against the end of the line.
+ */
+private fun FlowContent.editForms(themes: Themes, name: String, atEnd: Boolean = false) = menu({ +message("themes.column.edit") }, label = message("themes.edit", themes.prefix + name), atEnd = atEnd) {
     val label = themes.prefix + name
-    summary { if (short) rowAction(message("themes.column.edit"), message("themes.edit", label)) else +message("themes.edit", label) }
     form(action = "/themes/rename", method = FormMethod.post) {
         hiddenInput(name = "theme") { value = name }
         p {
@@ -350,7 +350,7 @@ private fun FlowContent.editForms(themes: Themes, name: String, short: Boolean =
     }
 }
 
-private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRules) {
+private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRules) {
     // The themes of the tracker no cached work item bears (themes R10), by name.
     val borne = plan.flatMap { it.themes }.toSet()
     val empty = themes.labels.orEmpty().filter { it.startsWith(themes.prefix) }.map { it.substring(themes.prefix.length) }
@@ -372,7 +372,6 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
     } else {
         fun column(name: String, kind: Kind, rank: Int? = null, mark: (TD.(ThemeRow) -> Unit)? = null, cell: FlowContent.(ThemeRow) -> Unit) =
             Column(message("themes.column.$name"), kind, rank, mark = mark, cell = cell)
-        fun count(name: String, rank: Int, value: (ThemeRow) -> Int) = column(name, Kind.NUMBER, rank) { row -> +"${value(row)}" }
         val columns = listOf(
             column(
                 "theme", Kind.MAIN,
@@ -383,15 +382,18 @@ private fun BODY.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
                 span(themes.dots?.of(row.name) ?: KIND) { a(href = reportAddress(row.name)) { +row.shortName } }
                 under { span(MONO) { +"${themes.prefix}${row.name}" } }
             },
-            count("total", 2) { it.figures.total },
-            count("closed", 3) { it.figures.closed },
-            count("open", 3) { it.figures.open },
-            count("mustHave", 4) { it.figures.mustHave },
-            count("optional", 4) { it.figures.optional },
+            // Five columns (themes R4): a count stands under the value it explains, and a zero is left out.
             column("progress", Kind.PROGRESS) { row -> progress(row.figures) },
-            column("states", Kind.LABELS, 3) { row -> if (row.figures.byState.isNotEmpty()) states(row.figures) },
-            count("withoutState", 4) { it.withoutState },
-            column("edit", Kind.ACTIONS) { row -> editForms(themes, row.name, short = true) },
+            column("open", Kind.NUMBER, 2) { row ->
+                +"${row.figures.open}"
+                val parts = listOfNotNull(
+                    message("themes.open.mustHave", "${row.figures.mustHave}").takeIf { row.figures.mustHave > 0 },
+                    message("themes.open.optional", "${row.figures.optional}").takeIf { row.figures.optional > 0 },
+                )
+                for (part in parts) under { +part }
+            },
+            column("states", Kind.LABELS, 3) { row -> if (row.figures.byState.isNotEmpty() || row.withoutState > 0) states(row.figures, row.withoutState, "themes.withoutState") },
+            column("edit", Kind.ACTIONS) { row -> editForms(themes, row.name, atEnd = true) },
         )
         dataTable(columns, rows, name = message("themes.heading"))
     }
@@ -480,7 +482,7 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
     }
 }
 
-private fun BODY.report(themes: Themes, report: ThemeReport, planned: Map<Long, PlanItem>, rules: ThemeRules) {
+private fun MAIN.report(themes: Themes, report: ThemeReport, planned: Map<Long, PlanItem>, rules: ThemeRules) {
     val figures = report.figures
     val label = themes.prefix + report.name
     if (figures.total == 0) return empty(message("theme.empty", label))

@@ -19,7 +19,9 @@ the page, `ToDoPage.kt`, `ToDoView.kt` and `Texts.kt` of `app/src/jvmMain/kotlin
 `conformance/fixtures/work-queues/` in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its settings and its copies (#86); the
-plan by release, its capacity panel and its view on 2026-12-23 (#178). Tickets: #80, #86, #178.
+plan by release, its capacity panel and its view on 2026-12-23 (#178). The explanation of the list after the list
+and the figures that lead to their queue (R32, R40 as rewritten) implemented on 2026-12-25 (#245).
+Tickets: #80, #86, #178, #245.
 
 ## 1. Business need
 
@@ -216,19 +218,21 @@ the plan, where the product owner sets the initiatives and copies the list for t
   as the position of its row, the rows of equal rank in their order; splits the themes on commas and semicolons;
   cleans the rows (R12); reads the weight of the other themes, empty for 0, unreadable for 1, negative for 0; keeps
   the result for the project; and redirects (303) to `/to-do`. Nothing is written to the tracker.
-- **R32.** When the plan has open items, the page explains how the list is built, between the summary and the queues:
-  the initiatives in order, each with its themes and "about <p> % of the places of each queue", or "after the
-  others" for a weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of
-  the queues, the sharing, the order inside a theme with the due-soon window, the urgency a blocker takes, the
-  deferred items, the solvable column, the optional items, the waiting list).
-- **R33.** When the user presses "Copy for the team", the browser copies the list of R26 to R29 and R32 as rich text
-  and as plain text (QUE-15); when they press "Copy next developments and analyses", it copies the same with the
-  title "Next developments and analyses, by priority: as of <today>", without the summary line, with the rules that
-  apply to them only, and with the queues "next to start" and "to specify" only (QUE-16). The copied list carries
-  its styles on each element, so that a mail client keeps them, in the light colours of the suite theme
-  (`application-theme.md` R14): its links in the accent, what is quieter in the secondary colour, what is wrong in
-  red. The button says "Copied" for two seconds; when the clipboard refuses, the browser falls back to copying the
-  selected list, and the button says "Copy failed: select the list and copy it." when that fails too (QUE-26).
+- **R32.** When the plan has open items, the page explains how the list is built, after the list: under the title
+  "How this list is built", after the queues, the waiting list and the inconsistencies (R27 to R29), as the last
+  part of what a copy takes: the initiatives in order, each with its themes and "about <p> % of the places of each
+  queue", or "after the others" for a weight of 0, and the other themes likewise; then the rules of the planner in
+  sentences (the order of the queues, the sharing, the order inside a theme with the due-soon window, the urgency a
+  blocker takes, the deferred items, the solvable column, the optional items, the waiting list).
+- **R33.** When the user presses "Copy for the team", the browser copies the list of R26 to R29 and R32, in the order
+  of the page, as rich text and as plain text (QUE-15); when they press "Copy next developments and analyses", it
+  copies the same with the title "Next developments and analyses, by priority: as of <today>", without the summary
+  line, with the rules that apply to them only, and with the queues "next to start" and "to specify" only (QUE-16).
+  The copied list carries its styles on each element, so that a mail client keeps them, in the light colours of the
+  suite theme (`application-theme.md` R14): its links in the accent, what is quieter in the secondary colour, what is
+  wrong in red. The button says "Copied" for two seconds; when the clipboard refuses, the browser falls back to
+  copying the selected list, and the button says "Copy failed: select the list and copy it." when that fails too
+  (QUE-26).
 - **R34.** When a form of the page (R25, R30, R31) reaches HERMES with an `Origin` header that names another origin than
   the one it was sent to, HERMES answers 403 and does nothing, so that another site open in the user's browser cannot
   change the settings or start a refresh. A site that passes for the application's own origin by its name is
@@ -282,8 +286,10 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R40.** When the plan has open items, the page shows above the list a card of figures
   (`application-theme.md` R11): the count of open work items, named "open work items" ("open work item" for one)
   and followed by "<k> optional" when some are; the count of each queue given, under its name in lower case; and
-  the count of the waiting items, named "waiting". They are the counts of the summary line of R26, and no copy
-  takes them. Between the card and the list, a line in the secondary colour says 'What "Copy for the team" takes,
+  the count of the waiting items, named "waiting". The name of a queue's figure and "waiting" are links to that
+  queue and to the waiting list lower on the page; "waiting" is a link only when the page has a waiting list. A
+  copy leaves out the places these links lead to, as it leaves out the one of the list itself. They are the counts
+  of the summary line of R26, and no copy takes them. Between the card and the list, a line in the secondary colour says 'What "Copy for the team" takes,
   as a mail shows it:'.
 
 ### Business rules and data
@@ -455,8 +461,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R31: the rows and the blank rows, the line above the form with and without initiative, the suggestions, ranks that
   reorder, an unreadable rank, themes split and cleaned, the three readings of the other weight, kept per project
   (`ToDoPageTest.kt::keepsTheInitiatives`).
-- R32: the initiatives with their shares, a weight of 0, the rules, with and without initiatives
-  (`ToDoPageTest.kt::explainsHowTheListIsBuilt`).
+- R32: the initiatives with their shares, a weight of 0, the rules, with and without initiatives, and their place
+  after the inconsistencies, inside what both copies take (`ToDoPageTest.kt::explainsHowTheListIsBuilt`); the first
+  row of the first queue on the first screen (`application-theme.md` R28).
 - R33: the two buttons, the parts marked for the full copy and for the short one, inline styles on the copied
   elements, in no colour but those of the theme, the script (`ToDoPageTest.kt::marksWhatEachCopyTakes`); the copy
   itself is the acceptance step A1.
@@ -483,8 +490,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   markup, inline styles (`ToDoPageTest.kt::listsTheItemsByReleaseAndTheme`); the copy itself is the acceptance step
   A1.
 - R40: the figure of the open items with and without optional ones, one and several, a figure for each queue and
-  for the waiting items, the line above the list, the card outside what a copy takes, no card without open item
-  (`ToDoPageTest.kt::showsTheFigures`).
+  for the waiting items with their links, the line above the list, the card outside what a copy takes, no card
+  without open item (`ToDoPageTest.kt::showsTheFigures`).
 - **A1.** The owner copies both lists from the demo into the mail client and the chat tool the team uses, and checks
   that tables, links and bold survive.
 - R21: a full object, an empty one, an unknown queue, a missing acceptance value, an empty label
@@ -616,6 +623,13 @@ least one character, and every list holds strings of at least one character:
 
 ### Decisions and pitfalls
 
+- **The list first, how it is built after it** (owner, 2026-12-25, #242, #245): reopens the place of R32, "between
+  the summary and the queues". The explanation is read once and stood before every reading of the list: the first
+  line to handle was 863 px down a window of 1280 by 800. It stays in what a copy takes, at its end: a mail starts
+  with the work and ends with the method. Rejected: a folded panel, which a copy would take closed or not at all;
+  leaving the explanation out of the copy, when the team asks how the order was made. The names of the figures
+  lead to their queue lower on the page, as those of "Links" lead to their list: a place on the page, not a second
+  way to filter, which `backlog.md` rejected for its own figures.
 - **Thirteen fixed queues, fed by the profile** (2026-12-19). The queues and their order are the planner's; the
   profile says which workflow states feed the seven queues that a state can feed. The parity fixtures were exported
   in this shape. Rejected: a free list of queues in the profile, each with its traits: no instance asks for it, and

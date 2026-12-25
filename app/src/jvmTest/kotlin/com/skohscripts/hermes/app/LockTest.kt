@@ -820,11 +820,11 @@ class LockTest {
         val before = files()
         suspend fun change(current: String, typed: String, again: String = typed): String {
             assertEquals(HttpStatusCode.SeeOther to "/settings", browser.post("/settings/passphrase", "current" to current, "passphrase" to typed, "again" to again).goesTo())
-            return Regex("<p role=\"status\">(.*?)</p>").find(browser.get("/settings").bodyAsText())!!.groupValues[1]
+            return noticeOf(browser.get("/settings").bodyAsText())!!
         }
-        assertEquals("This is not the passphrase of this installation.", change("not the passphrase", next))
-        assertEquals("A passphrase has 12 characters or more.", change(passphrase, "too short"))
-        assertEquals("The two passphrases differ.", change(passphrase, next, "$next "))
+        assertEquals("failed: This is not the passphrase of this installation.", change("not the passphrase", next))
+        assertEquals("failed: A passphrase has 12 characters or more.", change(passphrase, "too short"))
+        assertEquals("failed: The two passphrases differ.", change(passphrase, next, "$next "))
         assertEquals(before, files())
         assertEquals(mapOf(account to passphrase), keyring.secrets)
         assertEquals(HttpStatusCode.Forbidden, browser.post("/settings/passphrase", "current" to passphrase, "passphrase" to next, "again" to next, origin = "https://elsewhere.example.org").status)
@@ -836,7 +836,7 @@ class LockTest {
         assertTrue(before["protection.json"] != after["protection.json"])
         // The session of the browser goes on, and the passphrase changes again with the new one as the current one.
         assertEquals(HttpStatusCode.OK, browser.get("/work-items").status)
-        assertEquals("This is not the passphrase of this installation.", change(passphrase, "one more passphrase"))
+        assertEquals("failed: This is not the passphrase of this installation.", change(passphrase, "one more passphrase"))
         hermes.quitNow()
 
         val again = start()

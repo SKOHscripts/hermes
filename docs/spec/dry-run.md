@@ -7,8 +7,9 @@ connector, and shows what it would have been, and the confirmation of a large sy
 `PlanningTrackerTest.kt`, `LinkSyncTest.kt`, `DependencyRunTest.kt`, `TrackerContractTest.kt`,
 `ImportCommandTest.kt`._
 
-Status: specified, approved by the owner and implemented on 2026-12-22; acceptance step A1 is the owner's. Ticket:
-#201.
+Status: specified, approved by the owner and implemented on 2026-12-22; acceptance step A1 is the owner's. The
+state of the header as a chip (R5 as rewritten) implemented on 2026-12-25 (#245). Tickets:
+#201, #245.
 
 ## 1. Business need
 
@@ -67,9 +68,11 @@ still asks first.
   The buttons send `POST /sync/dry-run`, which comes back to the page (303) with "The dry run is now on." or "The dry
   run is now off." as notice. Under R3 it changes nothing and gives the sentence above. A state that is neither "on"
   nor "off" gets 400, and a form sent from another origin 403.
-- **R5.** While the mode is on, the header of every page says "Dry run: nothing is written to the tracker.", with the
-  link "Change" to the page "Synchronise" for who may read it. A shared view (`exports-and-sharing.md` R11), which
-  cannot write, does not say it.
+- **R5.** While the mode is on, the header of every page shows the chip "Dry run", in amber, in its first row
+  (`application-theme.md` R4, R8). The chip says "Dry run: nothing is written to the tracker." to who points at it
+  and to a screen reader, and it is a link to the page "Synchronise", where the mode is changed (R4), for who may
+  read that page; for another it is the chip alone. A shared view (`exports-and-sharing.md` R11), which cannot
+  write, does not show it.
 
 #### The synchronisations
 
@@ -188,8 +191,8 @@ still asks first.
   message of a second launch (`DryRunTest.kt::theOptionForcesTheMode`).
 - R4: the states of the page with their chips, the notices, 400 and 403
   (`DryRunTest.kt::theSyncPageTurnsItOnAndOff`); the state under R3, by the test of R3.
-- R5: the sentence on each page of the navigation and on none of a shared view, the link for who may read
-  (`DryRunTest.kt::everyPageSaysTheDryRun`).
+- R5: the chip with its sentence on each page of the navigation and on none of a shared view, the link for who
+  may read, and no sentence under the navigation (`DryRunTest.kt::everyPageSaysTheDryRun`).
 - R6: nothing is sent before the last read of the plan, and the work items end as with the order of version 0.1.0
   (`DryRunTest.kt::plansEverythingBeforeItSends`); the planned writes of the links are sent in order, a failure apart
   from the others (`LinkSyncTest.kt::sendsWhatWasPlanned`); a mark planned with the run is replaced
@@ -296,6 +299,11 @@ the key is on (R2).
 
 ### Decisions and pitfalls
 
+- **A chip in the header, not a sentence under it** (owner, 2026-12-25, #242, #245): reopens the sentence of R5.
+  With the note of an open application, the header took 153 px before the title of a page, on every page, for a
+  state that changes once a week. The chip keeps the word in view, in the amber of "to watch", and leads to the
+  page that changes it; the whole sentence is in its label and on the card of "Synchronise" (R4). Rejected:
+  keeping the sentence on "Synchronise" pages only, which hides the mode on the page where a work item is edited.
 - **Every write is held back, not only those of the synchronisations** (2026-12-22, the owner). Rejected: a mode of the
   synchronisations alone, under which a form still notifies.
 - **On until somebody turns it off** (2026-12-22, the owner): the first write is a deliberate act. An installation

@@ -3,6 +3,8 @@
   function prepared(source, brief) {
     var copy = document.getElementById(source).cloneNode(true);
     copy.removeAttribute('id');
+    // The places where the figures of the page lead mean nothing in a mail (R40).
+    copy.querySelectorAll('[id]').forEach(function (part) { part.removeAttribute('id'); });
     copy.querySelectorAll(brief ? '[data-full-only]' : '[data-brief-only]').forEach(function (part) { part.remove(); });
     copy.querySelectorAll('[hidden]').forEach(function (part) { part.hidden = false; });
     var html = copy.outerHTML;

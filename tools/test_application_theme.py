@@ -315,6 +315,9 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertTrue(headers)
         self.assertGreater(int(panel["z-index"]), max(headers))
         self.assertEqual({"left": "auto", "right": "0", "max-height": "none"}, rules[".menu-end > div"])
+        # The name of the menu of a row is a word in the colour of a link, without the mark of a folded part.
+        self.assertEqual({"list-style": "none", "color": "var(--accent)"}, rules["td .menu > summary"])
+        self.assertEqual({"display": "none"}, rules["td .menu > summary::-webkit-details-marker"])
         # The name of a filter is drawn as a field, with the mark that a flex box takes from a summary.
         self.assertEqual("flex", rules[".filters .menu > summary"]["display"])
         self.assertIn("content", rules[".filters .menu > summary::after"])
@@ -406,10 +409,12 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"background": "var(--card)"}, rules["tr:hover .chip-label"])
         # The application's stylesheet gives a chip no colour but the neutral ones of the tag.
         neutral = {"sunken", "card", "text", "text-2", "hairline", "line-width"}
+        # On the band an outlined chip has the two whites of the band, which are no hue either (R24).
+        on_band = {"on-brand", "on-brand-2", "line-width"}
         for selector, body in rules.items():
             if ".chip" in selector:
                 read = set(re.findall(r"var\(--([a-z0-9-]+)", " ".join(value for name, value in body.items() if name in ("background", "color", "box-shadow"))))
-                self.assertEqual(set(), read - neutral, selector)
+                self.assertEqual(set(), read - (on_band if selector == ".app-band .chip-short" else neutral), selector)
         # The pages write the three states, a value that falls short and the tag: never a chip of another hue of the theme.
         sources = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "app" / "src" / "jvmMain" / "kotlin").rglob("*.kt"))
         self.assertEqual(set(), set(re.findall(r"chip-([a-z]+)", sources)) - {"label", "watch", "error", "done", "short"})
@@ -481,7 +486,16 @@ class ApplicationThemeTest(unittest.TestCase):
         # A greyed heading keeps the opacity of the theme: the sheet says nothing of it on the band.
         self.assertEqual([], [selector for selector in rules if "aria-disabled" in selector])
         self.assertIn('.tabs [aria-disabled="true"], .subtabs [aria-disabled="true"] { opacity: var(--press-opacity);', THEME())
-        # The second row, the notes of the header and the page: no colour of the band, and no rule of the band reaches them.
+        # A chip with an outline takes the colours of the band (R4): dark on dark would not be read; a tinted chip keeps its tint.
+        self.assertEqual(
+            {"color": "var(--on-brand)", "box-shadow": "inset 0 0 0 var(--line-width) var(--on-brand-2)"},
+            rules[".app-band .chip-short"],
+        )
+        self.assertEqual([".app-band .chip-short"], [selector for selector in rules if selector.startswith(".app-band") and "chip" in selector])
+        # The states of the header are in its first row; the sheet writes no note under the navigation any more.
+        self.assertEqual("0", rules[".app-state"]["margin"])
+        self.assertEqual([], [selector for selector in rules if ".app-bar > p" in selector or ".dry-run" in selector])
+        # The second row and the page: no colour of the band, and no rule of the band reaches them.
         for selector, body in rules.items():
             if "brand" in " ".join(body.values()):
                 self.assertTrue(selector.startswith(".app-band"), selector)
@@ -492,6 +506,50 @@ class ApplicationThemeTest(unittest.TestCase):
         colours = json.loads((ROOT / "wip" / "theme" / "tokens.json").read_text(encoding="utf-8"))["color"]
         for name in ("brand", "on-brand", "on-brand-2", "brand-raised"):
             self.assertEqual(colours[name]["light"], colours[name]["dark"], name)
+
+    def test_skip_link_shows_with_the_focus(self):
+        """application-theme R26: the link "Skip to the content" is laid over the page, on the raised ground, and is drawn only while it has the focus."""
+        rules = RULES()
+        link, hidden = rules[".skip"], rules[".skip:not(:focus)"]
+        self.assertEqual("absolute", link["position"])
+        self.assertEqual(("var(--raised)", "var(--text)", "var(--shadow)"), (link["background"], link["color"], link["box-shadow"]))
+        # Without the focus: one line of the theme wide and high, cut, so that it takes no room and is still reached by the keyboard.
+        self.assertEqual(("var(--line-width)", "var(--line-width)", "hidden", "inset(50%)"), (hidden["width"], hidden["height"], hidden["overflow"], hidden["clip-path"]))
+        self.assertNotIn("display", hidden)
+        self.assertNotIn("visibility", hidden)
+        # Above the header of a table, the menus and the bar of a form.
+        layers = [int(body["z-index"]) for selector, body in rules.items() if "z-index" in body and selector != ".skip"]
+        self.assertGreater(int(link["z-index"]), max(layers))
+        # A paragraph of the content keeps the measure of a text, now that the content is in `main`.
+        self.assertIn("main > p, section > p, form > p, li", rules)
+
+    def test_bar_stays_at_the_bottom(self):
+        """application-theme R28: the bar of a long form sticks to the bottom of the window on the raised ground with the shadow, above a table header and under an open menu, and a focused field is scrolled clear of it."""
+        rules = RULES()
+        bar = rules[".stay"]
+        self.assertEqual(("sticky", "0", "var(--raised)", "var(--shadow)"), (bar["position"], bar["bottom"], bar["background"], bar["box-shadow"]))
+        headers = [int(body["z-index"]) for selector, body in rules.items() if "z-index" in body and ("thead" in selector or "th:" in selector or "td:" in selector)]
+        self.assertTrue(headers)
+        self.assertGreater(int(bar["z-index"]), max(headers))
+        self.assertLess(int(bar["z-index"]), int(rules[".menu > div"]["z-index"]))
+        # An open panel in the bar never hides the window: it scrolls past the height of a table in its card.
+        self.assertEqual(("var(--table-max-height)", "auto"), (rules[".stay[open]"]["max-height"], rules[".stay[open]"]["overflow-y"]))
+        self.assertEqual("calc(var(--target) + var(--space-5))", rules["html:has(.stay)"]["scroll-padding-bottom"])
+        # The button that ends a form: the bar is as wide as the form, not as a text.
+        self.assertEqual(("flex", "none"), (rules["p.stay"]["display"], rules["p.stay"]["max-width"]))
+
+    def test_panels_side_by_side(self):
+        """application-theme R11: the panels above a list stand on one row, each as wide as the others and never narrower than a panel; an open one takes the row, and the line of a closed one is cut."""
+        rules = RULES()
+        row = rules[".insights"]
+        self.assertEqual(("grid", "repeat(auto-fit, minmax(min(100%, var(--panel-min)), 1fr))", "start"), (row["display"], row["grid-template-columns"], row["align-items"]))
+        self.assertEqual("1 / -1", rules[".insights > .fold[open]"]["grid-column"])
+        self.assertEqual("0", rules[".insights > .fold"]["min-width"])
+        # The title of a closed panel stays on its line, and what follows it is what gets cut.
+        closed = rules[".insights > .fold:not([open]) > summary"]
+        self.assertEqual(("nowrap", "nowrap"), (closed["flex-wrap"], closed["white-space"]))
+        cut = rules[".insights > .fold:not([open]) > summary > .muted"]
+        self.assertEqual(("0", "hidden", "ellipsis", "nowrap"), (cut["min-width"], cut["overflow"], cut["text-overflow"], cut["white-space"]))
 
     def test_contrast_of_the_pairs_of_the_application(self):
         """application-theme R21, R22, R23, R24: every text the application sets on a ground has 4.5:1 against it and every mark 3:1, in the light and in the dark theme, from the tokens of the pin."""

@@ -103,18 +103,12 @@ internal fun Application.categorisationPage(
             val items = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project) }
             call.respondHtml {
                 pageHead(message("categorise.pageTitle"))
-                body {
-                    pagesNav("/categorisation", call.viewer)
+                page("/categorisation", call.viewer) {
                     pageTitle(message("categorise.heading"), { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) })
-                    shown?.let {
-                        p {
-                            role = "status"
-                            +it
-                        }
-                    }
+                    lastNotice(shown)
                     if (criteria == null) {
                         p { +message("categorise.none") }
-                        return@body
+                        return@page
                     }
                     val view = triageView(items, criteria, themes, query, today())
                     figures(view, criteria)
@@ -149,7 +143,7 @@ internal fun Application.categorisationPage(
             } catch (e: TrackerException) {
                 val failed = message("categorise.failed", "${item.number}", e.message.orEmpty())
                 err("categorise: $failed")
-                notice.set(failed)
+                notice.set(failed, failed = true)
             }
             call.seeOther(parseQueryString(form["back"].orEmpty()).triageQuery().address)
         }

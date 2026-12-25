@@ -70,6 +70,9 @@ class CategorisationPageTest {
 
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/categorisation").bodyAsText())?.groupValues?.get(1)
 
+    /** The notice of an action that failed (application-theme R27). */
+    private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/categorisation").bodyAsText())?.groupValues?.get(1)
+
     private fun listed(html: String) = rows(html).filter { it[0].startsWith("#") }
 
     private fun flat(html: String) = html.replace(Regex(">\\s+<"), "><")
@@ -191,7 +194,7 @@ class CategorisationPageTest {
 
         fake.fault = Fault.Status(500)
         client.form("/categorisation/13", "label" to "priority::1")
-        val failed = client.notice()!!
+        val failed = client.failure()!!
         assertTrue(failed.startsWith("Work item #13 not changed: ") && "500" in failed, failed)
         assertEquals(listOf("categorise: $failed"), err)
         assertEquals(listOf("state::qa"), store.workItems(API, PROJECT).first { it.number == 13L }.labels)

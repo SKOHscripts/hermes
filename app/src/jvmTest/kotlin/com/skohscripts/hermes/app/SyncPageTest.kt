@@ -99,6 +99,9 @@ class SyncPageTest {
 
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/sync").bodyAsText())?.groupValues?.get(1)?.replace("&quot;", "\"")
 
+    /** The notice of an action that failed (application-theme R27). */
+    private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/sync").bodyAsText())?.groupValues?.get(1)?.replace("&quot;", "\"")
+
     private fun blockedBy(number: Long) = fake.workItem(PROJECT, number).description.substringAfter("## Blocked by", "")
 
     /** The card of figures of a page: each name with its number. */
@@ -190,7 +193,7 @@ class SyncPageTest {
             onTracker = { error("the disk is full") }
             client.post("/sync")
             assertEquals("/sync", ended())
-            assertEquals("The synchronisation stopped: the disk is full. The history says what was done.", client.notice())
+            assertEquals("The synchronisation stopped: the disk is full. The history says what was done.", client.failure())
             assertTrue("sync: the disk is full" in err, "$err")
         }
     }
@@ -249,6 +252,14 @@ class SyncPageTest {
                 "<form action=\"/sync\" method=\"post\">", "<button type=\"submit\" class=\"button-primary\">Synchronise everything</button>",
                 "<a href=\"/sync/preview\" class=\"button button-secondary\">Preview the synchronisation</a>",
             )) assertTrue(part in page, "$part\n$page")
+            // The two buttons stand beside the title, before the state of the dry run and the steps.
+            val beside = page.replace(Regex(">\\s+<"), "><").substringAfter("<div class=\"title-row\">").substringBefore("<h2")
+            assertTrue(
+                "<div class=\"actions\"><form action=\"/sync\" method=\"post\"><button type=\"submit\" class=\"button-primary\">Synchronise everything</button></form>" +
+                    "<a href=\"/sync/preview\" class=\"button button-secondary\">Preview the synchronisation</a></div>" in beside,
+                beside,
+            )
+            assertEquals(1, Regex("<form action=\"/sync\" method=\"post\">").findAll(page).count())
             assertEquals(
                 listOf(
                     "Reads the linked requests and writes what they change on the work items.", "Refreshes the cache.",
@@ -281,7 +292,7 @@ class SyncPageTest {
             // A refresh that fails is said, and the run is left out.
             fake.fault = Fault.Status(500)
             client.post("/sync")
-            val failed = client.notice()!!
+            val failed = client.failure()!!
             assertTrue("The refresh failed: the tracker answered HTTP 500. The cache is as it was." in failed && "Dependency run" !in failed, failed)
             assertTrue(err.any { it.startsWith("sync: The refresh failed: ") }, "$err")
         }

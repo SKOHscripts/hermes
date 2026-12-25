@@ -177,7 +177,7 @@ class WorkbookPagesTest {
         )
         val unreadable = client.upload("not a workbook".encodeToByteArray())
         assertEquals(HttpStatusCode.SeeOther to "/links", unreadable.status to unreadable.headers[HttpHeaders.Location])
-        assertTrue("<p role=\"status\">The file is not a workbook HERMES can read.</p>" in client.get("/links").bodyAsText())
+        assertTrue("${FAILED_NOTICE}The file is not a workbook HERMES can read.</p>" in client.get("/links").bodyAsText())
         pages(example.copy(requestTracker = null)) { without -> assertEquals(HttpStatusCode.NotFound, without.upload(file).status) }
     }
 

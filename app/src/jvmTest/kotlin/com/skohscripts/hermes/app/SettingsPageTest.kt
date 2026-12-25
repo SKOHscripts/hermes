@@ -65,6 +65,18 @@ class SettingsPageTest {
     private fun edited(json: JsonObject, vararg changes: Pair<String, String?>): List<Pair<String, String>> =
         shown(json).filterNot { field -> changes.any { it.first == field.first } } + changes.mapNotNull { (name, value) -> value?.let { name to it } }
 
+    /** application-theme R28: "Save the profile" stands in a bar after the form of the profile, which it names, so that it stays in sight from the top of the page; the secrets keep their own button. */
+    @Test
+    fun keepsSaveInSight() = pages { client ->
+        val html = client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><")
+        assertTrue("</form><p class=\"stay\"><button type=\"submit\" class=\"button-primary\" form=\"profile\">Save the profile</button></p>" in html, html)
+        // One form bears that name, the one of the profile, and the bar is not inside it: a bar in a form shows only once the form is reached.
+        assertEquals(1, Regex(" id=\"profile\"").findAll(html).count())
+        val form = html.substringAfter("<form action=\"/settings/profile\" method=\"post\" id=\"profile\">").substringBefore("</form>")
+        assertFalse("class=\"stay\"" in form || "<button" in form, form)
+        assertTrue("<button type=\"submit\">Save the secrets</button>" in html.substringBefore(" id=\"profile\""), html)
+    }
+
     /** settings R1, R2: the page says where the settings live, and shows the profile as one field per key, by sections, a list as one text per line, a box for an object the profile may leave out; a demo has no form. */
     @Test
     fun showsTheSettings() {
@@ -72,7 +84,7 @@ class SettingsPageTest {
             val html = client.get("/settings").bodyAsText()
             assertParts(
                 html, "<h1>Settings</h1>", "<p>A setting saved here applies at the next start of HERMES.</p>", "<p>The profile is the file $file; the data folder is $folder.</p>",
-                "<form action=\"/settings/profile\" method=\"post\">", "<details open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
+                "<form action=\"/settings/profile\" method=\"post\" id=\"profile\">", "<details open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
                 "<label for=\"v:name\"><code>name</code> <span class=\"qualifier\">(required)</span></label>",
                 "<input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\" id=\"v:name\" aria-describedby=\"help:name\">",
                 "<select id=\"v:deliveryTracker.provider\" name=\"v:deliveryTracker.provider\" aria-describedby=\"help:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option></select>",
@@ -204,7 +216,7 @@ class SettingsPageTest {
             keyring.failure = "no Secret Service"
             client.form("/settings/secrets", listOf("token" to "glpat-secret-3"))
             val refused = client.get("/settings").bodyAsText()
-            assertParts(refused, "<p role=\"status\">The keyring refused: no Secret Service</p>", "Token of the delivery tracker (not defined - the keyring answered: no Secret Service) ")
+            assertParts(refused, "${FAILED_NOTICE}The keyring refused: no Secret Service</p>", "Token of the delivery tracker (not defined - the keyring answered: no Secret Service) ")
             assertFalse("glpat" in refused)
         }
     }

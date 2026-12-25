@@ -138,16 +138,10 @@ internal fun Application.learningPage(
             val viewer = call.viewer
             call.respondHtml {
                 pageHead(message("learning.pageTitle"))
-                body {
-                    pagesNav("/learning", viewer)
+                page("/learning", viewer) {
                     // The base pools every project of the installation: no project line under the title (application-theme R5).
                     h1 { +message("learning.heading") }
-                    shown?.let {
-                        p {
-                            role = "status"
-                            +it
-                        }
-                    }
+                    lastNotice(shown)
                     p { +message("learning.line") }
 
                     h2 { +message("learning.record.heading") }
@@ -369,15 +363,9 @@ internal fun Application.learningPage(
             val typedHere = !call.noPassphraseHere()
             call.respondHtml {
                 pageHead(message("learning.restore.pageTitle"))
-                body {
-                    pagesNav("/learning", viewer)
+                page("/learning", viewer) {
                     h1 { +message("learning.restore.heading") }
-                    shown?.let {
-                        p {
-                            role = "alert"
-                            +it
-                        }
-                    }
+                    lastNotice(shown)
                     val saved = waiting.content
                     if (saved == null) {
                         // The file given is under a passphrase of its own (encryption R13).
@@ -440,7 +428,7 @@ internal fun Application.learningPage(
             call.secretForm().use { form ->
                 if (open.encrypted) {
                     passphraseProblem(CharBuffer.wrap(form["passphrase"]), CharBuffer.wrap(form["again"]))?.let { problem ->
-                        notice.set(sentence(problem))
+                        notice.set(sentence(problem), failed = true)
                         return@post call.seeOther("/learning")
                     }
                 }
@@ -449,7 +437,7 @@ internal fun Application.learningPage(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    notice.set(message("learning.save.failed", e.message ?: e::class.java.simpleName))
+                    notice.set(message("learning.save.failed", e.message ?: e::class.java.simpleName), failed = true)
                     return@post call.seeOther("/learning")
                 }
                 try {
@@ -466,13 +454,13 @@ internal fun Application.learningPage(
             val id = call.receiveParameters()["copy"].orEmpty()
             try {
                 if (open.copy(id) == null) {
-                    notice.set(message("learning.restore.noCopy", id.take(14)))
+                    notice.set(message("learning.restore.noCopy", id.take(14)), failed = true)
                     return@post call.seeOther("/learning")
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                notice.set(restoreProblem(e))
+                notice.set(restoreProblem(e), failed = true)
                 return@post call.seeOther("/learning")
             }
             call.seeOther("/learning/restore")
@@ -508,7 +496,7 @@ internal fun Application.learningPage(
             }
             if (!taken) problem = message("learning.restore.noFile")
             problem?.let {
-                notice.set(it)
+                notice.set(it, failed = true)
                 return@post call.seeOther("/learning")
             }
             call.seeOther("/learning/restore")
@@ -524,7 +512,7 @@ internal fun Application.learningPage(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    notice.set(restoreProblem(e))
+                    notice.set(restoreProblem(e), failed = true)
                 }
             }
             call.seeOther("/learning/restore")
@@ -564,15 +552,15 @@ internal fun Application.learningPage(
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (dataFolder == null) return@post call.respond(HttpStatusCode.NotFound)
             if (!call.receiveParameters()["confirm"].isNullOrEmpty()) {
-                val said = try {
+                val (said, failed) = try {
                     val copies = if (record != null) record.forget() else withContext(Dispatchers.IO) { forgetFiles(dataFolder) }
-                    message("learning.forgotten", copies)
+                    message("learning.forgotten", copies) to false
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    message("learning.forget.failed", e.message.orEmpty())
+                    message("learning.forget.failed", e.message.orEmpty()) to true
                 }
-                notice.set(said)
+                notice.set(said, failed)
             }
             call.seeOther("/learning")
         }

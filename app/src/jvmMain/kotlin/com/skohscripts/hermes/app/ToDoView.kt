@@ -18,6 +18,7 @@ import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.InputType
 import kotlinx.html.LI
+import kotlinx.html.P
 import kotlinx.html.TABLE
 import kotlinx.html.ThScope
 import kotlinx.html.a
@@ -113,11 +114,37 @@ internal fun headingsFor(viewer: Viewer?) =
 internal fun pagesFor(viewer: Viewer?) = headingsFor(viewer).flatMap { it.pages }
 
 /**
+ * A state of the installation in the header (application-theme R4): the chip [name] in [tone], which says [sentence]
+ * to who points at it and to a screen reader, and leads to [address] when the reader may follow it.
+ */
+private fun P.stateOfHeader(name: String, tone: String, sentence: String, address: String?) {
+    // The name read aloud starts with the word shown, so that who speaks to the page can name the chip (WCAG 2.5.3).
+    val spoken = if (sentence.startsWith(name)) sentence else message("header.state", name, sentence)
+    if (address != null) {
+        a(href = address, classes = "chip chip-$tone") {
+            title = sentence
+            attributes["aria-label"] = spoken
+            +name
+        }
+    } else {
+        span("chip chip-$tone") {
+            // A role, so that the label is read: a plain `span` has no name. In the order of the keys, so that the
+            // keyboard reaches its sentence as it reaches the one of a chip that is a link.
+            role = "note"
+            title = sentence
+            attributes["aria-label"] = spoken
+            attributes["tabindex"] = "0"
+            +name
+        }
+    }
+}
+
+/**
  * The header of every page (application-theme R4): the name, the navigation on two rows, the session. The first
  * row holds the headings, the second the pages of the heading that [current], the address of the page shown, is
- * under. With a [viewer], an entry the role may not read is greyed and says the right it needs, and the header
- * says who is signed in, or that the application is open (roles-permissions R4, R8, R11), and that the dry run is
- * on (dry-run R5).
+ * under. With a [viewer], an entry the role may not read is greyed and says the right it needs, and the first row
+ * says who is signed in and, each in a chip, that the dry run is on (dry-run R5) and that the application is open
+ * (roles-permissions R4, R8, R11). The link "Skip to the content" comes before the header (application-theme R26).
  */
 internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
     val headings = headingsFor(viewer)
@@ -143,6 +170,8 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
         }
     }
 
+    // The first thing the keyboard reaches leads past the navigation (application-theme R26).
+    a(href = "#$CONTENT", classes = "skip") { +message("nav.skip") }
     header("app-bar") {
         // The stylesheet hides the forms that write under a header with this mark (application-theme R7).
         if (viewer?.shared == true) attributes["data-shared"] = "true"
@@ -164,6 +193,13 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                             }
                             entry(target.first, message(heading.key), mark)
                         }
+                    }
+                }
+                // The states of the installation, each a chip that says its whole sentence (application-theme R4).
+                if (viewer?.dryRun == true || viewer?.open == true) {
+                    p("app-state") {
+                        if (viewer.dryRun) stateOfHeader(message("dryRun.chip"), "watch", message("dryRun.banner"), "/sync".takeIf { viewer.mayRead(it) })
+                        if (viewer.open) stateOfHeader(message("roles.open.chip"), "short", message("roles.open"), "/login")
                     }
                 }
                 viewer?.role?.let { name ->
@@ -191,23 +227,6 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                 }
             }
         }
-        if (viewer?.dryRun == true) {
-            p("dry-run") {
-                role = "note"
-                +message("dryRun.banner")
-                if (viewer.mayRead("/sync")) {
-                    +" "
-                    a(href = "/sync") { +message("dryRun.banner.change") }
-                }
-            }
-        }
-        if (viewer?.open == true) {
-            p {
-                role = "note"
-                +"${message("roles.open")} "
-                a(href = "/login") { +message("roles.open.link") }
-            }
-        }
     }
     if (viewer?.shared == true) {
         p {
@@ -220,13 +239,12 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
 /** The "To do" page (work-queues R22 to R33, R38, R39). */
 internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
     pageHead(message("toDo.title"))
-    body {
-        pagesNav("/to-do", viewer)
+    page("/to-do", viewer) {
         val plan = model.plan
         if (plan == null) {
             pageTitle(message("toDo.heading"), line = { +model.projectLine })
             for (missing in model.lacks) p { +message("toDo.profileLacks", model.profile.name, missing) }
-            return@body
+            return@page
         }
         pageTitle(
             message("toDo.heading"),
@@ -246,16 +264,11 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
                 }
             }
         }
-        model.notice?.let { notice ->
-            p {
-                role = "status"
-                +notice
-            }
-        }
+        lastNotice(model.notice)
         if (plan.total == 0) {
             p { +message("toDo.empty") }
             settingsPanel(model)
-            return@body
+            return@page
         }
         figures(plan)
         p("$SECONDARY sheet-label") { +message("list.sheet", message("copy.full")) }
@@ -268,6 +281,12 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
     }
 }
 
+/** The place of the waiting list on the page (work-queues R40). */
+private const val WAITING_ANCHOR = "waiting"
+
+/** The place of a queue on the page, where its figure leads (work-queues R40). */
+private fun queueAnchor(queue: Queue) = "queue-" + queue.name.lowercase().replace('_', '-')
+
 /**
  * The card of figures (work-queues R40): the open work items, each queue of the plan, the waiting items. The same
  * counts as the summary line of the list, outside what a copy takes.
@@ -276,8 +295,9 @@ private fun FlowContent.figures(plan: InitiativePlan) = section("card") {
     attributes["aria-label"] = message("figures.label")
     dl("figures") {
         figure(message("figures.open", plan.total), "${plan.total}", message("figures.optional", plan.optionalCount).takeIf { plan.optionalCount > 0 })
-        for (queue in plan.queues) figure(message("queue.${queue.queue.name}").lowercase(), "${queue.count}")
-        figure(message("figures.waiting"), "${plan.waitingCount}")
+        // The name of a figure leads to its queue lower on the page, and "waiting" to the waiting list when there is one.
+        for (queue in plan.queues) figure(message("queue.${queue.queue.name}").lowercase(), "${queue.count}", href = "#${queueAnchor(queue.queue)}")
+        figure(message("figures.waiting"), "${plan.waitingCount}", href = "#$WAITING_ANCHOR".takeIf { plan.waiting.isNotEmpty() })
     }
 }
 
@@ -530,48 +550,54 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
         +(plan.queues.map { "${it.count} ${message("queue.${it.queue.name}").lowercase()}" } + message("list.waiting", plan.waitingCount)).joinToString(" · ")
     }
 
-    p {
-        style = HEADING
-        +message("how.heading")
-    }
-    if (named) {
+    // How the list is built comes after the list, as the last part of what a copy takes (work-queues R32): a mail
+    // starts with the work and ends with the method.
+    fun how() {
         p {
-            style = "margin: 0 0 4px;"
-            +message("how.initiatives")
+            style = HEADING
+            +message("how.heading")
         }
-        ol {
-            style = BULLETS
-            for (index in plan.initiatives.indices.toList() + null) {
-                li {
-                    style = BULLET
-                    strong { +initiative(index) }
-                    if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
-                    +": "
-                    +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
+        if (named) {
+            p {
+                style = "margin: 0 0 4px;"
+                +message("how.initiatives")
+            }
+            ol {
+                style = BULLETS
+                for (index in plan.initiatives.indices.toList() + null) {
+                    li {
+                        style = BULLET
+                        strong { +initiative(index) }
+                        if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
+                        +": "
+                        +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
+                    }
                 }
             }
         }
-    }
-    ul {
-        style = BULLETS
-        fun rule(key: String, full: Boolean = false, vararg arguments: Any) = li {
-            if (full) fullOnly()
-            style = BULLET
-            +message(key, *arguments)
+        ul {
+            style = BULLETS
+            fun rule(key: String, full: Boolean = false, vararg arguments: Any) = li {
+                if (full) fullOnly()
+                style = BULLET
+                +message(key, *arguments)
+            }
+            rule("how.queues", full = true)
+            if (named) rule("how.sharing")
+            rule("how.order", false, DUE_SOON_DAYS)
+            rule(if (named) "how.blockersInitiative" else "how.blockers")
+            rule("how.deferred")
+            if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
+            rule("how.optional")
+            rule("how.waiting", full = true)
         }
-        rule("how.queues", full = true)
-        if (named) rule("how.sharing")
-        rule("how.order", false, DUE_SOON_DAYS)
-        rule(if (named) "how.blockersInitiative" else "how.blockers")
-        rule("how.deferred")
-        if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
-        rule("how.optional")
-        rule("how.waiting", full = true)
     }
 
     for (queue in plan.queues) {
         div {
             if (queue.queue !in BRIEF) fullOnly()
+            // The figure of the queue leads here (work-queues R40).
+            id = queueAnchor(queue.queue)
             table {
                 style = TABLE_STYLE
                 caption {
@@ -598,6 +624,7 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
     if (plan.waiting.isNotEmpty()) {
         div {
             fullOnly()
+            id = WAITING_ANCHOR
             table {
                 style = TABLE_STYLE
                 caption {
@@ -667,6 +694,7 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
             }
         }
     }
+    how()
 }
 
 /** The header and the lines of a queue, one column per datum (work-queues R27). */

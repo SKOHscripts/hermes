@@ -23,10 +23,12 @@ class DemoTest {
             assertTrue(Regex("Demo tracker at http://127\\.0\\.0\\.1:\\d+/api/v4, project example-group/example-project, token demo-token\\.").matches(out[0]), out[0])
             assertTrue(out[2].endsWith("/work-items (profile example). Press Ctrl+C to stop."), out[2])
             HttpClient().use { client ->
-                val response = client.get("http://127.0.0.1:${running.port}/work-items")
+                // The page opens on the open items (backlog R2) and counts them among those of the cache (R3).
+                assertTrue("<p class=\"muted\">8 of 12 work items</p>" in client.get("http://127.0.0.1:${running.port}/work-items").bodyAsText())
+                val response = client.get("http://127.0.0.1:${running.port}/work-items?state=all")
                 assertEquals(HttpStatusCode.OK, response.status)
                 val html = response.bodyAsText()
-                assertTrue(Regex("<dt>in the cache</dt>\\s*<dd><span class=\"figure\">12</span>").containsMatchIn(html), html)
+                assertTrue("<p class=\"muted\">12 work items</p>" in html, html)
                 assertTrue("<p class=\"muted\">example-group/example-project on 127.0.0.1 · last refresh " in html, html)
                 // A title is followed by its line under it, or by the block of its folded values.
                 for (item in DemoData.workItems) assertTrue(Regex(">" + Regex.escape(item.title) + "\\s*<").containsMatchIn(html), item.title)

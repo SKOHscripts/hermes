@@ -1,7 +1,7 @@
 # Backlog steering
 
 _Role: the page of work items of the application, the inventory of the backlog read from the local cache: its
-filters, its figures, its columns, the type and the completeness of each item, the children under their parent
+filters, its counts, its columns, the type of each item and what it misses, the children under their parent
 with the last comment of each, the hygiene panel and the CSV export; and the
 edit of one work item, the first write the application sends, of several and of its blockers; and the page of the
 milestones, which creates and changes them. Files covered:
@@ -17,7 +17,12 @@ milestones, which creates and changes them. Files covered:
 Status: the inventory implemented on 2026-12-19 (#90), the edit of one item (#94), of several (#96) and of the
 blockers of one item (#98) and the milestones (#100) on 2026-12-19, the type of an item (#175), the hierarchy and the
 last comment (#176) on 2026-12-23, the head of the page, its figures, its filters on one line and the chips of its
-table, and the figures and the folded panels of the milestones (#204) on 2026-12-24. Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204.
+table, and the figures and the folded panels of the milestones (#204) on 2026-12-24. The order of the page, the
+list that opens on the open items, the columns of a work item with what it misses and the panel of the selection
+(R1 to R5 and R11 as rewritten), and the edit page that shows what the item has, with its blockers as boxes and
+numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245), as are the eight columns and the menu of a
+row of the milestones (R15 as rewritten).
+Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #245.
 
 ## 1. Business need
 
@@ -45,51 +50,65 @@ then the one user of the machine sees everything.
 #### The page
 
 - **R1.** When `GET /work-items` is requested, HERMES answers 200 with a page titled "Work items · HERMES" that
-  shows the heading "Work items" with, under it, the line "<project> on <host>" and when the cache was last
-  refreshed (`application-theme.md` R10) and, beside them, "Refresh" (`work-queues.md` R25) and "Export as CSV"
-  (R7); then the notice of `work-queues.md` R25, the card of figures (R3), the panels, the filters (R2) and the
-  inventory of the cached work items of the profile's project (`storage.md` R13), open and closed (BKL-01, the
-  header of BKL-18). The panels stand between the figures and the filters, in this order, each only when it has
-  something to say: the dashboard of a release (`forecast.md` R17), the alert of the releases out of order
-  (`dependencies.md` R39), then, folded, "Team flow" (`forecast.md` R24), "Dependencies" (`dependencies.md` R37) and
-  "Backlog hygiene" (R6). The page reads nothing from the tracker. When the cache holds no work item of the project,
-  it shows the heading with "Refresh", then "The cache holds no work item: refresh the backlog." and nothing else.
-- **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12):
-  `state`, "open" or "closed"; `milestone`, the exact title of the item's milestone; `label`, one of the item's
-  labels, exactly; `type`, "tracked" or "development" (R18); `search`, a text, which an item passes when its title
-  holds the text, without case, or when the text is its number, with or without "#", the spaces at the ends of the
-  text left out. An empty value, another parameter or another value of `state` or `type` filters nothing. A form
-  gives the five filters on one line that wraps (`application-theme.md` R12). The state is a segmented row, "All",
-  "Open" and "Closed": each segment sends its state with the rest of the form as it is set, the one of the address
-  is pressed, and each says how many cached items it would list with the other filters of the address. Then come
-  three lists: the milestones and the labels that the cached items carry, in alphabetical order (the correction of
-  BKL-13), and the two types, "development" and "tracked request", each list with "all" first and the active value
-  selected; then the search field, "Number or title", with the text of the address. "Filter" sends the lists and the
-  search and keeps the state of the address, and so does the Enter key in the search field. When a filter is active,
-  the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear all" linking to the
-  page without filters. When no item passes, the page shows "No work item passes these filters." in place of the
-  table.
-- **R3.** When the cache holds work items, a card of figures (`application-theme.md` R11) says, in this order
-  (BKL-14): "in the cache", the work items of the project, whatever the filters; then, of the filtered list, "open",
-  "closed", "developments" ("development" for one) and "tracked requests" ("tracked request" for one, R18), with the
-  note "<p> %" beside its number. The share <p> is the tracked requests among the list, rounded to the nearest whole
-  number, a half going to the even one, and 0 for an empty list: it is the split between the two types (the rest of
-  BKL-01). A line above the table says how many items the list has, "<n> work items" ("1 work item"), then what the
-  completeness counts (R5).
+  shows, in this order: the heading "Work items" with, under it, the line "<project> on <host>" and when the cache
+  was last refreshed (`application-theme.md` R10) and, beside them, "Refresh" (`work-queues.md` R25) and "Export as
+  CSV" (R7); the notice of `work-queues.md` R25; the filters (R2); what the filters call for, each only when it has
+  something to say, the dashboard of a release (`forecast.md` R17) and the alert of the releases out of order
+  (`dependencies.md` R39); three folded panels side by side on one row (`application-theme.md` R11), "Team flow"
+  (`forecast.md` R24), "Dependencies" (`dependencies.md` R37) and "Backlog hygiene" (R6); the count of the list
+  (R3); and the inventory of the cached work items of the profile's project (`storage.md` R13) (BKL-01, the header
+  of BKL-18). The page has no card of figures. It reads nothing from the tracker. When the cache holds no work item
+  of the project, it shows the heading with "Refresh", then "The cache holds no work item: refresh the backlog." and
+  nothing else.
+- **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12): `state`,
+  "open", "closed" or "all"; `milestone`, the exact title of the item's milestone; `label`, one of the item's labels,
+  exactly; `type`, "tracked" or "development" (R18); `search`, a text, which an item passes when its title holds the
+  text, without case, or when the text is its number, with or without "#", the spaces at the ends of the text left out.
+  The page opens on the open items: an address without `state`, with an empty one or with another value lists the open
+  items, and "all" lists every item. A link from another page lists the items that the figures beside it count: every
+  state from the name of a milestone, of a placed release or of a theme whose row or page counts what is done with what
+  remains, the open items from a row that counts what remains (R15, `forecast.md` R28, `themes.md` R8). An empty value
+  of another filter, another parameter or another value of `type` filters nothing. The export of R7 reads the address
+  the same way. A form gives the five filters on one line that wraps (`application-theme.md` R12). The state is a
+  segmented row, "Open", "Closed" and "All": each segment sends its state with the rest of the form as it is set, the
+  one in effect is pressed, and each says how many cached items it would list with the other filters of the address.
+  Then come three lists: the milestones and the labels that the cached items carry, in alphabetical order (the
+  correction of BKL-13), and the two types, "development" and "tracked request", each list with "all" first and the
+  active value selected; then the search field, "Number or title", with the text of the address. "Filter" sends the
+  lists and the search and keeps the state in effect, and so does the Enter key in the search field. When a filter is
+  active, the page shows it as "<filter>: <value>" linking to the same address without it, then "Clear all" linking to
+  the page without filters; the state is such a filter when it is "closed" or "all", never when it is "open". When no
+  item passes, the page shows "No work item passes these filters." in place of the table; the segments still say how
+  many items the other states hold.
+- **R3.** When the cache holds work items, the page counts them in two places (BKL-14): the segments of the state
+  say how many open, closed and all items pass the other filters (R2), and a line above the table says how many
+  items the list has among the work items of the project in the cache, "<n> of <N> work items", or "<N> work items"
+  ("1 work item") when the list holds them all; then, when the list has tracked requests (R18), " · <k> tracked
+  requests (<p> %)" ("1 tracked request"). The share <p> is the tracked requests among the list, rounded to the
+  nearest whole number, a half going to the even one: it is the split between the two types (the rest of BKL-01).
+  The line is one sentence in the secondary colour, its numbers in the face of the text.
 - **R4.** When the inventory has items, it lists them by number, children under their parent (R20), in a table
   (BKL-15, BKL-16): "Item", "#<number>" linking to its web address, in the monospace; "Title", as text (markup in a
-  title is shown, never interpreted); "State", "open" or "closed" in a chip, green when closed
-  (`application-theme.md` R8); "Type", "tracked request" or "development" (R18); "Milestone", in the monospace;
-  "Assignees", separated by ", "; "Labels", each as a tag that shows its scope apart, a theme label with the dot of
-  its theme (`application-theme.md` R21, R22); "Completeness" (R5); "Updated", the day of the
-  last update, in the monospace.
-- **R5.** When the page shows an item, its completeness counts one point for each of what the item has, among what
-  the profile can tell (BKL-17, corrected): a workflow state of the profile, compared without case; a theme, a label
-  that starts with the theme prefix of the profile; a milestone; an assignee. The state counts only when the profile
-  has a `dependencies` object, the theme only when that object has `themes`. The cell says "<points>/<possible>" in
-  a chip; when points are missing the chip is outlined (`application-theme.md` R8) and "no <what is missing>, …" is
-  written under it, in the order state, theme, milestone, assignee. The line above the table says what the score
-  counts (R3).
+  title is shown, never interpreted), after the chip "request" when the item is a tracked request (R18); "State",
+  for an open item its workflow states of the profile, each in a plain chip, in the order of the workflow, or
+  "open" in a plain chip when the profile has no `dependencies` object, and for a closed item "closed" in a green
+  chip (`application-theme.md` R8); "Priority", the item's level of the profile's scale, in the monospace;
+  "Theme", the short name of each theme the item bears after its dot (`application-theme.md` R22), one a line;
+  "Milestone", in the monospace; "Assignee", the names separated by ", "; "Other labels", the labels that are no
+  workflow state, no priority level and no theme, each as a tag that shows its scope apart
+  (`application-theme.md` R21); "Updated", the day of the last update, in the monospace; then the link of R8. The
+  table has no column "Priority" without a `dependencies` object, and no column "Theme" without
+  `dependencies.themes`; "Other labels" then holds those labels too. A value that the item lacks is written as R5
+  says.
+- **R5.** When the page shows an open item, each value that its completeness expects and that the item lacks is
+  written "missing", in a chip with an outline (`application-theme.md` R8), in the column of that value. The
+  completeness expects, among what the profile can tell (BKL-17, corrected): a workflow state of the profile,
+  compared without case; a theme, a label that starts with the theme prefix of the profile; a milestone; an
+  assignee. The state is expected only when the profile has a `dependencies` object, the theme only when that
+  object has `themes`. The page shows no score: the points and the possible points are still counted, and replayed
+  with the reference. Any other value that an item lacks, a priority, another label, or any value of a closed
+  item, is written "–", which recedes (`application-theme.md` R21): a closed item misses nothing. The dash is no
+  value: a folded column writes no line for it (`application-theme.md` R16).
 - **R6.** When the filtered list has open items, a folded panel "Backlog hygiene" (`application-theme.md` R11)
   counts, among them (BKL-09): the items without milestone, without assignee, without label, and the stale ones, not
   updated for 30 days or more today, the day of the machine. The line of its title gives the four counts, "<m>
@@ -153,15 +172,23 @@ then the one user of the machine sees everything.
 #### Editing one work item
 
 - **R8.** When the inventory lists an open item, its row ends with "Edit", labelled "Edit #<number>"
-  (`application-theme.md` R15), linking to `/work-items/<number>/edit` with the filters of the page (BKL-03). When `GET
-  /work-items/<number>/edit` is requested for an open cached item, HERMES answers 200 with a page titled "Edit #<number>
-  · HERMES" that shows "#<number> <title>" and a form with, each under its label: the workflow state and the priority,
-  each a list of the values of the profile after "unchanged", when the profile has a `dependencies` object; the
-  milestone, a list of the open cached milestones after "unchanged"; the assignee, a list of the members of the project,
-  read from the tracker, as "<name> (<username>)" after "unchanged"; the labels to add and the labels to remove, two
-  texts; and, when the profile has themes, the themes of the cached items as boxes, ticked for those the item carries,
-  with a text for new themes (BKL-04). When the members cannot be read, the page says "The members could not be read:
-  <message>." in place of that list. For an item that is closed or not cached, HERMES answers 404.
+  (`application-theme.md` R15), linking to `/work-items/<number>/edit` with the filters of the page (BKL-03). When
+  `GET /work-items/<number>/edit` is requested for an open cached item, HERMES answers 200 with a page titled "Edit
+  #<number> · HERMES" whose title is "#<number> <title>", with under it the project line, the state of the item as
+  its row says it (R4) and, when the item has a web address, the link "Open in the tracker"; beside the title
+  stands "Back to the work items", a neutral button, which returns to the inventory with the filters of the page
+  (`application-theme.md` R10). The form then gives, each under its label and each saying what the item has: the
+  workflow state and the priority, each a list of the values of the profile after "unchanged: <value of the item>",
+  or "unchanged: none" when the item has none, when the profile has a `dependencies` object; the milestone, a list
+  of the open cached milestones after "unchanged: <its milestone>" or "unchanged: none"; the assignee, a list of
+  the members of the project, read from the tracker, as "<name> (<username>)" after "unchanged: <its assignees>" or
+  "unchanged: none"; "Labels", the labels of the item as tags (`application-theme.md` R21), or "none"; the labels
+  to add and the labels to remove, two texts; and, when the profile has themes, the themes of the cached items as
+  boxes, ticked for those the item carries, with a text for new themes (BKL-04). "Save" is the main button of the
+  page (`application-theme.md` R9), in a bar that stays at the bottom of the window (`application-theme.md` R28).
+  The first choice of a list still sends "unchanged": showing a value never writes it, and the page saved as it
+  was shown writes nothing. When the members cannot be read, the page says "The members could not be read: <message>." in place
+  of that list. For an item that is closed or not cached, HERMES answers 404.
 - **R9.** When `POST /work-items/<number>` is requested for an open cached item, HERMES plans one change from the form
   and the cached item. A state that is a workflow state of the profile is added, and the item's other workflow states
   are removed (BKL-21); a priority that is a level of the profile's scale is added, and the item's other levels are
@@ -186,11 +213,13 @@ then the one user of the machine sees everything.
 #### The same change on several work items
 
 - **R11.** When the inventory lists items, its table is a form: each row starts with a box that selects the item,
-  named "Select #<number>", and under the table "Change the selected work items" gives, each under its label, the
-  milestone, a list of "unchanged", "remove the milestone" and the open cached milestones; the labels to add and
-  the labels to remove, two texts; and, when the profile has themes, the theme to add and the theme to remove, two
-  lists of the themes of the cached items after "none" (BKL-05). In a browser that runs scripts, a box in the header
-  selects or clears every row, and the form says "<n> selected" as the boxes change (BKL-30).
+  named "Select #<number>", and "Change the selected work items" is a folded panel that stays at the bottom of the
+  window while the list scrolls (`application-theme.md` R28). Open, it gives, side by side when the width allows
+  (`application-theme.md` R19), the milestone, a list of "unchanged", "remove the milestone" and the open cached
+  milestones; the labels to add and the labels to remove, two texts; and, when the profile has themes, the theme
+  to add and the theme to remove, two lists of the themes of the cached items after "none" (BKL-05). In a browser
+  that runs scripts, a box in the header selects or clears every row, and the closed line of the panel says "<n>
+  selected" as the boxes change (BKL-30); the page is written with "0 selected", what it holds when it opens.
 - **R12.** When `POST /work-items/bulk` is requested, HERMES plans for each selected cached item, open or closed, the
   change of R9 that the form gives (BKL-29): the milestone set, or removed when the form says so, an unknown title
   changing nothing; the labels added and removed; the theme added with its ancestors; the theme removed, that label
@@ -205,48 +234,63 @@ then the one user of the machine sees everything.
 
 #### The blockers of one work item
 
-- **R13.** When the edit page of R8 is shown, the profile has dependencies and the tracker writes descriptions, the
-  form gives "Blocked by", a list with several choices: the other cached items in the order of their numbers, each
-  as "#<number> <title>", a closed one followed by "(closed)", and the work-item blockers that the item's cached
-  description declares (`dependencies.md` R2) chosen; a declared blocker that the cache does not hold is listed as
-  "#<number>" and chosen, so that saving the form does not drop it. A hidden field says that the form manages the
-  blockers (BKL-25).
-- **R14.** When `POST /work-items/<number>` carries that field, the wanted blockers are the chosen numbers, without
-  the item itself, a number that is not positive or a second copy. When their set is not the set the cached
-  description declares, HERMES reads the item live, then, when the profile keeps native links and the tracker has
-  links, makes the links follow first: it reads the item's links to items of its project, creates an "is blocked
-  by" link to each wanted blocker that has none, after removing a "relates to" link to it, creates none to an item
-  that the item itself blocks, and removes the "is blocked by" links to the items that are not wanted. A link write
-  that fails, like a link not created, is written on the standard error after "edit: " and the edit goes on. It then
-  writes the blocked-by section of the live description with the wanted blockers (`dependencies.md` R13, R14), the
-  requests and the statuses of the rows kept, the "is blocked by" links then present recorded as synchronised, and
-  sends the description, when it is not equivalent to the live one (`dependencies.md` R4), in the one write of R10.
-  The connector guards that write and saves the previous description in the local store before it (`providers.md`
-  R12, R13, `storage.md` R5). When the set is the same, or without the field, no link is read and no description is
-  written. A change of links alone counts as a change for the notice of R10; a read that fails is a failed edit
-  (BKL-25). While the dry run is on, the links are planned with the change, and the notice says them (`dry-run.md`
-  R11).
+- **R13.** When the edit page of R8 is shown, the profile has dependencies and the tracker writes descriptions, the form
+  gives "Blocked by": first the work-item blockers that the item's cached description declares (`dependencies.md` R2),
+  each a ticked box named "#<number> <title>", a closed one followed by "(closed)", and one that the cache does not hold
+  named "#<number>", so that saving the form does not drop it; "none" when it declares none; then the field "Add
+  blockers", "numbers, separated by spaces or commas", where a number may start with "#". The form sends each box it
+  showed in a hidden field, the boxes left ticked and the numbers typed: a box shown and no longer ticked takes its
+  blocker away, a typed number adds one, and a box that the page did not show removes nothing. Each typed piece is the
+  number of another work item of the project that the cache holds, open or closed; when one is not,
+  `POST /work-items/<number>` writes nothing, not even the properties asked with it, and leaves the alert
+  (`application-theme.md` R27) "#<number>: nothing was written. "Add blockers" takes the numbers of work items of the
+  project, other than #<number>; refused: <the pieces>.", in the dry run as well. A hidden field says that the form
+  manages the blockers (BKL-25), and the boxes and the numbers typed mean nothing without it.
+- **R14.** When `POST /work-items/<number>` carries that field and the form takes a blocker away or adds one (R13),
+  HERMES reads the item live: the wanted blockers are those that the live description declares, without the ones taken
+  away and with the ones added, in the order of their numbers, without the item itself, a number that is not positive or
+  a second copy. A blocker declared in the tracker since the last refresh therefore stays, with its link. When their set
+  is not the set the live description declares, then, when the profile keeps native links and the tracker has links,
+  HERMES makes the links follow first: it reads the item's links to items of its project, creates an "is blocked by"
+  link to each wanted blocker that has none, after removing a "relates to" link to it, creates none to an item that the
+  item itself blocks, and removes the "is blocked by" links to the items that are not wanted. A link write that fails,
+  like a link not created, is written on the standard error after "edit: " and the edit goes on. It then writes the
+  blocked-by section of the live description with the wanted blockers (`dependencies.md` R13, R14), the requests and the
+  statuses of the rows kept, the "is blocked by" links then present recorded as synchronised, and sends the description,
+  when it is not equivalent to the live one (`dependencies.md` R4), in the one write of R10. The connector guards that
+  write and saves the previous description in the local store before it (`providers.md` R12, R13, `storage.md` R5). When
+  the form takes no blocker away and adds none, or without the field, nothing is read from the tracker for the blockers;
+  when the set is the same, no link is read and no description is written. A change of links alone counts as a change
+  for the notice of R10; when a link write failed, the notice is the alert "#<number> changed, except its "blocked by"
+  links: <count> failed, detailed on the error output." (`application-theme.md` R27); a read that fails is a failed edit
+  (BKL-25). While the dry run is on, the links are planned with the change, and the notice says them (`dry-run.md` R11).
 
 #### The milestones
 
 - **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES": the navigation
-  (`application-theme.md` R4); the heading with the project line and the last refresh and, beside them, "Refresh", which
-  returns to this page, and "Read the history" when the tracker has one (`storage.md` R26); the notice; a card of
-  figures (`application-theme.md` R11); the cached milestones in a table; then two folded panels, "Roadmap"
-  (`forecast.md` R28) and "New milestone". The figures are the team throughput (`forecast.md` R16); "units of remaining
-  effort", the weighed work that remains in all the releases (`forecast.md` R32), written "≈ N" with one decimal; "open
-  milestones" ("open milestone" for one); and, among them, those "with a due date". Under them, after a separator and in
-  the secondary colour, the card says what was read of the history of the tracker (`storage.md` R26) and what the dates
-  of the table rest on (`forecast.md` R16, R32). The table lists the open milestones first, then by due date, those
-  without one last, then by title: the title in the monospace, linked to the inventory filtered on that milestone, with
-  the description on a line under it; the state, "open" or "closed" in a chip, green when closed; the start date and the
-  due date, a day in the monospace; the readiness of the release (`forecast.md` R16, which also lists the releases that
-  only work items name); and "Edit", labelled "Edit <title>" (`application-theme.md` R15), which opens the form of that
-  milestone: its title, its start date and its due date as dates, its description, and its state, a list of "unchanged"
-  and "close" for an open milestone, "reopen" for a closed one (BKL-06). The panel "New milestone", whose line says "its
-  title, its dates and its description", holds the form of a creation: title, required, start date, due date and
-  description (BKL-31). An empty cache says "No milestone in the cache." above that panel, without figures: "Refresh"
-  fills it, and nothing is read from the tracker to show the page (BKL-33).
+  (`application-theme.md` R4); the heading with the project line and the last refresh and, beside them, "Refresh",
+  which returns to this page, and "Read the history" when the tracker has one (`storage.md` R26); the notice; a
+  card of figures (`application-theme.md` R11); the cached milestones in a table; then two folded panels, "Roadmap"
+  (`forecast.md` R28) and "New milestone". The figures are the team throughput (`forecast.md` R16); "units of
+  remaining effort", the weighed work that remains in all the releases (`forecast.md` R32), written "≈ N" with one
+  decimal; "open milestones" ("open milestone" for one); and, among them, those "with a due date". Under them,
+  after a separator and in the secondary colour, the card says what was read of the history of the tracker
+  (`storage.md` R26) and what the dates of the table rest on (`forecast.md` R16, R32). The table lists the open
+  milestones first, then by due date, those without one last, then by title, each in eight columns: the title in
+  the monospace, linked to the inventory filtered on that milestone, with every state (R2), and
+  with the description on a line under it; "Risk" (`forecast.md` R16), where a closed milestone says "closed", in a
+  green chip, before its risk; the progress, with what is done under its bar; "Remaining"; the due date, a day in
+  the monospace, with "from <start date>" under it when the milestone has one, alone in the cell when it has no
+  due date; "Projected end"; "Cautious date
+  (P85)" (`forecast.md` R16, which says each cell and also lists the releases that only work items name); and
+  "Edit", a menu (`application-theme.md` R13) named "Edit <title>" for who does not see the row, which opens the
+  form of that milestone: its title, its start date and its due date as dates, its description, and its state, a
+  list of "unchanged" and "close" for an open milestone, "reopen" for a closed one (BKL-06). The table has no
+  column for the state, for the start date or for what is done: each stands with the value it goes with. The
+  panel "New milestone", whose line says "its title, its dates and its description", holds the form of a creation:
+  title, required, start date, due date and description (BKL-31). An empty cache says "No milestone in the cache."
+  above that panel, without figures: "Refresh" fills it, and nothing is read from the tracker to show the page
+  (BKL-33).
 - **R16.** When `POST /milestones` is requested, HERMES creates the milestone through the connector (`providers.md`
   R25) with the title, the dates and the description of the form, the title and the dates trimmed, then refreshes
   the cache (`storage.md` R16) and redirects (303) to the page, whose notice says "Milestone <title> created.". A
@@ -265,11 +309,13 @@ then the one user of the machine sees everything.
 ### Business rules and data
 
 - **Work item**: as cached (`storage.md` R13), with every field the connector reads (`providers.md` R1).
-- **Filters**: the four query parameters of R2. The same parameters filter the page and the export.
+- **Filters**: the five query parameters of R2. The same parameters filter the page and the export, and for both
+  an absent `state` means "open".
 - **Type**: "tracked request" or "development" (R18), from the links of the project (`links.md` R1): the numbers
   that the links name, whether the cache holds those items or not.
 - **Completeness**: a pair, points and possible points, with what is missing. The workflow states and the theme
-  prefix are those of the profile's `dependencies` object (`dependencies.md` R25, `work-queues.md` R20).
+  prefix are those of the profile's `dependencies` object (`dependencies.md` R25, `work-queues.md` R20). The page
+  reads what is missing and shows no score (R5).
 - **Stale**: an open item whose last update day is 30 days or more before today. The window and the size of the list
   (20) are constants until the settings slice makes them settings.
 - **Edit**: what the form of R8 sends: `state`, `priority`, `milestone` (a title), `assignee` (a member's ID),
@@ -338,17 +384,23 @@ then the one user of the machine sees everything.
 ### Success criteria
 
 - R1: the demo items from the cache with the header, nothing read from the tracker; the empty cache
-  (`BacklogPageTest.kt::showsTheCachedWorkItems`).
-- R2: each filter, the type and the search included, their combination, the ignored values, the segmented row of
-  the state with its counts and its pressed segment, the lists and the search field of the form, "Filter" and the
-  Enter key keeping the state, the active filters and their links, no item passing (`BacklogTest.kt::filtersTheBacklog`,
-  `BacklogPageTest.kt::filtersByTheAddress`).
+  (`BacklogPageTest.kt::showsTheCachedWorkItems`); the blocks in the order of R1, without a card of figures, with
+  and without a release in the filters (`BacklogPageTest.kt::ordersThePage`); the first row of the list on the
+  first screen (`application-theme.md` R28).
+- R2: each filter, the type and the search included, their combination, the ignored values, the segmented row of the
+  state with its counts and its pressed segment, the lists and the search field of the form, "Filter" and the Enter
+  key keeping the state, the active filters and their links, no item passing (`BacklogTest.kt::filtersTheBacklog`,
+  `BacklogPageTest.kt::filtersByTheAddress`); the page and the export without `state`, with "all", with "closed" and
+  with another value, the pressed segment and the state among the active filters
+  (`BacklogPageTest.kt::opensOnTheOpenItems`).
 - R3: the counts by state and by type, the share rounded, a half included, an empty list
-  (`BacklogTest.kt::countsTheBacklog`); the card of figures of the whole list and of a filtered one, and the count
-  above the table (`BacklogPageTest.kt::countsTheFilteredList`); the fixture `backlogCounters` replays.
-- R4: the columns of a row, the type included, the order, the chips of the state and of the labels, the monospace
-  of the number, the milestone and the day, an item without web address, markup in a title
-  (`BacklogPageTest.kt::listsEachWorkItemInARow`).
+  (`BacklogTest.kt::countsTheBacklog`); the line above the table for the whole list and for a filtered one, one
+  item, no tracked request, one and several (`BacklogPageTest.kt::countsTheFilteredList`); the counts of the
+  segments (`BacklogPageTest.kt::filtersByTheAddress`); the fixture `backlogCounters` replays.
+- R4: the columns of a row and their order, the chip of a tracked request, the states of an open item and of a
+  closed one, the priority, the themes with their dots, the other labels as tags, the monospace of the number, the
+  milestone and the day, an item without web address, markup in a title, a profile without `dependencies` and one
+  without themes (`BacklogPageTest.kt::listsEachWorkItemInARow`).
 - R19: the parents kept and left out, the tasks, the comment as a day and one line, comments that could not be read
   (`HierarchyTest.kt::makesTheHierarchyOfTheCachedItems`); a refresh that reads the demo's hierarchy, one whose
   comments are refused, one whose hierarchy is refused, a kept text that cannot be read, a tracker without the
@@ -363,8 +415,10 @@ then the one user of the machine sees everything.
   link, links that name cached items and one that is not cached, the links of another project, links that cannot
   be read (`BacklogPageTest.kt::tellsTrackedRequestsFromTheLinks`).
 - R5: each point, several states, a profile without `dependencies` and one without themes
-  (`BacklogTest.kt::scoresCompleteness`); the cell and the line above the table
-  (`BacklogPageTest.kt::listsEachWorkItemInARow`).
+  (`BacklogTest.kt::scoresCompleteness`); "missing" in each of the four columns for an open item, none for a
+  closed one, the dash of an absent priority, a profile without `dependencies` and one without themes, and no score
+  on the page (`BacklogPageTest.kt::saysWhatAnOpenItemMisses`; the cells of a complete item by
+  `BacklogPageTest.kt::listsEachWorkItemInARow`).
 - R6: the four counts, the 30-day limit on both sides, closed items left out, the list cut at its size
   (`BacklogTest.kt::measuresHygiene`); the panel on the page, on the filtered list
   (`BacklogPageTest.kt::showsTheHygieneOfTheOpenItems`).
@@ -373,24 +427,36 @@ then the one user of the machine sees everything.
   the link of the page (`BacklogPageTest.kt::exportsTheFilteredListAsCsv`); the fixture `backlogCsv` replays.
 - R8: the link of an open row and none on a closed one, the form with each list, the ticked themes, a profile
   without `dependencies` or without themes, members that cannot be read, 404 for a closed or unknown item
-  (`BacklogEditTest.kt::showsTheEditForm`).
+  (`BacklogEditTest.kt::showsTheEditForm`); the title block with the state, the link to the tracker and the way
+  back with the filters, what each list says the item has, with and without a value, its labels as tags, the main
+  button, and a save of the untouched form that writes nothing (`BacklogEditTest.kt::showsWhatTheItemHas`).
 - R9: each part of the plan, the ignored values, the theme rule with ancestors, the labels kept apart
   (`BacklogTest.kt::plansAnEdit`, `BacklogTest.kt::plansThemeChanges`); the fixture `themeChanges` replays.
 - R10: one write with the planned change, the cached item replaced, the notice and the return with the filters;
   nothing sent for an empty change; a failed write; 404 and 403 (`BacklogEditTest.kt::appliesAnEdit`,
   `BacklogEditTest.kt::sendsNothingWhenNothingChanges`, `BacklogEditTest.kt::saysWhenTheWriteFails`).
-- R11: the box of each row, the fields of the form with their lists, a profile without themes, the script and its
-  hidden header box (`BacklogEditTest.kt::showsTheBulkForm`).
+- R11: the box of each row, the folded panel and its fields with their lists, a profile without themes, the script
+  and its hidden header box (`BacklogEditTest.kt::showsTheBulkForm`); the panel in view at the bottom of the window
+  (`application-theme.md` R28).
 - R12: the removal of a milestone, alone among the edits (`BacklogTest.kt::plansAnEdit`); one write per item that
   changes, the items already as asked, a failure that does not stop the others, the notice, nothing selected,
   nothing asked, 403 (`BacklogEditTest.kt::changesTheSelectedItems`).
-- R13: the list, its order, a closed item, the chosen blockers, one the cache does not hold, a profile without
-  dependencies (`BacklogEditTest.kt::showsTheBlockers`).
+- R13: the ticked boxes of the declared blockers, a closed one, one the cache does not hold, none declared, the
+  field of the numbers, a profile without dependencies (`BacklogEditTest.kt::showsTheBlockers`); a box unticked, a
+  number typed with and without "#", one declared already, a box that the page did not show, the form without the
+  field (`BacklogEditTest.kt::sendsTheBlockersOfTheForm`); a piece that is no number, an unknown number, the item
+  itself, refused with nothing written and the alert (`BacklogEditTest.kt::refusesATypedBlockerThatIsNoWorkItem`).
 - R14: the links to create, to replace and to remove, the mutual block (`BacklogTest.kt::plansTheBlockerLinks`);
   the links then the section in one write, the backup, the same set that writes nothing, the form without the
-  field, a link that fails (`BacklogEditTest.kt::changesTheBlockers`).
-- R15: the navigation, the order of the rows, their cells, the form of an open milestone and of a closed one, the
-  creation form, the empty cache (`MilestonesPageTest.kt::listsTheMilestones`).
+  field, a link that fails (`BacklogEditTest.kt::changesTheBlockers`); a blocker declared in the tracker since the
+  refresh, kept with its link when a number is typed and when another box is unticked
+  (`BacklogEditTest.kt::keepsABlockerDeclaredSinceTheRefresh`). The alert of a link that failed is tested with
+  `application-theme.md` R27.
+- R15: the navigation, the order of the rows, their eight cells, a closed milestone in the column of the risk, the
+  link of each title with every state, the start date under the due date and alone without one, the menu of an open
+  milestone and of a closed one with its label, the creation form, the empty cache
+  (`MilestonesPageTest.kt::listsTheMilestones`); a menu opened
+  in each row changes neither the height of its row nor the width of the page (`tools/layout_check.mjs`).
 - R16: a creation and its notice, the cache refreshed, a blank title, a bad date, a failure, 403
   (`MilestonesPageTest.kt::createsAMilestone`).
 - R17: a change of every part, a blank title, dates cleared, closing and reopening, the items of the cache that
@@ -406,6 +472,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
 
 - **The theme labels**, created, renamed and deleted (BKL-07, BKL-34, BKL-35, BKL-36): the reference does it from
   its page of themes and returns there; they are `themes.md` R11 to R14.
+- **The home page of the morning, a page for a version and the words of the navigation** (#246, deferred).
+- **A hue for a priority or a workflow state**: `application-theme.md` R22.
 - **The last comment as a tooltip and the icon of the reference** (a part of BKL-15): the text is written under
   the title, where a touch screen and a screen reader find it.
 - **The questions of the steering page** (BKL-02) and the freshness of the history in the header (the rest of
@@ -436,15 +504,16 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **`core`** (commonMain, `backlog/Edit.kt`): `ItemEdit`, what the form says; `themeChanges` (R9, BKL-28); and
   `planEdit`, which turns an edit into the connector's `WorkItemChange` (R9); `blockerLinks`, the link writes that
   make the "is blocked by" links of an item the wanted ones (R14).
-- **`app`** (jvmMain): `BacklogEdit.kt` holds `GET /work-items/<number>/edit` and `POST /work-items/<number>` (R8,
-  R10): it reads the members live, the item and the milestones from the cache, and saves the tracker's answer with
-  `LocalStore.saveWorkItem`; and `POST /work-items/bulk` (R12), one `planEdit` and one write per selected item. The
-  form of R11 is written by `BacklogPage.kt` around the table; `bulk.js`, a resource the page carries inline, works
-  the header box and the count. For R14 the route sends the link writes of `blockerLinks`, then writes the section
-  with `withBlockedBySection`. `Main.kt` builds the tracker with `descriptionWrites(profile, store)`: the managed
-  regions of the profile, and `LocalStore.saveDescriptionBackup` as the backup. `MilestonesPage.kt` holds the page
-  of the milestones and its two writes (R15 to R17), each followed by `refreshCache`; `RefreshRoute.kt` lets a
-  refresh return to it.
+- **`app`** (jvmMain): `BacklogEdit.kt` holds `GET /work-items/<number>/edit` and `POST /work-items/<number>` (R8, R10):
+  it reads the members live, the item and the milestones from the cache, and saves the tracker's answer with
+  `LocalStore.saveWorkItem`; and `POST /work-items/bulk` (R12), one `planEdit` and one write per selected item. The form
+  of R11 is written by `BacklogPage.kt` around the table; `bulk.js`, a resource the page carries inline, works the
+  header box and the count. For R13 and R14 the route reads what the form asks (`blockerDelta`), refuses a typed piece
+  that names no work item, applies the rest to the live description (`withBlockers`), sends the link writes of
+  `blockerLinks`, then writes the section with `withBlockedBySection`. `Main.kt` builds the tracker with
+  `descriptionWrites(profile, store)`: the managed regions of the profile, and `LocalStore.saveDescriptionBackup` as the
+  backup. `MilestonesPage.kt` holds the page of the milestones and its two writes (R15 to R17), each followed by
+  `refreshCache`; `RefreshRoute.kt` lets a refresh return to it.
 - **`app`** (jvmMain): `BacklogPage.kt` holds `GET /work-items`, `GET /work-items.csv` and the answer to
   any other path (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue
   (`work-queues.md` R35). For R18 it reads the links with the `LinkStore` of `LinksPage.kt` (`links.md`), once per
@@ -468,7 +537,7 @@ None: the page reads the cache of `storage.md` R13.
 | `GET /work-items[?state=&milestone=&label=&type=]` | 200, the inventory (R1 to R6, R18). |
 | `GET /work-items.csv[?state=&milestone=&label=&type=]` | 200, the export (R7). |
 | `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). |
-| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The blockers: `blockedBy` (one per chosen item) and `manageBlockers` (R14). |
+| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
 | `GET /milestones` | 200, the page of the milestones (R15). |
 | `POST /milestones` | 303 to the page; 403 (R16). Fields: `title`, `startDate`, `dueDate`, `description`. |
 | `POST /milestones/<id>` | 303 to the page; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |
@@ -508,15 +577,15 @@ catalogue.
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R4 | `BacklogPage.kt`, `Backlog.kt` (`filterBacklog`, `backlogCounters`), `RefreshRoute.kt` | `BacklogPageTest.kt`, `BacklogTest.kt`, `ConformanceReplayTest.kt` |
-| R5 | `Backlog.kt` (`completeness`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
+| R5 | `Backlog.kt` (`completeness`), `BacklogPage.kt`, `Tables.kt` (`absent`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R6 | `Backlog.kt` (`backlogHygiene`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R7 | `Backlog.kt` (`backlogCsvRows`, `csv`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
-| R8 | `BacklogEdit.kt`, `BacklogPage.kt` | `BacklogEditTest.kt` |
+| R8 | `BacklogEdit.kt` (`editForm`, `unchanged`), `BacklogPage.kt` (`itemState`) | `BacklogEditTest.kt` |
 | R9 | `Edit.kt` | `BacklogTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
-| R11 | `BacklogPage.kt`, `bulk.js` | `BacklogEditTest.kt` |
+| R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
-| R13 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
+| R13 | `BacklogEdit.kt` (`editForm`, `blockerDelta`, `withBlockers`) | `BacklogEditTest.kt` |
 | R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt` | `MilestonesPageTest.kt` |
 | R14 | `BacklogEdit.kt`, `Edit.kt`, `Main.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R18 | `Backlog.kt` (`itemType`), `BacklogPage.kt`, `LinksPage.kt` (`LinkStore`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
@@ -531,6 +600,60 @@ catalogue.
 - **The page reads the cache, never the tracker** (2026-12-19, #90), like the "To do" page: the skeleton's live read
   and its error page (`skeleton.md` R13) are withdrawn; a tracker that cannot be read is the notice of a failed
   refresh.
+- **The list comes first** (owner, 2026-12-25, #242, #245): reopens the order of R1 and the card of figures of R3
+  (#204). The first row of the list stood 816 px down a window of 1280 by 800, under the figures and three panels
+  of one line each. The filters now come first, the three panels share one row, and the counts are where they are
+  used: on the segments of the state and in the line above the table. Rejected: keeping the card and moving the
+  panels only, which leaves the first row about 110 px lower for five numbers that the segments already give.
+- **The page opens on the open items** (owner, 2026-12-25, #242, #245): reopens "an empty value filters nothing"
+  of R2 for the state. What is done is one press away ("Closed", "All") and counted on its segment. The export
+  follows the page, so that a file holds what the screen lists. A link from another page carries "all" when the
+  row it stands in counts what is done (2026-12-25, review of the pull request): the title of a milestone, of a
+  placed release, the page of a theme; "6 of 6 done" would otherwise lead to "No work item passes these filters".
+  A row that counts what remains (the releases of the report, the rebalancing of the roadmap) keeps the open list. An address that HERMES writes says the state only when it is not the open items
+  (`address`): `/work-items` and `/work-items?state=open` are one list, and the way back from an edit, the form of
+  the selection and the export say the shorter one. Pitfall: the count line still reads "12 work items" on the demo
+  ("8 of 12 work items"), which the start check of the packaged application waits for (`build.md`); that is why
+  its numbers are not set apart in the monospace, as the draft of R3 had it: the check reads the text of the page,
+  and a number in its own element would cut the sentence it looks for.
+- **A dash is not a value** (2026-12-25, #245): the folded line of a row (`application-theme.md` R16) leaves out a
+  cell that holds only "–" (`absent`, `Tables.kt`), so that a closed item does not list five names followed by a
+  dash on a narrow screen. "missing" is written in the folded line: it is what the reader looks for.
+- **A column for each thing a work item must have, "missing" where it lacks** (owner, 2026-12-25, #242, #245):
+  reopens the columns of R4 and the score of R5. The column "Labels" held the state, the priority and the theme in
+  one run of chips, and "Completeness" said "2/4" with the names of what lacked under it: the reader had to look
+  for the hole. The points are still counted (`completeness`, replayed with the reference): they say which columns
+  write "missing". "Type" was a column for two values: a tracked request has a chip before its title, and the
+  filter stays. Rejected: keeping the score beside the columns, which says the same thing twice.
+- **The edit page shows values without sending them** (2026-12-25, #245): each list starts with "unchanged: <what
+  the item has>". Rejected: opening each list on the value of the item, as the audit proposed: saving the form
+  would then send four values nobody chose, and a second person's change made meanwhile would be undone.
+- **Blockers as boxes and numbers** (2026-12-25, #245, asked to the owner with the approval): reopens the list of
+  R13, which offered every cached item, hundreds of lines in a box of several choices where one misplaced press
+  loses the selection. The declared blockers are boxes, as the themes of the same form; a new one is typed.
+  Rejected: a search field with suggestions, which needs a script. The route sorts what the form sends
+  (`withBlockers`): the list sent its numbers in order, and the section must not be rewritten because a number was
+  typed before a box. The hint of the field is its placeholder, as the search of the inventory.
+- **The form sends a change of blockers, not their list** (2026-12-25, #245, review of the pull request): the
+  route compared what the form sent with the cached description, then wrote that list over the live one, so a
+  blocker that a colleague declared in the tracker after the last refresh was dropped, with its link, by anyone who
+  saved the page (also true of the list that the boxes replace). The page now says what it showed, and only a box
+  shown then unticked removes. Rejected: reading the item live to draw the page, which makes a page of the cache
+  wait for the tracker and still leaves the time between the page and the save.
+- **A typed blocker that names no work item refuses the save** (2026-12-25, #245, review of the pull request):
+  reopens "a typed piece that is no number is left out" of the first draft of R13. A slip of the keyboard would
+  otherwise be dropped while the notice says the item changed, or declare and link another item than the one
+  meant; the list that the field replaces, like the page of the reference implementation, offered only known
+  items. The whole save is refused, properties included, so that nothing is half done: the page is filled again.
+  A number of the cache that is the wrong one cannot be told from the right one; the boxes show its title at the
+  next opening. The item must be in the cache: an item created since the last refresh needs a refresh first.
+- **"Save" stays in sight** (2026-12-25, #245): with the labels shown and the blockers in a card of their own the
+  form is taller than a window of 1280 by 800, so its main button is in the bar of `application-theme.md` R28.
+  Rejected: two columns of fields, which would separate what is read (the labels) from what changes it.
+- **Fewer columns on "Milestones"** (2026-12-25, #245, asked to the owner with the approval): 8 for 11. "State"
+  said "open" on almost every row and "closed" is a state of the risk; "Done" repeated the bar; the start date is
+  read with the due date. The form of a row is a menu (`application-theme.md` R13): it opened in the row and made
+  it as tall as a form.
 - **Completeness is text and counts only what the profile can tell** (2026-12-19, #90): the reference draws four
   dots and counts a state and a theme even when none is configured, so a profile without themes could never reach
   the top score. Its legend said "labels" for the state: corrected (owner's decision of 2026-12-18 on reference
@@ -591,10 +714,11 @@ catalogue.
 - **The type is a word in its column, without a chip** (2026-12-23, #175): the reference shows a coloured badge.
   In the theme of the application a chip tells what needs attention (`application-theme.md` R8), and neither type
   does; the figures and the filter are what makes the split readable.
-- **The figures are not links any more** (2026-12-24, #204): each of the five counters opened the list filtered to
-  it, which hid a filter under a number and left the form saying something else. The segmented row of the state and
-  the list of the types do it, with the other filters kept, and a card of figures of the theme has nothing to click.
-  Rejected: figures as links, a second way to filter beside the form.
+- **The figures are not links any more** (2026-12-24, #204; the card itself left the page on 2026-12-25, above): each
+  of the five counters opened the list filtered to it, which hid a filter under a number and left the form saying
+  something else. The segmented row of the state and the list of the types do it, with the other filters kept, and a
+  card of figures of the theme has nothing to click. Rejected: figures as links, a second way to filter beside the
+  form.
 - **The figures count the filtered list, "in the cache" the whole project** (2026-12-24, #204): the sentence "<n>
   work items in the cache." became the first figure, and the four others still follow the filters, as the counters
   did. The count of the list itself is the line above the table, where the list starts.
@@ -665,6 +789,9 @@ None.
   page; R12 moves here (R1); R13 is withdrawn; the page's tests move to `BacklogPageTest.kt`.
 - `work-queues.md`: R25 redirects to the page the refresh was asked from, and § Design names `RefreshRoute.kt`.
 - `build.md` and the workflows: unchanged, the page still holds "12 work items" for the demo.
+- With #245: `application-theme.md` R9 to R11, R13 and R16 follow the new order, columns and menus, and its R28
+  holds the first screen; `forecast.md` R16 says the cells of a release in the order of R15; `themes.md` R4 and R11
+  take the same menu.
 - `traceability.md`: the example of a test that cites `skeleton.md` R13 names a test that exists.
 - `storage.md`: R18, one cached work item replaced after an edit.
 - `skeleton.md`: R18, the synthetic tracker answers the members of a project and applies the assignees of a
