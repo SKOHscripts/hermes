@@ -251,10 +251,11 @@ class LocalStore private constructor(
         /**
          * Opens [file], creating it or upgrading its schema in one transaction (storage R1, R2), or refuses it
          * without writing (R3, R4). The version is read here, not by the driver's schema constructor, which would
-         * open a newer file silently (storage § Decisions).
+         * open a newer file silently (storage § Decisions). With a [key], 32 bytes, the file is encrypted with it, and
+         * only so (encryption R7): a file in clear, or one of another key, is refused with SQLite's error.
          */
-        fun open(file: Path, clock: Clock = Clock.systemUTC()): LocalStore {
-            val driver = JdbcSqliteDriver("jdbc:sqlite:$file")
+        fun open(file: Path, clock: Clock = Clock.systemUTC(), key: ByteArray? = null): LocalStore {
+            val driver = storeDriver(file, key)
             try {
                 val database = HermesDatabase(driver)
                 val schema = HermesDatabase.Schema

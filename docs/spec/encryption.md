@@ -3,9 +3,12 @@
 _Role: the passphrase that locks an installation of HERMES: what is encrypted, how HERMES starts locked and is unlocked,
 how the passphrase is chosen and changed, how a forgotten one is found again in the system keyring, how an installation
 in clear moves to an encrypted one, and how the copies of the learning base and its file on request follow. Files
-covered: none yet; § Design names the planned ones. Tests: none yet; § Success criteria names the planned ones._
+covered: `Passphrase.kt` of `core/protection/`; `Protection.kt`, `Driver.kt`, `Sealed.kt`, `Rows.kt`, `Encrypting.kt`
+and the copies of `LearningCopies.kt` in `storage`; § Design names those of `app`, which are planned. Tests:
+`PassphraseTest.kt`, `KeyFileTest.kt`, `EncryptedStoreTest.kt`, `EncryptedCopiesTest.kt`, `MigrationTest.kt`._
 
-Status: approved by the owner on 2026-12-25, not implemented. Ticket: #227.
+Status: approved by the owner on 2026-12-25, not implemented: the keys, the encrypted stores, the copies and the move
+of an installation in clear are written and tested in `storage`, and no page uses them yet. Ticket: #227.
 
 Decision: [0015](../decisions/0015-encryption-at-rest.md), accepted.
 
@@ -170,7 +173,11 @@ which HERMES never needs to work.
   set aside as it is, encrypted (`machine-learning.md` R43); the cache makes HERMES stop with the error of
   `storage.md` R14.
 - **HERMES stops while it encrypts an installation** (R8): the clear files are still there and no key file exists;
-  what was being written is deleted at the next start, which asks again.
+  what was being written is deleted at the next start, which asks again. Once every file is encrypted and checked,
+  replacing those in clear takes an instant; a stop during that instant is finished at the next start, which then
+  finds an encrypted installation.
+- **A file that cannot be encrypted** (R8): a store or an automatic copy that does not open, as a damaged one.
+  Nothing is replaced, and the page names it; the owner deletes it, or goes on without encryption.
 - **The keyring holds another passphrase** than the one that just unlocked (a keyring restored, a directory that
   came from another machine): it is replaced (R10).
 - **No keyring** (no Secret Service, a session without one): HERMES is chosen a passphrase, locks and unlocks as
@@ -217,7 +224,9 @@ which HERMES never needs to work.
 - R1, R2: a locked start opens no store, redirects every page and answers 423 to the rest
   (`LockTest.kt::startsLockedAndOpensNothing`, `LockTest.kt::everyPageLeadsToTheUnlockPage`).
 - R3: the right passphrase unlocks and shows the page asked; wrong ones open nothing and wait after the third
-  (`LockTest.kt::unlocksWithThePassphrase`, `LockTest.kt::slowsDownWrongTries`).
+  (`LockTest.kt::unlocksWithThePassphrase`, `LockTest.kt::slowsDownWrongTries`,
+  `PassphraseTest.kt::waitsAfterTheThirdWrongTry`); a passphrase is the same however a keyboard composes its accents
+  (`KeyFileTest.kt::aPassphraseIsTheSameHoweverItsAccentsAreTyped`).
 - R4: a passphrase sent from another machine is refused unread (`LockTest.kt::refusesAPassphraseFromTheNetwork`).
 - R16: without role, a second browser types the passphrase too, and its session ends with HERMES; with roles, the
   sign-in page is the entry and a person signed in before stays so after the unlock; a share link opens
@@ -228,12 +237,16 @@ which HERMES never needs to work.
   `KeyFileTest.kt::holdsNothingThatOpensTheFilesAlone`, `LockTest.kt::printsNothingOfThePassphrase`); the most
   verbose logging shows no key either (`EncryptedStoreTest.kt::logsNoKey`).
 - R7: the bytes of each file of the data directory show none of the texts written through HERMES, journals and
-  temporary files included; a byte changed in an encrypted file is refused
-  (`EncryptedStoreTest.kt::noTextIsReadableInAnyFile`, `EncryptedStoreTest.kt::refusesAFileChangedOutside`).
-- R8: an installation in clear is encrypted file by file, each checked; a failure replaces nothing
-  (`MigrationTest.kt::encryptsAnInstallationInClear`, `MigrationTest.kt::aFailureReplacesNothing`).
-- R9, R15: the three states; "Continue without encryption" is asked once and changes nothing
-  (`LockTest.kt::asksOnceHowToProtectAnInstallation`, `LockTest.kt::anInstallationInClearIsUnchanged`).
+  temporary files included; a byte changed in an encrypted file is refused; a store opens with its key and only so
+  (`EncryptedStoreTest.kt::noTextIsReadableInAnyFile`, `EncryptedStoreTest.kt::refusesAFileChangedOutside`,
+  `EncryptedStoreTest.kt::opensOnlyWithItsKey`).
+- R8: an installation in clear is encrypted file by file, each checked; a failure replaces nothing; a stop on the way
+  leaves an installation in clear, or is finished at the next start (`MigrationTest.kt::encryptsAnInstallationInClear`,
+  `MigrationTest.kt::aFailureReplacesNothing`, `MigrationTest.kt::aStopOnTheWayIsDealtWithAtTheNextStart`).
+- R9, R15: the three states; "Continue without encryption" is asked once and changes nothing; a passphrase has 12
+  characters or more and is typed twice (`LockTest.kt::asksOnceHowToProtectAnInstallation`,
+  `LockTest.kt::anInstallationInClearIsUnchanged`, `KeyFileTest.kt::saysTheStateOfAnInstallation`,
+  `PassphraseTest.kt::asksForTwelveCharactersTypedTwice`).
 - R10: the keyring holds the passphrase once chosen, and again after an unlock when it was missing or different;
   a keyring that refuses stops nothing and is said; no page shows the passphrase; no route deletes or resets
   anything while locked (`LockTest.kt::keepsACopyInTheKeyring`, `LockTest.kt::worksWithoutAKeyring`,
@@ -245,8 +258,9 @@ which HERMES never needs to work.
 - R12: an encrypted copy reads back, has the size of a compressed one, and opens on another machine with the
   directory and the passphrase (`EncryptedCopiesTest.kt::aCopyIsCompressedThenEncrypted`,
   `EncryptedCopiesTest.kt::aDirectoryCopiedWholeOpensElsewhere`).
-- R13: the file on request opens with its own passphrase on another installation
-  (`EncryptedCopiesTest.kt::theFileOnRequestOpensWithItsOwnPassphrase`).
+- R13: the file on request opens with its own passphrase on another installation; a file whose rows are not those
+  of a base writes none (`EncryptedCopiesTest.kt::theFileOnRequestOpensWithItsOwnPassphrase`,
+  `EncryptedCopiesTest.kt::refusesRowsThatAreNotThoseOfABase`).
 - R14: the demo asks nothing (`LaunchTest.kt::theDemoAsksForNoPassphrase`).
 
 ### Out of scope / deferred
@@ -271,28 +285,52 @@ which HERMES never needs to work.
 Approved with decision 0015, whose trial of 2026-12-25 ran what follows on the library; the files are named when
 they are written.
 
-- **Keys** (`core` for the rules, `storage` for the files). The passphrase and the salt of the key file give a key
-  by PBKDF2 with HMAC-SHA-256, at 1,000,000 iterations (0.4 s on the development machine); that key decrypts, with
+- **The rules of a passphrase** (`core/protection/Passphrase.kt`, pure): `passphraseProblem`, 12 characters or more,
+  counted as a person counts them, and the same twice; `same`, which compares to the end whatever the texts hold;
+  `waitBeforeTry`, the wait of R3.
+- **Keys** (`storage/Protection.kt`). The passphrase, put in the composed form of Unicode (NFC) so that a keyboard
+  that composes its accents otherwise gives the same key, and the salt of the key file give a key by PBKDF2 with
+  HMAC-SHA-256, at 1,000,000 iterations (0.4 s on the development machine): `passphraseKey`. That key decrypts, with
   AES-256-GCM, the key of the installation, 256 random bits kept encrypted in the key file; the key of the
-  installation gives one key for each use (the cache, the learning base, the copies) by HMAC-SHA-256 and a label.
-  A wrong passphrase and a damaged key file fail the same authentication. Changing the passphrase rewrites the key
-  file alone (R11). Everything here is in the JDK.
-- **The stores** (`storage`). SQLite files encrypted page by page by SQLite3 Multiple Ciphers, through the JDBC
-  driver `io.github.willena:sqlite-jdbc`, in place of the current one under SQLDelight; cipher ChaCha20-Poly1305,
-  which authenticates each page (R7). `LocalStore.open` and `LearningStore.open` receive the raw key of their use,
-  never the passphrase: SQLDelight opens a connection for each statement outside a transaction. The journals are
-  encrypted by the library with the pages. A wrong key and a file that is no base give the same error ("file is not
-  a database"): the key file tells a wrong passphrase, and a store that fails with the right key is a damaged one
-  (`machine-learning.md` R43). The driver reads the file as soon as a connection opens, where the current one waits
-  for the first statement that needs it.
-- **Moving an installation in clear** (R8): each store is copied, the copy encrypted in place with the library's
-  own re-keying (`PRAGMA rekey`, which takes the raw key), opened with the key and compared by its counts, then
-  renamed over the clear one; the key file is written last, so that a stop on the way leaves an installation in
-  clear.
-- **The copies and the file on request** (`storage`). Encrypted pages do not compress: a copy is the content of
-  the base written as a stream, compressed with gzip, then encrypted in authenticated blocks with AES-256-GCM, with
-  no clear file on the way (R7, R12); its check reads the stream back and counts. The file on request is the same
-  stream under a key derived from its own passphrase, with its salt and its cost in its header (R13).
+  installation gives one key for each use (`InstallationKey.of`: the cache, the learning base, the copies) by
+  HMAC-SHA-256 and a label. A wrong passphrase and a damaged key file fail the same authentication
+  (`ProtectionFile.unlock` answers no key). Changing the passphrase rewrites the key file alone
+  (`ProtectionFile.change`, R11). `ProtectionFile.read` gives the state of an installation, `Protection`: undecided,
+  in clear, or encrypted. Everything here is in the JDK.
+- **The stores** (`storage/Driver.kt`). SQLite files encrypted page by page by SQLite3 Multiple Ciphers, through the
+  JDBC driver `io.github.willena:sqlite-jdbc`, in place of the current one under SQLDelight; cipher
+  ChaCha20-Poly1305, which authenticates each page (R7). `LocalStore.open` and `LearningStore.open` receive the raw
+  key of their use, never the passphrase: SQLDelight opens a connection for each statement outside a transaction,
+  and `storeProperties` gives each one the key. The journals are encrypted by the library with the pages. A wrong
+  key and a file that is no base give the same error ("file is not a database"): the key file tells a wrong
+  passphrase, and a store that fails with the right key is a damaged one (`machine-learning.md` R43). The driver
+  reads the file as soon as a connection opens, where the current one waits for the first statement that needs it.
+  `DriverLogs.quiet` holds the driver's loggers at warnings before each connection (R6). `notInClear` tells a file
+  that does not begin as a SQLite file in clear does.
+- **Moving an installation in clear** (`storage/Encrypting.kt`, R8). `Encrypting.encrypt` writes each file encrypted
+  beside the one in clear, under a temporary name, and checks it: a store is copied by SQLite (`VACUUM INTO`, which
+  also leaves out the pages that hold what was deleted), the copy encrypted in place with the library's own re-keying
+  (`PRAGMA rekey`, which takes the raw key), opened with the key and compared with the clear one by its schema
+  version and the rows of each table; an automatic copy is read and written again as an encrypted installation
+  writes them; a base set aside, which may not open at all, is sealed as it is, with what SQLite left beside it.
+  Only then the key file is written, under a name of its own, the encrypted files take the names of those in
+  clear, the files in clear that have no encrypted namesake are deleted, and the key file takes its name, last.
+  `Encrypting.recover`, called at each start, deletes what a stop left before the key file was written, so that the
+  installation is in clear as before, and finishes the renaming when the stop came after: it needs no key for that.
+- **A sealed file** (`storage/Sealed.kt`). What is not a SQLite file is encrypted as a stream: a head (its format,
+  and the salt and the cost of the derivation when a passphrase of its own seals it), then blocks of 64 KiB, each
+  encrypted with AES-256-GCM under a key of the file alone (HMAC-SHA-256 of the key given and of a random number of
+  the head), its rank, and whether it is the last, with the head as associated data. A block changed, moved or
+  missing, a file cut at a block, and a wrong key are refused when the block is read (R7).
+- **The copies and the file on request** (`storage/Rows.kt`, `LearningCopies.kt`). Encrypted pages do not compress:
+  a copy is the content of the base written as a stream of rows (`LearningStore.writeRows`: the schema version,
+  then each table with its columns and its rows), compressed with gzip, then sealed with the key of the copies,
+  with no clear file on the way (R7, R12): `backups/learning-<day>.rows.gz.enc`. Its check reads the sealed file
+  back and counts the rows of each table. `LearningStore.fromRows` writes a base again from such a stream, in clear
+  or encrypted as the installation is, at the schema version the stream names; the names of tables and columns it
+  reads enter a statement only when the schema has them. The file on request is the same stream sealed under a key
+  derived from its own passphrase, with its salt and its cost in its head (R13); its page comes with the file on
+  request of `machine-learning.md` R44.
 - **The copy of the keyring** (`app`). `Keyring` of `Token.kt`, as for the tokens: `get` to compare after an unlock,
   `set` when it is missing or differs; a `KeyringException` becomes the sentence of R10 and stops nothing.
 - **Locked and unlocked** (`app`). `launch` of `Main.kt` starts the server before the stores; a gate answers R2 until
@@ -303,9 +341,16 @@ they are written.
 
 ### Data model and migrations
 
-The protection file `protection.json` of the data directory: its format version, the mode (`clear` or
-`encrypted`) and, when encrypted, the name of the derivation, its salt and its cost, and the key of the
-installation, encrypted. The schemas of the stores do not change.
+The protection file `protection.json` of the data directory, readable by its user only: its format `version` (1),
+the `mode` (`clear` or `encrypted`) and, when encrypted, the name of the `derivation` (`PBKDF2WithHmacSHA256`), its
+`salt` (16 bytes) and its `cost`, the name of the `wrapping` (`AES-256-GCM`), and the `key` of the installation,
+encrypted (a number used once, the key, the authentication tag: 60 bytes), the bytes in hexadecimal. While an
+installation is being encrypted, the same file waits as `protection.pending.json`, and the encrypted files as
+`<name>.encrypting`. The schemas of the stores do not change.
+
+What an encrypted installation adds to the data directory: `backups/learning-<day>.rows.gz.enc` in place of
+`backups/learning-<day>.db.gz`, and `learning-damaged-<day>.db.enc` for a base that was set aside in clear before
+the installation was encrypted.
 
 ### Interfaces
 
@@ -318,7 +363,15 @@ installation, encrypted. The schemas of the stores do not change.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R17 | planned | planned (§ Success criteria) |
+| R3 (the wait, one passphrase one key) | `core/protection/Passphrase.kt`, `storage/Protection.kt` | `PassphraseTest.kt`, `KeyFileTest.kt` |
+| R6 (nothing opens without the passphrase, no key in a log) | `Protection.kt`, `Driver.kt` | `KeyFileTest.kt`, `EncryptedStoreTest.kt` |
+| R7 | `Driver.kt`, `LocalStore.kt`, `LearningStore.kt`, `Sealed.kt` | `EncryptedStoreTest.kt` |
+| R8 | `Encrypting.kt` | `MigrationTest.kt` |
+| R9 (the states, the rules of a passphrase) | `Protection.kt`, `Passphrase.kt` | `KeyFileTest.kt`, `PassphraseTest.kt` |
+| R11 (the key file alone) | `Protection.kt` | `KeyFileTest.kt` |
+| R12 | `Rows.kt`, `Sealed.kt`, `LearningCopies.kt`, `LearningStore.kt` | `EncryptedCopiesTest.kt` |
+| R13 (the file and its passphrase) | `Sealed.kt`, `Rows.kt`, `LearningStore.kt` | `EncryptedCopiesTest.kt` |
+| R1, R2, R4, R5, R10, R14 to R17, and the pages of R3, R9, R11, R13 | planned | planned (§ Success criteria) |
 
 ### Decisions and pitfalls
 
@@ -352,6 +405,29 @@ installation, encrypted. The schemas of the stores do not change.
 - **The key never reaches a log**: the driver writes `pragma key` with the key at its TRACE level (seen in the
   trial of decision 0015). HERMES gives it a key of one use, never the passphrase nor the key of the installation,
   and holds its loggers at warnings before the first connection.
+
+- **A copy is the rows of the base, not its file** (2026-12-25). An encrypted file of SQLite does not compress,
+  and decrypting it to compress it would put a file in clear on the disk (R7). The rows are read through the key and
+  written straight into the compressed, sealed stream; they also give a base back on an installation in clear or
+  on an encrypted one alike, which a file of pages would not. Rejected: the image of the base that SQLite gives in
+  memory, whole in memory for each copy, and which only a file in clear turns back into an encrypted base.
+- **The copies in clear are written again when an installation is encrypted** (R8), as rows: a copy left in clear in
+  `backups/` would hold everything the encrypted base holds.
+- **A base set aside is sealed as it is**: it may not open, so it cannot be encrypted as a store; HERMES only keeps
+  it for the owner, and reads nothing from it.
+- **The key file waits under another name while the files change names**: written last, as the owner's rule of R8
+  asks, a stop between the first renaming and the key file would have left encrypted files that no key opens. The
+  waiting file is written once everything is encrypted and checked; from there the next start finishes, without
+  key.
+- **A file that cannot be encrypted stops the encryption** (R8): a damaged copy is not deleted by HERMES nor left
+  in clear in an installation that says it is encrypted. The owner deletes it and asks again.
+- **One key for each sealed file**, drawn from the key given and a random number of its head: the blocks are then
+  numbered from zero in each file with no number used twice under one key.
+- **The passphrase is put in the composed form of Unicode before the derivation**: the same passphrase typed on a
+  keyboard that sends its accents apart would otherwise be another passphrase.
+- **The test of the logs shows the leak before it shows its absence**: `EncryptedStoreTest.kt::logsNoKey` first lets
+  the driver speak and finds the key in what it says. The day the driver stops writing it, the test fails with that
+  sentence, and the hold can go.
 
 ### Open questions
 

@@ -10,6 +10,9 @@ import com.skohscripts.hermes.core.learning.RecordedItem
 import com.skohscripts.hermes.core.learning.TrackerHistory
 import com.skohscripts.hermes.core.learning.eventsOf
 import com.skohscripts.hermes.storage.learning.LearningDatabase
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -204,10 +207,23 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
             driver.execute(null, "VACUUM INTO ?", 1) { bindString(0, into.toString()) }
         } catch (e: Exception) {
             // What a full disk left of the snapshot is no copy.
-            java.nio.file.Files.deleteIfExists(into)
+            Files.deleteIfExists(into)
             throw e
         }
         return taken
+    }
+
+    /**
+     * Writes what the base holds to [out] as a stream of rows, read between two writes (encryption R12); the rows
+     * written, by table. The caller closes [out].
+     */
+    fun writeRows(out: OutputStream): Map<String, Long> = database.transactionWithResult {
+        val connection = driver.getConnection()
+        try {
+            Rows.write(connection, out)
+        } finally {
+            driver.closeConnection(connection)
+        }
     }
 
     /** Notes that the base was copied as it was at [revision], the one of the snapshot kept (machine-learning R42). */
@@ -237,10 +253,11 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         /**
          * Opens [file], creating it or upgrading its schema in one transaction, or refuses it without writing: a
          * base of a newer HERMES ([NewerStoreException]), a file that is no learning base (the rules of
-         * [LocalStore.open], storage R1 to R4), or a base that fails the check of SQLite (machine-learning R43).
+         * [LocalStore.open], storage R1 to R4), or a base that fails the check of SQLite (machine-learning R43). With
+         * a [key], 32 bytes, the file is encrypted with it, and only so (encryption R7).
          */
-        fun open(file: Path): LearningStore {
-            val driver = JdbcSqliteDriver("jdbc:sqlite:$file")
+        fun open(file: Path, key: ByteArray? = null): LearningStore {
+            val driver = storeDriver(file, key)
             try {
                 val database = LearningDatabase(driver)
                 val schema = LearningDatabase.Schema
@@ -266,6 +283,55 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
                 return LearningStore(driver, database)
             } catch (e: Throwable) {
                 driver.close()
+                throw e
+            }
+        }
+
+        /**
+         * Writes a learning base into [file], which must not exist, from the stream of [rows] that another base
+         * wrote ([writeRows]), encrypted with [key] when there is one, and opens it (encryption R12, R13). The
+         * tables and the columns are those of the schema version the stream names: a stream that names another one
+         * is refused, and so is a base that a newer HERMES wrote ([NewerStoreException]). A failure leaves no file.
+         */
+        fun fromRows(file: Path, rows: InputStream, key: ByteArray? = null): LearningStore {
+            check(!Files.exists(file)) { "the file $file exists" }
+            try {
+                val driver = storeDriver(file, key)
+                try {
+                    val database = LearningDatabase(driver)
+                    val schema = LearningDatabase.Schema
+                    database.transaction {
+                        val connection = driver.getConnection()
+                        try {
+                            Rows.read(
+                                rows,
+                                begin = { version ->
+                                    if (version > schema.version) throw NewerStoreException("This base was saved by a newer HERMES (schema version $version, and this HERMES knows version ${schema.version}).")
+                                    if (version < 1) throw RowsException("this is not the content of a learning base of HERMES")
+                                    schema.migrate(driver, 0, version)
+                                    driver.execute(null, "PRAGMA user_version = $version", 0)
+                                },
+                                table = { name, columns ->
+                                    // The names come from a file: only those of the schema enter a statement.
+                                    if (name !in Rows.tables(connection) || !Rows.columns(connection, name).containsAll(columns)) throw RowsException("this is not the content of a learning base of HERMES")
+                                    val insert = connection.prepareStatement("INSERT INTO \"$name\" (${columns.joinToString { "\"$it\"" }}) VALUES (${columns.joinToString { "?" }})")
+                                    val take: (Array<Any?>) -> Unit = { values ->
+                                        values.forEachIndexed { index, value -> insert.setObject(index + 1, value) }
+                                        insert.executeUpdate()
+                                    }
+                                    take
+                                },
+                            )
+                        } finally {
+                            driver.closeConnection(connection)
+                        }
+                    }
+                } finally {
+                    driver.close()
+                }
+                return open(file, key)
+            } catch (e: Throwable) {
+                for (suffix in listOf("", "-journal", "-wal", "-shm")) Files.deleteIfExists(file.resolveSibling(file.fileName.toString() + suffix))
                 throw e
             }
         }
