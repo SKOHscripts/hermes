@@ -144,7 +144,10 @@ function mainButton() {
   const main = document.querySelector("main .button-primary");
   if (!main) return null;
   const folded = main.closest("details:not([open])");
-  const box = (folded ? folded.querySelector("summary") : main).getBoundingClientRect();
+  const shown = folded ? folded.querySelector("summary") : main;
+  // A button that the page does not draw has no box: it is not in sight, whatever its distance says.
+  if (shown.getClientRects().length === 0) return null;
+  const box = shown.getBoundingClientRect();
   return Math.max(0, Math.ceil(box.bottom - window.innerHeight), Math.ceil(-box.top), Math.ceil(box.right - window.innerWidth), Math.ceil(-box.left));
 }
 
