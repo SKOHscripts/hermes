@@ -16,7 +16,8 @@ project, the application lists them on a page, and native WALL-E reads the same 
 `profiles/example.json`, `app/src/jvmMain/resources/simplelogger.properties`. Tests: `ProfileTest.kt`, `ProfileFilesTest.kt`, `GitLabTrackerTest.kt`, `FakeGitLabTest.kt`,
 `LaunchTest.kt`, `TokenTest.kt`, `DemoTest.kt`, `WallETest.kt`, `PdfEarlyCheckTest.kt`._
 
-Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, steps A1 to A4 are the owner's, in #28.
+Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, steps A2 to A4 are the owner's, in #28;
+step A1 waits for a pipeline that runs WALL-E ([decision 0016](../decisions/0016-pipeline-script-may-stay.md)).
 Ticket: #27.
 
 ## 1. Business need
@@ -275,7 +276,8 @@ names and item titles of the work environment are never committed or posted.
   with `SSL_CERT_FILE` set to the image's bundle decides whether `ci-robot.md` R7 is enough. **The owner provides**, at that time: the image, how the
   binary may reach the pipeline (copied by hand, or downloaded from GitHub if the network allows), the proxy
   variables, and the place of the company CA bundle. The verdict also ticks the native point of decision 0003 and
-  records how WALL-E is linked.
+  records how WALL-E is linked. Since [decision 0016](../decisions/0016-pipeline-script-may-stay.md) the cutover does
+  not wait for this step: the owner's project keeps its script, and the first pipeline that runs the binary runs it.
 - **A2. OpenHTMLtoPDF with an embedded `data:` image.** `PdfEarlyCheckTest.kt::rendersEmbeddedDataImage`, in the
   tests of `reports`, renders a synthetic release-note-like HTML page (headings, a table, a PNG in a `data:` URI) to
   PDF and checks with PDFBox that the PDF has one page or more and exactly one image of the PNG's size. Then the owner

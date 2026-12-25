@@ -392,6 +392,11 @@ import. The import is done once, into an application that has no link and no dra
 data folder. Roles are created again on the "Roles" page, and the file is to delete once imported. The rules are
 in the [cutover import specification](../spec/cutover-import.md).
 
+The script that the Python version generated for your pipeline keeps working. Keep it, or replace its job with
+[WALL-E](#the-ci-robot). If you keep it, it is yours to maintain in the repository of your project: the new HERMES
+generates no script. It and HERMES then write the same sections of your work items, so a rule you change in the
+script is one that HERMES does not know.
+
 ## Follow the work
 
 HERMES does not replace the Python version yet: the [roadmap](roadmap.md) says what is left before version 1.0.0.

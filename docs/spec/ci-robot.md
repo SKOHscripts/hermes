@@ -22,6 +22,8 @@ scheduled pipeline of that project runs: it embeds a copy of the engine's code, 
 changes, and must be copied into the project by hand. Native WALL-E replaces it (plan, Phase 5, "Dependency engine and
 native WALL-E"): one binary, released with the application, that runs the same dependency run as the application,
 with its settings read from a profile at run time. Nothing is generated any more (owner's decision of 2026-12-18).
+A project that comes from the reference may keep the script it deployed, and then maintains it itself
+([decision 0016](../decisions/0016-pipeline-script-may-stay.md)): WALL-E is for the projects that want a binary.
 
 The same script also chased the categorisation: a work item that nobody labelled stays out of every view built on
 labels, and nobody notices. After the dependency run, WALL-E reminds the author of each open work item that misses a
