@@ -95,8 +95,10 @@ private class Running(val estimate: Int) {
 }
 
 /** A time in [seconds] as the progress page reads it: "45 s", "4 min 05 s" (dependencies R43). */
-internal fun spell(seconds: Int): String =
-    if (seconds < 60) message("duration.seconds", "$seconds") else message("duration.minutes", "${seconds / 60}", "${seconds % 60}".padStart(2, '0'))
+internal fun spell(seconds: Int): String {
+    val under = message("duration.seconds", if (seconds < 60) "$seconds" else "${seconds % 60}".padStart(2, '0'))
+    return if (seconds < 60) under else "${message("duration.minutes", "${seconds / 60}")} $under"
+}
 
 /**
  * What the application knows of the requests, for the dependency run (dependencies R29): the links read at least once,
