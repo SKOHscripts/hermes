@@ -143,11 +143,13 @@ internal fun Application.themeAssets() {
 }
 
 /** The head of every page of the application (application-theme R3): its language, its [title] and the theme. */
-internal fun HTML.pageHead(title: String) {
+internal fun HTML.pageHead(title: String, reload: Int? = null) {
     lang = message("language")
     head {
         meta(charset = "utf-8")
         meta(name = "viewport", content = "width=device-width, initial-scale=1")
+        // A page that shows a state as it moves asks the browser for itself again, without script (dependencies R42).
+        reload?.let { meta(content = "$it") { httpEquiv = "refresh" } }
         title(title)
         for (sheet in STYLESHEETS) link(rel = "stylesheet", href = "$ASSETS/$sheet")
         script(src = "$ASSETS/app.js") { defer = true }

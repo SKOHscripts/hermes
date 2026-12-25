@@ -115,7 +115,9 @@ import com.skohscripts.hermes.core.dependencies.derivedStateChange
 import com.skohscripts.hermes.core.dependencies.descriptionsEquivalent
 import com.skohscripts.hermes.core.dependencies.isBlocked
 import com.skohscripts.hermes.core.dependencies.mergeBlockers
+import com.skohscripts.hermes.core.dependencies.RunDuration
 import com.skohscripts.hermes.core.dependencies.propagationPlan
+import com.skohscripts.hermes.core.dependencies.runEstimate
 import com.skohscripts.hermes.core.dependencies.themeDependencyOrder
 import com.skohscripts.hermes.core.dependencies.versionInversions
 import com.skohscripts.hermes.core.forecast.FlowItem
@@ -202,7 +204,6 @@ class ConformanceReplayTest {
         ("collaborative-priorities" to "stakeholderForm") to "dropped, collaborative-priorities.md: the stakeholders are a key of the profile",
         ("desktop" to "externalProcessEnvironment") to "dropped, desktop.md: a need of the reference's packager",
         ("providers" to "proxyEnvironment") to "dropped, providers.md: the application follows the proxy variables, it does not write them",
-        ("providers" to "runEstimate") to "deferred, #113: the time left of a run",
         ("settings" to "legacyEnvLines") to "dropped, settings.md: the .env file",
         ("settings" to "legacyStakeholders") to "dropped, settings.md: older setting names",
         ("settings" to "legacyValue") to "dropped, settings.md: older setting names",
@@ -225,6 +226,10 @@ class ConformanceReplayTest {
         ("guards" to "requestCellText") to cases { JsonPrimitive(textileCellText(it.text("text"))) },
         ("guards" to "finishedRequestStatus") to cases { JsonPrimitive(isFinishedStatus(it.text("status"), it.strings("finishedStatuses")!!)) },
         ("providers" to "errorDescription") to cases { errorDescription(it["error"]!!.jsonObject) },
+        ("providers" to "runEstimate") to cases { input ->
+            val runs = input["runs"]!!.jsonArray.map { it.jsonObject }.map { RunDuration(it.text("kind")!!, it["seconds"]!!.jsonPrimitive.double, it.text("recordedAt")!!) }
+            JsonPrimitive(runEstimate(runs, input.text("kind")!!, input["lastRuns"]!!.jsonPrimitive.int))
+        },
         ("providers" to "transitionDates") to { fixture ->
             dated(fixture) { input, today ->
                 fun JsonObject.optional(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull

@@ -48,6 +48,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
+import kotlin.time.Duration
 
 private const val API = "https://gitlab.example.org/api/v4"
 private const val PROJECT = "example-group/example-project"
@@ -82,7 +83,7 @@ class DryRunTest {
         val sync = LinkSync(profile, store, dryRun, requests, err::add, tracker, journal)
         application {
             val notice = Notice()
-            syncPage(profile, store, notice, sync, tracker, err::add, dryRun, journal)
+            syncPage(profile, store, notice, sync, tracker, err::add, dryRun, journal, patience = Duration.INFINITE)
             dryRunPages(profile, store, notice, dryRun)
             linksPage(profile, store, notice, sync)
             backlogPage(profile, store, notice)
