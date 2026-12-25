@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.0](https://github.com/SKOHscripts/hermes/compare/v0.4.0...v0.5.0) (2026-12-25)
+
+
+### Features
+
+* **sync:** show the progress and time left of a synchronisation [[#113](https://github.com/SKOHscripts/hermes/issues/113)] ([ce2c3dc](https://github.com/SKOHscripts/hermes/commit/ce2c3dce6f8dd4fdca9995957baff87e8e06c37d))
+
+
+### Bug fixes
+
+* **providers:** show the progress of hermes shadow as it runs [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([1e29445](https://github.com/SKOHscripts/hermes/commit/1e29445c3cab24fcd79b4162f068222bc9d7ffb7))
+
+
+### Specs and documentation
+
+* **decisions:** let a project keep its pipeline script [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([9e2156e](https://github.com/SKOHscripts/hermes/commit/9e2156e66c4569b74751bc5d0664956e9b65e85e))
+
+
+### CI
+
+* run the workflows' actions on Node.js 24 [[#232](https://github.com/SKOHscripts/hermes/issues/232)] ([290b406](https://github.com/SKOHscripts/hermes/commit/290b4068e320bed45943ea9ae2d62a2db26806a6))
+
 ## [0.4.0](https://github.com/SKOHscripts/hermes/compare/v0.3.0...v0.4.0) (2026-12-25)
 
 
