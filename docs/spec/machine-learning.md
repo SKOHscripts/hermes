@@ -1242,7 +1242,9 @@ The first seven rows exist; the others are planned.
   - *The bounds*: a file given of 1 GiB, far above the copy of a base of 100,000 work items (2.2 MB); 8 GiB once
     decompressed, as a compressed file of a few kilobytes can hold far more; 512 MiB for a base in clear given to
     an encrypted installation, which reads it in memory so that nothing of it is written in clear
-    (`encryption.md` R13).
+    (`encryption.md` R13). Known limit: the form that gives a file has one bound for all its fields, so a text
+    field sent in place of the file is read in memory up to 1 GiB; the address is the administrator's and
+    refuses another site.
   - *A restore is offered only while the record holds a base*: it replaces the base under the record, which a
     HERMES that records nothing does not have. A base that a newer HERMES wrote is therefore not replaced from the
     page.
