@@ -83,9 +83,13 @@ function lengthen() {
   for (const panel of document.querySelectorAll("details.fold")) panel.open = true;
 }
 
-// Runs in the page: opens the menus and the forms of a row, which must not widen the page either.
+// Runs in the page: opens the menus and the forms of a row, which must not widen the page either. The menus of a page
+// share a name, so that a browser keeps one of them open at a time: without it every one stays open to be measured.
 function open() {
-  for (const panel of document.querySelectorAll("details")) panel.open = true;
+  for (const panel of document.querySelectorAll("details")) {
+    panel.removeAttribute("name");
+    panel.open = true;
+  }
 }
 
 // Runs in the page: how far the page, and each card whose table folds, scroll sideways.
@@ -127,8 +131,9 @@ try {
   const first = await browser.newPage({ viewport: { width: 1280, height: HEIGHT } });
   const paths = await navigation(first);
   await first.close();
-  if (paths.length < 8) {
-    console.error(`layout check: ${paths.length} page(s) found at ${base}: is the application started on the demo?`);
+  const lost = FOLDING.filter((path) => !paths.includes(path));
+  if (paths.length < 8 || lost.length) {
+    console.error(`layout check: ${paths.length} page(s) found at ${base}, without ${lost.join(", ") || "none of the tables that fold"}: is the application started on the demo?`);
     process.exit(2);
   }
   for (const width of WIDTHS) {
@@ -137,6 +142,17 @@ try {
       const answer = await page.goto(base + path, { waitUntil: "load" });
       if (!answer || !answer.ok()) {
         failures.push(`${path} at ${width} px: answered ${answer ? answer.status() : "nothing"}`);
+        continue;
+      }
+      // A page that sends elsewhere, to a sign-in or a first start, would be measured in place of the one asked for.
+      const landed = new URL(page.url()).pathname;
+      if (landed !== path) {
+        failures.push(`${path} at ${width} px: the application answered with ${landed}`);
+        continue;
+      }
+      // A table that folds and shows no row measures nothing: the demo fills the four of them.
+      if (FOLDING.includes(path) && !(await page.evaluate(() => document.querySelector('.table-card tbody [class*="fold-"]') !== null))) {
+        failures.push(`${path} at ${width} px: no row in a table whose columns fold`);
         continue;
       }
       for (const contents of ["demo", "long", "long and opened"]) {

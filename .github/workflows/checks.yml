@@ -108,7 +108,7 @@ jobs:
       # (docs/spec/application-theme.md R17). The driver is the one of tools/package-lock.json, checksum included.
       - name: No page scrolls sideways
         run: |
-          npm ci --prefix tools --no-audit --no-fund
+          npm ci --prefix tools --ignore-scripts --no-audit --no-fund
           app/build/jpackage/hermes/bin/hermes --demo --port 8000 > "$RUNNER_TEMP/hermes-layout.log" 2>&1 &
           pid=$!
           for _ in $(seq 1 60); do

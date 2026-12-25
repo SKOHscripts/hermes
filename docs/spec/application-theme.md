@@ -366,7 +366,8 @@ no value of its own and nothing fetched from elsewhere.
   (`tools/test_application_theme.py::ApplicationThemeTest.test_columns_by_kind`).
 - R16: a column with a rank and the line of its value in the main cell, the chips of the labels last, no line for
   an empty value, none for controls (`TablesTest.kt::writesAFoldedValueInTheMainCell`); the ranks of the four tables
-  on their pages, each ranked column with its line in every row (`TablesTest.kt::ranksTheColumnsOfTheWidestTables`);
+  on their pages, each ranked column with its line in every row, and no line that holds a field, a form or an
+  identifier (`TablesTest.kt::ranksTheColumnsOfTheWidestTables`);
   the stylesheet folds each rank under the width of its token, hides the column and shows the line, and never both
   (`tools/test_application_theme.py::ApplicationThemeTest.test_columns_fold_under_the_widths_of_the_tokens`).
 - R17: every table of data of the pages of the demo in its card, a named region that the keyboard reaches, and a table
@@ -453,12 +454,14 @@ no value of its own and nothing fetched from elsewhere.
   (`CHROME_PATH`, else the installed Chrome, else the one of the library); it takes the address of an application
   started on the demo, finds the pages in its navigation and on its home page, opens them at the five widths,
   writes the long contents of R17 into the tables and opens the folded panels for its second pass, opens every
-  other `details` element, the menus and the forms of a row, for a third pass that measures the page alone, and
-  lists each page or card that scrolls sideways with the number of pixels; exit status 1 when one does, 2 when it
-  cannot run.
+  other `details` element, the menus and the forms of a row, for a third pass that measures the page alone, after
+  it took from the menus the name they share, which would keep one of them open at a time, and lists each page or
+  card that scrolls sideways with the number of pixels. It also lists a page that answers with another address, a
+  sign-in or a first start, and a table of R16 without a row, which would measure nothing. Exit status 1 when it
+  lists something, 2 when it cannot run or when the navigation lacks one of the four pages of R16.
 - `tools/package.json` and `tools/package-lock.json`: the one dependency of that script, `playwright-core` at an
   exact version, with its checksum; `npm ci --prefix tools` installs it in `tools/node_modules/`, which Git
-  ignores.
+  ignores. CI installs it with `--ignore-scripts`: the driver needs none, and a script of a package runs nothing.
 - `.github/workflows/checks.yml`, job `jvm`, step "No page scrolls sideways": installs the driver, starts the
   packaged application on the demo, runs the script and stops the application (`build.md` § Design).
 

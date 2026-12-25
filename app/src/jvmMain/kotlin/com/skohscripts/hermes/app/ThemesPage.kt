@@ -278,8 +278,7 @@ private fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {
 /** The number of a work item in the monospace, outside the block that is copied (application-theme R12). */
 private fun FlowOrPhrasingContent.number(themes: Themes, number: Long) = span(MONO) { item(themes, number) }
 
-/** The forms that rename and delete the theme [name] and its sub-themes (themes R13, R14), folded. */
-/** The forms that rename and delete the theme [name], closed under their name; in a row of the table that name is the [short] word of its column (application-theme R15). */
+/** The forms that rename and delete the theme [name] and its sub-themes (themes R13, R14), closed under their name; in a row of the table that name is the [short] word of its column (application-theme R15). */
 private fun FlowContent.editForms(themes: Themes, name: String, short: Boolean = false) = details {
     val label = themes.prefix + name
     summary { if (short) rowAction(message("themes.column.edit"), message("themes.edit", label)) else +message("themes.edit", label) }

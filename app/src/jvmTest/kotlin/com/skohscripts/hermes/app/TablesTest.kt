@@ -166,6 +166,10 @@ class TablesTest {
                     .filter { it.groupValues[2].isNotEmpty() }.map { it.groupValues[1] }.toList()
                 val lines = Regex("<span class=\"folded-(\\d)(?: folded-labels)?\">").findAll(row).map { it.groupValues[1] }.toList()
                 assertEquals(cells.sorted(), lines.sorted(), "$page\n$row")
+                // A line never holds a field, a form or an identifier: a control cannot be written twice.
+                for (block in Regex("<div class=\"folded\">.*?</div>", RegexOption.DOT_MATCHES_ALL).findAll(row)) {
+                    for (control in listOf("<form", "<input", "<select", "<textarea", "<button", "<details", " id=")) assertFalse(control in block.value, "$page: $control\n$row")
+                }
             }
         }
         // The lines of a row of "Work items": the labels last.
