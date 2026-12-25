@@ -323,7 +323,23 @@ internal fun Application.syncPage(
             call.respondHtml {
                 syncHead("sync.pageTitle")
                 page("/sync", call.viewer) {
-                    pageTitle(message("sync.heading"), line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) })
+                    pageTitle(
+                        message("sync.heading"),
+                        line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
+                        // What the page is there for stands beside its title (dependencies R30, application-theme R28).
+                        actions = {
+                            if (running) {
+                                // One synchronisation at a time: the one that runs is followed, not started again (R41).
+                                +message("sync.running")
+                                +" "
+                                a(href = PROGRESS_PAGE, classes = LINK_BUTTON) { +message("sync.follow") }
+                            } else {
+                                form(action = "/sync", method = FormMethod.post) { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") } }
+                                // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
+                                if (!dry && (profile.dependencies != null || sync.requests != null)) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
+                            }
+                        },
+                    )
                     lastNotice(shown)
                     dryRunState(dryRun.forced, dry, delivery)
                     h2 { +message("sync.does") }
@@ -337,22 +353,6 @@ internal fun Application.syncPage(
                         li {
                             +message("sync.step.run")
                             if (profile.dependencies == null) under { +message("sync.noRun") }
-                        }
-                    }
-                    if (running) {
-                        // One synchronisation at a time: the one that runs is followed, not started again (R41).
-                        p("actions") {
-                            +message("sync.running")
-                            +" "
-                            a(href = PROGRESS_PAGE, classes = LINK_BUTTON) { +message("sync.follow") }
-                        }
-                    } else {
-                        form(action = "/sync", method = FormMethod.post) {
-                            p("actions") {
-                                button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") }
-                                // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
-                                if (!dry && (profile.dependencies != null || sync.requests != null)) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
-                            }
                         }
                     }
                 }

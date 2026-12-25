@@ -167,8 +167,8 @@ class TablesTest {
         )
         assertEquals(
             mapOf(
-                "always" to listOf("Title", "Progress", "Edit"), "2" to listOf("Risk", "Projected end"), "3" to listOf("Remaining", "Due date"),
-                "4" to listOf("Cautious date (P85)"),
+                "always" to listOf("Title", "Progress", "Edit"), "2" to listOf("Risk", "Projected end"), "3" to listOf("Due date"),
+                "4" to listOf("Remaining", "Cautious date (P85)"),
             ),
             ranks("/milestones"),
         )

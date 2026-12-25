@@ -217,7 +217,8 @@ private fun FlowContent.releaseTable(releases: Releases, project: String) {
                 note = message("readiness.doneUnder", "${row.done}", "${row.total}"), state = barState(row.risk),
             )
         },
-        column("readiness.remaining", Kind.KEY, 3) { row -> +remainingText(row) },
+        // Rank 4, not 3: with it the seven columns of a card of 58rem need more than the card has, in French.
+        column("readiness.remaining", Kind.KEY, 4) { row -> +remainingText(row) },
         column("milestones.dueDate", Kind.DATE, 3) { row ->
             val due = dueText(row)
             val start = row.milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { message("readiness.from", it) }

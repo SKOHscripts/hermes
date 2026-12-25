@@ -80,14 +80,15 @@ class LinksPageTest {
     /** The notice of an action that failed (application-theme R27). */
     private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/links").bodyAsText())?.groupValues?.get(1)
 
-    /** links R3: the page lists the links by request number with their cached work items and the menu of the forms of each, then the creation form in a folded panel; without a request tracker it says so. */
+    /** links R3: the page lists the links by request number with their cached work items and the menu of the forms of each, the creation form in a folded panel above the tables, open when no link is recorded; without a request tracker it says so. */
     @Test
     fun listsTheLinks() {
         pages { client ->
             val empty = client.get("/links").bodyAsText()
             assertTrue("<p class=\"empty\">No link recorded.</p>" in empty && "<table" !in empty && "class=\"figures\"" !in empty, empty)
-            // The form that records the first link is there all the same.
+            // The form that records the first link is there all the same, open: the page has nothing else to show.
             assertTrue("<form action=\"/links\" method=\"post\">" in empty, empty)
+            assertTrue(Regex("<p class=\"empty\">No link recorded.</p>\\s*<details class=\"fold\" open=\"open\">\\s*<summary>New link ").containsMatchIn(empty), empty)
             links.change { listOf(RequestLink(205, listOf(13, 12, 99)), RequestLink(101)) }
             val answer = client.get("/links")
             assertEquals(HttpStatusCode.OK, answer.status)
@@ -113,8 +114,9 @@ class LinksPageTest {
                 listOf(listOf("Request", "Work items", "Edit"), listOf("#101", "no work item"), listOf("#205", "#13 Old import closed #12 Export <the> list #99")),
                 rows(html).mapIndexed { index, row -> if (index == 0) listOf(row[0], row[5], row.last()) else listOf(row[0], row[5]) },
             )
-            // The page opens on the links: what changes them comes after the tables.
-            assertTrue(html.indexOf("</table>") < html.indexOf("<summary>New link "), html)
+            // The panel of a new link stands above the tables, after the figures and before the filters, folded: its main button is a press away on the first screen.
+            assertTrue(html.indexOf("class=\"figures\"") < html.indexOf("<summary>New link ") && html.indexOf("<summary>New link ") < html.indexOf("class=\"filters\""), html)
+            assertTrue(html.indexOf("<summary>New link ") < html.indexOf("<table") && "<details class=\"fold\" open" !in html, html)
             for (name in listOf("Request number", "Work item numbers, separated by commas")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(html), name)
         }
         // Without an address for requests, the number is not a link.

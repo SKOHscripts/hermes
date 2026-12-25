@@ -362,10 +362,34 @@ internal fun Application.linksPage(
                         return@page
                     }
                     if (requests == null) p { +message("links.noKey") }
+                    // The form of a new link stands above the tables, where the main button of the page is in sight
+                    // (links R3, application-theme R28): folded when the page has links to show, open when it has none.
+                    fun newLink(open: Boolean) = fold(message("links.new"), message("links.new.holds"), open) {
+                        form(action = "/links", method = FormMethod.post) {
+                            p {
+                                label {
+                                    +message("links.request")
+                                    +" "
+                                    input(type = InputType.number, name = "request") {
+                                        min = "1"
+                                        required = true
+                                    }
+                                }
+                                +" "
+                                workItemsField("")
+                                +" "
+                                ratingFields(null)
+                                button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("links.record") }
+                            }
+                            note { +message("links.projectHint", delivery.project) }
+                        }
+                    }
                     if (recorded.isEmpty()) {
                         empty(message("links.empty"))
+                        newLink(open = true)
                     } else {
                         figures(linkStats(rows), recorded.count { it.syncedAt == null }, query)
+                        newLink(open = false)
                         filterForm(rows, query)
                         if (!query.filters.none) {
                             p {
@@ -387,27 +411,6 @@ internal fun Application.linksPage(
                                 val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
                                 linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders)
                             }
-                        }
-                    }
-                    // What changes the links comes after them, folded: the page opens on what it knows.
-                    fold(message("links.new"), message("links.new.holds")) {
-                        form(action = "/links", method = FormMethod.post) {
-                            p {
-                                label {
-                                    +message("links.request")
-                                    +" "
-                                    input(type = InputType.number, name = "request") {
-                                        min = "1"
-                                        required = true
-                                    }
-                                }
-                                +" "
-                                workItemsField("")
-                                +" "
-                                ratingFields(null)
-                                button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("links.record") }
-                            }
-                            note { +message("links.projectHint", delivery.project) }
                         }
                     }
                     workbookSection(profile, importedAt, query.query, now())

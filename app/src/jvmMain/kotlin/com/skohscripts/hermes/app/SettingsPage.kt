@@ -248,6 +248,9 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
     }
 }
 
+/** The name of the form of the profile, which its button names from the bar under it (application-theme R28). */
+private const val PROFILE_FORM = "profile"
+
 /**
  * The settings page (settings R1 to R5): the profile of [file] as a form, and the secrets of [profile] in [keyring].
  * A demo has no [file]: it shows no form.
@@ -306,6 +309,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                 }
             }
             form(action = "/settings/profile", method = FormMethod.post) {
+                id = PROFILE_FORM
                 for ((name, rules) in sections) {
                     details {
                         if (name.isEmpty() || rules.any { it.key in byKey }) attributes["open"] = "open"
@@ -344,7 +348,15 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                         }
                     }
                 }
-                p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("settings.save") } }
+            }
+            // The form is longer than the window, and starts under the secrets: its button stays at the bottom of the
+            // window from the top of the page on (application-theme R28). A bar inside the form would only show once
+            // the form is reached, so the button stands after the form and names it.
+            p("stay") {
+                button(type = ButtonType.submit, classes = MAIN_BUTTON) {
+                    attributes["form"] = PROFILE_FORM
+                    +message("settings.save")
+                }
             }
             p { a(href = "/roles") { +message("nav.roles") } }
         }

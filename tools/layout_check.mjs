@@ -9,6 +9,13 @@
 // card of a table whose columns fold (R16) that still scrolls sideways; the card of a row whose form is opened may
 // scroll. On each page as the demo gives it, it also lists a text smaller than 12 px (R20): what a copy takes
 // (#plan-copy, #release-copy, a table with styles of its own) and the words of a drawing are apart.
+//
+// Then come two passes that the same specification asks for. "First screen" (R28) opens the demo in a window of
+// 1280 by 800 and of 960 by 1000 and lists what a page is there for when it is not wholly inside the window: the
+// first row of "Work items" and of "To do", the main button of "Synchronise", of "Links", of the edit page of a
+// work item and of "Settings" when it has one (the demo keeps no profile file, so it has none), and the bar of
+// "Work items" and of the edit page once the page is scrolled to its middle. "Row menus" (R13) opens the menu of
+// each row of "Milestones" and of "Themes" and lists a row that grows or a page that widens.
 // Exit status 1 when it lists one, 2 when it cannot run.
 //
 // It needs `playwright-core`, which `npm ci --prefix tools` installs at the version and the checksum of
@@ -20,6 +27,10 @@ const WIDTHS = [360, 683, 960, 1280, 1920];
 const HEIGHT = 900;
 // The pages whose tables fold their columns: their card must not scroll either.
 const FOLDING = ["/work-items", "/milestones", "/themes", "/categorisation"];
+// The windows of the first screen (R28): a laptop, and half of a wide screen.
+const WINDOWS = [[1280, 800], [960, 1000]];
+// The pages whose rows open their forms in a menu (R13).
+const ROW_MENUS = ["/milestones", "/themes"];
 
 const base = (process.argv[2] || "").replace(/\/$/, "");
 if (!/^https?:\/\//.test(base)) {
@@ -115,6 +126,44 @@ function small() {
   return [...found];
 }
 
+// Runs in the page: by how many px the first element that `selector` finds and that is drawn is outside the window,
+// 0 when it is wholly inside, null when the page draws none. A bar that stays at the bottom of the window hides
+// what is under it: with `above`, the element must end before that bar starts.
+function outside([selector, above]) {
+  const found = [...document.querySelectorAll(selector)].find((element) => element.getClientRects().length);
+  if (!found) return null;
+  const box = found.getBoundingClientRect();
+  const bar = above ? [...document.querySelectorAll(above)].find((element) => element.getClientRects().length) : null;
+  const bottom = bar ? Math.min(window.innerHeight, bar.getBoundingClientRect().top) : window.innerHeight;
+  return Math.max(0, Math.ceil(box.bottom - bottom), Math.ceil(-box.top), Math.ceil(box.right - window.innerWidth), Math.ceil(-box.left));
+}
+
+// Runs in the page: the same distance for the main button of the page. A button in a folded panel is a press
+// away: the line that opens the panel stands for it.
+function mainButton() {
+  const main = document.querySelector("main .button-primary");
+  if (!main) return null;
+  const folded = main.closest("details:not([open])");
+  const box = (folded ? folded.querySelector("summary") : main).getBoundingClientRect();
+  return Math.max(0, Math.ceil(box.bottom - window.innerHeight), Math.ceil(-box.top), Math.ceil(box.right - window.innerWidth), Math.ceil(-box.left));
+}
+
+// Runs in the page: opens the menu of each row of a table that fits its card, one at a time, and says how much the
+// tallest row grew and how far the page scrolls sideways. In a card that scrolls, a menu opens inside its cell (R13).
+function rowMenus() {
+  const result = { measured: 0, taller: 0, wider: 0 };
+  for (const menu of document.querySelectorAll(".table-card[data-fits] td .menu")) {
+    const row = menu.closest("tr");
+    const before = row.getBoundingClientRect().height;
+    menu.open = true;
+    result.taller = Math.max(result.taller, Math.ceil(row.getBoundingClientRect().height - before));
+    result.wider = Math.max(result.wider, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    menu.open = false;
+    result.measured++;
+  }
+  return result;
+}
+
 // Two frames: the script of the page has marked the cards that fit, and the layout has followed.
 const settled = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -186,8 +235,68 @@ try {
     }
     await page.close();
   }
+  // First screen (R28): what a page is there for is inside the window when the page opens.
+  let screens = 0;
+  for (const [width, height] of WINDOWS) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    const window = `${width} by ${height}`;
+    const seen = async (path, what, measured, optional = false) => {
+      const distance = await measured();
+      screens++;
+      if (distance === null && !optional) failures.push(`first screen, ${path} at ${window}: ${what} is not on the page`);
+      else if (distance > 0) failures.push(`first screen, ${path} at ${window}: ${what} is ${distance} px outside the window`);
+    };
+    await page.goto(`${base}/work-items`, { waitUntil: "load" });
+    await settled(page);
+    await seen("/work-items", "the first row of the list", () => page.evaluate(outside, ['form[action="/work-items/bulk"] tbody tr', ".stay"]));
+    const edit = await page.evaluate(() => {
+      const link = document.querySelector('.table-card a[href$="/edit"]');
+      return link ? new URL(link.href).pathname : null;
+    });
+    await page.goto(`${base}/to-do`, { waitUntil: "load" });
+    await settled(page);
+    await seen("/to-do", "the first row of the first queue", () => page.evaluate(outside, ['#plan-copy [id^="queue-"] tbody tr', null]));
+    // The demo keeps its profile in no file: its "Settings" has no form to save, and no main button.
+    for (const [path, optional] of [["/sync", false], ["/links", false], [edit, false], ["/settings", true]]) {
+      if (path === null) {
+        failures.push(`first screen at ${window}: no work item to edit in the list of /work-items`);
+        continue;
+      }
+      await page.goto(base + path, { waitUntil: "load" });
+      await settled(page);
+      await seen(path, "the main button", () => page.evaluate(mainButton), optional);
+    }
+    // A bar that ends a long form stays at the bottom of the window while the page scrolls.
+    for (const path of ["/work-items", edit].filter((path) => path !== null)) {
+      await page.goto(base + path, { waitUntil: "load" });
+      await page.evaluate(() => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
+      await settled(page);
+      await seen(path, "the bar, once the page is scrolled to its middle,", () => page.evaluate(outside, [".stay", null]));
+    }
+    await page.close();
+  }
+  // Row menus (R13): an open menu changes neither the height of its row nor the width of the page.
+  let menus = 0;
+  for (const width of WIDTHS) {
+    const page = await browser.newPage({ viewport: { width, height: HEIGHT } });
+    for (const path of ROW_MENUS) {
+      await page.goto(base + path, { waitUntil: "load" });
+      await settled(page);
+      const { measured, taller, wider } = await page.evaluate(rowMenus);
+      menus += measured;
+      // On a wide window the table fits its card: a page without a menu there measures nothing.
+      if (width >= 1280 && measured === 0) failures.push(`row menus, ${path} at ${width} px: no menu in a row of its table`);
+      if (taller > 1) failures.push(`row menus, ${path} at ${width} px: an open menu makes its row ${taller} px taller`);
+      if (wider > 0) failures.push(`row menus, ${path} at ${width} px: an open menu makes the page scroll sideways by ${wider} px`);
+    }
+    await page.close();
+  }
   for (const failure of failures) console.error(failure);
-  console.log(`layout check: ${paths.length} pages at ${WIDTHS.join(", ")} px, with the demo's contents, long ones, then every menu and form opened: ${checks} checks, ${failures.length} failure(s), widest overflow ${worst} px`);
+  console.log(
+    `layout check: ${paths.length} pages at ${WIDTHS.join(", ")} px, with the demo's contents, long ones, then every menu and form opened: ${checks} checks; ` +
+      `first screen at ${WINDOWS.map((size) => size.join(" by ")).join(" and ")}: ${screens} checks; row menus: ${menus} opened; ` +
+      `${failures.length} failure(s), widest overflow ${worst} px`,
+  );
 } finally {
   await browser.close();
 }

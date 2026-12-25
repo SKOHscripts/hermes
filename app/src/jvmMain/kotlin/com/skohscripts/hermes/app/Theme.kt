@@ -140,7 +140,8 @@ internal fun FlowOrPhrasingContent.dated(text: String) {
  * A folded panel of the suite theme (application-theme R11): its [title], the line that says what it [holds],
  * then its [content], closed when the page opens.
  */
-internal fun FlowContent.fold(title: String, holds: String, content: DETAILS.() -> Unit) = details("fold") {
+internal fun FlowContent.fold(title: String, holds: String, open: Boolean = false, content: DETAILS.() -> Unit) = details("fold") {
+    this.open = open
     summary {
         +title
         +" "

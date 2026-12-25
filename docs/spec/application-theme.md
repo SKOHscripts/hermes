@@ -22,9 +22,7 @@ fold and never widen the page and the forms on a grid (R15 to R19, #243, impleme
 of a text by its role, the values that recede, the dots of the themes, the bars and the band of the header (R20 to
 R25, #244, implemented on 2026-12-25), then the states of the header as chips, the list of a page before what
 explains it, the menu of a row on "Milestones" and "Themes", the landmarks, the notice that says a failure and the
-first screen (#245: R4 and R24 as rewritten, R26 and R27 implemented on 2026-12-25, as are R11, R13 and R16 as
-rewritten, with the row of panels and the bar of R28 in the stylesheet; R8 to R10 as rewritten and the rest of
-R28 specified on 2026-12-25, not implemented yet).
+first screen (#245: R4, R8 to R11, R13, R16 and R24 as rewritten, and R26 to R28, implemented on 2026-12-25).
 Tickets: #37, #204, #242, #243, #244, #245.
 
 ## 1. Business need
@@ -177,7 +175,8 @@ no value of its own and nothing fetched from elsewhere.
   that are chosen, in the secondary colour; the panel lists one box per value, and scrolls when the list is long.
   The menus of a page share a name, so that a browser that knows it keeps one of them open at a time; the others
   let several stay open. An open panel is drawn above the header of a table. The name of the menu of a row is a
-  short word, with a label that says the row for who does not see it ("Edit the link of request #<number>"). In a
+  short word in the colour of a link, without the mark of a folded part, with a label that says the row for who
+  does not see it ("Edit the link of request #<number>"). In a
   table that scrolls in its card (R17) the menu of a row opens inside its cell, which the card scrolls to, since
   the card would cut a panel drawn over it. "Links" is the first page with both (`links.md` R3, R18); the rows of
   "Milestones" and of "Themes" open their forms in such a menu too (`backlog.md` R15, `themes.md` R11), so that an
@@ -228,7 +227,7 @@ no value of its own and nothing fetched from elsewhere.
   | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
   |---|---|---|---|---|---|
   | "Work items" | box, number, title | state, edit | priority, milestone | theme, assignee | other labels, updated |
-  | "Milestones" | title, progress, edit | risk, projected end | due date, remaining | cautious date | |
+  | "Milestones" | title, progress, edit | risk, projected end | due date | remaining, cautious date | |
   | "Themes" | name, progress, edit | open | by state | | |
   | "Categorise" | work item, fix | score | | author, created | |
 
@@ -351,8 +350,10 @@ no value of its own and nothing fetched from elsewhere.
   `work-queues.md` R32). The main button of a page (R9) is inside the same windows: beside the title on
   "Synchronise" (R10); in the panel "New link" above the tables on "Links" (`links.md` R3); and, where it ends a
   form longer than the window, in a bar that stays at the bottom of the window while the page scrolls: "Save the
-  profile" on "Settings", "Save" on the edit page of a work item (`backlog.md` R8), and the folded panel of the
-  selection on "Work items" (`backlog.md` R11). The bar has the
+  profile" on "Settings", where the bar follows the form of the profile, which its button names, so that it shows
+  from the top of the page, above the secrets; "Save" on the edit page of a work item (`backlog.md` R8); and the
+  folded panel of the selection on "Work items" (`backlog.md` R11). A main button in a folded panel is in sight
+  when the line that opens its panel is. The bar has the
   raised ground and the shadow of what floats, the width of the page, and is drawn above the header of a table and
   under an open menu; a field that takes the focus is scrolled clear of it; at the end of the page it rests in its
   place in the form.
@@ -586,11 +587,14 @@ no value of its own and nothing fetched from elsewhere.
   failed as an alert with its chip, a notice shown once and nothing without one
   (`ThemeTest.kt::saysWhenANoticeFailed`); each action that fails is read as an alert by the test of its own
   requirement, in its spec.
-- R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items" and of "To do" and
-  the main button of "Synchronise", "Links", "Settings" and the edit page of a work item inside the window, and the
-  bar of "Settings" and of "Work items" still inside it once the page is scrolled to its middle
-  (`tools/layout_check.mjs`, pass "first screen", which names the page, the window and the distance when it
-  fails); the stylesheet keeps the bar at the bottom, on the raised ground, above a table header and under a menu
+- R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items", above its bar,
+  and of "To do", and the main button of "Synchronise", of "Links", by the line of its panel, and of the edit page
+  of a work item inside the window, and the bar of "Work items" and of the edit page still inside it once the page
+  is scrolled to its middle (`tools/layout_check.mjs`, pass "first screen", which names the page, the window and
+  the distance when it fails, and measures the button of "Settings" when the page has one: the demo keeps no
+  profile file, and shows no form); the bar of "Settings" after the form of the profile, with the button that
+  names it (`SettingsPageTest.kt::keepsSaveInSight`); the stylesheet keeps the bar at the bottom, on the raised
+  ground, above a table header and under a menu
   (`tools/test_application_theme.py::ApplicationThemeTest.test_bar_stays_at_the_bottom`; the panels above a list
   on one row, by the test of R11); the eight pages looked at in
   light and dark at 1280 and 360 px, with the keyboard on "Settings" (manual check, listed in the pull request).
@@ -769,7 +773,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R25 | `Texts.kt` (`message`, `frenchTypography`, `catalogueText`) | `TextsTest.kt` |
 | R26 | `ToDoView.kt` (`pagesNav`), `Theme.kt` (`page`, `bare`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R27 | `RefreshRoute.kt` (`Notice`, `Said`), `Theme.kt` (`lastNotice`), `LinksPage.kt` (`SyncEnd`), the routes that leave a notice | `ThemeTest.kt` |
-| R28 | `assets/app.css`, `BacklogPage.kt`, `ToDoView.kt`, `SyncPage.kt`, `LinksPage.kt`, `SettingsPage.kt`, `tools/layout_check.mjs` | `tools/layout_check.mjs`, `tools/test_application_theme.py` |
+| R28 | `assets/app.css`, `BacklogPage.kt`, `BacklogEdit.kt`, `ToDoView.kt`, `SyncPage.kt`, `LinksPage.kt`, `SettingsPage.kt`, `tools/layout_check.mjs` | `tools/layout_check.mjs`, `SettingsPageTest.kt`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls
 
@@ -1044,7 +1048,25 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **A bar at the bottom of the window for a long form** (2026-12-25, #245): the button of "Settings" stood under
   thirty fields, and the form of the selection under a list without an end. Sticking, not fixed: at the end of the
   page the bar is where the form ends, and it hides nothing. Rejected: a second button at the top of the form,
-  two controls for one action; a floating button, which the theme does not have.
+  two controls for one action; a floating button, which the theme does not have. Pitfall: a sticking bar stays
+  inside the block that holds it, so a bar inside the form of the profile showed only once the page was scrolled
+  to that form, under the secrets. On "Settings" the bar is therefore written after the form, and its button
+  names the form (the `form` attribute): the same form is sent, with the same fields. The first row of "Work
+  items" is measured above the bar, which covers the bottom of the window.
+- **"Remaining" folds a rank earlier, and the name of a row menu is a bare word** (2026-12-25, #245, choice of
+  the implementation, measured in French): the approved ranks kept seven columns of "Milestones" in a card of 58rem
+  (a window of 960 px), which need 948 px in French for 928: the card scrolled sideways. "Remaining" is of rank 4,
+  with the cautious date, and its line goes under the title sooner. The name of the menu of a row lost the mark
+  of a folded part and took the colour of a link: "Modifier" with its mark was 94 px wide, the widest column of a
+  phone. Under 36rem what stands under a bar wraps, for the same reason. Pitfall: the check of CI runs on the
+  demo in English, whose words are shorter; a table that fits there may not in French.
+- **A main button in a folded panel** (2026-12-25, #245, choice of the implementation): on "Links" the main
+  button is "Record the link", in the panel "New link", folded when the page has links. The line that opens the
+  panel is what R28 measures: the button is one press away, and an open form of four fields above every table
+  would push the links down, against the order of R28 itself. The panel is open when no link is recorded.
+- **A box beside its sentence** (2026-12-25, #245): a label wrapped its box alone on a first line when its
+  sentence was longer than the panel of a menu ("Delete … and its sub-themes"). A label that starts with a box
+  does not wrap: the sentence wraps in its own column.
 - **One helper writes the notice** (2026-12-25, #245): each page wrote its own paragraph, always as a status, so a
   failure was announced as calmly as a success and looked the same. The word "failed" is in a chip: red alone
   would say nothing (§ Business rules).

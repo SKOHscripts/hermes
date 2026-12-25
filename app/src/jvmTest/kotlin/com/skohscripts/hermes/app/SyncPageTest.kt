@@ -252,6 +252,14 @@ class SyncPageTest {
                 "<form action=\"/sync\" method=\"post\">", "<button type=\"submit\" class=\"button-primary\">Synchronise everything</button>",
                 "<a href=\"/sync/preview\" class=\"button button-secondary\">Preview the synchronisation</a>",
             )) assertTrue(part in page, "$part\n$page")
+            // The two buttons stand beside the title, before the state of the dry run and the steps.
+            val beside = page.replace(Regex(">\\s+<"), "><").substringAfter("<div class=\"title-row\">").substringBefore("<h2")
+            assertTrue(
+                "<div class=\"actions\"><form action=\"/sync\" method=\"post\"><button type=\"submit\" class=\"button-primary\">Synchronise everything</button></form>" +
+                    "<a href=\"/sync/preview\" class=\"button button-secondary\">Preview the synchronisation</a></div>" in beside,
+                beside,
+            )
+            assertEquals(1, Regex("<form action=\"/sync\" method=\"post\">").findAll(page).count())
             assertEquals(
                 listOf(
                     "Reads the linked requests and writes what they change on the work items.", "Refreshes the cache.",

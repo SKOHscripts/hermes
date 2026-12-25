@@ -315,6 +315,9 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertTrue(headers)
         self.assertGreater(int(panel["z-index"]), max(headers))
         self.assertEqual({"left": "auto", "right": "0", "max-height": "none"}, rules[".menu-end > div"])
+        # The name of the menu of a row is a word in the colour of a link, without the mark of a folded part.
+        self.assertEqual({"list-style": "none", "color": "var(--accent)"}, rules["td .menu > summary"])
+        self.assertEqual({"display": "none"}, rules["td .menu > summary::-webkit-details-marker"])
         # The name of a filter is drawn as a field, with the mark that a flex box takes from a summary.
         self.assertEqual("flex", rules[".filters .menu > summary"]["display"])
         self.assertIn("content", rules[".filters .menu > summary::after"])

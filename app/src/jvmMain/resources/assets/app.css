@@ -162,6 +162,10 @@ button[hidden] { display: none; }
   box-shadow: var(--shadow);
 }
 .menu-end > div { left: auto; right: 0; max-height: none; }
+/* The name of the menu of a row is a word in the colour of a link, without the mark of a folded part: its column
+   stays as narrow as the word. */
+td .menu > summary { list-style: none; color: var(--accent); }
+td .menu > summary::-webkit-details-marker { display: none; }
 .menu > div > form { margin: 0; }
 .filters .menu > summary {
   display: flex; align-items: center; gap: var(--space-2); min-height: var(--button-height); padding: 0 var(--space-3);
@@ -414,6 +418,8 @@ td.col-main .folded .mono { white-space: nowrap; }
   .col-progress { width: 1%; }
   .bar > progress { display: none; }
   .bar-value { min-width: 0; }
+  /* What stands under the bar wraps there: on one line it would be the widest thing of the row. */
+  .bar-note { white-space: normal; }
   /* A row with fields is a block: what names it, then its fields. */
   .table-card:has(.col-controls) :is(table, caption, tbody, tr, td:not([class*="fold-"])) { display: block; }
   .table-card:has(.col-controls) thead { display: none; }
@@ -458,6 +464,9 @@ label {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); max-width: 100%;
 }
 label:has(textarea) { flex-direction: column; align-items: flex-start; }
+/* A box stays beside its sentence, which wraps in its own column and not under the box. */
+label:has(> input:is([type="checkbox"], [type="radio"])) { flex-wrap: nowrap; align-items: baseline; }
+label > input:is([type="checkbox"], [type="radio"]) { flex: none; }
 p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); max-width: none; }
 /* A setting of the profile: its name, what it changes, then its field, one under the other (settings R7). */
 .setting { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-1); margin-top: var(--space-5); max-width: none; overflow-wrap: anywhere; }

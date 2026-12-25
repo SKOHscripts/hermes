@@ -22,8 +22,8 @@ in `ConformanceReplayTest.kt`._
 Status: implemented on 2026-12-18, the pure engine (#70) and the run (#73), and on 2026-12-19 the requests in the
 run (#110) and the run in the application, with its preview (#112), and on 2026-12-23 the panels of the work items
 and themes pages (#114), and on 2026-12-25 the progress of a synchronisation and its time left (#113). The buttons
-of "Synchronise" beside its title (a part of R30: specified on 2026-12-25, not implemented yet (#245)). Tickets:
-#70, #73, #110, #112, #113, #114, #245.
+of "Synchronise" beside its title (a part of R30, #245) implemented on 2026-12-25. Tickets: #70, #73, #110, #112,
+#113, #114, #245.
 
 ## 1. Business need
 
@@ -292,8 +292,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - **R41.** When `POST /sync` is accepted, HERMES runs the synchronisation of R30 apart from the request, so that it
   goes on to its end whatever becomes of the page that asked, and waits for it one second: ended by then, it answers
   as R30 says; else it redirects (303) to `/sync/progress`. While a synchronisation runs, another `POST /sync` starts
-  none and redirects there too, and the page `/sync` shows, in place of its buttons, "A synchronisation is running."
-  and the link "Follow it". When it ends, its notice waits for the next display of `/sync`, or the writes it held back
+  none and redirects there too, and the page `/sync` shows, in place of its buttons, beside its title, "A
+  synchronisation is running." and the link "Follow it". When it ends, its notice waits for the next display of `/sync`, or the writes it held back
   for their page (`dry-run.md` R7, R9). A synchronisation that stops on an error R30 does not name says "The
   synchronisation stopped: <error>. The history says what was done." in that notice, and "sync: <error>" on the
   standard error.

@@ -17,8 +17,8 @@ version or by work item. Files covered:
 Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105), its
 labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112),
 the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117), the look of the page approved for
-the application on 2026-12-24 (#204). The form of a new link above the tables (a part of R3: specified on
-2026-12-25, not implemented yet (#245)). Tickets: #11, #102, #105, #108, #112, #116, #117, #204, #245.
+the application on 2026-12-24 (#204). The form of a new link above the tables (a part of R3, #245) implemented on
+2026-12-25. Tickets: #11, #102, #105, #108, #112, #116, #117, #204, #245.
 
 ## 1. Business need
 
@@ -64,9 +64,10 @@ the machine does everything.
   "closed" when it is closed, a number the cache does not hold shown alone, and "no work item", in the secondary
   colour, for none; and "Edit", a menu (`application-theme.md` R13) named "Edit the link of request #<number>" for
   who does not see the row, which opens the two forms of that link (R5, R6). A table has no column for what its
-  caption says: the batch in the tables by batch, the version in those by version. Above the tables stands the
-  folded panel "New link" (`application-theme.md` R11, R28), the form of R4 with the sentence that names the
-  project the work items belong to (LNK-01); after the tables come two more, the workbook
+  caption says: the batch in the tables by batch, the version in those by version. Above the tables, between the
+  figures and the line of the filters, stands the folded panel "New link" (`application-theme.md` R11, R28), the
+  form of R4 with the sentence that names the project the work items belong to (LNK-01); after the tables come
+  two more, the workbook
   (`collaborative-priorities.md` R14) and the exports (`exports-and-sharing.md` R1). Without a link, the page says
   "No link recorded.", shows the panel "New link" open, and keeps the two others. When
   the profile names no request tracker, the page says "The profile names no request tracker: links need one." and
