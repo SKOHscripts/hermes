@@ -87,9 +87,9 @@ which HERMES never needs to work.
   HERMES encrypts each of them, checks that each encrypted file opens with the key and holds what the clear one
   held, and only then replaces the clear files; if one step fails, nothing is replaced, no passphrase is kept, and
   the page says which file failed and why. HERMES deletes the clear files it replaced, and says that it cannot
-  erase what a backup made earlier, or the disk itself, may still hold of them. Each encrypted file, then the key
-  that opens them, is on the disk before it takes the place of what it replaces: a power cut leaves an installation
-  in clear, or an encrypted one with its key, never files that no key opens.
+  erase what a backup made earlier, or the disk itself, may still hold of them. HERMES asks the system to put each
+  encrypted file, then the key that opens them, on the disk before it takes the place of what it replaces, so that
+  a power cut leaves an installation in clear, or an encrypted one with its key, and not files that no key opens.
 
 #### The passphrase
 
@@ -207,8 +207,9 @@ which HERMES never needs to work.
 - **A form that does not say its length, or of more than 64 KiB**, is not read: it is answered as a form that
   holds nothing, a wrong passphrase on the unlock page (R3).
 - **Wrong tries sent by a program of the machine**: the count of R3 belongs to the installation, not to a browser,
-  so such a program makes the owner's try wait 5 seconds, or be asked again; it cannot hold it back longer, as
-  tries form no queue.
+  as nothing tells the owner's browser from another program at the loopback address. Such a program makes the
+  owner's try wait 5 seconds, or be asked again; tries form no queue, so it adds no more than that with each
+  try, but one that never stops sending them keeps the door busy for as long as it runs.
 - **A file that cannot be encrypted** (R8): a store or an automatic copy that does not open, as a damaged one.
   Nothing is replaced, and the page names it; the owner deletes it, or goes on without encryption.
 - **The keyring holds another passphrase** than the one that just unlocked (a keyring restored, a directory that
