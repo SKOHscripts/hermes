@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.4.0](https://github.com/SKOHscripts/hermes/compare/v0.3.0...v0.4.0) (2026-12-25)
+
+
+### Features
+
+* **app:** lock an encrypted installation behind a passphrase [[#227](https://github.com/SKOHscripts/hermes/issues/227)] ([25c1ea7](https://github.com/SKOHscripts/hermes/commit/25c1ea7200708141fe559ef23c10eba5204c6780))
+* **learning:** add the learning page and "Forget what was learned" [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([0126884](https://github.com/SKOHscripts/hermes/commit/0126884523a5f7417bf40df723c57940db3d0848))
+* **learning:** copy the learning base once a day, checked [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([a15b1ce](https://github.com/SKOHscripts/hermes/commit/a15b1ce9a14c066591264276dfdbbdffbb960f56))
+* **learning:** read other projects as learning sources [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([ca04bb5](https://github.com/SKOHscripts/hermes/commit/ca04bb510d8d6036c27ea1783a831874445d74d5))
+* **learning:** record the comments and what the texts mention [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([ab40681](https://github.com/SKOHscripts/hermes/commit/ab406813698fd4379f402b6f6c66c2bcfa6cde51))
+* **learning:** record the forecast of each open release daily [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([0640899](https://github.com/SKOHscripts/hermes/commit/0640899f5a7ee3b7a07c8c8d314d11fa0d70321d))
+* **learning:** record the history of work items at each refresh [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([4a0596b](https://github.com/SKOHscripts/hermes/commit/4a0596b5105ea60ce2ccc33e230c6cfcf0e4a7f2))
+* **learning:** record the real days from the tracker's history [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([d5eae71](https://github.com/SKOHscripts/hermes/commit/d5eae7173265a1bfcc82b5f19c6a28fd0ad288fc))
+* **learning:** save the base to a file and restore it [[#227](https://github.com/SKOHscripts/hermes/issues/227)] ([41ba480](https://github.com/SKOHscripts/hermes/commit/41ba48020946168a70d2f6ff1d8be5dc2f28a8de))
+* **learning:** set a damaged learning base aside at start [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([fd6014a](https://github.com/SKOHscripts/hermes/commit/fd6014ad084993a022cdb49fbde573e341ee1998))
+* **storage:** encrypt the stores and their copies with a key [[#227](https://github.com/SKOHscripts/hermes/issues/227)] ([3042465](https://github.com/SKOHscripts/hermes/commit/30424657cfa549670d27963a4bc4a720aca2eba6))
+
+
+### Bug fixes
+
+* **app:** close the gaps a security review found at the door [[#227](https://github.com/SKOHscripts/hermes/issues/227)] ([1e3525e](https://github.com/SKOHscripts/hermes/commit/1e3525eea83688e029fbc84835634b0e9b7f6329))
+
+
+### Specs and documentation
+
+* **decisions:** choose the text model and ship its source record [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([ac94ead](https://github.com/SKOHscripts/hermes/commit/ac94eadc99cb5aa94be7bea7581c7b4c16cb84c5))
+* **site:** say that the search index reached the floor of its cut ([0842214](https://github.com/SKOHscripts/hermes/commit/08422148d09ab06eb113d9450a1e1a7641254678))
+* **spec:** approve machine learning, closed items included [[#215](https://github.com/SKOHscripts/hermes/issues/215)] ([9a817cb](https://github.com/SKOHscripts/hermes/commit/9a817cbb52cbcb4b472e802ee5ec95688c662725))
+* **spec:** list what the learning record does in the index [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([b906a9a](https://github.com/SKOHscripts/hermes/commit/b906a9a3486520240a03d4c79a3fc9a330f2d894))
+* **spec:** name the learning keys in the settings spec [[#218](https://github.com/SKOHscripts/hermes/issues/218)] ([2d1ebbf](https://github.com/SKOHscripts/hermes/commit/2d1ebbf01edc2eb9cb9edc6c7077c7e9e92c036d))
+* **spec:** record the approval of the encryption at rest [[#227](https://github.com/SKOHscripts/hermes/issues/227)] ([98cfd1c](https://github.com/SKOHscripts/hermes/commit/98cfd1cfc7e426e8387a1e3eee39e5cc5124d884))
+* **spec:** record the bound of the form that gives a file [[#227](https://github.com/SKOHscripts/hermes/issues/227)] ([52d3667](https://github.com/SKOHscripts/hermes/commit/52d36679e75fc52db59da84e1289cfd35aa3e353))
+* **spec:** refine machine learning with the owner's eight asks [[#215](https://github.com/SKOHscripts/hermes/issues/215)] ([abf0916](https://github.com/SKOHscripts/hermes/commit/abf0916e5b5c1370c8502e89c0bc86901bb08566))
+* **spec:** say what wrong tries sent by a program can do [[#227](https://github.com/SKOHscripts/hermes/issues/227)] ([f1b3d2c](https://github.com/SKOHscripts/hermes/commit/f1b3d2cb6c89091be0cc8f508ab8ccf7551bff5a))
+* **spec:** specify the passphrase that encrypts an installation [[#227](https://github.com/SKOHscripts/hermes/issues/227)] ([5937a3c](https://github.com/SKOHscripts/hermes/commit/5937a3cd18e30dedf0c6e74a572a7b0c20473aa0))
+
+
+### Build
+
+* **storage:** open the stores with the SQLite that encrypts [[#227](https://github.com/SKOHscripts/hermes/issues/227)] ([f1daa2f](https://github.com/SKOHscripts/hermes/commit/f1daa2fa436f969553ec00cc4f4f37720765003f))
+
 ## [0.3.0](https://github.com/SKOHscripts/hermes/compare/v0.2.0...v0.3.0) (2026-12-24)
 
 
