@@ -364,7 +364,7 @@ class ThemeTest {
     @Test
     fun showsTheHeader() {
         val open = flat(header("/links", Viewer(null, Permission.entries.toSet(), open = true)))
-        assertTrue(open.startsWith("<div><header class=\"app-bar\"><div class=\"app-row\"><span class=\"app-name\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Home</a></li>"), open)
+        assertTrue(open.startsWith("<div><header class=\"app-bar\"><div class=\"app-band\"><div class=\"app-row\"><span class=\"app-name\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Home</a></li>"), open)
         assertEquals(listOf("Home", "Work items", "Releases", "Links", "Report", "Settings"), entries(open, "tabs"))
         assertEquals(listOf("/", "/to-do", "/milestones", "/links", "/report", "/settings"), Regex("href=\"([^\"]+)\"").findAll(row(open, "tabs")).map { it.groupValues[1] }.toList())
         assertTrue("<nav class=\"subtabs\" aria-label=\"Links\">" in open, open)
@@ -389,8 +389,41 @@ class ThemeTest {
         assertTrue("Signed in as Reader" in visible(reader) && "<form action=\"/logout\" method=\"post\">" in reader)
         assertTrue("<form action=\"/quit\" method=\"post\">" in reader && "role=\"note\"" !in reader)
         // The session closes the first row, and everything of the header is inside it: the pages start after it.
-        assertTrue(Regex("</nav><form action=\"/logout\" method=\"post\">.*?</form><form action=\"/quit\" method=\"post\">.*?</form></div><nav class=\"subtabs\"").containsMatchIn(reader), reader)
+        assertTrue(Regex("</nav><form action=\"/logout\" method=\"post\">.*?</form><form action=\"/quit\" method=\"post\">.*?</form></div></div><nav class=\"subtabs\"").containsMatchIn(reader), reader)
         assertTrue(reader.endsWith("</header></div>"), reader)
+    }
+
+    /**
+     * application-theme R24: the first row of the header, and nothing else of it, stands in the band, on a page and in a shared
+     * view; a page without a header, the sign-in, has no band.
+     */
+    @Test
+    fun drawsTheHeaderAsABand() = testApplication {
+        val page = flat(header("/links", Viewer("Reader", setOf(Permission.LINKS_READ, Permission.OWN_SETTINGS), open = false, window = true, dryRun = true)))
+        val band = Regex("<header class=\"app-bar\"><div class=\"app-band\">(<div class=\"app-row\">.*?</div>)</div>(.*)</header>").find(page)
+        assertTrue(band != null, page)
+        // In the band: the name, the headings, the session and its buttons.
+        val (row, rest) = band!!.destructured
+        for (part in listOf("<span class=\"app-name\">HERMES</span>", "<nav class=\"tabs\"", "<form action=\"/logout\" method=\"post\">", "<form action=\"/quit\" method=\"post\">")) {
+            assertTrue(part in row && part !in rest, part)
+        }
+        // Under it, on the colours of the page: the second row and the notes of the header.
+        assertTrue(rest.startsWith("<nav class=\"subtabs\"") && "<p class=\"dry-run\" role=\"note\">" in rest, rest)
+        assertFalse("subtabs" in row || "role=\"note\"" in row, row)
+        assertEquals(1, Regex("class=\"app-band\"").findAll(page).count())
+
+        // A heading with one page: the band closes the header when it has no note.
+        val home = flat(header("/", Viewer("Admin", Permission.entries.toSet(), open = false)))
+        assertTrue(home.endsWith("</form></div></div></header></div>"), home)
+        // A shared view has the band too.
+        val shared = flat(header("/links", Viewer(null, SHARED_RIGHTS, open = false, shared = true)))
+        assertTrue("<header class=\"app-bar\" data-shared=\"true\"><div class=\"app-band\"><div class=\"app-row\">" in shared, shared)
+
+        // The sign-in page has no header, so no band.
+        application { rolesPages(roles, Notice()) }
+        val signIn = createClient { followRedirects = false }.get("/login").bodyAsText()
+        assertTrue("<form action=\"/login" in signIn, signIn)
+        assertFalse("app-band" in signIn || "app-bar" in signIn, signIn)
     }
 
     /** application-theme R4: the home page and a heading with one page have no second row and are current as the page; a page under a page of the navigation marks that page in both rows and keeps it a link; a page outside the navigation marks nothing. */

@@ -98,14 +98,19 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"ThemesPage.kt": ['private const val THEME_COLOR = "#6699cc"']}, typed)
 
     def test_navigation_rows_come_from_the_theme(self):
-        """application-theme R5: the two rows of the navigation are components of the suite theme at the pin, and the application's stylesheet only draws the line under them."""
+        """application-theme R5: the two rows of the navigation are components of the suite theme at the pin, and the application's stylesheet only draws the line under the second and the colours of the first on the band."""
         theme = (ROOT / "wip" / "tools" / "suite" / "theme.css").read_text(encoding="utf-8")
         for selector in (".tabs ul, .subtabs ul", ".tabs a[aria-current]", ".subtabs a[aria-current]", '.tabs [aria-disabled="true"]'):
             self.assertIn(selector, theme)
         sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
         rules = [(selector.strip(), body) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet) if re.search(r"\.(?:sub)?tabs\b", selector)]
-        self.assertEqual([".app-bar > .subtabs, .app-row:not(:has(+ .subtabs))"], [selector for selector, _ in rules])
+        self.assertEqual(
+            [".app-bar > .subtabs", ".app-band .tabs li > *", ".app-band .tabs a:hover", ".app-band .tabs a[aria-current]"], [selector for selector, _ in rules],
+        )
         self.assertEqual(["border-bottom"], re.findall(r"([a-z-]+)\s*:", rules[0][1]))
+        # On the band (R24) a heading takes a colour, and the current one its line: nothing of their layout.
+        for _, body in rules[1:]:
+            self.assertEqual(set(), set(re.findall(r"([a-z-]+)\s*:", body)) - {"color", "box-shadow"})
 
     def test_cards_have_an_edge(self):
         """application-theme R5: the card of a table is the theme's, with its hairline edge, a group of fields has the same edge, and a table the header and the rules of the theme's."""
@@ -453,6 +458,79 @@ class ApplicationThemeTest(unittest.TestCase):
         tables = (ROOT / "app" / "src" / "jvmMain" / "kotlin" / "com" / "skohscripts" / "hermes" / "app" / "Tables.kt").read_text(encoding="utf-8")
         self.assertIn("progress(state?.css)", tables)
         self.assertEqual(["done", "late", "watch"], re.findall(r'[A-Z]+\("([a-z]+)"\)', tables.split("enum class BarState")[1].split("}")[0]))
+
+    def test_band_of_the_header(self):
+        """application-theme R24: the band has the deep blue of the suite to the edges of the window, the name and the current heading in on-brand, the other headings and the session in on-brand-2, the button raised, the focus ring in on-brand, and the second row is left alone."""
+        rules, tokens = RULES(), TOKENS()
+        band = rules[".app-band"]
+        self.assertEqual(("var(--brand)", "var(--on-brand-2)"), (band["background"], band["color"]))
+        # The ground reaches the edges of the window by a shadow cut above and below: nothing is laid out wider than the page.
+        self.assertEqual(("0 0 0 100vmax var(--brand)", "inset(0 -100vmax)"), (band["box-shadow"], band["clip-path"]))
+        self.assertFalse({"width", "margin", "margin-left", "margin-right", "position"} & set(band))
+        self.assertEqual({"color": "var(--on-brand)"}, rules[".app-band .app-name"])
+        self.assertEqual({"color": "var(--on-brand-2)"}, rules[".app-band .tabs li > *"])
+        self.assertEqual({"color": "var(--on-brand)"}, rules[".app-band .tabs a:hover"])
+        self.assertEqual(
+            {"color": "var(--on-brand)", "box-shadow": "inset 0 calc(-1 * var(--critical-bar)) 0 var(--on-brand)"},
+            rules[".app-band .tabs a[aria-current]"],
+        )
+        self.assertEqual("3px", tokens["critical-bar"])
+        self.assertEqual({"outline-color": "var(--on-brand)"}, rules[".app-band :focus-visible"])
+        self.assertEqual({"color": "var(--on-brand-2)"}, rules[".app-band form, .app-band form > p"])
+        self.assertEqual({"background": "var(--brand-raised)", "color": "var(--on-brand)"}, rules[".app-band button, .app-band button:hover"])
+        # A greyed heading keeps the opacity of the theme: the sheet says nothing of it on the band.
+        self.assertEqual([], [selector for selector in rules if "aria-disabled" in selector])
+        self.assertIn('.tabs [aria-disabled="true"], .subtabs [aria-disabled="true"] { opacity: var(--press-opacity);', THEME())
+        # The second row, the notes of the header and the page: no colour of the band, and no rule of the band reaches them.
+        for selector, body in rules.items():
+            if "brand" in " ".join(body.values()):
+                self.assertTrue(selector.startswith(".app-band"), selector)
+            if selector.startswith(".app-band"):
+                self.assertNotIn("subtabs", selector)
+        self.assertEqual({"border-bottom": "var(--line-width) solid var(--separator)"}, rules[".app-bar > .subtabs"])
+        # The band is the same in both themes.
+        colours = json.loads((ROOT / "wip" / "theme" / "tokens.json").read_text(encoding="utf-8"))["color"]
+        for name in ("brand", "on-brand", "on-brand-2", "brand-raised"):
+            self.assertEqual(colours[name]["light"], colours[name]["dark"], name)
+
+    def test_contrast_of_the_pairs_of_the_application(self):
+        """application-theme R21, R22, R23, R24: every text the application sets on a ground has 4.5:1 against it and every mark 3:1, in the light and in the dark theme, from the tokens of the pin."""
+        colours = json.loads((ROOT / "wip" / "theme" / "tokens.json").read_text(encoding="utf-8"))["color"]
+
+        def luminance(colour):
+            channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        def contrast(a, b):
+            high, low = sorted((luminance(a), luminance(b)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        self.assertAlmostEqual(21, contrast("#000000", "#FFFFFF"), places=6)
+        texts = [
+            # The band: the name and the current heading, the other headings and the session, the word of the button.
+            ("on-brand", "brand"), ("on-brand-2", "brand"), ("on-brand", "brand-raised"),
+            # The tag of a label: its value and its scope, at rest and on a row under the pointer.
+            ("text", "sunken"), ("text-2", "sunken"), ("text", "card"), ("text-2", "card"),
+            # A value that recedes: on a card, on the head of a table, on a row under the pointer, on the page.
+            ("text-2", "veil-hover"), ("text-2", "page"),
+        ]
+        marks = [(value, "fill") for value in ("text-2", "green", "red", "amber")]
+        # A dot: in a row, in a tag or on the head of a table, on a row under the pointer, before the title of a page.
+        marks += [(f"kind-{place}", ground) for place in range(1, 6) for ground in ("card", "sunken", "veil-hover", "page")]
+        rules = RULES()
+        # Each colour of the list is one the pages use, in this sheet or in the components of the theme (the ground of the page).
+        read = set(re.findall(r"var\(--([a-z0-9-]+)", SHEET_TEXT() + THEME()))
+        for pairs, least in ((texts, 4.5), (marks, 3)):
+            for foreground, ground in pairs:
+                self.assertIn(foreground, read)
+                self.assertIn(ground, read)
+                for theme in ("light", "dark"):
+                    ratio = contrast(colours[foreground][theme], colours[ground][theme])
+                    self.assertGreaterEqual(ratio, least, f"{foreground} on {ground}, {theme}: {ratio:.2f}")
+        # The sheet pairs them as the list says: the track and the values of a bar, the ground and the texts of a tag.
+        self.assertEqual("var(--fill)", rules["progress::-webkit-progress-bar"]["background"])
+        self.assertEqual(("var(--sunken)", "var(--text)"), (rules[".chip-label"]["background"], rules[".chip-label"]["color"]))
 
 
 if __name__ == "__main__":

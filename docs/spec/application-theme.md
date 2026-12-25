@@ -392,7 +392,8 @@ no value of its own and nothing fetched from elsewhere.
   (`tools/test_application_theme.py::ApplicationThemeTest.test_stylesheet_reads_only_tokens`); no page but the three
   that hold a copy writes an inline style, and the two drawings are sized by the stylesheet
   (`tools/test_application_theme.py::ApplicationThemeTest.test_pages_write_no_style_of_their_own`); the rows of the
-  navigation are components of the theme at the pin, and the stylesheet only draws the line under them
+  navigation are components of the theme at the pin, and the stylesheet only draws the line under the second and
+  the colours of the first on the band (R24)
   (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the cards of
   the application have the hairline edge
   (`tools/test_application_theme.py::ApplicationThemeTest.test_cards_have_an_edge`); the project line under the title of
@@ -587,7 +588,8 @@ no value of its own and nothing fetched from elsewhere.
   the themes at 100 %. `assets/app.css` draws the track and the value with the two engines' pseudo-elements, each
   in a rule of its own, and gives the bar back to the browser when the colours of the system are forced.
 - The band (R24): `pagesNav` (`ToDoView.kt`) wraps the first row in a `div` of class `app-band`, which holds the
-  row at the width of the page; `assets/app.css` colours the band and what stands on it.
+  row at the width of the page; `assets/app.css` colours the band and what stands on it, and carries its ground to
+  the edges of the window with a shadow of the same colour, cut above and below (`box-shadow`, `clip-path`).
 - French typography (R25): `message` (`Texts.kt`) passes a French text, once its arguments are in place, through
   `frenchTypography`, which leaves the arguments as they were given.
 - `Tables.kt`: `dataTable(columns, rows, …)` writes a table of data in its card (R17) from its columns, each a
@@ -701,9 +703,10 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **A page under a page of the navigation marks it** (2026-12-24): the form of a work item shows the second row of
   "Work items" with that page marked and still a link, which is the way back. Before, such a page marked nothing.
   The mark is `aria-current="true"`, kept apart from `page`, which says the page shown.
-- **The line under the navigation is the application's** (2026-12-24): the theme gives the two rows, and the
-  stylesheet draws the line under the row that ends the navigation (`:has`, which the rules of a shared view
-  already need). The notes of the header (dry run, open application) stay inside it, under that line.
+- **The line under the navigation is the application's** (2026-12-24, changed on 2026-12-25 with the band): the
+  theme gives the two rows, and the stylesheet draws the line under the second. A heading with one page has no
+  second row and no line: the band ends the navigation there (R24). The notes of the header (dry run, open
+  application) stay inside it, under the navigation.
 - **The header's name is not a link**: "Home" is the first entry of the navigation (`skeleton.md` R11).
 - **A table keeps its header in view against the page**, not in a card that scrolls (the preview's choice): the
   pages hold several tables, and a box that scrolls inside a page that scrolls is hard to use with a keyboard.
@@ -893,7 +896,14 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   is recognised at a glance among the windows, and the page under it reads quieter. Its tokens are the suite's
   (`brand`, `on-brand`, `on-brand-2`, `brand-raised`, SKOHscripts/wip#74). The heading of the page shown is white
   on the band and the page of the second row keeps the accent: two ways to say "here", accepted for the band.
-  A real element wraps the row; the prototype's trick of a shadow cut at the edges is not taken.
+  A real element wraps the row, so that the second row and the notes stay outside the band. Its ground reaches
+  the edges of the window by a shadow of the same colour, cut above and below, as in the prototype: `body` keeps
+  the width of the page for every page, and an element as wide as the window (`100vw`) is wider than the page by
+  the scroll bar wherever the browser draws one, so the page would scroll sideways (R17). A shadow is not laid
+  out. With the colours of the system forced, no shadow is drawn and the band has the colours of the page.
+- **The button of the session keeps its ground under the pointer** (2026-12-25, #244): the veil that a button of
+  the page takes there is light and would leave a white word on it; the theme has no veil on `brand`. Its word is
+  underlined instead.
 - **French typography where a text is read, not in the catalogue** (2026-12-25, #244): 386 lines have a space
   before a mark, and a no-break space typed in a properties file is invisible to who edits it. Only existing
   spaces change, so a time or an address is safe. The arguments are data and stay as given.

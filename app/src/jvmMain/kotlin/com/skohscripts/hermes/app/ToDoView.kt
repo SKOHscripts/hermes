@@ -146,34 +146,37 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
     header("app-bar") {
         // The stylesheet hides the forms that write under a header with this mark (application-theme R7).
         if (viewer?.shared == true) attributes["data-shared"] = "true"
-        div("app-row") {
-            span("app-name") { +"HERMES" }
-            nav("tabs") {
-                attributes["aria-label"] = message("nav.label")
-                ul {
-                    for (heading in headings) li {
-                        // A heading leads to the first of its pages that the role may read; with none it is greyed.
-                        val target = heading.pages.firstOrNull { viewer.mayRead(it.first) } ?: heading.pages.first()
-                        val mark = when {
-                            heading !== open -> null
-                            // A heading with one page is that page.
-                            heading.pages.size == 1 && place == current -> "page"
-                            else -> "true"
+        // The first row stands on the band of the suite, as wide as the window; the row keeps the width of the page (application-theme R24).
+        div("app-band") {
+            div("app-row") {
+                span("app-name") { +"HERMES" }
+                nav("tabs") {
+                    attributes["aria-label"] = message("nav.label")
+                    ul {
+                        for (heading in headings) li {
+                            // A heading leads to the first of its pages that the role may read; with none it is greyed.
+                            val target = heading.pages.firstOrNull { viewer.mayRead(it.first) } ?: heading.pages.first()
+                            val mark = when {
+                                heading !== open -> null
+                                // A heading with one page is that page.
+                                heading.pages.size == 1 && place == current -> "page"
+                                else -> "true"
+                            }
+                            entry(target.first, message(heading.key), mark)
                         }
-                        entry(target.first, message(heading.key), mark)
                     }
                 }
-            }
-            viewer?.role?.let { name ->
-                form(action = "/logout", method = FormMethod.post) {
-                    p {
-                        +"${message("roles.signedIn", name)} "
-                        button(type = ButtonType.submit) { +message("roles.signOut") }
+                viewer?.role?.let { name ->
+                    form(action = "/logout", method = FormMethod.post) {
+                        p {
+                            +"${message("roles.signedIn", name)} "
+                            button(type = ButtonType.submit) { +message("roles.signOut") }
+                        }
                     }
                 }
-            }
-            if (viewer?.window == true && Permission.OWN_SETTINGS in viewer.permissions) {
-                form(action = "/quit", method = FormMethod.post) { p { button(type = ButtonType.submit) { +message("quit.button") } } }
+                if (viewer?.window == true && Permission.OWN_SETTINGS in viewer.permissions) {
+                    form(action = "/quit", method = FormMethod.post) { p { button(type = ButtonType.submit) { +message("quit.button") } } }
+                }
             }
         }
         // No second row for the home page nor for a heading with one page.
