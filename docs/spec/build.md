@@ -362,7 +362,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **`release-please.yml`** ("HERMES release PR"), on a push to `main` and on demand, permissions `contents: write`,
   `pull-requests: write` and `actions: write`, concurrency group `hermes-release-please`: reads `hermes.version`; when
   `git ls-remote --tags origin "refs/tags/v<version>"` is not empty, it stops with a line in the run's summary.
-  Otherwise `googleapis/release-please-action` (v4.4.1, pinned by its commit) opens or updates the release pull request
+  Otherwise `googleapis/release-please-action` (v5.0.4, pinned by its commit) opens or updates the release pull request
   (branch `release-please--branches--main`, label `autorelease: pending`), and the workflow starts `checks.yml` on
   that branch.
 - **Release Please's files**, read on GitHub at the root of `main`: `release-please-config.json` (`release-type`
