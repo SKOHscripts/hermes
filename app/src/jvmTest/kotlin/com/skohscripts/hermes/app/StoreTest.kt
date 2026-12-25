@@ -55,7 +55,7 @@ class StoreTest {
         assertEquals(dir.resolve("home/.local/share/hermes"), dataDirectory(mapOf("XDG_DATA_HOME" to "", "HOME" to "$dir/home")))
         assertEquals(Path.of(System.getProperty("user.home"), ".local/share/hermes"), dataDirectory(emptyMap()))
 
-        val running = assertIs<Launch.Running>(run("--profile", exampleProfile(), env = mapOf("XDG_DATA_HOME" to "$dir/xdg")))
+        val running = assertIs<Launch.Running>(run("--profile", exampleProfile(), env = inClear(mapOf("XDG_DATA_HOME" to "$dir/xdg"))))
         try {
             assertTrue(dir.resolve("xdg/hermes/hermes.db").exists())
             assertEquals("rwx------", permissions(dir.resolve("xdg/hermes")))
@@ -83,7 +83,7 @@ class StoreTest {
         err.clear()
         val newer = Files.createDirectories(dir.resolve("newer/hermes")).resolve("hermes.db")
         DriverManager.getConnection("jdbc:sqlite:$newer").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 99") } }
-        assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), env = mapOf("XDG_DATA_HOME" to "$dir/newer")))
+        assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), env = inClear(mapOf("XDG_DATA_HOME" to "$dir/newer"))))
         assertEquals(
             "local database $newer: The local database $newer has schema version 99, newer than version 8 that this HERMES knows: open it with a newer HERMES.",
             err.single(),

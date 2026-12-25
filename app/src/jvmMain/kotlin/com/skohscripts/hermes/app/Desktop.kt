@@ -22,13 +22,18 @@ import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import kotlinx.coroutines.delay
 
 /**
  * What a launch asks of the machine (desktop R1, R5): the launcher of the application image that started it,
- * `null` outside an image, and starting a program, apart from this one. Tests replace both.
+ * `null` outside an image, and starting a program, apart from this one; then waiting the seconds of a wrong
+ * passphrase, and reading a passphrase on the terminal, without echo (encryption R3, R5). Tests replace them.
  */
 class Machine(
     val appPath: Path? = System.getProperty("jpackage.app-path")?.let(Path::of),
+    val wait: suspend (Int) -> Unit = { seconds -> delay(seconds * 1000L) },
+    // A pipe is read as it comes.
+    val readPassphrase: () -> CharArray? = { System.console()?.readPassword("Passphrase: ") ?: readlnOrNull()?.toCharArray() },
     val start: (List<String>) -> Unit = { command ->
         ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
     },

@@ -1,6 +1,8 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.storage.Encrypting
+import com.skohscripts.hermes.storage.ProtectionFile
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -28,7 +30,7 @@ class LaunchTest {
     private val out = mutableListOf<String>()
     private val err = mutableListOf<String>()
     // The store of a launch goes to a directory of the test, never to the user's.
-    private val env = mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to createTempDirectory("hermes-data").toString())
+    private val env = inClear(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to createTempDirectory("hermes-data").toString()))
 
     private suspend fun run(vararg args: String, env: Map<String, String> = this.env) =
         launch(args.toList(), env, MemoryKeyring(), out::add, err::add) { null }
@@ -76,9 +78,11 @@ class LaunchTest {
                 .map { (path, method) -> "$method ${path.ifEmpty { "/" }}" to permissionFor(HttpMethod.parse(method), path.ifEmpty { "/" }) }
             assertEquals(
                 mapOf(
-                    null to "GET /, GET /assets/{...}, GET /login, GET /shared/{token}, POST /login, POST /login/setup, POST /logout",
+                    null to "GET /, GET /assets/{...}, GET /login, GET /shared/{token}, GET /unlock, POST /login, POST /login/setup, POST /logout, POST /unlock",
                     Permission.OWN_SETTINGS to "GET /settings, POST /settings/secrets",
-                    Permission.ADMIN_SETTINGS to "GET /roles, GET /roles/export.json, POST /learning/forget, POST /roles, POST /roles/delete, POST /roles/share, POST /settings/profile",
+                    // Choosing how the installation is protected and changing its passphrase are the administrator's (encryption R9, R11).
+                    Permission.ADMIN_SETTINGS to "GET /protect, GET /roles, GET /roles/export.json, POST /learning/forget, POST /protect, POST /roles, POST /roles/delete, POST /roles/share, " +
+                        "POST /settings/passphrase, POST /settings/profile",
                     Permission.HISTORY_READ to "GET /history",
                     Permission.LINKS_READ to "GET /links, GET /links/export.csv, GET /links/export.html, GET /links/export.pdf, GET /links/export.xlsx, GET /links/import",
                     Permission.LINKS_WRITE to "POST /links, POST /links/import, POST /links/sync, POST /links/{request}, POST /links/{request}/delete, POST /links/{request}/sync",
@@ -130,6 +134,87 @@ class LaunchTest {
         }
     }
 
+    /** An encrypted installation in [directory], whose key is derived at a low cost. */
+    private fun encrypted(directory: Path, passphrase: String = "correct horse battery") {
+        createDataDirectory(directory)
+        val (protection, key) = ProtectionFile.choose(passphrase.toCharArray(), 1_000)
+        Encrypting(directory).encrypt(protection, key)
+    }
+
+    /**
+     * encryption R17: on an encrypted installation, `hermes --check-keyring` adds whether the keyring holds the
+     * passphrase, or what the keyring answered, without the passphrase nor its length; on another installation it
+     * adds nothing.
+     */
+    @Test
+    fun checksTheKeyringForThePassphrase() = runTest {
+        val path = exampleProfile()
+        val keyring = MemoryKeyring()
+        val data = createTempDirectory("hermes-data")
+        val env = mapOf("XDG_DATA_HOME" to "$data", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "HERMES_REQUEST_TRACKER_KEY" to "key")
+        val directory = dataDirectory(env)
+        suspend fun lines(): List<String> {
+            out.clear()
+            assertEquals(Launch.Exit(0), launch(listOf("--check-keyring", "--profile", path), env, keyring, out::add, err::add) { null })
+            return out.drop(4)
+        }
+        // Undecided, then in clear: no passphrase to hold.
+        assertEquals(emptyList(), lines())
+        inClear(env)
+        assertEquals(emptyList(), lines())
+        Files.delete(directory.resolve(ProtectionFile.NAME))
+
+        encrypted(directory)
+        assertEquals(listOf("passphrase of $directory: not in the keyring"), lines())
+        keyring.set(passphraseAccount(directory), "correct horse battery")
+        assertEquals(listOf("passphrase of $directory: present in the keyring"), lines())
+        assertFalse(out.any { "correct horse battery" in it || "21" in it.substringAfter("passphrase of ", "") })
+        keyring.failure = "no Secret Service"
+        assertEquals(listOf("passphrase of $directory: not in the keyring (the keyring answered: no Secret Service)"), lines())
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * encryption R14: the demo asks for no passphrase and encrypts nothing, whatever the installation of the machine
+     * is: it starts unlocked, serves its pages to any browser, offers no encryption, and leaves the data directory
+     * and the keyring as they were.
+     */
+    @Test
+    fun theDemoAsksForNoPassphrase() = runTest {
+        val data = createTempDirectory("hermes-data")
+        val env = mapOf("XDG_DATA_HOME" to "$data")
+        val directory = dataDirectory(env)
+        encrypted(directory)
+        fun held() = Files.list(directory).use { all -> all.toList().associate { it.fileName.toString() to Files.readAllBytes(it).toList() } }
+        val before = held()
+        val keyring = MemoryKeyring()
+        for (options in listOf(listOf("--demo"), listOf("--demo", "--window"))) {
+            out.clear()
+            val running = assertIs<Launch.Running>(launch(options, env, keyring, out::add, err::add, Machine(appPath = null) { }) { null })
+            try {
+                assertFalse(running.locked)
+                assertTrue(out.any { it.startsWith("HERMES ${com.skohscripts.hermes.core.HermesBuild.VERSION} is running at http://127.0.0.1:${running.port}/") }, "$out")
+                assertFalse(out.any { "locked" in it || "passphrase" in it }, "$out")
+                val client = HttpClient { followRedirects = false }
+                try {
+                    for (page in listOf("/work-items", "/to-do", "/learning")) assertEquals(HttpStatusCode.OK, client.get("http://127.0.0.1:${running.port}$page").status, page)
+                    val settings = client.get("http://127.0.0.1:${running.port}/settings").bodyAsText()
+                    assertFalse("Encryption" in settings || "passphrase" in settings, settings)
+                    for (page in listOf("/unlock", "/protect")) assertEquals(HttpStatusCode.NotFound, client.get("http://127.0.0.1:${running.port}$page").status, page)
+                } finally {
+                    client.close()
+                }
+                // Its store is the synthetic one, open from the start.
+                running.store
+            } finally {
+                running.stop()
+            }
+        }
+        assertEquals(before, held())
+        assertEquals(emptyMap(), keyring.secrets)
+        assertEquals(emptyList(), err)
+    }
+
     /** skeleton R21: a request whose Host is no loopback name is refused on every route, and the loopback names are served. */
     @Test
     fun refusesAHostThatIsNotLoopback() = runTest {
@@ -150,6 +235,24 @@ class LaunchTest {
             assertEquals("303", status("POST /to-do/limit", "127.0.0.1:${running.port}"))
             assertEquals("404", status("GET /other", "localhost"))
             assertEquals(0, running.demo!!.writeAttempts)
+        } finally {
+            running.stop()
+        }
+    }
+
+    /** skeleton R23: every answer, a page, a form, a file of the theme, an unknown path or a refusal, forbids another site to show it in a frame. */
+    @Test
+    fun noAnswerIsShownInAFrame() = runTest {
+        val running = assertIs<Launch.Running>(run("--demo"))
+        try {
+            fun headers(request: String, host: String = "127.0.0.1:${running.port}") = Socket("127.0.0.1", running.port).use { socket ->
+                socket.getOutputStream().write("$request HTTP/1.1\r\nHost: $host\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                socket.getInputStream().bufferedReader().lineSequence().takeWhile { it.isNotEmpty() }.map { it.lowercase() }.toList()
+            }
+            for ((request, host) in listOf("GET /to-do", "POST /to-do/limit", "GET /assets/app.css", "GET /other").map { it to "127.0.0.1:${running.port}" } + ("GET /to-do" to "rebound.example.org")) {
+                val answer = headers(request, host)
+                assertTrue("content-security-policy: frame-ancestors 'none'" in answer && "x-frame-options: deny" in answer, "$request for $host: $answer")
+            }
         } finally {
             running.stop()
         }
@@ -241,7 +344,7 @@ class LaunchTest {
         val data = createTempDirectory("hermes-data")
         Files.createDirectories(data.resolve("hermes"))
         Files.writeString(data.resolve("hermes/roles.json"), roles("FromTheData"))
-        val running = assertIs<Launch.Running>(launch(listOf("--profile", path), env + ("XDG_DATA_HOME" to "$data"), MemoryKeyring(), out::add, err::add, machine) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--profile", path), inClear(env + ("XDG_DATA_HOME" to "$data")), MemoryKeyring(), out::add, err::add, machine) { null })
         try {
             assertEquals(setOf("FromTheData"), RoleStore(running.store).roles().keys)
         } finally {

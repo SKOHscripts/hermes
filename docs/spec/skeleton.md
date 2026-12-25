@@ -68,7 +68,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `HERMES_DELIVERY_TRACKER_TOKEN` when it is set and not empty, otherwise from the system keyring (service "HERMES",
   account "<profile name>/delivery-tracker"). When neither holds one, or the keyring cannot be read, it stops with
   "no token for the delivery tracker of profile <name>: run `hermes token set` or set HERMES_DELIVERY_TRACKER_TOKEN"
-  and, for an unreadable keyring, the keyring's error (CFG-03, keyring read only).
+  and, for an unreadable keyring, the keyring's error (CFG-03, keyring read only). The same service keeps, under the
+  account "passphrase/<data directory>", the copy of the passphrase of an encrypted installation (`encryption.md`
+  R10), which no start reads to open anything.
 - **R9.** When the owner runs `hermes token set [--profile PATH]`, HERMES reads one line from the standard input
   without echoing it when it is a terminal, stores it in the keyring under the account of R8, replacing any previous
   one, and prints "Token stored in the keyring for profile <name>." An empty line stores nothing and stops with
@@ -83,7 +85,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
   reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
   opens its local store (`storage.md` R14). While the dry run is on, by the choice kept or by `--dry-run`, a second line
-  says so (`dry-run.md` R2, R3). A second launch on the same data folder starts nothing (`desktop.md` R3).
+  says so (`dry-run.md` R2, R3). A second launch on the same data folder starts nothing (`desktop.md` R3). An
+  installation that is encrypted, or that has not said how it is protected, listens before it opens its store, and
+  prints the line of `encryption.md` R1 or R9 in place of this one, which it prints when its store opens.
 - **R11.** When `GET /` is requested, HERMES answers the home page "HERMES": one tile per page of the navigation, in
   its order and under the headings of the navigation (`application-theme.md` R4), with the name of the page, which
   links to it, one sentence that says what the page is for, and the list of what can be done there; then a link
@@ -163,6 +167,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `localhost`, whatever the route, HERMES answers 403 and does nothing: a page of another site whose name is made to
   resolve to the loopback address (DNS rebinding) reads no page and sends no form. The network mode adds the
   names of the machine (`exports-and-sharing.md` R13).
+- **R23.** Every answer of the application, whatever the route and the answer, forbids a page of another site to
+  show it in a frame (`Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`): a click meant
+  for that other page would otherwise press a button of HERMES laid over it. HERMES shows none of its own pages in
+  a frame.
 
 ### Business rules and data
 
@@ -249,6 +257,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `WallETest.kt::dryRunReadsTheDemoItems`, each ending with zero write attempts.
 - R21: on the running application, a request whose `Host` is another name answers 403 on a page, on a form and on
   an unknown path, and `127.0.0.1` and `localhost` are served (`LaunchTest.kt::refusesAHostThatIsNotLoopback`).
+- R23: a page, a form, a file of the theme, an unknown path and a refused host all carry the two headers
+  (`LaunchTest.kt::noAnswerIsShownInAFrame`).
 
 #### Acceptance steps (early checks of decision 0003)
 
@@ -338,7 +348,8 @@ withdrawn in the index.
   of the navigation (R11). `--demo` reads the example profile from the image's resources, copied from
   `profiles/example.json` at build time. SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
-  `KnownHosts`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21).
+  `KnownHosts`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21) and adds to
+  every answer the two headers that forbid frames (R23).
 - **`wall-e`**: moved to `ci-robot.md` § Design.
 - **`reports`**: the PDF of a release note (`release-notes.md` § Design), the workbook of the priorities
   (`collaborative-priorities.md` § Design) and the test of A2, which parses the HTML
@@ -388,7 +399,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
 | R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 | `HomePage.kt`, `ToDoView.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
-| R21 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
+| R21, R23 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
 | R22 | `FakeGitLabServer.kt` (`FakeRedmineServer`), `DemoData.kt`, `Main.kt` | `DemoTest.kt` |

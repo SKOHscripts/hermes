@@ -102,7 +102,8 @@ reader expects, and the reader must know which selection the document shows.
   at. An address that is no "http://" or "https://" address is refused, and the one before stays (EXP-06).
 - **R10.** `GET /shared/<token>`, with the token of the link, opens a shared view and goes to the links page,
   with the filters of the address. It asks for no sign-in. A person who is signed in keeps their role. A wrong
-  token, or any token while no link exists, answers 404 (EXP-05).
+  token, or any token while no link exists, answers 404 (EXP-05). While an encrypted installation is locked, the
+  link leads to the unlock page as every page does (`encryption.md` R2, R16).
 - **R11.** A shared view reads the links with their exports, the work items with their CSV file, the milestones,
   the themes and the report, from what the application has in its database: no page of the view reads a tracker
   (EXP-15, EXP-16, RPT-16, SUB-25). Its navigation has these five pages, each at its ordinary address, under the
@@ -123,7 +124,8 @@ reader expects, and the reader must know which selection the document shows.
   `skeleton.md` R21. Without the option nothing changes (DSK-07).
 - **R14.** In network mode, while no administrator exists, a request that comes from another machine answers 403
   "Set an administrator password on the machine that runs HERMES first.": everybody can do everything only on
-  the machine itself.
+  the machine itself. A locked installation shows the other machines its unlock page without a form, and takes
+  no passphrase from them (`encryption.md` R4).
 
 ### Business rules and data
 

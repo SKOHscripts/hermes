@@ -4,6 +4,7 @@ import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.conformance.FakeRedmineServer
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.TrackerException
@@ -13,15 +14,21 @@ import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
+import com.skohscripts.hermes.storage.InstallationKey
+import com.skohscripts.hermes.storage.KeyUse
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.storage.ProtectionFile
+import com.skohscripts.hermes.storage.StoreFiles
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.Application
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.origin
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
@@ -34,6 +41,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 import io.ktor.client.engine.cio.CIO as ClientCIO
 
@@ -50,11 +58,14 @@ private val DEFAULT_PORTS = 8000..8019
 
 /**
  * Refuses a request whose `Host` is not a loopback name (skeleton R21): the browser of the user reaches 127.0.0.1
- * for any site whose name resolves to it.
+ * for any site whose name resolves to it. Every answer also forbids a page of another site to show it in a frame,
+ * where a click meant for that page would press a button of HERMES.
  */
 internal val KnownHosts = createApplicationPlugin("KnownHosts", ::KnownHostsSettings) {
     val others = pluginConfig.others
     onCall { call ->
+        call.response.header("Content-Security-Policy", "frame-ancestors 'none'")
+        call.response.header("X-Frame-Options", "DENY")
         val host = call.request.origin.serverHost.lowercase()
         if (host !in setOf(HOST, "localhost") && host !in others()) call.respond(HttpStatusCode.Forbidden)
     }
@@ -69,34 +80,54 @@ internal class KnownHostsSettings {
 sealed interface Launch {
     data class Exit(val code: Int) : Launch
 
-    class Running(
+    class Running internal constructor(
         val server: EmbeddedServer<*, *>,
         val port: Int,
-        /** The local store, open until [stop] (storage R14, R15). */
-        val store: LocalStore,
+        /** The stores, open until [stop]; none while an encrypted installation is locked (encryption R1). */
+        private val stores: () -> Stores?,
         val demo: FakeGitLab?,
         private val demoServer: FakeGitLabServer?,
         private val demoRequests: FakeRedmineServer?,
         private val demoStoreFile: Path?,
-        /** The record of the learning base, open until [stop] (machine-learning R38); a demo has none. */
-        private val record: AutoCloseable? = null,
+        /** Completed by "Quit" (desktop R4), and by an installation in clear that asks to be encrypted (encryption R9). */
+        val quit: CompletableDeferred<Unit> = CompletableDeferred(),
         /** Frees the lock of the instance (desktop R3). */
         private val release: () -> Unit = {},
     ) : Launch {
-        /** Completed by "Quit" (desktop R4). */
-        val quit = CompletableDeferred<Unit>()
+        /** Whether the stores wait for the passphrase, or for the choice of an installation that has none (encryption R1, R9). */
+        val locked: Boolean get() = stores() == null
+
+        /** The local store, open until [stop] (storage R14, R15). */
+        val store: LocalStore get() = stores()?.store ?: error("HERMES is locked: its stores are not open")
 
         fun stop() {
             server.stop(0, 0)
+            val open = stores()
             // First, so that its reading in the background ends before what it reads from closes.
-            record?.close()
+            open?.record?.close()
             release()
             demoServer?.stop()
             demoRequests?.stop()
-            store.close()
+            open?.store?.close()
             demoStoreFile?.let(Files::deleteIfExists)
         }
     }
+}
+
+/**
+ * The stores of a running HERMES: the cache (storage R14), the [record] of the learning base and what its opening
+ * [saidOfTheBase] (machine-learning R38, R35). They open at the start, or once the passphrase of an encrypted
+ * installation is typed (encryption R3).
+ */
+internal class Stores(val store: LocalStore, val record: Record?, val saidOfTheBase: List<String>)
+
+/** Opens the stores of the data [folder], with the [key] of an encrypted installation; `null` after saying why the cache did not open. */
+internal fun openStores(profile: Profile, env: Map<String, String>, folder: Path, key: InstallationKey?, err: (String) -> Unit): Stores? {
+    val store = openStore(env, err, key = key?.of(KeyUse.CACHE)) ?: return null
+    // What the start says of the base is kept for the learning page (machine-learning R35).
+    val saidOfTheBase = mutableListOf<String>()
+    val record = openRecord(profile, folder, { saidOfTheBase += it; err(it) }, key = key)
+    return Stores(store, record, saidOfTheBase)
 }
 
 fun main(args: Array<String>) {
@@ -145,7 +176,7 @@ suspend fun launch(
     machine: Machine = Machine(),
     readToken: () -> String?,
 ): Launch {
-    if (args.firstOrNull() == "import") return Launch.Exit(withContext(Dispatchers.IO) { importCommand(args.drop(1), env, out, err) })
+    if (args.firstOrNull() == "import") return Launch.Exit(withContext(Dispatchers.IO) { importCommand(args.drop(1), env, out, err, readPassphrase = machine.readPassphrase) })
     if (args.firstOrNull() == "shadow") return Launch.Exit(shadowCommand(args.drop(1), env, keyring, out, err))
     val tokenSet = args.take(2) == listOf("token", "set")
     var profilePath: String? = null
@@ -214,15 +245,23 @@ suspend fun launch(
         null
     }
     val chosen = choosePort(port, err) ?: return Launch.Exit(2).also { lock?.release() }
-    val store = openStore(env, err) ?: return Launch.Exit(2).also { lock?.release() }
+    // How the installation stands (encryption R9), once what a stop left of an encryption is dealt with (R8).
+    val standing = try {
+        withContext(Dispatchers.IO) {
+            createDataDirectory(folder)
+            doorState(folder)
+        }
+    } catch (e: IOException) {
+        err("local database ${folder.resolve(StoreFiles.CACHE)}: ${e.message}")
+        return Launch.Exit(2).also { lock?.release() }
+    }
+    // An installation in clear opens its stores before it serves (encryption R15); an encrypted one waits for its passphrase (R1).
+    val stores = if (standing == DoorState.Clear) openStores(profile, env, folder, null, err) ?: return Launch.Exit(2).also { lock?.release() } else null
     // The roles of the data folder, or else those handed with the image (desktop R7).
     val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
-    // What the start says of the base is kept for the learning page (machine-learning R35).
-    val saidOfTheBase = mutableListOf<String>()
-    val record = openRecord(profile, folder, { saidOfTheBase += it; err(it) })
     return serve(
-        profile, token, resolveRequestKey(env, keyring, profile.name), chosen, store, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
-        outbound, dryRun, record, saidOfTheBase,
+        profile, token, resolveRequestKey(env, keyring, profile.name), chosen, stores, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
+        outbound, dryRun, standing,
     )
 }
 
@@ -282,7 +321,11 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
     out("Demo request tracker at ${demoRequests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.")
     val (store, file) = openDemoStore()
-    return serve(profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, store, fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop, forceDryRun = dryRun)
+    // A demo has no door: its data is synthetic, and its store is deleted when it stops (encryption R14).
+    return serve(
+        profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, Stores(store, null, emptyList()), fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop,
+        forceDryRun = dryRun,
+    )
 }
 
 /**
@@ -301,7 +344,8 @@ private suspend fun serve(
     token: String,
     requestKey: String?,
     port: Int,
-    store: LocalStore,
+    /** The stores that the start opened; `null` for an installation that waits at its door (encryption R1, R9). */
+    stores: Stores?,
     demo: FakeGitLab?,
     demoServer: FakeGitLabServer?,
     demoRequests: FakeRedmineServer?,
@@ -323,49 +367,60 @@ private suspend fun serve(
     outbound: Outbound = Outbound.DIRECT,
     /** Whether the command line keeps the dry run on (dry-run R3). */
     forceDryRun: Boolean = false,
-    /** What each refresh adds to the learning base (machine-learning R38); a demo records nothing. */
-    record: Record? = null,
-    /** What the start said of the learning base, for the learning page (machine-learning R35). */
-    saidOfTheBase: List<String> = emptyList(),
+    /** How the installation stands at its door (encryption R1, R9, R15); a demo has none (R14). */
+    standing: DoorState? = null,
 ): Launch {
     useLanguage(profile.language)
     val settings = profile.deliveryTracker
-    // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
-    val dryRun = DryRun(store, settings, forceDryRun, byDefault = demo == null)
-    // The one place that builds a connector that can write: the pages know it behind the lock of the dry run only, whichever it is
-    // (dry-run R1). The connector of `hermes shadow` is built with a plan, and sends none (providers R33).
-    val tracker = dryRun.lock(GitLabTracker(settings.apiUrl, settings.project, token, outbound.client(settings.apiUrl), descriptionWrites(profile, store)))
-    if (demo != null) {
-        // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.
-        try {
-            refreshCache(tracker, store, settings, profile.tracking(), record)
-        } catch (e: TrackerException) {
-            err("refresh: ${e.message}")
-        }
+    val notice = Notice()
+    val quit = CompletableDeferred<Unit>()
+    val opened = AtomicReference(stores)
+    // The share link of the cache, once it is open: the network mode knows its host (exports-and-sharing R13).
+    val share = AtomicReference<ShareLink?>(null)
+    lateinit var application: Application
+    var door: Door? = null
+
+    /** What the pages need of the stores: the dry run and the connector behind its lock. */
+    class Ready(val stores: Stores, val dryRun: DryRun, val tracker: DeliveryTracker)
+
+    fun ready(stores: Stores): Ready {
+        // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
+        val dryRun = DryRun(stores.store, settings, forceDryRun, byDefault = demo == null)
+        // The one place that builds a connector that can write: the pages know it behind the lock of the dry run only, whichever it is
+        // (dry-run R1). The connector of `hermes shadow` is built with a plan, and sends none (providers R33).
+        return Ready(stores, dryRun, dryRun.lock(GitLabTracker(settings.apiUrl, settings.project, token, outbound.client(settings.apiUrl), descriptionWrites(profile, stores.store))))
     }
-    val server = embeddedServer(CIO, port = port, host = if (network) "0.0.0.0" else HOST) {
-        val notice = Notice()
+
+    /** What a start says once its stores are open. */
+    suspend fun saidOnceOpen(ready: Ready) {
+        // Said at each start: a tool that keeps a history says so, and where (machine-learning R38).
+        if (ready.stores.record != null && dataFolder != null) out("The history of the work items is recorded in ${dataFolder.resolve(LEARNING_FILE)} at each refresh (profile key learning.record).")
+        if (withContext(Dispatchers.IO) { ready.dryRun.on }) out("Dry run: nothing is written to the tracker.")
+    }
+
+    /** The gate of the roles and the pages, which read the stores: served from the start, or from the unlock (encryption R3). */
+    fun Application.pages(ready: Ready) {
+        val store = ready.stores.store
+        val record = ready.stores.record
+        val saidOfTheBase = ready.stores.saidOfTheBase
+        val dryRun = ready.dryRun
+        val tracker = ready.tracker
         val roles = RoleStore(store)
-        val share = ShareLink(store, roles)
-        install(KnownHosts) {
-            if (network) {
-                val machine = machineNames()
-                others = { machine + listOfNotNull(withContext(Dispatchers.IO) { share.baseHost() }) }
-            }
-        }
+        val link = ShareLink(store, roles)
+        share.set(link)
         rolesFile?.let { importRolesFile(roles, it, err) }
+        door?.roles = roles
         install(RoleGate) {
             this.roles = roles
-            this.share = share
+            this.share = link
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
             this.dryRun = { dryRun.on }
         }
-        themeAssets()
-        homePage()
-        rolesPages(roles, notice, share, network)
-        sharePages(share, notice)
-        settingsPage(profile, profileFile, dataFolder, env, keyring, notice)
+        homePage(notice)
+        rolesPages(roles, notice, link, network)
+        sharePages(link, notice)
+        settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door)
         refreshRoute(profile, tracker, store, notice, err, record)
         backlogPage(profile, store, notice)
         backlogEdit(profile, tracker, store, notice, err, dryRun)
@@ -375,7 +430,7 @@ private suspend fun serve(
         val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, outbound.client(tracker.apiUrl)) } }
         val journal = Journal(store, profile)
         val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)
-        linksPage(profile, store, notice, linkSync, share = share)
+        linksPage(profile, store, notice, linkSync, share = link)
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
         syncPage(profile, store, notice, linkSync, tracker, err, dryRun, journal, record)
@@ -386,14 +441,61 @@ private suspend fun serve(
         reportPage(profile, store)
         themesPages(profile, tracker, store, notice, err, dryRun, record)
         releaseNotesPages(profile, tracker, store, notice, err)
+    }
+
+    val runningLine = "HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop."
+    if (standing != null && dataFolder != null && keyring != null) {
+        door = Door(dataFolder, standing, keyring, desktop.machine.wait, if (network) ::fromAnotherMachine else { _ -> false }) { key ->
+            var failure: String? = null
+            val now = withContext(Dispatchers.IO) { openStores(profile, env, dataFolder, key) { failure = it; err(it) } } ?: return@Door failure ?: "the local database did not open"
+            val ready = ready(now)
+            // The roles file is read, and the pages are added to the server that runs.
+            withContext(Dispatchers.IO) { application.pages(ready) }
+            opened.set(now)
+            out(runningLine)
+            saidOnceOpen(ready)
+            null
+        }
+    }
+    val first = stores?.let(::ready)
+    if (demo != null && first != null) {
+        // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.
+        try {
+            refreshCache(first.tracker, first.stores.store, settings, profile.tracking(), first.stores.record)
+        } catch (e: TrackerException) {
+            err("refresh: ${e.message}")
+        }
+    }
+    val server = embeddedServer(CIO, port = port, host = if (network) "0.0.0.0" else HOST) {
+        application = this
+        install(KnownHosts) {
+            if (network) {
+                val machine = machineNames()
+                others = { machine + listOfNotNull(share.get()?.let { link -> withContext(Dispatchers.IO) { link.baseHost() } }) }
+            }
+        }
+        themeAssets()
+        // The door stands before the gate of the roles, which the pages bring (encryption R2, R16).
+        door?.let { door ->
+            install(LockGate) { this.door = door }
+            lockPages(door, notice, quit, desktop.window)
+        }
+        first?.let { pages(it) }
     }.start(wait = false)
-    out("HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop.")
-    // Said at each start: a tool that keeps a history says so, and where (machine-learning R38).
-    if (record != null && dataFolder != null) out("The history of the work items is recorded in ${dataFolder.resolve(LEARNING_FILE)} at each refresh (profile key learning.record).")
-    if (withContext(Dispatchers.IO) { dryRun.on }) out("Dry run: nothing is written to the tracker.")
+    when (standing) {
+        null, DoorState.Clear -> out(runningLine)
+        DoorState.Undecided -> out("HERMES ${HermesBuild.VERSION} waits at http://$HOST:$port/protect (profile ${profile.name}). Choose there how to protect this installation.")
+        is DoorState.Broken -> {
+            out("HERMES ${HermesBuild.VERSION} is locked at http://$HOST:$port/unlock (profile ${profile.name}).")
+            err(standing.why?.let { "The key file of $dataFolder cannot be used ($it): put the file back from a backup, or move the directory away to start over." }
+                ?: "The data of $dataFolder is encrypted and its key file ${ProtectionFile.NAME} is missing: put the file back from a backup, or move the directory away to start over.")
+        }
+        else -> out("HERMES ${HermesBuild.VERSION} is locked at http://$HOST:$port/unlock (profile ${profile.name}). Type the passphrase there to unlock it.")
+    }
+    first?.let { saidOnceOpen(it) }
     outbound.lines(listOfNotNull(settings.apiUrl, profile.requestTracker?.apiUrl)).forEach(out)
     if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
-    val running = Launch.Running(server, port, store, demo, demoServer, demoRequests, demoStoreFile, record) { lock?.release() }
+    val running = Launch.Running(server, port, opened::get, demo, demoServer, demoRequests, demoStoreFile, quit) { lock?.release() }
     lock?.port(port)
     if (desktop.window) {
         server.application.quitRoute(running.quit)

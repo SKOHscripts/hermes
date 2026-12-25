@@ -157,19 +157,23 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   recent weeks that have one (by default; a week starts on Monday). A copy holds what cannot be computed again
   (work items, events, comments, mentions, recorded forecasts and predictions, answers), not the vectors of the
   texts nor the models. A copy that fails is deleted, leaves the others, and the learning page gives the error; the
-  record goes on.
+  record goes on. On an encrypted installation the copy is the rows of the base, compressed then encrypted, and
+  nothing of it is written in clear on the way (`encryption.md` R12).
 - **R43.** When the base cannot be opened, or fails its check at start, HERMES moves it aside under a dated name,
   starts an empty base that records again, shows the current figures on every page, and says so on the learning
   page, where the administrator finds "Restore the copy of <day>" for each automatic copy. HERMES restores nothing
   by itself, and deletes no automatic copy while a base set aside waits. A base that a newer HERMES wrote is not
-  damaged: it stays where it is, and nothing is recorded during the run (R41).
+  damaged: it stays where it is, and nothing is recorded during the run (R41). On an encrypted installation the
+  base set aside stays encrypted as it was, and one found in clear is encrypted as it is set aside
+  (`encryption.md` R7).
 - **R44.** When the administrator asks "Save the base to a file", HERMES answers the file
   `hermes-learning-<day>.db.gz`, a copy as R42 makes them, which carries the version of its format. When the
   administrator gives such a file, or chooses an automatic copy, to restore, HERMES refuses a file it cannot read
   ("This file is not a learning base of HERMES.") or of a newer format ("This base was saved by a newer HERMES."),
   shows what the file holds next to what the base holds (work items, events, first and last day) and, once
   confirmed, replaces the base with it, the replaced base being kept as the automatic copy of the day. A restore
-  replaces: it never merges two bases. The models are trained again at the next training.
+  replaces: it never merges two bases. The models are trained again at the next training. On an encrypted
+  installation the file is encrypted with a passphrase of its own (`encryption.md` R13).
 
 #### What every learned figure obeys
 
@@ -426,7 +430,8 @@ by refresh.
   the pages give on that day (`forecast.md` R12), computed by the same function from the cache that the refresh
   just replaced, each empty when the release has none; its work items and the done ones among them (`forecast.md`
   R10); its due date on that day. A release whose milestone is closed has none; one that only work items name
-  counts as open, as on the pages. A release has one forecast a day: a later refresh of the day replaces it.
+  counts as open, as on the pages. A release has one forecast a day: a later refresh of the day replaces it. A
+  refresh that could not be recorded records no forecast either: what failed is already said (R41).
 
 #### What the history of the tracker gives
 
@@ -494,8 +499,10 @@ background: no page waits for it, and one copy is written at a time.
   deleting the file set aside, or, with R44, by restoring a copy.
 - **A copy made before a project was excluded still holds it**, until it is deleted in its turn. "Forget what was
   learned" deletes every copy at once (R8, § The learning page).
-- **The copies are not encrypted**, as the base is not: the directory is readable by its user only (`storage.md`
-  R14). Encrypting them is #227.
+- **The copies are encrypted when the installation is** (`encryption.md` R12): `learning-<day>.rows.gz.enc`, the
+  rows of the base compressed then encrypted with the key of the installation, in place of `learning-<day>.db.gz`.
+  On an installation in clear they are not, as the base is not: the directory is readable by its user only
+  (`storage.md` R14).
 
 #### The learning page
 
@@ -974,8 +981,9 @@ The first seven rows exist; the others are planned.
   disappear, and what HERMES uses must stay named, dated and readable from the package. The SHA-256 of the record
   is also what refuses a file that was swapped.
 - **The data stays on the machine** (owner, 2026-12-24, confirming R3): no request but the readings of the
-  connectors, the model never downloaded by an installation. The base is a plain file in a directory that only its
-  user reads (`storage.md` R14): it is not encrypted, and whoever copies the data directory copies it.
+  connectors, the model never downloaded by an installation. The base is a file in a directory that only its
+  user reads (`storage.md` R14); whoever copies the data directory copies it, readable unless the installation is
+  encrypted (`encryption.md`, asked by the owner the same day).
 - **The closed work items of a project are training material, all of them** (owner, 2026-12-24): the base holds them
   from the first record, however old, and reads their history from the tracker before that of the open ones, since
   they are the resolved cases every model learns from (R57). The cache already holds them: a refresh reads the
@@ -1129,6 +1137,9 @@ The first seven rows exist; the others are planned.
   - *The forecasts are counted in the check* (R42, one word added): they are among what cannot be computed again.
   - *One copy at a time, in the background, and none after a refresh that could not be recorded*: a base that just
     failed would only fail again, and say so twice.
+  - *No forecast either after a refresh that could not be recorded* (decision 0015, 2026-12-25): the driver that
+    encrypts reads the file as soon as a connection opens, so the forecasts of a base that just failed failed too,
+    and said so a second time; `RecordTest.kt::aBaseThatFailsStopsNothing` counts one line.
   - *A whole number of the profile can have a maximum*: `backupDays` and `backupWeeks` are the first keys bounded
     above, so `ProfileRule` gained `maximum`, and the schema its keyword.
 

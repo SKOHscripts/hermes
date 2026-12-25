@@ -34,7 +34,8 @@ once, and stops from its window.
   and `vivaldi`, started with the address as its application, a profile of its own in the data folder
   (`browser`) and the window class `HERMES`. Without such a browser, or when it does not start, the default
   browser opens the address. The image has a second launcher, `bin/hermes-desktop`, which is `hermes --window`
-  with the options it is given (DSK-03, DSK-08, DSK-13, DSK-14, DSK-16).
+  with the options it is given (DSK-03, DSK-08, DSK-13, DSK-14, DSK-16). On an encrypted installation the window
+  opens on the unlock page, which leads to the home page (`encryption.md` R2, R3).
 - **R2.** The variable `HERMES_BROWSER` names the browser of R1: a path to an executable file, used as it is, or
   a command of the path; a value that names neither gives no application window, and the default browser opens.
   The variable `HERMES_NO_BROWSER`, when not empty, opens nothing (DSK-12).
@@ -52,7 +53,9 @@ once, and stops from its window.
 
 - **R4.** Started with `--window`, the navigation shows "Quit" to who has "own settings". `POST /quit`, for that
   right, answers the page "HERMES is stopping: you can close this window.", then stops the application. Without
-  `--window` the button and the address do not exist: a service is not stopped from a page (DSK-05).
+  `--window` the button and the address do not exist: a service is not stopped from a page (DSK-05). While an
+  installation waits for its passphrase, or for the choice of its protection, the pages of `encryption.md` show the
+  button, and `POST /quit` is answered to the machine itself.
 
 #### The desktop entry
 

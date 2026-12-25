@@ -4,6 +4,8 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.storage.Protection
+import com.skohscripts.hermes.storage.ProtectionFile
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -28,6 +30,16 @@ fun mockClient(fake: FakeGitLab) = HttpClient(
 )
 
 /** The dry run of a store where nobody chose yet, off: the pages write, as after a person turned it off (dry-run R2). */
+/**
+ * [env] once its data directory says "in clear", as its owner chose at a first start (encryption R9): a launch then
+ * serves its pages at once, as it did before encryption existed (R15).
+ */
+internal fun inClear(env: Map<String, String>): Map<String, String> = env.also {
+    val directory = dataDirectory(it)
+    createDataDirectory(directory)
+    ProtectionFile.write(directory, Protection.Clear)
+}
+
 internal fun writing(profile: Profile, store: LocalStore) = DryRun(store, profile.deliveryTracker, byDefault = false)
 
 private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")

@@ -49,8 +49,9 @@ To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the 
 2. Give the token of your tracker, a personal access token of GitLab with the scope `api`: `hermes token set` asks for
    it and stores it in the keyring of your session. On a machine without keyring, set the variable
    `HERMES_DELIVERY_TRACKER_TOKEN` instead.
-3. Start `hermes-desktop`, open "Work items" and press "Refresh": HERMES reads your project. Reading writes nothing to
-   the tracker.
+3. Start `hermes-desktop`. The first start asks how to protect what HERMES keeps on your machine: with a passphrase,
+   or without ([Encrypt your data](#encrypt-your-data)). Then open "Work items" and press "Refresh": HERMES reads
+   your project. Reading writes nothing to the tracker.
 4. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
    everything, writes nothing to your tracker, and lists what it would have written. Read the list, correct the profile
    and start again until it is right, then press "Turn the dry run off" on the same page.
@@ -305,6 +306,44 @@ HERMES follows the variables your machine already sets for other tools: `https_p
 The certificates of your company are read from the file named by `SSL_CERT_FILE`, else from those of the machine
 (`/etc/ssl/certs/ca-certificates.crt`). When a proxy is used, HERMES says so when it starts. A proxy that asks for
 a user name and a password is not supported; WALL-E follows the same variables.
+
+## Encrypt your data
+
+HERMES keeps on your machine what it reads from your trackers: titles, descriptions, comments, and the history it
+records, in `~/.local/share/hermes`. With a passphrase, these files are encrypted: a copy of the folder, a backup or
+a lost disk gives nothing readable without it.
+
+- **Choose.** The first start shows "Protect this installation": type a passphrase twice, 12 characters or more
+  (length matters more than symbols), or press "Continue without encryption". HERMES asks once. To encrypt later,
+  the settings page has "Encrypt this installation": HERMES stops, and its next start asks for the passphrase to
+  choose. The files already there are encrypted, then those in clear are deleted; HERMES cannot erase what an older
+  backup, or the disk itself, may still hold of them. Nothing turns an encrypted installation back to clear.
+- **Each start.** An encrypted HERMES starts locked and shows one page, "Unlock": type the passphrase there. It then
+  stays unlocked until it stops. While nobody has set an administrator password (the page "Roles"), each browser
+  types the passphrase once; with roles, people sign in as before. The passphrase is typed on the machine that
+  runs HERMES, never from another one.
+- **Forgotten.** HERMES keeps a copy of the passphrase in the keyring of your session, under "HERMES", account
+  "passphrase/" followed by the data folder: open the application of your system that shows the keyring (on GNOME,
+  "Passwords and Keys") to read it. HERMES never unlocks from that copy and never shows it. Without a keyring HERMES
+  works the same and says so: the passphrase is then kept nowhere. Without the passphrase and without that copy,
+  nothing recovers the data: move the folder away to start over; the cache is read again from the tracker, and
+  the recorded history is lost.
+- **Change it** on the settings page, "Change the passphrase", with the current one: nothing is encrypted again,
+  the older copies stay readable, and the keyring gets the new one. `hermes --check-keyring` says whether the
+  keyring holds it.
+- **Another machine.** Copy the whole data folder, `protection.json` included: it opens there with the passphrase.
+  That file holds no key that opens anything without the passphrase, and nothing opens without it either: keep it
+  in your backups with the rest.
+
+What this protects, and what it does not. It covers the copies that leave the machine. It does not replace the
+encryption of the disk, which stays the first protection, and it does nothing against a session left open, a
+program that runs under your account while HERMES is unlocked, or the memory of the machine. The copy in the
+keyring is as protected as your session: whoever opens it can read the passphrase, and a backup that holds both the
+data folder and the file of the keyring is protected by the password of the session alone. The profile, the files
+you export, and the tracker itself are not encrypted by HERMES, and the tokens stay in the keyring. On a machine
+that several accounts share, open HERMES in a browser profile that opens nothing else on `127.0.0.1`: a browser
+hands the session of that address to whatever answers on another of its ports. The demo (`--demo`) asks for
+nothing: its data is invented.
 
 ## Move from the Python version
 

@@ -33,7 +33,8 @@ section to the site, in English, content first: its look follows the current sit
   - **Roadmap** (`/about/roadmap/`): the phases of the plan in plain words, what each one delivers to a user, and where
     the work stands, with a link to the plan and to the [wip] progress page.
   - **Using HERMES** (`/about/use/`): how to install a version and start it for the first time (R5), what each page
-    does, WALL-E, the use on a company network, the move from the Python version, and how to follow the work.
+    does, WALL-E, the use on a company network, the encryption of the data (`encryption.md`), the move from the
+    Python version, and how to follow the work.
 - **R2.** The home page links to the four pages under its description.
 - **R3.** The README keeps its header, its warning, its two-paragraph description and its licence; its user sections
   become a heading, one sentence and a link each ("What HERMES does", "Story", "Roadmap", "Using HERMES"); "Follow the

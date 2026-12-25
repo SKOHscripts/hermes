@@ -92,7 +92,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 
 - **R14.** When the owner runs `hermes` to serve (`skeleton.md` R10), HERMES opens the store before it listens, on
   the file `hermes.db` of its data directory: `$XDG_DATA_HOME/hermes`, or `~/.local/share/hermes` when the variable
-  is unset or empty. It creates the directory, with its parents, when it does not exist, readable and writable by the
+  is unset or empty. On an encrypted installation the store opens when the passphrase is typed, with the key of the
+  installation, and one that does not open keeps HERMES locked, with the same message on the unlock page and the
+  standard error (`encryption.md` R1, R3); an installation that has not said how it is protected opens it once it
+  has (`encryption.md` R9). It creates the directory, with its parents, when it does not exist, readable and writable by the
   user only where the file system has POSIX permissions. When the directory cannot be created or the store does not
   open (R2 to R4, or SQLite's error), HERMES prints "local database <file>: <message>" on the standard error and
   exits with code 2 without listening. `hermes --version` and `hermes token set` do not open the store. The

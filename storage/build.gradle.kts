@@ -12,6 +12,7 @@ kotlin {
         jvmMain.dependencies {
             api(project(":core"))
             implementation(libs.sqldelight.sqlite.driver)
+            implementation(libs.sqlite.jdbc.mc)
             implementation(libs.kotlinx.serialization.json)
         }
         jvmTest.dependencies {
@@ -36,3 +37,7 @@ sqldelight {
         }
     }
 }
+
+// The driver classes come from one build of SQLite only, the one that encrypts (docs/spec/encryption.md): the one
+// SQLDelight's driver asks for has the same classes under the same names.
+configurations.configureEach { exclude(group = "org.xerial", module = "sqlite-jdbc") }

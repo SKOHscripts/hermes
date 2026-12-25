@@ -17,6 +17,7 @@ import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.storage.StoreFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -45,13 +46,16 @@ internal fun createDataDirectory(directory: Path) {
     }
 }
 
-/** Opens the store of the data directory, created for the user only; `null` after printing why it did not open (storage R14). */
-internal fun openStore(env: Map<String, String>, err: (String) -> Unit, clock: java.time.Clock = java.time.Clock.systemUTC()): LocalStore? {
+/**
+ * Opens the store of the data directory, created for the user only, with the [key] of the cache on an encrypted
+ * installation (encryption R7); `null` after printing why it did not open (storage R14).
+ */
+internal fun openStore(env: Map<String, String>, err: (String) -> Unit, clock: java.time.Clock = java.time.Clock.systemUTC(), key: ByteArray? = null): LocalStore? {
     val directory = dataDirectory(env)
-    val file = directory.resolve("hermes.db")
+    val file = directory.resolve(StoreFiles.CACHE)
     return try {
         createDataDirectory(directory)
-        LocalStore.open(file, clock)
+        LocalStore.open(file, clock, key)
     } catch (e: Exception) {
         err("local database $file: ${e.message}")
         null

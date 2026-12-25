@@ -82,7 +82,7 @@ class RecordTest {
 
         // The application opens the base of its data directory and says so; a demo has none.
         val out = mutableListOf<String>()
-        val env = mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN)
+        val env = inClear(mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN))
         val running = assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()), env, MemoryKeyring(), out::add, err::add) { null })
         running.stop()
         val file = dir.resolve("xdg/hermes/$LEARNING_FILE")
@@ -138,7 +138,7 @@ class RecordTest {
         val file = File(exampleProfile())
         file.writeText(file.readText().replace("\"record\": true", "\"record\": false").also { assertTrue("\"record\": false" in it) })
         val out = mutableListOf<String>()
-        val env = mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN)
+        val env = inClear(mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN))
         assertIs<Launch.Running>(launch(listOf("--profile", file.path), env, MemoryKeyring(), out::add, err::add) { null }).stop()
         assertTrue(dir.resolve("xdg/hermes/hermes.db").exists() && !dir.resolve("xdg/hermes/$LEARNING_FILE").exists())
         assertTrue(out.none { "recorded" in it }, out.toString())
@@ -187,7 +187,7 @@ class RecordTest {
         assertTrue(err[0].startsWith("learning base $file: "), err[0])
         assertEquals("The history of the work items is not recorded during this run.", err[1])
         assertContentEquals(bytes, file.readBytes())
-        val env = mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN)
+        val env = inClear(mapOf("XDG_DATA_HOME" to "$dir/xdg", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN))
         Files.createDirectories(dir.resolve("xdg/hermes"))
         newer(dir.resolve("xdg/hermes/$LEARNING_FILE"))
         assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()), env, MemoryKeyring(), {}, err::add) { null }).stop()
