@@ -277,6 +277,12 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
     }
 }
 
+/** The place of the waiting list on the page (work-queues R40). */
+private const val WAITING_ANCHOR = "waiting"
+
+/** The place of a queue on the page, where its figure leads (work-queues R40). */
+private fun queueAnchor(queue: Queue) = "queue-" + queue.name.lowercase().replace('_', '-')
+
 /**
  * The card of figures (work-queues R40): the open work items, each queue of the plan, the waiting items. The same
  * counts as the summary line of the list, outside what a copy takes.
@@ -285,8 +291,9 @@ private fun FlowContent.figures(plan: InitiativePlan) = section("card") {
     attributes["aria-label"] = message("figures.label")
     dl("figures") {
         figure(message("figures.open", plan.total), "${plan.total}", message("figures.optional", plan.optionalCount).takeIf { plan.optionalCount > 0 })
-        for (queue in plan.queues) figure(message("queue.${queue.queue.name}").lowercase(), "${queue.count}")
-        figure(message("figures.waiting"), "${plan.waitingCount}")
+        // The name of a figure leads to its queue lower on the page, and "waiting" to the waiting list when there is one.
+        for (queue in plan.queues) figure(message("queue.${queue.queue.name}").lowercase(), "${queue.count}", href = "#${queueAnchor(queue.queue)}")
+        figure(message("figures.waiting"), "${plan.waitingCount}", href = "#$WAITING_ANCHOR".takeIf { plan.waiting.isNotEmpty() })
     }
 }
 
@@ -539,48 +546,54 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
         +(plan.queues.map { "${it.count} ${message("queue.${it.queue.name}").lowercase()}" } + message("list.waiting", plan.waitingCount)).joinToString(" · ")
     }
 
-    p {
-        style = HEADING
-        +message("how.heading")
-    }
-    if (named) {
+    // How the list is built comes after the list, as the last part of what a copy takes (work-queues R32): a mail
+    // starts with the work and ends with the method.
+    fun how() {
         p {
-            style = "margin: 0 0 4px;"
-            +message("how.initiatives")
+            style = HEADING
+            +message("how.heading")
         }
-        ol {
-            style = BULLETS
-            for (index in plan.initiatives.indices.toList() + null) {
-                li {
-                    style = BULLET
-                    strong { +initiative(index) }
-                    if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
-                    +": "
-                    +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
+        if (named) {
+            p {
+                style = "margin: 0 0 4px;"
+                +message("how.initiatives")
+            }
+            ol {
+                style = BULLETS
+                for (index in plan.initiatives.indices.toList() + null) {
+                    li {
+                        style = BULLET
+                        strong { +initiative(index) }
+                        if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
+                        +": "
+                        +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
+                    }
                 }
             }
         }
-    }
-    ul {
-        style = BULLETS
-        fun rule(key: String, full: Boolean = false, vararg arguments: Any) = li {
-            if (full) fullOnly()
-            style = BULLET
-            +message(key, *arguments)
+        ul {
+            style = BULLETS
+            fun rule(key: String, full: Boolean = false, vararg arguments: Any) = li {
+                if (full) fullOnly()
+                style = BULLET
+                +message(key, *arguments)
+            }
+            rule("how.queues", full = true)
+            if (named) rule("how.sharing")
+            rule("how.order", false, DUE_SOON_DAYS)
+            rule(if (named) "how.blockersInitiative" else "how.blockers")
+            rule("how.deferred")
+            if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
+            rule("how.optional")
+            rule("how.waiting", full = true)
         }
-        rule("how.queues", full = true)
-        if (named) rule("how.sharing")
-        rule("how.order", false, DUE_SOON_DAYS)
-        rule(if (named) "how.blockersInitiative" else "how.blockers")
-        rule("how.deferred")
-        if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
-        rule("how.optional")
-        rule("how.waiting", full = true)
     }
 
     for (queue in plan.queues) {
         div {
             if (queue.queue !in BRIEF) fullOnly()
+            // The figure of the queue leads here (work-queues R40).
+            id = queueAnchor(queue.queue)
             table {
                 style = TABLE_STYLE
                 caption {
@@ -607,6 +620,7 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
     if (plan.waiting.isNotEmpty()) {
         div {
             fullOnly()
+            id = WAITING_ANCHOR
             table {
                 style = TABLE_STYLE
                 caption {
@@ -676,6 +690,7 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
             }
         }
     }
+    how()
 }
 
 /** The header and the lines of a queue, one column per datum (work-queues R27). */

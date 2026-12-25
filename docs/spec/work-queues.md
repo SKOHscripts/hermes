@@ -20,8 +20,8 @@ the page, `ToDoPage.kt`, `ToDoView.kt` and `Texts.kt` of `app/src/jvmMain/kotlin
 
 Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its settings and its copies (#86); the
 plan by release, its capacity panel and its view on 2026-12-23 (#178). The explanation of the list after the list
-and the figures that lead to their queue (R32, R40 as rewritten: specified on 2026-12-25, not implemented yet
-(#245)). Tickets: #80, #86, #178, #245.
+and the figures that lead to their queue (R32, R40 as rewritten) implemented on 2026-12-25 (#245).
+Tickets: #80, #86, #178, #245.
 
 ## 1. Business need
 
@@ -287,8 +287,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`application-theme.md` R11): the count of open work items, named "open work items" ("open work item" for one)
   and followed by "<k> optional" when some are; the count of each queue given, under its name in lower case; and
   the count of the waiting items, named "waiting". The name of a queue's figure and "waiting" are links to that
-  queue and to the waiting list lower on the page. They are the counts of the summary line of R26, and no copy
-  takes them. Between the card and the list, a line in the secondary colour says 'What "Copy for the team" takes,
+  queue and to the waiting list lower on the page; "waiting" is a link only when the page has a waiting list. A
+  copy leaves out the places these links lead to, as it leaves out the one of the list itself. They are the counts
+  of the summary line of R26, and no copy takes them. Between the card and the list, a line in the secondary colour says 'What "Copy for the team" takes,
   as a mail shows it:'.
 
 ### Business rules and data

@@ -383,12 +383,24 @@ class ToDoPageTest {
         assertNull(ToDoSettings(store, API, "another/project").let { store.setting(API, "another/project", "toDo.queueLimit") })
     }
 
-    /** work-queues R32: the list explains its initiatives with their shares and the rules of the planner. */
+    /** work-queues R32: the list explains its initiatives with their shares and the rules of the planner, after the queues, the waiting list and the inconsistencies, inside what a copy takes. */
     @Test
     fun explainsHowTheListIsBuilt() {
-        cache(item(1, "state::ready", "theme:core"))
+        // A queue, a waiting item and an inconsistency (in progress without assignee), so that every part of the list is there.
+        cache(item(1, "state::ready", "theme:core"), item(2, "state::blocked", blockedBy = "https://requests.example.org/issues/101"), item(3, "state::doing"))
         pages { client ->
-            val plain = visible(client.get("/to-do").bodyAsText())
+            val html = client.get("/to-do").bodyAsText()
+            val list = html.substringAfter("<div id=\"plan-copy\"").substringBefore("<details")
+            val places = listOf("<caption", "Waiting (1)", "Inconsistencies to fix", "How this list is built").map { list.indexOf(it) }
+            assertTrue(places.all { it >= 0 } && places == places.sorted(), "$places")
+            // The explanation ends the list: no table and no other heading follow it, and the list closes on its last rule.
+            val how = list.substringAfter("How this list is built")
+            assertFalse("<table" in how || "font-weight: bold" in how, how)
+            assertTrue(Regex("</ul>\\s*</div>\\s*$").containsMatchIn(list), list.takeLast(300))
+            // Both copies take it: only the two rules that speak of the whole list are left out of the short one.
+            assertEquals(2, Regex("data-full-only").findAll(how).count(), how)
+            assertFalse(Regex("<p data-full-only=\"\"[^>]*>\\s*How this list is built").containsMatchIn(list))
+            val plain = visible(html)
             assertTrue("How this list is built One queue per step, from the most advanced to the least" in plain, plain)
             assertFalse("Priorities of the moment" in plain)
             assertFalse("share the places in proportion" in plain)
@@ -430,7 +442,8 @@ class ToDoPageTest {
         }
         for (both in listOf("How this list is built", "Optional items stay", "Next to start (1)")) assertFalse(marked(both), both)
         assertTrue(Regex("<p data-brief-only=\"\" hidden=\"hidden\" style=\"[^\"]+\">Next developments and analyses, by priority: as of 2026-03-18</p>").containsMatchIn(list), list)
-        assertTrue(Regex("<div>\\s*<table[^>]*>\\s*<caption[^>]*>Next to start \\(1\\)").containsMatchIn(list), list)
+        // A queue of the short copy is marked for neither: it only has the place where its figure leads (R40).
+        assertTrue(Regex("<div id=\"queue-next-to-start\">\\s*<table[^>]*>\\s*<caption[^>]*>Next to start \\(1\\)").containsMatchIn(list), list)
         // A mail client keeps inline styles only: every cell and heading of the list has its own, and nothing relies on a class.
         assertFalse(Regex("<(th|td|table|caption)\\b(?![^>]*style=)[^>]*>").containsMatchIn(list))
         assertFalse("class=" in list)
@@ -447,9 +460,10 @@ class ToDoPageTest {
     /** work-queues R40: the card of figures counts the open items, each queue and the waiting items, outside what a copy takes. */
     @Test
     fun showsTheFigures() = pages { client ->
-        fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
+        fun figures(html: String) = Regex("<dt>(?:<a href=\"[^\"]+\">)?([^<]+)(?:</a>)?</dt>\\s*<dd><span class=\"figure(?: zero)?\">(\\d+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>").findAll(html).map {
             listOf(it.groupValues[1], it.groupValues[2], it.groupValues[3])
         }.toList()
+        fun links(html: String) = Regex("<dt><a href=\"#([^\"]+)\">([^<]+)</a></dt>").findAll(html).map { it.groupValues[2] to it.groupValues[1] }.toList()
         cache(
             item(1, "state::doing", assignee = "ana"),
             item(2, "state::ready"),
@@ -462,12 +476,19 @@ class ToDoPageTest {
             listOf(listOf("open work items", "4", "1 optional"), listOf("development", "1", ""), listOf("next to start", "2", ""), listOf("waiting", "1", "")),
             figures(html),
         )
+        // The name of a queue leads to that queue lower on the page, and "waiting" to the waiting list; the count of the open items leads nowhere.
+        assertEquals(listOf("development" to "queue-development", "next to start" to "queue-next-to-start", "waiting" to "waiting"), links(html))
+        for ((_, place) in links(html)) assertEquals(1, Regex(" id=\"${Regex.escape(place)}\"").findAll(html).count(), place)
+        assertTrue(html.indexOf(" id=\"queue-development\"") < html.indexOf(" id=\"queue-next-to-start\"") && html.indexOf(" id=\"queue-next-to-start\"") < html.indexOf(" id=\"waiting\""))
         // The card and the line that says what the sheet is come before the list, and no copy takes them.
         assertTrue("<p class=\"muted sheet-label\">What &quot;Copy for the team&quot; takes, as a mail shows it:</p>" in html, html)
         assertTrue(html.indexOf("class=\"figures\"") < html.indexOf("sheet-label") && html.indexOf("sheet-label") < html.indexOf("<div id=\"plan-copy\""))
         // One open item, none optional.
         cache(item(1, "state::doing", assignee = "ana"))
-        assertEquals(listOf(listOf("open work item", "1", ""), listOf("development", "1", ""), listOf("waiting", "0", "")), figures(client.get("/to-do").bodyAsText()))
+        val one = client.get("/to-do").bodyAsText()
+        assertEquals(listOf(listOf("open work item", "1", ""), listOf("development", "1", ""), listOf("waiting", "0", "")), figures(one))
+        // Nothing waits: no list to lead to.
+        assertEquals(listOf("development" to "queue-development"), links(one))
         // No open item: no card.
         cache(item(1, open = false))
         assertFalse("figures" in client.get("/to-do").bodyAsText())
