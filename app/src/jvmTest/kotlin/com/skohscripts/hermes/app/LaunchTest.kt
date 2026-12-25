@@ -152,7 +152,8 @@ class LaunchTest {
     fun checksTheKeyringForThePassphrase() = runTest {
         val path = exampleProfile()
         val keyring = MemoryKeyring()
-        val data = createTempDirectory("hermes-data")
+        // The name holds the length of the passphrase on purpose: a directory may hold any number, and is not a leak.
+        val data = createTempDirectory("hermes-data-21-")
         val env = mapOf("XDG_DATA_HOME" to "$data", "HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "HERMES_REQUEST_TRACKER_KEY" to "key")
         val directory = dataDirectory(env)
         suspend fun lines(): List<String> {
@@ -170,7 +171,7 @@ class LaunchTest {
         assertEquals(listOf("passphrase of $directory: not in the keyring"), lines())
         keyring.set(passphraseAccount(directory), "correct horse battery")
         assertEquals(listOf("passphrase of $directory: present in the keyring"), lines())
-        assertFalse(out.any { "correct horse battery" in it || "21" in it.substringAfter("passphrase of ", "") })
+        assertFalse(out.any { "correct horse battery" in it || it.substringAfter("passphrase of $directory", "").any(Char::isDigit) })
         keyring.failure = "no Secret Service"
         assertEquals(listOf("passphrase of $directory: not in the keyring (the keyring answered: no Secret Service)"), lines())
         assertEquals(emptyList(), err)
