@@ -308,7 +308,7 @@ class SyncPageTest {
     @Test
     fun wordsTheWritesInTheLanguageOfTheProfile() = pages { client, sync ->
         sync.links.change { listOf(RequestLink(101, listOf(12))) }
-        val said = listOf("bloquants de demande venus des liaisons : +#101", "« state::blocked » posé")
+        val said = listOf("bloquants de demande venus des liaisons\u202F: +#101", "«\u00A0state::blocked\u00A0» posé")
         try {
             useLanguage("fr")
             val preview = client.get("/sync/preview").bodyAsText()

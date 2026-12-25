@@ -371,7 +371,7 @@ class LaunchTest {
         }
         try {
             val html = page("--profile", "$french")
-            for (part in listOf("<html lang=\"fr\">", "<title>Fiches · HERMES</title>", "<h1>Fiches</h1>", "<li><a href=\"/to-do\">À faire</a></li>", "Le cache ne contient aucune fiche : rafraîchissez le backlog.")) {
+            for (part in listOf("<html lang=\"fr\">", "<title>Fiches · HERMES</title>", "<h1>Fiches</h1>", "<li><a href=\"/to-do\">À faire</a></li>", "Le cache ne contient aucune fiche\u202F: rafraîchissez le backlog.")) {
                 assertTrue(part in html, "$part\n$html")
             }
             for (args in listOf(listOf("--profile", exampleProfile()), listOf("--demo"))) {

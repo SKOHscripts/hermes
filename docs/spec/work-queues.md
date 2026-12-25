@@ -552,7 +552,9 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   the view of R39. `ToDoPage.kt` computes the throughput (`teamThroughput` over `flowItems`, `forecast.md` R2) and
   the plan by release with the theme rules of the profile, the separator ":" without theme family.
 - `Texts.kt`: `message(key, arguments…)` reads `messages.properties` with the JDK's `ResourceBundle` and formats with
-  `MessageFormat` in the root locale (R35); a missing key throws, which the test of R35 catches for every key.
+  `MessageFormat` in the root locale (R35); a missing key throws, which the test of R35 catches for every key. A
+  French text takes the typography of French on the way, and `catalogueText` gives the words of a file as the
+  catalogue holds them (`application-theme.md` R25).
 - The page of work items links to the "To do" page (R22), and `Main.kt` installs both pages.
 - The demo data (`skeleton.md` R19) gains labels, assignees, dates and blockers, so that `hermes --demo` shows a
   plan with several queues, a deferred item, a waiting group and inconsistencies.

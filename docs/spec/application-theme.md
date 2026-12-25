@@ -20,7 +20,7 @@ week of real use the owner found that tables went past the right edge and that e
 design approved on 2026-12-25 comes in lots, the suite theme first (SKOHscripts/wip#74), then the tables whose columns
 fold and never widen the page and the forms on a grid (R15 to R19, #243, implemented on 2026-12-25), then the type
 of a text by its role, the values that recede, the dots of the themes, the bars and the band of the header (R20 to
-R25: specified on 2026-12-25, not implemented yet (#244)).
+R25, #244, implemented on 2026-12-25).
 Tickets: #37, #204, #242, #243, #244.
 
 ## 1. Business need
@@ -303,10 +303,12 @@ no value of its own and nothing fetched from elsewhere.
   and the page that unlocks an installation, have no band. In a shared view the band is there too.
 - **R25.** A French page follows the typography of French: where a text of the catalogue has a space before ";",
   ":", "!" or "?", the page writes a narrow no-break space (U+202F), and a no-break space (U+00A0) after "«" and
-  before "»", so that none of them starts or ends a line alone; an apostrophe is the typographic one, "’". The
-  catalogue keeps ordinary spaces and its own apostrophes: the change is made where a text is read
-  (`work-queues.md` R35). What the profile and the tracker bring, a title, a comment, a name, is written as it is.
-  A page in English changes nothing.
+  before "»", so that none of them starts or ends a line alone; an apostrophe between two letters is the
+  typographic one, "’". The mark is one that ends its word: a space, a closing bracket, a closing quotation mark
+  or the end of the text follows it. The catalogue keeps ordinary spaces and its own apostrophes: the change is
+  made where a page reads a text (`work-queues.md` R35). What the profile and the tracker bring, a title, a
+  comment, a name, is written as it is. A page in English changes nothing, and neither does a file that HERMES
+  gives to download or a line written to the terminal.
 
 ### Business rules and data
 
@@ -368,7 +370,8 @@ no value of its own and nothing fetched from elsewhere.
   colours; every word and every percentage is still there.
 - **A French text that holds code** (an option such as `--dry-run`, a key, a path): R25 changes the spaces before a
   punctuation mark and the apostrophes only; a code that holds neither is unchanged, and a time such as "16:43"
-  has no space to change.
+  has no space to change. A scoped label written after a space (" ::1"), a mark glued to its word ("fini;") and a
+  quoted word ('x') are left as they are.
 
 ### Non-functional requirements
 
@@ -511,8 +514,9 @@ no value of its own and nothing fetched from elsewhere.
   pointer (`tools/test_application_theme.py::ApplicationThemeTest.test_contrast_of_the_pairs_of_the_application`).
 - R25: a French text with each of the four marks, with quotation marks and with an apostrophe, a text with a time
   and an option, an argument that comes from the tracker, and the same keys in English
-  (`TextsTest.kt::writesFrenchPunctuation`); no French page of the demo holds an ordinary space before one of the
-  four marks in a text of the catalogue (`TextsTest.kt::writesFrenchPunctuation`, on the catalogue itself).
+  (`TextsTest.kt::writesFrenchPunctuation`); no text of the French catalogue reaches a page with an ordinary
+  space before one of the four marks or inside quotation marks, nor with a straight apostrophe in a word, and the
+  words of a file are those of the catalogue (`TextsTest.kt::writesFrenchPunctuation`, on the catalogue itself).
 
 ### Out of scope
 
@@ -532,8 +536,9 @@ no value of its own and nothing fetched from elsewhere.
 - **The key figures in the text face**: they keep the bold monospace approved on 2026-12-24, with its dotted zero.
 - **A mark on a ticked row, the verdict "no" of a go/no-go in red, quieter lines in the burn-up**: proposed by the
   audit, small, and not in the lot (#244); to take with the page they belong to.
-- **Typographic quotation marks and apostrophes in English**, and the texts of the PDF of a release note
-  (`release-notes.md`): R25 is the French interface.
+- **Typographic quotation marks and apostrophes in English**, and the texts of the files that HERMES gives to
+  download: the workbook and the CSV of the links, the table to copy, their PDF and the PDF of a release note
+  (`exports-and-sharing.md`, `collaborative-priorities.md`, `release-notes.md`). R25 is the French interface.
 - **Ranks for the tables of the folded panels and of "Report", "Links", "History", "Synchronise", "Learning" and the
   release notes**: they follow R15 and R17, and scroll in their card when they lack room. To rank when one of them
   is found too wide in use.
@@ -590,8 +595,11 @@ no value of its own and nothing fetched from elsewhere.
 - The band (R24): `pagesNav` (`ToDoView.kt`) wraps the first row in a `div` of class `app-band`, which holds the
   row at the width of the page; `assets/app.css` colours the band and what stands on it, and carries its ground to
   the edges of the window with a shadow of the same colour, cut above and below (`box-shadow`, `clip-path`).
-- French typography (R25): `message` (`Texts.kt`) passes a French text, once its arguments are in place, through
-  `frenchTypography`, which leaves the arguments as they were given.
+- French typography (R25): `message` (`Texts.kt`) passes the pattern of a French text through `frenchTypography`
+  before it puts the arguments in, so the arguments stay as they were given. `catalogueText` gives the text as the
+  catalogue holds it: `workbookTexts` (`WorkbookPages.kt`), the table to copy and the PDF of the links
+  (`LinkExports.kt`), the PDF of a release note and its lines on the terminal (`ReleaseNotesPage.kt`), and the
+  count of `hermes import` (`ImportCommand.kt`) read it.
 - `Tables.kt`: `dataTable(columns, rows, …)` writes a table of data in its card (R17) from its columns, each a
   `Column` with its name, its `Kind` (R15), its rank (R16) and what it writes for a row; the helper writes the cell
   of each column with the classes of its kind and of its rank, and the lines of the folded values in the main cell,
@@ -663,7 +671,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R22 | `ThemesPage.kt` (`themeDots`), `Tables.kt` (`labelChip`), `assets/app.css` | `ThemesPageTest.kt`, `tools/test_application_theme.py` |
 | R23 | `Tables.kt` (`bar`), `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ThemesPageTest.kt`, `tools/test_application_theme.py` |
 | R24 | `ToDoView.kt` (`pagesNav`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R25 | `Texts.kt` (`message`, `frenchTypography`) | `TextsTest.kt` |
+| R25 | `Texts.kt` (`message`, `frenchTypography`, `catalogueText`) | `TextsTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -906,13 +914,25 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   underlined instead.
 - **French typography where a text is read, not in the catalogue** (2026-12-25, #244): 386 lines have a space
   before a mark, and a no-break space typed in a properties file is invisible to who edits it. Only existing
-  spaces change, so a time or an address is safe. The arguments are data and stay as given.
+  spaces change, so a time or an address is safe. The arguments are data and stay as given: the pattern is
+  changed, then the arguments are put in. In a pattern a doubled apostrophe is one apostrophe; it becomes the
+  typographic one before the pattern is formatted, or the format would read it as a quote.
+- **A file keeps the words of the catalogue** (2026-12-25, #244): an import reads the headings of a workbook back
+  (`collaborative-priorities.md` R13), and a workbook exported before this change must still be read; a
+  spreadsheet, a mail client and the print font are not the page either. So the pages call `message` and the
+  files `catalogueText`; a new file takes `catalogueText`.
+- **The monospace has no narrow no-break space**: JetBrains Mono lacks U+202F, so a French sentence set in it
+  takes that one space from another face of the system. Accepted: the monospace holds figures, numbers and code,
+  whose texts come from the data.
 - **The pairs the application forms are tested in the application** (2026-12-25, #244): the theme tests its own
   pairs (theme R6); the band, the tag of a label and the bars are pairs that only `app.css` makes.
 
+- **The colour of a dot comes from the theme, not from the tracker** (2026-12-25, #244): the five tokens `kind-1`
+  to `kind-5`, by the place of the theme in the list. The colour of a label in the tracker has no dark value and
+  no tested contrast. The owner left this choice of interface to the implementation when approving the lot.
+- **The key figures stay in the bold monospace** (2026-12-25, #244): with the roles of R20 in place they read as
+  the one large figure of a block, and their dotted zero tells a zero from an "O". Reopen with a new decision.
+
 ### Open questions
 
-- The source of the colour of a theme's dot (R22): the five tokens, as written, or the colour of the label in the
-  tracker. Asked to the owner on 2026-12-25 with the approval of this lot.
-- Whether the key figures leave the monospace for the text face (§ Out of scope): the owner looks at them once the
-  roles of R20 are in place.
+None.

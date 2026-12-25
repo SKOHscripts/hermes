@@ -16,8 +16,37 @@ internal fun useLanguage(language: String) {
     CATALOGUE = catalogue(language)
 }
 
-/** The text of [key] in the catalogue, with its [arguments] (work-queues R35); a key that the catalogue lacks throws. */
+/** A space before a mark that French sets apart: the mark ends its word, a sentence or a bracket, so that "::" and a time are left alone. */
+private val BEFORE_MARK = Regex(" (?=[;:!?](?:[\\s)\\]»]|$))")
+
+/** An apostrophe of an elision: it stands between two letters, which a quoted word and an option never have. */
+private val ELISION = Regex("(?<=\\p{L})'(?=\\p{L})")
+
+/**
+ * [text] with the typography of French (application-theme R25): a narrow no-break space before ";", ":", "!" and
+ * "?" where the text has a space, a no-break space inside « », and the typographic apostrophe. Only the spaces
+ * that the text has change: a time, an option and a path are left as they are.
+ */
+internal fun frenchTypography(text: String): String =
+    ELISION.replace(BEFORE_MARK.replace(text, "\u202F"), "\u2019").replace("\u00AB ", "\u00AB\u00A0").replace(" \u00BB", "\u00A0\u00BB")
+
+/**
+ * The text of [key] for a page, with its [arguments] (work-queues R35); a key that the catalogue lacks throws. A
+ * French text follows the typography of French (application-theme R25): the pattern is changed before its
+ * arguments are put in, so that what the profile and the tracker bring is written as it is.
+ */
 internal fun message(key: String, vararg arguments: Any): String {
+    val pattern = CATALOGUE.getString(key)
+    if (CATALOGUE.locale.language != "fr") return if (arguments.isEmpty()) pattern else MessageFormat(pattern, Locale.ROOT).format(arguments)
+    // A text without argument is taken as written; in a pattern a doubled apostrophe is one, which the typographic one replaces.
+    return if (arguments.isEmpty()) frenchTypography(pattern) else MessageFormat(frenchTypography(pattern.replace("''", "\u2019")), Locale.ROOT).format(arguments)
+}
+
+/**
+ * The text of [key] as the catalogue holds it, with its [arguments]: for a file that HERMES gives to download and
+ * for a terminal, which the typography of a page (application-theme R25) does not reach.
+ */
+internal fun catalogueText(key: String, vararg arguments: Any): String {
     val pattern = CATALOGUE.getString(key)
     // A text without argument is taken as written, so that its apostrophes and braces need no doubling.
     return if (arguments.isEmpty()) pattern else MessageFormat(pattern, Locale.ROOT).format(arguments)

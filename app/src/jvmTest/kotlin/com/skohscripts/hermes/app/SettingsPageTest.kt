@@ -102,7 +102,7 @@ class SettingsPageTest {
         pages { client ->
             for ((language, address) in listOf(
                 "en" to "Address of a work item, its number in place of {id}, for the links written in the descriptions. Blank: the number alone.",
-                "fr" to "Adresse d'une fiche, son numéro à la place de {id}, pour les liens écrits dans les descriptions. Vide : le numéro seul.",
+                "fr" to "Adresse d’une fiche, son numéro à la place de {id}, pour les liens écrits dans les descriptions. Vide\u202F: le numéro seul.",
             )) {
                 try {
                     useLanguage(language)
