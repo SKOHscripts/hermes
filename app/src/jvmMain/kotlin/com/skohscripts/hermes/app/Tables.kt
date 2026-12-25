@@ -212,7 +212,7 @@ internal fun Tag.rowAction(word: String, label: String) {
 internal fun FlowContent.absent() = span(ZERO) { +"–" }
 
 /** What a cell writes when it holds no value: nothing, or the dash of [absent]. */
-private val NO_VALUE = setOf("<span></span>", "<span><span class=\"$ZERO\">–</span></span>")
+private val EMPTY_CELLS = setOf("<span></span>", "<span><span class=\"$ZERO\">–</span></span>")
 
 /**
  * The lines of the values of the [columns] that fold, in the main cell of [item] (application-theme R16): each with
@@ -222,7 +222,7 @@ private val NO_VALUE = setOf("<span></span>", "<span><span class=\"$ZERO\">–</
  * name.
  */
 private fun <R> TD.folded(columns: List<Column<R>>, item: R) {
-    val held = columns.filter { column -> createHTML(prettyPrint = false).span { column.cell(this, item) } !in NO_VALUE }
+    val held = columns.filter { column -> createHTML(prettyPrint = false).span { column.cell(this, item) } !in EMPTY_CELLS }
     if (held.isEmpty()) return
     div("folded") {
         // A stable sort: the labels after the others, each group in the order of the columns.
