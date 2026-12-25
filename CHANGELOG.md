@@ -1,5 +1,54 @@
 # Changelog
 
+## [0.6.0](https://github.com/SKOHscripts/hermes/compare/v0.5.0...v0.6.0) (2026-12-25)
+
+
+### Features
+
+* **app:** align the fields of a form on a grid [[#243](https://github.com/SKOHscripts/hermes/issues/243)] ([4717a6b](https://github.com/SKOHscripts/hermes/commit/4717a6b43274b5212d791fa90af676c1a9786f4b))
+* **app:** dot each theme and colour a bar by its state [[#244](https://github.com/SKOHscripts/hermes/issues/244)] ([67e9934](https://github.com/SKOHscripts/hermes/commit/67e9934a379d4078ab62dec0382a028508b85b28))
+* **app:** draw the first row of the header as a blue band [[#244](https://github.com/SKOHscripts/hermes/issues/244)] ([d83715d](https://github.com/SKOHscripts/hermes/commit/d83715deaab45fc660d495f230b06a888963d35f))
+* **app:** fold Milestones to 8 columns and Themes to 5 [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([496430a](https://github.com/SKOHscripts/hermes/commit/496430aa3de6b993185c06f467ce1aef37842334))
+* **app:** fold the columns of a table rather than widen the page [[#243](https://github.com/SKOHscripts/hermes/issues/243)] ([f6410f2](https://github.com/SKOHscripts/hermes/commit/f6410f26803f7900a4843a2680e96201166eeb75))
+* **app:** frame the empty pages and card the Learning figures [[#242](https://github.com/SKOHscripts/hermes/issues/242)] ([af4a455](https://github.com/SKOHscripts/hermes/commit/af4a455189824b991d29ffe8248b6533758eee36))
+* **app:** give each text of a page the look of its role [[#244](https://github.com/SKOHscripts/hermes/issues/244)] ([722459b](https://github.com/SKOHscripts/hermes/commit/722459b5dfa58ba49a5c6dd9f439eee26901e8fa))
+* **app:** keep the main action of each page on its first screen [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([cd1e77b](https://github.com/SKOHscripts/hermes/commit/cd1e77be270ef77810faf9f6163bf6a10268a025))
+* **app:** keep the menu of a row inside the window of a phone [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([a1d660a](https://github.com/SKOHscripts/hermes/commit/a1d660a1a6424635ed179789d98d37c74ca426b2))
+* **app:** open the work items on the open ones, list first [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([8223e16](https://github.com/SKOHscripts/hermes/commit/8223e16a77be4926d10658afffa9400c4d52be71))
+* **app:** recede empty values and show labels as quiet tags [[#244](https://github.com/SKOHscripts/hermes/issues/244)] ([8d25300](https://github.com/SKOHscripts/hermes/commit/8d25300e69f3dc7ac3c426c173e765b40a358ad2))
+* **app:** show label values alone and even out the page rhythm [[#242](https://github.com/SKOHscripts/hermes/issues/242)] ([f0e0456](https://github.com/SKOHscripts/hermes/commit/f0e0456d8097b0e5ed00ccd0bde0686e3a5526ba))
+* **app:** show the dry run and open access as header chips [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([2490180](https://github.com/SKOHscripts/hermes/commit/2490180f58656702051c885ca880d7a416d168c3))
+* **app:** show what a work item has on its edit page [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([0e52a6b](https://github.com/SKOHscripts/hermes/commit/0e52a6b8374aa870e8e5ee663cdcdbc048e16a20))
+* **app:** take the suite's softer ink, state tints and Inter [[#242](https://github.com/SKOHscripts/hermes/issues/242)] ([c7c130b](https://github.com/SKOHscripts/hermes/commit/c7c130bb3e52ef833cfdc740bb69dadfabbb7136))
+* **app:** write French pages with French punctuation [[#244](https://github.com/SKOHscripts/hermes/issues/244)] ([d432fd0](https://github.com/SKOHscripts/hermes/commit/d432fd0bf232e453c13ae55b2f24a17afb7675b5))
+* **queues:** put the list of "To do" before how it is built [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([51e24dd](https://github.com/SKOHscripts/hermes/commit/51e24dd46e97ad36665d58969705398f29e7fa3a))
+
+
+### Bug fixes
+
+* **app:** keep blockers declared since the refresh when saving [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([a307066](https://github.com/SKOHscripts/hermes/commit/a3070669ad75ee537026c3bbe38f48a49cd4f8e0))
+* **app:** link a finished milestone or theme to all its items [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([57f0b15](https://github.com/SKOHscripts/hermes/commit/57f0b1577a01b707a1d89bff96f992577bbc7406))
+* **app:** name each header chip by the word it shows [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([2f78a3c](https://github.com/SKOHscripts/hermes/commit/2f78a3cf75781e53ac77f0abc8043abb1d0dc9c1))
+
+
+### Specs and documentation
+
+* **pages:** describe the pages of HERMES as they are now [[#242](https://github.com/SKOHscripts/hermes/issues/242)] ([420d2fb](https://github.com/SKOHscripts/hermes/commit/420d2fb0c081e413636bc652d7fdfe46680ea3ac))
+* **spec:** name the alert test under its own requirement [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([f340da4](https://github.com/SKOHscripts/hermes/commit/f340da4ddfffaccd32509c225000a3727b51a702))
+* **spec:** name the contrast test under each requirement [[#244](https://github.com/SKOHscripts/hermes/issues/244)] ([4d82e70](https://github.com/SKOHscripts/hermes/commit/4d82e70c9f4b9a920cc76a2489be9d36326982fc))
+* **spec:** specify the list first and header states as chips [[#245](https://github.com/SKOHscripts/hermes/issues/245)] ([1ed3da1](https://github.com/SKOHscripts/hermes/commit/1ed3da1972d117a9dab9895104c1c8caa594d2a8))
+
+
+### Build
+
+* pin wip at its 1.8.0 release [[#242](https://github.com/SKOHscripts/hermes/issues/242)] ([d1fee56](https://github.com/SKOHscripts/hermes/commit/d1fee56375cf759d68f68417364e7096a81b1798))
+* pin wip at the merged suite theme [[#242](https://github.com/SKOHscripts/hermes/issues/242)] ([52154e7](https://github.com/SKOHscripts/hermes/commit/52154e732f42a487c6d1328d2c08692ffa793d32))
+
+
+### CI
+
+* check in a browser that no page scrolls sideways [[#243](https://github.com/SKOHscripts/hermes/issues/243)] ([b5dd15a](https://github.com/SKOHscripts/hermes/commit/b5dd15a8025fd4eeab19f0145316459a85ae5c5e))
+
 ## [0.5.0](https://github.com/SKOHscripts/hermes/compare/v0.4.0...v0.5.0) (2026-12-25)
 
 
