@@ -1432,7 +1432,7 @@ exist (#218); everything else below is planned.
   panels added to the existing pages.
 - **Shared with Kairos**: the method (a gate on the person's own history, ranges checked against reality, a
   Monte Carlo by effort) is the one of Kairos's duration model. Whether code moves to SKOHscripts/wip is the
-  analysis of #30, made before the first wave is coded.
+  analysis of SKOHscripts/wip#26, made during Phase 7, before the first wave is coded.
 
 ### Data model and migrations
 

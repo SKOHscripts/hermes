@@ -215,6 +215,8 @@ then shadow run with zero difference, then done.
 - Right after, the first insights, by
   [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#256): the facts that the links and the
   plan already hold; lot 1 of [`insights.md`](../spec/insights.md).
+- The analysis of the forecasting code to share with Kairos (SKOHscripts/wip#26), which the first wave of Phase 8 waits
+  for and which needs nothing from this phase (owner, 2026-12-26).
 
 ### Phase 8: Kairos integration and ML forecasting
 
@@ -228,8 +230,8 @@ then shadow run with zero difference, then done.
   [`insights.md`](../spec/insights.md).
 - [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200), once the contract is in
   SKOHscripts/wip.
-- [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), with the choice of the code to share with
-  Kairos.
+- [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), once the code to share with Kairos is
+  chosen (SKOHscripts/wip#26).
 - [Machine learning across steering](../decisions/0012-machine-learning-across-steering.md) (#215): one learning
   base for every project of an installation, and the uses beyond forecasts, specified in
   [`machine-learning.md`](../spec/machine-learning.md).
