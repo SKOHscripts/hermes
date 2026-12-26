@@ -39,8 +39,8 @@ training on the installation and its page), approved by the owner on 2026-12-26,
 [0014](../decisions/0014-text-model.md). [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (the
 corrected dates, the end learned on releases, the origin of every figure, the projects a model learns from, the order
 of the waves) was approved by the owner on 2026-12-26.
-[0021](../decisions/0021-requests-are-followed-not-planned.md) (the requests are followed, never planned) asks for R71
-and R72, written the same day, which wait for the owner's approval (#282).
+[0022](../decisions/0022-each-tracker-chooses-its-parts.md) (the parts of the steering each tracker takes part in) goes
+with R71 and R72, written the same day, which wait for the owner's approval (#282).
 
 ## 1. Business need
 
@@ -83,7 +83,7 @@ progress of the releases and their end dates, statistically sound.
 ### Requirements
 
 Each use keeps the number it has in decision 0008 (ML1 to ML6); the uses added by decision 0012 follow (ML7 to
-ML12), those of decision 0013 (ML13 to ML17), then that of decision 0021 (ML18). "Learned" is said of a figure that
+ML12), those of decision 0013 (ML13 to ML17), then that of decision 0022 (ML18). "Learned" is said of a figure that
 comes from this spec, "current" of the figure HERMES gives without it. A "proposal" is a change that HERMES suggests and
 a person applies.
 
@@ -394,10 +394,11 @@ a person applies.
   (R8). Without comments (`learning.comments` is `false`) or without subject labels, the training reads the rest, and
   the page of R61 says what is missing.
 
-#### The requests of another team (R71, with the first wave; R72, with the second)
+#### What waits for another tracker (R71, with the first wave; R72, with the second)
 
-Another team treats the requests at its own pace (`product.md` R48). These two uses help to follow them. Neither changes
-the order of the work, nor counts a request as work.
+A tracker may be followed without being planned (`product.md` R48): others treat its items at their own pace, and the
+work waits for them. These two uses serve whoever follows them, for a request as for a work item, whatever the parts its
+tracker takes part in. They show a figure and make a proposal; by themselves they order nothing.
 
 - **R71.** (ML18) When an open work item waits for one or more blockers (`work-queues.md` R4 and R9), HERMES gives the
   day it becomes **workable**, as a range from P50 to P85: each trial draws the time that is left of every blocker not
