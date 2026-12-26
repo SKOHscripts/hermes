@@ -328,11 +328,13 @@ when it starts.
 - **The words of the steering block are in the profile** (2026-12-19, #149): the reference writes the block in
   its own language, and a block in other words would differ from every block the tracker holds: the first sync
   after the cutover would rewrite the description of every linked work item and notify everyone. With the
-  reference's words in the profile, that sync writes nothing. The defaults are English.
+  reference's words in the profile, that sync rewrites only the blocks named in the two entries below. The defaults
+  are English.
 - **A cell of the block is made safe** (2026-12-19, #149): the reference writes a comment as it is, and a line
   break or a "|" breaks the table. The work items whose block holds one are rewritten once.
 - **The requests of a block are in the order of their numbers**: the reference lists them in the order of its
-  database, which nothing else shows.
+  database, which nothing else shows. The work items linked to several requests whose block has another order are
+  rewritten once, at the first sync after the cutover (accepted by the owner, 2026-12-26, #28).
 - **Pitfall: a cell that links is a text**: the library writes a link with its text, so the request of a row is
   the text "101" when the profile gives the requests an address, and the import reads both.
 - **Pitfall: the first sheet is imported, whatever its name**, as the reference imports the active one: a
