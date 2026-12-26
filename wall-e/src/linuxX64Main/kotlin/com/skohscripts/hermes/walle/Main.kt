@@ -155,7 +155,7 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
                 err("wall-e: #$item: $error")
             }
         }
-        for (write in kept) send(write.item, write.text) { run.apply(listOf(write)).single().error }
+        for (write in kept) send(write.item, write.text) { run.apply(listOf(write)).singleOrNull()?.error }
         val categorisation = profile.categorisation
         if (categorisation?.reminders != null) {
             val reminders = ReminderRun(tracker, categorisation, settings, GitLabTracker.WORK_ITEM_LINK)

@@ -228,8 +228,8 @@ internal fun Application.syncPage(
             val said = result.write.says.worded()
             if (result.error == null) entries.ok(said, item = result.write.item) else entries.error("$said: ${result.error}", item = result.write.item)
         }
-        val counts = RunStep.entries.map { step -> "${plan.writes.count { it.step == step }}" }
-        val sentence = if (plan.writes.isEmpty()) {
+        val counts = RunStep.entries.map { step -> "${results.count { it.write.step == step }}" }
+        val sentence = if (results.isEmpty()) {
             message("sync.runNothing")
         } else {
             message("sync.run", "${results.size - failed.size}", "${failed.size}", *counts.toTypedArray())
