@@ -27,6 +27,9 @@ data class Product(val name: String, val trackers: List<Profile>, val requestTra
         ?: throw ProfileException(listOf("product: this version reads one delivery tracker and at most one request tracker"))
 }
 
+/** The product of a [profile] that names its trackers without a list (product R1). */
+fun productOf(profile: Profile): Product = Product(profile.name, listOf(profile), listOfNotNull(profile.requestTracker))
+
 /** The keys of one tracker of a product, as data (product § Interfaces); profiles/profile.schema.json says the same (ProfileFilesTest). */
 val TRACKER_RULES: List<ProfileRule> = listOf(
     ProfileRule("name", ValueType.STRING, required = true, pattern = "^[a-z0-9-]*$", minLength = 1, maxLength = 16),
@@ -69,7 +72,7 @@ private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.conten
 /** Reads a profile of either form (product R1), listing every problem as `parseProfile` does. */
 fun parseProduct(text: String): Product {
     val root = parseJson(text)
-    if (root !is JsonObject || "product" !in root) return decodeProfile(root).let { Product(it.name, listOf(it), listOfNotNull(it.requestTracker)) }
+    if (root !is JsonObject || "product" !in root) return productOf(decodeProfile(root))
     if ("deliveryTracker" in root || "requestTracker" in root) {
         throw ProfileException(listOf("product: a profile lists its trackers in product, or names them in deliveryTracker and requestTracker, not both"))
     }

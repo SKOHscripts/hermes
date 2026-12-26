@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.product.productOf
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
@@ -105,7 +106,7 @@ internal fun profileOf(fields: Parameters): JsonObject {
 /** A secret of a profile (settings R5): the [field] of the form, its [account] in the keyring and the [variable] that gives it. */
 internal class Secret(val field: String, val account: String, val variable: String)
 
-internal fun secretsOf(profile: Profile): List<Secret> = secretsOf(Product(profile.name, listOf(profile), listOfNotNull(profile.requestTracker)))
+internal fun secretsOf(profile: Profile): List<Secret> = secretsOf(productOf(profile))
 
 /** The secrets of [product]: the token of each delivery tracker, in their order, then the key of the request tracker. */
 internal fun secretsOf(product: Product): List<Secret> = product.trackers.map { tokenOf(product, it.deliveryTracker.name) } +

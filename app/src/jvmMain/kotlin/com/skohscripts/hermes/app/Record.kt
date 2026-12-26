@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -149,46 +150,69 @@ internal fun deleteRestoreLeftovers(directory: Path) {
     Files.deleteIfExists(directory.resolve(GIVEN_FILE))
 }
 
+/** What the records of a product share, one for each tracker (product R8): the base, the turn of its writes, its copies and its restore. */
+private class SharedBase(opened: LearningStore, val copies: LearningCopies) {
+    // Replaced by a restore, in its turn (machine-learning R44).
+    @Volatile
+    var base: LearningStore = opened
+
+    // Two pages may refresh at once, and the first reading writes beside them: each write reads the base's copies
+    // before it writes, so they take turns.
+    val turn = Mutex()
+    val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    var copying: Job? = null
+
+    @Volatile
+    var copyFailure: String? = null
+
+    // Whether the last refresh could not be recorded: its reason is said, and a copy would only say it again.
+    @Volatile
+    var failing = false
+
+    // One restore is prepared at a time.
+    val restoring = Mutex()
+
+    @Volatile
+    var waiting: WaitingRestore? = null
+
+    /** Stops the first readings and the copy that run. */
+    suspend fun stop() = background.coroutineContext.job.children.toList().forEach { it.cancelAndJoin() }
+}
+
 /**
  * The record of the learning base (machine-learning R38): what each refresh of the project of [profile] adds to
  * [base], and the automatic copies of the base, in `backups` of the data [directory] (R42). A demo, a profile that
  * turns the record off and a base that did not open have none.
  */
-internal class Record(
-    opened: LearningStore,
+internal class Record private constructor(
+    private val shared: SharedBase,
     private val profile: Profile,
     private val directory: Path,
     private val err: (String) -> Unit,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
     /** The keys of an encrypted installation, which its base opens with and its copies are written with (encryption R12). */
-    private val keys: CopyKeys? = null,
+    private val keys: CopyKeys?,
 ) : AutoCloseable {
-    // Replaced by a restore, in its turn (machine-learning R44).
-    @Volatile
-    private var base: LearningStore = opened
-
-    // Two pages may refresh at once, and the first reading writes beside them: each write reads the base's copies
-    // before it writes, so they take turns.
-    private val turn = Mutex()
-    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var reading: Job? = null
-    private var copying: Job? = null
-    private val copies = LearningCopies(directory.resolve(COPIES_DIRECTORY), keys)
-
-    init {
+    constructor(opened: LearningStore, profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC(), keys: CopyKeys? = null) :
+        this(SharedBase(opened, LearningCopies(directory.resolve(COPIES_DIRECTORY), keys)), profile, directory, err, clock, keys) {
         // What a copy or a file on request left when HERMES stopped: nothing is being written at a start.
         runCatching { copies.tidy() }
     }
+
+    /** The record of another tracker of the product, that of [profile], in the same base (product R8); closing one closes them all. */
+    fun of(profile: Profile): Record = Record(shared, profile, directory, err, clock, keys)
+
+    private var base by shared::base
+    private val turn get() = shared.turn
+    private val background get() = shared.background
+    private var reading: Job? = null
+    private val copies get() = shared.copies
     private val keeps = profile.learning ?: LearningSettings()
 
     /** Why the last automatic copy failed, for the learning page; `null` once a copy went well (machine-learning R42). */
-    @Volatile
-    var copyFailure: String? = null
+    var copyFailure by shared::copyFailure
         private set
-
-    // Whether the last refresh could not be recorded: its reason is said, and a copy would only say it again.
-    @Volatile
-    private var failing = false
+    private var failing by shared::failing
     private val delivery = profile.deliveryTracker
     private val excluded = profile.learning?.excluded.orEmpty()
     private val states = profile.dependencies?.workflowStates.orEmpty()
@@ -491,21 +515,19 @@ internal class Record(
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
     /** Starts the automatic copy of the day in the background, unless one is running, and answers its job: no page waits for it. */
-    fun backUp(): Job = synchronized(this) {
-        copying?.takeIf { it.isActive } ?: background.launch { copyOfTheDay() }.also { copying = it }
+    fun backUp(): Job = synchronized(shared) {
+        shared.copying?.takeIf { it.isActive } ?: background.launch { copyOfTheDay() }.also { shared.copying = it }
     }
 
     /** What the base holds now (machine-learning R35); a base that cannot be read throws. */
     suspend fun state(): BaseState = turn.withLock { io { BaseState(base.counts(), base.projects(), base.content()) } }
 
-    // One restore is prepared at a time.
-    private val restoring = Mutex()
+    private val restoring get() = shared.restoring
     private val candidate = directory.resolve(RESTORING_FILE)
     private val given = directory.resolve(GIVEN_FILE)
 
     /** The restore that waits for the passphrase of its file or for its confirmation, if any (machine-learning R44). */
-    @Volatile
-    var waiting: WaitingRestore? = null
+    var waiting by shared::waiting
         private set
 
     /** Whether the installation is encrypted: its file on request then has a passphrase of its own (encryption R13). */
@@ -604,7 +626,7 @@ internal class Record(
     suspend fun restore(): Restored? = restoring.withLock {
         val ready = waiting ?: return@withLock null
         val content = ready.content ?: return@withLock null
-        synchronized(this) { listOfNotNull(reading, copying) }.forEach { it.cancelAndJoin() }
+        shared.stop()
         val kept = turn.withLock {
             io {
                 val day = today()
@@ -641,7 +663,7 @@ internal class Record(
      * again what is forgotten. The record goes on: the next refresh starts the base again.
      */
     suspend fun forget(): Int {
-        synchronized(this) { listOfNotNull(reading, copying) }.forEach { it.cancelAndJoin() }
+        shared.stop()
         // A base that waits to be restored holds what is forgotten too.
         giveUp()
         val deleted = turn.withLock {
@@ -656,7 +678,7 @@ internal class Record(
 
     /** Stops the first reading and the copy, closes the base, and deletes what a restore that waits wrote. */
     override fun close() {
-        runBlocking { background.coroutineContext[Job]!!.cancelAndJoin() }
+        runBlocking { background.coroutineContext.job.cancelAndJoin() }
         base.close()
         runCatching { deleteRestoreLeftovers(directory) }
     }

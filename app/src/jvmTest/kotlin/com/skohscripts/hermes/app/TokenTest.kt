@@ -1,5 +1,8 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.product.productOf
+import com.skohscripts.hermes.core.profile.parseProfile
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -29,21 +32,24 @@ class MemoryKeyring(var failure: String? = null) : Keyring {
 class TokenTest {
     private val keyring = MemoryKeyring().apply { secrets["example/delivery-tracker"] = "from-keyring" }
 
+    /** The product of one tracker that the profile [name] describes. */
+    private fun alone(name: String) = productOf(parseProfile(File("../profiles/example.json").readText()).copy(name = name))
+
     /** skeleton R8: the environment variable wins when set and not empty; otherwise the keyring account `<profile>/delivery-tracker`. */
     @Test
     fun environmentWinsOverKeyring() {
-        assertEquals("from-env", resolveToken(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to "from-env"), keyring, "example"))
-        assertEquals("from-keyring", resolveToken(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to ""), keyring, "example"))
-        assertEquals("from-keyring", resolveToken(emptyMap(), keyring, "example"))
+        assertEquals("from-env", resolveToken(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to "from-env"), keyring, alone("example")))
+        assertEquals("from-keyring", resolveToken(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to ""), keyring, alone("example")))
+        assertEquals("from-keyring", resolveToken(emptyMap(), keyring, alone("example")))
     }
 
     /** skeleton R8: without a token, or with an unreadable keyring, the application says how to give one, and starts. */
     @Test
     fun saysThatTheTokenIsMissing() = runTest {
         val missing = "no token for the delivery tracker of profile other: give it on the page \"Settings\", run `hermes token set` or set HERMES_DELIVERY_TRACKER_TOKEN"
-        assertEquals(missing, assertFailsWith<TokenException> { resolveToken(emptyMap(), keyring, "other") }.message)
+        assertEquals(missing, assertFailsWith<TokenException> { resolveToken(emptyMap(), keyring, alone("other")) }.message)
         keyring.failure = "Secret Service unavailable"
-        assertEquals("$missing\nkeyring: Secret Service unavailable", assertFailsWith<TokenException> { resolveToken(emptyMap(), keyring, "other") }.message)
+        assertEquals("$missing\nkeyring: Secret Service unavailable", assertFailsWith<TokenException> { resolveToken(emptyMap(), keyring, alone("other")) }.message)
 
         val err = mutableListOf<String>()
         val env = inClear(mapOf("XDG_DATA_HOME" to "${createTempDirectory("hermes-data")}"))
@@ -83,7 +89,7 @@ class TokenTest {
         assertEquals(null, resolveRequestKey(emptyMap(), keyring, "example"))
     }
 
-    /** product R6: with several delivery trackers each token has its own account and its own variable, never those of a product of one; `token set` names the tracker, and `--check-keyring` lists them all. */
+    /** product R6: with several delivery trackers each token has its own account and its own variable, never those of a product of one; `token set` names the tracker, and `--check-keyring` lists them all; one without its token is said by its name. */
     @Test
     fun keepsOneTokenForEachTracker() = runTest {
         fun tracker(name: String) = """{"name": "$name", "provider": "gitlab", "apiUrl": "https://$name.example.org/api/v4", "project": "group/app"}"""
@@ -109,6 +115,17 @@ class TokenTest {
             out.drop(2),
         )
         assertTrue(err.isEmpty(), "$err")
+
+        val product = parseProduct(File(several).readText())
+        assertEquals(listOf(TEST_TOKEN, "of-lib-2"), listOf("app", "lib-2").map { resolveToken(mapOf("HERMES_TOKEN_LIB_2" to "of-lib-2"), keyring, product, it) })
+        assertEquals(
+            "no token for lib-2 of profile example: give it on the page \"Settings\", run `hermes token set --tracker lib-2` or set HERMES_TOKEN_LIB_2",
+            assertFailsWith<TokenException> { resolveToken(mapOf(TOKEN_VARIABLE to "of-one"), keyring, product, "lib-2") }.message,
+        )
+        // The pages read one tracker yet: the start refuses the others.
+        assertEquals(Launch.Exit(2), run("--profile", several))
+        assertEquals(listOf("profile $several: product: this version reads one delivery tracker and at most one request tracker"), err)
+        err.clear()
 
         // Without a name, or with one the profile does not list, nothing is stored.
         for (args in listOf(emptyList(), listOf("--tracker", "site"))) assertEquals(Launch.Exit(2), run("token", "set", *args.toTypedArray(), "--profile", several))

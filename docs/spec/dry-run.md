@@ -266,9 +266,9 @@ still asks first.
 - `app`, `BacklogEdit.kt`, `CategorisationPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`: they write to
   `planning(tracker) ?: tracker`, and word what the planning tracker kept.
 - `app`, `RoleGate.kt`: `Viewer` says whether the mode is on, and `pagesNav` (`ToDoView.kt`) shows R5 from it.
-- `app`, `Main.kt`: the option, the line of the start, the message of a second launch, and the lock, put in front of the
-  connector at the one place that builds it: the pages know no other tracker. `ImportCommand.kt`: the mode
-  turned on in the transaction of the import.
+- `app`, `Main.kt`: the option, the line of the start, the message of a second launch. `ProductReader.kt` (`reach`):
+  the lock, put in front of each connector at the one place that builds it: the pages know no other tracker.
+  `ImportCommand.kt`: the mode turned on in the transaction of the import.
 
 ### Data model and migrations
 
@@ -288,7 +288,7 @@ the key is on (R2).
 
 | Requirement | Code | Tests |
 |---|---|---|
-| R1 | `HeldTracker.kt`, `DryRun.kt`, `Main.kt` | `TrackerContractTest.kt`, `DryRunTest.kt` |
+| R1 | `HeldTracker.kt`, `DryRun.kt`, `ProductReader.kt`, `Main.kt` | `TrackerContractTest.kt`, `DryRunTest.kt` |
 | R2 | `DryRun.kt`, `Main.kt`, `ImportCommand.kt` | `DryRunTest.kt`, `ImportCommandTest.kt` |
 | R3 | `Main.kt` | `DryRunTest.kt` |
 | R4 | `SyncPage.kt`, `DryRun.kt` | `DryRunTest.kt` |

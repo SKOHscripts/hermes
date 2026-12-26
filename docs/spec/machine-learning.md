@@ -1358,7 +1358,7 @@ exist (#218); everything else below is planned.
   keeps why the last copy failed, for the learning page.
 - `refreshCache` of `Store.kt` takes the record, or `null`, as its last parameter, and calls it once the cache is
   replaced and the hierarchy read, then records the forecasts, starts the copy of the day with `backUp` and the
-  first reading with `catchUp`;
+  first reading with `catchUp` (`refreshProduct` of `ProductReader.kt` does so for several trackers, `product.md` R8);
   `backfillHistory` takes the record the same way and hands it the events it read. `launch` of `Main.kt` opens the
   record after the store, `serve` hands it to the four pages that refresh (`refreshRoute`, `milestonesPage`, `syncPage`,
   `themesPages`) and prints the line of R38, and `Launch.Running.stop` closes it first, so that a reading ends before
@@ -1519,7 +1519,7 @@ The first nine rows exist; the others are planned.
 | R19 (the forecasts of a refresh) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt` |
 | R5, R6, R8, R57 (the record of a refresh, the history of the tracker) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt` |
 | R39, R40 (the comments, the mentions), R36 (the key `comments`) | `core/learning/Texts.kt`, `LearningStore.kt`, `Learning.sq`, `1.sqm`, `app/Record.kt`, `Store.kt`, `LearningPage.kt`, `GitLabTracker.kt`, `Profile.kt` | `TextRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
-| R7 (the learning sources), R8 (a source taken out), R36 (the key `sources`) | `app/Record.kt`, `Main.kt`, `LearningStore.kt`, `Learning.sq`, `LearningPage.kt`, `HeldTracker.kt`, `Profile.kt` | `SourcesTest.kt`, `LearningBaseTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
+| R7 (the learning sources), R8 (a source taken out), R36 (the key `sources`) | `app/Record.kt`, `ProductReader.kt`, `LearningStore.kt`, `Learning.sq`, `LearningPage.kt`, `HeldTracker.kt`, `Profile.kt` | `SourcesTest.kt`, `LearningBaseTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
 | R38, R41 (the switch, the file) | `app/Record.kt`, `Main.kt`, `LearningStore.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt` |
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R1 to R4, R38 | `core/learning/`, `app` (switches, pages) | `LearningSwitchTest.kt`, `RecordTest.kt`, `LearningPagesTest.kt`, `SuggestionsTest.kt` |
