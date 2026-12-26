@@ -132,6 +132,21 @@ class SyncPageTest {
         assertEquals(fromLinks, knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), null, GitLabTracker.WORK_ITEM_LINK))
     }
 
+    /** dependencies R44: with the option of the profile, the preview shows the milestone that the synchronisation would create, then the synchronisation creates it, due from its day, sets it, and the history has both. */
+    @Test
+    fun createsTheMilestoneOfARelease() = pages(example.copy(dependencies = example.dependencies!!.copy(createMissingReleases = true))) { client, sync ->
+        sync.links.change { listOf(RequestLink(101, listOf(12), status = "New", version = "0.2", syncedAt = "T1")) }
+        // 50 working days after Sunday 1 March 2026.
+        val created = "milestone \"v0.2 - maintenance\" created, due 2026-05-08"
+        assertTrue(created in visible(client.get("/sync/preview").bodyAsText()))
+        assertEquals(0, fake.writeAttempts)
+        client.post("/sync")
+        assertEquals(listOf("v0.2 - maintenance" to "2026-05-08"), tracker.milestones().map { it.title to it.dueDate })
+        assertEquals("v0.2 - maintenance", fake.workItem(PROJECT, 12).milestone)
+        val said = store.history(API, PROJECT, 100).map { it.text }
+        assertTrue(created in said && said.any { it.startsWith("propagation: milestone \"v0.2 - maintenance\"") }, "$said")
+    }
+
     /** dependencies R41, R42: a synchronisation that outlasts the wait is followed on its page and goes on to its end, a second one starts none, and one that stops says why; the page names each step in turn and the time spent, loads itself again, and leads to where the synchronisation ended. */
     @Test
     fun followsALongSynchronisation() {

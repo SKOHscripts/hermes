@@ -3,6 +3,8 @@ package com.skohscripts.hermes.core.dependencies
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
@@ -10,6 +12,8 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
+import com.skohscripts.wip.holidays.Workdays
+import kotlinx.datetime.LocalDate
 
 /** The steps of the run, in the reference's order (dependencies R15, R28). */
 enum class RunStep { REQUESTS, THEMES, LINKS, PROPAGATION, SECTIONS, DERIVED_STATES }
@@ -33,6 +37,7 @@ enum class RunTextKind(val english: String) {
     SECTION_SYNCHRONISED("blocked-by section synchronised with the native links"),
     SECTION_NORMALISED("blocked-by section normalised"),
     ALSO_NORMALISED("{0}, normalised"),
+    MILESTONE_CREATED("milestone \"{0}\" created, due {1}"),
     PROPAGATION("propagation: {0}"),
     BLOCKED_SET("\"{0}\" set"),
     BLOCKED_LIFTED("\"{0}\" lifted"),
@@ -69,7 +74,8 @@ data class RunText(val kind: RunTextKind, val arguments: List<Any>) {
 /**
  * One write the run plans (dependencies R16 to R20), journaled by what it [says]: a link creation ([link], the blocker,
  * after the removal of the "relates to" link [replaces]), or a [change] of one item; a description change carries the
- * description [read] at the start, and [syncLinks] sets its sync marker when it is sent.
+ * description [read] at the start, and [syncLinks] sets its sync marker when it is sent. Or the creation of the
+ * [milestone] that the item is the first to need (R44): until the tracker gives it an identifier, it has a negative one.
  */
 data class RunWrite(
     val item: Long,
@@ -80,6 +86,7 @@ data class RunWrite(
     val syncLinks: Boolean = false,
     val link: Long? = null,
     val replaces: Long? = null,
+    val milestone: Milestone? = null,
 ) {
     /** What it says, in English. */
     val text: String get() = says.english
@@ -120,7 +127,8 @@ fun DependencySettings.sectionFormat(workItemLink: Regex): SectionFormat = Secti
  * The dependency run on [tracker] (dependencies R15 to R24): [plan] reads the project and plans the five steps on a
  * copy of the items; [apply] sends writes one by one. [requestVersions] are the versions of request blockers known by
  * the caller, by request number (R24); [requests] is what it knows of requests (R26), and [linked] the requests that
- * the links tie to each work item, by work item number (R28).
+ * the links tie to each work item, by work item number (R28); [today] is the day that the due date of a milestone it
+ * creates is counted from, without which it creates none (R44).
  */
 class DependencyRun(
     private val tracker: DeliveryTracker,
@@ -129,6 +137,7 @@ class DependencyRun(
     private val requestVersions: Map<Long, String> = emptyMap(),
     private val requests: Map<Long, RequestInfo> = emptyMap(),
     private val linked: Map<Long, List<Long>> = emptyMap(),
+    private val today: LocalDate? = null,
 ) {
     private val format = settings.sectionFormat(workItemLink)
     private val steering = Markers(settings.steeringMarkers.start, settings.steeringMarkers.end)
@@ -150,7 +159,7 @@ class DependencyRun(
         var read = item.description
     }
 
-    private class Planning(val items: List<Copy>, val milestoneIds: Map<String, Long>) {
+    private class Planning(val items: List<Copy>, val milestoneIds: MutableMap<String, Long>) {
         val notes = mutableListOf<RunText>()
         val writes = mutableListOf<RunWrite>()
 
@@ -163,7 +172,7 @@ class DependencyRun(
         val items = tracker.workItems().map(::Copy)
         // The first milestone of each title, as a lookup by title finds it.
         val ids = if (milestones) tracker.milestones().distinctBy { it.title }.associate { it.title to it.id } else emptyMap()
-        val planning = Planning(items, ids)
+        val planning = Planning(items, ids.toMutableMap())
         planning.requestBlockers()
         planning.themes()
         planning.mirror()
@@ -178,16 +187,19 @@ class DependencyRun(
      * Sends each write on its own (R22): a failure is kept with its write, and the next ones are sent. They go [to] the
      * tracker the run was planned on, or to the one behind it when a planning tracker held the plan (dry-run R6).
      */
-    suspend fun apply(writes: List<RunWrite>, to: DeliveryTracker = tracker): List<RunResult> = writes.map { write ->
-        val error = try {
-            send(write, to)
-            null
-        } catch (e: TrackerException) {
-            e.message
-        } catch (e: ChangedSinceRead) {
-            e.message
+    suspend fun apply(writes: List<RunWrite>, to: DeliveryTracker = tracker): List<RunResult> {
+        val created = mutableMapOf<Long, Long>()
+        return writes.map { write ->
+            val error = try {
+                send(write, to, created)
+                null
+            } catch (e: TrackerException) {
+                e.message
+            } catch (e: NotSent) {
+                e.message
+            }
+            RunResult(write, error)
         }
-        RunResult(write, error)
     }
 
     /** The requests of the links that still block, added to the sections; each item's own write (R28). */
@@ -274,7 +286,7 @@ class DependencyRun(
         for (change in plan.changes) {
             val copy = byNumber.getValue(change.item)
             val release = change.release?.takeIf { milestones && it != copy.milestone }
-            if (release != null && release !in milestoneIds) notes += RunText(RunTextKind.RELEASE_MILESTONE_MISSING, release, copy.number)
+            if (release != null && release !in milestoneIds && !created(release, copy)) notes += RunText(RunTextKind.RELEASE_MILESTONE_MISSING, release, copy.number)
             val current = priorityLevel(copy.labels, scale)
             val write = change.copy(priority = change.priority.takeIf { labels }, release = release)
                 .toWorkItemChange(current, scale, milestoneIds) ?: continue
@@ -286,6 +298,16 @@ class DependencyRun(
             copy.labels = copy.labels - write.removeLabels.toSet() + write.addLabels
             if (write.milestoneId != null) copy.milestone = release
         }
+    }
+
+    /** Whether the creation of the missing milestone of [release] is planned, [copy] being the first item to need it (R44). */
+    private fun Planning.created(release: String, copy: Copy): Boolean {
+        if (today == null || !settings.createMissingReleases || !release.endsWith(settings.releaseSuffix)) return false
+        val due = Workdays.addBusinessDays(today, settings.newReleaseDays).toString()
+        val milestone = Milestone(-milestoneIds.size - 1L, release, open = true, dueDate = due)
+        milestoneIds[release] = milestone.id
+        writes += RunWrite(copy.number, RunStep.PROPAGATION, RunText(RunTextKind.MILESTONE_CREATED, release, due), milestone = milestone)
+        return true
     }
 
     /** Every section written again with its blockers' statuses, folded into the mirror's rewrite when there is one (R19). */
@@ -333,8 +355,11 @@ class DependencyRun(
         return DependencyItem(number, open, labels, declared.workItems, declared.requests, declared.liftedRequests, priorityLevel(labels, scale), milestone)
     }
 
-    /** One write (R22): a description is read again, kept when it changed, and its sync marker set from the links present. */
-    private suspend fun send(write: RunWrite, tracker: DeliveryTracker) {
+    /**
+     * One write (R22): a description is read again, kept when it changed, and its sync marker set from the links present.
+     * The identifiers of the milestones [created] replace the planned ones (R44).
+     */
+    private suspend fun send(write: RunWrite, tracker: DeliveryTracker, created: MutableMap<Long, Long>) {
         val number = write.item
         when {
             write.link != null -> {
@@ -345,18 +370,25 @@ class DependencyRun(
                 }
                 tracker.addLink(number, write.link, LinkType.IS_BLOCKED_BY)
             }
+            write.milestone != null -> {
+                val milestone = tracker.createMilestone(MilestoneChange(title = write.milestone.title, dueDate = write.milestone.dueDate))
+                created[write.milestone.id] = milestone.id
+            }
             else -> {
                 var change = write.change!!
+                val planned = change.milestoneId?.takeIf { it < 0 }
+                if (planned != null) change = change.copy(milestoneId = created[planned])
                 val description = change.description
                 if (description != null) {
                     val live = tracker.workItem(number)
-                    if (!descriptionsEquivalent(live.description, write.read)) throw ChangedSinceRead()
+                    if (!descriptionsEquivalent(live.description, write.read)) throw NotSent("the description changed since it was read: rewrite deferred to the next run")
                     if (write.syncLinks) {
                         val present = tracker.links(number).filter { it.type == LinkType.IS_BLOCKED_BY && it.projectId == live.projectId }
                         change = change.copy(description = withSyncMarker(description, present.map { it.number }))
                     }
                 }
-                tracker.update(number, change)
+                if (change != WorkItemChange()) tracker.update(number, change)
+                if (planned != null && planned !in created) throw NotSent("the milestone was not created, so it is not set")
             }
         }
     }
@@ -368,7 +400,8 @@ class DependencyRun(
         return description.replaceRange(marker.range, format.syncMarker.replace("{ids}", ids))
     }
 
-    private class ChangedSinceRead : Exception("the description changed since it was read: rewrite deferred to the next run")
+    /** Why a write, or a part of it, was not sent although the tracker refused nothing. */
+    private class NotSent(why: String) : Exception(why)
 }
 
 /** The ancestors of the theme labels of [labels] that they lack, once each, in order (R16). */

@@ -229,6 +229,9 @@ data class DependencySettings(
     val mustHave: MustHaveSettings? = null,
     val nativeLinks: Boolean = true,
     val requestContext: RequestContextSettings? = null,
+    /** Whether the run creates the milestone of a release that has none, and its due date in working days from the day of the run (dependencies R44). */
+    val createMissingReleases: Boolean = false,
+    val newReleaseDays: Int = 50,
 )
 
 /** The texts of a request's context table (dependencies R27). */
@@ -355,6 +358,8 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     text("dependencies.fallbackState", required = false),
     texts("dependencies.priorityScale", minItems = 1),
     text("dependencies.releaseSuffix"),
+    ProfileRule("dependencies.createMissingReleases", ValueType.BOOLEAN, required = false),
+    ProfileRule("dependencies.newReleaseDays", ValueType.INTEGER, required = false, minimum = 1, maximum = 520),
     ProfileRule("dependencies.themes", ValueType.OBJECT, required = false),
     text("dependencies.themes.prefix"),
     text("dependencies.themes.separator"),

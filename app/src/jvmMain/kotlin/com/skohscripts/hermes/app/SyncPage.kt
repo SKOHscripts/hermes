@@ -42,6 +42,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.LocalDate
 import kotlinx.html.ButtonType
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
@@ -57,6 +58,7 @@ import kotlinx.html.progress
 import kotlinx.html.role
 import kotlinx.serialization.json.Json
 import java.time.Instant
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
@@ -169,7 +171,8 @@ internal fun Application.syncPage(
         }
         val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests, delivery.workItemLink)
         val linked = links.flatMap { link -> link.workItems.map { it to link.request } }.groupBy({ it.first }, { it.second })
-        return DependencyRun(on, settings, delivery.workItemLink, requests = known, linked = linked)
+        val today = LocalDate.parse("${now().atZone(ZoneId.systemDefault()).toLocalDate()}")
+        return DependencyRun(on, settings, delivery.workItemLink, requests = known, linked = linked, today = today)
     }
 
     /** Refreshes the cache; the sentence of its notice, and whether it succeeded. Its entry goes to [entries], a success only when [said] (history R3). */

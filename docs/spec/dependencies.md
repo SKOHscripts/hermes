@@ -194,8 +194,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   of R12, the title of its milestone as its release), plans R9 to R12 with the request versions of R24, and notes the
   cycles, "cycle: #<a>, #<b> keep their values", and each tie, "#<blocked> and its blocker #<blocker> are both at the
   top priority" (DEP-12). Each change becomes R12's write, the milestone by the ID of the milestone of that title read
-  by R15; a release without one is not set and the run notes "milestone "<title>" not found: not set on #<n>",
-  creating nothing (DEP-08, BOT-03, BOT-14). The write is journaled "propagation: " then "milestone "<title>"
+  by R15; a release without one is not set and the run notes "milestone "<title>" not found: not set on #<n>"
+  (DEP-08, BOT-03, BOT-14), unless R44 creates it. The write is journaled "propagation: " then "milestone "<title>"
   (<cause>)" and "priority <label> (<cause>)", joined by "; ", the causes being "one level above #<a>, #<b> that it
   blocks", "default priority of an item in a dependency", "release of its blocker #<b>", "release required by a
   request blocker" and "version prefix added" (DEP-07, DEP-09, DEP-25).
@@ -316,6 +316,15 @@ reference's order and applies them, so that native WALL-E replaces the generated
   lasted <time> on average.", or, once the estimate is spent, "Longer than the earlier runs, which lasted <time> on
   average."; without one, the bar has no value and the page says "No earlier run to learn from: the time left is
   shown from the next one.". A time reads "<s> s" under a minute, "<m> min <ss> s" from there.
+- **R44.** When the profile asks for it (`createMissingReleases`) and R18 needs a release that has no milestone and
+  whose title ends with the suffix of the release convention, the run of the application plans its creation, once,
+  before the write of the first item that needs it: a milestone of that title, due the number of working days of the
+  profile (`newReleaseDays`, 50 without it) after the day of the run, Saturdays and Sundays left out (DEP-08). The
+  creation is a write of the propagation, of that item, journaled "milestone "<title>" created, due <date>"; the writes
+  of the items that need the release follow, set it by the identifier that the tracker gave, and no note is made. When
+  the tracker refuses the creation, the error is kept with it (R22), and each of these items gets the rest of its
+  change, its write failing with "the milestone was not created, so it is not set"; the next run tries again. WALL-E
+  gives the run no day, and so never creates a milestone (BOT-03).
 - **R32.** When the application shows a note or a write of the run, in the preview (R31), on the page of what was held
   back (`dry-run.md` R8) or in the history (`history.md` R4), it words it in the language of the profile
   (`work-queues.md` R35), from its kind and its values, with its causes. The standard error (R30) and WALL-E
@@ -424,7 +433,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   most as many passes as items plus two, each search and each pass linear in the dependencies; a description is read in time linear in its length times its number of lines.
 - The project cannot be read, or its milestones: the run stops before any write (R15). An item's links cannot be read:
   a note, and that item's mirror waits for the next run (R17).
-- A milestone that does not exist: never created; a note, and the rest of the write is sent (R16, R18).
+- A milestone that does not exist: a note, and the rest of the write is sent (R16, R18); that of a release is created
+  when the profile asks for it (R44).
 - Two items that block each other natively: no link is created, a note (R17).
 - A link to another project: never touched, and not a blocker of the mirror (R17).
 - A description changed by a person between the read and the write: the rewrite fails and waits for the next run, the
@@ -491,6 +501,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (`DependencyRunTest.kt::mirrorsTheNativeLinks`).
 - R18: priorities and releases with their causes, a cycle and a tie noted, a missing milestone noted
   (`DependencyRunTest.kt::propagatesPrioritiesAndReleases`).
+- R44: two releases created once each with their due date and set on three items, a creation refused, the option off, no
+  day given (`DependencyRunTest.kt::createsTheMissingReleases`); the preview, the creation and the history of a
+  synchronisation (`SyncPageTest.kt::createsTheMilestoneOfARelease`).
 - R19: a closed item normalised, a mirror rewrite and its normalisation in one write
   (`DependencyRunTest.kt::rewritesADescriptionOnce`).
 - R20: the blocked label set, lifted, lifted to the fallback state, the state it replaces removed with it, and the
@@ -563,8 +576,6 @@ reference's order and applies them, so that native WALL-E replaces the generated
 Each feature of the inventory that this slice does not cover goes to the slice of the [plan](../plan/README.md),
 Phase 5, named here.
 
-- **Creating a missing release milestone**, with its setting and its due date in working days (the first half of
-  DEP-08): #287; until then the run notes the milestone (R18).
 - **What the run leaves to other specs**: keeping the journal as one history entry per item
   (the history part of DEP-13): `history.md` R4; running the run from the
   application, after the backlog refresh (the trigger of DEP-28): R30.
@@ -690,6 +701,8 @@ string has at least one character, and every list holds strings of at least one 
 | `blockedLabel`, `fallbackState` | string, optional | the derived states; no blocked label switches them off (R8) |
 | `priorityScale` | list, ≥ 1 | the priority labels, highest level first (R10, R12) |
 | `releaseSuffix` | string | the suffix of the release convention (R11) |
+| `createMissingReleases` | boolean, optional, `false` by default | the creation of a missing release milestone (R44) |
+| `newReleaseDays` | whole number, 1 to 520, optional, 50 by default | its due date, in working days (R44) |
 | `themes.prefix`, `themes.separator` | string; the object optional | the theme family; absent, no ancestor labels (R16) |
 | `mustHave.label`, `mustHave.milestone` | string; the object optional | the must-have pair; absent, no must-have milestone (R16) |
 | `nativeLinks` | boolean, optional, `true` by default | the native link mirror (R17) |
@@ -706,6 +719,7 @@ string has at least one character, and every list holds strings of at least one 
 | R6 to R8, R40 | `Blockers.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R9 to R12 | `Propagation.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R15 to R24 | `Run.kt` | `DependencyRunTest.kt` |
+| R44 | `Run.kt`, `SyncPage.kt` | `DependencyRunTest.kt::createsTheMissingReleases`, `SyncPageTest.kt::createsTheMilestoneOfARelease` |
 | R26, R27 | `Section.kt`, `Run.kt` | `DependenciesTest.kt`, `DependencyRunTest.kt` |
 | R28 | `Run.kt` | `DependencyRunTest.kt` |
 | R29 to R31 | `SyncPage.kt`, `DryRun.kt` (`plannedWrites`) | `SyncPageTest.kt` |

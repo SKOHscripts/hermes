@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.TrackerError
@@ -39,6 +40,7 @@ import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -102,6 +104,23 @@ class DependencyRunTest {
     private fun stub(vararg items: WorkItem, links: Map<Long, List<Link>> = emptyMap()) = GitLabStub(items.toList(), milestones = milestones, links = links)
 
     private fun gitlab(stub: GitLabStub, plan: MutableList<PlannedWrite>? = null) = GitLabTracker(API, PROJECT, "token", stub.client, writes, plan = plan)
+
+    /** The GitLab connector on the synthetic tracker, which has labels, milestones and links. */
+    private fun gitlab(fake: FakeGitLab) = GitLabTracker(
+        API, PROJECT, "token",
+        HttpClient(
+            MockEngine { request ->
+                val query = request.url.parameters.names().associateWith { request.url.parameters[it]!! }
+                val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["PRIVATE-TOKEN"], (request.body as? TextContent)?.text)
+                val headers = HeadersBuilder().apply {
+                    answer.headers.forEach { (name, value) -> append(name, value) }
+                    append("Content-Type", "application/json")
+                }.build()
+                respond(answer.body.encodeToByteArray(), HttpStatusCode.fromValue(answer.status), headers)
+            },
+        ),
+        writes,
+    )
 
     private fun run(tracker: DeliveryTracker, with: DependencySettings = settings, versions: Map<Long, String> = emptyMap()) =
         DependencyRun(tracker, with, LINK, versions)
@@ -325,18 +344,7 @@ class DependencyRunTest {
             val fake = FakeGitLab("token")
             fake.exclusiveScopedLabels = exclusive
             fake.addProject(PROJECT, scoped.toList())
-            val client = HttpClient(
-                MockEngine { request ->
-                    val query = request.url.parameters.names().associateWith { request.url.parameters[it]!! }
-                    val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["PRIVATE-TOKEN"], (request.body as? TextContent)?.text)
-                    val headers = HeadersBuilder().apply {
-                        answer.headers.forEach { (name, value) -> append(name, value) }
-                        append("Content-Type", "application/json")
-                    }.build()
-                    respond(answer.body.encodeToByteArray(), HttpStatusCode.fromValue(answer.status), headers)
-                },
-            )
-            val tracker = GitLabTracker(API, PROJECT, "token", client, writes)
+            val tracker = gitlab(fake)
             val dependencyRun = run(tracker, with)
             assertEquals(emptyList(), dependencyRun.apply(dependencyRun.plan().writes).mapNotNull { it.error })
             return scoped.associate { it.number to fake.workItem(PROJECT, it.number)!!.labels }
@@ -397,6 +405,55 @@ class DependencyRunTest {
         // The link failed, so the marker records none, and the next run tries it again.
         assertEquals(emptyList(), syncedBlockers(stub.items.getValue(72).description, format))
         assertEquals("#72 LINKS: \"blocked by\" link to #73", run(tracker, quiet).plan().writes.journal(RunStep.LINKS).first())
+    }
+
+    /** dependencies R44: with its option and a day, the run creates a missing release once, due in working days, and sets it on every item that needs it; a creation refused leaves the milestone out and sends the rest. */
+    @Test
+    fun createsTheMissingReleases() = runTest {
+        val items = listOf(item(32, milestone = "1.5 - maintenance"), item(33, section("#32")), item(34, milestone = "1.6 - maintenance"))
+        val creating = quiet.copy(createMissingReleases = true, newReleaseDays = 5, nativeLinks = false)
+        fun tracker(refused: Boolean = false): DeliveryTracker {
+            val inner = gitlab(FakeGitLab("token").apply { addProject(PROJECT, items, milestones) })
+            return object : DeliveryTracker by inner {
+                override suspend fun createMilestone(milestone: MilestoneChange) =
+                    if (refused) throw TrackerException(TrackerError.HttpStatus(403)) else inner.createMilestone(milestone)
+            }
+        }
+        // Monday 2 March 2026: five working days later is the next Monday.
+        fun run(on: DeliveryTracker, with: DependencySettings = creating, today: LocalDate? = LocalDate(2026, 3, 2)) = DependencyRun(on, with, LINK, today = today)
+
+        val tracker = tracker()
+        val plan = run(tracker).plan()
+        assertEquals(emptyList(), plan.notes)
+        assertEquals(
+            listOf(
+                "#32 PROPAGATION: milestone \"v1.5 - maintenance\" created, due 2026-03-09",
+                "#32 PROPAGATION: propagation: milestone \"v1.5 - maintenance\" (version prefix added); priority priority::3 (one level above #33 that it blocks)",
+                "#33 PROPAGATION: propagation: milestone \"v1.5 - maintenance\" (release of its blocker #32); priority priority::4 (default priority of an item in a dependency)",
+                "#34 PROPAGATION: milestone \"v1.6 - maintenance\" created, due 2026-03-09",
+                "#34 PROPAGATION: propagation: milestone \"v1.6 - maintenance\" (version prefix added)",
+            ),
+            plan.writes.journal(RunStep.PROPAGATION),
+        )
+        assertEquals(milestones, tracker.milestones())
+        assertEquals(emptyList(), run(tracker).apply(plan.writes).filter { it.error != null })
+        assertEquals(listOf("v1.5 - maintenance" to "2026-03-09", "v1.6 - maintenance" to "2026-03-09"), (tracker.milestones() - milestones.toSet()).map { it.title to it.dueDate })
+        assertEquals(listOf("v1.5 - maintenance", "v1.5 - maintenance", "v1.6 - maintenance"), tracker.workItems().map { it.milestone })
+        assertEquals(emptyList(), run(tracker).plan().writes)
+
+        val refusing = tracker(refused = true)
+        val refused = run(refusing).plan().let { run(refusing).apply(it.writes) }.filter { it.write.step == RunStep.PROPAGATION }.map { it.error }
+        val left = "the milestone was not created, so it is not set"
+        assertEquals(listOf("the tracker answered HTTP 403", left, left, "the tracker answered HTTP 403", left), refused)
+        assertEquals(listOf("1.5 - maintenance", null, "1.6 - maintenance"), refusing.workItems().map { it.milestone })
+        assertEquals(listOf(listOf("priority::3"), listOf("priority::4"), emptyList()), refusing.workItems().map { it.labels })
+
+        // Without the option, or without a day as WALL-E, the milestone is noted and nothing is created.
+        for (other in listOf(run(tracker(), creating.copy(createMissingReleases = false)), run(tracker(), today = null))) {
+            val noted = other.plan()
+            assertEquals(3, noted.notes.count { it.kind == RunTextKind.RELEASE_MILESTONE_MISSING })
+            assertTrue(noted.writes.none { it.milestone != null })
+        }
     }
 
     /** dependencies R22: a description changed since it was read is not rewritten, and the change waits for the next run. */
