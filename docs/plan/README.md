@@ -13,6 +13,11 @@ The rewrite targets Kotlin Multiplatform ([decision 0001](../decisions/0001-kotl
 - **Desktop JVM** for the application;
 - **Kotlin/Native** for the CI robot (WALL-E).
 
+HERMES does more than answer: it **shows what the steering person does not see**, with the figures that prove it, and
+suggests what to do, on one tracker or on several. Machine learning and Monte Carlo serve this goal wherever they were
+measured better than a simple count (owner, 2026-12-26; how it is reached:
+[decision 0020](../decisions/0020-show-what-the-person-does-not-see.md)).
+
 In an advanced version, HERMES and Kairos work together: from HERMES, a member's work can be used in Kairos directly.
 Each tool stays usable without the other ([decision 0007](../decisions/0007-kairos-integration.md)).
 
@@ -206,18 +211,27 @@ then shadow run with zero difference, then done.
 - Autonomous agents exercise the application on this use case, within bounds specified first (#46).
 - The foundations of a product of several trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): one profile that lists them, their
-  access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md).
+  access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md) (#257).
+- Right after, the first insights, by
+  [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#256): the facts that the links and the
+  plan already hold; lot 1 of [`insights.md`](../spec/insights.md).
+- The analysis of the forecasting code to share with Kairos (SKOHscripts/wip#26), which the first wave of Phase 8 waits
+  for and which needs nothing from this phase (owner, 2026-12-26).
 
 ### Phase 8: Kairos integration and ML forecasting
 
 - First, the steering of a product over all its trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): the linked subjects, the releases and the
-  people of the product, then the estimates over it with the waves below; lots 2 and 3 of
-  [`product.md`](../spec/product.md).
+  people of the product (#258), then the estimates over it with the waves below (#259); lots 2 and 3 of
+  [`product.md`](../spec/product.md). The connectors that follow, Jira and Redmine as a delivery tracker, come after
+  (#260).
+- The insights that predict, with the corrected dates, by
+  [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#256); lot 2 of
+  [`insights.md`](../spec/insights.md).
 - [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200), once the contract is in
   SKOHscripts/wip.
-- [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), with the choice of the code to share with
-  Kairos.
+- [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), once the code to share with Kairos is
+  chosen (SKOHscripts/wip#26).
 - [Machine learning across steering](../decisions/0012-machine-learning-across-steering.md) (#215): one learning
   base for every project of an installation, and the uses beyond forecasts, specified in
   [`machine-learning.md`](../spec/machine-learning.md).
