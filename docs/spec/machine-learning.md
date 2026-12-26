@@ -373,12 +373,16 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   is, what it learned from and what it is worth (§ The training page). It opens on the model of the texts, in one of
   the states of § The states of a model, then gives the other uses. The page reads what the trainings recorded (R62)
   and computes nothing; a figure that no training gave yet is written "not measured yet", never 0.
+  When `GET /learning/training/progress` is requested while a training runs, HERMES shows the page "Training in
+  progress", which the browser loads again every two seconds, without script, as a synchronisation does
+  (`dependencies.md` R42): the use, the step of the five and its count, the time since the start, a bar, and "The
+  training goes on if you leave this page." When none runs, it redirects (303) to `/learning/training`.
 - **R62.** When a training ends, fails or is stopped, HERMES records it: its day and hour, its duration, what started
   it, the pack and its revision, the seed, how many titles, descriptions, comments, subject labels and links it read,
   the scores of the replay with their number of cases and their 95 % interval, its verdict, its error at each pass,
-  its scores by subject, and why it failed. The record holds no text of a work item. HERMES keeps the last training that
-  ended on each day, for the 730 most recent days that have one, and the last failed or stopped one until another
-  ends; the copies hold these records (R42), and "Forget what was
+  its scores by subject, and why it failed. It records the numbers of the work items shown as examples, and no text
+  of a work item. HERMES keeps the last training that ended on each day, for the 730 most recent days that have one,
+  and the last failed or stopped one until another ends; the copies hold these records (R42), and "Forget what was
   learned" deletes them (R8).
 - **R63.** When a page shows proposals that come from the texts (R29 to R31, R51 to R53), it says under them, in one
   line, which method found them and what it is worth, with a link to "Training": "Found by the words, the subjects and
@@ -493,7 +497,8 @@ Under "Learning", with the right "delivery", in this order.
 
 - **Where the model is**: its state, as a chip and a sentence; the day, the hour and the duration of the last
   training, what started it (a refresh, "Train now"), the pack with its revision, and the seed. While a training runs,
-  a link "Update" shows the page again: it never reloads by itself. The administrator has "Train now".
+  "A training is running." and the link "Follow it" stand beside the title, and the figures below stay those of the
+  last training that ended. The administrator has "Train now".
 - **What it learned from**, as figures (`application-theme.md` R11): titles, descriptions, comments, subject labels,
   links by kind, and work items, those of the other projects apart. Under them, what is missing and why: work items
   whose history waits (R57), comments not read, no subject label in the profile, with the key that changes it.
@@ -502,15 +507,16 @@ Under "Learning", with the right "delivery", in this order.
   found, nearest work items that share the subject), each with its number of cases and its 95 % interval. A sentence
   gives the verdict for each use and the margin asked (R11), and another says what the first measure means: "Out of
   100 work items that have a known link, HERMES finds one of their links in its first 3 answers for <x>."
-- **Over time**: a drawing of the score of each recorded training, with the model and without it, and of the number of
-  links it learned from; the same numbers in a table, in a folded panel.
+- **Over time**: a drawing of the score of each recorded training, with the model and without it, on one axis, with the
+  margin asked. The day, the links learned from and the scores of each are in a table, in a folded panel.
 - **The last training, pass by pass**: a drawing of the error at each pass, on the pairs learned, and on the links that
   came after them in the last part of the replay, so that a model that learns by heart shows: the first goes down while
   the second goes up. The same numbers in a folded panel.
 - **By subject**, a table: each subject label of the project, its work items, how often the model finds it without
   reading it (right, out of how many), against the words. Under 5 cases, "too few". The least well known come first.
 - **Examples** of the replay, taken in the project of the profile alone: the last 5 links found and the last 5 missed,
-  each with the two titles, the rank the model gave and the rank without it.
+  each with the two titles, the rank the model gave and the rank without it. The titles are read from the base when
+  the page is shown; the record holds the numbers of the work items alone (R62).
 - **The other uses**, a table: for each use its state (R35), its measure against the current method with the number of
   cases, its reliability (R13), its relative error (R45), the answers it got (R47), and the day of its last training.
 
@@ -847,8 +853,9 @@ keys until then: a key that changes nothing is not accepted.
   subject borne by one work item only teaches nothing and is not in the table of the subjects.
 - **A label renamed, added or removed**: the next training reads the labels as they are; the replay reads those of the
   day of each case, from the events of the base (R6).
-- **A training that ran while the page was read**: the page says the instant it was written, and "Update" shows the
-  next one.
+- **A training that ended while the page was read**: the page says the instant it was written; the next display shows
+  the new one.
+- **An example whose work item left the base**: its number alone is shown, with "no longer in the base".
 - **A base restored** (R44): it holds no adjusted vectors; the words serve until the next training (R60).
 - **A mention of a work item of a project that is not followed, or of an unknown number**: kept as text; it suggests
   nothing.
@@ -1052,9 +1059,10 @@ the others are planned.
 - R32, R60, the subject labels: a rare subject counts more than a frequent one, a workflow state is never a subject
   (`SubjectLabelsTest.kt::aRareSubjectCountsMore`, `SubjectLabelsTest.kt::aWorkflowStateIsNoSubject`,
   `SubjectLabelsTest.kt::readsTheThemesAndTheKey`).
-- R61: each state, in its order; the figures of the last training; no figure computed by the page nor invented; no title
-  of another project (`TrainingPageTest.kt::saysEachState`, `TrainingPageTest.kt::givesWhatTheModelLearnedFrom`,
-  `TrainingPageTest.kt::givesTheScoresWithTheirCases`, `TrainingPageTest.kt::saysNotMeasuredYet`,
+- R61: each state, in its order; the figures of the last training; no figure computed by the page nor invented; no
+  title of another project (`TrainingPageTest.kt::saysEachState`,
+  `TrainingPageTest.kt::givesWhatTheModelLearnedFrom`, `TrainingPageTest.kt::givesTheScoresWithTheirCases`,
+  `TrainingPageTest.kt::saysNotMeasuredYet`, `TrainingPageTest.kt::followsATraining`,
   `TrainingPageTest.kt::showsNoTitleOfAnotherProject`, `TrainingPageTest.kt::givesEveryDrawingAsATable`).
 - R62: a training leaves its record, a failed one too, without any text; the last of each day stays
   (`TrainingRecordTest.kt::recordsATraining`, `TrainingRecordTest.kt::recordsAFailure`,
@@ -1296,7 +1304,8 @@ refused, day; "Not unusual" is one of them). None is in an export of `exports-an
   `POST /learning/restore/give-up`. `POST /learning/train` is planned, and so are `POST /learning/packs/download`,
   `POST /learning/packs/file` (the file `file`) and `POST /learning/packs/remove` (the field `confirm`), each with the
   field `pack`.
-- `GET /learning/training` (the right "delivery"), planned: a read, for the page of R61.
+- `GET /learning/training` and `GET /learning/training/progress` (the right "delivery"), planned: reads, for the pages
+  of R61.
 - `GET /load` (the new right `load.read`, which no existing role gets by itself).
 - `POST /learning/answer` (the right of the page the proposal is on), for "Not this" and "Not unusual" (R47, R28).
 - `GET /milestones/<id>/what-if` ("delivery"), for the scenarios of R49: a read.
@@ -1360,8 +1369,9 @@ The first nine rows exist; the others are planned.
 - **The model is judged use by use** (2026-12-26): with the subject labels already read, the trained model passes the
   margin of R11 on the links for three trackers out of seven, and on the subject for the five that have subject
   labels. A single verdict would have hidden one or the other.
-- **The page "Training" never reloads by itself** (2026-12-26): a page that moves under its reader loses their place,
-  and a screen reader starts it again. "Update" is a link.
+- **The running training has a page of its own, as a synchronisation has** (2026-12-26, `dependencies.md` R42): a short
+  page that loads itself again every two seconds. The page "Training" never does: it is long, and a page that moves
+  under its reader loses their place, and a screen reader starts it again.
 - **The record of the trainings holds no text** (2026-12-26): it is in the copies, unlike the model, since past
   scores cannot be computed again, and it stays readable by whoever reads the page.
 - **HERMES reads no code** (2026-12-26): a subject label is its only sign of the part of the code touched. Reading the
@@ -1683,8 +1693,8 @@ To report when a wave is implemented:
   backfill.
 - `providers.md`: R32 answers every comment a person wrote among the notes it reads, where it answers the latest
   one today; the older comments are read in the background (R28).
-- `roles-permissions.md`: the right `load.read`, the addresses `/learning`, `/learning/training`, `/load` and the new
-  ones of § Interfaces, the inventory tests.
+- `roles-permissions.md`: the right `load.read`, the addresses `/learning`, `/learning/training`,
+  `/learning/training/progress`, `/load` and the new ones of § Interfaces, the inventory tests.
 - `settings.md`: the `learning` object and the sentences of its keys, `subjectLabels` included.
 - `dependencies.md`, `guards.md`, `dry-run.md`: the action "Add as blocker" (R51).
 - `categorisation.md`, `links.md`, `backlog.md`, `work-queues.md`, `weekly-report.md`: the proposals, the
