@@ -4,8 +4,8 @@ _Role: the order of the "To do" page as a list to follow from its first line to 
 can be taken, then what becomes possible once the lines above are done. Files covered: none yet; § Design names the
 planned ones. Tests: none yet; § Success criteria names them._
 
-Status: specified on 2026-12-26, not implemented; the code waits for the owner's approval of this spec and of the "To
-do" page (#28). Ticket: #198.
+Status: specified on 2026-12-26, not implemented; the owner settled its two open questions the same day. The code waits
+for the owner's approval of this spec and of the "To do" page (#28). Ticket: #198.
 
 ## 1. Business need
 
@@ -143,15 +143,17 @@ the page "Settings" says.
   above are cut first, then the items of R3 are placed.
 - **A near-final blocker blocks nothing**: an item whose only blocker is in "Almost finished" is not in "After
   unblocking". It is in the inconsistency "blocked state without blocker", since its label can be removed.
+- **An item in acceptance whose state is near-final stays in its acceptance queue** (2026-12-26, the owner's choice,
+  R1): the queue says who must act. Rejected: "Almost finished" for it too, which would gather everything but hide the
+  step of the acceptance.
+- **A queue that only near-final states feed is no longer given** (2026-12-26, the owner's choice, R1): in the example
+  profile it is "control and monitoring", fed by `state::review` alone, and "Almost finished" holds its items at the top
+  of the page. Rejected: leaving to their queue the states that the profile maps to one, and to "Almost finished" only
+  those mapped to none.
 
 ### Open questions
 
-- **An item in acceptance whose state is near-final** (R1): it stays in its acceptance queue, which says who must act
-  (recommended), or it goes to "Almost finished", which gathers everything but hides the step of the acceptance.
-- **A queue that only near-final states feed** (R1) stays empty, so the page no longer gives it. In the example profile
-  it is "control and monitoring", fed by `state::review` alone. Accept it, since "Almost finished" then holds the same
-  items, at the top of the page (recommended), or leave to their queue the states that the profile maps to one, and
-  "Almost finished" then holds only those mapped to none.
+None. The owner answered the two that were open on 2026-12-26: they are in "Decisions and pitfalls".
 
 ### Impacts on existing specs
 
