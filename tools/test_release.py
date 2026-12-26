@@ -56,6 +56,20 @@ class ReleaseTest(unittest.TestCase):
                 self.assertLess(refused, step.index("exit 1"))
                 self.assertLess(step.index("exit 1"), step.index("exit 0"))
 
+    def test_release_files_carry_the_notices(self):
+        """build R15: the image and the release hold the notices the build wrote, and each text the table names exists."""
+        self.assertIn('resolve("hermes/THIRD-PARTY-NOTICES.txt")', read("app/build.gradle.kts"))
+        release = read(".github/workflows/release.yml")
+        self.assertIn(":wall-e:thirdPartyNotices", release)
+        self.assertEqual(release.count('"wall-e-$VERSION-THIRD-PARTY-NOTICES.txt"'), 3)  # copied, summed, published
+        for line in read("gradle/third-party/works.txt").splitlines():
+            if line and not line.startswith("#"):
+                with self.subTest(work=line):
+                    where, _, licence, text = (cell.strip() for cell in line.split("|"))
+                    self.assertLessEqual(set(where.split(", ")), {"app", "wall-e"})
+                    self.assertTrue(licence)
+                    self.assertTrue(not text or (ROOT / text).is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

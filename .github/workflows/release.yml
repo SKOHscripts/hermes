@@ -157,7 +157,7 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - uses: ./.github/actions/resolve-plugins
       - name: linuxX64 tests and the release binary
-        run: ./gradlew --no-daemon linuxX64Test :wall-e:linkReleaseExecutableLinuxX64
+        run: ./gradlew --no-daemon linuxX64Test :wall-e:linkReleaseExecutableLinuxX64 :wall-e:thirdPartyNotices
       - name: Version and libraries of the binary
         run: |
           bin=wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe
@@ -170,11 +170,13 @@ jobs:
       - name: Release name of the binary
         env:
           VERSION: ${{ inputs.version }}
-        run: cp wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe "wall-e-$VERSION-linux-x64"
+        run: |
+          cp wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe "wall-e-$VERSION-linux-x64"
+          cp wall-e/build/notices/THIRD-PARTY-NOTICES.txt "wall-e-$VERSION-THIRD-PARTY-NOTICES.txt"
       - uses: actions/upload-artifact@v6
         with:
           name: wall-e-binary
-          path: wall-e-${{ inputs.version }}-linux-x64
+          path: wall-e-${{ inputs.version }}-*
           retention-days: 1
           if-no-files-found: error
 
@@ -199,10 +201,12 @@ jobs:
           set -euo pipefail
           cd files
           chmod +x "wall-e-$VERSION-linux-x64"
-          sha256sum "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" > SHA256SUMS
+          sha256sum "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" \
+            "wall-e-$VERSION-THIRD-PARTY-NOTICES.txt" > SHA256SUMS
           cat SHA256SUMS
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "HERMES $VERSION" \
-            --notes-file release-notes.md "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" SHA256SUMS
+            --notes-file release-notes.md "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" \
+            "wall-e-$VERSION-THIRD-PARTY-NOTICES.txt" SHA256SUMS
       # Release Please creates no release (skip-github-release), and opens no release pull request while a merged one is
       # still marked pending.
       - name: Mark the release pull request as tagged
