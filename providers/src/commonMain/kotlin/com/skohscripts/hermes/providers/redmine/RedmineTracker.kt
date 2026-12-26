@@ -141,7 +141,7 @@ class RedmineTracker(
 
     companion object {
         /** What a role needs to write a request (guards R11). */
-        val REQUEST_TRACKER_WRITE: Set<String> = setOf("repository.manage")
+        val REQUEST_TRACKER_WRITE: Set<String> = setOf("project.manage")
 
         /** The attachments of a Textile description (guards R4): a link compares whole, an inline image by its file name. */
         val ATTACHMENTS: List<Regex> = listOf(

@@ -1,24 +1,44 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.core.CurrentRole
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.Request
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.priorities.SheetCell
+import com.skohscripts.hermes.core.profile.MarkerSettings
+import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.core.roles.PASSWORD_ROUNDS
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.roles.READER
 import com.skohscripts.hermes.core.roles.rolesOfFile
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.reports.writeWorkbook
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.install
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.encodeToString
 import java.io.File
 import java.nio.file.Files
@@ -30,6 +50,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class RolesPagesTest {
     private val example = parseProfile(File("../profiles/example.json").readText())
@@ -185,6 +206,82 @@ class RolesPagesTest {
         val admin = client.signIn("Admin", "administrator")
         assertEquals(listOf(HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK), listOf("/work-items", "/links", "/roles").map { client.page(it, admin).status })
         assertFalse("aria-disabled" in client.page("/links", admin).bodyAsText())
+    }
+
+    /** roles-permissions R10: what a page writes passes the write lock with the rights of the person: a role that only writes the links changes neither tracker, an import and a page that forgets to ask included; the administrator and an application without role write, in the request and in the synchronisation that outlives it. */
+    @Test
+    fun givesTheRightsToTheWriteLock() = testApplication {
+        val project = example.deliveryTracker.project
+        val profile = example.copy(requestTracker = example.requestTracker!!.copy(steeringSection = SteeringSectionSettings(MarkerSettings("<!-- S:START -->", "<!-- S:END -->"), listOf("Resolved"))))
+        val fake = FakeGitLab(TEST_TOKEN)
+        val connector = GitLabTracker(example.deliveryTracker.apiUrl, project, TEST_TOKEN, mockClient(fake), descriptionWrites(profile, store), retries = 0)
+        val seen = mutableListOf<Set<String>?>()
+        val tracker = object : DeliveryTracker by connector {
+            override suspend fun update(number: Long, change: WorkItemChange): WorkItem {
+                seen += currentCoroutineContext()[CurrentRole]?.capabilities
+                return connector.update(number, change)
+            }
+        }
+        val requests = StubRequests(mutableMapOf(), emptyMap()).apply { writable = true }
+        val refused = mutableListOf<String>()
+        val notice = Notice()
+        val dryRun = writing(profile, store)
+        val sync = LinkSync(profile, store, dryRun, requests, tracker = tracker)
+        application {
+            install(RoleGate) { roles = this@RolesPagesTest.roles }
+            rolesPages(roles, notice)
+            linksPage(profile, store, notice, sync)
+            workbookPages(profile, store, notice, sync)
+            syncPage(profile, store, notice, sync, tracker, {}, dryRun, patience = Duration.INFINITE)
+            routing {
+                post("/links/later") {
+                    for (write in listOf<suspend () -> Unit>({ tracker.update(12, WorkItemChange(description = "Goal and more")) }, { requests.updateDescription(101) { "Other" } })) {
+                        try {
+                            write()
+                        } catch (e: TrackerException) {
+                            refused += e.message.orEmpty()
+                        }
+                    }
+                }
+            }
+        }
+        val client = createClient { followRedirects = false }
+        val links = LinkStore(store, profile.deliveryTracker)
+        links.change { listOf(RequestLink(101, listOf(12))) }
+
+        /** Whether the work item and the request were written once [act] is done on trackers that hold no block. */
+        suspend fun writes(act: suspend () -> Unit): Pair<Boolean, Boolean> {
+            fake.addProject(project, listOf(WorkItem(12, "Export", WorkItemState.OPEN, "https://gitlab.example.org/$project/-/issues/12", "Goal", projectId = 1)))
+            requests.requests[101] = Request(101, "Export", "New", "Batch A")
+            requests.written.clear()
+            act()
+            return (fake.workItem(project, 12).description != "Goal") to requests.written.isNotEmpty()
+        }
+        suspend fun import(cookie: String) {
+            val sheet = writeWorkbook("prioritisation", listOf(listOf(SheetCell("requestId"), SheetCell("priority:bo")), listOf(SheetCell(number = 101.0), SheetCell(number = 1.0))))
+            client.submitFormWithBinaryData("/links/import", formData { append("workbook", sheet, Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"priorities.xlsx\"") }) }) { header(HttpHeaders.Cookie, cookie) }
+        }
+        val both = true to true
+        val neither = false to false
+        assertEquals(both, writes { client.form("/links/sync") })
+
+        roles.save(mapOf("Admin" to roles.role(everything, "administrator"), "Links" to roles.role(listOf(Permission.LINKS_WRITE), "links-pass")))
+        val editor = client.signIn("Links", "links-pass")
+        for (path in listOf("/links/sync", "/links/101/sync")) {
+            assertEquals(neither, writes { assertParts(client.form(path, cookie = editor).bodyAsText(), "it lacks the right &quot;Project: manage the milestones, the themes and the sync&quot;.") })
+        }
+        assertEquals(neither, writes { import(editor) })
+        assertParts(client.page("/links/import", editor).bodyAsText(), "<p>No sync ran: your role lacks the right &quot;Project: manage the milestones, the themes and the sync&quot;.</p>")
+        // A page that would write though it only asks for the links: the locks stop it.
+        assertEquals(neither, writes { client.form("/links/later", cookie = editor) })
+        assertEquals(listOf("project.manage, workItems.write", "project.manage").map { "the current role may not write to the tracker: it has none of the capabilities $it. The personal token does not change this: the role is at fault." }, refused)
+
+        val admin = client.signIn("Admin", "administrator")
+        for (path in listOf("/links/sync", "/links/101/sync", "/sync")) {
+            assertEquals(both, writes { client.form(path, cookie = admin) }, path)
+            assertEquals(everything.map { it.key }.toSet(), seen.last(), path)
+        }
+        assertEquals(both, writes { import(admin) })
     }
 
     /** roles-permissions R12, R13, R14, R15: the roles page lists the roles, their rights and their state in chips, and who can do what; its form creates a role from a preset, from the boxes or as a reader, and replaces one; the last administrator is neither deleted nor demoted; the roles are exported without any password. */

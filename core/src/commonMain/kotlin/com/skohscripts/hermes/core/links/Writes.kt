@@ -130,9 +130,10 @@ suspend fun writeWorkItems(
 
 /**
  * Sends to [tracker] the [planned] writes that [writeWorkItems] left in a [PlanningTracker], in order (dry-run R6), and
- * answers what they did as it would; a failure is told to [failed] and does not stop the others.
+ * answers what they did as it would; the block between [markers] goes into the description of now, not into the one the
+ * plan read (links R22). A failure is told to [failed] and does not stop the others.
  */
-suspend fun sendWorkItems(planned: List<PlannedChange>, tracker: DeliveryTracker, failed: (String) -> Unit): WriteResult {
+suspend fun sendWorkItems(planned: List<PlannedChange>, tracker: DeliveryTracker, markers: Markers?, failed: (String) -> Unit): WriteResult {
     val written = mutableListOf<WorkItem>()
     val errors = mutableMapOf<Long, String>()
     var related = 0
@@ -141,7 +142,7 @@ suspend fun sendWorkItems(planned: List<PlannedChange>, tracker: DeliveryTracker
             is PlannedChange.Update -> {
                 val number = write.after.number
                 try {
-                    written += tracker.update(number, write.change)
+                    written += tracker.update(number, write.change.onLive(number, tracker, markers))
                 } catch (e: TrackerException) {
                     errors[number] = "work item #$number: ${e.message}"
                     failed(errors.getValue(number))
@@ -157,6 +158,12 @@ suspend fun sendWorkItems(planned: List<PlannedChange>, tracker: DeliveryTracker
         }
     }
     return WriteResult(written, errors, related)
+}
+
+/** This change of work item [number], its block between [markers] put into the description it has now: what was typed or removed since the plan stays (links R22). */
+private suspend fun WorkItemChange.onLive(number: Long, tracker: DeliveryTracker, markers: Markers?): WorkItemChange {
+    val block = markers?.region?.find(description ?: return this)?.value ?: return this
+    return copy(description = replaceOrAppendBlock(tracker.workItem(number).description, block, markers))
 }
 
 /** GitLab refuses with 422 to relate a parent and its child: the pair is linked already (links R13). */

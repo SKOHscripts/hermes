@@ -145,7 +145,7 @@ class CurrentRole(val capabilities: Set<String>) : AbstractCoroutineContextEleme
 }
 
 /** The capabilities a write to a delivery tracker requires, one of them enough (providers R14). */
-val DELIVERY_TRACKER_WRITE: Set<String> = setOf("issues.write", "repository.manage")
+val DELIVERY_TRACKER_WRITE: Set<String> = setOf("workItems.write", "project.manage")
 
 /** A write recorded instead of sent, for the shadow run (providers R15): the shape of the conformance journal. */
 data class PlannedWrite(val method: String, val path: String, val body: JsonObject?)

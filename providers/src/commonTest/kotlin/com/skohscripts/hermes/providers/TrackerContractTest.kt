@@ -286,8 +286,8 @@ class TrackerContractTest {
     /** providers R14, R16: a role lacking both capabilities is refused; one capability, or no role at all, passes. */
     @Test
     fun locksWritesTheRoleLacks() = runTest {
-        val refusal = "the current role may not write to the tracker: it has none of the capabilities issues.write, " +
-            "repository.manage. The personal token does not change this: the role is at fault."
+        val refusal = "the current role may not write to the tracker: it has none of the capabilities project.manage, " +
+            "workItems.write. The personal token does not change this: the role is at fault."
         for ((name, tracker) in connectors()) {
             for (role in listOf(setOf("links.write"), emptySet())) {
                 withContext(CurrentRole(role)) {
@@ -296,7 +296,7 @@ class TrackerContractTest {
                 }
             }
             assertEquals(seed[2], tracker.workItem(2), name)
-            withContext(CurrentRole(setOf("repository.manage"))) { tracker.update(2, WorkItemChange(milestoneId = 4)) }
+            withContext(CurrentRole(setOf("project.manage"))) { tracker.update(2, WorkItemChange(milestoneId = 4)) }
             assertEquals("Release 1", tracker.workItem(2).milestone, name)
             assertEquals(seed[2], tracker.update(2, WorkItemChange(milestoneId = 0)), name)
         }

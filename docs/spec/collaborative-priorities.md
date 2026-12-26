@@ -139,7 +139,8 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
   with a link to their list (`dry-run.md` R7, R9). Else the report says why no sync ran: "No
   sync ran: the import changed no request that had a link.", "No sync ran: synchronise the links the import
   created, once their work items are given.", or "No sync ran: the key of the request tracker is not known."
-  (PRI-06).
+  (PRI-06). Before that last reason, a role that may not synchronise (`roles-permissions.md` R10) reads "No sync ran:
+  your role lacks the right "<right>".", and its import is kept.
 
 ### Business rules and data
 
@@ -213,7 +214,8 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
 - R13: the import of an exported and edited workbook, its report shown once, the refused sheet, the file that is
   no workbook, and the refusals (`WorkbookPagesTest.kt::importsAWorkbook`).
 - R15: the sync after an import and its sentence, and the three reasons for none
-  (`WorkbookPagesTest.kt::synchronisesAfterAnImport`).
+  (`WorkbookPagesTest.kt::synchronisesAfterAnImport`); the reason of the role is
+  tested with `roles-permissions.md` R10.
 - R14: the section, its link with the filters, and the three states of the last import
   (`WorkbookPagesTest.kt::saysWhenTheLastImportWas`); the key of the profile
   (`ProfileTest.kt::readsTheStakeholders`).
@@ -326,11 +328,14 @@ when it starts.
 - **The words of the steering block are in the profile** (2026-12-19, #149): the reference writes the block in
   its own language, and a block in other words would differ from every block the tracker holds: the first sync
   after the cutover would rewrite the description of every linked work item and notify everyone. With the
-  reference's words in the profile, that sync writes nothing. The defaults are English.
+  reference's words in the profile, that sync rewrites only the blocks named in the two entries below. The defaults
+  are English.
 - **A cell of the block is made safe** (2026-12-19, #149): the reference writes a comment as it is, and a line
-  break or a "|" breaks the table. The work items whose block holds one are rewritten once.
+  break or a "|" breaks the table; it also keeps a space at either end of a value, which HERMES drops. The work items
+  whose block holds one are rewritten once, at the first sync after the cutover (accepted by the owner, 2026-12-26, #28).
 - **The requests of a block are in the order of their numbers**: the reference lists them in the order of its
-  database, which nothing else shows.
+  database, which nothing else shows. The work items linked to several requests whose block has another order are
+  rewritten once, at the first sync after the cutover (accepted by the owner, 2026-12-26, #28).
 - **Pitfall: a cell that links is a text**: the library writes a link with its text, so the request of a row is
   the text "101" when the profile gives the requests an address, and the import reads both.
 - **Pitfall: the first sheet is imported, whatever its name**, as the reference imports the active one: a

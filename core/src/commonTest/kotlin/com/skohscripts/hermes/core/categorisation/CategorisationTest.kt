@@ -83,7 +83,7 @@ class CategorisationTest {
         assertEquals(Triple(0, 100, emptyList<Long>()), Triple(empty.counts.total, empty.counts.percentComplete, empty.rows.map { it.item.number }))
     }
 
-    /** categorisation R8: a wanted label replaces the labels of its scope, a configured prefix or what precedes its last double colon; a label already there is left, and one without scope is only added. */
+    /** categorisation R8: a wanted label replaces the labels of its scope, a configured prefix or what precedes its last double colon; a label already there is left, and one without scope is only added; a theme comes with the parents that the item lacks. */
     @Test
     fun plansScopedLabels() {
         assertEquals("kind::", labelScope("kind::bug", emptyList()))
@@ -99,6 +99,11 @@ class CategorisationTest {
             scopedLabelChange(listOf("team:alpha", "team:beta", "kind::bug"), listOf("team:gamma"), listOf("team:")),
         )
         assertEquals(LabelChanges(listOf("urgent"), emptyList()), scopedLabelChange(listOf("team:alpha"), listOf("urgent", " ", "urgent"), emptyList()))
+
+        val themes = ThemeSettings("theme:", ":")
+        assertEquals(LabelChanges(listOf("theme:a:b:c", "theme:a:b"), emptyList()), scopedLabelChange(listOf("theme:a", "theme:d"), listOf("theme:a:b:c"), emptyList(), themes))
+        // A parent is never what an exclusive criterion replaces.
+        assertEquals(LabelChanges(listOf("theme:a:b"), listOf("theme:d")), scopedLabelChange(listOf("theme:a", "theme:d"), listOf("theme:a:b"), listOf("theme:"), themes))
     }
 
     /** categorisation R9: the labels under the prefix that the workflow states share, when neither a state nor the blocked label, counted and ordered; nothing without a shared prefix. */

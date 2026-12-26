@@ -47,7 +47,7 @@ taken alone.
 ### Users and roles
 
 - **The steering person** reads every page over the whole product or one tracker, and confirms or refuses the links,
-  the subjects and the releases that HERMES proposes (right `issues.write`).
+  the subjects and the releases that HERMES proposes (right `workItems.write`).
 - **The administrator** (right "settings and roles") declares the trackers, their access and their tokens, and
   confirms the people (R32).
 - **A team member** reads the pages, as today.

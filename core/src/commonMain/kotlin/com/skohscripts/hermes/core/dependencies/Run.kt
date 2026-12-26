@@ -184,21 +184,20 @@ class DependencyRun(
     }
 
     /**
-     * Sends each write on its own (R22): a failure is kept with its write, and the next ones are sent. They go [to] the
+     * Sends each write on its own (R22): a failure is kept with its write, and the next ones are sent; a write that has
+     * nothing left to send gives no result. They go [to] the
      * tracker the run was planned on, or to the one behind it when a planning tracker held the plan (dry-run R6).
      */
     suspend fun apply(writes: List<RunWrite>, to: DeliveryTracker = tracker): List<RunResult> {
         val created = mutableMapOf<Long, Long>()
-        return writes.map { write ->
-            val error = try {
-                send(write, to, created)
-                null
+        return writes.mapNotNull { write ->
+            try {
+                RunResult(write, null).takeIf { send(write, to, created) }
             } catch (e: TrackerException) {
-                e.message
+                RunResult(write, e.message)
             } catch (e: NotSent) {
-                e.message
+                RunResult(write, e.message)
             }
-            RunResult(write, error)
         }
     }
 
@@ -357,9 +356,9 @@ class DependencyRun(
 
     /**
      * One write (R22): a description is read again, kept when it changed, and its sync marker set from the links present.
-     * The identifiers of the milestones [created] replace the planned ones (R44).
+     * The identifiers of the milestones [created] replace the planned ones (R44). Answers whether there was something to send.
      */
-    private suspend fun send(write: RunWrite, tracker: DeliveryTracker, created: MutableMap<Long, Long>) {
+    private suspend fun send(write: RunWrite, tracker: DeliveryTracker, created: MutableMap<Long, Long>): Boolean {
         val number = write.item
         when {
             write.link != null -> {
@@ -384,13 +383,17 @@ class DependencyRun(
                     if (!descriptionsEquivalent(live.description, write.read)) throw NotSent("the description changed since it was read: rewrite deferred to the next run")
                     if (write.syncLinks) {
                         val present = tracker.links(number).filter { it.type == LinkType.IS_BLOCKED_BY && it.projectId == live.projectId }
-                        change = change.copy(description = withSyncMarker(description, present.map { it.number }))
+                        // A link that the tracker refuses at every run leaves the marker, and perhaps the text already there.
+                        change = change.copy(description = withSyncMarker(description, present.map { it.number }).takeUnless { descriptionsEquivalent(it, live.description) })
                     }
                 }
-                if (change != WorkItemChange()) tracker.update(number, change)
+                val left = change != WorkItemChange()
+                if (left) tracker.update(number, change)
                 if (planned != null && planned !in created) throw NotSent("the milestone was not created, so it is not set")
+                return left
             }
         }
+        return true
     }
 
     /** [description] with its sync marker recording [numbers], sorted without duplicates (R22). */
@@ -405,7 +408,7 @@ class DependencyRun(
 }
 
 /** The ancestors of the theme labels of [labels] that they lack, once each, in order (R16). */
-private fun ancestors(labels: List<String>, themes: ThemeSettings): List<String> {
+internal fun ancestors(labels: List<String>, themes: ThemeSettings): List<String> {
     val missing = mutableListOf<String>()
     for (label in labels) {
         if (!label.startsWith(themes.prefix)) continue

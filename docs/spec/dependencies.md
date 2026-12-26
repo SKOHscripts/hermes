@@ -219,7 +219,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   again just before, and when its description is no longer equivalent (R4) to the one read by R15, the write fails
   with "the description changed since it was read: rewrite deferred to the next run"; the sync marker of a rewrite
   planned by R17 is set to the item's "is blocked by" links of its own project, read just then and sorted, so that a
-  link that failed is tried again at the next run; then the connector guards the text against the live one
+  link that failed is tried again at the next run; a text that this marker makes equivalent (R4) to the live one is not
+  sent, and the write counts neither as sent nor as failed; then the connector guards the text against the live one
   (`providers.md` R12) and may refuse it. A write that fails, for any error the connector gives, keeps that error,
   and the next writes are sent, those of the same item included; a cancellation stops the run.
 - **R23.** When the run has planned, it gives its caller the journal (DEP-13): the number of items read, the notes in
@@ -512,8 +513,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - R21: on the in-memory connector, without labels and links, only milestones and descriptions are planned
   (`DependencyRunTest.kt::leavesOutWhatTheTrackerLacks`).
 - R22: a failed write keeps its error and the next ones are sent; a changed description is deferred; the marker
-  records the links present; the connector in plan mode records the same writes as the stub receives
+  records the links present; a link refused at every run sends no description; the connector in plan mode records the same writes as the stub receives
   (`DependencyRunTest.kt::appliesEachWriteOnItsOwn`, `DependencyRunTest.kt::defersAChangedDescription`,
+  `DependencyRunTest.kt::sendsNoDescriptionForARefusedLinkAlone`,
   `DependencyRunTest.kt::plansTheSameWritesInPlanMode`).
 - R23: the journal's count, notes, steps, texts and planned items (`DependencyRunTest.kt::plansTheStepsInOrder`,
   `DependencyRunTest.kt::appliesEachWriteOnItsOwn`).
@@ -877,6 +879,8 @@ string has at least one character, and every list holds strings of at least one 
   through in one cell, which a screen reader does not say. "Still blocking" and "Lifted" say it in the headings.
 - **No panel without an open item that declares a blocker** (2026-12-23, #114): a dependency between themes needs
   such an item, so this one test covers the reference's two ("no dependency and no blocked item").
+- **A refused link writes its item once, not at every run** (2026-12-26, #312): the plan marks the link it expects, so it
+  always finds a difference; what is sent is compared again once the marker holds the links that exist.
 - **The run applies the scope rule itself, and exclusive scoped labels are not a declared capability** (2026-12-23,
   #180): decision 0005 says that HERMES enforces the exclusivity where the tracker does not. The one write where the
   reference counted on the tracker is the blocked label, which replaces the state of its scope; the run now removes

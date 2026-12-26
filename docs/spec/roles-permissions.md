@@ -80,7 +80,9 @@ set of rights, and a page that a role may not use says so instead of acting.
 - **R10.** Every address asks for one right, by its path and its method (§ Business rules and data), and an
   address that the table does not name asks for "settings and roles". A request whose role lacks the right is
   answered 403 with "The role <role> cannot do this: it lacks the right "<right>"." and nothing is done (CFG-07,
-  CFG-20).
+  CFG-20). The rights of the person go with everything the request does, a synchronisation that outlives it included
+  (`dependencies.md` R41), to the write lock of the trackers (`guards.md` R11, `providers.md` R14), and end with it
+  (GRD-18). An application without administrator gives every right (R4); what no request started has no role.
 - **R11.** The navigation shows every page to everybody. The entry of a page the role may not read is not a link:
   it is greyed, marked as disabled, and says "Needs the right: <right>" (CFG-08). A heading of the navigation
   (`application-theme.md` R4) is greyed the same way only when the role may read none of its pages, and then says
@@ -139,6 +141,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/learning` | `delivery.read` | |
   | `/settings` | `settings.own` | |
   | `/settings/secrets`, `/settings/menu-entry` (`desktop.md` R5) | | `settings.own` |
+  | `/links/sync`, `/links/<request>/sync` | | `project.manage` |
   | `/links` and under | `links.read` | `links.write` |
   | `/release-notes` and under | `releaseNotes.read` | `releaseNotes.write` |
   | `/refresh`, `/refresh/history` | | `delivery.read` |
@@ -188,7 +191,9 @@ set of rights, and a page that a role may not use says so instead of acting.
   password changed, the line of the role and the sign-out (`RolesPagesTest.kt::signsInAndOut`).
 - R9, R10, R11: the pages closed without cookie, a reader refused a form and a page with the sentence of the
   refusal, the greyed entries (`RolesPagesTest.kt::refusesWhatARoleMayNotDo`).
-- R10: the right of every address the application serves (`LaunchTest.kt::everyAddressAsksForARight`).
+- R10: the right of every address the application serves (`LaunchTest.kt::everyAddressAsksForARight`); the write lock of the
+  two trackers, for a role that only writes the links, the administrator and an application without role
+  (`RolesPagesTest.kt::givesTheRightsToTheWriteLock`).
 - R12 to R15: the page, the rights and the state of a role in chips, one that is not enabled outlined, the file of
   the roles as a neutral button, a role created from a preset, from boxes and from nothing, the two refusals, a role
   replaced, the deletions and the file (`RolesPagesTest.kt::managesTheRoles`).
@@ -218,7 +223,8 @@ set of rights, and a page that a role may not use says so instead of acting.
   (R16). All pure.
 - `app`, `RoleGate.kt`: `RoleStore`, the roles, the secret and the trace of the import in the local database;
   `hashed` and `RoleStore.verified`, the passwords (R3); the cookie (R7); `permissionFor`, the table of R10;
-  `RoleGate`, the Ktor plugin that every call passes (R4, R9, R10) and that gives the call its `Viewer`, which
+  `RoleGate`, the Ktor plugin that every call passes (R4, R9, R10), that runs the pages with the `CurrentRole` of the
+  write lock and that gives the call its `Viewer`, which
   `pagesNav` reads for the navigation and its line (R4, R8, R11).
 - `app`, `RolesPages.kt`: the sign-in pages (R5, R6, R8), the roles page and its forms (R12 to R15, R17), and
   `importRolesFile`, called at launch (R16).
@@ -270,9 +276,12 @@ time).
   list of sessions to keep.
 - **No "Secure" flag on the cookie**: the application speaks HTTP on the local machine. To revisit with the
   sharing.
-- **The whole sync asks for the management of the project**, where the reference asked for the right to write
-  the links: here it also runs the dependency run on every work item. The sync of the links alone, on the links
-  page, asks for the right to write the links.
+- **Every sync asks for the management of the project**, the sync of the links included (2026-12-26, #309): it writes on
+  both trackers. This reopens the first choice, which left the sync of the links to the right to write the links: with
+  the write lock closed (R10), such a role would read the requests and see each of its writes refused.
+- **The rights go to the lock in the coroutine context** (2026-12-26, #309): the lock was there from the start, but no
+  page said whose request it was, so it let every write pass. The gate is the one place that knows, and a page added
+  later has nothing to do.
 - **The sign-in page is not served to the gate's own redirection loop**: its three addresses and the sign-out
   ask for no right, signed in or not.
 - **A refusal names one right**, the one the address asks for: no address asks for one right among several.

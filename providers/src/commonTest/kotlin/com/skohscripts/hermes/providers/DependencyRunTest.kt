@@ -407,6 +407,22 @@ class DependencyRunTest {
         assertEquals("#72 LINKS: \"blocked by\" link to #73", run(tracker, quiet).plan().writes.journal(RunStep.LINKS).first())
     }
 
+    /** dependencies R22: a link that the tracker refuses at every run is tried again, and the description is not sent again when its marker was all that differed. */
+    @Test
+    fun sendsNoDescriptionForARefusedLinkAlone() = runTest {
+        val stub = stub(item(72, section("#73")), item(73))
+        val tracker = gitlab(stub)
+        val refusing = object : DeliveryTracker by tracker {
+            override suspend fun addLink(number: Long, target: Long, type: LinkType) = throw TrackerException(TrackerError.HttpStatus(409))
+        }
+        suspend fun pass() = run(refusing, quiet).let { it.apply(it.plan().writes) }.map { it.error }
+        // The first pass also writes the section and the two priorities.
+        assertEquals(listOf("the tracker answered HTTP 409", null, null, null), pass())
+        val sent = stub.writes.size
+        assertEquals(listOf<String?>("the tracker answered HTTP 409"), pass())
+        assertEquals(sent, stub.writes.size)
+    }
+
     /** dependencies R44: with its option and a day, the run creates a missing release once, due in working days, and sets it on every item that needs it; a creation refused leaves the milestone out and sends the rest. */
     @Test
     fun createsTheMissingReleases() = runTest {

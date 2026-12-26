@@ -58,7 +58,7 @@ configured address.
   links and their sync are the callers of the request-tracker connector.
 - **Team members** who write in the tracker: their descriptions are protected by the guards, and nothing they made is
   ever deleted.
-- **Roles** of the application (settings slice): a write needs the capability `issues.write` or `repository.manage`.
+- **Roles** of the application (settings slice): a write needs the capability `workItems.write` or `project.manage`.
 - **The owner** runs the shadow run (A1) against the reference tracker.
 
 ### Requirements
@@ -158,11 +158,11 @@ configured address.
   write; an unchanged description is not backed up, and a backup that fails is ignored and the write is sent (GRD-07,
   the caller's side; GRD-15).
 - **R14.** When the connector is about to send a request, it asks the role write lock (`guards.md` R11) with the
-  request's method and path, the capabilities a write to the delivery tracker requires (`issues.write` or
-  `repository.manage`), and the current role's capabilities, which the caller sets for the length of an interactive
+  request's method and path, the capabilities a write to the delivery tracker requires (`workItems.write` or
+  `project.manage`), and the current role's capabilities, which the caller sets for the length of an interactive
   request and which are absent anywhere else (start-up, WALL-E, tests, batch runs). A refused request is not sent and
-  fails with "the current role may not write to the tracker: it has none of the capabilities issues.write,
-  repository.manage. The personal token does not change this: the role is at fault." The GitLab connector declares
+  fails with "the current role may not write to the tracker: it has none of the capabilities project.manage,
+  workItems.write. The personal token does not change this: the role is at fault." The GitLab connector declares
   one read-only path, `/api/graphql`, the query endpoint, where it sends queries only (R28): every other request it
   sends with a method other than GET, HEAD or OPTIONS is a write for the lock (GRD-09, GRD-17). While the dry run of
   the application is on, a write does not reach the connector, whichever it is: the lock of `dry-run.md` R1 stands in
@@ -356,7 +356,7 @@ configured address.
   references that the connector declares, and refuses as in R12; the description before is handed to the backup of the
   caller, which the store keeps under the address of the tracker and no project (GRD-14, `storage.md` R5), and a backup
   that fails never blocks the write (GRD-15); then one `PUT` sends the description alone. It is not tried again (R7).
-  The role of the interactive request must have "repository.manage" (R14, `guards.md` R11), or nothing is read, saved or
+  The role of the interactive request must have "project.manage" (R14, `guards.md` R11), or nothing is read, saved or
   sent. The errors are those of R20.
 
 #### The network of the application
@@ -408,8 +408,8 @@ configured address.
   instead of shifting the pages already read.
 - **Retries**: 3 by default, 0 or more; the wait before retry k (from 1) is 0.5 s × 2^(k−1).
 - **Time-out**: 20 s per attempt, connection included.
-- **What a write requires**: the capability `issues.write` or `repository.manage` (at least one); the names are the
-  fixture's (`guards/writeLock.json`), which the roles of the settings slice define.
+- **What a write requires**: the capability `workItems.write` or `project.manage` (at least one); the names are the
+  rights of the application (`roles-permissions.md` R1); the fixture `guards/writeLock.json` keeps those of the reference.
 - **Managed regions**: the steering markers and the accepted spellings of the blocked-by heading, values of the profile (`guards.md` § Business
   rules), given by the caller when it builds the connector; the profile keys come with the slice that reads them first.
 - **Backup**: a function of the caller, given the work item's number in decimal and the previous description; keeping

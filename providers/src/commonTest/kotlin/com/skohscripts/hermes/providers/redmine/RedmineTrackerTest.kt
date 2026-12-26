@@ -157,13 +157,13 @@ class RedmineTrackerTest {
         for ((new, lost) in listOf("" to "the whole description would be erased", "Goal, see !screen.png! More é" to "attachments would disappear: plan.pdf", "attachment:plan.pdf" to "attachments would disappear: screen.png")) {
             assertTrue(lost in failure { tracker.updateDescription(1) { new } }.message!!, lost)
         }
-        val refusal = "the current role may not write to the tracker: it has none of the capabilities repository.manage. The personal token does not change this: the role is at fault."
-        withContext(CurrentRole(setOf("issues.write", "links.write"))) { assertEquals(refusal, failure { tracker.updateDescription(1) { "$it!" } }.message) }
+        val refusal = "the current role may not write to the tracker: it has none of the capabilities project.manage. The personal token does not change this: the role is at fault."
+        withContext(CurrentRole(setOf("workItems.write", "links.write"))) { assertEquals(refusal, failure { tracker.updateDescription(1) { "$it!" } }.message) }
         assertEquals("the tracker does not support description writes", failure { tracker().updateDescription(1) { "$it!" } }.message)
         assertEquals("request #9 was not found (HTTP 404)", failure { tracker.updateDescription(9) { "$it!" } }.message)
         assertEquals(1 to 1, fake.writeAttempts to saved.size)
 
-        withContext(CurrentRole(setOf("repository.manage"))) { assertTrue(tracker.updateDescription(1) { "$it!" }) }
+        withContext(CurrentRole(setOf("project.manage"))) { assertTrue(tracker.updateDescription(1) { "$it!" }) }
         val unsaved = RedmineTracker(API, KEY, client, descriptionWrites = DescriptionWrites(writes.steering, emptyList()) { _, _ -> error("the disk is full") })
         assertTrue(unsaved.updateDescription(1) { "$it!" })
         assertEquals("$goal\n\nMore é!!", fake.description(1))

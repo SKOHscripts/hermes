@@ -148,6 +148,25 @@ class LinkSyncTest {
         assertEquals(emptyList(), writeWorkItems(links, delivery, rules.copy(steeringBlock = null), failures::add).written)
     }
 
+    /** links R22: the block goes into the description the work item has when it is sent: a line removed and a section edited since the plan stay as the team left them. */
+    @Test
+    fun putsTheBlockInTheLiveDescription() = runTest {
+        val markers = Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->")
+        val old = "${markers.start}\nold block\n${markers.end}"
+        val rules = LinkWrites(relatedLinks = false, steeringBlock = SteeringBlockSettings(), steeringMarkers = markers)
+        val link = RequestLink(101, listOf(5, 6), subject = "Export", syncedAt = "T1")
+        val delivery = LabelTracker(listOf(WorkItem(5, "Item 5", WorkItemState.OPEN, "", "Goal\nObsolete\n\n## Blocked by\n- #7\n\n$old"), WorkItem(6, "Item 6", WorkItemState.OPEN, "", "Goal")))
+        val planning = PlanningTracker(delivery)
+        writeWorkItems(listOf(link), planning, rules, failures::add, now = "2026-03-18T09:00:00Z")
+
+        delivery.update(5, WorkItemChange(description = "Goal\n\n## Blocked by\n- #7\n- #8\n\n$old"))
+        sendWorkItems(planning.writes, delivery, markers, failures::add)
+        val block = steeringBlock(listOf(link), emptyList(), SteeringBlockSettings(), markers, null, "2026-03-18T09:00:00Z")
+        assertEquals("Goal\n\n## Blocked by\n- #7\n- #8\n\n$block", delivery.workItem(5).description)
+        assertEquals("Goal\n\n$block\n", delivery.workItem(6).description)
+        assertEquals(emptyList(), failures)
+    }
+
     /** links R28, R29: a sync writes the section of each request it read, the next one writes nothing though each write moved the time of its request; a section goes in the description as it is when it is sent; a refusal stops no other. */
     @Test
     fun writesTheSectionsOnce() = runTest {
@@ -247,7 +266,7 @@ class LinkSyncTest {
         writeWorkItems(links, planning, rules, failures::add)
         assertEquals(emptyList<Long>() to emptyList<Pair<Long, Long>>(), delivery.updated to delivery.added)
         assertEquals(emptyList(), failures)
-        assertEquals(atOnce.first, sendWorkItems(planning.writes, delivery, failures::add))
+        assertEquals(atOnce.first, sendWorkItems(planning.writes, delivery, null, failures::add))
         assertEquals(atOnce.second.updated to atOnce.second.added, delivery.updated to delivery.added)
         assertEquals(atOnce.second.read, delivery.read)
         assertEquals(said, failures)
@@ -255,7 +274,7 @@ class LinkSyncTest {
         // A work item that disappeared since the plan is an error of its own.
         failures.clear()
         val change = WorkItemChange(addLabels = listOf("a"))
-        val result = sendWorkItems(listOf(PlannedChange.Update(item(9), item(9, "a"), change), PlannedChange.Update(item(5), item(5, "a"), change)), delivery, failures::add)
+        val result = sendWorkItems(listOf(PlannedChange.Update(item(9), item(9, "a"), change), PlannedChange.Update(item(5), item(5, "a"), change)), delivery, null, failures::add)
         assertEquals(mapOf(9L to "work item #9: work item #9 was not found (HTTP 404)") to listOf(5L), result.errors to result.written.map { it.number })
         assertEquals(listOf("work item #9: work item #9 was not found (HTTP 404)"), failures)
     }

@@ -63,7 +63,8 @@ fixing a row each need their right (`roles-permissions.md` R10).
 - **R8.** When labels are wanted on a work item, HERMES plans the labels to add, those the item lacks, once each,
   and the labels to remove: for each wanted label, the labels of the item that share its *scope*, itself apart. The
   scope of a label is the longest of the given prefixes that starts it, else the label up to its last double colon,
-  included, else nothing, and a label without scope removes none (TRI-14).
+  included, else nothing, and a label without scope removes none (TRI-14). A theme to add brings, in the same change, the
+  parents that the item lacks, as in the edit form (`backlog.md` R9), and none of its parents is removed.
 - **R9.** When the profile names workflow states (`dependencies.workflowStates`) that share a prefix ending with a
   double colon, HERMES lists the labels under that prefix, whatever the case, that cached work items carry and
   that are neither a workflow state, whatever the case, nor the blocked label, each with the number of items that
@@ -142,13 +143,14 @@ fixing a row each need their right (`roles-permissions.md` R10).
   (`CategorisationTest.kt::tellsWhatIsMissing`).
 - R4, R5, R6, R7: the window, the counts, each filter, both orders, the values offered
   (`CategorisationTest.kt::buildsTheView`, and the replay of `conformance.md`).
-- R8: a value replaced in its scope, a label already there, a configured prefix, a label without scope
+- R8: a value replaced in its scope, a label already there, a configured prefix, a label without scope, a theme with its
+  parents
   (`CategorisationTest.kt::plansScopedLabels`, and the replay).
 - R9: the labels counted and ordered, no common prefix (`CategorisationTest.kt::listsUnknownStateLabels`, and the
   replay).
 - R10: the page, its figures, its choices and what each sends, its rows and their chips, its hints, a window that
   the list does not offer, and a profile without criteria (`CategorisationPageTest.kt::listsWhatToCategorise`).
-- R11: an exclusive value replaced, a value added, nothing to change, a label that is no value, a failure, the
+- R11: an exclusive value replaced, a value added, a theme and its parents in one write, nothing to change, a label that is no value, a failure, the
   return address, 404 and 403 (`CategorisationPageTest.kt::fixesARow`).
 
 ### Out of scope / deferred
@@ -204,7 +206,7 @@ fun impreciseThemes(labels: List<String>, known: Set<String>, themes: ThemeSetti
 fun categorise(item: WorkItem, criteria: List<Criterion>, known: Set<String>, themes: ThemeSettings?): Categorised
 fun triageView(items: List<WorkItem>, criteria: List<Criterion>, themes: ThemeSettings?, query: TriageQuery, today: String): TriageView
 fun labelScope(label: String, prefixes: List<String>): String
-fun scopedLabelChange(current: List<String>, wanted: List<String>, prefixes: List<String>): LabelChanges
+fun scopedLabelChange(current: List<String>, wanted: List<String>, prefixes: List<String>, themes: ThemeSettings? = null): LabelChanges
 fun statePrefix(workflowStates: List<String>): String?
 fun unknownStateLabels(items: List<WorkItem>, prefix: String?, workflowStates: List<String>, blockedLabel: String?): List<Pair<String, Int>>
 ```
@@ -240,6 +242,8 @@ fun unknownStateLabels(items: List<WorkItem>, prefix: String?, workflowStates: L
 - **One form per row** (2026-12-19, #119): one list per criterion and one "Save", instead of a form per cell.
 - **The state prefix is read from the workflow states** (2026-12-19, #119): what they share up to a double colon;
   the reference has a setting for it, which a profile would repeat.
+- **A theme comes with its parents** (2026-12-26, #311): the page added the label alone, and the next dependency run added
+  the parents (`dependencies.md` R16), a second write and a second notification. The reference adds them at once.
 - **Pitfall: the rank of `missing` is the rank in the profile.** Reordering the criteria changes what a kept
   address filters.
 

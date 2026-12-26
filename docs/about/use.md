@@ -254,7 +254,8 @@ people sign in: they choose a role and enter its password, and stay signed in fo
 administrator creates the other roles, each with its password and its rights, from a preset (reader, release notes
 writer, links editor, delivery editor, full editor, administrator) or box by box. A page that a role may not read is
 greyed in the navigation and says which right it needs; a form that a role may not send is refused with the name of
-the missing right. A role restricts HERMES only: give a person who must only read a tracker token that can only read.
+the missing right. Synchronising, the links included, writes in your trackers: it needs the right to manage the
+project. A role restricts HERMES only: give a person who must only read a tracker token that can only read.
 The rules are in the [roles and permissions specification](../spec/roles-permissions.md).
 
 The "Settings" page changes your profile without an editor: one field per key, by sections, a box for each part

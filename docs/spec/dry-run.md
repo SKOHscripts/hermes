@@ -256,7 +256,7 @@ still asks first.
 - `core`, `PlanningTracker.kt`: `PlannedChange` gains the creation and the change of a milestone, and the creation, the
   renaming and the deletion of a label; only the comment stays refused. What it read once is not read again, the list
   of the work items apart.
-- `core`, `links/Writes.kt`: `sendWorkItems(planned, tracker, failed)` sends the changes that `writeWorkItems` left in a
+- `core`, `links/Writes.kt`: `sendWorkItems(planned, tracker, markers, failed)` sends the changes that `writeWorkItems` left in a
   `PlanningTracker`, and answers the same `WriteResult`. `dependencies/Run.kt`: `apply` takes the tracker to send to, as
   the run was planned on a planning tracker.
 - `app`, `LinksPage.kt`: `LinkSync` has the three steps of a synchronisation, `plan`, `keep` and `send`, and `run` that
