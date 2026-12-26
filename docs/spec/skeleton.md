@@ -72,10 +72,11 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   and, for an unreadable keyring, the keyring's error (CFG-03, keyring read only). The same service keeps, under the
   account "passphrase/<data directory>", the copy of the passphrase of an encrypted installation (`encryption.md`
   R10), which no start reads to open anything.
-- **R9.** When the owner runs `hermes token set [--profile PATH]`, HERMES reads one line from the standard input
-  without echoing it when it is a terminal, stores it in the keyring under the account of R8, replacing any previous
-  one, and prints "Token stored in the keyring for profile <name>." An empty line stores nothing and stops with
-  "empty token: nothing stored" (CFG-03, keyring write only).
+- **R9.** When the owner runs `hermes token set [--tracker NAME] [--profile PATH]`, HERMES reads one line from the
+  standard input without echoing it when it is a terminal, stores it in the keyring under the account of R8, replacing
+  any previous one, and prints "Token stored in the keyring for profile <name>." `--tracker` names a tracker of a
+  product that lists several (`product.md` R6). An empty line stores nothing and stops with "empty token: nothing
+  stored" (CFG-03, keyring write only).
 
 #### The application
 
@@ -371,7 +372,7 @@ None: nothing is stored.
 | `hermes [--profile PATH] [--port N] [--network] [--window] [--dry-run]` | Serves the pages (R10), for other machines too (`exports-and-sharing.md` R13), in a window (`desktop.md` R1), writing nothing to the tracker (`dry-run.md` R3). |
 | `hermes --demo [--port N] [--network] [--window] [--dry-run]` | Demo on the synthetic tracker (R14). |
 | `hermes --check-keyring [--profile PATH]` | The keyring diagnostic (`settings.md` R6). |
-| `hermes token set [--request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
+| `hermes token set [--tracker NAME \| --request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
 | `hermes import FILE [--profile PATH] [--write]` | Imports the export of the reference implementation (`cutover-import.md` R3). |
 | `hermes shadow FILE [--profile PATH]` | Plans the shadow run of the connector's writes, and sends none (`providers.md` R33). |
 | `hermes --version` | `HERMES <version>` (`build.md` R5). |

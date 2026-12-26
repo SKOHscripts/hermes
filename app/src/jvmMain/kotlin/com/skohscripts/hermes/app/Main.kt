@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.product.parseProduct
@@ -52,7 +53,7 @@ import io.ktor.client.engine.cio.CIO as ClientCIO
 const val USAGE = """usage: hermes [--profile PATH] [--port N] [--network] [--window] [--dry-run]
        hermes --demo [--port N] [--network] [--window] [--dry-run]
        hermes --check-keyring [--profile PATH]
-       hermes token set [--request-tracker] [--profile PATH]
+       hermes token set [--tracker NAME | --request-tracker] [--profile PATH]
        hermes import FILE [--profile PATH] [--write]
        hermes shadow FILE [--profile PATH]
        hermes --version"""
@@ -190,21 +191,24 @@ suspend fun launch(
     var port: Int? = null
     var demo = false
     var requestKey = false
+    var tracker: String? = null
     val rest = ArrayDeque(if (tokenSet) args.drop(2) else args)
     var checkKeyring = false
     var network = false
     var window = false
     var dryRun = false
-    val known = if (tokenSet) setOf("--profile", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring", "--network", "--window", "--dry-run")
+    val known = if (tokenSet) setOf("--profile", "--tracker", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring", "--network", "--window", "--dry-run")
     while (rest.isNotEmpty()) {
         val option = rest.removeFirst()
         if (option !in known) return usageError(err, "unknown option $option")
         when (option) {
             "--version" -> return Launch.Exit(0).also { out("HERMES ${HermesBuild.VERSION}") }
-            "--profile", "--port" -> {
+            "--profile", "--port", "--tracker" -> {
                 val value = rest.removeFirstOrNull() ?: return usageError(err, "option $option needs a value")
                 if (option == "--profile") {
                     profilePath = value
+                } else if (option == "--tracker") {
+                    tracker = value
                 } else {
                     port = value.toIntOrNull()?.takeIf { it in 1..65535 } ?: return usageError(err, "--port must be a number from 1 to 65535")
                 }
@@ -218,13 +222,18 @@ suspend fun launch(
         }
     }
     if (demo && profilePath != null) return usageError(err, "--demo reads the example profile: leave out --profile")
+    if (tracker != null && requestKey) return usageError(err, "--tracker names a delivery tracker: leave out --request-tracker")
 
     val desktop = Desktop(window, env, machine)
     if (demo) return startDemo(port, out, err, network, desktop, dryRun)
     val path = profilePath ?: defaultProfilePath(env)
+    if (tokenSet || checkKeyring) {
+        // The secrets of a product of several trackers, which the start refuses, can be given beforehand.
+        val product = loaded(path, err) { it } ?: return Launch.Exit(2)
+        if (tokenSet) return Launch.Exit(storeToken(product, tracker, requestKey, keyring, out, err, readToken))
+        return Launch.Exit(0).also { checkKeyring(path, product, env, keyring, out) }
+    }
     val profile = loadProfile(path, err) ?: return Launch.Exit(2)
-    if (tokenSet) return Launch.Exit(storeToken(readToken(), keyring, profile.name, out, err, requestKey))
-    if (checkKeyring) return Launch.Exit(0).also { checkKeyring(path, profile, env, keyring, out) }
     val token = try {
         resolveToken(env, keyring, profile.name)
     } catch (e: TokenException) {
@@ -283,14 +292,17 @@ internal fun defaultProfilePath(env: Map<String, String>): String {
     return "$config/hermes/profile.json"
 }
 
-internal fun loadProfile(path: String, err: (String) -> Unit): Profile? {
+internal fun loadProfile(path: String, err: (String) -> Unit): Profile? = loaded(path, err, Product::single)
+
+/** What [take] keeps of the product of the profile at [path]; null after printing why. */
+private fun <T> loaded(path: String, err: (String) -> Unit, take: (Product) -> T): T? {
     val file = File(path)
     if (!file.exists()) {
         err("no profile at $path: copy profiles/example.json there and edit it, or run hermes --demo")
         return null
     }
     return try {
-        parseProduct(file.readText()).single()
+        take(parseProduct(file.readText()))
     } catch (e: ProfileException) {
         e.problems.forEach { err("profile $path: $it") }
         null

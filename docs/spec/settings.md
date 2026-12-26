@@ -71,7 +71,8 @@ changes without opening a specification.
 #### The diagnostic
 
 - **R6.** `hermes --check-keyring [--profile PATH]` starts nothing. It prints the profile file, whether the
-  variable of the session bus is set, then for each secret of R5 one line: "given by the variable <name>",
+  variable of the session bus is set, then for each secret of R5, and for the token of each delivery tracker of a
+  product (`product.md` R6), one line: "given by the variable <name>",
   "present in the keyring (<n> characters)", or "not in the keyring" with what the keyring answered. It never
   prints a secret, and exits 0, or 2 when the profile cannot be read (CFG-04). On an encrypted installation it adds
   the line of the passphrase (`encryption.md` R17).

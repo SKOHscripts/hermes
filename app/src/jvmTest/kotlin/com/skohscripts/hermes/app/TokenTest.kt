@@ -82,6 +82,44 @@ class TokenTest {
         assertEquals(null, resolveRequestKey(emptyMap(), keyring, "example"))
     }
 
+    /** product R6: with several delivery trackers each token has its own account and its own variable, never those of a product of one; `token set` names the tracker, and `--check-keyring` lists them all. */
+    @Test
+    fun keepsOneTokenForEachTracker() = runTest {
+        fun tracker(name: String) = """{"name": "$name", "provider": "gitlab", "apiUrl": "https://$name.example.org/api/v4", "project": "group/app"}"""
+        fun profile(vararg names: String) = File(createTempDirectory("hermes-test").toFile(), "profile.json").apply {
+            writeText("""{"name": "example", "product": {"trackers": [${names.joinToString { tracker(it) }}]}}""")
+        }.path
+        val out = mutableListOf<String>()
+        val err = mutableListOf<String>()
+        suspend fun run(vararg args: String) = launch(args.toList(), mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to "of-one", "HERMES_TOKEN_LIB_2" to "of-lib-2"), keyring, out::add, err::add) { TEST_TOKEN }
+
+        // "delivery-tracker" is a name that a tracker may have.
+        val several = profile("app", "lib-2", "delivery-tracker")
+        assertEquals(Launch.Exit(0), run("token", "set", "--tracker", "app", "--profile", several))
+        assertEquals(mapOf("example/delivery-tracker" to "from-keyring", "example/trackers/app" to TEST_TOKEN), keyring.secrets.toMap())
+        assertEquals(listOf("Token of app stored in the keyring for profile example."), out)
+        out.clear()
+        assertEquals(Launch.Exit(0), run("--check-keyring", "--profile", several))
+        assertEquals(
+            listOf(
+                "example/trackers/app: present in the keyring (${TEST_TOKEN.length} characters)", "example/trackers/lib-2: given by the variable HERMES_TOKEN_LIB_2",
+                "example/trackers/delivery-tracker: not in the keyring",
+            ),
+            out.drop(2),
+        )
+        assertTrue(err.isEmpty(), "$err")
+
+        // Without a name, or with one the profile does not list, nothing is stored.
+        for (args in listOf(emptyList(), listOf("--tracker", "site"))) assertEquals(Launch.Exit(2), run("token", "set", *args.toTypedArray(), "--profile", several))
+        assertEquals(List(2) { "--tracker must name a delivery tracker of the profile: app, lib-2, delivery-tracker" }, err)
+        assertEquals(2, keyring.secrets.size)
+        assertEquals(Launch.Exit(2), run("token", "set", "--tracker", "app", "--request-tracker", "--profile", several))
+
+        // The only tracker of a product keeps the place of the token of today, named or not.
+        assertEquals(Launch.Exit(0), run("token", "set", "--tracker", "app", "--profile", profile("app")))
+        assertEquals(TEST_TOKEN, keyring.secrets["example/delivery-tracker"])
+    }
+
     /** skeleton R9: an empty line (or no line) stores nothing. */
     @Test
     fun emptyLineStoresNothing() = runTest {
