@@ -110,6 +110,9 @@ enum class Capability(val label: String) {
     WRITES("writes"),
 }
 
+/** Whether HERMES may write to this tracker: neither its connector nor the profile says that it only reads it (product R7). */
+val DeliveryTracker.writes: Boolean get() = Capability.WRITES in capabilities
+
 /**
  * A change of a work item (providers R10): `null` and an empty list leave that part out. [milestoneId] 0 removes the
  * milestone; [assigneeIds] replaces the assignees, an empty list removing them all. There is no weight (GRD-08).

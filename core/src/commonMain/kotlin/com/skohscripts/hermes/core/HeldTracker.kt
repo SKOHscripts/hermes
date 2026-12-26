@@ -16,7 +16,9 @@ class HeldTracker(
     private val refusal: TrackerError = TrackerError.DryRun(),
     private val held: suspend () -> Boolean,
 ) : DeliveryTracker {
-    override val capabilities: Set<Capability> get() = inner.capabilities
+    /** A dry run plans the writes that the tracker offers; a read-only tracker offers none (product R7). */
+    override val capabilities: Set<Capability>
+        get() = if (refusal is TrackerError.ReadOnly) inner.capabilities - setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES) else inner.capabilities
 
     override suspend fun workItems(): List<WorkItem> = inner.workItems()
     override suspend fun workItem(number: Long): WorkItem = inner.workItem(number)

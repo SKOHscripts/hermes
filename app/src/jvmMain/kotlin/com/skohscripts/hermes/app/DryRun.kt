@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.dependencies.RunText
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -90,8 +91,11 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
     /** The [connector] as the application uses it: whatever a page forgot to hold back is refused here (dry-run R1). */
     fun lock(connector: DeliveryTracker): DeliveryTracker = HeldTracker(connector, held = ::isOn)
 
+    /** Whether [tracker] would be written to, and the mode holds it back: a tracker that HERMES only reads has nothing to hold back (product R7). */
+    suspend fun holds(tracker: DeliveryTracker?): Boolean = tracker?.writes != false && isOn()
+
     /** Where a form writes while the mode is on, `null` while it is off: asked once, at its start (dry-run R11 to R13). */
-    suspend fun planning(tracker: DeliveryTracker): PlanningTracker? = if (isOn()) PlanningTracker(tracker) else null
+    suspend fun planning(tracker: DeliveryTracker): PlanningTracker? = if (holds(tracker)) PlanningTracker(tracker) else null
 
     /**
      * Keeps [planned] for the page of what was held back when nothing of [operation] is to be sent: it was asked in a

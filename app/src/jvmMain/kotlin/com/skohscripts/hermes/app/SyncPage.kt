@@ -19,6 +19,7 @@ import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.statusIsSolvable
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -186,20 +187,22 @@ internal fun Application.syncPage(
 
     /**
      * Plans a whole synchronisation and sends nothing (dry-run R6, links R24): what the links would write, then, after
-     * [between], the run on what these writes would leave. A sentence of [between] leaves the run out, and says why.
+     * [between], the run on what these writes would leave. A sentence of [between] leaves the run out, and says why; a
+     * tracker that HERMES only reads gets neither (product R7).
      */
     suspend fun plan(failed: (String) -> Unit, step: (SyncStep) -> Unit = {}, between: suspend (LinkSync.Reading?) -> String? = { null }): Whole {
         val planning = PlanningTracker(tracker)
         val reading = sync.requests?.let {
             step(SyncStep.REQUESTS)
-            sync.plan(it, planning, failed = failed)
+            sync.plan(it, planning.takeIf { tracker.writes }, failed = failed)
         }
         val changes = planning.writes.toList()
         val stopped = between(reading)
-        if (stopped == null && profile.dependencies != null) step(SyncStep.PLAN)
-        val run = if (stopped != null) null else run(planning, reading?.result?.links, changes.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after })
+        val runs = stopped == null && tracker.writes
+        if (runs && profile.dependencies != null) step(SyncStep.PLAN)
+        val run = if (!runs) null else run(planning, reading?.result?.links, changes.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after })
         val (planned, noRun) = try {
-            run?.plan() to (stopped ?: message("sync.noRun").takeIf { run == null })
+            run?.plan() to (stopped ?: message(if (tracker.writes) "sync.noRun" else "sync.readOnly").takeIf { run == null })
         } catch (e: TrackerException) {
             null to message("sync.runFailed", e.message.orEmpty()).also(failed)
         }
@@ -236,7 +239,7 @@ internal fun Application.syncPage(
      * says each [step] it starts, and answers how it ends and whether every refresh succeeded (R42, R43).
      */
     suspend fun everything(confirmed: Int?, entries: Journal.Run, step: (SyncStep) -> Unit): Pair<SyncEnd, Boolean> {
-        val dry = dryRun.isOn()
+        val dry = dryRun.holds(tracker)
         val sentences = mutableListOf<String>()
         var fresh = false
         // Whether a step failed: a request or a work item of the links, a refresh, the run or one of its writes (application-theme R27).
@@ -255,7 +258,7 @@ internal fun Application.syncPage(
             if (planned.size > 0) entries.info(note)
             return SyncEnd(note, held = true) to fresh
         }
-        if (whole.reading != null || planned.run != null) step(SyncStep.SEND)
+        if (tracker.writes && (whole.reading != null || planned.run != null)) step(SyncStep.SEND)
         whole.reading?.let {
             val (sentence, refused) = sync.send(it, entries)
             sentences.add(0, sentence)
@@ -288,7 +291,7 @@ internal fun Application.syncPage(
      * long it lasted when it went to its end (R43), then leaves its notice and says where it ended.
      */
     suspend fun start(confirmed: Int?): Running {
-        val kind = if (dryRun.isOn()) PLANNED_RUN else SENT_RUN
+        val kind = if (dryRun.holds(tracker)) PLANNED_RUN else SENT_RUN
         val running = Running(withContext(Dispatchers.IO) { runEstimate(durations(), kind) })
         running.job = background.launch {
             val end = try {
@@ -319,7 +322,7 @@ internal fun Application.syncPage(
     routing {
         get("/sync") {
             val shown = notice.take()
-            val dry = dryRun.isOn()
+            val dry = dryRun.holds(tracker)
             val running = last.get()?.job?.isActive == true
             call.respondHtml {
                 syncHead("sync.pageTitle")
@@ -337,21 +340,21 @@ internal fun Application.syncPage(
                             } else {
                                 form(action = "/sync", method = FormMethod.post) { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") } }
                                 // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
-                                if (!dry && (profile.dependencies != null || sync.requests != null)) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
+                                if (!dry && tracker.writes && (profile.dependencies != null || sync.requests != null)) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
                             }
                         },
                     )
                     lastNotice(shown)
-                    dryRunState(dryRun.forced, dry, delivery)
+                    if (tracker.writes) dryRunState(dryRun.forced, dry, delivery) else p { +message("sync.readOnly") }
                     h2 { +message("sync.does") }
                     // The steps in their order, each one that this profile leaves out with its reason.
                     ol {
                         li {
-                            +message("sync.step.requests")
+                            +message(if (tracker.writes) "sync.step.requests" else "sync.step.requestsOnly")
                             if (sync.requests == null) under { +message(if (profile.requestTracker == null) "sync.noRequests" else "links.noKey") }
                         }
                         li { +message("sync.step.refresh") }
-                        li {
+                        if (tracker.writes) li {
                             +message("sync.step.run")
                             if (profile.dependencies == null) under { +message("sync.noRun") }
                         }

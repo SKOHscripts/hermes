@@ -34,6 +34,7 @@ import com.skohscripts.hermes.core.priorities.weightedMean
 import com.skohscripts.hermes.core.priorities.wholePriority
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -225,8 +226,8 @@ internal class LinkSync(
     }
 
     private suspend fun sync(requests: RequestTracker, only: Long?, confirmed: Int?, back: String, entries: Journal.Run?): SyncEnd {
-        val dry = dryRun.isOn()
-        val reading = plan(requests, tracker?.let(::PlanningTracker), only, failures(entries))
+        val dry = dryRun.holds(tracker)
+        val reading = plan(requests, tracker?.takeIf { it.writes }?.let(::PlanningTracker), only, failures(entries))
         keep(reading, entries)
         val operation = if (only == null) Operation(message("links.sync"), back, "/links/sync") else Operation(message("links.syncOneLabel", "$only"), back, "/links/$only/sync")
         val planned = Planned(reading.sentence, reading.failures, reading.changes)

@@ -286,7 +286,8 @@ configured address.
   and a parent or a sub-issue of another repository is left out. GitHub writes no comment itself to record a change; a
   comment that a bot wrote is not one that a person wrote.
 - **R38.** The GitHub connector writes nothing: it does not declare "writes", "description writes" nor "attachments",
-  and each write fails with "the tracker does not support writes" before any request.
+  and each write fails with "the tracker does not support writes" before any request. The pages show it as a tracker
+  that HERMES only reads (`product.md` R7).
 - **R39.** When the profile names another delivery tracker than GitLab, WALL-E and `hermes shadow`, which only know
   GitLab, start nothing, say "the tracker of the profile is <provider>: this command knows GitLab only", and exit 2: no
   token and no request leaves for the tracker.

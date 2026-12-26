@@ -14,6 +14,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.deliveryTracker
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import com.skohscripts.hermes.storage.InstallationKey
@@ -405,7 +406,7 @@ private suspend fun serve(
     suspend fun saidOnceOpen(ready: Ready) {
         // Said at each start: a tool that keeps a history says so, and where (machine-learning R38).
         if (ready.stores.record != null && dataFolder != null) out("The history of the work items is recorded in ${dataFolder.resolve(LEARNING_FILE)} at each refresh (profile key learning.record).")
-        if (withContext(Dispatchers.IO) { ready.dryRun.on }) out("Dry run: nothing is written to the tracker.")
+        if (ready.dryRun.holds(ready.tracker)) out("Dry run: nothing is written to the tracker.")
     }
 
     /** The gate of the roles and the pages, which read the stores: served from the start, or from the unlock (encryption R3). */
@@ -425,14 +426,14 @@ private suspend fun serve(
             this.share = link
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
-            this.dryRun = { dryRun.on }
+            this.dryRun = { tracker.writes && dryRun.on }
         }
         homePage(notice)
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door)
         refreshRoute(profile, tracker, store, notice, err, record)
-        backlogPage(profile, store, notice)
+        backlogPage(profile, store, notice, tracker.writes)
         backlogEdit(profile, tracker, store, notice, err, dryRun)
         categorisationPage(profile, tracker, store, notice, err, dryRun)
         milestonesPage(profile, tracker, store, notice, err, dryRun, record)

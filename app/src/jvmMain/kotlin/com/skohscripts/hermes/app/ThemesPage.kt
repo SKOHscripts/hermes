@@ -18,6 +18,7 @@ import com.skohscripts.hermes.core.themes.ThemeRules
 import com.skohscripts.hermes.core.themes.itemsWithoutTheme
 import com.skohscripts.hermes.core.themes.themeReport
 import com.skohscripts.hermes.core.themes.themesOverview
+import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -112,9 +113,18 @@ internal fun themeDots(cached: Collection<WorkItem>, settings: ThemeSettings?): 
 
 /**
  * What the pages of the themes read of the cache (themes R1): `null` plan items when the profile names no theme
- * labels; [labels] holds the labels of the tracker, `null` when they were not read or could not be (themes R10).
+ * labels; [labels] holds the labels of the tracker, `null` when they were not read or could not be (themes R10); without
+ * [writes], no form that would write to the tracker is shown (product R7).
  */
-private class Themes(val profile: Profile, val items: Map<Long, WorkItem>, val plan: List<PlanItem>?, val refreshedAt: String?, val labels: List<String>? = null, val notice: Said? = null) {
+private class Themes(
+    val profile: Profile,
+    val items: Map<Long, WorkItem>,
+    val plan: List<PlanItem>?,
+    val refreshedAt: String?,
+    val writes: Boolean,
+    val labels: List<String>? = null,
+    val notice: Said? = null,
+) {
     val dependencies: DependencySettings? = profile.dependencies
     val rules: ThemeRules? = dependencies?.themes?.let { ThemeRules(it.separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel) }
     val prefix: String = dependencies?.themes?.prefix.orEmpty()
@@ -159,7 +169,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             Themes(
                 profile, cached.associateBy { it.number },
                 dependencies?.let { planItems(cached, it, profile.workQueues ?: WorkQueueSettings(), delivery.workItemLink) }, store.refreshTime(delivery),
-                labels, if (live) notice.take() else null,
+                tracker.writes, labels, if (live) notice.take() else null,
             )
         }
     }
@@ -374,7 +384,7 @@ private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
     } else {
         fun column(name: String, kind: Kind, rank: Int? = null, mark: (TD.(ThemeRow) -> Unit)? = null, cell: FlowContent.(ThemeRow) -> Unit) =
             Column(message("themes.column.$name"), kind, rank, mark = mark, cell = cell)
-        val columns = listOf(
+        val columns = listOfNotNull(
             column(
                 "theme", Kind.MAIN,
                 // The tree of the themes: a level deeper, a step to the right.
@@ -395,7 +405,7 @@ private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
                 for (part in parts) under { +part }
             },
             column("states", Kind.LABELS, 3) { row -> if (row.figures.byState.isNotEmpty() || row.withoutState > 0) states(row.figures, row.withoutState, "themes.withoutState") },
-            column("edit", Kind.ACTIONS) { row -> editForms(themes, row.name, atEnd = true) },
+            column("edit", Kind.ACTIONS) { row -> editForms(themes, row.name, atEnd = true) }.takeIf { themes.writes },
         )
         dataTable(columns, rows, name = message("themes.heading"))
     }
@@ -407,8 +417,11 @@ private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
             for (orphan in orphans) {
                 li {
                     number(themes, orphan.id)
-                    +" ${themes.items[orphan.id]?.title.orEmpty()} · "
-                    a(href = "/work-items/${orphan.id}/edit") { +message("themes.assign") }
+                    +" ${themes.items[orphan.id]?.title.orEmpty()}"
+                    if (themes.writes) {
+                        +" · "
+                        a(href = "/work-items/${orphan.id}/edit") { +message("themes.assign") }
+                    }
                 }
             }
         }
@@ -421,12 +434,12 @@ private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
             for (name in empty) {
                 li {
                     span(MONO) { +"${themes.prefix}$name" }
-                    editForms(themes, name)
+                    if (themes.writes) editForms(themes, name)
                 }
             }
         }
     }
-    fold(message("themes.new"), message("themes.new.holds")) {
+    if (themes.writes) fold(message("themes.new"), message("themes.new.holds")) {
         form(action = "/themes", method = FormMethod.post) {
             p {
                 label {

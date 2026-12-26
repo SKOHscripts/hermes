@@ -262,7 +262,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   `dependencies` object, the plan of the run (R15, R29) on what these writes would leave; then it sends the writes of
   the links and those of the run, in the planned order (R22), and refreshes again when the run sent one, so that the
   pages show what was written (PRV-07). While the dry run is on, or above 50 writes, it sends none and shows them
-  (`dry-run.md` R6 to R9). A refresh or a plan that fails is said in the notice, as "Dependency run impossible:
+  (`dry-run.md` R6 to R9). On a tracker that HERMES only reads, it reads, plans no write, and its page names
+  the reads only (`product.md` R7).
+  A refresh or a plan that fails is said in the notice, as "Dependency run impossible:
   <error>" for the plan, and written on the standard error after "sync: "; the notes of the run are written there as
   "sync: note: <note>", and each write that failed as "sync: #<n>: <text>: <error>". HERMES then redirects (303) to
   `/sync`, whose notice holds the sentence of the request sync, the sentence of the refresh, then "Dependency run: <w>
