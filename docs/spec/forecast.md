@@ -333,7 +333,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   the profile, in the order of the workflow (`dependencies.md`).
 - **Defaults**: throughput window 12 weeks; sample window 26 weeks; 10,000 trials; seed 1234; horizon 520 weeks
   (10 years); reliability floor 4 active weeks. The windows and the number of trials become settings with the
-  settings slice (§ Out of scope); the horizon and the floor are constants.
+  settings of #276 (§ Out of scope); the horizon and the floor are constants.
 - **Rank of a percentile**: `ceil(p × n / 100)`, at least 1 and at most n, computed on whole numbers. With 10,000
   trials: the 5,000th, the 8,500th and the 9,500th results.
 - **Generator of a trial**: `kotlin.random.Random`, seeded with the SplitMix64 mix of the seed plus the trial
@@ -500,12 +500,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
   state and rebuilds the durations: `storage.md` R24 to R26. Until it is read, the entry days are those the
   refreshes saw, the creation day at first sight (`storage.md` R19), so the scope growth of R30 counts an item
   created after the start of its release as added; the line of `storage.md` R26 says so on the page.
-- **The length of the list of stuck items as a setting**: with the forecast settings below.
-- **The roadmap in the shared view** (a part of FCS-32, FCS-36): the slice
-  "Settings, secrets, roles, sharing, history".
-- **The forecast settings** (FCS-35): the slice "Settings, secrets, roles, sharing, history"; until then the
-  defaults of "Business rules and data" are the arguments' defaults, and the holidays are the profile's (R15).
-- **The shared view** (FCS-36): the same slice, with the share link.
+- **The forecast settings** (FCS-35), the length of the list of stuck items included: #276; until then the defaults of
+  "Business rules and data" are the arguments' defaults, and the holidays are the profile's (R15).
+- **The shared view** (FCS-36), the roadmap included (a part of FCS-32): `exports-and-sharing.md` R11.
 - **Sharing forecasting code with Kairos**: SKOHscripts/wip#26, decided at Phase 8 ("Decisions and pitfalls").
 
 ## 2. Technical solution

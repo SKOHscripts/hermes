@@ -42,8 +42,7 @@ request its priority, in the request itself.
 - **Product owner**: records the link when a request is accepted, adds work items to it as the team splits the work,
   and deletes a link recorded by mistake.
 
-Roles and capabilities come with the slice "Settings, secrets, roles, sharing, history": until then the one user of
-the machine does everything.
+Once an administrator exists, reading the links and changing them each need their right (`roles-permissions.md` R10).
 
 ### Requirements
 

@@ -563,12 +563,11 @@ reference's order and applies them, so that native WALL-E replaces the generated
 Each feature of the inventory that this slice does not cover goes to the slice of the [plan](../plan/README.md),
 Phase 5, named here.
 
-- **What the run leaves to other slices**: creating a missing release milestone, with its setting and its due date in
-  working days (the first half of DEP-08; the run notes the milestone instead, R18): the slice "Backlog steering",
-  which brings the milestone writes (`providers.md` § Out of scope); keeping the journal as one history entry per item
+- **Creating a missing release milestone**, with its setting and its due date in working days (the first half of
+  DEP-08): #287; until then the run notes the milestone (R18).
+- **What the run leaves to other specs**: keeping the journal as one history entry per item
   (the history part of DEP-13): `history.md` R4; running the run from the
-  application, after the backlog refresh (the trigger of DEP-28): the slice "Redmine connector, links and sync", which
-  brings "Sync everything" (PRV-07).
+  application, after the backlog refresh (the trigger of DEP-28): R30.
 - **Stopping a synchronisation from its progress page**: the reference's page had a cancel link, which stopped the
   run between two steps when the page was left (PRV-08). Here a synchronisation goes on to its end (R41); see
   § Decisions and pitfalls.
@@ -825,7 +824,7 @@ string has at least one character, and every list holds strings of at least one 
   5. *The request link is a profile key* (R25): the request tracker's syntax belongs to its connector (decision 0005,
      `guards.md` § Decisions), which comes with the slice "Redmine connector, links and sync"; until then a request link
      that nobody reads would make R13 drop its row. Answer: keep the key until that slice, then let the connector
-     declare the pattern and remove the key.
+     declare the pattern and remove the key (to do: #288).
   6. *A rewrite refused by the guard is a failed write* (R22): the reference's script runs the guard while planning,
      notes the refusal and plans nothing, so its run ends without error; the run guards when it sends, in the connector,
      so the refusal is an error and the pipeline fails (`ci-robot.md` R5). Answer: keep the error, since a refused

@@ -107,7 +107,7 @@ configured address.
   the URL, the detail (the HTTP engine's message), and a certificate hint, set when the detail contains "CERTIFICATE"
   or "SSL" in any case, so that the text shown can tell the user to give the tracker's CA bundle (PRV-17).
 - **R7.** When a read fails before any answer, other than by a time-out (R6), the connector tries it again, up to 3 more
-  times by default (a parameter of the connector, 0 or more, until the settings slice makes it a setting), waiting
+  times by default (a parameter of the connector, 0 or more), waiting
   0.5 s, then 1 s, then 2 s; every attempt gives up after 20 s, connection included. A write, an HTTP status and a
   time-out are never retried, so a write is never sent twice (PRV-16).
 - **R8.** When HERMES reads one work item, the project's labels, milestones or members, or a work item's links or
@@ -574,24 +574,20 @@ configured address.
 
 ### Out of scope / deferred
 
-Each feature of the inventory that this slice does not cover goes to the slice of the [plan](../plan/README.md),
-Phase 5, named here.
+Each feature of the inventory that this spec does not cover is in the spec named here.
 
 - **What the request-tracker connector feeds**: the section written in a request (GRD-10, GRD-14) is `links.md` R27 to
   R29; the followed custom fields chosen by their names, case and accents ignored (the rest of LNK-04), and the links
   made from the leaves (the rest of LNK-12), are `links.md` R8 and R9.
-- **The request tracker in the application**: resolving its key from the environment or the keyring, as the delivery
-  tracker's token (`skeleton.md` R8), and building the connector from the profile: the same next parts, which bring the
-  first page that reads requests. The synthetic Redmine is served over HTTP, with a demo seed, by the part whose page
-  the demo shows.
-- **The cache and what maintains it**: the backlog refresh into a local cache, GET only, PRV-03; transition tracking,
-  PRV-04, with its first-sight bounds PRV-23, its phase durations PRV-24 and its blocked state PRV-25 (fixture
-  `providers/transitionDates.json`), which is `storage.md` R19 and R20; pruning vanished items and milestones, PRV-19; enriching the cache from the
-  work-item API, PRV-21; updating an item's cache row after an edit, PRV-22: the slice "Backlog steering", on the store
-  of the storage slice. The two reads of PRV-21 are R31 and R32 (2026-12-23, #176); what a refresh makes of them is
-  `backlog.md` R19.
-- **The history of the forecast**: the daily metric snapshots, PRV-05, and the history backfill, PRV-06 and PRV-26: the
-  slice "Forecasting, roadmap, weekly report", which reads the histories of R8.
+- **The request tracker in the application**: its key from the environment or the keyring, and the connector built from
+  the profile, are `links.md` R8; the synthetic Redmine served over HTTP to the demo is `skeleton.md` R22.
+- **The cache and what maintains it** is in `storage.md`: the backlog refresh, GET only (PRV-03), and the pruning of
+  vanished items and milestones (PRV-19); the transition tracking (PRV-04), with its first-sight bounds (PRV-23), its
+  phase durations (PRV-24) and its blocked state (PRV-25, fixture `providers/transitionDates.json`), in its R19 and R20;
+  an item's cache row updated after an edit (PRV-22), in its R18. The two reads that enrich the cache from the work-item
+  API (PRV-21) are R31 and R32 (2026-12-23, #176); what a refresh makes of them is `backlog.md` R19.
+- **The history of the forecast**: the daily snapshots (PRV-05) are `storage.md` R23; the reading of the history
+  (PRV-06, PRV-26), which uses the histories of R8, is its R24 to R26.
 - **The sync orchestration**: "Sync everything", PRV-07, is `dependencies.md` R30, which also isolates a failed
   refresh, PRV-20, and leaves out the phase of a tracker that is not configured, PRV-27; the per-item sync error, the
   second half of PRV-12, is `links.md` R10 and R14. Its progress page, PRV-08, and its remaining-time estimate, PRV-09
@@ -599,26 +595,24 @@ Phase 5, named here.
   `history.md` R2.
 - **The history pages**: the sync history page, PRV-10, its grouping by run, PRV-28, and its links, PRV-29:
   `history.md` R5.
-- **Settings**: the log level, the first half of PRV-12; the retry count as a setting (R7). The proxy and the
-  certificates are R30; the switch that turns the verification off and the proxy settings applied without a
-  restart (PRV-11, PRV-18, fixture `providers/proxyEnvironment.json`) are dropped (§ Decisions).
+- **Settings**: the log level, the first half of PRV-12: #276. The retry count (R7) stays a parameter of the connector.
+  The proxy and the certificates are R30; the switch that turns the verification off and the proxy settings applied
+  without a restart (PRV-11, PRV-18, fixture `providers/proxyEnvironment.json`) are dropped (§ Decisions).
 - **A proxy that asks for a user name and a password**, a proxy reached by TLS or SOCKS, and an entry of
   `no_proxy` that is a range of addresses: refused or not matched (R30), until an instance needs one.
-- **The synthetic tracker beyond the reads of work items**, the rest of PRV-13: the synthetic GitLab of `skeleton.md`
-  R18 serves the reads of R1 only, and grows with the slice whose pages the demo shows next ("Backlog steering"); the
-  demo seed stays the skeleton's.
+- **The synthetic GitLab** (the rest of PRV-13): `skeleton.md` R18, with the seed of the demo in its R19.
 - **The one-off maintenance scripts**, PRV-14: dropped at cutover (Phase 6, #28), question 3 of the owner's answers
   (§ Decisions).
 - **The reference database's upgrade in place**, PRV-31: the rewrite imports the reference's data at cutover (#28)
   instead of upgrading its database; the migrations of the rewrite's own store are the storage slice's.
-- **Reads this slice does not offer**: incremental reads of the items updated after a date, the slice "Backlog steering". The project's ID is
-  read with each work item (R1), for the dependency run.
+- **Incremental reads**, only the items updated after a date: none. A refresh reads the whole project, which is what
+  lets it prune (`storage.md`).
 - **Capabilities detected at run time** (decision 0005): none. Native "blocks" links are not detected: the
   dependency run's mirror has a profile switch instead (`dependencies.md` § Decisions, question 7). Exclusive scoped
   labels are not detected either (§ Decisions).
-- **Setting and releasing the current role per HTTP request**, the scoping part of GRD-18: the slice "Settings,
-  secrets, roles, sharing, history"; this slice only reads the current role (R14).
-- **Keeping the last 20 descriptions**, the store's part of GRD-07: the storage slice; this slice hands each one over
+- **Setting and releasing the current role per HTTP request**, the scoping part of GRD-18: `roles-permissions.md` R10;
+  the connector only reads the current role (R14).
+- **Keeping the last 20 descriptions**, the store's part of GRD-07: `storage.md` R5; the connector hands each one over
   (R13).
 - **The writes of the GitHub connector**: the three repositories of its first instance are read-only
   ([decision 0010](../decisions/0010-second-provider-github-issues.md), point 4); the writes come with the sandbox

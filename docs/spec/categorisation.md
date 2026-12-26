@@ -22,9 +22,8 @@ glance, which open items miss which label, and to give it without opening each i
 
 ### Users and roles
 
-The person who steers the delivery project, on their own machine. Roles and capabilities come with the slice
-"Settings, secrets, roles, sharing, history" (§ Out of scope): until then whoever opens the application reads the
-page and fixes a row.
+The person who steers the delivery project, on their own machine. Once an administrator exists, reading the page and
+fixing a row each need their right (`roles-permissions.md` R10).
 
 ### Requirements
 
@@ -164,7 +163,7 @@ page and fixes a row.
   documentation site.
 - **The author reminders** of WALL-E, which read these criteria: `ci-robot.md` R8 to R17 (#120).
 - **The bulk bar on this page** and the capabilities (TRI-15): the inventory has the bulk change (`backlog.md`
-  R12); who may read or fix comes with the slice "Settings, secrets, roles, sharing, history".
+  R12); who may read or fix is `roles-permissions.md` R10.
 
 ## 2. Technical solution
 

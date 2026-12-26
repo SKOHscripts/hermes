@@ -155,8 +155,8 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
 - **Several files, one after the other.** Each stakeholder sends back a file where only their columns are filled:
   as an empty cell erases nothing, importing them in any order gives the same ratings (R11). Clearing a value is
   done on the links page (R7).
-- **Whose rating.** The application has one user until the roles exist: what the form writes is the rating of the
-  owner (R3). The ratings of the others come from the workbook.
+- **Whose rating.** What the form writes is the rating of the owner (R3), whatever the role that sends it: a role is not
+  a stakeholder. The ratings of the others come from the workbook.
 - **Kept with the link.** The ratings and the arbitration are part of the link, in the local store (`links.md`
   R1): deleting a link deletes them, and a sync never touches them.
 - **A stakeholder removed from the profile** keeps its ratings in the store; they are not shown and not counted
@@ -232,8 +232,7 @@ when it starts.
   that declares them (§ Decisions and pitfalls).
 - **The progress of an import, step by step** (the streamed steps of PRI-27): the pages have no script, and an
   import reads no tracker; its report is the page that follows.
-- **The rights** (PRI-28): the entry needs the right to write links once the roles exist, in the slice "Settings,
-  secrets, roles, sharing, history".
+- **The rights** (PRI-28): the entry and the import need the right to write links, `roles-permissions.md` R10.
 - **Saving a row in place** (PRI-31): the pages have no script; the form comes back to the same filtered view
   (`links.md` R18).
 

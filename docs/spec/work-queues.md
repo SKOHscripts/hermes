@@ -502,20 +502,18 @@ the plan, where the product owner sets the initiatives and copies the list for t
 
 Each feature of the inventory that this slice does not cover goes to the slice named here.
 
-- **Roles**: who may set the limit and the initiatives, the read-only message for the others (the rest of QUE-06 and
-  QUE-25), and the capability the page needs (the rest of QUE-29): the slice "Settings, secrets, roles, sharing,
-  history". Until then the one user of the machine does everything.
+- **Roles**: who may set the limit and the initiatives (the rest of QUE-06 and QUE-25), and the right the page needs
+  (the rest of QUE-29): `roles-permissions.md` R10.
 - **The suite's theme** on the pages of the application: `application-theme.md`.
 - **What stays in English whatever the language**: the messages of the command line and of WALL-E, the problems
   of a profile (they are also the command line's), and what a tracker answers. Dates and numbers keep their form
   (§ Decisions).
 - **The window of the throughput as a setting**: the reference lets the user set the window of its capacity
-  panel; the windows of the forecast become settings together (`forecast.md` § Out of scope).
+  panel; the windows of the forecast become settings together (#276).
 - **The cadence in words, as the reference writes it** (a part of QUE-27, excluded from the fixture `workPlan`):
   the panel says the throughput with the sentence of `forecast.md` R16.
 - **The due-soon window as a setting**: the planner takes it as a parameter; the page uses the default of 30 days
-  until the slice "Settings, secrets, roles, sharing, history" brings the setting, with the same queue limit shown
-  among the settings (the rest of QUE-06).
+  until #276. The queue limit is set on the page itself (R30), not among the settings (the rest of QUE-06).
 
 ## 2. Technical solution
 

@@ -29,9 +29,9 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 ### Users and roles
 
 - **The product owner**, who creates a draft, rewrites its sections, leaves some out, fills the header table and
-  resyncs when tasks were added, then exports the PDF that is sent with the delivery. In the reference, reading the drafts needs the capability to read the release
-  notes, and creating, saving, resyncing and deleting one needs the capability to write them, which implies the
-  first; the drafts have no shared, read-only copy (REL-18). Until the roles exist, one user holds both.
+  resyncs when tasks were added, then exports the PDF that is sent with the delivery. Reading the drafts needs the right
+  to read the release notes; creating, saving, resyncing and deleting one needs the right to write them
+  (`roles-permissions.md` R10). The drafts have no shared, read-only copy (REL-18).
 
 ### Requirements
 
@@ -282,8 +282,7 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   suite keeps one print font.
 - **A comparison with the reference's PDF**, page by page: parity is on content (`docs/plan/README.md`), and step
   A2 of `skeleton.md` leaves the owner's sample to the owner.
-- **The capabilities that read and write the release notes** (REL-18): they come with the roles, in the slice
-  "Settings, secrets, roles, sharing, history".
+- **The rights that read and write the release notes** (REL-18): `roles-permissions.md` R10.
 - **Changing the order of the sections**: the reference does not offer it either.
 - **Removing a parent from a draft**: its sections are left out one by one, or the draft is started again.
 - **A cover page and a table of contents in the PDF**: the owner chose the sober layout on 2026-12-24 (#213).
