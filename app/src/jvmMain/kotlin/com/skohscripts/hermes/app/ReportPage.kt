@@ -207,6 +207,8 @@ private fun MAIN.report(report: Report) {
                         +"${message("report.$name")} "
                         input(type = InputType.date, name = name) {
                             this.required = required
+                            // For the window of HERMES, whose engine shows a day as a text (desktop R10).
+                            placeholder = "YYYY-MM-DD"
                             max = "${report.today}"
                             if (report.days == null) value = "${if (name == "since") window.since else window.until}"
                         }

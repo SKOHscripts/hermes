@@ -50,7 +50,7 @@ still asks first.
   (`cutover-import.md` R3) turns it on again. A kept value that is neither "on" nor "off" counts as on. The demo, whose
   trackers are synthetic, starts with the mode off.
 - **R3.** When HERMES is started with `--dry-run`, the mode is on until it stops, and the choice kept by R2 is neither
-  used nor changed. The option goes with `--profile`, `--port`, `--network`, `--window` and `--demo`. When the mode is
+  used nor changed. The option goes with `--profile`, `--port`, `--network`, `--no-window` and `--demo`. When the mode is
   on at a start, HERMES prints, after the line that gives its address, "Dry run: nothing is written to the tracker."
   When a HERMES already runs on the data folder, the option changes nothing to it, and the message of `desktop.md` R3
   goes on with "Its dry run is unchanged: --dry-run is ignored."

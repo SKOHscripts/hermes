@@ -15,7 +15,11 @@ import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.server.application.Application
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
+import java.nio.file.Path
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicInteger
 
 const val TEST_TOKEN = "glpat-RECOGNISABLE-test-token"
 
@@ -51,6 +55,35 @@ internal fun inClear(env: Map<String, String>): Map<String, String> = env.also {
     createDataDirectory(directory)
     ProtectionFile.write(directory, Protection.Clear)
 }
+
+/** A window that shows nothing (desktop R1), and notes what HERMES asks of it. */
+internal class FakeWindow(private val opens: Boolean = true, override val dark: Boolean = false) : AppWindow {
+    override val mark = "HERMES-window/test"
+    val opened = mutableListOf<String>()
+    val saved = mutableMapOf<String, ByteArray>()
+    val fronts = AtomicInteger()
+    var elsewhere: (String) -> Unit = {}
+    var close: () -> Unit = {}
+
+    override fun open(address: String, folder: Path, elsewhere: (String) -> Unit, shown: () -> Unit, closed: () -> Unit): Boolean {
+        opened += address
+        this.elsewhere = elsewhere
+        close = closed
+        if (opens) shown()
+        return opens
+    }
+
+    override fun front() {
+        fronts.incrementAndGet()
+    }
+
+    override suspend fun save(name: String, write: suspend (OutputStream) -> Unit) {
+        saved[name] = ByteArrayOutputStream().also { write(it) }.toByteArray()
+    }
+}
+
+/** What tells HERMES that there is a display (desktop R1). */
+val DISPLAY = mapOf("DISPLAY" to ":0")
 
 internal fun writing(profile: Profile, store: LocalStore) = DryRun(store, profile.deliveryTracker, byDefault = false)
 

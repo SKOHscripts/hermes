@@ -257,7 +257,7 @@ which HERMES never needs to work.
   on the machine that runs HERMES first.", as on an installation in clear (`exports-and-sharing.md` R14): the
   passphrase is not typed over a network (R4), so the people of the network enter with a role. Without a role, a
   share link therefore opens only in a browser of the machine in which the passphrase was typed.
-- **Stopping a window that nobody unlocked** (`desktop.md` R4): the pages of the door show "Quit" with `--window`,
+- **Stopping a window that nobody unlocked** (`desktop.md` R4): the pages of the door show "Quit" with a window,
   and `POST /quit` is answered to the machine itself while HERMES is locked or waits for the choice of R9.
 - **A scheduled start with the session** (the service of the desktop integration): HERMES starts locked and waits;
   nothing is refreshed until the owner unlocks it.

@@ -1,14 +1,15 @@
 # Desktop application
 
-_Role: HERMES as an application of the desktop: the launcher that opens it in a window of its own, one instance
-per data folder, the button that quits it, its desktop entry, and what a failed start leaves. Files covered:
+_Role: HERMES as an application of the desktop: its window, one instance per data folder, how it quits, its desktop
+entry, and what a failed start leaves. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/desktop/Desktop.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Desktop.kt`. Tests: `DesktopTest.kt`, `LaunchTest.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Desktop.kt`, `AppWindow.kt` and `WebWindow.kt` beside it,
+`app/src/jvmMain/resources/assets/window/`. Tests: `DesktopTest.kt`, `AppWindowTest.kt`, `LaunchTest.kt`,
 `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-19 (#164). The application image and its release are in `build.md`; the command
+Status: implemented on 2026-12-19 (#164), with a window of its own since 2026-12-26 (#303, decision 0023). The application image and its release are in `build.md`; the command
 line, the port and the host rule in `skeleton.md`; the network mode in `exports-and-sharing.md`.
-Tickets: #24, #164.
+Tickets: #24, #164, #303.
 
 ## 1. Business need
 
@@ -28,38 +29,53 @@ once, and stops from its window.
 
 #### The window
 
-- **R1.** `hermes --window` starts as `hermes` does (`skeleton.md` R10), then opens the home page in an
-  application window: the first installed browser among `google-chrome-stable`, `google-chrome`,
-  `chromium-browser`, `chromium`, `brave-browser`, `microsoft-edge`, `microsoft-edge-stable`, `vivaldi-stable`
-  and `vivaldi`, started with the address as its application, a profile of its own in the data folder
-  (`browser`) and the window class `HERMES`. Without such a browser, or when it does not start, the default
-  browser opens the address. The image has a second launcher, `bin/hermes-desktop`, which is `hermes --window`
-  with the options it is given (DSK-03, DSK-08, DSK-13, DSK-14, DSK-16). On an encrypted installation the window
-  opens on the unlock page, which leads to the home page (`encryption.md` R2, R3).
-- **R2.** The variable `HERMES_BROWSER` names the browser of R1: a path to an executable file, used as it is, or
-  a command of the path; a value that names neither gives no application window, and the default browser opens.
-  The variable `HERMES_NO_BROWSER`, when not empty, opens nothing (DSK-12).
+- **R1.** `hermes` starts (`skeleton.md` R10), then opens the home page in a window of its own, which needs no browser
+  (DSK-03, DSK-08). `--no-window` serves the pages and opens nothing, as a service asks (DSK-16); so does a start on
+  Linux without a display, where `DISPLAY` and `WAYLAND_DISPLAY` are both empty. The other commands (`token`, `import`,
+  `shadow`, `--version`, `--check-keyring`) open none. `--window`, the option of 0.7.0, asks for what is the default. The
+  window has the title of its page, the icon of HERMES and the window class `HERMES`. On an encrypted installation it
+  opens on the unlock page, which leads to the home page (`encryption.md` R2, R3). Its first page shown, HERMES prints
+  "The window is open.".
+- **R2.** When the window of R1 cannot open, a browser does: the first installed among `google-chrome-stable`,
+  `google-chrome`, `chromium-browser`, `chromium`, `brave-browser`, `microsoft-edge`, `microsoft-edge-stable`,
+  `vivaldi-stable` and `vivaldi` (DSK-13), started with the address as its application, a profile of its own in the data
+  folder (`browser`) and the window class of R1 (DSK-14); without one, or when it does not start, the default browser. The
+  variable `HERMES_BROWSER` asks for a browser of the Chromium family instead of the window: a path to an executable file,
+  used as it is, or a command of the path; a value that names neither opens the default browser. The variable `HERMES_NO_BROWSER`, when not
+  empty, opens nothing (DSK-12).
+- **R8.** The window shows the pages of HERMES only. A link to another address, a work item in its tracker for example,
+  opens in the default browser when it is an address of the web or of a mail, and nowhere otherwise; the page stays.
+- **R9.** A file that a page gives to save (an export, a copy of the learning base) is asked for in the save dialog of the
+  system, under the name the page gives it, first in the folder of the downloads; the page stays. Giving up writes nothing.
+  A file that cannot be written leaves nothing behind, and a dialog says why. A browser that reads the same HERMES
+  downloads its files as before.
+- **R10.** The window follows the light or dark setting of the desktop, read when it opens, and is light when the desktop
+  gives none. It has the fonts of the theme (`application-theme.md` R1) and its fields in the colours of the theme; a date
+  field, which its engine shows as a text, says the format of a day.
+- **R11.** Keys of the window: Ctrl with `+`, `-` and `0` for the zoom, F5 or Ctrl+R to load the page again, Alt with the
+  left and right arrows to go back and forward.
 
 #### One instance
 
 - **R3.** HERMES runs once per data folder. A second launch on the same data folder starts nothing: it prints
-  "HERMES already runs at http://127.0.0.1:<port>/ (data folder <folder>)." and exits 0; with `--window` it
-  opens the window of R1 on the instance that runs, and with `--dry-run` it adds that the dry run of that instance is
-  unchanged (`dry-run.md` R3). The demo, which has data of its own, is not counted
+  "HERMES already runs at http://127.0.0.1:<port>/ (data folder <folder>)." and exits 0. Unless it is told not to open
+  a window, it brings to the front the window of the instance that runs; one that runs without a window opens in a browser,
+  as R2 says. With `--dry-run` it adds that the dry run of that instance is unchanged (`dry-run.md` R3). The demo, which has data of its own, is not counted
   (DSK-02, DSK-09). `hermes import` holds the same lock while it works, and is refused while HERMES runs
   (`cutover-import.md` R5).
 
 #### Quitting
 
-- **R4.** Started with `--window`, the navigation shows "Quit" to who has "own settings". `POST /quit`, for that
-  right, answers the page "HERMES is stopping: you can close this window.", then stops the application. Without
-  `--window` the button and the address do not exist: a service is not stopped from a page (DSK-05). While an
+- **R4.** Closing the window stops HERMES, as "Quit" does. Started with a window, the navigation shows "Quit" to who has
+  "own settings". `POST /quit`, for that right, answers the page "HERMES is stopping: you can close this window.", then
+  stops the application, and the window with it. A start that opens nothing (R1, R2) has neither the button nor the address: a
+  service is not stopped from a page (DSK-05). While an
   installation waits for its passphrase, or for the choice of its protection, the pages of `encryption.md` show the
   button, and `POST /quit` is answered to the machine itself.
 
 #### The desktop entry
 
-- **R5.** At each start with `--window` from an application image, HERMES writes the desktop entry
+- **R5.** At each start with a window from an application image, HERMES writes the desktop entry
   `applications/hermes.desktop` of the user's data home (`$XDG_DATA_HOME`, `~/.local/share` by default), and its
   icon `icons/hicolor/scalable/apps/hermes.svg`: the type "Application", the name "HERMES", the launcher that
   started it as command, between quotes, the icon "hermes", the window class of R1, no terminal, and the
@@ -68,10 +84,10 @@ once, and stops from its window.
 
 #### A start that fails
 
-- **R6.** With `--window`, where nobody reads the error output, a start that is refused writes the lines of the
-  error output in `start-failure.txt` of the data folder, and opens the file. A failure that HERMES did not
-  foresee writes its trace in the same file, with or without window, says where on the error output, opens the
-  file with a window, and exits 1 (DSK-11).
+- **R6.** A start with a window that is refused writes the lines of the error output in `start-failure.txt` of the data
+  folder, and opens the file when no terminal shows them. A failure that HERMES did not foresee writes its trace in the
+  same file, with or without window, says where on the error output, opens the file in the same case, and exits 1
+  (DSK-11).
 
 #### The roles file of an image
 
@@ -83,31 +99,50 @@ once, and stops from its window.
 
 - **An installed browser** is an executable file of that name in a folder of `PATH`.
 - **The lock of an instance** is the file `instance.lock` of the data folder, locked by the application while it
-  runs, which holds its port.
+  runs, which holds its port, followed by ` window` when it has a window of its own.
+- **A request of the window** carries in its `User-Agent` a mark drawn at each start: what the window alone receives (R9,
+  R10) is given to no other browser.
 
 ### Errors and edge cases
 
 - **The application was killed**: the system frees its lock; the next launch starts.
 - **A second launch while the first has not written its port yet**: it waits one second for it, then says
   "HERMES already runs (data folder <folder>)." without address.
-- **A desktop on Wayland** may group the window with the browser's: the window class is an X11 notion.
-- **`--window` on a machine without display**: no browser starts, and the application serves as without it.
+- **A desktop on Wayland** shows the window through XWayland, which knows the window class. Without XWayland the window
+  cannot open: R2.
+- **HERMES is closed while it writes to the tracker**: it stops as with "Quit". What was written stays, the rest is not.
+- **A second launch may not take the focus**: a desktop may announce that HERMES is ready instead of bringing its window
+  to the front.
+- **Two windows on the same data folder**, a demo beside HERMES: the second keeps nothing between two starts, which no
+  page asks for.
 
 ### Non-functional requirements
 
-- **Security.** `POST /quit` is refused from another site (`work-queues.md` R34) and asks for a right; the profile
-  of the window keeps the session cookie apart from the user's own browser.
+- **Security.** `POST /quit` is refused from another site (`work-queues.md` R34) and asks for a right; the window keeps
+  the session cookie apart from the user's own browser, in memory. It loads no page of another site (R8).
+- **Nothing outside the data folder**: what the engine of the window writes goes to its folder `window`.
 - Opening the window never delays or fails a start.
 
 ### Success criteria
 
-- R1, R2: the browser chosen for each case of the fixture, a forced path, the command of the window, the default
-  browser when none starts, nothing opened on demand (`DesktopTest.kt::opensTheWindow`, and the replay of the
+- R1, R2: the starts that open a window and those that do not (`DesktopTest.kt::asksForTheWindow`); the window of the packaged
+  application shows a page of the demo on a virtual screen, in CI (`build.md` R8).
+- R1, R2: the window first, then the browser chosen for each case of the fixture, a forced path, the command of the browser,
+  the default browser when none starts, nothing opened on demand (`DesktopTest.kt::opensTheWindow`, and the replay of the
   fixture `desktop/appBrowser` by `ConformanceReplayTest.kt`).
-- R3: a second launch on the same data folder, with and without window; the lock freed at stop
-  (`LaunchTest.kt::runsOncePerDataFolder`).
-- R4: the button, the page, the application stopped; neither button nor address without window; the right asked
-  (`LaunchTest.kt::quitsFromTheWindow`).
+- R3: a second launch on the same data folder, with and without window, beside an instance that has one or not; the lock
+  freed at stop (`LaunchTest.kt::runsOncePerDataFolder`).
+- R4: the button, the page, the application stopped by it and by closing the window; neither button nor address without
+  window; the right asked (`LaunchTest.kt::quitsFromTheWindow`).
+- R8: the addresses that stay in the window, those that go to the browser, and those that go nowhere
+  (`AppWindowTest.kt::sendsOtherAddressesToTheBrowser`).
+- R9: each kind of file saved whole under its name, the page kept, a browser that downloads as before
+  (`AppWindowTest.kt::savesTheFilesOfAPage`).
+- R10: the stylesheets of the window, light and dark, and those of a browser unchanged
+  (`AppWindowTest.kt::givesTheWindowItsStyle`).
+- R11: what each key does, on a French keyboard too (`AppWindowTest.kt::readsTheKeys`).
+- By hand, on a virtual screen, as they need a toolkit: the save dialog of R9, given up and accepted; the window brought
+  back by a second launch (R3); the look of the pages, light and dark (R10).
 - R5: the entry and the icon written, rewritten for another launcher, nothing written outside an image
   (`DesktopTest.kt::writesTheDesktopEntry`, and the replay of the fixture `desktop/desktopEntry` by
   `ConformanceReplayTest.kt`).
@@ -126,7 +161,10 @@ once, and stops from its window.
   taken port and failed.
 - **The release, its smoke test, the content of the image and the developer launch** (DSK-01, DSK-19, DSK-20,
   DSK-21, DSK-23): `build.md`.
-- **Installers, Windows and macOS**: `build.md` § Out of scope (decision 0003).
+- **Installers, Windows and macOS**: #305.
+- **Searching in the page, and printing it**: the engine of the window has neither; the exports are there to be printed,
+  and a browser can open the address that HERMES prints.
+- **Remembering the size of the window**: it opens at 1280 × 900, or at the size of a smaller screen.
 
 ## 2. Technical solution
 
@@ -134,20 +172,26 @@ once, and stops from its window.
 
 - `core`, package `desktop`, `Desktop.kt`: `APP_BROWSERS` and `appBrowser`, the choice of R1 and R2;
   `desktopEntryFields` and `desktopEntry`, the entry of R5.
-- `app`, `Desktop.kt`: `Machine`, what a launch asks of the machine (the launcher of the image, starting a
-  program), replaced in tests; `openWindow`; `InstanceLock`; `installDesktopEntry`; `startFailure`. `Main.kt`
-  reads `--window`, takes the lock before the store, and waits for the quit; `quitRoute` of `Desktop.kt` is
-  R4. The image gains its second launcher in `app/build.gradle.kts` (`build.md` R6).
+- `app`, `Desktop.kt`: `Machine`, what a launch asks of the machine (the launcher of the image, its window, starting a
+  program), replaced in tests; `withWindow`, the starts of R1; `openWindow`; `InstanceLock`; `installDesktopEntry`;
+  `startFailure`. `Main.kt` takes the lock before the store, and waits for the quit; `quitRoute` of `Desktop.kt` is R4.
+- `app`, `AppWindow.kt`: `AppWindow`, what the rest of HERMES knows of the window, and what the server does for it: R9 is
+  a step of the answers, which gives the body of an attachment to the window and answers 204, so that the page stays,
+  whatever the method of the request; R10 is `tokens.css` with its dark values taken out of their condition, and `app.css`
+  followed by `window/window.css`.
+- `app`, `WebWindow.kt`: the window itself, with JavaFX (decision 0023), the only file that names it.
 
 ### Data model and migrations
 
-Files of the data folder: `instance.lock`, `browser/` (the profile of the window), `start-failure.txt`.
+Files of the data folder: `instance.lock`, `activate` (written by a second launch, R3), `window/` (what the engine of the
+window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt`.
 
 ### Interfaces
 
 | Interface | Detail |
 |---|---|
-| `hermes --window`, `bin/hermes-desktop` | Starts and opens the window (R1). |
+| `hermes` | Starts and opens the window (R1). |
+| `hermes --no-window` | Starts and opens nothing (R1). |
 | `HERMES_BROWSER`, `HERMES_NO_BROWSER` | R2. |
 | `POST /quit` | Stops the application started with a window (R4). |
 
@@ -155,26 +199,37 @@ Files of the data folder: `instance.lock`, `browser/` (the profile of the window
 
 | Requirement | Code | Tests |
 |---|---|---|
-| R1, R2 | `core/.../desktop/Desktop.kt`, `app/.../Desktop.kt` | `DesktopTest.kt`, `ConformanceReplayTest.kt` |
+| R1, R2 | `core/.../desktop/Desktop.kt`, `app/.../Desktop.kt`, `WebWindow.kt` | `DesktopTest.kt`, `ConformanceReplayTest.kt` |
+| R8, R9, R10, R11 | `app/.../AppWindow.kt`, `WebWindow.kt` | `AppWindowTest.kt` |
 | R3, R4, R7 | `app/.../Desktop.kt`, `Main.kt` | `LaunchTest.kt` |
 | R5 | `core/.../desktop/Desktop.kt`, `app/.../Desktop.kt` | `DesktopTest.kt`, `ConformanceReplayTest.kt` |
 | R6 | `app/.../Desktop.kt`, `Main.kt` | `DesktopTest.kt` |
 
 ### Decisions and pitfalls
 
-- **A launcher of its own for the window**, not a guess: the reference opened a window whenever it ran packaged;
-  here the same image is run by the smoke test of the release and as a service, which must open nothing. The
-  option says it, and the second launcher carries the option, so the desktop entry starts a plain command.
+- **The window is the default, and one launcher** (2026-12-26, #303): from 2026-12-19, `hermes` served and
+  `hermes-desktop` opened the window. The owner started the first, saw nothing, and had no button to quit. Who starts a
+  program from a desktop expects a window; who writes a service writes its options.
+- **A window of its own rather than a browser found on the machine** (2026-12-26, decision 0023).
+- **The server saves the files of the window** (2026-12-26): the engine drops an answer that it cannot show, without its
+  body, and asking for it again would not work for a form. Rejected: a download from the window with a copy of its cookies.
+- **The mark in the `User-Agent`**: the window sends it by itself with every request, the stylesheets included. It is no
+  protection: it only keeps a browser on the same machine from having its downloads taken by the dialog.
+- **The fonts of the window are files of their own**, in `assets/window/`: the engine reads no WOFF2 and no variable font.
+  They are the fonts of the `wip` pin, cut to four weights and written as TrueType: `fonttools varLib.instancer
+  Inter-Variable.woff2 wght=<weight>`, then `pyftsubset` with the features `kern`, `liga`, `calt`, `ccmp`, `locl`,
+  `mark`, `mkmk`, `tnum` and `case`. To write again when the pin changes them.
+- **A file in the data folder to call the window** (2026-12-26), as Kairos does, not a route: it asks for no right, and
+  works on a locked installation.
 - **A lock of the system, not a probe**: the reference wrote its port and its process in a file and asked the
   port whether HERMES answered; a file locked by the process cannot be left behind by a crash. The file is never
   deleted: deleting a lock file lets two launches each lock one of its two lives.
 - **The name of the entry is "HERMES"**, without the accent of the reference's: the name of the rewrite
   everywhere. The replay of `desktop/desktopEntry` compares the other fields.
 - **A failed start opens a text file**, not a dialog: no toolkit to start, and the file is the one R6 writes.
-- **The second launcher sets the system property `hermes.window`**, which `main` reads as `--window` (but for
-  `hermes token set`, `hermes import` and `hermes shadow`): the default arguments of a jpackage launcher are dropped as soon as the command line gives
-  one, so `hermes-desktop --demo` would open no window.
 - **No delay before the window** (DSK-08): the server listens when the launch returns.
+- **Pitfall**: the engine takes the name of the window class from an internal class of JavaFX,
+  `com.sun.glass.ui.Application`; the check of the image in CI reads the class of the window.
 - **Pitfall**: a browser of the family already running under the same profile takes the new window in its
   process; the profile of its own in the data folder avoids it.
 

@@ -20,6 +20,10 @@ val suiteTheme = tasks.register<Sync>("suiteTheme") {
     doFirst { check(suite.file("tokens.css").asFile.exists()) { "wip/ is empty: run git submodule update --init" } }
 }
 
+// JavaFX has a jar per system, its native libraries inside.
+// shortcut: Linux on x64, the only system released; the others are linux-aarch64, mac, mac-aarch64 and win (#305).
+val javafxSystem = "linux"
+
 kotlin {
     jvmToolchain(21)
     jvm()
@@ -38,6 +42,10 @@ kotlin {
                 implementation(libs.ktor.server.cio)
                 implementation(libs.ktor.server.html.builder)
                 implementation(libs.java.keyring)
+                // Its POMs name the jars without a system, which are empty: each is named here instead.
+                for (part in listOf(libs.javafx.base, libs.javafx.graphics, libs.javafx.controls, libs.javafx.media, libs.javafx.web)) {
+                    implementation("${part.get()}:$javafxSystem") { isTransitive = false }
+                }
                 implementation(libs.kotlinx.serialization.json)
                 runtimeOnly(libs.slf4j.simple)
             }
@@ -58,9 +66,19 @@ val jpackageInput = layout.buildDirectory.dir("jpackage-input")
 val runtimeImage = layout.buildDirectory.dir("jlink/runtime")
 val appImage = layout.buildDirectory.dir("jpackage")
 
+// JavaFX loads its native libraries from the directory of its jar. Left in the jars, it copies them, 120 MB, to the data
+// folder of each person at the first start.
+val javafxJars = configurations.named("jvmRuntimeClasspath").map { all -> all.filter { it.name.startsWith("javafx-") } }
+val javafxJar = tasks.register<Jar>("javafxJar") {
+    archiveBaseName = "javafx"
+    from(javafxJars.map { jars -> jars.map { zipTree(it) } }) { exclude("*.so", "module-info.class", "META-INF/**") }
+}
+
 val collectJars = tasks.register<Sync>("collectJars") {
     from(tasks.named("jvmJar"))
-    from(configurations.named("jvmRuntimeClasspath"))
+    from(configurations.named("jvmRuntimeClasspath")) { exclude("javafx-*.jar") }
+    from(javafxJar)
+    from(javafxJars.map { jars -> jars.map { zipTree(it) } }) { include("*.so") }
     into(jpackageInput)
 }
 
@@ -70,7 +88,7 @@ val collectJars = tasks.register<Sync>("collectJars") {
 // fails in the image only (docs/spec/build.md § Decisions). Run jdeps again when a library is added.
 val runtimeModules = listOf(
     "java.base", "java.desktop", "java.instrument", "java.logging", "java.management", "java.net.http", "java.sql",
-    "jdk.net", "jdk.security.auth", "jdk.unsupported", "jdk.crypto.ec",
+    "jdk.jfr", "jdk.jsobject", "jdk.net", "jdk.security.auth", "jdk.unsupported", "jdk.xml.dom", "jdk.crypto.ec",
 )
 
 val jlinkRuntime = tasks.register<Exec>("jlinkRuntime") {
@@ -94,8 +112,8 @@ tasks.register<Exec>("packageAppImage") {
     dependsOn(collectJars, jlinkRuntime)
     inputs.dir(jpackageInput)
     inputs.dir(runtimeImage)
-    val desktopLauncher = layout.projectDirectory.file("packaging/hermes-desktop.properties")
-    inputs.file(desktopLauncher)
+    val icon = rootProject.layout.projectDirectory.file("assets/logo.png")
+    inputs.file(icon)
     // The example profile and its schema, to copy from (docs/spec/build.md R6). Not `--app-content`, which puts them in
     // lib/: the message of a missing profile says profiles/example.json.
     val exampleProfiles = rootProject.layout.projectDirectory.dir("profiles").asFile
@@ -115,7 +133,6 @@ tasks.register<Exec>("packageAppImage") {
         "--input", jpackageInput.get().asFile.absolutePath, "--main-jar", "app-jvm.jar",
         "--main-class", "com.skohscripts.hermes.app.MainKt",
         "--runtime-image", runtimeImage.get().asFile.absolutePath, "--dest", appImage.get().asFile.absolutePath,
-        // The launcher that opens a window (docs/spec/desktop.md R1).
-        "--add-launcher", "hermes-desktop=${desktopLauncher.asFile.absolutePath}",
+        "--icon", icon.asFile.absolutePath,
     )
 }

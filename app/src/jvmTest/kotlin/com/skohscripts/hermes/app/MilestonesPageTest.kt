@@ -115,11 +115,11 @@ class MilestonesPageTest {
             "<details class=\"fold\"><summary>New milestone <span class=\"muted\">its title, its dates and its description</span></summary>",
             // The form of an open milestone, with what it holds.
             "<form action=\"/milestones/2\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"0.2\">",
-            "<input type=\"date\" name=\"startDate\" value=\"2026-04-01\">", "<input type=\"date\" name=\"dueDate\" value=\"2026-06-30\">",
+            "<input type=\"date\" name=\"startDate\" value=\"2026-04-01\" placeholder=\"YYYY-MM-DD\">", "<input type=\"date\" name=\"dueDate\" value=\"2026-06-30\" placeholder=\"YYYY-MM-DD\">",
             "<textarea rows=\"3\" name=\"description\">Second &lt;b&gt;release&lt;/b&gt;</textarea>",
             // The creation form.
             "<form action=\"/milestones\" method=\"post\">", "<input type=\"text\" name=\"title\" required=\"required\">",
-            "<input type=\"date\" name=\"startDate\">", "<button type=\"submit\">Create the milestone</button>",
+            "<input type=\"date\" name=\"startDate\" placeholder=\"YYYY-MM-DD\">", "<button type=\"submit\">Create the milestone</button>",
         )) assertTrue(part in html || part in flat(html), "$part\n${flat(html)}")
         // Eight columns: no column for the state, for the start date or for what is done.
         assertEquals(listOf("Title", "Risk", "Progress", "Remaining", "Due date", "Projected end", "Cautious date (P85)", "Edit"), releaseRows(html).first())

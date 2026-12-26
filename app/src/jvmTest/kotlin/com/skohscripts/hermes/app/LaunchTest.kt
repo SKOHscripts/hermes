@@ -193,9 +193,9 @@ class LaunchTest {
         fun held() = Files.list(directory).use { all -> all.toList().associate { it.fileName.toString() to Files.readAllBytes(it).toList() } }
         val before = held()
         val keyring = MemoryKeyring()
-        for (options in listOf(listOf("--demo"), listOf("--demo", "--window"))) {
+        for (options in listOf(listOf("--demo"), listOf("--demo", "--no-window"))) {
             out.clear()
-            val running = assertIs<Launch.Running>(launch(options, env, keyring, out::add, err::add, Machine(appPath = null) { }) { null })
+            val running = assertIs<Launch.Running>(launch(options, env + DISPLAY, keyring, out::add, err::add, Machine(appPath = null, window = { FakeWindow() }) { }) { null })
             try {
                 assertFalse(running.locked)
                 assertTrue(out.any { it.startsWith("HERMES ${com.skohscripts.hermes.core.HermesBuild.VERSION} is running at http://127.0.0.1:${running.port}/") }, "$out")
@@ -263,44 +263,59 @@ class LaunchTest {
         }
     }
 
-    /** desktop R3: a second launch on the same data folder starts nothing, says where the first runs, and opens its window when asked; the lock is freed when the first stops; a demo is not counted. */
+    /** desktop R3: a second launch on the same data folder starts nothing and says where the first runs; it brings the window of the first to the front, or opens a browser when the first has none, unless it is told not to; the lock is freed when the first stops; a demo is not counted. */
     @Test
     fun runsOncePerDataFolder() = runTest {
         val path = exampleProfile()
         val started = mutableListOf<List<String>>()
-        val machine = Machine(appPath = null) { started += it }
-        suspend fun start(vararg args: String) = launch(listOf("--profile", path) + args, env, MemoryKeyring(), out::add, err::add, machine) { null }
-        val first = assertIs<Launch.Running>(start())
+        val window = FakeWindow()
+        val machine = Machine(appPath = null, window = { window }) { started += it }
+        suspend fun start(vararg args: String) = launch(listOf("--profile", path) + args, env + DISPLAY, MemoryKeyring(), out::add, err::add, machine) { null }
+        val first = assertIs<Launch.Running>(start("--no-window"))
         val folder = "${env["XDG_DATA_HOME"]}/hermes"
         try {
             assertEquals("${first.port}", Files.readString(Path.of(folder, "instance.lock")))
             out.clear()
-            assertEquals(Launch.Exit(0), start())
+            assertEquals(Launch.Exit(0), start("--no-window"))
             assertEquals(listOf("HERMES already runs at http://127.0.0.1:${first.port}/ (data folder $folder)."), out)
             assertTrue(started.isEmpty(), "$started")
-            // With a window, the second launch opens the instance that runs.
-            assertEquals(Launch.Exit(0), start("--window"))
+            // The first runs as a service: a second launch opens it in a browser, not in a window whose closing would stop nothing.
+            assertEquals(Launch.Exit(0), start())
             assertEquals(listOf(listOf("xdg-open", "http://127.0.0.1:${first.port}/")), started)
+            assertEquals(emptyList(), window.opened)
             // A demo has data of its own.
             assertIs<Launch.Running>(run("--demo")).stop()
         } finally {
             first.stop()
         }
+        started.clear()
         val next = assertIs<Launch.Running>(start())
-        next.stop()
+        try {
+            assertEquals(listOf("http://127.0.0.1:${next.port}/"), window.opened)
+            assertEquals(Launch.Exit(0), start("--no-window"))
+            assertFalse(Files.exists(Path.of(folder, "activate")))
+            assertEquals(Launch.Exit(0), start())
+            for (i in 1..100) if (window.fronts.get() == 0) Thread.sleep(50)
+            assertEquals(1, window.fronts.get())
+            assertFalse(Files.exists(Path.of(folder, "activate")))
+            assertTrue(started.isEmpty() && window.opened.size == 1, "$started ${window.opened}")
+        } finally {
+            next.stop()
+        }
         assertEquals(emptyList(), err)
     }
 
-    /** desktop R4: started with a window, every page shows "Quit", which answers that HERMES is stopping and asks the launch to stop; from another site it is refused; without a window neither the button nor the address exists. */
+    /** desktop R4: started with a window, every page shows "Quit", which answers that HERMES is stopping and asks the launch to stop, as closing the window does; from another site it is refused; without a window neither the button nor the address exists. */
     @Test
     fun quitsFromTheWindow() = runTest {
         assertEquals(Permission.OWN_SETTINGS, permissionFor(HttpMethod.Post, "/quit"))
-        val started = mutableListOf<List<String>>()
-        val machine = Machine(appPath = null) { started += it }
-        val window = assertIs<Launch.Running>(launch(listOf("--demo", "--window"), env, MemoryKeyring(), out::add, err::add, machine) { null })
+        val shown = FakeWindow()
+        suspend fun start(vararg args: String) = assertIs<Launch.Running>(launch(listOf("--demo") + args, env + DISPLAY, MemoryKeyring(), out::add, err::add, Machine(appPath = null, window = { shown }) { }) { null })
+        val window = start()
         try {
             // The window opened on the home page.
-            assertEquals(listOf(listOf("xdg-open", "http://127.0.0.1:${window.port}/")), started)
+            assertEquals(listOf("http://127.0.0.1:${window.port}/"), shown.opened)
+            assertTrue("The window is open." in out, "$out")
             HttpClient().use { client ->
                 val address = "http://127.0.0.1:${window.port}"
                 val page = client.get("$address/work-items").bodyAsText()
@@ -314,7 +329,15 @@ class LaunchTest {
         } finally {
             window.stop()
         }
-        val plain = assertIs<Launch.Running>(run("--demo"))
+        val closed = start()
+        try {
+            assertFalse(closed.quit.isCompleted)
+            shown.close()
+            assertTrue(closed.quit.isCompleted)
+        } finally {
+            closed.stop()
+        }
+        val plain = start("--no-window")
         try {
             HttpClient().use { client ->
                 assertFalse("/quit" in client.get("http://127.0.0.1:${plain.port}/work-items").bodyAsText())
