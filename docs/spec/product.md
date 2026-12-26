@@ -18,7 +18,8 @@ is refused at start: "product: this version reads one delivery tracker and at mo
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
 agents), [0005](../decisions/0005-provider-capabilities.md) (capabilities),
-[0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (corrected dates, origin of the figures).
+[0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (corrected dates, origin of the figures),
+[0021](../decisions/0021-requests-are-followed-not-planned.md) (the requests are another team's).
 
 ## 1. Business need
 
@@ -93,6 +94,15 @@ taken alone.
     synchronisation reads, and writes nothing." in place of the card of the dry run, without the link to the preview;
     under "What it does", it names the reads only, "Reads the linked requests." and "Refreshes the cache.". The header
     does not show the chip "Dry run", and the start does not say that nothing is written because of it.
+
+- **R48.** (lot 1) When a tracker has the role "requests", HERMES follows what it holds and never plans it: another team
+  schedules and develops it. Wherever this document says "the trackers" of a figure, a list, a queue, a release, a
+  person or a proposal between two trackers (R13 to R17, R21 to R46), it means the delivery trackers. A request is in
+  no queue of "To do", no count of open, closed or delivered work, no release, no pace, no capacity, no forecast and no
+  load by person, and the filter "Tracker" does not offer its tracker. HERMES shows it on the links (`links.md`), as
+  what a work item waits for (`work-queues.md` R9), and with the priorities of its stakeholders
+  (`collaborative-priorities.md`). The page "Product" lists its tracker with its access and its last reading, without
+  figures of work.
 
 #### Reading the trackers (lot 1)
 
@@ -384,6 +394,8 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   `::reachesTheProductForTheTexts`, `::goesBackToItsOwnHistoryWhenTheProductHarms`.
 - R40, R41, R42: `ProductLearningTest.kt::suggestsTheWordsOfTheTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`,
   `OriginTest.kt::saysTheShareOfEachTracker`.
+- R48: a request tracker changes no queue, no count, no pace and no date, and the filter does not offer it
+  (`ProductPagesTest.kt::followsTheRequestsWithoutPlanningThem`).
 - R43 to R47: `ProductPagesTest.kt::filtersByTracker`, `::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
   `::reportsTheProduct`, `::saysWhatAProviderLacks`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
@@ -521,7 +533,7 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
-| R25, R26, R43 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
+| R25, R26, R43 to R48 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -565,6 +577,8 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
   a label "ready" to add in the three repositories.
 - **One block by tracker before one list** (2026-12-26, the owner's choice, R43): without the common scale of lot 2, a
   merged list would order states and priorities that nothing compares yet. Rejected: moving the scale to lot 1.
+- **The requests are followed, never planned** (2026-12-26, the owner's choice, R48, decision 0021): the role of a
+  tracker says who does the work, so no page needs a filter to be right.
 - **The place of the lots** (2026-12-26, the owner's choice): lot 1 in Phase 7 with #46; lots 2 and 3 in Phase 8, the
   second before the waves of 0018.
 - **A blocker without a common native link is written where the team reads it** (2026-12-26, the owner's choice): in the
