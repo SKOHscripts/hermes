@@ -1,0 +1,146 @@
+# The resemblance of texts: by words first, a small model adjusted on the installation, other models on request
+
+Status: proposed on 2026-12-26. Issue: #222.
+
+It would replace decision [0014](0014-text-model.md), whose points 1 and 2 did not hold when they were measured. Its
+points 3 and 4 are kept, one part of the fourth reopened (§ Changes to earlier decisions).
+
+## Context
+
+HERMES compares the texts of work items to propose similar items, links and probable duplicates (R30 to R32 of
+[`machine-learning.md`](../spec/machine-learning.md)). Decision 0014 chose the text model on 2026-12-24 from the
+publishers' own figures, `static-similarity-mrl-multilingual-v1`, to be measured against the resemblance by words
+when the fourth wave starts.
+
+On 2026-12-26 the owner asked three things: the most effective method when every work item is in one language, French
+or English; several models to download according to the need; and a model that trains inside the application as the
+history grows. Thirteen models and the methods without a model were measured the same day.
+
+### What was measured
+
+Seven public trackers of free software, four in French and three in English, 12,200 issues. A **replay**, as R11
+asks: the issues in the order of their creation, each one looking for the issues linked to it among the earlier ones
+only, what is learned coming from the links already known. The first 30 % of the linked issues are used to learn and
+the other 899 are scored, in four steps. The score is the share of these issues with a linked issue among the first 3
+proposed, averaged over the trackers. The gap is given with its 95 % interval, against the words and characters.
+
+| Method | French | English | All | Gap |
+|---|---|---|---|---|
+| **Words and character sequences, no model** | 51.6 | 42.2 | **47.6** | |
+| The model of decision 0014, alone | 41.4 | 27.8 | 35.6 | -12.0 [-15.2; -8.9] |
+| The same, added to the words and characters | 52.2 | 42.2 | 47.9 | +0.4 [-0.7; +1.5] |
+| `blink-multilingual-64M`, a static model, alone | 46.2 | 34.7 | 41.3 | -6.3 [-9.4; -3.5] |
+| The same, adjusted on the history, alone | 52.3 | 45.9 | 49.5 | +2.0 [-1.3; +5.2] |
+| The same as published, added to the words and characters | 53.3 | 43.8 | 49.2 | +1.7 [+0.4; +3.1] |
+| **The same, adjusted, added to the words and characters** | 53.3 | 46.2 | **50.2** | +2.7 [+1.4; +4.0] |
+| A transformer, added to the words and characters | 53.0 | 47.6 | 50.7 | +3.2 [+1.6; +4.7] |
+
+The transformer is the best one found for each language: `bekko-embedding-v1-a8m` in French, `all-MiniLM-L6-v2` in
+English.
+
+### What it says
+
+- **No model is needed for most of the result.** As published and alone, no model beats the words and characters by a
+  gap the replay can tell from chance, but for the transformer in English (+4.2 [+0.1; +8.3]).
+- **Adjusting is what makes a static model good alone**: +8.3 [+5.8; +10.8] on the history of the tracker. Beside the
+  words and characters it adds less, +1.0 [-0.2; +2.2], and nothing in French. It takes both the linked pairs and the
+  pairs of a title and its own description: either kind alone gives about 3 of the 8 points.
+- **An adjusted static model and a transformer cannot be told apart** beside the words and characters:
+  -0.5 [-2.1; +1.3]. In French, the gain of the transformer is itself not established: +1.5 [-0.9; +3.6].
+- **Models made for French bring nothing measurable**: `french-me5-small` and `sentence-camembert-base` stay within
+  the noise of the words and characters.
+- **The words need neither their stem nor their pairs** once the character sequences are there: +0.2 [-1.4; +1.8]
+  for single words as written. The method then depends on no language.
+
+Why the models are weak here, as far as the trackers tell, on all their linked issues: a static model averages every
+word of a text, and loses to the words on the longer half of the texts (34.8 against 40.7) while it equals them on the
+shorter half (36.6 against 37.0). In one tracker every issue speaks of the same product, so that two issues drawn at
+random already look alike to some models. And a recorded link often says "same work", not "same meaning": between 2 %
+and 33 % of the linked issues, by tracker, have no linked issue among the first 50 of any method. Rare words, first
+suspected, are not the reason: without them, the words and the static model lose as much.
+
+## Decision
+
+1. **The resemblance by words is the method of HERMES, and needs no download.** It compares the single words, without
+   accents, and the sequences of 3 to 5 characters inside the words, each weighed by its rarity in the project, the
+   two scores counting the same. It works from the first refresh, in any language written with spaces.
+2. **A small static model is adjusted on the history of the installation.** The model is
+   `minishlab/blink-multilingual-64M` (MIT), 256 dimensions, one byte each: 64 MB. At each training HERMES starts
+   again from the vectors as published, and moves them so that linked work items come closer, and a title and its own
+   description too. It is to be written in common Kotlin, without a native runtime, and must give the same vectors to
+   the bit for the same base and the same seed (R16). The adjusted vectors are added to the words and characters,
+   never used alone.
+3. **Models are packs, downloaded on request.** The package holds none. A pack is offered with its use, its size, its
+   licence and its source record:
+
+   | Pack | Model | Licence | Size | For |
+   |---|---|---|---|---|
+   | Adjusted on your history | `minishlab/blink-multilingual-64M` | MIT | 76 MB | any language |
+   | English | `sentence-transformers/all-MiniLM-L6-v2` | Apache 2.0 | 24 MB | English only |
+   | French or mixed | `hotchpotch/bekko-embedding-v1-a8m` | MIT | 165 MB | French, or several languages |
+
+4. **A pack is fetched by a person's click, or given as a file.** The administrator asks for it on the learning page;
+   HERMES then makes one request to the release files of HERMES, at the address and with the SHA-256 written in the
+   package. The request names the pack and carries nothing of the installation. On a machine without that access, the
+   administrator gives the file. HERMES never fetches a pack by itself.
+5. **A pack serves only where it wins.** Each pack in place passes the gate of R11 on the installation's own history,
+   against the words and characters; the best one is used, one at a time, and the learning page gives the scores.
+6. **The two transformers come after the adjusted model, and only if they are worth their runtime.** They need a
+   native runtime (ONNX Runtime), whose size was not measured, and their last bits may change from one processor to
+   another, against R16. They are built only if, on the reference base, one of them beats point 2 by the margin of R11,
+   5 %. On the trackers measured none does: 53.0 against 53.3 in French, 47.6 against 46.2 in English.
+7. **A threshold belongs to a method.** The fixed 0.6 and 0.9 of R30 and R31 do not survive a change of method: almost
+   no linked pair reaches 0.6 by words, while every pair drawn at random passes it with `multilingual-e5-small`. The
+   thresholds are set for each method, from what the replay shows.
+
+## Set aside
+
+- **Weights learned for the mix** of the scores, with the age of an item, its number of links and its linked
+  neighbours: better on five trackers, but on one it falls from 36 to 19. Weights learned on the other trackers do
+  worse on average than equal ones. Equal weights stay.
+- **A model trained on the machine from nothing**: +0.7 [-0.6; +2.0] beside the words and characters. The published
+  vectors are needed as the start, which agrees with point 3 of decision
+  [0012](0012-machine-learning-across-steering.md).
+- **Vectors computed from the texts of the tracker alone** (latent semantic analysis): +0.8 [-0.9; +2.3].
+- **Going on from the last adjusted vectors** instead of starting again: the same score, -0.2 [-0.7; +0.4], but a
+  result that depends on every training before it, which R16 forbids.
+- **Adjusting the model of decision 0014** instead of `blink-multilingual-64M`: lower by 0.9 [0.1; 1.8] in the mix.
+- **`blink-8M`**, English only, 8 MB: as good as the multilingual one in English (46.1 against 46.2). One static
+  model for every language is simpler; it stays a candidate if the size matters.
+
+## Changes to earlier decisions
+
+- [0014](0014-text-model.md) becomes "superseded by 0017" when this one is accepted. Its point 3, the source record,
+  is kept for each pack: the record ships with HERMES, so that it is read before the download. Its point 4 is reopened
+  on one part, "never a download by an installation": a person may now ask for one. The rest of it stands, and no
+  text, count or name of the installation leaves the machine.
+- [0012](0012-machine-learning-across-steering.md), point 3, said that a model "may be shipped with HERMES, offline".
+  The package now ships none; the pack is offline once in place.
+
+## Consequences
+
+- The installer does not grow, and the bound of 60 MB of the specification leaves with it.
+- The fourth wave can start with point 1, which asks for no model, no runtime and no download.
+- The adjusted vectors hold traces of the texts they learned from. They stay with the learning base: encrypted when
+  the installation is, never in a copy, an export or a pack, and deleted by "Forget what was learned".
+- An adjustment took 0.3 to 8.2 s for 170 to 2,200 issues, on one core, in Python. The 60 s of the specification for
+  100,000 work items need a bound on the pairs learned at each training.
+- The release workflow publishes the packs with their records; a new model or revision is a change of the package.
+
+## Limits of the measure
+
+- Public trackers of free software, not the reference base. The scripts of the measure are not in this repository.
+  Mentions between issues count as links beside the recorded ones. The gate of R11 on each installation decides, not
+  this table.
+- People often find a related issue with a search by words, which favours the words in the recorded links.
+- The rarity of the words was computed on each whole tracker, for every method alike.
+- The mixes of the table were measured with stemmed words and pairs of words, which score as the single words of
+  point 1.
+- `bekko-embedding-v1-a8m` was not measured on a tracker that mixes French and English.
+
+## Deferred
+
+- The rule that sets the thresholds of point 7, and the bound on the pairs of a training: to measure on the reference
+  base before the code (`machine-learning.md`, § Open questions).
+- Learning from the links of the other projects of the installation (R10), and from the refused proposals (R47): not
+  measured, so not used to adjust the model until they are.
