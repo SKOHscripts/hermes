@@ -37,7 +37,7 @@ import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.profile.Profile
-import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.wip.holidays.Workdays
 import java.util.Locale
 import kotlinx.datetime.LocalDate
@@ -184,7 +184,7 @@ internal fun versionDashboard(
     val own = items.filter { it.milestone == release }
     val series = burnSeries(reconstructBurn(flowItems(own, emptyList()), today), snapshots)
     val gate = profile.dependencies?.let { dependencies ->
-        val all = gateItems(items, dependencies, profile.workQueues?.importance?.mustHave, GitLabTracker.WORK_ITEM_LINK)
+        val all = gateItems(items, dependencies, profile.workQueues?.importance?.mustHave, profile.deliveryTracker.workItemLink)
         val numbers = own.map { it.number }.toSet()
         goNoGo(all.filter { it.id in numbers }, all, dependencies.nearFinalStates, row.dueDate, row.slip(row.projectedEnd))
     }

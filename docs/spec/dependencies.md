@@ -391,8 +391,11 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - **Tracker syntax** (decision 0005, `guards.md` § Decisions, "Tracker syntax is a parameter"): a work-item link and a
   request link are patterns whose first group is the number (for the reference trackers, `/-/issues/<n>` or
   `/-/work_items/<n>`, and `/issues/<n>`); the addresses written in links are templates with `{id}`, from the profile.
-  The GitLab connector declares the work-item link (`GitLabTracker.WORK_ITEM_LINK`); the request link is a key of the
-  profile until the request tracker's connector declares it (question 5).
+  Each delivery-tracker connector declares its work-item link (`GitLabTracker.WORK_ITEM_LINK`, and
+  `GitHubTracker.workItemLink`, `/issues/<n>` after the path of the repository), which the pages take from the provider
+  of the profile (`providers.md` § Design); beside a GitHub repository, whose links end like those of the reference
+  request tracker, the pattern of the request link names the host; the request link is a key of the profile until the
+  request tracker's connector declares it (question 5).
 - **The run** works on a copy of the items read: a planned change updates the copy (labels removed then added, the
   milestone's title, the description), so each step sees the earlier ones, in planning and in plan mode alike; the
   answers of the connector are not read back, since a connector in plan mode answers the item unchanged

@@ -13,7 +13,7 @@ import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.workItemIds
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
-import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.KeyUse
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.ProtectionFile
@@ -159,7 +159,7 @@ private fun import(
     // R8: the drafts, in the order of their creation.
     val notes = export.releaseNotes.sortedBy { time(it.createdAt) }
     // R9.
-    val days = entryDayPlan(export.entryDays, store.workItems(tracker, project), holding(profile.dependencies, GitLabTracker.WORK_ITEM_LINK), "$today")
+    val days = entryDayPlan(export.entryDays, store.workItems(tracker, project), holding(profile.dependencies, delivery.workItemLink), "$today")
     // R10.
     val oldest = "${today.minusDays(DURATION_KEPT_DAYS.toLong())}"
     val durations = export.stateDurations.filter { it.recordedOn >= oldest }

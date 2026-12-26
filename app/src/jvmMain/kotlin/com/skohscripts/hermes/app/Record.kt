@@ -19,7 +19,7 @@ import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
-import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.BaseContent
 import com.skohscripts.hermes.storage.BaseCopy
 import com.skohscripts.hermes.storage.BaseCounts
@@ -211,7 +211,7 @@ internal class Record(
 
     // What a text of a work item names (R40): the work items of the projects the base follows for this profile, its
     // own and its sources, and the requests the profile reads.
-    private fun rules(project: String) = mentionRules(project, (sources + delivery.project).toSet() - project, GitLabTracker.WORK_ITEM_LINK, requestLink)
+    private fun rules(project: String) = mentionRules(project, (sources + delivery.project).toSet() - project, delivery.workItemLink(sources + delivery.project), requestLink)
     private val mentions = rules(delivery.project)
 
     /** Whether the profile has the comments read into the base, which it has without the key (machine-learning R39). */
@@ -247,7 +247,7 @@ internal class Record(
                 failing = false
                 if (delivery.project in excluded) return@withContext null
                 val parents = hierarchy?.takeIf { it.failure == null }?.parents
-                val kept = items.map(recording(profile.dependencies, GitLabTracker.WORK_ITEM_LINK, parents.orEmpty()))
+                val kept = items.map(recording(profile.dependencies, delivery.workItemLink, parents.orEmpty()))
                 val counts = base.recordRefresh(delivery.apiUrl, delivery.project, kept, today(), now().toString(), parentsRead = parents != null, mentions = mentions)
                 if (!wantsComments) {
                     // What left the base leaves its file too, as an excluded project does; the comments of the
@@ -420,7 +420,7 @@ internal class Record(
         val comments = if (wantsComments && Capability.COMMENTS in tracker.capabilities) beside("comments") { tracker.recentComments() } else null
         val named = rules(source)
         writing {
-            val kept = items.map(recording(profile.dependencies, GitLabTracker.WORK_ITEM_LINK, parents.orEmpty()))
+            val kept = items.map(recording(profile.dependencies, delivery.workItemLink, parents.orEmpty()))
             base.recordRefresh(delivery.apiUrl, source, kept, day, now().toString(), parentsRead = parents != null, mentions = named, followed = false)
             if (comments != null) base.recordComments(delivery.apiUrl, source, comments, day, named)
             base.markSource(delivery.apiUrl, delivery.project, source, day)

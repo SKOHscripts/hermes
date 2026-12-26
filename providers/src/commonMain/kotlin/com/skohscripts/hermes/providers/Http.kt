@@ -21,9 +21,10 @@ private const val TIMEOUT_MILLIS = 20_000L
 
 /**
  * The client a connector derives from its caller's (providers R3, R7, R19): it never follows a redirection, gives up on
- * an attempt after 20 s, connection included, and retries a read up to [retries] more times.
+ * an attempt after 20 s, connection included, and retries a read up to [retries] more times. For a connector that only
+ * sends queries, [readsOnly], a POST is a read too (R35).
  */
-internal fun HttpClient.forTracker(retries: Int): HttpClient {
+internal fun HttpClient.forTracker(retries: Int, readsOnly: Boolean = false): HttpClient {
     require(retries >= 0) { "retries must be 0 or more" }
     return config {
         followRedirects = false // the token header would follow the redirection to another host
@@ -34,7 +35,7 @@ internal fun HttpClient.forTracker(retries: Int): HttpClient {
             retryIf { _, _ -> false } // Ktor's default retries 5xx answers
             // A read only: common code cannot tell whether a failed write reached the tracker (R7).
             retryOnExceptionIf { request, cause ->
-                request.method == HttpMethod.Get && !isTimeout(cause) && cause !is CancellationException
+                (readsOnly || request.method == HttpMethod.Get) && !isTimeout(cause) && cause !is CancellationException
             }
             delayMillis { retry -> 500L shl (retry - 1) } // 0.5 s, 1 s, 2 s
         }

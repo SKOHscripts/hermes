@@ -68,6 +68,11 @@ internal suspend fun shadowCommand(
     }
     if (file == null) return usage("shadow needs the file to write")
     val profile = loadProfile(profilePath ?: defaultProfilePath(env), err) ?: return 2
+    // The commands of a GitLab, with its token, must not leave for another tracker (providers R39).
+    if (profile.deliveryTracker.provider != "gitlab") {
+        err("the tracker of the profile is ${profile.deliveryTracker.provider}: this command knows GitLab only")
+        return 2
+    }
     val dependencies = profile.dependencies
     if (dependencies == null) {
         err("profile ${profile.name} names no managed region: the shadow run needs its steering markers")

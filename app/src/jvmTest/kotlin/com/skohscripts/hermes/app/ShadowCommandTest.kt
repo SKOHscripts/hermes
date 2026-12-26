@@ -107,7 +107,7 @@ class ShadowCommandTest {
         assertEquals(items.map { it.description }, items.map { fake.workItem(project, it.number).description })
     }
 
-    /** providers R33: the command says why it cannot run, with exit code 2, and leaves no file. */
+    /** providers R33, R39: the command says why it cannot run, with exit code 2, and leaves no file. */
     @Test
     fun refusesWhatItCannotRun() {
         fun refused(vararg args: String = arrayOf(file.toString()), token: String? = TEST_TOKEN, edit: (JsonObject) -> JsonObject = { it }): List<String> {
@@ -121,6 +121,10 @@ class ShadowCommandTest {
         assertEquals(listOf("unknown option --write", USAGE), refused("$file", "--write"))
         assertEquals(listOf("unknown option other.json", USAGE), refused("$file", "other.json"))
         assertEquals(listOf("profile example names no managed region: the shadow run needs its steering markers"), refused { JsonObject(it - "dependencies" - "priorities") })
+        val github = refused { profile ->
+            JsonObject(profile + ("deliveryTracker" to JsonObject(profile.getValue("deliveryTracker").jsonObject + ("provider" to JsonPrimitive("github")))))
+        }
+        assertEquals(listOf("the tracker of the profile is github: this command knows GitLab only"), github)
         assertTrue(refused(token = null).first().startsWith("no token for the delivery tracker of profile example"))
         // The tracker is asked once the command says that it reads: its refusal comes after that line.
         assertEquals(

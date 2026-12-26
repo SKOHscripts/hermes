@@ -2,13 +2,16 @@
 
 _Role: what HERMES reads from a delivery tracker and the writes it sends there, behind the tracker abstraction of
 `core`, decided by the tracker's capabilities, every description write guarded and every request locked by role: the
-GitLab connector and an in-memory test connector; and what HERMES reads from a request tracker, behind its own
-abstraction: the Redmine connector, an in-memory test connector and a synthetic Redmine. The rest of the domain (the
-writes to the request tracker, the cache, the sync and its history) comes with later slices (§ Out of scope). Files
-covered:
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/DeliveryTracker.kt`,
+GitLab connector, the GitHub connector, which reads only, and an in-memory test connector; and what HERMES reads from a
+request tracker, behind its own abstraction: the Redmine connector, an in-memory test connector and a synthetic Redmine.
+The rest of the domain (the writes to the request tracker, the cache, the sync and its history) comes with later slices
+(§ Out of scope). Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/DeliveryTracker.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/WorkItem.kt`,
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/gitlab/GitLabTracker.kt`,
+`providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/github/GitHubTracker.kt`,
+`providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/Connectors.kt`,
+`providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/Json.kt`,
+`conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/FakeGitHub.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/InMemoryTracker.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/RequestTracker.kt`,
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/Http.kt`,
@@ -16,15 +19,16 @@ covered:
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/FakeRedmine.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/InMemoryRequestTracker.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Network.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ShadowCommand.kt`. Tests:
-`GitLabTrackerTest.kt`, `TrackerContractTest.kt`, `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt`,
-`FakeRedmineTest.kt`, `NetworkTest.kt`, `ShadowCommandTest.kt`, and the replay of
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ShadowCommand.kt`. Tests: `GitLabTrackerTest.kt`,
+`GitHubTrackerTest.kt`, `TrackerContractTest.kt`, `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt`,
+`FakeRedmineTest.kt`, `NetworkTest.kt`, `ShadowCommandTest.kt`, `WallETest.kt`, and the replay of
 `conformance/fixtures/providers/errorDescription.json` in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and on 2026-12-19 for the reads of the
 request-tracker connector (#91) and the comments of a work item (#120), on 2026-12-23 for the hierarchy and the last
-comments of a project (#176), on 2026-12-24 for the command of the shadow run (#214); the rest of the domain comes
-with its slices (§ Out of scope), and acceptance step A1 is the owner's. Ticket: #66.
+comments of a project (#176), on 2026-12-24 for the command of the shadow run (#214), on 2026-12-26 for the reads of the
+GitHub connector (#46); the rest of the domain comes with its slices (§ Out of scope), and acceptance step A1 is the
+owner's. Tickets: #66, #46.
 
 ## 1. Business need
 
@@ -120,14 +124,15 @@ configured address.
 #### Capabilities
 
 - **R9.** When a caller asks a connector what it supports, it gets its capabilities, among "description writes",
-  "labels", "milestones", "assignees", "links", "history", "comments", "hierarchy" and "attachments"; reading work items, one by one or all of
-  them, needs none; reading a file needs "attachments" (R29). The GitLab connector declares all nine. When a caller asks for an operation whose capability the connector
-  does not declare, the connector fails with "the tracker does not support <capability>" before it reads or writes
-  anything: reading labels or a label history, or a change that adds or removes labels, needs "labels"; reading
-  milestones or a milestone history, or a change of milestone, needs "milestones" (a history needs "history" too);
-  reading members or a change of assignees needs "assignees"; reading, adding or removing links needs "links";
-  reading or adding comments needs "comments"; a change of description needs "description writes"
-  ([decision 0005](../decisions/0005-provider-capabilities.md)).
+  "labels", "milestones", "assignees", "links", "history", "comments", "hierarchy", "attachments" and "writes"; reading
+  work items, one by one or all of them, needs none; reading a file needs "attachments" (R29); any write needs "writes"
+  too, which a connector that only reads does not declare (R38). The GitLab connector declares all ten. When a caller
+  asks for an operation whose capability the connector does not declare, the connector fails with "the tracker does not
+  support <capability>" before it reads or writes anything: reading labels or a label history, or a change that adds or
+  removes labels, needs "labels"; reading milestones or a milestone history, or a change of milestone, needs
+  "milestones" (a history needs "history" too); reading members or a change of assignees needs "assignees"; reading,
+  adding or removing links needs "links"; reading or adding comments needs "comments"; a change of description needs
+  "description writes" ([decision 0005](../decisions/0005-provider-capabilities.md)).
 
 #### Writing
 
@@ -246,11 +251,45 @@ configured address.
 #### The in-memory connector
 
 - **R16.** HERMES has an in-memory delivery-tracker connector, seeded with work items, milestones and members, whose
-  capabilities differ from GitLab's: description writes, milestones and assignees, without labels, links, history,
-  comments, hierarchy or attachments.
-  It follows R1 (order and duplicates), R8 (one work item, milestones, members), R9, R10 for what it supports, and R12
-  to R14, and the same abstraction tests run on it and on the GitLab connector (plan, Phase 5; PRV-13: the in-memory
-  connector of its genericity note).
+  capabilities differ from GitLab's: writes, description writes, milestones and assignees, without labels, links,
+  history, comments, hierarchy or attachments. It follows R1 (order and duplicates), R8 (one work item, milestones,
+  members), R9, R10 for what it supports, and R12 to R14, and the same abstraction tests run on it and on the GitLab
+  connector (plan, Phase 5; PRV-13: the in-memory connector of its genericity note).
+
+#### The GitHub connector (reads)
+
+- **R34.** When the provider of the delivery tracker is "github", HERMES reads the issues of one repository, written
+  `owner/repository` in the profile, open and closed, through the query endpoint of GitHub, 100 at a time, up to 10,000.
+  It gives each one the fields of R1, except the due date and the weight, which GitHub does not have, and sorts them by
+  number. The due date of a milestone is its day. A pull request is not a work item: it is neither listed nor read by
+  its number. In a text, only the link to an issue of the repository names a work item; for the mentions of the learning
+  base (`machine-learning.md` R40), so does the link to an issue of a repository the base follows. A project that is not
+  written `owner/repository` makes the profile refused: "deliveryTracker.project: a GitHub project is written
+  owner/repository".
+- **R35.** Every request of the GitHub connector is a query, sent with the token to the query endpoint of the configured
+  address and nowhere else, and tried again as a read (R7); a redirection is an error, as in R3. Its failures are those
+  of R5, whether GitHub says them by its status or in its answer: a repository that the token does not show is "project
+  <project> was not found (HTTP 404)", an issue that does not exist, or that is a pull request, "work item #<n> was not
+  found (HTTP 404)". When the limit of requests is reached, the error is "the tracker's limit of requests is reached: it
+  answers again in <n> min", the minutes being rounded up, 1 at least, or "the tracker's limit of requests is reached:
+  try again later" when GitHub does not say when. What the token may not see around a work item, such as a linked issue
+  of a private repository, is left out, and the rest is kept; a list of the repository that is not whole fails instead,
+  with "access to <project> is denied (HTTP 403)" when GitHub says so, as a refresh would take what it hides for
+  deleted.
+- **R36.** When HERMES reads the labels, the milestones, the members, the links or the histories, the GitHub connector
+  answers as R8 says, within the bounds of R2, with these differences: the members are the users to whom an issue may be
+  assigned; a label and an event of a history have no number, and their ID is 0; a milestone's ID is its number in the
+  repository, and it has no start date; a link's ID is GitHub's own identifier of the linked issue, and a work item has
+  at most 100 links of each type.
+- **R37.** When HERMES reads the hierarchy, the recent comments, the comments or the family of a work item, the GitHub
+  connector answers as R31, R32, R26 and R28 say: a sub-issue stands under its parent when both are in the repository,
+  and a parent or a sub-issue of another repository is left out. GitHub writes no comment itself to record a change; a
+  comment that a bot wrote is not one that a person wrote.
+- **R38.** The GitHub connector writes nothing: it does not declare "writes", "description writes" nor "attachments",
+  and each write fails with "the tracker does not support writes" before any request.
+- **R39.** When the profile names another delivery tracker than GitLab, WALL-E and `hermes shadow`, which only know
+  GitLab, start nothing, say "the tracker of the profile is <provider>: this command knows GitLab only", and exit 2: no
+  token and no request leaves for the tracker.
 
 #### The request tracker (reads)
 
@@ -343,11 +382,11 @@ configured address.
   the connector also reads them under `subtasks`, as the reference does. The depth is 5: the first request is level 0,
   the requests of levels 0 to 4 are read, and a request of level 5 is a leaf as it stands.
 - **Request-tracker capabilities** (decision 0005): "sub-requests". The writes come with their slice (§ Out of scope).
-- **Capabilities** (decision 0005, the names this slice fixes): "description writes", "labels", "milestones",
-  "assignees", "links", "history". The two capabilities that depend on the tracker's edition are not declared, as
-  nothing needs to know them: native "blocks" links have a profile switch (§ Out of scope), and for exclusive scoped
-  labels HERMES removes itself what such a tracker would (`dependencies.md` R20, R40), so a change gives the same
-  labels with and without them (§ Decisions).
+- **Capabilities** (decision 0005, the names this slice fixes): "writes", "description writes", "labels", "milestones",
+  "assignees", "links", "history", "comments", "hierarchy", "attachments". The two capabilities that depend on the
+  tracker's edition are not declared, as nothing needs to know them: native "blocks" links have a profile switch (§ Out
+  of scope), and for exclusive scoped labels HERMES removes itself what such a tracker would (`dependencies.md` R20,
+  R40), so a change gives the same labels with and without them (§ Decisions).
 - **Pagination**: `per_page=100`, from page 1, while the next-page header is present and not empty. Work items are
   read oldest first (`order_by=created_at&sort=asc`), so that an item created during the read lands on a later page
   instead of shifting the pages already read.
@@ -453,6 +492,17 @@ configured address.
 - R13: `TrackerContractTest.kt::backsUpThePreviousDescription`.
 - R14: `TrackerContractTest.kt::locksWritesTheRoleLacks`, `GitLabTrackerTest.kt::locksEveryWriteItSends`.
 - R15: `GitLabTrackerTest.kt::plansWritesWithoutSendingThem`.
+- R34: two pages, every field, an issue without any, a project written otherwise
+  (`GitHubTrackerTest.kt::readsTheIssuesOfARepository`, `TrackerContractTest.kt::readsWorkItemsSortedByNumber`,
+  `ProfileTest.kt::readsAGitHubTracker`); the links of a text (`GitHubTrackerTest.kt::readsTheLinksOfItsRepository`);
+  the application on such a profile (`StoreTest.kt::refreshesFromGitHub`).
+- R35: the address of github.com and of a server of one's own, the token, a query tried again, a redirection
+  (`GitHubTrackerTest.kt::sendsQueriesOnly`); every failure, by status and in the answer, and what is left out
+  (`GitHubTrackerTest.kt::mapsEveryError`).
+- R36: `GitHubTrackerTest.kt::readsWhatSurroundsAnIssue`, `TrackerContractTest.kt::readsWhatItsCapabilitiesAllow`.
+- R37: `GitHubTrackerTest.kt::readsTheHierarchyAndTheComments`, `StoreTest.kt::refreshesFromGitHub`.
+- R38: `GitHubTrackerTest.kt::refusesEveryWrite`.
+- R39: `WallETest.kt::knowsGitLabOnly`, `ShadowCommandTest.kt::refusesWhatItCannotRun`.
 - R33: every work item of the synthetic tracker planned once, in order, with its fingerprint, a refusal with its
   kinds, the file its owner alone reads, the progress said on the error output and a tracker that received no write
   (`ShadowCommandTest.kt::plansTheChangeOfEveryWorkItem`); each refusal of the command, which leaves no file
@@ -553,13 +603,27 @@ Phase 5, named here.
   secrets, roles, sharing, history"; this slice only reads the current role (R14).
 - **Keeping the last 20 descriptions**, the store's part of GRD-07: the storage slice; this slice hands each one over
   (R13).
-- **The list of repositories that may be written** ([decision 0010](../decisions/0010-second-provider-github-issues.md),
-  point 4): Phase 7.
+- **The writes of the GitHub connector**: the three repositories of its first instance are read-only
+  ([decision 0010](../decisions/0010-second-provider-github-issues.md), point 4); the writes come with the sandbox
+  repository of the agents, and the list of the trackers that may be written is `product.md` R7.
+- **The files of a GitHub issue**: their addresses are those of the site, not of the API, so the token does not open
+  them; a release note says that an image could not be read.
+- **Several repositories at once, a link to another repository, an issue moved to another one, the reason of a closing,
+  waiting when the limit of requests is reached**: `product.md`, lot 1 (#257).
 
 ## 2. Technical solution
 
 ### Design
 
+- **`providers`**, `Connectors.kt`: `deliveryTracker(settings, token, client, project, descriptionWrites)` builds the
+  connector of the provider the profile names, and `DeliveryTrackerSettings.workItemLink`, of its project or of several,
+  gives its pattern of a work-item link (`dependencies.md` § Business rules): no page names a provider.
+- **`providers`**, `GitHubTracker.kt`: `GitHubTracker(apiUrl, project, token, client, retries = 3)`. Every read is one
+  query of the query endpoint, `<API address>/graphql`, or `<host>/api/graphql` when the address ends in `/api/v3` (a
+  server of one's own), sent by `query`, which maps the errors (R35); the lists share `nodes`, which follows the cursor
+  of each page and enforces the bounds.
+- **`conformance`**, `FakeGitHub.kt`: the synthetic GitHub, a pure handler that answers those queries by their name, as
+  `FakeGitLab` does, over issues, pull requests, links, parents, comments and events that a test gives it.
 - **`core`**, `DeliveryTracker.kt`: the interface `DeliveryTracker` (`capabilities`, `workItems`, `workItem`, `labels`,
   `milestones`, `members`, `links`, `labelEvents`, `milestoneEvents`, `update`, `addLink`, `removeLink`,
   `createMilestone`, `updateMilestone`, `createLabel`, `renameLabel`, `deleteLabel`, `family`, `attachment`); the enum
@@ -688,10 +752,26 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
 `assignee_ids`, each only when the change gives it; the body of `addLink` is `{"target_project_id": "<project>",
 "target_issue_iid": <target>, "link_type": "relates_to" | "blocks" | "is_blocked_by"}`.
 
+GitHub requests: `POST <query endpoint>` with `{"query", "variables": {"owner", "name"}}`, and `number` or `after`; all
+read `repository(owner, name)`:
+
+| Operation | Query | What it reads |
+|---|---|---|
+| `workItems`, `workItem` | `Items`, `Item` | `issues(first: 100, after)` or `issue(number)`: number, title, state, address, body, the three dates, author, 20 assignees, 100 labels, milestone, number of comments |
+| `labels`, `milestones`, `members` | `Labels`, `Milestones`, `Members` | `labels`, `milestones`, `assignableUsers`, 100 at a time |
+| `links` | `Links` | `blockedBy`, `blocking` and `relatesTo` of the issue, 100 each |
+| `labelEvents`, `milestoneEvents` | `Events` | `timelineItems` of the issue, of the two types asked, 100 at a time |
+| `hierarchy` | `Hierarchy` | `issues`: number, title, state, address and parent |
+| `recentComments` | `LastComments` | `issues`: number and `comments(last: 20)` |
+| `comments` | `Comments` | `comments` of the issue, 100 at a time |
+| `family` | `Family` | the issue, its first 100 comments, and 100 sub-issues with theirs |
+
 ### Traceability
 
 | Req. | Code | Tests |
 |------|------|-------|
+| R34 to R38 | `GitHubTracker.kt`, `Connectors.kt`, `Http.kt`, `FakeGitHub.kt`, `Profile.kt` | `GitHubTrackerTest.kt`, `TrackerContractTest.kt`, `ProfileTest.kt`, `StoreTest.kt` |
+| R39 | `ShadowCommand.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `WallETest.kt`, `ShadowCommandTest.kt` |
 | R1 to R8, R10, R11, R15 | `GitLabTracker.kt`, `WorkItem.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt`, `ConformanceReplayTest.kt` |
 | R9, R12 to R14 | `DeliveryTracker.kt::checkWriteLock`, `DeliveryTracker.kt::guardDescription`, `GitLabTracker.kt`, `InMemoryTracker.kt` | `TrackerContractTest.kt`, `GitLabTrackerTest.kt` |
 | R16 | `InMemoryTracker.kt` | `TrackerContractTest.kt` |
@@ -745,6 +825,15 @@ The body of `update` holds `description`, `add_labels` and `remove_labels` (name
   of the neutral model gives the backlog its last comment (`backlog.md` R19). The time the notes start at tells a reader
   whether it holds every note of a work item or its last 20. Rejected: a second operation beside the first, which would
   ask the tracker twice for the same notes at each refresh.
+- **GitHub is read by queries, not by its REST pages** (2026-12-26, #46). Measured on the three repositories of the
+  suite that day: 322 issues in 5 queries, blocking links and parents included, for 20 points of the 5,000 of an hour.
+  The REST list gives the pull requests among the issues, 394 of its 716 lines, so 8 pages instead of 5, and one more
+  request for each issue that has a link. Rejected: REST with `ETag`, whose "not modified" answers are free but still
+  make 8 requests, for a second way to read, to keep and to test.
+- **"writes" is a capability** (2026-12-26, #46, completes decision 0005): a connector that only reads says so once,
+  instead of a refusal for each kind of write; the access of a tracker (`product.md` R7) uses the same word.
+- **A label and an event of GitHub have the ID 0** (2026-12-26, #46): its query endpoint gives them no number, and
+  nothing in HERMES reads these two. Rejected: a second read by REST for a number nobody uses.
 - **Two reads, not one** (2026-12-23, #176): the hierarchy and the comments are separate operations so that a
   tracker that refuses the second leaves the first (`backlog.md` R19).
 - **The family is read in one page** (2026-12-19, #141): 100 children at most, an error beyond, and the comments

@@ -46,9 +46,12 @@ To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the 
    Save it as `~/.config/hermes/profile.json`. The archive holds an example with every section, `profiles/example.json`,
    to copy from: take only the sections you use, with your own labels. If you come from the Python version, do not
    write it: see [Move from the Python version](#move-from-the-python-version).
-2. Give the token of your tracker, a personal access token of GitLab with the scope `api`: `hermes token set` asks for
-   it and stores it in the keyring of your session. On a machine without keyring, set the variable
-   `HERMES_DELIVERY_TRACKER_TOKEN` instead.
+   For a repository of GitHub, the provider is `github`, the address `https://api.github.com` and the project
+   `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
+   writes nothing to GitHub.
+2. Give the token of your tracker: a personal access token of GitLab with the scope `api`, or one of GitHub that may
+   read the issues of the repository. `hermes token set` asks for it and stores it in the keyring of your session. On a
+   machine without keyring, set the variable `HERMES_DELIVERY_TRACKER_TOKEN` instead.
 3. Start `hermes-desktop`. The first start asks how to protect what HERMES keeps on your machine: with a passphrase,
    or without ([Encrypt your data](#encrypt-your-data)). Then open "Work items" and press "Refresh": HERMES reads
    your project. Reading writes nothing to the tracker.

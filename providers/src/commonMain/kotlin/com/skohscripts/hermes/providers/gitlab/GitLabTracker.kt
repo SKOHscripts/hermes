@@ -28,7 +28,10 @@ import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
 import com.skohscripts.hermes.providers.forTracker
+import com.skohscripts.hermes.providers.get
+import com.skohscripts.hermes.providers.list
 import com.skohscripts.hermes.providers.sendOrUnreachable
+import com.skohscripts.hermes.providers.text
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.setBody
@@ -48,7 +51,6 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -280,12 +282,6 @@ class GitLabTracker(
         answer["errors"].list().firstOrNull()?.let { throw unexpected("the query endpoint answered: ${it["message"].text()}") }
         return answer["data"]
     }
-
-    private operator fun JsonElement?.get(key: String): JsonElement? = (this as? JsonObject)?.get(key)
-
-    private fun JsonElement?.list(): List<JsonElement> = (this as? JsonArray).orEmpty()
-
-    private fun JsonElement?.text(): String = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
 
     private fun itemUrl(number: Long) = "$projectUrl/issues/$number"
 

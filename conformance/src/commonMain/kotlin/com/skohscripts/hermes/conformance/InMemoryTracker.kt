@@ -38,7 +38,7 @@ class InMemoryTracker(
     private val items = items.associateBy { it.number }.toMutableMap() // a duplicate number keeps the last one
     private val milestones = milestones.toMutableList()
 
-    override val capabilities: Set<Capability> = setOf(Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.ASSIGNEES)
+    override val capabilities: Set<Capability> = setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.ASSIGNEES)
 
     override suspend fun workItems(): List<WorkItem> = items.values.sortedBy { it.number }
 

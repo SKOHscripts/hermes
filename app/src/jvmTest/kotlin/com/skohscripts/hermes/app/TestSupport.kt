@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.FakeGitHub
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -26,6 +27,14 @@ fun mockClient(fake: FakeGitLab) = HttpClient(
             append("Content-Type", "application/json")
         }.build()
         respond(answer.bytes ?: answer.body.encodeToByteArray(), HttpStatusCode.fromValue(answer.status), headers)
+    },
+)
+
+/** The synthetic GitHub behind the same engine. */
+fun mockClient(fake: FakeGitHub) = HttpClient(
+    MockEngine { request ->
+        val answer = fake.handle(request.method.value, request.url.encodedPath, request.headers["Authorization"], (request.body as? TextContent)?.text)
+        respond(answer.body, HttpStatusCode.fromValue(answer.status))
     },
 )
 

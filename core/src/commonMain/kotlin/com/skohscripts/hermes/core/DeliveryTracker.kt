@@ -105,6 +105,9 @@ enum class Capability(val label: String) {
     COMMENTS("comments"),
     HIERARCHY("hierarchy"),
     ATTACHMENTS("attachments"),
+
+    /** Any write: a connector that only reads does not declare it (providers R38). */
+    WRITES("writes"),
 }
 
 /**
@@ -176,6 +179,11 @@ sealed class TrackerError(val message: String) {
     class LabelNotFound(name: String) : TrackerError("label $name was not found (HTTP 404)")
     class RequestNotFound(id: Long) : TrackerError("request #$id was not found (HTTP 404)")
     class Redirection(location: String) : TrackerError("unexpected redirection to $location")
+    /** [seconds] is how long the tracker asks to wait, `null` when it does not say (providers R35). */
+    class LimitReached(val seconds: Long?) : TrackerError(
+        "the tracker's limit of requests is reached: " +
+            if (seconds == null) "try again later" else "it answers again in ${maxOf(1, (seconds + 59) / 60)} min",
+    )
     class HttpStatus(val status: Int) : TrackerError("the tracker answered HTTP $status")
     class UnexpectedAnswer(detail: String) : TrackerError("unexpected answer from the tracker: $detail")
     class TooMany(bound: String) : TrackerError("more than $bound: not supported by this version")
