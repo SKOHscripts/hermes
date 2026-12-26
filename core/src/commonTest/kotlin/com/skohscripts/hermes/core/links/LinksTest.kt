@@ -21,7 +21,7 @@ class LinksTest {
         val stakeholders = listOf(Stakeholder("amy", "Amy Lind", 2.0, owner = true), Stakeholder("bo", "Bo Chen"))
         val export = RequestLink(
             101, listOf(12), subject = "Export | as CSV", status = "In progress", batch = "Batch A", version = "2.1", updatedAt = "2026-03-17T10:00:00Z",
-            reviews = mapOf("amy" to Review(1, "Before\nthe audit"), "bo" to Review(3), "dee" to Review(0, "Gone")),
+            reviews = mapOf("amy" to Review(1, "Before\nthe audit "), "bo" to Review(3), "dee" to Review(0, "Gone")),
         )
         assertEquals(
             """

@@ -235,8 +235,9 @@ Once an administrator exists, reading the links and changing them each need thei
   columns, `stakeholder`, `priority` and `comment`, with a row per stakeholder of the profile. The block ends
   with the line "_<syncLine> <time>_", the local time of the sync. A value that is missing is "-"; a priority is a whole
   number, or has one decimal; a time is its sixteen first characters, the "T" as a space; in a cell, a line break
-  is a space and "|" is written "\|". Every text between quotes above is a key of `priorities.steeringBlock`,
-  so that a profile writes the block in the words its tracker already holds (LNK-05).
+  is a space, the blanks at both ends are dropped and "|" is written "\|". Every text
+  between quotes above is a key of `priorities.steeringBlock`, so that a profile writes the block in the words its
+  tracker already holds (LNK-05).
 - **R22.** When the profile has `priorities.steeringBlock` and the sync writes the work items (R14), it writes the
   block of each work item whose links were all read: in place of the block the description holds, else after the
   description, a blank line between them (`guards.md` R7). It writes nothing when the block of the description
@@ -539,6 +540,8 @@ suspend fun sendSections(planned: List<PlannedSection>, tracker: RequestTracker,
 
 ### Decisions and pitfalls
 
+- **The time of a block or a section is local** (accepted by the owner, 2026-12-26, #28): the reference writes it in UTC,
+  which its readers take for their own time. Nothing is rewritten for it: a block whose times alone differ is left (R22).
 - **The section of a request is the profile's choice, off by default** (2026-12-26, #280, the owner uses it): a write in
   the tracker of another team notifies people who did not ask. The demo turns it on, on its synthetic tracker;
   `profiles/example.json`, which people copy, does not.

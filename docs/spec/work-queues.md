@@ -619,6 +619,9 @@ least one character, and every list holds strings of at least one character:
 
 ### Decisions and pitfalls
 
+- **"Refresh" only reads** (accepted by the owner, 2026-12-26, #28): in the reference, the same button runs the whole
+  synchronisation, writes included. Here the synchronisation has its own page (`dependencies.md` R30), so that a
+  person can read fresh data without notifying anybody.
 - **The list first, how it is built after it** (owner, 2026-12-25, #242, #245): reopens the place of R32, "between
   the summary and the queues". The explanation is read once and stood before every reading of the list: the first
   line to handle was 863 px down a window of 1280 by 800. It stays in what a copy takes, at its end: a mail starts
