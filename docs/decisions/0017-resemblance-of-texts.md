@@ -132,6 +132,8 @@ suspected, are not the reason: without them, the words and the static model lose
 - Public trackers of free software, not the reference base. The scripts of the measure are not in this repository.
   Mentions between issues count as links beside the recorded ones. The gate of R11 on each installation decides, not
   this table.
+- A link counts as known from the creation of the later of its two issues, since the day it was recorded was not read.
+  In use, some links come later, so the adjusted model learns a little less early than here.
 - People often find a related issue with a search by words, which favours the words in the recorded links.
 - The rarity of the words was computed on each whole tracker, for every method alike.
 - The mixes of the table were measured with stemmed words and pairs of words, which score as the single words of
