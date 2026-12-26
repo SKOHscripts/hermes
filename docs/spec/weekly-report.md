@@ -179,11 +179,10 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 ### Out of scope / deferred
 
-- **The shared copy of the report** (RPT-16), read-only under the share prefix: with the slice "Settings, secrets,
-  roles, sharing, history", which brings the shared pages.
+- **The shared copy of the report** (RPT-16), read-only: `exports-and-sharing.md` R11.
 - **The tooltip of a slice** (a part of RPT-09): the days of a slice are written in its row instead.
-- **The flag label edited in the application**: with the settings page of the same later slice; until then it is a
-  key of the profile.
+- **The flag label edited in the application**: it is a key of the profile, which the settings page edits
+  (`settings.md` R2).
 
 ## 2. Technical solution
 

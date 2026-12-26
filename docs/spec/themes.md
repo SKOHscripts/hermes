@@ -27,7 +27,7 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 
 - **The product owner**, who follows the themes, finds the work items that have none, copies the report of a
   theme into a mail or a message, and creates, renames and deletes the theme labels. These writes are locked by
-  role as every write to the delivery tracker (`providers.md` R14); until the roles exist, one user holds them all.
+  role as every write to the delivery tracker (`providers.md` R14, `roles-permissions.md` R10).
 
 ### Requirements
 
@@ -239,8 +239,7 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   few dozen themes.
 - **The banner of the labels to migrate** (SUB-06): deferred with the label migration
   (`docs/inventory/themes.md` § Decisions).
-- **The shared, read-only pages of the themes** (SUB-25): with the slice "Settings, secrets, roles, sharing,
-  history".
+- **The shared, read-only pages of the themes** (SUB-25): `exports-and-sharing.md` R11.
 - **The edit panel and the bulk bar inside the report** (the rest of SUB-04), and **the table of the open items
   with its badges** (the rest of SUB-20 and SUB-21, a lifted blocker struck through): the report has one list,
   R9, and links the page of work items filtered on the theme, with every state (`backlog.md` R2), which edits

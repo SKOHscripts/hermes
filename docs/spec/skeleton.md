@@ -318,12 +318,11 @@ withdrawn in the index.
 - R10 to R14: opening a window (DSK-03), reopening a running instance (DSK-02) and quitting (DSK-05) are in
   `desktop.md`; the suite's theme is in `application-theme.md`.
 - R15 to R17: moved to `ci-robot.md` on 2026-12-18, with `TRIAGE_DRY_RUN` and write mode (BOT-06), the dependency
-  run (BOT-02) and the caps (BOT-05); the reminders (BOT-04) are the slice "Categorisation and author reminders".
+  run (BOT-02) and the caps (BOT-05); the reminders (BOT-04) are its R8 to R17.
 - **Capabilities**: the skeleton's connector does one thing, reading work items, which every connector must do
-  (decision 0005), so it declares nothing yet; the declaration comes with the neutral model spec, which fixes the
-  capability names (decision 0005, Deferred).
-- **An in-memory connector with capabilities different from GitLab's**: Phase 5 ([plan](../plan/README.md)); the
-  synthetic tracker of R18 is a fake tracker behind the real connector, not a second connector.
+  (decision 0005), so it declared nothing; the declaration is `providers.md` R9.
+- **An in-memory connector with capabilities different from GitLab's**: `providers.md` R16; the synthetic tracker of R18
+  is a fake tracker behind the real connector, not a second connector.
 - **The network sharing mode** (DSK-07), which the host rule of R21 allows: `exports-and-sharing.md` R13.
 
 ## 2. Technical solution

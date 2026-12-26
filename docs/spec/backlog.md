@@ -42,8 +42,8 @@ does, so that it opens at once and filters without a request to the tracker.
 - **Product owner**: reads the inventory, filters it, exports it, and corrects an item without leaving it.
 - **Team members**: read their own items, and are notified by the tracker of what HERMES changes on them.
 
-Roles and capabilities come with the slice "Settings, secrets, roles, sharing, history" (§ Out of scope): until
-then the one user of the machine sees everything.
+Once an administrator exists, reading the inventory and changing an item each need their right
+(`roles-permissions.md` R10).
 
 ### Requirements
 
@@ -475,14 +475,16 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **A hue for a priority or a workflow state**: `application-theme.md` R22.
 - **The last comment as a tooltip and the icon of the reference** (a part of BKL-15): the text is written under
   the title, where a touch screen and a screen reader find it.
-- **The questions of the steering page** (BKL-02) and the freshness of the history in the header (the rest of
-  BKL-18): the slice "Forecasting, roadmap, weekly report".
+- **The questions of the steering page** (BKL-02), one block per question: each is answered on the page that holds its
+  figures, the dates and the risks on "Milestones" (`forecast.md` R16), what blocks in "Team flow" (`forecast.md` R24),
+  the health of the backlog in R6. A page that gathers them is the home page above.
+- **The freshness of the history** (the rest of BKL-18): on the page "Milestones", `storage.md` R26.
 - **The workflow states typed in a field** (BKL-44, fixture `labelList`) and cleaned when saved (a part of
   BKL-10): dropped. The states are a list of the profile, which refuses a blank or a duplicate instead of removing
   it (`skeleton.md` R6); the settings page edits the profile (`settings.md`). The blocked label shown as a state
   (BKL-43) is the "blocked" mark of the lines (`work-queues.md`).
-- **Rights** (BKL-20), and the hygiene window and list size as settings (the rest of BKL-09): the slice "Settings,
-  secrets, roles, sharing, history".
+- **Rights** (BKL-20): `roles-permissions.md` R10 and R11, and for the shared view `exports-and-sharing.md` R11.
+- **The hygiene window and the length of its list as settings** (the rest of BKL-09): #276.
 - **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): dropped, as
   it is never used any more in the reference (`docs/inventory/backlog.md`, "Decisions", #177). A label is renamed in
   the tracker, then in the profile.

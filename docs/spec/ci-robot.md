@@ -27,7 +27,7 @@ A project that comes from the reference may keep the script it deployed, and the
 
 The same script also chased the categorisation: a work item that nobody labelled stays out of every view built on
 labels, and nobody notices. After the dependency run, WALL-E reminds the author of each open work item that misses a
-criterion, follows up a few times, then stops and leaves a label (slice "Categorisation and author reminders").
+criterion, follows up a few times, then stops and leaves a label (R8 to R17).
 
 ### Users and roles
 

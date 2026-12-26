@@ -342,7 +342,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 
 - **The write paths that call the backup**: comparing the new text with the live one and skipping the backup when
   they are equal, and writing the description even when the backup fails (the caller's side of GRD-15), with the
-  backup of a work item (GRD-07): the GitLab connector slice (#66), whose connector takes a function of the shape
+  backup of a work item (GRD-07): `providers.md` R13, whose connector takes a function of the shape
   `suspend (itemId: String, previous: String) -> Unit` that the application adapts to R5; the re-read and backup of a
   request (GRD-14): `providers.md` R40, to which the application gives the same function (`sectionWrites` in `Main.kt`).
 - **A page that shows or restores the backups**: none in the reference either; the backups are read with R7.

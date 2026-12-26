@@ -200,9 +200,9 @@ set of rights, and a page that a role may not use says so instead of acting.
 
 ### Out of scope
 
-- **"My connections"**, where every role enters its own tokens (CFG-10): with the settings panel.
-- **Listening beyond the local machine and the share link**: with the sharing; until then a role protects the
-  application from the people who share the machine's session only.
+- **"My connections"**, where a role enters its tokens (CFG-10): `settings.md` R5. The secrets are those of the
+  installation, not of the role: whoever has "own settings" replaces them for everybody.
+- **Listening beyond the local machine** is `exports-and-sharing.md` R13, **the share link** its R10 to R12.
 - **The older names of the rights**, which the reference still reads (CFG-11, CFG-14): see the decisions.
 - **A roles file next to the program** (CFG-21) is `desktop.md` R7; none is built into the program.
 - **Enabling and disabling a role from the page**: the reference has no such button either; the state comes

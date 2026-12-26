@@ -160,7 +160,7 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
 
 ### Out of scope / deferred
 
-- **The writes themselves**, which call these guards, come with the slice that writes to each tracker (plan, Phase 5):
+- **The writes themselves**, which call these guards, are in the spec of what writes to each tracker:
   - GRD-01 (no delete operation, the only request write is its description), GRD-02 (the live item re-read just
     before its description is written), GRD-08 (weight read, never written) and GRD-12 (no comment written but the
     robot's reminders): for the delivery tracker, `providers.md` R4 and R12; for the requests, `providers.md` R40.
@@ -174,7 +174,7 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   - The refusal message of the write lock, which says that the role is at fault and not the token (the message part of
     GRD-17), and the per-tracker capabilities a write requires: `providers.md` R14 for the delivery tracker, with the
     client hook that calls R11; the request tracker's (`repository.manage` alone), `providers.md` R40. Setting and
-    releasing the current role per HTTP request (the scoping part of GRD-18): the settings, roles and sharing slice.
+    releasing the current role per HTTP request (the scoping part of GRD-18): `roles-permissions.md` R10.
 - **What a refused or failed write does to a run**: GRD-22 (a failed request-section write does not fail the sync) and
   GRD-23 (a refused write is isolated to its item, in the sync and in the dependency engine): `links.md` R29 and R14
   for the sync; the dependency engine's part is `dependencies.md` R22.
@@ -182,9 +182,9 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   native WALL-E runs (`ci-robot.md` R5).
 - **The list of repositories that may be written**, which the write guard enforces for autonomous agents
   ([decision 0010](../decisions/0010-second-provider-github-issues.md), point 4): Phase 7, in the spec of #46.
-- **The profile keys** for the markers, the accepted spellings of the blocked-by heading, the timestamp texts and the finished statuses: they
-  arrive in `profiles/profile.schema.json` with the slices that read them; until then the callers, the tests and the
-  replay give the values.
+- **The profile keys** for the markers, the accepted spellings of the blocked-by heading, the timestamp texts and the
+  finished statuses are in `profiles/profile.schema.json`, with the specs that read them: `dependencies.md`, `links.md`
+  and `providers.md` R24. The guards take the values from their callers.
 - **The text of the blocks** (their headings, rows and labels): display text, built by the connector slices; the
   guards only compare, place and escape it.
 - **The shadow run** of this slice against real data is the one of the delivery tracker's writes, acceptance step A1
