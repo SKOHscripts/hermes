@@ -44,7 +44,7 @@ class ProductRefreshTest {
     private fun failing(reason: TrackerError) = tracker(0) { throw TrackerException(reason) }
 
     /** The tracker [name] of the product, which HERMES reaches through [tracker]. */
-    private fun reached(name: String, tracker: DeliveryTracker?) =
+    private fun reached(name: String, tracker: DeliveryTracker) =
         Reached(example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = address, project = "group/$name", name = name)), tracker)
 
     private fun cached(name: String) = store.workItems(address, "group/$name").size
@@ -55,12 +55,11 @@ class ProductRefreshTest {
         val first = refreshProduct(listOf(reached("app", tracker(3)), reached("lib", tracker(2))), store)
         assertEquals("Refreshed: 5 work items read, 3 open, 2 closed, 0 no longer listed." to false, first.said(store, err::add).let { it.text to it.failed })
         assertEquals(emptyList(), err)
-        val day = store.refreshTime(reached("lib", null).profile.deliveryTracker)
-
         val again = listOf(reached("app", tracker(4)), reached("lib", failing(TrackerError.HttpStatus(500))), reached("new", failing(TrackerError.TokenRefused())), reached("site", tracker(1)))
+        val day = store.refreshTime(again[1].profile.deliveryTracker)
         val notice = Notice()
         testApplication {
-            application { refreshRoute(again[0].profile, again[0].tracker!!, store, notice, err::add, trackers = again) }
+            application { refreshRoute(again[0].profile, again[0].tracker, store, notice, err::add, trackers = again) }
             client.post("/refresh")
         }
         val unread = listOf("lib could not be read: the tracker answered HTTP 500. Its data is from $day.", "new could not be read: the token was refused (HTTP 401). It was never read.")
@@ -109,7 +108,7 @@ class ProductRefreshTest {
     /** product R6: a tracker without its secret is not read, and the others are. */
     @Test
     fun skipsATrackerWithoutToken() = runTest {
-        val said = refreshProduct(listOf(reached("app", tracker(2)), reached("lib", null)), store).said(store, err::add)
+        val said = refreshProduct(listOf(reached("app", tracker(2)), reached("lib", failing(TrackerError.NoToken()))), store).said(store, err::add)
         assertEquals("Refreshed: 2 work items read, 1 open, 1 closed, 0 no longer listed. lib: no token, not read." to true, said.text to said.failed)
         assertEquals(listOf(2, 0), listOf("app", "lib").map(::cached))
     }

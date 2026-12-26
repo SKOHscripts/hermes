@@ -67,9 +67,13 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 - **R8.** When the application starts, it takes the delivery tracker's token from the environment variable
   `HERMES_DELIVERY_TRACKER_TOKEN` when it is set and not empty, otherwise from the system keyring (service "HERMES",
-  account "<profile name>/delivery-tracker"). When neither holds one, or the keyring cannot be read, it stops with
-  "no token for the delivery tracker of profile <name>: run `hermes token set` or set HERMES_DELIVERY_TRACKER_TOKEN"
-  and, for an unreadable keyring, the keyring's error (CFG-03, keyring read only). The same service keeps, under the
+  account "<profile name>/delivery-tracker"). When neither holds one, or the keyring cannot be read, it says on its
+  error output "no token for the delivery tracker of profile <name>: give it on the page "Settings", run `hermes token
+  set` or set HERMES_DELIVERY_TRACKER_TOKEN" and, for an unreadable keyring, the keyring's error (CFG-03, keyring read
+  only), then starts. It asks nothing of the tracker (`providers.md` R5), and the home page says to whoever has "own
+  settings" "The delivery tracker has no token, so HERMES reads nothing. On the page "Settings", check its address and
+  its project and give its token, then start HERMES again.", with a link to that page. `hermes shadow` stops instead
+  (`providers.md` R33). The same service keeps, under the
   account "passphrase/<data directory>", the copy of the passphrase of an encrypted installation (`encryption.md`
   R10), which no start reads to open anything.
 - **R9.** When the owner runs `hermes token set [--tracker NAME] [--profile PATH]`, HERMES reads one line from the
@@ -105,6 +109,11 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   "demo-token", then starts as in R10, and also prints "Demo tracker at <api address>, project
   example-group/example-project, token demo-token." Its local store is a temporary file, refreshed once
   (`storage.md` R15). Its dry run starts off, unless `--dry-run` is given (`dry-run.md` R2, R3).
+
+- **R24.** When the owner runs `hermes` without `--profile` and the default path of R10 holds no file, HERMES writes the
+  example profile (R7) there, creates its folders, prints "No profile yet: the example is copied to <path>. Change it on
+  the page "Settings"." and starts with it. It never replaces a file. When the file cannot be written, it stops (exit 2)
+  with "profile <path>: cannot be written: <cause>". No other command creates a profile.
 
 #### WALL-E
 
@@ -208,8 +217,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 ### Errors and edge cases
 
-- **No profile file** at the default path: `hermes` stops (exit 2) with "no profile at <path>: copy profiles/example.json
-  there and edit it, or run hermes --demo".
+- **No profile file** at the path that `--profile` names, or at the default path for a command that is not a start
+  (`token set`, `import`, `shadow`, `--check-keyring`): HERMES stops (exit 2) with "no profile at <path>: copy
+  profiles/example.json there and edit it, or run hermes --demo". A start without `--profile` writes it (R24).
 - **All ports 8000 to 8019 busy**: exit 2, "no free port from 8000 to 8019: use --port". **`--port N` busy**: exit 2,
   "port N is in use". `--port` outside 1 to 65535: exit 2.
 - **Profile valid but project unknown, token refused**: the application starts; a refresh says why it failed
@@ -241,7 +251,11 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R6: `ProfileTest.kt::decodesAValidProfile`, `ProfileTest.kt::listsEveryProblem`,
   `ProfileTest.kt::refusesUnknownKeysAndToken`, and at start-up `LaunchTest.kt::stopsOnInvalidProfile`.
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
-- R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::stopsWithoutToken`.
+- R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::saysThatTheTokenIsMissing`,
+  `HomePageTest.kt::saysThatTheTokenIsMissing`, `LaunchTest.kt::startsWithoutProfileNorToken`.
+- R24: the example copied, its pages open, a token typed there taken by the next start, which leaves the profile as it is
+  (`LaunchTest.kt::startsWithoutProfileNorToken`); nothing created by the other commands nor for a `--profile` that names
+  no file, and a folder that cannot be written (`LaunchTest.kt::stopsOnInvalidProfile`).
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`.
 - R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
   `LaunchTest.kt::refusesUnknownOptions`.
@@ -402,8 +416,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 |------|------|-------|
 | R1 to R5 | moved to `providers.md` | |
 | R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
-| R8, R9 | `Token.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt` |
-| R10, R14 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
+| R8, R9 | `Token.kt`, `HomePage.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt`, `HomePageTest.kt`, `LaunchTest.kt` |
+| R10, R14, R24 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 | `HomePage.kt`, `ToDoView.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
 | R21, R23 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
@@ -476,6 +490,14 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   only (`core/src/jvmTest`); `ProfileTest.kt` runs on both targets.
 - **No `schemaVersion` key yet** (2026-12-17): unknown and missing keys are refused, so a future format change is
   detected; the settings spec decides how profiles migrate (CFG-05 is replaced by an import at cutover, #28).
+- **A start asks for no file and no command first** (the owner's request, 2026-12-26, #295; reopens R8, which stopped
+  without a token, and the choice of `build.md` to leave the copy of the example to the person). Whoever opens HERMES from
+  their desktop reads no terminal: the pages open, and say what is left to give. A `--profile` that names no file is
+  still refused, since a mistyped path must not create a profile. Rejected: a shorter first profile, with a tracker only,
+  since every page would then say what the profile lacks; asking for the tracker in the terminal, which a window does
+  not have.
+- **Without a token, the connector refuses before it sends** (2026-12-26, #295): the tracker would answer 401, and the
+  page would say that a token nobody gave was refused.
 - **Token from the environment before the keyring** (2026-12-17): CI and headless runs have no Secret Service; the
   variable is the documented way there. `hermes token set` exists because the keyring has no other entry point until
   the settings page (CFG-10), and the account names java-keyring writes are not something to type by hand with

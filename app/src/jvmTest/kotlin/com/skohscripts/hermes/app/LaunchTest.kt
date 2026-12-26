@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.Encrypting
 import com.skohscripts.hermes.storage.ProtectionFile
 import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -11,6 +12,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
 import io.ktor.server.application.plugin
 import io.ktor.server.routing.RoutingRoot
 import io.ktor.server.routing.getAllRoutes
@@ -29,8 +31,8 @@ import kotlinx.coroutines.test.runTest
 class LaunchTest {
     private val out = mutableListOf<String>()
     private val err = mutableListOf<String>()
-    // The store of a launch goes to a directory of the test, never to the user's.
-    private val env = inClear(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to createTempDirectory("hermes-data").toString()))
+    // The store and the first profile of a launch go to directories of the test, never to the user's.
+    private val env = inClear(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to createTempDirectory("hermes-data").toString(), "XDG_CONFIG_HOME" to createTempDirectory("hermes-config").toString()))
 
     private suspend fun run(vararg args: String, env: Map<String, String> = this.env) =
         launch(args.toList(), env, MemoryKeyring(), out::add, err::add) { null }
@@ -411,13 +413,57 @@ class LaunchTest {
         }
     }
 
-    /** skeleton R6, R10: an invalid profile stops the start with every problem, and a missing one with how to make it. */
+    /** skeleton R8, R24: a start without anything copies the example profile to the default path and opens the pages, which ask nothing of the tracker and say what to give; the token typed there serves the next start, which leaves the profile as it is. */
+    @Test
+    fun startsWithoutProfileNorToken() = runTest {
+        val path = Path.of(env["XDG_CONFIG_HOME"]!!, "hermes", "profile.json")
+        val keyring = MemoryKeyring()
+        suspend fun start() = assertIs<Launch.Running>(launch(emptyList(), env - TOKEN_VARIABLE, keyring, out::add, err::add) { null }, "$err")
+        val missing = "The delivery tracker has no token, so HERMES reads nothing."
+        HttpClient { followRedirects = false }.use { client ->
+            val first = start()
+            try {
+                val address = "http://127.0.0.1:${first.port}"
+                assertEquals("No profile yet: the example is copied to $path. Change it on the page \"Settings\".", out.first())
+                assertEquals(File("../profiles/example.json").readText(), Files.readString(path))
+                assertTrue(err.single().startsWith("no token for the delivery tracker of profile example: "), "$err")
+                val home = client.get("$address/").bodyAsText()
+                assertTrue(missing in home && "<a href=\"/settings\">Settings</a>" in home, home)
+                for (reading in listOf("/refresh?back=/work-items" to "/work-items", "/refresh/history" to "/milestones")) client.post("$address${reading.first}")
+                assertEquals("refresh: The refresh failed: the tracker has no token, give it on the page \"Settings\". The cache is as it was.", err[1])
+                client.submitForm("$address/settings/secrets", Parameters.build { append("token", TEST_TOKEN) })
+            } finally {
+                first.stop()
+            }
+            val profile = Files.readString(path).replace("\"example\"", "\"example\", \"language\": \"en\"")
+            Files.writeString(path, profile)
+            out.clear()
+            err.clear()
+            val next = start()
+            try {
+                assertTrue(out.first().startsWith("HERMES ") && err.isEmpty(), "$out $err")
+                assertFalse(missing in client.get("http://127.0.0.1:${next.port}/").bodyAsText())
+                assertEquals(profile, Files.readString(path))
+            } finally {
+                next.stop()
+            }
+        }
+    }
+
+    /** skeleton R6, R10, R24: an invalid profile stops the start with every problem; a profile that is named and missing stops it with how to make one, as it stops the commands that are no start, and nothing is created. */
     @Test
     fun stopsOnInvalidProfile() = runTest {
         val config = createTempDirectory("hermes-config").toFile()
         val path = File(config, "hermes/profile.json")
-        assertEquals(Launch.Exit(2), run(env = env + ("XDG_CONFIG_HOME" to config.path)))
-        assertEquals(listOf("no profile at $path: copy profiles/example.json there and edit it, or run hermes --demo"), err)
+        for (args in listOf(listOf("--profile", "$path"), listOf("token", "set"), listOf("--check-keyring"))) {
+            assertEquals(Launch.Exit(2), run(*args.toTypedArray(), env = env + ("XDG_CONFIG_HOME" to config.path)))
+            assertEquals(listOf("no profile at $path: copy profiles/example.json there and edit it, or run hermes --demo"), err)
+            err.clear()
+        }
+        assertEquals(emptyList(), config.list()!!.toList())
+        // A folder that cannot be created.
+        assertEquals(Launch.Exit(2), run(env = env + ("XDG_CONFIG_HOME" to File(config, "file").apply { writeText("") }.path)))
+        assertTrue(err.single().startsWith("profile $config/file/hermes/profile.json: cannot be written: "), "$err")
 
         err.clear()
         path.parentFile.mkdirs()

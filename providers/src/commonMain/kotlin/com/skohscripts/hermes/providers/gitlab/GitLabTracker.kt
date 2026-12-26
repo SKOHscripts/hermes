@@ -333,6 +333,7 @@ class GitLabTracker(
             plan += PlannedWrite(method.value, path, body)
             return null
         }
+        if (withToken && token.isEmpty()) throw TrackerException(TrackerError.NoToken())
         val response = client.sendOrUnreachable(Url(url).host, url) {
             this.method = method
             if (withToken) header("PRIVATE-TOKEN", token)

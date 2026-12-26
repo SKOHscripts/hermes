@@ -30,6 +30,9 @@ import com.skohscripts.hermes.providers.github.GitHubTracker
 import com.skohscripts.hermes.providers.github.gitHubClient
 import com.skohscripts.hermes.providers.gitlab.GitLabStub
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respondOk
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -267,6 +270,17 @@ class TrackerContractTest {
             val third = rewritten.replace("new block", "third block")
             assertEquals(third, tracker.update(1, WorkItemChange(description = third)).description, name)
         }
+    }
+
+    /** providers R5: without a token, no request leaves for the tracker, whichever it is. */
+    @Test
+    fun asksNothingWithoutToken() = runTest {
+        var asked = 0
+        val client = HttpClient(MockEngine { asked++; respondOk() })
+        for (tracker in listOf(GitLabTracker(API, PROJECT, "", client), GitHubTracker("https://api.github.com", PROJECT, "", client))) {
+            assertEquals("the tracker has no token, give it on the page \"Settings\"", failure { tracker.workItems() })
+        }
+        assertEquals(0, asked)
     }
 
     /** providers R14, R16: a role lacking both capabilities is refused; one capability, or no role at all, passes. */

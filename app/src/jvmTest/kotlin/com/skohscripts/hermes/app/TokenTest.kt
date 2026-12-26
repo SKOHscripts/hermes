@@ -6,6 +6,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** A keyring in memory: CI has no Secret Service. [failure] makes it unreadable. */
@@ -36,17 +37,17 @@ class TokenTest {
         assertEquals("from-keyring", resolveToken(emptyMap(), keyring, "example"))
     }
 
-    /** skeleton R8: without a token, or with an unreadable keyring, the application stops and says how to give one. */
+    /** skeleton R8: without a token, or with an unreadable keyring, the application says how to give one, and starts. */
     @Test
-    fun stopsWithoutToken() = runTest {
-        val missing = "no token for the delivery tracker of profile other: run `hermes token set` or set HERMES_DELIVERY_TRACKER_TOKEN"
+    fun saysThatTheTokenIsMissing() = runTest {
+        val missing = "no token for the delivery tracker of profile other: give it on the page \"Settings\", run `hermes token set` or set HERMES_DELIVERY_TRACKER_TOKEN"
         assertEquals(missing, assertFailsWith<TokenException> { resolveToken(emptyMap(), keyring, "other") }.message)
         keyring.failure = "Secret Service unavailable"
         assertEquals("$missing\nkeyring: Secret Service unavailable", assertFailsWith<TokenException> { resolveToken(emptyMap(), keyring, "other") }.message)
 
         val err = mutableListOf<String>()
-        val launched = launch(listOf("--profile", exampleProfile()), emptyMap(), keyring, {}, err::add) { null }
-        assertEquals(Launch.Exit(2), launched)
+        val env = inClear(mapOf("XDG_DATA_HOME" to "${createTempDirectory("hermes-data")}"))
+        assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()), env, keyring, {}, err::add) { null }).stop()
         assertEquals(listOf(missing.replace("other", "example"), "keyring: Secret Service unavailable"), err)
     }
 

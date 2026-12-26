@@ -220,8 +220,8 @@ class StoreTest {
             store.replaceProjectCache(settings.apiUrl, settings.project, listOf(one, two, WorkItem(3, "Three", WorkItemState.OPEN, "", milestone = "0.2")), emptyList()) { _, item, _ ->
                 TrackedItem(item.copy(releaseSince = recorded.release, stateSince = recorded.state, blockedSince = recorded.blocked), StateDuration("state::doing", 99))
             }
-            // A token that is refused is an error of the project: nothing is written.
-            assertFailsWith<TrackerException> { backfillHistory(tracker("another-token"), store, settings, profile.dependencies, null) }
+            // A token that is refused or missing is an error of the project: nothing is written.
+            for (token in listOf("another-token", "")) assertFailsWith<TrackerException> { backfillHistory(tracker(token), store, settings, profile.dependencies, null) }
             assertEquals(mapOf(1L to recorded, 2L to recorded, 3L to recorded), days())
             assertEquals(3, store.stateDurations(settings.apiUrl, settings.project).size)
             assertNull(store.historyReadAt(settings.apiUrl, settings.project))

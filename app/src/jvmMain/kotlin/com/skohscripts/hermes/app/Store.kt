@@ -100,7 +100,7 @@ internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore
             if (asked != null) events += ItemEvents(item.number, milestoneEvents, labelEvents, asked)
             item to itemHistory(held(item), milestoneEvents, labelEvents, states, blockedLabel)
         } catch (e: TrackerException) {
-            if (e.reason is TrackerError.Unreachable || e.reason is TrackerError.TokenRefused || e.reason is TrackerError.AccessDenied || e.reason is TrackerError.ProjectNotFound) throw e
+            if (e.reason is TrackerError.Unreachable || e.reason is TrackerError.NoToken || e.reason is TrackerError.TokenRefused || e.reason is TrackerError.AccessDenied || e.reason is TrackerError.ProjectNotFound) throw e
             skipped++
             null
         }

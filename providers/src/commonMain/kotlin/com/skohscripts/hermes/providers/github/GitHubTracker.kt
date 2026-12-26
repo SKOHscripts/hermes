@@ -205,6 +205,7 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
                 after?.let { put("after", it) }
             }
         }
+        if (token.isEmpty()) throw TrackerException(TrackerError.NoToken())
         val response = client.sendOrUnreachable(host, queryUrl) {
             method = HttpMethod.Post
             header(HttpHeaders.Authorization, "Bearer $token")

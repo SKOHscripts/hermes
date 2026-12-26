@@ -44,19 +44,19 @@ internal class Patience {
     }
 }
 
-/** A delivery tracker of the product as HERMES reaches it: the [tracker] of its [profile], `null` without its secret (product R6), and its [record]. */
-internal class Reached(val profile: Profile, val tracker: DeliveryTracker?, val record: Record? = null)
+/** A delivery tracker of the product as HERMES reaches it: the [tracker] of its [profile], and its [record]. */
+internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val record: Record? = null)
 
-/** What a refresh did of one tracker: the [counts] of what it read, or the [error] that stopped it at [at]; neither without its secret. */
+/** What a refresh did of one tracker: the [counts] of what it read, or the [error] that stopped it at [at]. */
 internal class Refreshed(val of: Reached, val counts: RefreshCounts? = null, val error: TrackerError? = null, private val at: Instant = Instant.now()) {
     /** What the page says of a tracker that was not read (product R6, R8, R9), `null` for one that was; the only one of its product, [alone], has no name to say. */
     fun unread(store: LocalStore, alone: Boolean): String? {
         if (counts != null) return null
         val settings = of.profile.deliveryTracker
-        if (error == null) return message("product.noToken", settings.name)
-        if (alone) return message("refresh.failed", error.message)
+        if (alone) return message("refresh.failed", error!!.message)
+        if (error is TrackerError.NoToken) return message("product.noToken", settings.name)
         val wait = (error as? TrackerError.LimitReached)?.seconds
-        val what = if (wait != null) message("product.waits", settings.name, localTime(at.plusSeconds(wait))) else message("product.unread", settings.name, error.message)
+        val what = if (wait != null) message("product.waits", settings.name, localTime(at.plusSeconds(wait))) else message("product.unread", settings.name, error!!.message)
         return "$what " + (store.refreshTime(settings)?.let { message("product.dataFrom", it) } ?: message("product.neverRead"))
     }
 }
@@ -70,10 +70,9 @@ internal suspend fun refreshProduct(trackers: List<Reached>, store: LocalStore):
     val keeping = Mutex()
     trackers.map { one ->
         async {
-            val tracker = one.tracker ?: return@async Refreshed(one)
             try {
-                val read = places.withPermit { readProject(tracker, forRecord = one.record?.readsComments == true) }
-                Refreshed(one, keeping.withLock { read.keep(tracker, store, one.profile.deliveryTracker, one.profile.tracking(), one.record) })
+                val read = places.withPermit { readProject(one.tracker, forRecord = one.record?.readsComments == true) }
+                Refreshed(one, keeping.withLock { read.keep(one.tracker, store, one.profile.deliveryTracker, one.profile.tracking(), one.record) })
             } catch (e: TrackerException) {
                 Refreshed(one, error = e.reason)
             }

@@ -89,6 +89,7 @@ configured address.
   | Case | Message |
   |---|---|
   | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>" |
+  | No token was given to HERMES (`skeleton.md` R8): nothing is sent | "the tracker has no token, give it on the page "Settings"" |
   | HTTP 401 | "the token was refused (HTTP 401)" |
   | HTTP 403 | "access to <project> is denied (HTTP 403)" |
   | HTTP 404 to a request about one work item (R8, R10, R11) | "work item #<n> was not found (HTTP 404)" |
@@ -471,7 +472,8 @@ configured address.
 - R26: the comments read over two pages, the system ones told apart, a comment added, planned and locked, the
   missing work item (`GitLabTrackerTest.kt::readsAndAddsComments`); the in-memory connector refuses both
   (`TrackerContractTest.kt::refusesWhatItsCapabilitiesLack`).
-- R5: `GitLabTrackerTest.kt::mapsEveryErrorCase`, `GitLabTrackerTest.kt::errorsNeverContainTheToken`.
+- R5: `TrackerContractTest.kt::asksNothingWithoutToken`, `GitLabTrackerTest.kt::mapsEveryErrorCase`,
+  `GitLabTrackerTest.kt::errorsNeverContainTheToken`.
 - R6: HTTP and network failures carry their description (`GitLabTrackerTest.kt::describesEveryFailure`); the fixture
   `providers/errorDescription.json` replays.
 - R7: a read is retried after failed connections and not after a time-out, a write never
