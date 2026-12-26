@@ -204,7 +204,8 @@ then shadow run with zero difference, then done.
 
 ### Phase 7: Second provider
 
-- First, the "To do" page as a plan read from top to bottom, asked by the owner for after 1.0.0 (#198).
+- First, the "To do" page as a plan read from top to bottom, asked by the owner for after 1.0.0
+  ([`plan-order.md`](../spec/plan-order.md), #198).
 - [The second provider is GitHub Issues](../decisions/0010-second-provider-github-issues.md) (accepted): steer wip,
   HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
   is nothing.
