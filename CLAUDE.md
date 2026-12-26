@@ -18,6 +18,13 @@ through the site generator); the documentation site is built by the generator of
 (`docs/spec/application-theme.md` R17). HERMES and Kairos form the suite:
 [decision 0009](docs/decisions/0009-wip-suite.md).
 
+**What it is for** (owner, 2026-12-26): HERMES makes the steering finer. It **shows what the steering person does not
+see**, with the figures that prove it, and suggests what to do, on one tracker or on several. Keep it in mind for every
+page, figure and spec: which insight would this data allow, how often would it be right, what would it change? Machine
+learning and Monte Carlo are used wherever a replay shows that they beat a simple count, and only there. A suggestion
+always says where it comes from, and never writes by itself. How:
+[decision 0020](docs/decisions/0020-show-what-the-person-does-not-see.md) and `docs/spec/insights.md`, both proposed.
+
 **Everything is in English**: code, comments, docstrings, logs, specs, README, commits, PRs, issues, site. This is a
 deliberate break with the French of the dotfiles version. Translate what you take from the reference implementation.
 
