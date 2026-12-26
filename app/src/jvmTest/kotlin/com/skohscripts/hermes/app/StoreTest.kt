@@ -91,7 +91,7 @@ class StoreTest {
         DriverManager.getConnection("jdbc:sqlite:$newer").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 99") } }
         assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), env = inClear(mapOf("XDG_DATA_HOME" to "$dir/newer"))))
         assertEquals(
-            "local database $newer: The local database $newer has schema version 99, newer than version 8 that this HERMES knows: open it with a newer HERMES.",
+            "local database $newer: The local database $newer has schema version 99, newer than version 9 that this HERMES knows: open it with a newer HERMES.",
             err.single(),
         )
 
@@ -163,6 +163,26 @@ class StoreTest {
             refreshCache(InMemoryTracker(listOf(moved)), store, settings, profile.tracking(), null)
             assertEquals(moved.copy(releaseSince = "2026-01-05", stateSince = "2026-03-18", blockedSince = "2026-03-18"), cached())
             assertEquals(listOf(StateDuration("state::doing", 8)), store.stateDurations(settings.apiUrl, settings.project))
+        }
+    }
+
+    /** storage R25: the stays of a work item closed without being done are not among the durations that the reading replaces (product R12). */
+    @Test
+    fun leavesTheStaysOfWhatWasNotDelivered() = runTest {
+        val profile = parseProfile(java.io.File("../profiles/example.json").readText()).copy(notDelivered = listOf("duplicate"))
+        val items = listOf("done", "duplicate").mapIndexed { index, label -> WorkItem(index + 1L, label, WorkItemState.CLOSED, "", labels = listOf(label)) }
+        val fake = com.skohscripts.hermes.conformance.FakeGitLab(TEST_TOKEN).apply {
+            addProject(settings.project, items)
+            for ((number, left) in listOf(1L to "2026-02-08", 2L to "2026-03-01")) {
+                addHistory(settings.project, number, labels = listOf(HistoryEvent(1, true, "2026-02-03T08:00:00Z", "state::doing"), HistoryEvent(2, false, "${left}T08:00:00Z", "state::doing")), milestones = emptyList())
+            }
+        }
+        val tracker = GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
+        val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-03-18T10:00:00Z"), java.time.ZoneOffset.UTC)
+        LocalStore.open(dir.resolve("not-delivered.db"), clock).use { store ->
+            store.replaceProjectCache(settings.apiUrl, settings.project, items, emptyList(), profile.tracking())
+            backfillHistory(tracker, store, settings, profile.dependencies, null)
+            assertEquals(listOf(StateDuration("state::doing", 5)), store.stateDurations(settings.apiUrl, settings.project))
         }
     }
 

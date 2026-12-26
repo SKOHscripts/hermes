@@ -48,7 +48,8 @@ To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the 
    write it: see [Move from the Python version](#move-from-the-python-version).
    For a repository of GitHub, the provider is `github`, the address `https://api.github.com` and the project
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
-   writes nothing to GitHub.
+   writes nothing to GitHub. An issue closed as "not planned" or as a duplicate counts as closed, never as delivered;
+   on GitLab, name in `notDelivered` the labels that say so, such as `["duplicate"]`.
 2. Give the token of your tracker: a personal access token of GitLab with the scope `api`, or one of GitHub that may
    read the issues of the repository. `hermes token set` asks for it and stores it in the keyring of your session. On a
    machine without keyring, set the variable `HERMES_DELIVERY_TRACKER_TOKEN` instead.

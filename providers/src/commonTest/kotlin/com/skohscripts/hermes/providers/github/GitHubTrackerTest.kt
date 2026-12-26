@@ -93,6 +93,13 @@ class GitHubTrackerTest {
         assertEquals(listOf("Items", "Items"), fake.queries)
         assertEquals(full, tracker().workItem(1))
         assertEquals(item(2), tracker().workItem(2))
+        // Closed without being done: not planned or a duplicate, and no longer once reopened (product R12).
+        for ((reason, notDelivered) in listOf("NOT_PLANNED" to true, "DUPLICATE" to true, "COMPLETED" to false)) {
+            fake.setReason(GitHubIssue(PROJECT, 1), reason)
+            assertEquals(notDelivered, tracker().workItem(1).notDelivered, reason)
+        }
+        fake.setReason(GitHubIssue(PROJECT, 2), "NOT_PLANNED")
+        assertEquals(false, tracker().workItem(2).notDelivered)
         assertEquals("work item #50 was not found (HTTP 404)", failure { tracker().workItem(50) }.message)
 
         fake.fault = Fault.EndlessPages

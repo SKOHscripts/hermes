@@ -95,7 +95,7 @@ fun reportPeriodStats(items: List<WorkItem>, window: ReportWindow, workflowState
     val previousUntil = window.since.minus(DatePeriod(days = 1))
     val previousSince = previousUntil.minus(DatePeriod(days = window.days - 1))
     val previous = reportWindow(items, previousUntil, since = previousSince, until = previousUntil)
-    fun leads(of: ReportWindow) = of.closed.mapNotNull { leadDays(it.createdAt, it.closedAt) }.sorted()
+    fun leads(of: ReportWindow) = of.closed.filterNot { it.notDelivered }.mapNotNull { leadDays(it.createdAt, it.closedAt) }.sorted()
     fun median(leads: List<Double>) = if (leads.isEmpty()) null else oneDecimal(percentile(leads, 0.5))
     val leads = leads(window)
     fun count(key: String, better: Better, of: (ReportWindow) -> Int) = Indicator(key, of(window).toDouble(), of(previous).toDouble(), better)

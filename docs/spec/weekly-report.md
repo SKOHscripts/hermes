@@ -61,7 +61,8 @@ look back at an old period. The reference is the report of the Python HERMES, in
   under the table "Lead time of the <n> work items closed in the period: median <m> days, 85th percentile <p>
   days.", the lead time being the time from the creation to the closing, hours included, and the percentile taken
   between two values in proportion; and, when the period has new blockages, "The new blockages are <a> days old on
-  average.", the age being the days from the blocked day to the end of the period (RPT-08).
+  average.", the age being the days from the blocked day to the end of the period (RPT-08). A work item closed without
+  being done (`product.md` R12) is among the closed of the period, but has no lead time here nor in R3.
 - **R5.** When the page shows a period, HERMES cuts it in slices of 7 days from its first day, the last one possibly
   shorter, and shows for each, in a table "Created and closed, by slice of 7 days", its days and the work items
   created and closed in it, each count with a bar scaled to the highest count of the period (RPT-09); the days and

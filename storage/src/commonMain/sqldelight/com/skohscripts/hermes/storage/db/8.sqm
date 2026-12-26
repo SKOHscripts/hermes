@@ -1,0 +1,2 @@
+-- Version 9: whether a closed work item was not delivered (docs/spec/storage.md R13, docs/spec/product.md R12).
+ALTER TABLE work_item ADD COLUMN not_delivered INTEGER NOT NULL DEFAULT 0;

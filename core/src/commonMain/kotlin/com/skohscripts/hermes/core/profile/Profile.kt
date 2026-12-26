@@ -37,6 +37,8 @@ data class Profile(
     val weeklyReport: WeeklyReportSettings? = null,
     val priorities: PrioritySettings? = null,
     val learning: LearningSettings? = null,
+    /** The labels of a closed work item that was not done (product R12). */
+    val notDelivered: List<String> = emptyList(),
 ) {
     /** The stakeholders who rate the requests, the owner marked (collaborative-priorities R2, R3). */
     val stakeholders: List<Stakeholder> get() = stakeholders(priorities?.stakeholders.orEmpty().mapNotNull(::stakeholderOf), priorities?.owner)
@@ -285,6 +287,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("\$schema", ValueType.STRING, required = false),
     ProfileRule("name", ValueType.STRING, required = true, pattern = "^[a-z0-9][a-z0-9-]*$", minLength = 1, maxLength = 64),
     ProfileRule("language", ValueType.STRING, required = false, allowed = listOf("en", "fr")),
+    texts("notDelivered", required = false),
     ProfileRule("deliveryTracker", ValueType.OBJECT, required = true),
     ProfileRule("deliveryTracker.provider", ValueType.STRING, required = true, allowed = listOf("gitlab", GITHUB)),
     ProfileRule("deliveryTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),

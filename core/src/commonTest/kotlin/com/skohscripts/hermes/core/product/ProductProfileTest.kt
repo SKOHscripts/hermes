@@ -95,8 +95,9 @@ class ProductProfileTest {
     /** product R5: a tracker takes the shared conventions, and in their place, key by key, those of its context; a key that it may not change is refused; a problem says whether it is shared. */
     @Test
     fun takesTheContextOfTheTracker() {
-        val changed = with(site, """{"workQueues": {"stateQueues": {"development": ["in progress"]}}, "categorisation": {"criteria": ["Type=kind:"]}}""")
-        val (first, second) = parseProduct(product(app, changed, shared = "$queues, \"categorisation\": {\"criteria\": [\"Type=type::\"], \"preciseThemes\": false}")).trackers
+        val changed = with(site, """{"workQueues": {"stateQueues": {"development": ["in progress"]}}, "categorisation": {"criteria": ["Type=kind:"]}, "notDelivered": ["duplicate"]}""")
+        val (first, second) = parseProduct(product(app, changed, shared = "$queues, \"categorisation\": {\"criteria\": [\"Type=type::\"], \"preciseThemes\": false}, \"notDelivered\": [\"refused\"]")).trackers
+        assertEquals(listOf(listOf("refused"), listOf("duplicate")), listOf(first.notDelivered, second.notDelivered))
         assertEquals(listOf("state::doing") to listOf("Type=type::"), first.workQueues!!.stateQueues.development to first.categorisation!!.criteria)
         assertEquals(listOf("in progress") to listOf("Type=kind:"), second.workQueues!!.stateQueues.development to second.categorisation!!.criteria)
         assertEquals(Triple(listOf("state::idea"), "state::ready", false), Triple(second.workQueues.stateQueues.toSpecify, second.workQueues.solvableState, second.categorisation.preciseThemes))

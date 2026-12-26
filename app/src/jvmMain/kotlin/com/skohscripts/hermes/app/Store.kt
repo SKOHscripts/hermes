@@ -71,7 +71,7 @@ internal fun openDemoStore(): Pair<LocalStore, Path> {
 }
 
 /** How the cache follows the entry days of the work items of this profile (storage R19). */
-internal fun Profile.tracking(): EntryTracking = entryTracking(dependencies, deliveryTracker.workItemLink)
+internal fun Profile.tracking(): EntryTracking = entryTracking(dependencies, deliveryTracker.workItemLink, notDelivered)
 
 /** What a reading of the history did (storage R25): the items read, the release entry days it settled, the stays it found, the items skipped. */
 data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val skipped: Int)
@@ -108,7 +108,7 @@ internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore
         val blocked = if (blockedLabel == null) item.blockedSince else if (held(item).blocked) history.blocked ?: item.blockedSince else null
         item.number to EntryDays(history.release ?: item.releaseSince, history.state ?: item.stateSince, blocked)
     }
-    val stays = read.flatMap { it.second.stays }
+    val stays = read.filterNot { (item, _) -> item.notDelivered }.flatMap { it.second.stays }
     if (read.isNotEmpty()) withContext(Dispatchers.IO) { store.replaceHistory(settings.apiUrl, settings.project, days, stays) }
     record?.histories(events)
     return BackfillCounts(read.size, read.count { it.second.release != null }, stays.size, skipped)

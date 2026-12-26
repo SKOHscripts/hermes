@@ -79,7 +79,8 @@ class LocalStore private constructor(
         return database.transactionWithResult {
             val before = workItems(tracker, project).associateBy { it.number }
             q.deleteWorkItems(tracker, project)
-            record(tracker, project, items.map { track(before[it.number], it, today().toString()) })
+            val tracked = items.map { track(before[it.number], it, today().toString()) }
+            record(tracker, project, tracked)
             q.deleteMilestones(tracker, project)
             for (m in milestones) {
                 q.insertMilestone(tracker, project, m.id, m.title, if (m.open) 1 else 0, m.startDate, m.dueDate, m.description, m.webUrl)
@@ -87,7 +88,7 @@ class LocalStore private constructor(
             q.setRefreshedAt(tracker, project, clock.instant().toEpochMilli())
             val day = today().toString()
             database.snapshotQueries.deleteDay(tracker, project, day)
-            for ((release, own) in items.filter { !it.milestone.isNullOrEmpty() }.groupBy { it.milestone!! }) {
+            for ((release, own) in tracked.map { it.item }.filter { !it.milestone.isNullOrEmpty() && !it.notDelivered }.groupBy { it.milestone!! }) {
                 val open = own.count { it.state == WorkItemState.OPEN }
                 database.snapshotQueries.insert(tracker, project, day, release, open.toLong(), (own.size - open).toLong())
             }
@@ -154,6 +155,7 @@ class LocalStore private constructor(
                 Json.encodeToString(TEXTS, item.labels), item.milestone, item.milestoneDueDate,
                 Json.encodeToString(TEXTS, item.assignees), item.author, item.createdAt, item.updatedAt, item.closedAt,
                 item.dueDate, item.weight?.toLong(), item.commentCount.toLong(), item.projectId, item.releaseSince, item.stateSince, item.blockedSince,
+                if (item.notDelivered) 1 else 0,
             )
             if (left != null) q.insertStateDuration(tracker, project, left.state, left.days.toLong(), today().toString())
         }
@@ -164,11 +166,11 @@ class LocalStore private constructor(
     fun workItems(tracker: String, project: String): List<WorkItem> =
         database.cacheQueries.workItems(tracker, project) { number, title, state, webUrl, description, labels, milestone,
                                                              milestoneDueDate, assignees, author, createdAt, updatedAt, closedAt, dueDate, weight, commentCount, projectId,
-                                                             releaseSince, stateSince, blockedSince ->
+                                                             releaseSince, stateSince, blockedSince, notDelivered ->
             WorkItem(
                 number, title, WorkItemState.valueOf(state), webUrl, description, Json.decodeFromString(TEXTS, labels), milestone,
                 milestoneDueDate, Json.decodeFromString(TEXTS, assignees), author, createdAt, updatedAt, closedAt, dueDate,
-                weight?.toInt(), commentCount.toInt(), projectId, releaseSince, stateSince, blockedSince,
+                weight?.toInt(), commentCount.toInt(), projectId, releaseSince, stateSince, blockedSince, notDelivered != 0L,
             )
         }.executeAsList()
 

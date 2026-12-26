@@ -95,13 +95,14 @@ private fun importanceRank(item: PlanItem) = when (item.importance) {
 private const val NO_PRIORITY = 99
 
 /**
- * The themes of [items], by name (themes R1): every theme an item bears, with its place in the tree of the themes;
- * [known] names the themes that exist without an item, which make their parent one that has children.
+ * The themes of [items], by name (themes R1): every theme an item bears, with its place in the tree of the themes, the
+ * items closed without being done in none of its figures (product R12); [known] names the themes that exist without an item, which make their parent one that has children.
  */
 fun themesOverview(items: List<PlanItem>, rules: ThemeRules, known: Collection<String> = emptyList()): List<ThemeRow> {
     val groups = sortedMapOfThemes(items)
     val names = groups.keys + known
-    return groups.map { (name, group) ->
+    return groups.map { (name, borne) ->
+        val group = borne.filterNot { it.notDelivered }
         val parts = name.split(rules.separator)
         val (open, closed) = group.partition { it.open }
         ThemeRow(
@@ -123,7 +124,7 @@ fun itemsWithoutTheme(items: List<PlanItem>): List<PlanItem> = items.filter { it
  * ones in the order of [processingOrder] over every item of [items]. A theme no item bears gives an empty report.
  */
 fun themeReport(items: List<PlanItem>, theme: String, rules: ThemeRules): ThemeReport {
-    val own = items.filter { theme in it.themes }
+    val own = items.filter { theme in it.themes && !it.notDelivered }
     val ordering = Ordering(items, QueueRules(nearFinalStates = rules.nearFinalStates), EPOCH, 0, 0)
     val rank = processingOrder(ordering, rules).withIndex().associate { (index, id) -> id to index }
     val open = own.filter { it.open }.sortedBy { rank.getValue(it.id) }
