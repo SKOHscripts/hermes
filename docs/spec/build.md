@@ -301,7 +301,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 ### Design
 
 - **Root build.** `settings.gradle.kts`: `rootProject.name = "hermes"`, the plugin and dependency repositories
-  (Maven Central and the Gradle plugin portal only), the seven `include(...)` lines. `build.gradle.kts`: the plugins
+  (Maven Central and the Gradle plugin portal only; in CI, a mirror of Maven Central when it refuses,
+  `continuous-integration.md` R9), the seven `include(...)` lines. `build.gradle.kts`: the plugins
   declared once with `apply false` (Kotlin Multiplatform, Kotlin serialization, SQLDelight) and `base`, which gives the root its
   `check`, the `testLogging` of Kairos (a failed test prints its message and full stack), on every test task, native
   ones included, the task `checkModuleDependencies` and its tables, and `check` depending on it. `gradle.properties`: `hermes.version`, `org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8`,
