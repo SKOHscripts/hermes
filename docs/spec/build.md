@@ -70,8 +70,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **R6.** When a contributor runs `./gradlew :app:packageAppImage`, HERMES writes a Linux application image to
   `app/build/jpackage/hermes/`: `bin/hermes` starts the application with the Java 21 runtime bundled in the image,
   never a Java of the host, so the host needs no JDK (DSK-01, as a directory instead of a single file: see
-  § Decisions). The image has a second launcher, `bin/hermes-desktop`, which starts `hermes --window`
-  (`desktop.md` R1), and the example profile with its schema in `profiles/`, next to `bin`: whoever writes
+  § Decisions). The image has the native libraries of its window (`desktop.md` R1) beside its jars, and the example profile with its schema in `profiles/`, next to `bin`: whoever writes
   a profile by hand has them in the archive, and the message of a missing profile names `profiles/example.json`
   (`skeleton.md` R7).
 - **R7.** When a contributor runs `./gradlew :wall-e:linkReleaseExecutableLinuxX64`, HERMES writes the native WALL-E
@@ -84,7 +83,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   parallel with the `tools` job:
   - `jvm`: every check of R1 except the linuxX64 tests, R3 included; then the application image of R6, whose
     `profiles/` is the repository's and which, started with `--demo`, answers `GET /work-items` with the demo work
-    items (`skeleton.md`) within 60 s, its launcher having printed no "pure virtual method called" (§ Decisions);
+    items (`skeleton.md`) within 60 s, its launcher having printed no "pure virtual method called" (§ Decisions), and
+    opens its window on a virtual screen, with a page shown and the window class of `desktop.md` R1;
     then, started again, none of its pages scrolls sideways in the browser of the runner (`application-theme.md`
     R17);
   - `native`: the linuxX64 tests of every module, then the release binary of R7, whose `--version` runs and whose
@@ -187,6 +187,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | java-keyring 1.0.4 (`app`), with secret-service, dbus-java and JNA | `app` | BSD-3-Clause; secret-service MIT; JNA LGPL-2.1-or-later or Apache-2.0; dbus-java listed by the implementing pull request |
   | kotlinx-io (tests of `conformance`; already a dependency of Ktor) | `conformance` | Apache-2.0 |
   | SLF4J simple binding (`app`, Ktor needs an SLF4J binding) | `app` | MIT |
+  | JavaFX 21.0.13.1: base, graphics, controls, media and web, for Linux on x64 (the window, [decision 0023](../decisions/0023-a-window-of-its-own.md)), with WebKit and the libraries it embeds | `app` | GPL-2.0 with the Classpath Exception; WebKit LGPL-2.1-or-later and BSD; the others in `gradle/third-party/javafx-embeds.txt` |
   | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`), with PDFBox 3, which the tests of `reports` also use to read a PDF | `reports` | LGPL-2.1-or-later; Apache-2.0 |
 | jsoup 1.24.1 (reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
 | commonmark 0.33.0 with its tables extension (`org.commonmark`: the Markdown of a release note) | `reports` | BSD-2-Clause |
@@ -196,7 +197,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **Licences.** A dependency's licence must let HERMES be distributed under AGPL-3.0-or-later: Apache-2.0, MIT,
   BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, the curl licence (an MIT variant, for the libcurl that the
   Curl engine links into WALL-E), the public domain (the SQLite library that sqlite-jdbc bundles, owner, 2026-12-18,
-  `storage.md` § Decisions), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
+  `storage.md` § Decisions), GPL-2.0 with the Classpath Exception (JavaFX, as the Java runtime of the image: the exception
+  lets HERMES use it under its own licence; owner, 2026-12-26), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
   are refused. The rule applies to what HERMES distributes: the libraries in the application image and those linked
   into WALL-E; a test-only dependency is listed with its licence but not refused (§ Decisions). A pull request that
   adds a library adds its row above and its catalog comment, and one line in `gradle/third-party/works.txt` for each
@@ -261,8 +263,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   JDK major (21, Temurin in CI) and the same Gradle. Byte-identical release files are not required.
 - **Security of the release.** Only the publishing job has `contents: write`; every other job has `contents: read`.
   The workflow never interpolates its inputs in a script: they pass through the environment.
-- **Size.** The application image weighs 50 to 80 MB, as accepted in decision 0003; the native binary weighs under
-  20 MB.
+- **Size.** The archive of the application image weighs about 140 MB, of which 55 MB for the engine of its window
+  (decision 0023); the native binary weighs under 20 MB.
 
 ### Success criteria
 
@@ -339,9 +341,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `jlinkRuntime` (`jlink --add-modules <list> --strip-debug --no-header-files --no-man-pages --compress zip-6`) and
   `packageAppImage` (`jpackage --type app-image --name hermes --app-version <hermes.version> --input <jar directory>
   --main-jar <app jar> --main-class com.skohscripts.hermes.app.MainKt --runtime-image <jlinkRuntime output> --dest
-  app/build/jpackage --add-launcher hermes-desktop=app/packaging/hermes-desktop.properties`, a file whose one
-  setting is `java-options=-Dhermes.window=true`). The jar directory, `app/build/jpackage-input`, written by the `Sync` task `collectJars`, holds
-  the `jvmJar` of `app` and its `jvmRuntimeClasspath`. The module list is what `jdeps --multi-release 21
+  app/build/jpackage --icon assets/logo.png`). The jar directory, `app/build/jpackage-input`, written by the `Sync` task
+  `collectJars`, holds the `jvmJar` of `app` and its `jvmRuntimeClasspath`; the jars of JavaFX are there as one,
+  `javafx.jar`, without its native libraries, which are beside it. The module list is what `jdeps --multi-release 21
   --ignore-missing-deps --print-module-deps --module-path <the jar directory>` reports for those jars, the module
   path letting it find the libraries that name their modules, plus `jdk.crypto.ec`, written in the build file
   with a comment.
@@ -351,9 +353,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   - `jvm` ("Application (JVM)"), `ubuntu-latest`: checkout with `submodules: true`, `actions/setup-java` (Temurin 21),
     `gradle/actions/setup-gradle` (it validates the wrapper and caches the Gradle home, written on `main` only), then
     `./gradlew --no-daemon check -x linuxX64Test`, `./gradlew --no-daemon :app:packageAppImage`, the packaged start
-    (`app/build/jpackage/hermes/bin/hermes --demo --port 8000` in the background, `curl` on
-    `http://127.0.0.1:8000/work-items` every second for up to 60 s until the page holds "12 work items", then the
-    process is stopped), then the browser check of the pages (`application-theme.md` R17): `npm ci --prefix tools`,
+    (`app/build/jpackage/hermes/bin/hermes --demo --port 8000` in the background, on the virtual screen of `Xvfb`,
+    `curl` on `http://127.0.0.1:8000/work-items` every second for up to 60 s until the page holds "12 work items" and
+    the output "The window is open.", then `xprop` reads the class of the window and the process is stopped), then the browser check of the pages (`application-theme.md` R17): `npm ci --prefix tools`,
     the packaged application started again on the demo, `node tools/layout_check.mjs http://127.0.0.1:8000`, the
     process stopped, and the status of the check for the step. The `hashFiles('settings.gradle.kts')` guards are
     removed.
@@ -376,7 +378,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     holds `[X.Y.Z]` to the next version heading, and uploaded as the run artefact `release-notes` (one file,
     `release-notes.md`).
   - `jvm` and `native`, `needs: gate`, on that commit: the steps of `checks.yml` but the browser check of the
-    pages, which the checks of `main` have run on that commit, then `tar -C app/build/jpackage -czf
+    pages and the virtual screen, which the checks of `main` have run on that commit, then `tar -C app/build/jpackage -czf
     hermes-$VERSION-linux-x64.tar.gz hermes` and the renamed binary, uploaded as run artefacts.
   - `publish`, `needs: [gate, jvm, native]`, `contents: write` and `pull-requests: write`: downloads the artefacts,
     writes `SHA256SUMS`, then `gh release create "v$VERSION" --target "$SHA" --title "HERMES $VERSION" --notes-file
@@ -492,6 +494,9 @@ None.
   the 80 MB of decision 0003; with it, 77 MB (54 MB as `.tar.gz`), measured with the JDK 21 of an Arch Linux machine.
   Rejected: dropping `java.desktop`, which `jdeps` reports for the libraries of the keyring (a class missing at run
   time would only show on that path).
+- **The native libraries of JavaFX beside its jar** (2026-12-26, #303): inside the jars, as Maven Central has them, JavaFX
+  copies them at the first start, 120 MB, to the data folder of each person. The archive weighs the same either way: 86 MB
+  for 0.7.0, 141 MB with the window; the image, 110 MB then and 234 MB now. Rejected: leaving them in the jars.
 - **Pitfall: "pure virtual method called", a defect of the launcher that jpackage writes** (cause found on
   2026-12-24, #166). An image built with the JDK 21 that Arch Linux packages prints "pure virtual method called"
   then "terminate called without an active exception" once at each start, and nothing more when it is stopped; the

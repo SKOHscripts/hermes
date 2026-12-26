@@ -68,7 +68,7 @@ class LockTest {
     private val err = mutableListOf<String>()
     private val waits = mutableListOf<Int>()
     private val keyring = MemoryKeyring()
-    private val machine = Machine(appPath = null, wait = { waits += it }, readPassphrase = { null }) { }
+    private val machine = Machine(appPath = null, wait = { waits += it }, readPassphrase = { null }, window = { FakeWindow() }) { }
     private val passphrase = "correct horse battery"
     private val env = mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to "$dir/data")
     private val folder = dataDirectory(env)
@@ -112,7 +112,7 @@ class LockTest {
 
     private fun HttpResponse.goesTo() = status to headers[HttpHeaders.Location]
 
-    private suspend fun start(vararg options: String, keyring: Keyring = this.keyring): Launch.Running {
+    private suspend fun start(vararg options: String, keyring: Keyring = this.keyring, env: Map<String, String> = this.env): Launch.Running {
         out.clear()
         return assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()) + options, env, keyring, out::add, err::add, machine) { null }).also { running += it }
     }
@@ -174,7 +174,7 @@ class LockTest {
     @Test
     fun everyPageLeadsToTheUnlockPage() = runBlocking {
         encrypted()
-        val hermes = start("--window")
+        val hermes = start(env = env + DISPLAY)
         val browser = browser(hermes)
         assertEquals(HttpStatusCode.SeeOther to "/unlock?next=%2Fwork-items%3Fstate%3Dopen", browser.get("/work-items?state=open").goesTo())
         for (page in listOf("/", "/settings", "/learning", "/login", "/roles", "/work-items.csv", "/shared/anything", "/no-such-page")) {

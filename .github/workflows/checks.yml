@@ -82,18 +82,27 @@ jobs:
         run: ./gradlew --no-daemon :app:packageAppImage
       - name: Example profile of the image
         run: diff -r profiles app/build/jpackage/hermes/profiles
-      # The packaged application, with its own runtime, serves the demo work items within 60 s.
+      # The packaged application, with its own runtime, serves the demo work items within 60 s, and shows a page in its
+      # window, on a virtual screen (docs/spec/desktop.md R1).
       - name: Start the packaged application
         run: |
+          command -v xprop || sudo apt-get install -y --no-install-recommends x11-utils
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1400x1000x24 > /dev/null 2>&1 &
           app/build/jpackage/hermes/bin/hermes --demo --port 8000 > "$RUNNER_TEMP/hermes.log" 2>&1 &
           pid=$!
           for _ in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items"; then
-              echo "The packaged application serves the demo work items."
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items" && grep -q "The window is open." "$RUNNER_TEMP/hermes.log"; then
+              echo "The packaged application serves the demo work items, and its window is open."
+              class=$(xprop -name HERMES WM_CLASS)
               kill "$pid"
               if grep -q "pure virtual method called" "$RUNNER_TEMP/hermes.log"; then
                 cat "$RUNNER_TEMP/hermes.log"
                 echo "::error::The launcher of the image prints a message of the C++ runtime at its start (docs/spec/build.md R8)."
+                exit 1
+              fi
+              if [ "$class" != 'WM_CLASS(STRING) = "HERMES", "HERMES"' ]; then
+                echo "::error::The window has another class than its desktop entry names (docs/spec/desktop.md R5): $class"
                 exit 1
               fi
               exit 0
@@ -102,7 +111,7 @@ jobs:
           done
           cat "$RUNNER_TEMP/hermes.log"
           kill "$pid" || true
-          echo "::error::The packaged application did not serve /work-items within 60 s."
+          echo "::error::The packaged application did not serve /work-items, or did not open its window, within 60 s."
           exit 1
       # No page of the packaged application scrolls sideways, at five widths, in the Chrome of the runner
       # (docs/spec/application-theme.md R17). The driver is the one of tools/package-lock.json, checksum included.

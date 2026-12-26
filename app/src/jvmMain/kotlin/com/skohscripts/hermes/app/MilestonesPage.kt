@@ -245,6 +245,8 @@ private fun FlowContent.milestoneForm(action: String, milestone: Milestone?) = f
             +" "
             input(type = type, name = name) {
                 value?.let { this.value = it }
+                // For the window of HERMES, whose engine shows a day as a text (desktop R10).
+                if (type == InputType.date) placeholder = "YYYY-MM-DD"
                 if (name == "title" && milestone == null) required = true
             }
         }

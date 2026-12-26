@@ -384,8 +384,8 @@ None: nothing is stored.
 
 | Command | Effect |
 |---|---|
-| `hermes [--profile PATH] [--port N] [--network] [--window] [--dry-run]` | Serves the pages (R10), for other machines too (`exports-and-sharing.md` R13), in a window (`desktop.md` R1), writing nothing to the tracker (`dry-run.md` R3). |
-| `hermes --demo [--port N] [--network] [--window] [--dry-run]` | Demo on the synthetic tracker (R14). |
+| `hermes [--profile PATH] [--port N] [--network] [--no-window] [--dry-run]` | Serves the pages (R10), for other machines too (`exports-and-sharing.md` R13), in a window unless told not to (`desktop.md` R1), writing nothing to the tracker (`dry-run.md` R3). |
+| `hermes --demo [--port N] [--network] [--no-window] [--dry-run]` | Demo on the synthetic tracker (R14). |
 | `hermes --check-keyring [--profile PATH]` | The keyring diagnostic (`settings.md` R6). |
 | `hermes token set [--tracker NAME \| --request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
 | `hermes import FILE [--profile PATH] [--write]` | Imports the export of the reference implementation (`cutover-import.md` R3). |
@@ -526,8 +526,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **Only a web address becomes a link** (2026-12-18, at implementation): a work item's address that does not start with
   `http://` or `https://` is shown as "#<number>" without a link, so a tracker cannot put a `javascript:` link on the
   page.
-- **No browser window without `--window`** (2026-12-17): the plain command prints its address; the window is
-  `desktop.md` R1 (DSK-03).
+- **The plain command opens the window** (2026-12-26, #303; from 2026-12-17 it only printed its address, and
+  `--window` asked for the window): `desktop.md` R1 and § Decisions (DSK-03).
 - **Page read live, no cache** (2026-12-17): storage is the next slice; a cache now would be specified twice.
 - **CIO for the application's HTTP client** (decision 0003). Pitfall: CIO ignores the JVM's
   proxy system properties, so `providers.md` R30 configures its proxy and its certificates explicitly.

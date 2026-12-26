@@ -88,7 +88,7 @@ class ReportPageTest {
                 "<p class=\"muted\">$PROJECT on gitlab.example.org · last refresh <span class=\"mono\">", "<p class=\"muted\">From 2026-03-11 to 2026-03-18, 8 days.</p>",
                 "<span class=\"segmented\" role=\"group\" aria-label=\"Sliding window\">", "<button name=\"days\" type=\"submit\" value=\"7\" aria-pressed=\"true\">7 days</button>",
                 "<button name=\"days\" type=\"submit\" value=\"14\" aria-pressed=\"false\">14 days</button>", "<button name=\"days\" type=\"submit\" value=\"30\" aria-pressed=\"false\">30 days</button>",
-                "<form action=\"/report\" method=\"get\">", "<input type=\"date\" name=\"since\" required=\"required\" max=\"2026-03-18\">", "<input type=\"date\" name=\"until\" max=\"2026-03-18\">",
+                "<form action=\"/report\" method=\"get\">", "<input type=\"date\" name=\"since\" required=\"required\" placeholder=\"YYYY-MM-DD\" max=\"2026-03-18\">", "<input type=\"date\" name=\"until\" placeholder=\"YYYY-MM-DD\" max=\"2026-03-18\">",
             )
             assertFalse("method=\"post\"" in html)
         }
@@ -108,7 +108,7 @@ class ReportPageTest {
         page("/report?days=30") { html -> assertParts(html, "<button name=\"days\" type=\"submit\" value=\"30\" aria-pressed=\"true\">30 days</button>") }
         // A free range fills the form and names no preset.
         page("/report?since=2026-03-05&until=2026-03-11") { html ->
-            assertParts(html, "name=\"since\" required=\"required\" max=\"2026-03-18\" value=\"2026-03-05\">", "name=\"until\" max=\"2026-03-18\" value=\"2026-03-11\">")
+            assertParts(html, "name=\"since\" required=\"required\" placeholder=\"YYYY-MM-DD\" max=\"2026-03-18\" value=\"2026-03-05\">", "name=\"until\" placeholder=\"YYYY-MM-DD\" max=\"2026-03-18\" value=\"2026-03-11\">")
             assertFalse("aria-pressed=\"true\"" in html)
         }
         page("/report") { html -> assertParts(html, " · last refresh <span class=\"mono\">") }

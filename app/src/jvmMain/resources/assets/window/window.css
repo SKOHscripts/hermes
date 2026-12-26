@@ -1,0 +1,34 @@
+
+/* The window of HERMES (docs/spec/desktop.md R10): what its engine lacks, after app.css. A browser never receives it. */
+@font-face { font-family: "Inter"; font-weight: 400; src: url("window/Inter-400.ttf"); }
+@font-face { font-family: "Inter"; font-weight: 500; src: url("window/Inter-500.ttf"); }
+@font-face { font-family: "Inter"; font-weight: 600; src: url("window/Inter-600.ttf"); }
+@font-face { font-family: "Inter"; font-weight: 700; src: url("window/Inter-700.ttf"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("window/JetBrainsMono-Regular.ttf"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url("window/JetBrainsMono-Bold.ttf"); }
+/* The engine leaves a dot of what is cut to nothing. */
+.skip:not(:focus) { opacity: 0; }
+/* The engine draws these itself, always light, and knows no accent colour. */
+input:is([type="checkbox"], [type="radio"]) {
+  appearance: none; display: inline-grid; place-content: center; width: var(--space-4); height: var(--space-4); margin: 0;
+  background: var(--card); border: var(--line-width) solid var(--outline); border-radius: var(--space-1); align-self: center;
+}
+input[type="radio"] { border-radius: var(--radius-pill); }
+input:is([type="checkbox"], [type="radio"]):checked { background: var(--accent); border-color: var(--accent); }
+input:is([type="checkbox"], [type="radio"]):checked::before { content: ""; width: var(--space-2); height: var(--space-2); background: var(--on-accent); }
+input[type="checkbox"]:checked::before { width: var(--space-3); height: var(--space-3); clip-path: polygon(14% 47%, 4% 57%, 38% 89%, 97% 24%, 86% 14%, 38% 68%); }
+input[type="radio"]:checked::before { border-radius: var(--radius-pill); }
+input:is([type="checkbox"], [type="radio"]):disabled { opacity: var(--press-opacity); }
+select:not([multiple]) {
+  appearance: none; padding-right: var(--space-7); background-repeat: no-repeat;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-2) 50%), linear-gradient(135deg, var(--text-2) 50%, transparent 50%);
+  background-size: var(--space-1) var(--space-1); background-position: right var(--space-4) center, right var(--space-3) center;
+}
+input[type="file"] { font: inherit; }
+input[type="file"]::file-selector-button {
+  min-height: var(--button-height); margin-right: var(--space-2); padding: var(--space-1) var(--space-4); font: inherit;
+  color: var(--text); background: var(--fill); border: 0; border-radius: var(--radius-pill);
+}
+::-webkit-scrollbar { width: var(--space-3); height: var(--space-3); background: var(--page); }
+::-webkit-scrollbar-thumb { background: var(--outline); background-clip: content-box; border: var(--space-0) solid transparent; border-radius: var(--radius-pill); }
+::-webkit-scrollbar-corner { background: var(--page); }

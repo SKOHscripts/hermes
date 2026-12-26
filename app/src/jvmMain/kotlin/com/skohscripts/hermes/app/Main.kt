@@ -41,6 +41,7 @@ import io.ktor.server.response.respond
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -55,8 +56,8 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 import io.ktor.client.engine.cio.CIO as ClientCIO
 
-const val USAGE = """usage: hermes [--profile PATH] [--port N] [--network] [--window] [--dry-run]
-       hermes --demo [--port N] [--network] [--window] [--dry-run]
+const val USAGE = """usage: hermes [--profile PATH] [--port N] [--network] [--no-window] [--dry-run]
+       hermes --demo [--port N] [--network] [--no-window] [--dry-run]
        hermes --check-keyring [--profile PATH]
        hermes token set [--tracker NAME | --request-tracker] [--profile PATH]
        hermes import FILE [--profile PATH] [--write]
@@ -145,9 +146,10 @@ internal fun openStores(profile: Profile, env: Map<String, String>, folder: Path
 
 fun main(args: Array<String>) {
     val env = System.getenv()
-    // The launcher hermes-desktop of the image asks for the window by a property (desktop R1).
-    val arguments = args.toList() + if (System.getProperty("hermes.window") != null && "--window" !in args && args.firstOrNull() !in setOf("token", "import", "shadow")) listOf("--window") else emptyList()
-    val window = "--window" in arguments
+    val arguments = args.toList()
+    val window = withWindow(arguments, env)
+    // Started from the desktop, nobody reads the error output (desktop R6).
+    val unread = window && System.console() == null
     val errors = mutableListOf<String>()
     val launch = try {
         runBlocking {
@@ -158,17 +160,16 @@ fun main(args: Array<String>) {
         }
     } catch (e: Exception) {
         // A failure that was not foreseen leaves its trace (desktop R6).
-        startFailure(env, e.stackTraceToString().lines(), window, Machine(), System.err::println)
+        startFailure(env, e.stackTraceToString().lines(), unread, Machine(), System.err::println)
         exitProcess(1)
     }
     when (launch) {
         is Launch.Exit -> {
-            // With a window nobody reads the error output (desktop R6).
-            if (launch.code != 0 && window) startFailure(env, errors, window, Machine(), System.err::println)
+            if (launch.code != 0 && window) startFailure(env, errors, unread, Machine(), System.err::println)
             exitProcess(launch.code)
         }
         is Launch.Running -> {
-            // Ktor stops the server on Ctrl+C; "Quit" stops it once its page is sent (desktop R4).
+            // Ktor stops the server on Ctrl+C; "Quit" stops it once its page is sent, and so does closing the window (desktop R4).
             runBlocking {
                 launch.quit.await()
                 delay(300)
@@ -200,9 +201,8 @@ suspend fun launch(
     val rest = ArrayDeque(if (tokenSet) args.drop(2) else args)
     var checkKeyring = false
     var network = false
-    var window = false
     var dryRun = false
-    val known = if (tokenSet) setOf("--profile", "--tracker", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring", "--network", "--window", "--dry-run")
+    val known = if (tokenSet) setOf("--profile", "--tracker", "--request-tracker") else setOf("--version", "--profile", "--port", "--demo", "--check-keyring", "--network", "--window", "--no-window", "--dry-run")
     while (rest.isNotEmpty()) {
         val option = rest.removeFirst()
         if (option !in known) return usageError(err, "unknown option $option")
@@ -221,7 +221,7 @@ suspend fun launch(
             "--demo" -> demo = true
             "--check-keyring" -> checkKeyring = true
             "--network" -> network = true
-            "--window" -> window = true
+            "--window", "--no-window" -> Unit // read by withWindow
             "--dry-run" -> dryRun = true
             "--request-tracker" -> requestKey = true
         }
@@ -229,6 +229,7 @@ suspend fun launch(
     if (demo && profilePath != null) return usageError(err, "--demo reads the example profile: leave out --profile")
     if (tracker != null && requestKey) return usageError(err, "--tracker names a delivery tracker: leave out --request-tracker")
 
+    val window = withWindow(args, env)
     val desktop = Desktop(window, env, machine)
     if (demo) return startDemo(port, out, err, network, desktop, dryRun)
     val path = profilePath ?: defaultProfilePath(env)
@@ -262,10 +263,11 @@ suspend fun launch(
     // One instance per data folder (desktop R3); a folder that cannot be written is said by the store.
     val lock = try {
         InstanceLock.take(folder) ?: return Launch.Exit(0).also {
-            val port = withContext(Dispatchers.IO) { InstanceLock.port(folder) }
+            val running = withContext(Dispatchers.IO) { InstanceLock.holder(folder) }
+            val address = running?.let { "http://$HOST:${it.port}/" }
             val ignored = if (dryRun) " Its dry run is unchanged: --dry-run is ignored." else ""
-            out((if (port == null) "HERMES already runs (data folder $folder)." else "HERMES already runs at http://$HOST:$port/ (data folder $folder).") + ignored)
-            if (window && port != null) openWindow("http://$HOST:$port/", env, folder, machine)
+            out((if (address == null) "HERMES already runs (data folder $folder)." else "HERMES already runs at $address (data folder $folder).") + ignored)
+            if (window && address != null && !(running.window && callWindow(folder))) openBrowser(address, env, folder, machine)
         }
     } catch (e: IOException) {
         null
@@ -535,6 +537,7 @@ private suspend fun serve(
             err("refresh: ${e.message}")
         }
     }
+    val window = if (desktop.window && forcedBrowser(desktop.env) == null) desktop.machine.window() else null
     val server = embeddedServer(CIO, port = port, host = if (network) "0.0.0.0" else HOST) {
         application = this
         install(KnownHosts) {
@@ -544,6 +547,7 @@ private suspend fun serve(
             }
         }
         themeAssets()
+        window?.let { windowSupport(it) }
         // The door stands before the gate of the roles, which the pages bring (encryption R2, R16).
         door?.let { door ->
             install(LockGate) { this.door = door }
@@ -565,11 +569,19 @@ private suspend fun serve(
     outbound.lines(product.addresses()).forEach(out)
     if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
     val running = Launch.Running(server, port, opened::get, demo, demoServer, demoRequests, demoStoreFile, quit) { lock?.release() }
-    lock?.port(port)
+    lock?.runs(Instance(port, window = false))
     if (desktop.window) {
         server.application.quitRoute(running.quit)
         installDesktopEntry(desktop.machine.appPath, desktop.env)
-        openWindow("http://$HOST:$port/", desktop.env, dataDirectory(desktop.env), desktop.machine)
+        val folder = dataDirectory(desktop.env)
+        val opened = withContext(Dispatchers.IO) {
+            openWindow("http://$HOST:$port/", desktop.env, folder, desktop.machine, window, shown = { out("The window is open.") }, closed = { running.quit.complete(Unit) })
+        }
+        // A demo has no lock: no second launch looks for it.
+        if (opened && window != null && lock != null) {
+            lock.runs(Instance(port, window = true))
+            server.application.launch { answerCalls(folder, window) }
+        }
     }
     return running
 }

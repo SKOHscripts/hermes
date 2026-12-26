@@ -15,21 +15,22 @@ need no administrator right.
    tar -xzf hermes-X.Y.Z-linux-x64.tar.gz -C ~/.local/opt
    ```
 
-3. Put its two commands in your path, when `~/.local/bin` is in it; otherwise, call them from
-   `~/.local/opt/hermes/bin`:
+3. Put its command in your path, when `~/.local/bin` is in it; otherwise, call it from `~/.local/opt/hermes/bin`:
 
    ```bash
-   ln -s ~/.local/opt/hermes/bin/hermes ~/.local/opt/hermes/bin/hermes-desktop ~/.local/bin/
+   ln -s ~/.local/opt/hermes/bin/hermes ~/.local/bin/
    ```
 
-4. Look around on invented data, with nothing to configure: `hermes-desktop --demo`.
+4. Look around on invented data, with nothing to configure: `hermes --demo`.
 
 To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the new archive in its place. Your profile
-(`~/.config/hermes`) and your data (`~/.local/share/hermes`) are elsewhere, and stay.
+(`~/.config/hermes`) and your data (`~/.local/share/hermes`) are elsewhere, and stay. Until version 0.7.0, a second
+command, `hermes-desktop`, opened the window: `hermes` now does it, so start it once from its folder, which also puts
+the entry of your applications menu right, and add `--no-window` where you started `hermes` as a service.
 
 ## First start
 
-1. Start `hermes-desktop`. The first start asks how to protect what HERMES keeps on your machine: with a passphrase, or
+1. Start `hermes`: it opens in a window of its own. The first start asks how to protect what HERMES keeps on your machine: with a passphrase, or
    without ([Encrypt your data](#encrypt-your-data)). It also writes your profile, the file that tells HERMES your
    tracker and your words: a copy of the example, in `~/.config/hermes/profile.json`. If you come from the Python
    version, bring your own profile first: see [Move from the Python version](#move-from-the-python-version).
@@ -43,7 +44,7 @@ To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the 
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
    writes nothing to GitHub. An issue closed as "not planned" or as a duplicate counts as closed, never as delivered;
    on GitLab, name in `notDelivered` the labels that say so, such as `["duplicate"]`.
-4. Press "Quit" and start `hermes-desktop` again: what you saved applies. Then open "Work items" and press "Refresh":
+4. Press "Quit" and start `hermes` again: what you saved applies. Then open "Work items" and press "Refresh":
    HERMES reads your project. Reading writes nothing to the tracker.
 5. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
    everything, writes nothing to your tracker, and lists what it would have written. Read the list, correct the profile
@@ -320,14 +321,18 @@ the link before it, and "Stop sharing" ends them all. HERMES answers on your mac
 an administrator password is set, another machine gets nothing. The rules are in the
 [exports and sharing specification](../spec/exports-and-sharing.md).
 
-The application image has two commands. `bin/hermes` serves the pages and prints their address, as a service
-does. `bin/hermes-desktop` opens HERMES in a window of its own, through Chrome, Chromium, Brave, Edge or Vivaldi
-when one is installed, or else in your default browser; it adds HERMES to the applications of your desktop, and
-its "Quit" button stops it. Started a second time, HERMES starts nothing and shows the window of the one that
-runs. When a start fails, the window is replaced by a text file that says why. To start HERMES with your
-session and leave it running, write a user unit of systemd whose `ExecStart` is the path of `bin/hermes`
-(with `--network` to share a link), and enable it with `systemctl --user enable --now hermes`. The rules are in
-the [desktop specification](../spec/desktop.md).
+HERMES opens in a window of its own, which needs no browser, and adds itself to the applications of your desktop.
+Closing the window stops HERMES, as its "Quit" button does. Started a second time, it brings back the window of the one
+that runs. A link to your tracker opens in your browser, and a file to export asks where to save it. In the window, Ctrl
+with `+`, `-` and `0` changes the size of the text, F5 loads the page again, and Alt with the left arrow goes back. When
+a start fails, a text file opens and says why. When its window cannot open, HERMES uses a browser. To have one instead of
+the window, set the variable `HERMES_BROWSER` to the command of Chrome, Chromium, Brave, Edge or Vivaldi, `chromium` for
+example; for another browser, start `hermes --no-window` and open the address it prints.
+
+To start HERMES with your session and leave it running without a window, write a user unit of systemd whose
+`ExecStart` is the path of `bin/hermes` followed by `--no-window` (and `--network` to share a link), and enable it with
+`systemctl --user enable --now hermes`. Then open the address it prints in a browser, or start `hermes`, which opens it
+for you. The rules are in the [desktop specification](../spec/desktop.md).
 
 The pages are in English, or in French when the profile says `"language": "fr"` (on the "Settings" page, under
 "General"); the choice applies at the next start. The names of your states, your sections and your themes are
