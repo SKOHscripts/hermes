@@ -462,8 +462,10 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 ### Decisions and pitfalls
 
 - **By tracker, then the last to finish** (2026-12-26). One pot held its P85 20 times in 100: it lets the fast tracker
-  finish the work of the slow one. Drawing the same weeks for all costs nothing and keeps the slow weeks common to a
-  product (holidays, incidents); measured, it changes the error by 1 % only.
+  finish the work of the slow one. Corrected by the past it holds 87 times in 100, against 77 by tracker, with 11 % more
+  error [-2; +27], a gap that stays uncertain; but it cannot say which tracker ends last. Drawing the same weeks for all
+  costs nothing and keeps the slow weeks common to a product (holidays, incidents); measured, it changes the error by
+  1 % only.
 - **A bounded total rather than a weight by example** (2026-12-26, amends 0018). At 0.5 by example, 5,000 examples of
   others drown 100 of its own, and at 300 the figure jumps when they are dropped. Bounded at 30, the others matter for
   a young tracker and fade by themselves.

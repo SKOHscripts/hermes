@@ -60,9 +60,11 @@ The end of a release shared by several trackers, 54 releases and 307 forecasts r
 | The main tracker alone | 55 of 100 | +20 % |
 | Every work item and every closing in one pot | 20 of 100 | +99 % |
 
-Corrected by the past releases ([0018](0018-corrected-dates-and-origin-of-figures.md)), the first line holds its P85
-77 times in 100, and stays the most accurate: +9 % of error [0; +17] for the main tracker alone, +11 % [-2; +27] for
-one pot.
+Corrected by the past releases ([0018](0018-corrected-dates-and-origin-of-figures.md)), on the 43 releases that have
+enough past, the gap closes: the P85 holds 77 times in 100 [68; 85] for the first line, 78 for the main tracker alone,
+87 for one pot. The first line still has the smallest error, by a gap that stays uncertain: +9 % [0; +17] for the main
+tracker alone, +11 % [-2; +27] for one pot. It is also the only one that says which tracker ends last, and the closest
+to 85 before a product has a past.
 
 | Use | On the history of | Result |
 |---|---|---|
@@ -126,7 +128,7 @@ The requirements are in [`product.md`](../spec/product.md).
 - **One neutral vocabulary imposed on every tracker**, labels renamed: the owner wants each context kept, and the
   teams of a tracker read their own words.
 - **One pot for the whole product**: it forecasts the end of the whole as if every person could work on every tracker;
-  its P85 held 20 times in 100.
+  its P85 held 20 times in 100. The correction repairs it (87 of 100), at the price of more error.
 - **Linking or grouping by the texts alone, without a person**: right one time in two or less under a closeness of
   0.55, and one time in three or less for the labels.
 - **Never using the other trackers**: a young tracker would keep poor figures that its product can improve.
