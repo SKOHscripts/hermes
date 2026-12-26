@@ -111,6 +111,8 @@ private class BacklogModel(
     val tracked: Set<Long> = emptySet(),
     /** What the last refresh read of the hierarchy (backlog R19); `null` when none read it. */
     val hierarchy: Hierarchy? = null,
+    /** Whether HERMES writes to the tracker: without it, no form that would (product R7). */
+    val writes: Boolean = true,
 )
 
 private val BULK_SCRIPT: String = BacklogModel::class.java.getResource("/bulk.js")!!.readText()
@@ -165,7 +167,7 @@ internal fun address(filter: BacklogFilter, path: String = "/work-items"): Strin
  * The page of work items and its export (backlog R1 to R7), read from the cache of [profile]'s project in [store],
  * with the redirect of `GET /` and the answer to any path that no page answers (skeleton R11).
  */
-internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice: Notice, today: () -> LocalDate = LocalDate::now) {
+internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice: Notice, writes: Boolean = true, today: () -> LocalDate = LocalDate::now) {
     val delivery = profile.deliveryTracker
     routing {
         get("/work-items") {
@@ -192,6 +194,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
                 withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies, profile.deliveryTracker.workItemLink) },
                 tracked,
                 withContext(Dispatchers.IO) { store.hierarchy(delivery) },
+                writes,
             )
             call.respondHtml {
                 pageHead(message("backlog.title"))
@@ -279,7 +282,7 @@ private fun MAIN.backlog(model: BacklogModel) {
     val themes = model.profile.dependencies?.themes
     // The dots of the themes come from the whole cache: a filter does not change the colour of a theme (application-theme R22).
     val dots = themeDots(model.cached, themes)
-    form(action = address(filter, "/work-items/bulk"), method = FormMethod.post) {
+    val list: FlowContent.() -> Unit = {
         val hierarchy = model.hierarchy ?: Hierarchy()
         val order = inventoryOrder(model.items, hierarchy.parents)
         val addresses = model.cached.associate { it.number to it.webUrl }
@@ -320,7 +323,7 @@ private fun MAIN.backlog(model: BacklogModel) {
                         attributes["aria-label"] = message("bulk.select", "${item.number}")
                     }
                 },
-            ),
+            ).takeIf { model.writes },
             column("item", Kind.KEY) { row ->
                 if (row.task != null || order.children[row.item.number] != null) childMark()
                 span(MONO) { if (row.task != null) linked("#${row.task.number}", row.task.webUrl) else linked("#${row.item.number}", row.item.webUrl) }
@@ -378,11 +381,11 @@ private fun MAIN.backlog(model: BacklogModel) {
             column("updated", Kind.DATE, 5, cell = ofItem { item -> item.updatedAt?.take(10)?.let { span(MONO) { +it } } }),
             column("edit", Kind.ACTIONS, 2, cell = ofItem { item ->
                 if (item.state == WorkItemState.OPEN) a(href = address(filter, "/work-items/${item.number}/edit")) { rowAction(message("backlog.column.edit"), message("backlog.edit", "${item.number}")) }
-            }),
+            }).takeIf { model.writes },
         )
         dataTable(columns, rows, caption = message("backlog.caption", delivery.project))
         // The form of the selection: a folded panel that stays at the bottom of the window while the list scrolls (backlog R11, application-theme R28).
-        details("fold stay") {
+        if (model.writes) details("fold stay") {
             summary {
                 +message("bulk.heading")
                 +" "
@@ -434,6 +437,8 @@ private fun MAIN.backlog(model: BacklogModel) {
             }
         }
     }
+    if (!model.writes) return list()
+    form(action = address(filter, "/work-items/bulk"), method = FormMethod.post) { list() }
     script { unsafe { +BULK_SCRIPT } }
 }
 

@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -130,10 +131,10 @@ internal fun Application.milestonesPage(
                         empty(message("milestones.empty"))
                     } else {
                         figures(releases, history)
-                        releaseTable(releases, delivery.project)
+                        releaseTable(releases, delivery.project, tracker.writes)
                         roadmap(releases, delivery.project)
                     }
-                    fold(message("milestones.new"), message("milestones.new.holds")) { milestoneForm("/milestones", null) }
+                    if (tracker.writes) fold(message("milestones.new"), message("milestones.new.holds")) { milestoneForm("/milestones", null) }
                 }
             }
         }
@@ -192,11 +193,11 @@ private fun FlowContent.figures(releases: Releases, history: String?) = section(
     }
 }
 
-private fun FlowContent.releaseTable(releases: Releases, project: String) {
+private fun FlowContent.releaseTable(releases: Releases, project: String, writes: Boolean) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Readiness) -> Unit) = Column(message(name), kind, rank, cell = cell)
     // Eight columns (backlog R15): what a milestone is, how it stands, then its dates; a state, a start date and what
     // is done have no column, each stands with the value it goes with.
-    val columns = listOf(
+    val columns = listOfNotNull(
         column("milestones.title", Kind.MAIN) { row ->
             // The row counts what is done with what remains: its link lists every state (backlog R2).
             span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
@@ -232,7 +233,7 @@ private fun FlowContent.releaseTable(releases: Releases, project: String) {
                     milestoneForm("/milestones/${milestone.id}", milestone)
                 }
             }
-        },
+        }.takeIf { writes },
     )
     dataTable(columns, releases.rows, caption = message("milestones.caption", project))
 }

@@ -14,8 +14,10 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.behindAccess
 import com.skohscripts.hermes.core.history.historyRuns
 import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
@@ -45,6 +47,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
@@ -273,6 +276,32 @@ class DryRunTest {
             assertEquals("unknown option --dry-run", err.first())
             err.clear()
         }
+    }
+
+    /**
+     * product R7: a synchronisation of a tracker that HERMES only reads, of every link or of one, keeps what it reads of
+     * the requests and of the tracker and holds nothing back, the dry run on; the page says so in place of the dry run.
+     */
+    @Test
+    fun synchronisesByReading() = pages(connector = behindAccess(example.deliveryTracker.copy(access = Access.READ, name = "app"), connector)) { client, _ ->
+        client.form("/links", "request" to "101", "workItems" to "12")
+        for ((action, back) in listOf("/links/101/sync" to "/links", "/links/sync" to "/links", "/sync" to "/sync")) {
+            requests.requests[101] = Request(101, "Export for all", "Seen by $action", "Batch A", "0.2")
+            assertEquals(HttpStatusCode.SeeOther to back, client.form(action).goesTo())
+            assertTrue("Seen by $action" in client.get("/links").bodyAsText(), action)
+        }
+        assertEquals(listOf(12L, 13L), cached().map { it.number })
+        assertTrue(dryRun.on)
+        assertNull(dryRun.last)
+        assertEquals(0, fake.writeAttempts)
+
+        val page = client.get("/sync").bodyAsText()
+        assertTrue("<p>HERMES only reads this tracker: a synchronisation reads, and writes nothing.</p>" in page, page)
+        assertTrue("<form action=\"/sync\" method=\"post\">" in page, page)
+        for (part in listOf("<li>Reads the linked requests.</li>", "<li>Refreshes the cache.</li>")) assertTrue(part in page, "$part\n$page")
+        for (part in listOf("Dry run", "/sync/preview", "Runs the dependency run", "writes what they change")) assertFalse(part in page, part)
+        assertTrue("HERMES only reads this tracker" in client.get("/sync/preview").bodyAsText())
+        assertEquals(0, fake.writeAttempts)
     }
 
     /** dry-run R4: the page says the state of the mode and its button changes it, with a notice; the preview is offered while it is off; another state is refused with 400 and another origin with 403. */

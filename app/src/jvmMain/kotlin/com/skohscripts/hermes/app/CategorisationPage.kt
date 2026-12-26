@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.categorisation.statePrefix
 import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -113,7 +114,7 @@ internal fun Application.categorisationPage(
                     val view = triageView(items, criteria, themes, query, today())
                     figures(view, criteria)
                     choices(view, criteria, query)
-                    if (view.rows.isEmpty()) empty(message("categorise.empty")) else rowsTable(view, criteria, query, delivery.project, themeDots(items, profile.dependencies?.themes))
+                    if (view.rows.isEmpty()) empty(message("categorise.empty")) else rowsTable(view, criteria, query, delivery.project, themeDots(items, profile.dependencies?.themes), tracker.writes)
                     val unfilled = criteria.filterIndexed { rank, _ -> view.choices[rank].isEmpty() }
                     if (unfilled.isNotEmpty()) p { +message("categorise.noLabel", unfilled.joinToString(", ") { it.prefix }) }
                     val states = profile.dependencies?.let { unknownStateLabels(items, statePrefix(it.workflowStates), it.workflowStates, it.blockedLabel) }.orEmpty()
@@ -213,9 +214,10 @@ private fun FlowContent.choices(view: TriageView, criteria: List<Criterion>, que
 
 /**
  * The rows, each with its form (categorisation R10, R11): the criteria share the cell of the fields, each under its
- * name with one list when it has a value to offer, so that the other columns fold (application-theme R16).
+ * name with one list when it has a value to offer, so that the other columns fold (application-theme R16). Nothing is
+ * offered for a tracker that HERMES only reads, which has no [writes] (product R7).
  */
-private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, query: TriageQuery, project: String, dots: ThemeDots?) {
+private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, query: TriageQuery, project: String, dots: ThemeDots?, writes: Boolean) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Categorised) -> Unit) = Column(message("categorise.column.$name"), kind, rank, cell = cell)
     val columns = listOf(
         column("item", Kind.MAIN) { row ->
@@ -226,7 +228,7 @@ private fun FlowContent.rowsTable(view: TriageView, criteria: List<Criterion>, q
         column("created", Kind.DATE, 4) { row -> row.item.createdAt?.take(10)?.let { span(MONO) { +it } } },
         column("score", Kind.STATE, 2) { row -> chip("${row.score}/${criteria.size}", "short".takeIf { row.score < criteria.size }) },
         column("fix", Kind.CONTROLS) { row ->
-            val offered = criteria.indices.map { rank -> view.choices[rank] - row.values[rank].toSet() }
+            val offered = criteria.indices.map { rank -> if (writes) view.choices[rank] - row.values[rank].toSet() else emptyList() }
             div("controls") {
                 criteria.forEachIndexed { rank, criterion ->
                     span("control") {

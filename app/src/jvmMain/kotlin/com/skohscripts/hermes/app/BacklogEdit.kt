@@ -19,6 +19,7 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.withBlockedBySection
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -158,6 +159,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
 
     routing {
         get("/work-items/{number}/edit") {
+            if (!tracker.writes) return@get call.respond(HttpStatusCode.NotFound)
             val back = address(call.request.queryParameters.backlogFilter())
             val found = withContext(Dispatchers.IO) {
                 openItem(call.parameters["number"])?.let { item ->
