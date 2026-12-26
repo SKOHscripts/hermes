@@ -169,6 +169,8 @@ class DryRunTest {
                     for (form in forms) {
                         val before = tracker.writeAttempts
                         val answer = client.form("http://127.0.0.1:${running.port}${form.sentTo}", *form.fields)
+                        // On a slow machine a synchronisation outlasts its answer (dependencies R41): its writes are its own, not those of the next form.
+                        while (form.address == "/sync" && client.get("http://127.0.0.1:${running.port}/sync/progress").status == HttpStatusCode.OK) Thread.sleep(50)
                         val dry = "--dry-run" in options
                         assertTrue(answer.status.value < 500, "${form.sentTo}: ${answer.status}")
                         assertEquals(form.writes && !dry, tracker.writeAttempts > before, "$options ${form.sentTo}: ${answer.status}")

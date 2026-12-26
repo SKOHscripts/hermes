@@ -158,6 +158,7 @@ class GitLabTrackerTest {
         Case(Fault.Body("""{"message": "a list was expected"}"""), PROJECT, "unexpected answer from the tracker: ", exact = false),
         Case(Fault.Body("""[{"iid": 1, "title": "t", "state": "opened"}]"""), PROJECT, "unexpected answer from the tracker: ", exact = false),
         Case(Fault.Body("""[{"iid": 1, "title": "t", "state": "locked", "web_url": "u"}]"""), PROJECT, "unexpected answer from the tracker: state locked of work item #1"),
+        Case(Fault.Status(429), PROJECT, "the tracker's limit of requests is reached: try again later"),
     )
 
     private suspend fun messageOf(case: Case): String {
@@ -182,6 +183,8 @@ class GitLabTrackerTest {
         val timeout = assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, silent).workItems() }
         assertTrue(timeout.message!!.startsWith("cannot reach gitlab.example.org: Request timeout has expired"), timeout.message)
         assertEquals(0, fake.writeAttempts)
+        val limited = GitLabTracker(API, PROJECT, TOKEN, answering { Triple(429, "", mapOf("Retry-After" to "90")) })
+        assertEquals("the tracker's limit of requests is reached: it answers again in 2 min", assertFailsWith<TrackerException> { limited.workItems() }.message)
     }
 
     /** providers R5: no error message holds the token. */

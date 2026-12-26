@@ -346,6 +346,7 @@ class GitLabTracker(
             403 -> if (withToken) TrackerError.AccessDenied(project) else TrackerError.HttpStatus(status)
             404 -> notFound ?: TrackerError.ProjectNotFound(project)
             in 300..399 -> TrackerError.Redirection(response.headers[HttpHeaders.Location] ?: "no address")
+            429 -> TrackerError.LimitReached(response.headers[HttpHeaders.RetryAfter]?.toLongOrNull())
             else -> TrackerError.HttpStatus(status)
         }
         throw TrackerException(reason, ErrorDescription.Http.of(status, url, response.bodyAsText()))

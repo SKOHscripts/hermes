@@ -2,8 +2,10 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.latestComments
 import com.skohscripts.hermes.core.backlog.EntryDays
@@ -119,12 +121,28 @@ internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore
  * gives the items their entry days (storage R16, R19); then [record], when there is one, adds what was read to the
  * learning base (machine-learning R6) and starts its copy of the day (R42).
  */
-internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts {
-    val items = tracker.workItems()
-    val milestones = if (Capability.MILESTONES in tracker.capabilities) tracker.milestones() else emptyList()
-    val pruned = withContext(Dispatchers.IO) { store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track) }
-    val read = readHierarchy(tracker, store, settings, items.map { it.number }.toSet(), forRecord = record?.readsComments == true)
-    record?.refreshed(items, read.hierarchy, read.comments)
+internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts =
+    readProject(tracker, forRecord = record?.readsComments == true).keep(tracker, store, settings, track, record)
+
+/** What a refresh read of a project, nothing of it kept yet: [hierarchy] is `null` on a tracker without one, and [comments] what it read of them. */
+internal class ProjectRead(val items: List<WorkItem>, val milestones: List<Milestone>, val hierarchy: Hierarchy?, val comments: CommentsRead)
+
+/** Reads the project of [tracker], by reads only, waiting as it asks when its limit of requests is reached (product R9). */
+internal suspend fun readProject(tracker: DeliveryTracker, forRecord: Boolean): ProjectRead {
+    val patience = Patience()
+    val items = patience.read { tracker.workItems() }
+    val milestones = if (Capability.MILESTONES in tracker.capabilities) patience.read { tracker.milestones() } else emptyList()
+    return readHierarchy(tracker, patience, items.map { it.number }.toSet(), forRecord).let { (hierarchy, comments) -> ProjectRead(items, milestones, hierarchy, comments) }
+}
+
+/** Keeps what was read of the project of [settings] in the cache, then in the learning base (the second half of [refreshCache]). */
+internal suspend fun ProjectRead.keep(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts {
+    val pruned = withContext(Dispatchers.IO) {
+        store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track).also {
+            if (hierarchy != null) store.saveSetting(settings.apiUrl, settings.project, HIERARCHY_SETTING, Json.encodeToString(hierarchy))
+        }
+    }
+    record?.refreshed(items, hierarchy, comments)
     record?.forecasts(store)
     record?.backUp()
     record?.catchUp(tracker)
@@ -132,21 +150,17 @@ internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, s
     return RefreshCounts(items.size, open, items.size - open, pruned)
 }
 
-/** What a refresh read beside the work items: the hierarchy, `null` on a tracker without one, and what it read of the comments. */
-private class HierarchyRead(val hierarchy: Hierarchy?, val comments: CommentsRead)
-
 /**
- * Reads the hierarchy and the recent comments of the project, keeps the hierarchy and the last comments beside the
- * cache (backlog R19) and returns what it read. The cache is already refreshed: a tracker that refuses either read
- * stops nothing, and what it said is kept in their place. A tracker without hierarchy is not asked for it, and the
+ * Reads the hierarchy, with the last comments, and the recent comments of the project (backlog R19). A tracker that
+ * refuses either read stops nothing: what it said stands in their place. A tracker without hierarchy is not asked for it, and the
  * comments are then read only [forRecord], for the learning base (machine-learning R39): one request serves both.
  */
-private suspend fun readHierarchy(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, cached: Set<Long>, forRecord: Boolean): HierarchyRead {
+private suspend fun readHierarchy(tracker: DeliveryTracker, patience: Patience, cached: Set<Long>, forRecord: Boolean): Pair<Hierarchy?, CommentsRead> {
     val withHierarchy = Capability.HIERARCHY in tracker.capabilities
     val withComments = Capability.COMMENTS in tracker.capabilities
     var failure: String? = null
     val nodes = if (!withHierarchy) null else try {
-        tracker.hierarchy()
+        patience.read { tracker.hierarchy() }
     } catch (e: TrackerException) {
         failure = e.message.orEmpty()
         null
@@ -155,16 +169,14 @@ private suspend fun readHierarchy(tracker: DeliveryTracker, store: LocalStore, s
         !withComments -> CommentsRead.None
         nodes == null && !forRecord -> CommentsRead.NotAsked
         else -> try {
-            CommentsRead.Read(tracker.recentComments())
+            CommentsRead.Read(patience.read { tracker.recentComments() })
         } catch (e: TrackerException) {
             CommentsRead.Refused(e.message.orEmpty())
         }
     }
-    if (!withHierarchy) return HierarchyRead(null, comments)
+    if (!withHierarchy) return null to comments
     val last = if (withComments) (comments as? CommentsRead.Read)?.recent?.let(::latestComments) else emptyMap()
-    val hierarchy = if (nodes == null) Hierarchy(failure = failure) else projectHierarchy(cached, nodes, last, (comments as? CommentsRead.Refused)?.why)
-    withContext(Dispatchers.IO) { store.saveSetting(settings.apiUrl, settings.project, HIERARCHY_SETTING, Json.encodeToString(hierarchy)) }
-    return HierarchyRead(hierarchy, comments)
+    return (if (nodes == null) Hierarchy(failure = failure) else projectHierarchy(cached, nodes, last, (comments as? CommentsRead.Refused)?.why)) to comments
 }
 
 private const val HIERARCHY_SETTING = "hierarchy"
