@@ -132,8 +132,9 @@ taken alone.
   tracker writes them. HERMES translates only to compare, to order, to count and to filter over several trackers.
 - **R14.** When HERMES compares the **states** of two trackers, it compares their queues (`work-queues.md` R2 and R3),
   each state being mapped by the profile. A state that the profile maps to no queue takes the queue of its category
-  when the tracker has categories: "next to start" for to do, "development" for in progress; an open item without
-  state goes to "to qualify", as today.
+  when the tracker has categories: "next to start" for to do, "development" for in progress. An open item without
+  state goes to "to qualify", as today, or to "next to start" when the key `workQueues.withoutState` of the context of
+  its tracker says `nextToStart` (lot 1).
 - **R15.** When HERMES compares the **priorities** of two trackers, it compares their rank in the scale of their
   tracker, 1 for the highest. A tracker whose scale is longer or shorter may give the rank of each of its priorities
   in the key `priorityRanks`; an item without priority comes after every other, as today.
@@ -238,7 +239,8 @@ taken alone.
 
 - **R43.** (lot 1) When the product has several trackers, every page that lists or counts work items covers them all,
   has the filter "Tracker" (all by default, kept in the address), and a column with the name of the tracker. The
-  exports have the same column.
+  exports have the same column. In lot 1, "To do" and the weekly report show one block for each tracker, each with its
+  own queues and figures; R45 and R46 merge them in lot 2.
 - **R44.** (lot 1, then 2) When `GET /product` is requested, HERMES answers the page "Product · HERMES", in this order:
   the trackers (name, provider, access, last reading, open items, closed in the last 4 weeks, next release); "Waiting
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
@@ -295,7 +297,7 @@ says "none" is hidden (R47).
 |---|---|---|---|
 | Provider, role, access | GitHub, delivery, read | GitHub, delivery, read | GitHub, delivery, read |
 | Type (R16) | the labels `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
-| State (R14) | `needs-decision`, `needs-spec` and `deferred`: "to specify"; no label: "next to start" | the same | the same |
+| State (R14) | `needs-decision`, `needs-spec` and `deferred`: "to specify"; no label: "next to start", by `workQueues.withoutState` | the same | the same |
 | Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as a criterion | the same, and its own labels as a criterion |
 | Releases | the versions of wip | the phases | the versions of Kairos |
 | Priority, weight, assignee | none: hidden (R47) | none | none |
@@ -558,6 +560,11 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 - **The number stays inside a tracker** (2026-12-26). Rejected: a text key everywhere, which would touch every engine
   for no gain; a number of HERMES's own, which nobody could read.
 - **Read by default** (2026-12-26): a tracker added to a product is often another team's.
+- **A key of the profile says where an item without state goes** (2026-12-26, the owner's choice, R14): in the suite,
+  no state label means ready, while in the reference profile it means "to qualify", which stays the default. Rejected:
+  a label "ready" to add in the three repositories.
+- **One block by tracker before one list** (2026-12-26, the owner's choice, R43): without the common scale of lot 2, a
+  merged list would order states and priorities that nothing compares yet. Rejected: moving the scale to lot 1.
 - **The place of the lots** (2026-12-26, the owner's choice): lot 1 in Phase 7 with #46; lots 2 and 3 in Phase 8, the
   second before the waves of 0018.
 - **A blocker without a common native link is written where the team reads it** (2026-12-26, the owner's choice): in the
@@ -571,7 +578,7 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 
 ### Open questions
 
-None. The owner answered the three that were open on 2026-12-26: they are in "Decisions and pitfalls".
+None. The owner answered the five that were open on 2026-12-26: they are in "Decisions and pitfalls".
 
 ### Impacts on existing specs
 
@@ -585,8 +592,8 @@ None. The owner answered the three that were open on 2026-12-26: they are in "De
   apart instead of ignored), R6 and R7 (the state of a blocker of another tracker), R17 (the mirror stays inside a
   tracker), R33 to R39 (the panels over the product).
 - [`links.md`](links.md): R1 and R2 (a request of one of several request trackers, items of several delivery trackers).
-- [`work-queues.md`](work-queues.md): R4, R12, R20, R22, R31, R38 (the plan, the initiatives and the capacity over the
-  product).
+- [`work-queues.md`](work-queues.md): R2 (the key `workQueues.withoutState`), R4, R12, R20, R22, R31, R38 (the plan, the
+  initiatives and the capacity over the product).
 - [`backlog.md`](backlog.md): R1, R2, R4, R7, R8, R12, R15, R20 (tracker in the filter, the lists, the exports and the
   addresses; children across trackers).
 - [`themes.md`](themes.md): R1, R4, R8 (subjects of the product); the writes of R12 to R14 stay by tracker.
