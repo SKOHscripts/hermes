@@ -9,7 +9,8 @@ ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`; § Success criteri
 Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12-26 (#257): the two forms of the profile
 (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
 `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in the application and in WALL-E (R7),
-and the work items closed without being done (R12), which the learning base still takes as closed. Until the pages read
+the work items closed without being done (R12), which the learning base still takes as closed, and the reading of
+several trackers by a refresh (R8, R9), which skips one without its secret (second sentence of R6). Until the pages read
 several trackers (R8, R43), a product of more than one delivery tracker, or of more than one request tracker, is refused
 at start: "product: this version reads one delivery tracker and at most one request tracker". Tickets: #255, #257.
 
@@ -87,10 +88,17 @@ taken alone.
 #### Reading the trackers (lot 1)
 
 - **R8.** When a refresh or a synchronisation runs, HERMES reads every tracker of the product, 4 at once at most. A
-  tracker that fails keeps the data and the day of its last reading, and the others are refreshed. The page says
-  "<name> could not be read: <what the tracker said>. Its data is from <day and hour>."
-- **R9.** When a tracker answers that its limit of requests is reached, HERMES waits as long as the tracker says, 60 s
-  at most in all. Beyond, it stops reading this tracker and says "<name> asks to wait until <hour>".
+  tracker that fails keeps the data and the day of its last reading, and the others are refreshed. The page says "<name>
+  could not be read: <what the tracker said>. Its data is from <day and hour>.", or "It was never read." in place of the
+  last sentence.
+  - HERMES keeps what it read one tracker at a time, each as soon as it is read.
+  - After `POST /refresh`, the next page says once the counts of `work-queues.md` R25, added up over the trackers read,
+    then one sentence for each of the others, which HERMES also writes on its standard error after "refresh: ". With one
+    tracker in the product, the sentences are those of `work-queues.md` R25.
+- **R9.** When a tracker answers that its limit of requests is reached, HERMES waits as long as the tracker says and
+  asks again, 60 s at most in all for one refresh. Beyond, it stops reading this tracker and says "<name> asks to wait
+  until <day and hour>.", then the last sentence of R8. A tracker that does not say how long is one that could not be
+  read (R8).
 - **R10.** When a figure rests on a tracker last read more than 24 hours before the others, it says "<name> read on
   <day>".
 - **R11.** When a work item was moved from a tracker of the product to another, HERMES keeps the one it became, and
@@ -334,11 +342,12 @@ Its product releases are the steps of the suite: each is an epic of wip with its
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
   `ProductStoreTest.kt::keepsEqualNumbersApart`).
 - R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
-  (`ProductAccessTest.kt::skipsATrackerWithoutToken`, `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`,
+  (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`,
   `ProductAccessTest.kt::hidesTheFormsThatWrite`, `DryRunTest.kt::synchronisesByReading`; for WALL-E, the test of
   `ci-robot.md` R6).
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
-  `::waitsAsTheTrackerAsks`, `::saysAnOldReading`).
+  `ProductRefreshTest.kt::readsFourTrackersAtOnce`,
+  `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `::saysAnOldReading`).
 - R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
   (`ProductItemsTest.kt::countsAMovedItemOnce`, `ProductItemsTest.kt::countsNoDeliveryForNotPlanned`,
   `EntryDaysTest.kt::settlesWhatWasNotDelivered`; in the cache, the tests of `storage.md` R13, R20, R23 and R25).
@@ -409,8 +418,8 @@ Acceptance, by the owner:
   more: the pages ask `DeliveryTracker.writes`, whether HERMES may write to the tracker, for each form. The application
   builds its connector so, and WALL-E, which writes by itself, does not start on such a tracker unless it simulates
   (`ci-robot.md` R6).
-- `DeliveryTracker.kt` stays the interface of **one** tracker. A `ProductReader` in `app` holds one connector by
-  tracker, each behind the lock of its access (R7), the write lock and the dry run, in this order.
+- `DeliveryTracker.kt` stays the interface of **one** tracker. `ProductReader.kt` in `app` holds one connector by
+  tracker (`Reached`), each behind the lock of its access (R7), the write lock and the dry run, in this order.
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
   keep their numbers and run once by tracker. They receive the state of the blockers of other trackers as
   `ItemRef` with a status, as they receive the requests today (`dependencies.md` R26).

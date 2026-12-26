@@ -94,6 +94,7 @@ configured address.
   | HTTP 404 to a request about one work item (R8, R10, R11) | "work item #<n> was not found (HTTP 404)" |
   | HTTP 404 to any other request | "project <project> was not found (HTTP 404)" |
   | HTTP 3xx | "unexpected redirection to <location>" |
+  | HTTP 429 | "the tracker's limit of requests is reached: ", then the end that R35 gives, from the `Retry-After` header |
   | Any other HTTP status outside 200 to 299 | "the tracker answered HTTP <status>" |
   | A body that does not decode: not the expected JSON, a required field missing, a work item state other than "opened" or "closed" | "unexpected answer from the tracker: <detail>" |
   | R2 | "more than <bound>: not supported by this version", the bound being "10,000 work items", "1,000 labels", "100 milestones", "100 members", "2,000 label events of work item #<n>", "2,000 milestone events of work item #<n>" or "2,000 comments of work item #<n>"; or "unexpected answer from the tracker: page <n> follows page <m>" |

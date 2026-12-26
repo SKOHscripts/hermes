@@ -49,27 +49,32 @@ internal class Notice {
     private val said = AtomicReference<Said?>()
 
     /** Keeps [value], the sentence of an action that did what was asked, or that [failed] (application-theme R27). */
-    fun set(value: String, failed: Boolean = false) = said.set(Said(value, failed))
+    fun set(value: String, failed: Boolean = false) = set(Said(value, failed))
+
+    fun set(value: Said) = said.set(value)
 
     fun take(): Said? = said.getAndSet(null)
 }
 
-/** `POST /refresh` (work-queues R25): refreshes the cache of [profile]'s project from [tracker], one refresh at a time. */
-internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, record: Record? = null) {
+/**
+ * `POST /refresh` (work-queues R25): refreshes the cache of every one of [trackers] (product R8), by default that of
+ * [profile]'s project from [tracker], one refresh at a time.
+ */
+// shortcut: the start gives one tracker, and the history is read for [tracker] only, until the pages read several (product R43, #257).
+internal fun Application.refreshRoute(
+    profile: Profile,
+    tracker: DeliveryTracker,
+    store: LocalStore,
+    notice: Notice,
+    err: (String) -> Unit,
+    record: Record? = null,
+    trackers: List<Reached> = listOf(Reached(profile, tracker, record)),
+) {
     val refreshing = Mutex()
     routing {
         post("/refresh") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            refreshing.withLock {
-                try {
-                    val counts = refreshCache(tracker, store, profile.deliveryTracker, profile.tracking(), record)
-                    notice.set(message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned))
-                } catch (e: TrackerException) {
-                    val failed = message("refresh.failed", e.message.orEmpty())
-                    err("refresh: $failed")
-                    notice.set(failed, failed = true)
-                }
-            }
+            refreshing.withLock { notice.set(refreshProduct(trackers, store).said(store, err)) }
             call.seeOther(call.request.queryParameters["back"].takeIf { it in REFRESH_PAGES } ?: "/to-do")
         }
         // The same lock as the refresh: the entry days it reads are those it corrects.

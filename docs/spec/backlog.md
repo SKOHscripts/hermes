@@ -121,11 +121,10 @@ then the one user of the machine sees everything.
   name it, and a "development" otherwise (the rest of BKL-01). The type is read when the page or the export is
   asked, from the links as they are then: nothing is cached, and nothing is read from a tracker. When the links
   cannot be read, every item is a development.
-- **R19.** When a refresh has replaced the cache (`storage.md` R16) and the tracker has the "hierarchy" capability,
+- **R19.** When a refresh has read the work items (`storage.md` R16) and the tracker has the "hierarchy" capability,
   HERMES reads the hierarchy of the project (`providers.md` R31) and, when the tracker has the "comments"
-  capability, its recent comments (`providers.md` R32), of which it takes the last of each work item, and keeps
-  beside the cache, in place of what the refresh
-  before kept (PRV-21):
+  capability, its recent comments (`providers.md` R32), of which it takes the last of each work item. It keeps beside
+  the cache, once this one is replaced and in place of what the refresh before kept (PRV-21):
   - the parent of each cached item whose parent is cached too and is not the item itself;
   - the tasks of each cached item: the work items the tracker lists under it that the cache does not hold, by
     number, each with its number, its title, whether it is open and its web address;
@@ -514,17 +513,18 @@ Each feature of the inventory that this part does not cover goes to the part or 
   `descriptionWrites(profile, store)`: the managed regions of the profile, and `LocalStore.saveDescriptionBackup` as the
   backup. `MilestonesPage.kt` holds the page of the milestones and its two writes (R15 to R17), each followed by
   `refreshCache`; `RefreshRoute.kt` lets a refresh return to it.
-- **`app`** (jvmMain): `BacklogPage.kt` holds `GET /work-items`, `GET /work-items.csv` and the answer to
-  any other path (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue
-  (`work-queues.md` R35). For R18 it reads the links with the `LinkStore` of `LinksPage.kt` (`links.md`), once per
-  request, and keeps the numbers of their work items. For R20 and R21 it reads the kept hierarchy with
-  `LocalStore.hierarchy` (`Store.kt`), orders the filtered list with `inventoryOrder` and writes the task rows after
-  their item. `Store.kt`: `refreshCache` calls `readHierarchy` (R19) once the cache is replaced; it catches the
-  tracker's refusals, keeps the result under the key `hierarchy` and hands it, with the comments read, to the
-  record of the learning base (`machine-learning.md` R5, R39), for which alone it asks the comments of a tracker
-  without hierarchy; every refresh goes through it, the one of the button, of the
-  synchronisation, and those that follow a write of milestones or of theme labels. `RefreshRoute.kt` holds what the two pages share: `POST /refresh`, the notice shown once,
-  the refresh line and the check of `work-queues.md` R34.
+- **`app`** (jvmMain): `BacklogPage.kt` holds `GET /work-items`, `GET /work-items.csv` and the answer to any other path
+  (`skeleton.md` R11), and renders the page with kotlinx.html, its texts from the catalogue (`work-queues.md` R35). For
+  R18 it reads the links with the `LinkStore` of `LinksPage.kt` (`links.md`), once per request, and keeps the numbers of
+  their work items. For R20 and R21 it reads the kept hierarchy with `LocalStore.hierarchy` (`Store.kt`), orders the
+  filtered list with `inventoryOrder` and writes the task rows after their item. `Store.kt`: `readProject` calls
+  `readHierarchy` (R19), which catches the tracker's refusals; `keep` replaces the cache, keeps the hierarchy under the
+  key `hierarchy` and hands it, with the comments read, to the record of the learning base (`machine-learning.md` R5,
+  R39), for which alone it asks the comments of a tracker without hierarchy. Every refresh goes through these two: the
+  one of the button, over the trackers of the product (`ProductReader.kt`, `product.md` R8), that of the
+  synchronisation, and those that follow a write of milestones or of theme labels (`refreshCache`). `RefreshRoute.kt`
+  holds what the two pages share: `POST /refresh`, the notice shown once, the refresh line and the check of
+  `work-queues.md` R34.
 
 ### Data model and migrations
 
