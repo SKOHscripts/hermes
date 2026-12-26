@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.backlog.Stay
 import com.skohscripts.hermes.core.backlog.holding
 import com.skohscripts.hermes.core.cutover.Export
 import com.skohscripts.hermes.core.cutover.ExportException
+import com.skohscripts.hermes.core.cutover.ExportedBackup
 import com.skohscripts.hermes.core.cutover.entryDayPlan
 import com.skohscripts.hermes.core.cutover.parseExport
 import com.skohscripts.hermes.core.history.HistoryEntry
@@ -164,8 +165,9 @@ private fun import(
     val oldest = "${today.minusDays(DURATION_KEPT_DAYS.toLong())}"
     val durations = export.stateDurations.filter { it.recordedOn >= oldest }
     // R11: the 20 newest of each work item, saved oldest first as the store counts them.
-    val backups = export.descriptionBackups.workItems.groupBy { it.item }.values
-        .flatMap { of -> of.sortedBy { time(it.savedAt) }.takeLast(LocalStore.BACKUPS_KEPT) }.sortedBy { time(it.savedAt) }
+    fun newest(of: List<ExportedBackup>) = of.groupBy { it.item }.values.flatMap { one -> one.sortedBy { time(it.savedAt) }.takeLast(LocalStore.BACKUPS_KEPT) }.sortedBy { time(it.savedAt) }
+    val backups = newest(export.descriptionBackups.workItems)
+    val requestBackups = if (profile.requestTracker == null) emptyList() else newest(export.descriptionBackups.requests)
     // R12: a run starts at its first entry; an entry without run is one.
     val starts = export.history.filter { it.run != null }.groupBy { it.run }.mapValues { (_, entries) -> entries.minOf { time(it.at) }.toString() }
     val history = export.history.sortedBy { time(it.at) }.map { entry ->
@@ -188,9 +190,11 @@ private fun import(
                 }
                 store.setEntryDays(tracker, project, days.days)
                 store.addStateDurations(tracker, project, durations.map { Stay(it.state, it.days, it.recordedOn) })
-                for (backup in backups) {
-                    store.saveDescriptionBackup(tracker, project, "${backup.item}", backup.description, java.time.Instant.ofEpochMilli(time(backup.savedAt).toEpochMilliseconds()))
+                fun save(tracker: String, project: String, of: List<ExportedBackup>) {
+                    for (backup in of) store.saveDescriptionBackup(tracker, project, "${backup.item}", backup.description, java.time.Instant.ofEpochMilli(time(backup.savedAt).toEpochMilliseconds()))
                 }
+                save(tracker, project, backups)
+                profile.requestTracker?.let { save(it.apiUrl, "", requestBackups) }
                 store.addHistory(tracker, project, history)
                 ToDoSettings(store, tracker, project).run {
                     queueLimit = export.toDo.queueLimit
@@ -234,9 +238,10 @@ private fun import(
     )
     kind("state durations", export.stateDurations.size, durations.size, export.stateDurations.size - durations.size to "recorded more than $DURATION_KEPT_DAYS days ago")
     kind(
-        "description backups", export.descriptionBackups.workItems.size + export.descriptionBackups.requests.size, backups.size,
+        "description backups", export.descriptionBackups.workItems.size + export.descriptionBackups.requests.size, backups.size + requestBackups.size,
         export.descriptionBackups.workItems.size - backups.size to "beyond the ${LocalStore.BACKUPS_KEPT} newest of a work item",
-        export.descriptionBackups.requests.size to "of requests: HERMES saves none",
+        export.descriptionBackups.requests.size - requestBackups.size to
+            if (profile.requestTracker == null) "of requests: the profile has no request tracker" else "beyond the ${LocalStore.BACKUPS_KEPT} newest of a request",
     )
     kind("history entries", export.history.size, history.size)
     out("  in ${history.map { it.run }.distinct().size} runs, shown as \"${catalogueText("history.source.$REFERENCE_SOURCE")}\"")

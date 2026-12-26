@@ -8,12 +8,16 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.behindAccess
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
+import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.links.region
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.profile.MarkerSettings
+import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.deliveryTracker
@@ -335,7 +339,11 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     val demoRequests = FakeRedmineServer.start(DemoData.fakeRequests())
     val profile = example.copy(
         deliveryTracker = example.deliveryTracker.copy(apiUrl = demoServer.apiUrl),
-        requestTracker = example.requestTracker?.copy(apiUrl = demoRequests.apiUrl),
+        // The example profile leaves the section of the requests off, as its readers copy it (links R28); the demo shows it.
+        requestTracker = example.requestTracker?.copy(
+            apiUrl = demoRequests.apiUrl,
+            steeringSection = SteeringSectionSettings(MarkerSettings("<!-- STEERING-REQUEST:START -->", "<!-- STEERING-REQUEST:END -->"), listOf("Resolved", "Rejected", "Closed")),
+        ),
     )
     out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
     out("Demo request tracker at ${demoRequests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.")
@@ -355,6 +363,14 @@ internal fun descriptionWrites(profile: Profile, store: LocalStore): Description
     val delivery = profile.deliveryTracker
     DescriptionWrites(Markers(dependencies.steeringMarkers.start, dependencies.steeringMarkers.end), dependencies.headings) { item, previous ->
         withContext(Dispatchers.IO) { store.saveDescriptionBackup(delivery.apiUrl, delivery.project, item, previous) }
+    }
+}
+
+/** What the request tracker needs to write the steering section of [profile] (providers R40), its backups in [store] (storage R14); `null` for a profile without one. */
+internal fun sectionWrites(profile: Profile, store: LocalStore): DescriptionWrites? = profile.requestTracker?.let { tracker ->
+    tracker.steeringSection?.let { section ->
+        // A request has no blocked-by section, and its number is one of the whole tracker: no project.
+        DescriptionWrites(section.region, emptyList()) { request, previous -> withContext(Dispatchers.IO) { store.saveDescriptionBackup(tracker.apiUrl, "", request, previous) } }
     }
 }
 
@@ -400,7 +416,7 @@ private suspend fun serve(
     var door: Door? = null
 
     /** What the pages need of the stores: the dry run and the connector behind its lock. */
-    class Ready(val stores: Stores, val dryRun: DryRun, val tracker: DeliveryTracker)
+    class Ready(val stores: Stores, val dryRun: DryRun, val tracker: DeliveryTracker, val requests: RequestTracker?)
 
     fun ready(stores: Stores): Ready {
         // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
@@ -410,15 +426,19 @@ private suspend fun serve(
         // The connector of a learning source refuses every write, whatever the dry run says (machine-learning R7).
         stores.record?.connect = sourceConnector { source -> deliveryTracker(settings, token, outbound.client(settings.apiUrl), source) }
         val connector = deliveryTracker(settings, token, outbound.client(settings.apiUrl), descriptionWrites = descriptionWrites(profile, stores.store))
+        // Without its key the request tracker is not read (links R7).
+        val requests = profile.requestTracker?.let { tracker ->
+            requestKey?.let { key -> dryRun.lock(RedmineTracker(tracker.apiUrl, key, outbound.client(tracker.apiUrl), descriptionWrites = sectionWrites(profile, stores.store))) }
+        }
         // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
-        return Ready(stores, dryRun, behindAccess(settings, dryRun.lock(connector)))
+        return Ready(stores, dryRun, behindAccess(settings, dryRun.lock(connector)), requests)
     }
 
     /** What a start says once its stores are open. */
     suspend fun saidOnceOpen(ready: Ready) {
         // Said at each start: a tool that keeps a history says so, and where (machine-learning R38).
         if (ready.stores.record != null && dataFolder != null) out("The history of the work items is recorded in ${dataFolder.resolve(LEARNING_FILE)} at each refresh (profile key learning.record).")
-        if (ready.dryRun.holds(ready.tracker)) out("Dry run: nothing is written to the tracker.")
+        if (ready.dryRun.holds(ready.tracker, ready.requests)) out("Dry run: nothing is written to the tracker.")
     }
 
     /** The gate of the roles and the pages, which read the stores: served from the start, or from the unlock (encryption R3). */
@@ -428,6 +448,7 @@ private suspend fun serve(
         val saidOfTheBase = ready.stores.saidOfTheBase
         val dryRun = ready.dryRun
         val tracker = ready.tracker
+        val requests = ready.requests
         val roles = RoleStore(store)
         val link = ShareLink(store, roles)
         share.set(link)
@@ -438,7 +459,7 @@ private suspend fun serve(
             this.share = link
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
-            this.dryRun = { tracker.writes && dryRun.on }
+            this.dryRun = { (tracker.writes || requests?.writes == true) && dryRun.on }
         }
         homePage(notice)
         rolesPages(roles, notice, link, network)
@@ -449,8 +470,6 @@ private suspend fun serve(
         backlogEdit(profile, tracker, store, notice, err, dryRun)
         categorisationPage(profile, tracker, store, notice, err, dryRun)
         milestonesPage(profile, tracker, store, notice, err, dryRun, record)
-        // Without its key the request tracker is not read (links R7).
-        val requests = profile.requestTracker?.let { tracker -> requestKey?.let { RedmineTracker(tracker.apiUrl, it, outbound.client(tracker.apiUrl)) } }
         val journal = Journal(store, profile)
         val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)
         linksPage(profile, store, notice, linkSync, share = link)

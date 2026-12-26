@@ -166,7 +166,7 @@ class TrackerContractTest {
     /** dry-run R1: in front of any connector, the lock refuses every write before the connector does anything, answers the reads, and is asked again at each write. */
     @Test
     fun holdsEveryWriteBack() = runTest {
-        val refusal = "the dry run is on: nothing is written to the delivery tracker"
+        val refusal = "the dry run is on: nothing is written to the trackers"
         for ((name, tracker) in connectors()) {
             var on = true
             val held = HeldTracker(tracker) { on }
@@ -272,7 +272,7 @@ class TrackerContractTest {
     /** providers R14, R16: a role lacking both capabilities is refused; one capability, or no role at all, passes. */
     @Test
     fun locksWritesTheRoleLacks() = runTest {
-        val refusal = "the current role may not write to the delivery tracker: it has none of the capabilities issues.write, " +
+        val refusal = "the current role may not write to the tracker: it has none of the capabilities issues.write, " +
             "repository.manage. The personal token does not change this: the role is at fault."
         for ((name, tracker) in connectors()) {
             for (role in listOf(setOf("links.write"), emptySet())) {

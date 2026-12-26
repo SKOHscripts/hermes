@@ -162,7 +162,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   project included.
 - **R22.** When the demo starts, it also serves a synthetic request tracker (`providers.md` R23) on 127.0.0.1, with
   the key "demo-key", holding invented requests: 4021, with the sub-requests 4022 and 4023, and 4024, resolved, each
-  with the followed field of the example profile. The profile of the demo names it, and the demo prints "Demo
+  with the followed field of the example profile. The profile of the demo names it, with the steering section on
+  (`links.md` R27), which the example profile leaves off, and the demo prints "Demo
   request tracker at http://127.0.0.1:<port>, requests 4021 to 4024, key demo-key." after its tracker line, so that
   a link can be recorded and synchronised (`links.md` R8, R9).
 - **R21.** When a request reaches the application with a `Host` header that names neither `127.0.0.1` nor

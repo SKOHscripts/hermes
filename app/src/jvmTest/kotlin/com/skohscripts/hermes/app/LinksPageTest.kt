@@ -654,7 +654,20 @@ class LinksPageTest {
 /** A request tracker with sub-requests, answered from [requests] and [leaves]; [onRead] runs before each read of a request. */
 internal class StubRequests(val requests: MutableMap<Long, Request>, private val leaves: Map<Long, List<Long>>) : RequestTracker {
     var onRead: suspend () -> Unit = {}
-    override val capabilities = setOf(RequestCapability.SUB_REQUESTS)
+
+    /** Whether the profile asks for the steering section; [refused] is the request whose write fails. */
+    var writable = false
+    var refused: Long? = null
+    val written = mutableListOf<Long>()
+    override val capabilities get() = setOfNotNull(RequestCapability.SUB_REQUESTS, RequestCapability.DESCRIPTION_WRITES.takeIf { writable })
+
+    override suspend fun updateDescription(id: Long, change: (String) -> String?): Boolean {
+        if (id == refused) throw TrackerException(TrackerError.AccessDenied("request #$id"))
+        val new = change(request(id).description) ?: return false
+        requests[id] = requests.getValue(id).copy(description = new)
+        written += id
+        return true
+    }
 
     override suspend fun request(id: Long): Request {
         onRead()

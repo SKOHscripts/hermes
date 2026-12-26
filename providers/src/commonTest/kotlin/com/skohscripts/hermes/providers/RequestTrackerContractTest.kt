@@ -54,6 +54,10 @@ class RequestTrackerContractTest {
                 assertEquals("the tracker does not support sub-requests", assertFailsWith<TrackerException>(name) { tracker.leafSubRequests(101) }.message, name)
             }
         }
+        // A tracker writes a description only when the profile asks for it (R40).
+        for ((name, tracker) in connectors) {
+            assertEquals("the tracker does not support description writes", assertFailsWith<TrackerException>(name) { tracker.updateDescription(101) { "New" } }.message, name)
+        }
         assertEquals(setOf(RequestCapability.SUB_REQUESTS), connectors[0].second.capabilities)
         assertEquals(emptySet(), connectors[1].second.capabilities)
     }

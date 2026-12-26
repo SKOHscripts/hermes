@@ -159,6 +159,27 @@ data class RequestTrackerSettings(
     val versionLabelPrefix: String? = null,
     /** Whether the work items of one request are marked related (links R13). */
     val relatedLinks: Boolean = true,
+    /** The section written at the end of the description of a linked request; none is written without it (links R27, R28). */
+    val steeringSection: SteeringSectionSettings? = null,
+)
+
+/**
+ * The steering section of a request (links R27): the [markers] around it, how the [finishedStatuses] of a request that
+ * is no longer written to start (guards R10), and its words, a profile giving those its tracker already holds.
+ */
+@Serializable
+data class SteeringSectionSettings(
+    val markers: MarkerSettings,
+    val finishedStatuses: List<String>,
+    val title: String = "Priorities (synchronised - do not edit by hand)",
+    val field: String = "Field",
+    val value: String = "Value",
+    val finalPriority: String = "Final priority",
+    val modified: String = "Modified in the request tracker",
+    val stakeholder: String = "Stakeholder",
+    val priority: String = "Priority",
+    val comment: String = "Comment",
+    val syncLine: String = "Last synchronised:",
 )
 
 /** The texts, markers, states, scale, suffix and switches of the dependency run (dependencies § Interfaces). */
@@ -347,6 +368,18 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     texts("requestTracker.solvableStatuses", minItems = 1, required = false),
     text("requestTracker.versionLabelPrefix", required = false),
     ProfileRule("requestTracker.relatedLinks", ValueType.BOOLEAN, required = false),
+    ProfileRule("requestTracker.steeringSection", ValueType.OBJECT, required = false),
+) + markers("requestTracker.steeringSection.markers") + listOf(
+    texts("requestTracker.steeringSection.finishedStatuses", minItems = 1),
+    text("requestTracker.steeringSection.title", required = false),
+    text("requestTracker.steeringSection.field", required = false),
+    text("requestTracker.steeringSection.value", required = false),
+    text("requestTracker.steeringSection.finalPriority", required = false),
+    text("requestTracker.steeringSection.modified", required = false),
+    text("requestTracker.steeringSection.stakeholder", required = false),
+    text("requestTracker.steeringSection.priority", required = false),
+    text("requestTracker.steeringSection.comment", required = false),
+    text("requestTracker.steeringSection.syncLine", required = false),
     ProfileRule("categorisation", ValueType.OBJECT, required = false),
     // "<name>=<prefix>": a name without "=", then a prefix without blank that ends with a colon.
     ProfileRule("categorisation.criteria", ValueType.STRINGS, required = true, pattern = "^[^=]*\\S[^=]*=\\s*\\S+:\\s*$", minLength = 1, minItems = 0),

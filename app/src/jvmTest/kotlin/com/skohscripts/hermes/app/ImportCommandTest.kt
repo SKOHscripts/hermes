@@ -413,6 +413,7 @@ class ImportCommandTest {
             assertEquals(DescriptionBackup("Description 20", Instant.parse("2026-01-02T10:00:00Z")), backups.last())
             assertEquals(listOf(DescriptionBackup("Other", Instant.parse("2025-12-01T09:00:00Z"))), store.descriptionBackups(api, project, "2"))
             assertEquals(emptyList(), store.descriptionBackups(api, project, "101"))
+            assertEquals(listOf(Instant.parse("2026-01-06T10:00:00Z")), store.descriptionBackups("https://requests.example.org", "", "101").map { it.savedAt })
 
             val runs = historyRuns(store.history(api, project, 100))
             assertEquals(listOf("2026-03-16T07:30:01Z", "2026-03-15T06:00:00.250001Z", "2026-03-15T06:00:00.250Z"), runs.map { it.start })
@@ -467,9 +468,8 @@ class ImportCommandTest {
             "  left out: 1 work items that the cache does not hold",
             "state durations: 2 in the export, 1 $verb",
             "  left out: 1 recorded more than 550 days ago",
-            "description backups: 22 in the export, 20 $verb",
+            "description backups: 22 in the export, 21 $verb",
             "  left out: 1 beyond the 20 newest of a work item",
-            "  left out: 1 of requests: HERMES saves none",
             "history entries: 3 in the export, 3 $verb",
             "  in 2 runs, shown as \"the Python version (import)\"",
             "\"To do\" page: queue limit 8, 1 initiatives, weight of the other themes 3, $verb",

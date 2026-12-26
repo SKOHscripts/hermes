@@ -34,7 +34,7 @@ class FakeRedmineServer private constructor(private val server: EmbeddedServer<*
     companion object {
         /** Starts serving [fake] on [port] of 127.0.0.1, 0 for a free one; [apiUrl] is `http://127.0.0.1:<port>`. */
         suspend fun start(fake: FakeRedmine, port: Int = 0): FakeRedmineServer {
-            val (server, actual) = serveFake(port) { method, path, query, header, _ -> fake.handle(method, path, query, header("X-Redmine-API-Key")) }
+            val (server, actual) = serveFake(port) { method, path, query, header, body -> fake.handle(method, path, query, header("X-Redmine-API-Key"), body) }
             return FakeRedmineServer(server, "http://127.0.0.1:$actual")
         }
     }

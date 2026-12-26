@@ -219,6 +219,15 @@ class ProfileTest {
         assertEquals(Triple(listOf("Done"), "v:", false), Triple(writes.solvableStatuses, writes.versionLabelPrefix, writes.relatedLinks))
         val defaults = parseProfile(withRequests(""""provider": "redmine", "apiUrl": "https://requests.example.org"""")).requestTracker!!
         assertEquals(Triple(listOf("Resolved", "Closed"), null, true), Triple(defaults.solvableStatuses, defaults.versionLabelPrefix, defaults.relatedLinks))
+        // links R27: the section is off without its object, which asks for its markers and for the finished statuses.
+        assertNull(defaults.steeringSection)
+        fun section(keys: String) = withRequests(""""provider": "redmine", "apiUrl": "https://requests.example.org", "steeringSection": {$keys}""")
+        val section = parseProfile(section(""""markers": {"start": "[s]", "end": "[e]"}, "finishedStatuses": ["Closed"], "title": "Titre"""")).requestTracker!!.steeringSection!!
+        assertEquals(SteeringSectionSettings(MarkerSettings("[s]", "[e]"), listOf("Closed"), title = "Titre"), section)
+        assertEquals(
+            listOf("requestTracker.steeringSection.markers: required key missing", "requestTracker.steeringSection.finishedStatuses: must hold at least 1 item(s)"),
+            assertFailsWith<ProfileException> { parseProfile(section(""""finishedStatuses": []""")) }.problems,
+        )
         assertEquals(
             listOf(
                 "requestTracker.token: unknown key",

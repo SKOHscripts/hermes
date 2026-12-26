@@ -47,6 +47,15 @@ class HeldTracker(
     private suspend fun <T> write(send: suspend () -> T): T = if (held()) throw TrackerException(refusal) else send()
 }
 
+/** The request tracker [inner], with every write refused while [held] answers true (dry-run R1), as [HeldTracker] does; no member is delegated, for the same reason. */
+class HeldRequestTracker(private val inner: RequestTracker, private val held: suspend () -> Boolean) : RequestTracker {
+    override val capabilities: Set<RequestCapability> get() = inner.capabilities
+    override suspend fun request(id: Long): Request = inner.request(id)
+    override suspend fun leafSubRequests(id: Long): List<Long> = inner.leafSubRequests(id)
+    override suspend fun updateDescription(id: Long, change: (String) -> String?): Boolean =
+        if (held()) throw TrackerException(TrackerError.DryRun()) else inner.updateDescription(id, change)
+}
+
 /** [tracker] behind the access that [settings] give it (product R7): a read-only one refuses every write, whoever asks. */
 fun behindAccess(settings: DeliveryTrackerSettings, tracker: DeliveryTracker): DeliveryTracker =
     if (settings.access == Access.WRITE) tracker else HeldTracker(tracker, TrackerError.ReadOnly(settings.name)) { true }

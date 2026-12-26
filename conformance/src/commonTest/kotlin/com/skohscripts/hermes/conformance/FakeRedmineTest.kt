@@ -22,7 +22,7 @@ class FakeRedmineTest {
 
     private fun issue(response: FakeResponse) = Json.parseToJsonElement(response.body).jsonObject["issue"]!!.jsonObject
 
-    /** providers R23: a request as Redmine answers it, its children only when asked and present, 401 to another key, 404, 405 counted as a write attempt, and the faults. */
+    /** providers R23: a request as Redmine answers it, its children only when asked and present, 401 to another key, 404, and the faults; the change of a description, 204, moves the time of the request; any other change, 422, and any other method, 405; each counted as a write attempt. */
     @Test
     fun answersTheReadsTheWayRedmineDoes() {
         val read = get("/issues/101.json")
@@ -49,8 +49,14 @@ class FakeRedmineTest {
         assertEquals(404, get("/issues/999.json").status)
         assertEquals(404, get("/issues.json").status)
         assertEquals(0, fake.writeAttempts)
-        assertEquals(405, fake.handle("PUT", "/issues/101.json", emptyMap(), "test-key").status)
-        assertEquals(1, fake.writeAttempts)
+        fun put(body: String, id: Long = 101) = fake.handle("PUT", "/issues/$id.json", emptyMap(), "test-key", body)
+        assertEquals(204 to "", put("""{"issue": {"description": "New"}}""").let { it.status to it.body })
+        val written = issue(get("/issues/101.json"))
+        assertEquals("New" to "New", written["description"]!!.jsonPrimitive.content to fake.description(101))
+        assertFalse(written["updated_on"]!!.jsonPrimitive.content == "2026-03-02T10:00:00Z")
+        assertEquals(listOf(422, 422, 404), listOf(put("""{"issue": {"description": "New", "status_id": 5}}"""), put("{}"), put("{}", 999)).map { it.status })
+        assertEquals(405, fake.handle("DELETE", "/issues/101.json", emptyMap(), "test-key").status)
+        assertEquals(5, fake.writeAttempts)
 
         fake.fault = Fault.Status(503)
         assertEquals(503, get("/issues/101.json").status)

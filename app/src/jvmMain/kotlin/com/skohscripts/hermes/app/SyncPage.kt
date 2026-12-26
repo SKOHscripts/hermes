@@ -206,7 +206,7 @@ internal fun Application.syncPage(
         } catch (e: TrackerException) {
             null to message("sync.runFailed", e.message.orEmpty()).also(failed)
         }
-        return Whole(reading, run, Planned(reading?.sentence, reading?.failures.orEmpty(), changes, planned, noRun))
+        return Whole(reading, run, Planned(reading?.sentence, reading?.failures.orEmpty(), changes, reading?.sections.orEmpty(), planned, noRun))
     }
 
     /**
@@ -239,7 +239,7 @@ internal fun Application.syncPage(
      * says each [step] it starts, and answers how it ends and whether every refresh succeeded (R42, R43).
      */
     suspend fun everything(confirmed: Int?, entries: Journal.Run, step: (SyncStep) -> Unit): Pair<SyncEnd, Boolean> {
-        val dry = dryRun.holds(tracker)
+        val dry = sync.holds()
         val sentences = mutableListOf<String>()
         var fresh = false
         // Whether a step failed: a request or a work item of the links, a refresh, the run or one of its writes (application-theme R27).
@@ -258,7 +258,7 @@ internal fun Application.syncPage(
             if (planned.size > 0) entries.info(note)
             return SyncEnd(note, held = true) to fresh
         }
-        if (tracker.writes && (whole.reading != null || planned.run != null)) step(SyncStep.SEND)
+        if (planned.sections.isNotEmpty() || (tracker.writes && (whole.reading != null || planned.run != null))) step(SyncStep.SEND)
         whole.reading?.let {
             val (sentence, refused) = sync.send(it, entries)
             sentences.add(0, sentence)
@@ -291,7 +291,7 @@ internal fun Application.syncPage(
      * long it lasted when it went to its end (R43), then leaves its notice and says where it ended.
      */
     suspend fun start(confirmed: Int?): Running {
-        val kind = if (dryRun.holds(tracker)) PLANNED_RUN else SENT_RUN
+        val kind = if (sync.holds()) PLANNED_RUN else SENT_RUN
         val running = Running(withContext(Dispatchers.IO) { runEstimate(durations(), kind) })
         running.job = background.launch {
             val end = try {
@@ -322,7 +322,8 @@ internal fun Application.syncPage(
     routing {
         get("/sync") {
             val shown = notice.take()
-            val dry = dryRun.holds(tracker)
+            val dry = sync.holds()
+            val sections = sync.requests?.writes == true
             val running = last.get()?.job?.isActive == true
             call.respondHtml {
                 syncHead("sync.pageTitle")
@@ -340,18 +341,19 @@ internal fun Application.syncPage(
                             } else {
                                 form(action = "/sync", method = FormMethod.post) { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") } }
                                 // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
-                                if (!dry && tracker.writes && (profile.dependencies != null || sync.requests != null)) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
+                                if (!dry && (sections || (tracker.writes && (profile.dependencies != null || sync.requests != null)))) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
                             }
                         },
                     )
                     lastNotice(shown)
-                    if (tracker.writes) dryRunState(dryRun.forced, dry, delivery) else p { +message("sync.readOnly") }
+                    if (tracker.writes || sections) dryRunState(dryRun.forced, dry, delivery) else p { +message("sync.readOnly") }
                     h2 { +message("sync.does") }
                     // The steps in their order, each one that this profile leaves out with its reason.
                     ol {
                         li {
                             +message(if (tracker.writes) "sync.step.requests" else "sync.step.requestsOnly")
                             if (sync.requests == null) under { +message(if (profile.requestTracker == null) "sync.noRequests" else "links.noKey") }
+                            if (sections) under { +message("sync.step.sections") }
                         }
                         li { +message("sync.step.refresh") }
                         if (tracker.writes) li {

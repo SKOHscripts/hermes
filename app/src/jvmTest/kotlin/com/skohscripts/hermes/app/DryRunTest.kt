@@ -17,8 +17,11 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.behindAccess
 import com.skohscripts.hermes.core.history.historyRuns
 import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.profile.Access
+import com.skohscripts.hermes.core.profile.MarkerSettings
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -38,6 +41,7 @@ import io.ktor.server.application.plugin
 import io.ktor.server.routing.RoutingRoot
 import io.ktor.server.routing.getAllRoutes
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -47,6 +51,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.html.div
@@ -304,6 +309,72 @@ class DryRunTest {
         for (part in listOf("Dry run", "/sync/preview", "Runs the dependency run", "writes what they change")) assertFalse(part in page, part)
         assertTrue("HERMES only reads this tracker" in client.get("/sync/preview").bodyAsText())
         assertEquals(0, fake.writeAttempts)
+    }
+
+    private val section = SteeringSectionSettings(MarkerSettings("<!-- S:START -->", "<!-- S:END -->"), listOf("Resolved"))
+    private val withSection = example.copy(requestTracker = example.requestTracker!!.copy(steeringSection = section))
+
+    /**
+     * links R24, R29: the sections of the requests are held back, counted and shown like the other writes, by each of the synchronisations and even with a delivery tracker that
+     * HERMES only reads, whose page then keeps the card of the mode; nothing is sent, and the lock refuses what a page would forget.
+     */
+    @Test
+    fun holdsTheSectionsBack() {
+        requests.writable = true
+        pages(withSection, connector = behindAccess(example.deliveryTracker.copy(access = Access.READ, name = "app"), connector)) { client, sync ->
+            sync.links.change { listOf(RequestLink(101, reviews = mapOf("amy" to Review(1, "Soon"))), RequestLink(102)) }
+            for (action in listOf("/links/sync", "/links/101/sync", "/sync")) {
+                assertEquals(HELD_PAGE, client.form(action).goesTo().second, action)
+                val held = client.get(HELD_PAGE).bodyAsText()
+                assertTrue("write held back" to "1" in figures(held) && "sections of the requests" to "1" in figures(held), "${figures(held)}")
+                assertTrue(held.contains("Steering sections of the requests") && "h3. Priorities" in held && "==Soon==" in held, held)
+                // 102 is finished; there is no write on a work item to say nothing of.
+                assertFalse("#102" in held.substringAfter("Planned sections of the requests"), held)
+            }
+            val page = client.get("/sync").bodyAsText()
+            assertTrue("The dry run is on" in page && "Then writes, at the end of the description of each linked request" in page, page)
+            assertTrue("Steering sections of the requests" in client.get("/sync/preview").bodyAsText())
+            assertEquals(null to "Dry run: 1 write held back, nothing was sent.", runs().first().second.last())
+            assertEquals("the dry run is on: nothing is written to the trackers", assertFailsWith<TrackerException> { dryRun.lock(requests).updateDescription(101) { "New" } }.message)
+            assertEquals(emptyList(), requests.written)
+        }
+    }
+
+    /**
+     * links R28, R29: once the mode is off, a synchronisation writes the section of the requests that it read, that of one link alone for its button, after the work items; a refusal is said
+     * in the notice and in the history without failing the synchronisation nor the link; the next one writes nothing. The previous description is kept under the request tracker.
+     */
+    @Test
+    fun writesTheSectionsOfTheRequests() {
+        requests.writable = true
+        requests.requests[103] = Request(103, "Third", "New", "Batch B", description = "Goal")
+        requests.requests[104] = Request(104, "Fourth", "New", "Batch B")
+        pages(withSection) { client, sync ->
+            dryRun.turn(false)
+            sync.links.change { listOf(RequestLink(101), RequestLink(102), RequestLink(103), RequestLink(104)) }
+            assertEquals("/links", client.form("/links/103/sync").goesTo().second)
+            assertEquals(listOf(103L), requests.written)
+            assertTrue(requests.requests.getValue(103).description.startsWith("Goal\n\n<!-- S:START -->\nh3. Priorities"))
+            assertTrue(client.notice("/links")!!.endsWith("Steering sections of the requests: 1 written, 0 failed."))
+            assertTrue("request 103" to "Steering section written in the description of the request." in runs().first().second, "${runs().first()}")
+
+            requests.refused = 104
+            client.form("/links/sync")
+            assertEquals(listOf(103L, 101L), requests.written)
+            assertTrue(client.notice("/links")!!.endsWith("Steering sections of the requests: 1 written, 1 failed."))
+            val why = "access to request #104 is denied (HTTP 403)"
+            assertTrue("request 104" to "Steering section not written: $why" in runs().first().second, "${runs().first()}")
+            assertTrue("sync: section of request #104: $why" in err, "$err")
+            assertNull(sync.links.all().single { it.request == 104L }.error)
+
+            requests.refused = null
+            client.form("/sync")
+            client.form("/sync")
+            assertEquals(listOf(103L, 101L, 104L), requests.written)
+        }
+        runBlocking { sectionWrites(withSection, store)!!.backup("101", "Before") }
+        assertEquals(listOf("Before"), store.descriptionBackups(withSection.requestTracker!!.apiUrl, "", "101").map { it.text })
+        assertNull(sectionWrites(example, store))
     }
 
     /** dry-run R4: the page says the state of the mode and its button changes it, with a notice; the preview is offered while it is off; another state is refused with 400 and another origin with 403. */
@@ -730,7 +801,7 @@ class DryRunTest {
             assertEquals("/links", client.form("/links/sync").goesTo().second)
             assertTrue("Work items: 1 changed, 1 failed; related marks added: 0." in client.failure("/links")!!)
             assertEquals(1, fake.writeAttempts)
-            assertEquals(listOf("sync: work item #13: ", "sync: related #12 and #13: ").map { "${it}the dry run is on: nothing is written to the delivery tracker" }, err)
+            assertEquals(listOf("sync: work item #13: ", "sync: related #12 and #13: ").map { "${it}the dry run is on: nothing is written to the trackers" }, err)
         }
     }
 }

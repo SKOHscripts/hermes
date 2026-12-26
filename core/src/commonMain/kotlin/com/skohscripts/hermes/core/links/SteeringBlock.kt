@@ -6,15 +6,15 @@ import com.skohscripts.hermes.core.priorities.finalPriority
 import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import kotlin.math.round
 
-/** A priority of the block (links R21): a whole number, or one decimal; "-" for none. */
-private fun shown(value: Double?): String = when {
+/** A priority of the block or of the section (links R21, R27): a whole number, or one decimal; "-" for none. */
+internal fun shown(value: Double?): String = when {
     value == null -> "-"
     value % 1.0 == 0.0 -> value.toLong().toString()
     else -> (round(value * 10) / 10).toString()
 }
 
-/** A time of the block (links R21): the sixteen first characters of its text, the "T" as a space. */
-private fun shownTime(value: String?): String = value?.takeIf { it.isNotEmpty() }?.take(16)?.replace('T', ' ') ?: "-"
+/** A time of the block or of the section (links R21, R27): the sixteen first characters of its text, the "T" as a space. */
+internal fun shownTime(value: String?): String = value?.takeIf { it.isNotEmpty() }?.take(16)?.replace('T', ' ') ?: "-"
 
 /** A text made safe for a table cell (links R21): one line, and no "|" that would end the cell. */
 private fun cell(text: String?): String = text.orEmpty().replace(Regex("\\s*[\\r\\n]+\\s*"), " ").replace("|", "\\|").trim().ifEmpty { "-" }

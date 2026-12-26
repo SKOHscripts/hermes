@@ -519,8 +519,10 @@ to the product, and such a key is refused: "product.trackers[1].context.forecast
 
 `priorityRanks`, `equivalents` and `weightUnit` are refused in the same way until the requirement that reads each one is
 there. The `context` of a tracker of role "requests" holds the other keys of `requestTracker` (`providers.md` R24):
-`followedFields`, `solvableStatuses`, `versionLabelPrefix` and `relatedLinks`; its `project` and its `access` are
-checked, and nothing uses them yet.
+`followedFields`, `solvableStatuses`, `versionLabelPrefix`, `relatedLinks` and `steeringSection`. The last one writes in
+the requests, so it is refused unless the `access` of the tracker is "write" (R7):
+"product.trackers[2].context.steeringSection: needs the access write". Its `project` is checked, and nothing uses it
+yet.
 
 The profile is checked as one of a single tracker is (`skeleton.md` R6), every problem listed. What is wrong in the
 shared conventions is said once; what is wrong with a tracker names it,

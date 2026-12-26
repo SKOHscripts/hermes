@@ -144,7 +144,8 @@ then shadow run with zero difference, then done.
   items are in [`links.md`](../spec/links.md) (#102): kept in the local store, with the page that records, changes
   and deletes them, the sync that reads the linked requests and discovers their sub-requests (#105), and what it
   writes on the work items apart from their descriptions: the solvable state, the version labels and the related
-  marks (#108). The dependency run takes what is known of the requests (#110): it adds a linked request that is
+  marks (#108). The steering section at the end of a request, which the reference writes when its option is on, came
+  last (#280). The dependency run takes what is known of the requests (#110): it adds a linked request that is
   not resolved to the blockers of its work items, keeps the request rows up to date and writes the context table
   of a request entered by hand. "Synchronise everything" runs the three in the application, the request sync, the
   refresh and the run, and a preview shows what the run would write (#112). The page of the links is their dashboard

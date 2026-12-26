@@ -21,13 +21,21 @@ import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.writeWorkItems
 import com.skohscripts.hermes.core.links.afterWrites
 import com.skohscripts.hermes.core.links.WriteResult
 import com.skohscripts.hermes.core.links.LinkWrites
+import com.skohscripts.hermes.core.links.PlannedSection
 import com.skohscripts.hermes.core.links.discoverSubRequests
+import com.skohscripts.hermes.core.links.plannedSections
+import com.skohscripts.hermes.core.links.region
+import com.skohscripts.hermes.core.links.sendSections
+import com.skohscripts.hermes.core.links.steeringSection
 import com.skohscripts.hermes.core.links.syncLinks
+import com.skohscripts.hermes.core.profile.MarkerSettings
+import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import com.skohscripts.hermes.providers.redmine.redmineClient
 import kotlinx.coroutines.test.runTest
@@ -138,6 +146,39 @@ class LinkSyncTest {
         assertEquals(emptyList(), failures)
         // Without the block in the profile, the labels alone.
         assertEquals(emptyList(), writeWorkItems(links, delivery, rules.copy(steeringBlock = null), failures::add).written)
+    }
+
+    /** links R28, R29: a sync writes the section of each request it read, the next one writes nothing though each write moved the time of its request; a section goes in the description as it is when it is sent; a refusal stops no other. */
+    @Test
+    fun writesTheSectionsOnce() = runTest {
+        val settings = SteeringSectionSettings(MarkerSettings("<!-- S:START -->", "<!-- S:END -->"), listOf("Resolved"))
+        val people = listOf(Stakeholder("amy", "Amy Lind", owner = true))
+        val writing = RedmineTracker("https://requests.example.org", KEY, redmineClient(fake), retries = 0, descriptionWrites = DescriptionWrites(settings.region, emptyList()) { _, _ -> })
+        // 102 is resolved: read, never written to.
+        val links = listOf(RequestLink(101, reviews = mapOf("amy" to Review(1, "Soon"))), RequestLink(102), RequestLink(200))
+        val refused = mutableListOf<Pair<Long, String>>()
+        suspend fun sync(links: List<RequestLink>, now: String) = syncLinks(links, writing, emptyList(), now, failures::add).let { it.links to plannedSections(it, people, settings, now) }
+        suspend fun send(planned: List<PlannedSection>) = sendSections(planned, writing, settings) { request, why -> refused += request to why }
+
+        val (first, planned) = sync(links, "2026-03-18 09:00")
+        assertEquals(listOf(101L, 200L), planned.map { it.request })
+        assertEquals(0, fake.writeAttempts)
+        fake.addRequest(Request(200, "Import", "New", "Batch B", description = "Typed since the plan"))
+        assertEquals(listOf(101L, 200L), send(planned))
+        assertEquals("${steeringSection(first[0], people, settings, "2026-03-18 09:00")}\n", fake.description(101))
+        assertEquals("Typed since the plan\n\n${steeringSection(first[2], people, settings, "2026-03-18 09:00")}\n", fake.description(200))
+
+        val (second, nothing) = sync(first, "2026-03-19 09:00")
+        assertTrue(second[0].updatedAt != first[0].updatedAt)
+        assertEquals(emptyList(), nothing)
+        // Sent again as planned: the live description already says it.
+        assertEquals(emptyList(), send(planned))
+        assertEquals(2, fake.writeAttempts)
+
+        val again = sync(second.map { it.copy(arbitration = 0) }, "2026-03-20 09:00").second
+        assertEquals(listOf(200L), send(listOf(again[0].copy(request = 999)) + again[1]))
+        assertEquals(listOf(999L to "request #999 was not found (HTTP 404)"), refused)
+        assertEquals(emptyList(), failures)
     }
 
     /** links R12, R13, R14: each work item is read and changed once, only when its labels change; a failure is kept per work item; the work items of a link are marked related once, a refusal with 422 counting as there. */

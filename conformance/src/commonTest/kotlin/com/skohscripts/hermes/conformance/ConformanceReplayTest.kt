@@ -160,6 +160,7 @@ import com.skohscripts.hermes.core.robot.reminderRecipients
 import com.skohscripts.hermes.core.robot.reminderShare
 import com.skohscripts.hermes.core.robot.suggestedThemes
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -215,7 +216,7 @@ class ConformanceReplayTest {
     private val replays: Map<Pair<String, String>, (JsonObject) -> Unit> = mapOf(
         ("guards" to "descriptionGuard") to cases { problems(descriptionProblems(it.text("old"), it.text("new"), workItemRules(it))) },
         ("guards" to "requestDescriptionGuard") to cases {
-            problems(descriptionProblems(it.text("old"), it.text("new"), DescriptionRules(REQUEST_ATTACHMENTS, markers(it))))
+            problems(descriptionProblems(it.text("old"), it.text("new"), DescriptionRules(RedmineTracker.ATTACHMENTS, markers(it))))
         },
         ("guards" to "steeringBlockSame") to cases { JsonPrimitive(sameBlockContent(it.text("a"), it.text("b"), timestamps(it))) },
         ("guards" to "requestBlockSame") to cases { JsonPrimitive(sameBlockContent(it.text("a"), it.text("b"), timestamps(it))) },
@@ -1873,12 +1874,6 @@ class ConformanceReplayTest {
     }
 
     private companion object {
-        // The request tracker's syntax, which its connector will declare (docs/spec/guards.md § Business rules): an
-        // attachment link compares whole, an inline image by file name. The delivery tracker's is GitLabTracker's.
-        val REQUEST_ATTACHMENTS = listOf(
-            Regex("attachment:[^\\s|)\\]\"'>]+"),
-            Regex("!\\s*(?:\\{[^}]*\\}|[<>=])?\\s*([^\\s!()]+\\.(?:png|jpe?g|gif|bmp|svg|webp|tiff?))", RegexOption.IGNORE_CASE),
-        )
         // The request tracker's link, which its connector will declare (docs/spec/dependencies.md § Business rules).
         val REQUEST_LINK = Regex("/issues/(\\d+)")
         // The reference's query endpoint, for the lock's own fixture; the GitLab connector declares none (providers R14).

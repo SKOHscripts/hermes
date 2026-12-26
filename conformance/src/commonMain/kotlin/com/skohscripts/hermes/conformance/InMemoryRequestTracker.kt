@@ -19,4 +19,7 @@ class InMemoryRequestTracker(requests: List<Request>) : RequestTracker {
 
     override suspend fun leafSubRequests(id: Long): List<Long> =
         throw TrackerException(TrackerError.NotSupported(RequestCapability.SUB_REQUESTS))
+
+    override suspend fun updateDescription(id: Long, change: (String) -> String?): Boolean =
+        throw TrackerException(TrackerError.NotSupported(RequestCapability.DESCRIPTION_WRITES))
 }
