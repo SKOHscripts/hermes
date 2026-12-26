@@ -333,6 +333,14 @@
           "type": "string",
           "minLength": 1
         },
+        "createMissingReleases": {
+          "type": "boolean"
+        },
+        "newReleaseDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 520
+        },
         "themes": {
           "type": "object",
           "additionalProperties": false,

@@ -95,13 +95,14 @@ class ProfileTest {
         assertEquals(listOf("Blocked by", "Waiting for"), settings.headings)
         assertEquals(MarkerSettings("<!-- C {id} -->", "<!-- /C -->"), settings.contextMarkers)
         assertEquals("/issues/(\\d+)", settings.requestLink)
-        assertEquals(listOf(null, null, null, null, null, null, true), with(settings) {
-            listOf(workItemAddress, requestAddress, blockedLabel, fallbackState, themes, mustHave, nativeLinks)
+        assertEquals(listOf(null, null, null, null, null, null, true, false, 50), with(settings) {
+            listOf(workItemAddress, requestAddress, blockedLabel, fallbackState, themes, mustHave, nativeLinks, createMissingReleases, newReleaseDays)
         })
         val full = parseProfile(
             withDependencies(
                 dependencies + """, "workItemAddress": "https://tracker.example.org/group/app/-/issues/{id}", "blockedLabel": "blocked",
                 "themes": {"prefix": "theme:", "separator": ":"}, "mustHave": {"label": "must", "milestone": "Next"}, "nativeLinks": false,
+                "createMissingReleases": true, "newReleaseDays": 20,
                 "requestContext": {"title": "Request {link}", "columns": ["Field", "Value"], "fields": ["Subject", "Status", "Version", "Batch"]}""",
             ),
         ).dependencies!!
@@ -115,6 +116,7 @@ class ProfileTest {
         assertEquals(ThemeSettings("theme:", ":"), full.themes)
         assertEquals(MustHaveSettings("must", "Next"), full.mustHave)
         assertEquals(false, full.nativeLinks)
+        assertEquals(true to 20, full.createMissingReleases to full.newReleaseDays)
         assertEquals(null, parseProfile(valid).dependencies)
     }
 
