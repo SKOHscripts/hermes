@@ -365,6 +365,10 @@ its creation and of its last save beside it.
 - **"Export as PDF" and "Back to the drafts" are buttons beside the title of a draft** (2026-12-24, #204): they were
   two links under the forms, after a long page. The sentence that says what the PDF holds stays under "Save", where
   it matters: the export reads the draft as last saved, not the fields being typed.
+- **The blocks that HERMES writes in a description stay in the note** (2026-12-26, #294): a section starts with the
+  whole description, the "Blocked by" table and the steering block with the opinions of the stakeholders included, as
+  in the reference. The owner keeps them in their notes. Whoever sends a note outside removes them by hand. Rejected:
+  leaving out both blocks, or the steering block alone.
 - **A new section never shares the order of a kept one** (2026-12-19, #141): the reference gives a new work item
   its position in the fresh list, which can equal the order of a kept section (REL-16). The owner decided on
   2026-12-18 that the defect is fixed; a new section comes after the last kept order.

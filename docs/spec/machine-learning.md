@@ -40,7 +40,7 @@ training on the installation and its page), approved by the owner on 2026-12-26,
 corrected dates, the end learned on releases, the origin of every figure, the projects a model learns from, the order
 of the waves) was approved by the owner on 2026-12-26.
 [0022](../decisions/0022-each-tracker-chooses-its-parts.md) (the parts of the steering each tracker takes part in) goes
-with R71 and R72, written the same day, which wait for the owner's approval (#282).
+with R71 and R72, written the same day; the owner left the choice open on 2026-12-26, and both were kept (#282).
 
 ## 1. Business need
 
@@ -406,7 +406,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   left is drawn from the time that past requests took to reach a resolved status (`links.md` R11), the days it has
   already waited counting as in R20; for a work item, it is that of R20. The day is shown where the wait is: the waiting
   list of "To do", the links and the form of the work item. The order of "To do" is the same with and without it. It
-  asks for 30 past requests; under that, the page says "Workable day not shown: <n> of the 30 past requests needed."
+  is shown only when it beats a simple count on the replay of R11 (§ Measures). For a request, the replay asks for 50
+  past ones; under that, the page says "Workable day not shown: <n> of the 50 past requests needed."
 - **R72.** (ML11) When the profile names a project of the request tracker, HERMES reads the list of its open requests
   and proposes the links that are missing, in both directions: for a request without link, the work items of R31; for an
   open work item without link, the 3 requests at most that are closest to it, by the same levels (R32), one that its
@@ -921,6 +922,7 @@ The replay of R11 compares the learned method with the current one on one measur
 | ML13, blockers (R51) | every mention read as a blocker | share of right suggestions, higher is better; 0.8 at least |
 | ML14, priority and release (R52) | the most frequent priority level; the open release with the most items of the theme | share of right suggestions, higher is better; 0.8 at least, on 20 % of the cases or more |
 | ML15, looks finished (R53) | the level "beyond the 85th percentile" of `forecast.md` R23 | share of the proposals followed by the move within 14 days, higher is better; 0.8 at least |
+| ML18, workable day (R71) | for each blocker, the median time that past ones of its kind took (a request to be resolved, a work item to be closed), less the days already waited, 0 at least; then the latest of them | mean gap between the P50 and the real day, in working days; the page gives how often the P85 held |
 
 ML7 (progress), ML10 (unusual), ML12 (load), ML16 (order) and ML17 (drift of a forecast) have no measure of their
 own: each is shown when the uses it rests on are (ML1 and ML6; the use of each reason; ML1; ML2 and ML3; ML2).
@@ -1203,9 +1205,10 @@ the others are planned.
   `TrainingRecordTest.kt::recordsTheProjects`).
 - R70: without randomness the trials are the deterministic plan, and give the items a release waits for
   (`EffortForecastTest.kt::equalsThePlanWithoutRandomness`, `EffortForecastTest.kt::givesTheItemsAReleaseWaitsFor`).
-- R71: one drawn duration by blocker, the latest one kept, the days already waited, the sentence under 30, and the same
-  order of "To do" with and without it (`WorkableDayTest.kt::keepsTheLatestBlocker`,
-  `WorkableDayTest.kt::countsTheDaysAlreadyWaited`, `WorkableDayTest.kt::neverChangesTheOrder`).
+- R71: one drawn duration by blocker, the latest one kept, the days already waited, the sentence under 50, nothing shown
+  when the simple count does as well, and the same order of "To do" with and without it
+  (`WorkableDayTest.kt::keepsTheLatestBlocker`, `WorkableDayTest.kt::countsTheDaysAlreadyWaited`,
+  `WorkableDayTest.kt::staysHiddenWithoutGain`, `WorkableDayTest.kt::neverChangesTheOrder`).
 - R72: both directions, a mention first, a refusal kept (`SuggestionsTest.kt::suggestsTheMissingLinks`).
 - R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
   `ProgressTest.kt::givesTheRecordOfTheForecasts`).
@@ -1885,13 +1888,16 @@ The first nine rows exist; the others are planned.
   selection destroy a history that cannot be read again.
 - **The selection is a list of what is left out** (2026-12-26): a project that arrives with a new tracker
   takes part without a visit to the page, and is marked "new" so that the administrator sees it.
+- **The workable day passes the same gate as the other uses** (2026-12-26, #282): the text asked for 30 past requests,
+  a number nobody had measured, and left out the replay that R37 asks of every use. 50 is the least that R11 can
+  replay, and the median wait of each blocker is what a person would count by hand: a range that does no better is not
+  worth showing. Rejected: keeping R72 alone, as the day a blocked item becomes workable is what the person asks first;
+  and waiting for a measure on one installation before deciding, when the replay decides on each.
 - **A proposal does not prove itself right** (2026-12-26): a label applied from a suggestion agrees with it
   by construction. Counted with the others, the reliability would rise with the clicks.
 
 ### Open questions
 
-- **R71 and R72** are written from the owner's need of 2026-12-26 and wait for their approval (#282). The 30 past
-  requests of R71 are to measure on the reference base.
 - **A learning source on another tracker** than the one of the profile, with its own address and token: today a source
   is on the tracker of the profile (R7). To specify with the second provider (#46); the selection of R67 already names a
   project by its tracker and its path.
