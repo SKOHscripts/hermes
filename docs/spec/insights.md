@@ -4,7 +4,7 @@ _Role: the insights, true and measurable things about the work that nobody asked
 one is worth a line, how much it weighs, what HERMES suggests, how its reliability is measured, and what becomes of the
 answer. Files covered: none yet; § Design names the planned ones. Tests: none yet; § Success criteria names them._
 
-Status: specified on 2026-12-26, not implemented; approved by the owner on 2026-12-26. Ticket: #256.
+Status: specified on 2026-12-26, not implemented; approved by the owner on 2026-12-26. Tickets: #256, #273 (lot 1).
 
 Decisions: [0020](../decisions/0020-show-what-the-person-does-not-see.md),
 [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (origin of the figures),
