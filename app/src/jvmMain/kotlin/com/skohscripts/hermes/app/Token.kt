@@ -16,7 +16,7 @@ interface Keyring {
 
 class KeyringException(message: String) : Exception(message)
 
-/** Why the application cannot start without a token; [message] may span two lines. */
+/** That the delivery tracker has no token, with how to give one; [message] may span two lines. */
 class TokenException(message: String) : Exception(message)
 
 const val TOKEN_VARIABLE = "HERMES_DELIVERY_TRACKER_TOKEN"
@@ -26,7 +26,7 @@ fun tokenAccount(profileName: String) = "$profileName/delivery-tracker"
 /** The token of the profile's delivery tracker: the environment first, then the keyring (skeleton R8). */
 fun resolveToken(env: Map<String, String>, keyring: Keyring, profileName: String): String {
     env[TOKEN_VARIABLE]?.takeIf { it.isNotEmpty() }?.let { return it }
-    val missing = "no token for the delivery tracker of profile $profileName: run `hermes token set` or set $TOKEN_VARIABLE"
+    val missing = "no token for the delivery tracker of profile $profileName: give it on the page \"Settings\", run `hermes token set` or set $TOKEN_VARIABLE"
     val stored = try {
         keyring.get(tokenAccount(profileName))
     } catch (e: KeyringException) {

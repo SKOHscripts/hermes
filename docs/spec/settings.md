@@ -49,7 +49,9 @@ changes without opening a specification.
   profile is checked at start. With a problem, it saves nothing and answers 400 with the form as it was sent,
   each problem under the field of its key, the others at the top, and the sections that have one opened.
   Without problem, it keeps the file as it was under its name followed by ".bak", writes the new file in one
-  move, and says "Settings saved: restart HERMES to apply them." A number that is not one is a problem of its
+  move, and says "Settings saved: restart HERMES to apply them." When the name of the profile changes, the secrets that
+  the keyring holds under the former name are copied under the new one, where the next start looks for them; an account
+  that already holds a secret keeps it. A number that is not one is a problem of its
   field, as any other (CFG-25, CFG-28).
 - **R4.** A setting saved applies at the next start of the application: the page says so under its heading
   (CFG-26).
@@ -77,7 +79,8 @@ changes without opening a specification.
   variable <name>" when the environment gives it, or "not defined", with what the keyring answered when it gave
   no secret; then a field that never shows the secret, and a box "Clear". `POST /settings/secrets`, for "own
   settings", stores in the keyring each secret typed, deletes from it each secret whose box is ticked, and
-  leaves the others; it says what it did and "restart HERMES to apply", or what the keyring refused. A secret
+  leaves the others; it says what it did and "restart HERMES to apply", or what the keyring refused. The accounts are
+  those of the name that the profile file gives, which the next start reads. A secret
   is never written to a file by HERMES (CFG-03, CFG-10, CFG-27).
 
 #### The diagnostic
@@ -135,6 +138,8 @@ changes without opening a specification.
   `MilestonesPageTest.kt::saysTheWeeksOfTheProfile`, `ToDoPageTest.kt::switchesTheDueDatesOff`).
 - R5: the three states, a secret stored, cleared and left, the keyring that refuses, and no secret in any page
   (`SettingsPageTest.kt::keepsTheSecrets`).
+- R3, R5: the secrets of a profile saved under another name, one typed afterwards, and an account that holds another
+  (`SettingsPageTest.kt::keepsTheSecretsOfARenamedProfile`).
 - R6: the lines of the diagnostic for each state, without any secret (`LaunchTest.kt::checksTheKeyring`).
 
 ### Out of scope
@@ -206,6 +211,9 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 - **No file ever holds a secret.** The reference fell back on its settings file when the keyring refused; here
   the environment variables are the way without a keyring (`skeleton.md` R8), and a secret in clear on the disk
   is not written for convenience.
+- **The secrets follow the name of the profile, and stay under the former one too** (2026-12-26, #295): a first start
+  gives the name "example", which most people change on the same page as they type their token; the next start would have
+  found none. Copied and not moved: the copy ".bak" and another installation of the same name still find theirs.
 - **The keyring library answers the same for no secret and for no keyring**: the page and the diagnostic print
   its answer instead of guessing.
 - **True, false or default**, three choices for a key that is true or false: a box could not tell "false" from

@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.product.Product
+import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
@@ -117,6 +118,20 @@ internal fun secretsOf(product: Product): List<Secret> = product.trackers.map { 
 internal fun tokenOf(product: Product, name: String): Secret =
     if (product.trackers.size == 1) Secret("token", tokenAccount(product.name), TOKEN_VARIABLE)
     else Secret("token:$name", "${product.name}/trackers/$name", "HERMES_TOKEN_${name.uppercase().replace('-', '_')}")
+
+/**
+ * Copies the secrets [before] a change of the profile to their accounts [after] it, when its name changed (settings
+ * R3). An account that holds one keeps it, and what the keyring refuses shows on the page as not defined.
+ */
+private fun Keyring.carry(before: List<Secret>, after: List<Secret>) {
+    // The keyring of the system throws for a secret it does not have.
+    fun held(account: String) = runCatching { get(account) }.getOrNull()?.takeIf(String::isNotEmpty)
+    for (secret in before) {
+        val next = after.find { it.field == secret.field && it.account != secret.account } ?: continue
+        val value = held(secret.account) ?: continue
+        if (held(next.account) == null) runCatching { set(next.account, value) }
+    }
+}
 
 /** Where a secret comes from (settings R5, R6): the variable, the keyring with the length of the secret, or nowhere, with what the keyring answered. */
 internal sealed interface SecretState {
@@ -267,12 +282,13 @@ private const val PROFILE_FORM = "profile"
  * A demo has no [file]: it shows no form.
  */
 internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder: Path?, env: Map<String, String>, keyring: Keyring?, notice: Notice, door: Door? = null) {
-    val secrets = secretsOf(profile)
+    /** The secrets under the name that the file gives, where the next start looks for them (R5). */
+    fun secrets(): List<Secret> = secretsOf(file?.let { runCatching { parseProduct(Files.readString(it)).single() }.getOrNull() } ?: profile)
     val sections = listOf("" to PROFILE_RULES.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
         PROFILE_RULES.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to PROFILE_RULES.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
 
     /** The page; [sent] is a form that was refused, with its [problems] (R3). */
-    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: List<String>, states: List<SecretState>) {
+    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: List<String>, states: List<Pair<Secret, SecretState>>) {
         pageHead(message("settings.pageTitle"))
         page("/settings", viewer) {
             h1 { +message("settings.heading") }
@@ -285,9 +301,9 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             p { +message("settings.where", "$file", "$dataFolder") }
             h2 { +message("settings.secrets") }
             form(action = "/settings/secrets", method = FormMethod.post) {
-                secrets.forEachIndexed { index, secret ->
+                for ((secret, found) in states) {
                     p {
-                        val state = when (val found = states[index]) {
+                        val state = when (found) {
                             SecretState.Variable -> message("settings.secret.variable", secret.variable)
                             is SecretState.Stored -> message("settings.secret.stored")
                             is SecretState.Missing -> message("settings.secret.missing") + found.answer?.let { " " + message("settings.secret.answer", it) }.orEmpty()
@@ -385,7 +401,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
     }
 
     fun stored(): JsonObject? = file?.let { runCatching { Json.parseToJsonElement(Files.readString(it)) as? JsonObject }.getOrNull() }
-    fun states() = if (keyring == null) emptyList() else secrets.map { stateOf(it, env, keyring) }
+    fun states() = if (keyring == null) emptyList() else secrets().map { it to stateOf(it, env, keyring) }
 
     routing {
         get("/settings") {
@@ -404,10 +420,12 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             val problems = try {
                 parseProfile(text)
                 withContext(Dispatchers.IO) {
+                    val before = secrets()
                     val next = Files.createTempFile(file.parent, file.fileName.toString(), ".new")
                     Files.writeString(next, text)
                     if (Files.exists(file)) Files.copy(file, file.resolveSibling("${file.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
                     Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                    keyring?.carry(before, secrets())
                 }
                 null
             } catch (e: ProfileException) {
@@ -430,7 +448,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             var cleared = 0
             val said = try {
                 withContext(Dispatchers.IO) {
-                    for (secret in secrets) {
+                    for (secret in secrets()) {
                         val typed = fields[secret.field].orEmpty()
                         if (fields["clear:${secret.field}"] != null) {
                             keyring.delete(secret.account)

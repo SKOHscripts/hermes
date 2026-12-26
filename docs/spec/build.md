@@ -71,8 +71,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `app/build/jpackage/hermes/`: `bin/hermes` starts the application with the Java 21 runtime bundled in the image,
   never a Java of the host, so the host needs no JDK (DSK-01, as a directory instead of a single file: see
   § Decisions). The image has a second launcher, `bin/hermes-desktop`, which starts `hermes --window`
-  (`desktop.md` R1), and the example profile with its schema in `profiles/`, next to `bin`: whoever has only the
-  archive copies `profiles/example.json` as the message of a missing profile says (`skeleton.md` R7).
+  (`desktop.md` R1), and the example profile with its schema in `profiles/`, next to `bin`: whoever writes
+  a profile by hand has them in the archive, and the message of a missing profile names `profiles/example.json`
+  (`skeleton.md` R7).
 - **R7.** When a contributor runs `./gradlew :wall-e:linkReleaseExecutableLinuxX64`, HERMES writes the native WALL-E
   to `wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe`. It needs no JVM, no libcurl and no OpenSSL on the host:
   `ldd` lists none of `libcurl`, `libssl` or `libcrypto`.
@@ -485,7 +486,8 @@ None.
 - **The example profile next to `bin`** (2026-12-22): it was only in the application's jar, for the demo, so the
   message that says to copy `profiles/example.json` named a file the archive did not have. The task copies the folder
   once jpackage is done. Rejected: jpackage's `--app-content`, which puts it in `lib/`, away from the path the message
-  gives; a command that writes a first profile, one more behaviour for a copy.
+  gives; a command that writes a first profile, one more behaviour for a copy (reopened by the owner on 2026-12-26, #295:
+  a start without a profile now writes it, `skeleton.md` R24).
 - **The runtime compressed** (2026-12-18, at implementation): without `--compress zip-6`, the image weighs 108 MB, above
   the 80 MB of decision 0003; with it, 77 MB (54 MB as `.tar.gz`), measured with the JDK 21 of an Arch Linux machine.
   Rejected: dropping `java.desktop`, which `jdeps` reports for the libraries of the keyring (a class missing at run

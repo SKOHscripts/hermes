@@ -30,6 +30,21 @@ class HomePageTest {
 
     private fun tiles(html: String) = Regex("<section class=\"card\">(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { it.groupValues[1] }.toList()
 
+    /** skeleton R8: while the delivery tracker has no token, the home page says so and leads to the settings, for a role that may give one only. */
+    @Test
+    fun saysThatTheTokenIsMissing() = testApplication {
+        application {
+            install(RoleGate) { roles = this@HomePageTest.roles }
+            homePage(noToken = true)
+        }
+        val said = Regex("<p>The delivery tracker has no token, so HERMES reads nothing\\. .* start HERMES again\\. <a href=\"/settings\">Settings</a></p>")
+        assertTrue(said.containsMatchIn(client.get("/").bodyAsText()))
+        roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "reader" to roles.role(listOf(Permission.LINKS_READ), "reader-password")))
+        for ((role, shown) in listOf("Admin" to true, "reader" to false)) {
+            assertEquals(shown, said.containsMatchIn(client.get("/") { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie(role)}") }.bodyAsText()), role)
+        }
+    }
+
     /** skeleton R11: the home page has one tile per page of the navigation, in its order and under its heading, each with what the page is for and what can be done there, and a link to the documentation; the tile of a page that the role may not read names the right it needs, and a shared view has the tiles of its pages only. */
     @Test
     fun showsTheHomePage() = testApplication {

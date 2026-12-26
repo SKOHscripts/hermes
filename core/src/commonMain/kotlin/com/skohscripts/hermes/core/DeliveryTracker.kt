@@ -174,6 +174,8 @@ sealed interface ErrorDescription {
 /** Why a tracker could not be read or refused a write (providers R5, R9, R12, R14, R20, R21). The messages never hold the token. */
 sealed class TrackerError(val message: String) {
     class Unreachable(host: String, cause: String) : TrackerError("cannot reach $host: $cause")
+    /** HERMES has no token for the tracker, and asks it nothing (skeleton R8, product R6). */
+    class NoToken : TrackerError("the tracker has no token, give it on the page \"Settings\"")
     class TokenRefused : TrackerError("the token was refused (HTTP 401)")
     class AccessDenied(project: String) : TrackerError("access to $project is denied (HTTP 403)")
     class ProjectNotFound(project: String) : TrackerError("project $project was not found (HTTP 404)")

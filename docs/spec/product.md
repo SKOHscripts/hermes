@@ -595,7 +595,8 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
   merged list would order states and priorities that nothing compares yet. Rejected: moving the scale to lot 1.
 - **The parts of a tracker are a setting, not a consequence of its role** (2026-12-26, the owner's choice, R48, decision
   0022): the owner's request tracker is another team's work and only followed, but this is their case. The role gives
-  the default. What a model learns from is chosen elsewhere (`machine-learning.md` R67).
+  the default. What a model learns from is chosen elsewhere (`machine-learning.md` R67). The owner approved the six parts
+  and their defaults the same day (#284).
 - **The place of the lots** (2026-12-26, the owner's choice): lot 1 in Phase 7 with #46; lots 2 and 3 in Phase 8, the
   second before the waves of 0018.
 - **A blocker without a common native link is written where the team reads it** (2026-12-26, the owner's choice): in the
@@ -609,10 +610,7 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 
 ### Open questions
 
-- **The list of the parts and their defaults** (R48): the owner asked for the setting on 2026-12-26; the six parts are a
-  proposal, to approve before the code (#284).
-
-The owner answered the five others on 2026-12-26: they are in "Decisions and pitfalls".
+None. The owner answered them all on 2026-12-26: they are in "Decisions and pitfalls".
 
 ### Impacts on existing specs
 

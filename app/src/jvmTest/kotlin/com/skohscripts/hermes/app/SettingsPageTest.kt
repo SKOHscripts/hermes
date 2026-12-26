@@ -36,7 +36,7 @@ class SettingsPageTest {
     private val file: Path = folder.resolve("profile.json").also { Files.writeString(it, text) }
     private val keyring = MemoryKeyring()
 
-    private fun pages(file: Path? = this.file, env: Map<String, String> = emptyMap(), check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(file: Path? = this.file, env: Map<String, String> = emptyMap(), keyring: Keyring = this.keyring, check: suspend (HttpClient) -> Unit) = testApplication {
         application { settingsPage(example, file, folder, env, keyring.takeIf { file != null }, Notice()) }
         check(createClient { followRedirects = false })
     }
@@ -197,6 +197,29 @@ class SettingsPageTest {
             folder.toFile().setWritable(true)
         }
         assertEquals(kept, Files.readString(file))
+    }
+
+    /** settings R3, R5: a profile saved under another name takes its secrets with it, and a secret typed afterwards is filed under that name; an account that holds a secret keeps it. */
+    @Test
+    fun keepsTheSecretsOfARenamedProfile() {
+        // As the keyring of the system, which throws for a secret it does not have.
+        val system = object : Keyring by keyring {
+            override fun get(account: String) = keyring.get(account) ?: throw KeyringException("no secret of $account")
+        }
+        pages(keyring = system) { client ->
+            suspend fun rename(name: String) = assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), "v:name" to name)).status)
+            client.form("/settings/secrets", listOf("token" to "first"))
+            rename("my-product")
+            val kept = mapOf("example/delivery-tracker" to "first", "my-product/delivery-tracker" to "first")
+            assertEquals(kept, keyring.secrets)
+            assertParts(client.get("/settings").bodyAsText(), "Token of the delivery tracker<br><span class=\"qualifier\">defined in the keyring</span>")
+
+            client.form("/settings/secrets", listOf("token" to "second"))
+            assertEquals(kept + ("my-product/delivery-tracker" to "second"), keyring.secrets)
+            keyring.secrets["other/delivery-tracker"] = "of another installation"
+            rename("other")
+            assertEquals("of another installation", keyring.secrets["other/delivery-tracker"])
+        }
     }
 
     /** settings R5: each secret says where it comes from and is never shown; the form stores what is typed, deletes what is ticked and leaves the rest; what the keyring refuses is said. */

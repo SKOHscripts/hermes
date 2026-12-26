@@ -49,6 +49,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
@@ -237,12 +238,14 @@ suspend fun launch(
         if (tokenSet) return Launch.Exit(storeToken(product, tracker, requestKey, keyring, out, err, readToken))
         return Launch.Exit(0).also { checkKeyring(path, product, env, keyring, out) }
     }
+    if (profilePath == null && !writeFirstProfile(Path.of(path), out, err)) return Launch.Exit(2)
     val profile = loadProfile(path, err) ?: return Launch.Exit(2)
     val token = try {
         resolveToken(env, keyring, profile.name)
     } catch (e: TokenException) {
+        // The pages open without it, and say where to give it (skeleton R8).
         e.message!!.lines().forEach(err)
-        return Launch.Exit(2)
+        ""
     }
     val trackers = listOfNotNull(profile.deliveryTracker.apiUrl, profile.requestTracker?.apiUrl)
     // The proxy and the certificates of the environment (providers R30), refused before anything starts.
@@ -296,6 +299,22 @@ internal fun defaultProfilePath(env: Map<String, String>): String {
     return "$config/hermes/profile.json"
 }
 
+private fun exampleProfile(): String = Launch::class.java.getResource("/profiles/example.json")!!.readText()
+
+/** Writes the example profile to [path], where a first start finds none (skeleton R24); false after printing why it could not. */
+private fun writeFirstProfile(path: Path, out: (String) -> Unit, err: (String) -> Unit): Boolean {
+    if (Files.exists(path)) return true
+    return try {
+        Files.createDirectories(path.parent)
+        Files.writeString(path, exampleProfile(), StandardOpenOption.CREATE_NEW)
+        out("No profile yet: the example is copied to $path. Change it on the page \"Settings\".")
+        true
+    } catch (e: IOException) {
+        err("profile $path: cannot be written: ${e.message}")
+        false
+    }
+}
+
 internal fun loadProfile(path: String, err: (String) -> Unit): Profile? = loaded(path, err, Product::single)
 
 /** What [take] keeps of the product of the profile at [path]; null after printing why. */
@@ -335,7 +354,7 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
     val fake = DemoData.fake()
     val demoServer = FakeGitLabServer.start(fake)
-    val example = parseProfile(Launch::class.java.getResource("/profiles/example.json")!!.readText())
+    val example = parseProfile(exampleProfile())
     val demoRequests = FakeRedmineServer.start(DemoData.fakeRequests())
     val profile = example.copy(
         deliveryTracker = example.deliveryTracker.copy(apiUrl = demoServer.apiUrl),
@@ -376,6 +395,7 @@ internal fun sectionWrites(profile: Profile, store: LocalStore): DescriptionWrit
 
 private suspend fun serve(
     profile: Profile,
+    /** Empty when none is given: the tracker is not read, and the home page says so (skeleton R8). */
     token: String,
     requestKey: String?,
     port: Int,
@@ -461,7 +481,7 @@ private suspend fun serve(
             window = desktop.window
             this.dryRun = { (tracker.writes || requests?.writes == true) && dryRun.on }
         }
-        homePage(notice)
+        homePage(notice, noToken = token.isEmpty())
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door)
