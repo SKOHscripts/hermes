@@ -70,10 +70,10 @@ project:
 No choice of projects stands out for the dates: those that release at the same pace, those a replay picks, or all of
 them give between 82 and 88 out of 100, within the same interval.
 
-For the texts, on seven trackers and 401 work items, the model trained on the project alone finds a known link in its
-first 3 answers for 52.3 % of the items. Adding the texts of the other trackers **costs** 1.8 points [0.1; 4.1];
-those in the same language alone, 1.2 [-0.6; 3.6]. A project without history gains nothing from the others: -0.2
-[-2.5; +1.5] against the published model. Projects of one tracker, which share more, were not measured.
+For the texts, on seven trackers and 452 work items, the model trained on the project alone finds a known link in its
+first 3 answers for 52.9 % of the items. Adding the texts of the other trackers **costs** 1.8 points [0.1; 4.0];
+those in the same language alone, 1.4 [-0.3; 3.5]. A project without history gains nothing from the others: -0.2
+[-2.5; +1.6] against the published model. Projects of one tracker, which share more, were not measured.
 
 ML4, ML7, ML12, ML13, ML16 and ML17 need the history of the states, the load, the declared blockers or the recorded
 forecasts, which public trackers do not give. Only the base of an installation can tell.
