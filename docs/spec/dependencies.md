@@ -696,7 +696,7 @@ string has at least one character, and every list holds strings of at least one 
 | `contextMarkers.start`, `contextMarkers.end` | string, the start holding `{id}` | the markers of a context table (R2) |
 | `steeringMarkers.start`, `steeringMarkers.end` | string | the markers of the steering block (R14, `guards.md` R7) |
 | `requestLink` | regular expression with a group | a request link, the number in its first group (R2) |
-| `workItemAddress`, `requestAddress` | string holding `{id}`, optional | the addresses written in links; absent, `#<n>` (R13) |
+| `workItemAddress`, `requestAddress` | string holding `{id}`, optional | the addresses written in links; absent, `#<n>` (R13); with several delivery trackers, the first is in the `context` of each (`product.md` R5) |
 | `nearFinalStates`, `workflowStates` | list | the near-final and all the workflow states (R6, R8) |
 | `blockedLabel`, `fallbackState` | string, optional | the derived states; no blocked label switches them off (R8) |
 | `priorityScale` | list, ≥ 1 | the priority labels, highest level first (R10, R12) |

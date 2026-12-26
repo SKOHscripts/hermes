@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.stateBottlenecks
 import com.skohscripts.hermes.core.forecast.stuckItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.Profile
 import kotlinx.datetime.LocalDate
 import kotlinx.html.FlowContent
@@ -26,10 +27,18 @@ import kotlinx.html.tr
 import java.util.Locale
 
 /** The team flow on a day (forecast R24): [bottlenecks] and [stuck] are `null` without the `dependencies` of the profile. */
-internal class TeamFlow(val throughput: Throughput, val delivery: DeliveryTime, val bottlenecks: List<Bottleneck>?, val stuck: StuckItems?, val items: Map<Long, WorkItem>)
+internal class TeamFlow(
+    val throughput: Throughput,
+    val delivery: DeliveryTime,
+    val bottlenecks: List<Bottleneck>?,
+    val stuck: StuckItems?,
+    val items: Map<Long, WorkItem>,
+    /** The name of its tracker, when the product has several (product R3). */
+    val tracker: String? = null,
+)
 
 /** The team flow on [today]: the bottlenecks over the [listed] work items, the rest over the whole cache (forecast R24). */
-internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<WorkItem>, today: LocalDate): TeamFlow {
+internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<WorkItem>, today: LocalDate, tracker: String? = null): TeamFlow {
     val states = profile.dependencies?.workflowStates.orEmpty()
     val nearFinal = profile.dependencies?.nearFinalStates.orEmpty()
     val flow = flowItems(cached, states)
@@ -40,18 +49,26 @@ internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<Wor
         // The correction of the reference: the 85th percentile is the delivery time itself (forecast R23).
         profile.dependencies?.let { stuckItems(flow, nearFinal, today, delivery.medianDays, delivery.days, profile.backlog.listLength) },
         cached.associateBy { it.number },
+        tracker,
     )
 }
 
 private fun days(value: Number) = message("flow.days", if (value is Double) "%.1f".format(Locale.ROOT, value) else "$value")
 
-/** The panel "Team flow" of the page of work items (forecast R24). */
-internal fun FlowContent.teamFlow(flow: TeamFlow) = fold(message("flow.heading"), message("flow.holds")) {
+/** The panel "Team flow" of the page of work items (forecast R24), with a block for each tracker (product R43). */
+internal fun FlowContent.teamFlow(flows: List<TeamFlow>) = fold(message("flow.heading"), message("flow.holds")) {
+    for (flow in flows) {
+        trackerHeading(flow.tracker)
+        flowOf(flow)
+    }
+}
+
+private fun FlowContent.flowOf(flow: TeamFlow) {
     throughputLine(flow.throughput)
     val delivery = flow.delivery
     if (delivery.sampleSize > 0) p { +message("flow.delivery", "${delivery.targetPercent}", "${delivery.days}", "${delivery.medianDays}", delivery.sampleSize) }
     fun FlowContent.item(number: Long) {
-        linked("#$number", flow.items[number]?.webUrl?.ifEmpty { null })
+        linked("${ItemRef(flow.tracker, number)}", flow.items[number]?.webUrl?.ifEmpty { null })
         +" ${flow.items[number]?.title.orEmpty()}"
     }
     flow.bottlenecks?.let { bottlenecks ->

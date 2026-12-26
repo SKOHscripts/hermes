@@ -6,6 +6,10 @@ import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.RequestTrackerSettings
 import com.skohscripts.hermes.core.profile.parseProfile
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -43,6 +47,23 @@ class ProductProfileTest {
         assertEquals(refusal, assertFailsWith<ProfileException> { product.single() }.problems)
         val one = parseProduct(product(site, requests)).single()
         assertEquals("site" to "https://requests.example.org", one.deliveryTracker.name to one.requestTracker?.apiUrl)
+    }
+
+    /** product R5: the address of a work item is that of one project: several delivery trackers do not share it, each gives its own. */
+    @Test
+    fun sharesNoAddressOfAWorkItem() {
+        val example = Json.parseToJsonElement(DEPENDENCIES).jsonObject
+        fun dependencies(address: String?) = "\"dependencies\": ${JsonObject(example + listOfNotNull(address?.let { "workItemAddress" to JsonPrimitive(it) }))}"
+        fun own(name: String) = """{"dependencies": {"workItemAddress": "https://$name.example.org/{id}"}}"""
+        val shared = dependencies("https://app.example.org/{id}")
+        assertEquals(
+            listOf("dependencies.workItemAddress: the address of one project: with several delivery trackers, give it in the context of each"),
+            problems(product(app, site, shared = shared)),
+        )
+        assertEquals("https://app.example.org/{id}", parseProduct(product(app, requests, shared = shared)).single().dependencies!!.workItemAddress)
+        val each = parseProduct(product(with(app, own("app")), with(site, own("site")), shared = dependencies(null)))
+        assertEquals(listOf("app", "site").map { "https://$it.example.org/{id}" }, each.trackers.map { it.dependencies!!.workItemAddress })
+        assertEquals(listOf("https://app.example.org/{id}", null), parseProduct(product(with(app, own("app")), site, shared = dependencies(null))).trackers.map { it.dependencies!!.workItemAddress })
     }
 
     /** product R48: a tracker takes part in what its role gives, or in what its key "parts" says; until the pages read the key, a start refuses one that changes anything. */
@@ -154,3 +175,12 @@ class ProductProfileTest {
         assertEquals(listOf("Closed"), parseProduct(product(app, section.replace("\"role\"", "\"access\": \"write\", \"role\""))).requestTrackers.single().steeringSection!!.finishedStatuses)
     }
 }
+
+/** The keys of `dependencies` that a profile must give, with invented values. */
+private const val DEPENDENCIES = """{
+    "headings": ["Blocked by"], "columns": ["Blocker", "Source", "Version", "Status", "Blocking"], "workItemSource": "Tracker", "requestSource": "Request",
+    "liftedWords": ["lifted"], "blockingWord": "blocking", "openWord": "open", "developmentFinishedWord": "finished", "closedWord": "closed", "help": "Help.",
+    "tableMarkers": {"start": "<!-- B -->", "end": "<!-- /B -->"}, "syncMarker": "<!-- S {ids} -->", "contextMarkers": {"start": "<!-- C {id} -->", "end": "<!-- /C -->"},
+    "steeringMarkers": {"start": "<!-- ST -->", "end": "<!-- /ST -->"}, "requestLink": "/issues/([0-9]+)", "nearFinalStates": ["review"], "workflowStates": [],
+    "priorityScale": ["p1", "p2"], "releaseSuffix": " - m"
+}"""

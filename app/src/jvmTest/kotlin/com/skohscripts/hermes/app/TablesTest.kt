@@ -155,6 +155,11 @@ class TablesTest {
                 "<th scope=\"col\" class=\"col-text fold-2\">Owner</th></tr></thead><tbody><tr><td class=\"col-main\">Alone</td><td class=\"col-text fold-2\"></td></tr></tbody></table></div></div>",
             bare,
         )
+        // A value that the row says elsewhere writes no line either: its column goes alone.
+        val twice = createHTML(prettyPrint = false).div {
+            dataTable(listOf(Column<Row>("Title", Kind.MAIN) { +it.title }, Column("Owner", rank = 2, said = true) { +it.owner }), listOf(Row(1, "Alone", owner = "ana")), name = "Twice")
+        }
+        assertTrue("<td class=\"col-main\">Alone</td><td class=\"col-text fold-2\">ana</td>" in twice, twice)
         // The main column, the fields and the box of a row never fold, a rank is one of the four, and the lines need a main cell.
         for (kind in listOf(Kind.MAIN, Kind.CONTROLS, Kind.CHECK)) assertFailsWith<IllegalArgumentException>("$kind") { Column<Row>("x", kind, 2) { } }
         for (rank in listOf(0, 1, 6)) assertFailsWith<IllegalArgumentException>("$rank") { Column<Row>("x", rank = rank) { } }

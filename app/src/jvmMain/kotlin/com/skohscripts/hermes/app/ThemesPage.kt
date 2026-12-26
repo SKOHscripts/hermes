@@ -378,7 +378,7 @@ private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
         }
     }
     // The order to treat the themes in, by their dependencies (dependencies R37, R38).
-    dependencyPanels(themes.items.values.toList(), themes.dependencies, themes.profile.deliveryTracker.workItemLink)?.let { dependencyPanel(it, withOrder = true) }
+    dependencyPanels(themes.items.values.toList(), themes.dependencies, themes.profile.deliveryTracker.workItemLink)?.let { dependencyPanel(listOf(it), withOrder = true) }
     if (rows.isEmpty()) {
         empty(message("themes.none"))
     } else {

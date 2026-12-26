@@ -22,11 +22,20 @@ import kotlinx.serialization.json.JsonPrimitive
  * its own over them (R5), whose `deliveryTracker` holds its name and its access; and the [requestTrackers].
  */
 data class Product(val name: String, val trackers: List<Profile>, val requestTrackers: List<RequestTrackerSettings>) {
+    /** The names of the trackers whose `parts` are not those of their role (R48). */
+    private val chosen: List<String> = trackers.map { it.deliveryTracker }.filter { it.parts != DEFAULT_PARTS[DELIVERY] }.map { it.name } +
+        requestTrackers.filter { it.parts != DEFAULT_PARTS[REQUESTS] }.map { it.name }
+
+    /**
+     * The names of the trackers that the profile keeps out of [part], which its page says (product R48); none in a product of
+     * one delivery tracker where each has the parts of its role, whose pages are as they were (R2).
+     */
+    fun without(part: Part): List<String> = if (trackers.size == 1 && chosen.isEmpty()) emptyList() else
+        trackers.map { it.deliveryTracker }.filter { part !in it.parts }.map { it.name } + requestTrackers.filter { part !in it.parts }.map { it.name }
+
     /** The profile of the one tracker of the product, with its request tracker if any. */
     // shortcut: the pages read one tracker, in all its parts; every caller goes with the reading of several (product R8, R43, R48, #257).
     fun single(): Profile {
-        val chosen = trackers.map { it.deliveryTracker }.filter { it.parts != DEFAULT_PARTS[DELIVERY] }.map { it.name } +
-            requestTrackers.filter { it.parts != DEFAULT_PARTS[REQUESTS] }.map { it.name }
         val problems = listOfNotNull("product: this version reads one delivery tracker and at most one request tracker".takeIf { trackers.size != 1 || requestTrackers.size > 1 }) +
             chosen.map { "product: this version gives a tracker the parts of its role: take parts out of $it" }
         if (problems.isNotEmpty()) throw ProfileException(problems)
@@ -127,6 +136,8 @@ fun parseProduct(text: String): Product {
     alone(delivery.first(), context = NOTHING)
     shared = problems.toSet()
     problems.clear()
+    // An address of one project, which the links and the descriptions of every tracker would take.
+    if (delivery.size > 1 && "workItemAddress" in (root["dependencies"] as? JsonObject).orEmpty()) problems += "dependencies.workItemAddress: the address of one project: with several delivery trackers, give it in the context of each"
     val profiles = delivery.map { tracker ->
         alone(tracker)?.let { it.copy(deliveryTracker = it.deliveryTracker.copy(access = tracker.access, name = tracker.name, parts = tracker.parts)) }
     }

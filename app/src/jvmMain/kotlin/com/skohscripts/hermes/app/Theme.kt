@@ -22,6 +22,7 @@ import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.dt
 import kotlinx.html.h1
+import kotlinx.html.h3
 import kotlinx.html.head
 import kotlinx.html.id
 import kotlinx.html.lang
@@ -120,6 +121,18 @@ internal fun FlowOrPhrasingContent.under(text: SPAN.() -> Unit) {
 
 /** A note (application-theme R20): what figures rest on, how a list is built, what a form does; smaller, in the secondary colour. */
 internal fun FlowContent.note(text: P.() -> Unit) = p("note") { text() }
+
+/** The name of the [tracker] that the block under it is about (product R43); nothing in a product of one. */
+internal fun FlowContent.trackerHeading(tracker: String?) {
+    if (tracker != null) h3 { span(MONO) { +tracker } }
+}
+
+/** The name of the [tracker] that a heading is about, at its end (product R43); nothing in a product of one. */
+internal fun FlowOrPhrasingContent.ofTracker(tracker: String?) {
+    if (tracker == null) return
+    +" · "
+    span(MONO) { +tracker }
+}
 
 /** The sentence of an empty list or section (application-theme R20): it is not a value, and is in the secondary colour. */
 internal fun FlowContent.empty(text: String) = p("empty") { +text }

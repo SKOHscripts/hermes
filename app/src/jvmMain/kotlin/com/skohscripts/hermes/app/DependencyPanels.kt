@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.themeDependencyOrder
 import com.skohscripts.hermes.core.dependencies.versionInversions
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.DependencySettings
 import kotlinx.html.FlowContent
 import kotlinx.html.ThScope
@@ -40,10 +41,12 @@ internal class DependencyPanels(
     val blocked: List<BlockedItem>,
     val themeOrder: ThemeOrder,
     val inversions: List<VersionInversion>,
+    /** The name of their tracker, when the product has several (product R3). */
+    val tracker: String? = null,
 )
 
 /** The panels of the [cached] work items, read through [settings]; `null` when the profile has no `dependencies` object. */
-internal fun dependencyPanels(cached: List<WorkItem>, settings: DependencySettings?, workItemLink: Regex): DependencyPanels? {
+internal fun dependencyPanels(cached: List<WorkItem>, settings: DependencySettings?, workItemLink: Regex, tracker: String? = null): DependencyPanels? {
     if (settings == null) return null
     val format = settings.sectionFormat(workItemLink)
     val items = cached.map { item ->
@@ -53,14 +56,17 @@ internal fun dependencyPanels(cached: List<WorkItem>, settings: DependencySettin
     val themes = settings.themes?.let { rule -> cached.associate { it.number to themeNames(it, rule.prefix, rule.separator) } }.orEmpty()
     return DependencyPanels(
         settings, cached.associateBy { it.number }, themes, blockedItems(items, settings.nearFinalStates),
-        themeDependencyOrder(items, themes, settings.nearFinalStates), versionInversions(items),
+        themeDependencyOrder(items, themes, settings.nearFinalStates), versionInversions(items), tracker,
     )
 }
 
 /** The alert of the releases out of order (dependencies R39): nothing while no open blocker has a later release. */
 internal fun FlowContent.versionInversionAlert(panels: DependencyPanels) {
     if (panels.inversions.isEmpty()) return
-    h2 { +message("inversions.heading", panels.inversions.size) }
+    h2 {
+        +message("inversions.heading", panels.inversions.size)
+        ofTracker(panels.tracker)
+    }
     p { +message("inversions.hint") }
     cardTable(message("inversions.heading", panels.inversions.size), captioned = false) {
         thead {
@@ -82,51 +88,62 @@ internal fun FlowContent.versionInversionAlert(panels: DependencyPanels) {
 }
 
 /**
- * The folded panel of the dependencies (dependencies R37, R38): nothing while no open item declares a blocker; the
- * order of the themes only [withOrder], on the page of the themes.
+ * The folded panel of the dependencies (dependencies R37, R38), with a block for each tracker (product R43): nothing while
+ * no open item declares a blocker; the order of the themes only [withOrder], on the page of the themes.
  */
-internal fun FlowContent.dependencyPanel(panels: DependencyPanels, withOrder: Boolean) {
-    if (panels.blocked.isEmpty()) return
+internal fun FlowContent.dependencyPanel(all: List<DependencyPanels>, withOrder: Boolean) {
+    val blocked = all.filter { it.blocked.isNotEmpty() }
+    if (blocked.isEmpty()) return
+    val holds = listOfNotNull(
+        message("dependencyPanel.blocked", blocked.sumOf { panels -> panels.blocked.count { it.active } }),
+        message("dependencyPanel.cycle").takeIf { blocked.any { it.themeOrder.cycles.isNotEmpty() } },
+    )
+    fold(message("dependencyPanel.heading"), holds.joinToString(" · ")) {
+        for (panels in blocked) {
+            trackerHeading(panels.tracker)
+            dependenciesOf(panels, withOrder)
+        }
+    }
+}
+
+private fun FlowContent.dependenciesOf(panels: DependencyPanels, withOrder: Boolean) {
     val order = panels.themeOrder
     val withThemes = panels.settings.themes != null
-    val holds = listOfNotNull(message("dependencyPanel.blocked", panels.blocked.count { it.active }), message("dependencyPanel.cycle").takeIf { order.cycles.isNotEmpty() })
-    fold(message("dependencyPanel.heading"), holds.joinToString(" · ")) {
-        p { +message("dependencyPanel.hint", panels.settings.headings.first()) }
-        if (order.cycles.isNotEmpty()) p { +message("dependencyPanel.cycles", order.cycles.joinToString(", ")) }
-        if (withOrder && order.order.isNotEmpty()) {
-            h3 { +message("dependencyPanel.order") }
-            p { +message("dependencyPanel.orderHint") }
-            ol {
-                for (theme in order.order) {
-                    li {
-                        a(href = reportAddress(theme)) { +theme }
-                        order.blockingCount[theme]?.let { +" · ${message("dependencyPanel.blocks", it)}" }
-                        order.blockedCount[theme]?.let { +" · ${message("dependencyPanel.waits", it)}" }
-                    }
+    p { +message("dependencyPanel.hint", panels.settings.headings.first()) }
+    if (order.cycles.isNotEmpty()) p { +message("dependencyPanel.cycles", order.cycles.joinToString(", ")) }
+    if (withOrder && order.order.isNotEmpty()) {
+        h3 { +message("dependencyPanel.order") }
+        p { +message("dependencyPanel.orderHint") }
+        ol {
+            for (theme in order.order) {
+                li {
+                    a(href = reportAddress(theme)) { +theme }
+                    order.blockingCount[theme]?.let { +" · ${message("dependencyPanel.blocks", it)}" }
+                    order.blockedCount[theme]?.let { +" · ${message("dependencyPanel.waits", it)}" }
                 }
             }
         }
-        cardTable(message("dependencyPanel.caption", panels.blocked.size)) {
-            thead {
-                tr {
-                    for (column in listOfNotNull("item", "title", "themes".takeIf { withThemes }, "blocking", "lifted", "since", "status")) {
-                        th(ThScope.col) { +message("dependencyPanel.column.$column") }
-                    }
+    }
+    cardTable(message("dependencyPanel.caption", panels.blocked.size)) {
+        thead {
+            tr {
+                for (column in listOfNotNull("item", "title", "themes".takeIf { withThemes }, "blocking", "lifted", "since", "status")) {
+                    th(ThScope.col) { +message("dependencyPanel.column.$column") }
                 }
             }
-            tbody {
-                for (row in panels.blocked) {
-                    val item = panels.items.getValue(row.item)
-                    tr {
-                        td { linked("#${row.item}", item.webUrl) }
-                        td { +item.title }
-                        if (withThemes) td { +panels.themes[row.item].orEmpty().joinToString(", ") }
-                        td { blockers(panels, row.openBlockers, row.requestBlockers) }
-                        td { blockers(panels, row.liftedBlockers, row.liftedRequests) }
-                        td { +item.blockedSince?.take(10).orEmpty() }
-                        // What needs attention is a chip, and the word is always there (application-theme R8).
-                        td { if (row.active) chip(message("dependencyPanel.status.blocked"), "watch") else +message("dependencyPanel.status.free") }
-                    }
+        }
+        tbody {
+            for (row in panels.blocked) {
+                val item = panels.items.getValue(row.item)
+                tr {
+                    td { linked("${ItemRef(panels.tracker, row.item)}", item.webUrl) }
+                    td { +item.title }
+                    if (withThemes) td { +panels.themes[row.item].orEmpty().joinToString(", ") }
+                    td { blockers(panels, row.openBlockers, row.requestBlockers) }
+                    td { blockers(panels, row.liftedBlockers, row.liftedRequests) }
+                    td { +item.blockedSince?.take(10).orEmpty() }
+                    // What needs attention is a chip, and the word is always there (application-theme R8).
+                    td { if (row.active) chip(message("dependencyPanel.status.blocked"), "watch") else +message("dependencyPanel.status.free") }
                 }
             }
         }
@@ -136,7 +153,7 @@ internal fun FlowContent.dependencyPanel(panels: DependencyPanels, withOrder: Bo
 /** A work item by its number, linked, then its title; a number the cache does not hold says so. */
 private fun FlowContent.titled(panels: DependencyPanels, number: Long) {
     val item = panels.items[number]
-    linked("#$number", item?.webUrl ?: panels.settings.workItemAddress?.replace("{id}", "$number"))
+    linked("${ItemRef(panels.tracker, number)}", item?.webUrl ?: panels.settings.workItemAddress?.replace("{id}", "$number"))
     +" ${item?.title ?: message("dependencyPanel.unread")}"
 }
 
@@ -151,7 +168,7 @@ private fun FlowContent.blockers(panels: DependencyPanels, workItems: List<Long>
     for (number in workItems) {
         separated {
             val item = panels.items[number]
-            linked("#$number", item?.webUrl ?: panels.settings.workItemAddress?.replace("{id}", "$number"))
+            linked("${ItemRef(panels.tracker, number)}", item?.webUrl ?: panels.settings.workItemAddress?.replace("{id}", "$number"))
             if (item == null) +" ${message("dependencyPanel.unread")}"
         }
     }

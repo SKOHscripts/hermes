@@ -34,6 +34,7 @@ import com.skohscripts.hermes.core.forecast.stateCosts
 import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.wip.holidays.Workdays
@@ -171,12 +172,13 @@ internal fun barState(risk: Risk) = when (risk) {
     Risk.EMPTY, Risk.OK -> null
 }
 
-/** The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` without a profile's `dependencies`. */
-internal class VersionDashboard(val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?)
+/** The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` without a profile's `dependencies`; its [tracker] is named when the product has several (product R43). */
+internal class VersionDashboard(val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?, val tracker: String? = null)
 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
 internal fun versionDashboard(
     profile: Profile, release: String, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>, historyRead: Boolean, snapshots: List<BurnPoint>,
+    tracker: String? = null,
 ): VersionDashboard? {
     val releases = releases(profile, items, milestones, today, durations, historyRead)
     val row = releases.rows.firstOrNull { it.release == release } ?: return null
@@ -187,7 +189,7 @@ internal fun versionDashboard(
         val numbers = own.map { it.number }.toSet()
         goNoGo(all.filter { it.id in numbers }, all, dependencies.nearFinalStates, row.dueDate, row.slip(row.projectedEnd))
     }
-    return VersionDashboard(releases, row, series.lastOrNull(), burnupChart(series, today, row.dueDate, row.projectedEnd, row.forecastP50, row.forecastP85), gate)
+    return VersionDashboard(releases, row, series.lastOrNull(), burnupChart(series, today, row.dueDate, row.projectedEnd, row.forecastP50, row.forecastP85), gate, tracker)
 }
 
 private fun points(line: List<ChartPoint>) = line.joinToString(" ") { "${it.x},${it.y}" }
@@ -238,7 +240,10 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
 internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section("dashboard") {
     val row = dashboard.row
     val milestone = row.milestone
-    h2 { +message("dashboard.heading", row.release) }
+    h2 {
+        +message("dashboard.heading", row.release)
+        ofTracker(dashboard.tracker)
+    }
     // The line under the title: the risk first, then the dates of the milestone and the way to the tracker.
     p(SECONDARY) {
         risk(row, dashboard.releases.overlaps[row.release])
@@ -330,7 +335,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
                     val name = message("gate.${check.check.name.lowercase()}")
                     val detail = when {
                         check.ok -> row.dueDate?.toString().takeIf { check.check == GateCheck.DUE_DATE_SET }
-                        check.items.isNotEmpty() -> check.items.joinToString(", ") { "#$it" }
+                        check.items.isNotEmpty() -> check.items.joinToString(", ") { "${ItemRef(dashboard.tracker, it)}" }
                         check.count != null -> message("gate.${check.check.name.lowercase()}.failed", check.count!!)
                         else -> null
                     }

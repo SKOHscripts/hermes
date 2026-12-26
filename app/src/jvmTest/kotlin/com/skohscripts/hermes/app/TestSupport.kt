@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitHub
 import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
@@ -13,6 +14,8 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
+import io.ktor.server.application.Application
+import java.time.LocalDate
 
 const val TEST_TOKEN = "glpat-RECOGNISABLE-test-token"
 
@@ -50,6 +53,10 @@ internal fun inClear(env: Map<String, String>): Map<String, String> = env.also {
 }
 
 internal fun writing(profile: Profile, store: LocalStore) = DryRun(store, profile.deliveryTracker, byDefault = false)
+
+/** The page of the work items of a [profile] alone, whose tracker HERMES may write to: it reads the cache of [store] only. */
+internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice: Notice, today: () -> LocalDate = LocalDate::now) =
+    backlogPage(listOf(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store))), store, notice, today = today)
 
 private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
 
