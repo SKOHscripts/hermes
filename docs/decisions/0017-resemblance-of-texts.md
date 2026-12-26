@@ -1,8 +1,8 @@
 # The resemblance of texts: by words first, a small model adjusted on the installation, other models on request
 
-Status: proposed on 2026-12-26. Issue: #222.
+Status: accepted on 2026-12-26. Issue: #222.
 
-It would replace decision [0014](0014-text-model.md), whose points 1 and 2 did not hold when they were measured. Its
+It replaces decision [0014](0014-text-model.md), whose points 1 and 2 did not hold when they were measured. Its
 points 3 and 4 are kept, one part of the fourth reopened (§ Changes to earlier decisions).
 
 ## Context
@@ -52,7 +52,39 @@ English.
 - **The words need neither their stem nor their pairs** once the character sequences are there: +0.2 [-1.4; +1.8]
   for single words as written. The method then depends on no language.
 
-Why the models are weak here, as far as the trackers tell, on all their linked issues: a static model averages every
+### What the subject labels and the comments add
+
+On 2026-12-26, when the owner approved this decision, they asked that the training read four things: titles,
+descriptions, comments and labels, above all the labels that say a **subject**, since they point at the part of the
+code that is touched. The same replay was run with them. A comment counts from the day it was written; the labels are
+those of the day of the measure. Five of the seven trackers name
+parts of the software in their labels; those labels were picked by hand from their names.
+
+| Method | French | English | All | Gap |
+|---|---|---|---|---|
+| Words and characters, titles and descriptions (as above) | 51.6 | 42.2 | 47.6 | |
+| Words and characters, comments and subject labels too, no model | 55.5 | 46.2 | 51.5 | +4.0 [+1.9; +6.1] |
+| **The same, with the model trained on the four things** | 57.2 | 49.3 | **53.8** | +6.2 [+4.0; +8.3] |
+
+| Subject found without reading it, five trackers, 1,265 issues | Right |
+|---|---|
+| The most frequent subject | 22.3 |
+| Words and characters | 63.8 |
+| With the model trained on titles, descriptions, comments and links | 67.6 |
+| **With the model trained on the subject labels too** | **69.4** |
+
+- **The subject labels are the best addition measured**: +3.0 [+1.4; +4.7] on the links without any model.
+- **All labels together do worse than the subjects alone**, -1.2 [-2.2; -0.3]: a type or a state says nothing of what
+  an issue is about.
+- **The training on the subjects teaches the subjects**: 69.4 against 67.6, +1.8 [+0.4; +3.3]. It does not by itself
+  find more links.
+- **The comments bring little**: +0.7 [-0.7; +2.2], within the noise.
+- **The model adds +2.2 [+1.0; +3.5] on the links** once the subjects are read. It passes the margin of 5 % on three
+  trackers out of seven for the links, and on the five that have subjects for finding the subject.
+
+### Why the models are weak
+
+As far as the trackers tell, on all their linked issues: a static model averages every
 word of a text, and loses to the words on the longer half of the texts (34.8 against 40.7) while it equals them on the
 shorter half (36.6 against 37.0). In one tracker every issue speaks of the same product, so that two issues drawn at
 random already look alike to some models. And a recorded link often says "same work", not "same meaning": between 2 %
@@ -63,13 +95,14 @@ suspected, are not the reason: without them, the words and the static model lose
 
 1. **The resemblance by words is the method of HERMES, and needs no download.** It compares the single words, without
    accents, and the sequences of 3 to 5 characters inside the words, each weighed by its rarity in the project, the
-   two scores counting the same. It works from the first refresh, in any language written with spaces.
+   two scores counting the same. The subject labels add a third score, counting as much. It works from the first
+   refresh, in any language written with spaces.
 2. **A small static model is adjusted on the history of the installation.** The model is
    `minishlab/blink-multilingual-64M` (MIT), 256 dimensions, one byte each: 64 MB. At each training HERMES starts
-   again from the vectors as published, and moves them so that linked work items come closer, and a title and its own
-   description too. It is to be written in common Kotlin, without a native runtime, and must give the same vectors to
-   the bit for the same base and the same seed (R16). The adjusted vectors are added to the words and characters,
-   never used alone.
+   again from the vectors as published, and learns from the titles, the descriptions, the comments and the subject
+   labels: linked work items come closer, a title and its own description too, and work items of one subject too. It
+   is to be written in common Kotlin, without a native runtime, and must give the same vectors to the bit for the
+   same base and the same seed (R16). The adjusted vectors are added to the words and characters, never used alone.
 3. **Models are packs, downloaded on request.** The package holds none. A pack is offered with its use, its size, its
    licence and its source record:
 
@@ -84,7 +117,8 @@ suspected, are not the reason: without them, the words and the static model lose
    package. The request names the pack and carries nothing of the installation. On a machine without that access, the
    administrator gives the file. HERMES never fetches a pack by itself.
 5. **A pack serves only where it wins.** Each pack in place passes the gate of R11 on the installation's own history,
-   against the words and characters; the best one is used, one at a time, and the learning page gives the scores.
+   use by use, against the words, the characters and the subject labels; the best one is used, one at a time, and the
+   learning page gives the scores.
 6. **The two transformers come after the adjusted model, and only if they are worth their runtime.** They need a
    native runtime (ONNX Runtime), whose size was not measured, and their last bits may change from one processor to
    another, against R16. They are built only if, on the reference base, one of them beats point 2 by the margin of R11,
@@ -92,6 +126,12 @@ suspected, are not the reason: without them, the words and the static model lose
 7. **A threshold belongs to a method.** The fixed 0.6 and 0.9 of R30 and R31 do not survive a change of method: almost
    no linked pair reaches 0.6 by words, while every pair drawn at random passes it with `multilingual-e5-small`. The
    thresholds are set for each method, from what the replay shows.
+8. **The labels that say a subject are named, not guessed.** They are the themes of the profile, with their
+   sub-themes, and the labels that a new key of the profile names. The labels of workflow, priority and type are left
+   out.
+9. **The training is in view.** A page "Training" says at any time where the model is, what it learned from, its
+   scores with and without it, how they move from one training to the next, and what it finds and misses. A training
+   leaves a record, without any text, that the page reads.
 
 ## Set aside
 
@@ -105,12 +145,13 @@ suspected, are not the reason: without them, the words and the static model lose
 - **Going on from the last adjusted vectors** instead of starting again: the same score, -0.2 [-0.7; +0.4], but a
   result that depends on every training before it, which R16 forbids.
 - **Adjusting the model of decision 0014** instead of `blink-multilingual-64M`: lower by 0.9 [0.1; 1.8] in the mix.
+- **Reading every label**: worse than the subjects alone (§ What the subject labels and the comments add).
 - **`blink-8M`**, English only, 8 MB: as good as the multilingual one in English (46.1 against 46.2). One static
   model for every language is simpler; it stays a candidate if the size matters.
 
 ## Changes to earlier decisions
 
-- [0014](0014-text-model.md) becomes "superseded by 0017" when this one is accepted. Its point 3, the source record,
+- [0014](0014-text-model.md) is superseded by this one. Its point 3, the source record,
   is kept for each pack: the record ships with HERMES, so that it is read before the download. Its point 4 is reopened
   on one part, "never a download by an installation": a person may now ask for one. The rest of it stands, and no
   text, count or name of the installation leaves the machine.
@@ -134,6 +175,8 @@ suspected, are not the reason: without them, the words and the static model lose
   this table.
 - A link counts as known from the creation of the later of its two issues, since the day it was recorded was not read.
   In use, some links come later, so the adjusted model learns a little less early than here.
+- The labels were read as they are today: some were added after the link. Two trackers have no or few subject labels,
+  and stand in the averages all the same.
 - People often find a related issue with a search by words, which favours the words in the recorded links.
 - The rarity of the words was computed on each whole tracker, for every method alike.
 - The mixes of the table were measured with stemmed words and pairs of words, which score as the single words of

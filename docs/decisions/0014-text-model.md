@@ -1,6 +1,6 @@
 # The text model: a static multilingual model, shipped with its source record
 
-Status: accepted on 2026-12-24. Issue: #222.
+Status: superseded by 0017 on 2026-12-26. Issue: #222.
 
 ## Context
 
