@@ -99,7 +99,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   links to it, one sentence that says what the page is for, and the list of what can be done there; then a link
   "Documentation" to the documentation site. The tile of a page that the role
   may not read is not a link and names the right it needs (`roles-permissions.md` R11); a shared view has the tiles
-  of its pages only (`exports-and-sharing.md` R11). The navigation of every page starts with "Home". Any path or
+  of its pages only (`exports-and-sharing.md` R11). Above the tiles stands the banner of `desktop.md` R5, when it applies.
+  The navigation of every page starts with "Home". Any path or
   method that no page answers gets 404 (CFG-12, CFG-33).
 - **R12.** (moved to `backlog.md` R1 on 2026-12-19, where the page reads the cache)
 - **R13.** (withdrawn on 2026-12-19: the page reads the cache, and a tracker that cannot be read is the notice of a

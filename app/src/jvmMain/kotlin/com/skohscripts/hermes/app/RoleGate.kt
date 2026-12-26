@@ -134,7 +134,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         (path == "/refresh" || path == "/refresh/history") && !read -> Permission.DELIVERY_READ
         under("/milestones", "/themes", "/sync") -> if (read) Permission.DELIVERY_READ else Permission.PROJECT_MANAGE
         under("/work-items", "/categorisation", "/to-do", "/report") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
-        path == "/settings" || path == "/settings/secrets" -> Permission.OWN_SETTINGS
+        path == "/settings" || path == "/settings/secrets" || path == "/settings/menu-entry" -> Permission.OWN_SETTINGS
         path == "/history" && read -> Permission.HISTORY_READ
         // What the base holds is read with the delivery; what changes it is the administrator's (machine-learning R35).
         path == "/learning" && read -> Permission.DELIVERY_READ

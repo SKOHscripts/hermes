@@ -348,6 +348,29 @@ class LaunchTest {
         }
     }
 
+    /** desktop R5: a start writes no entry; one with a window from an image proposes it, a demo, a start without window or outside an image does not. */
+    @Test
+    fun proposesTheMenuEntryOfAnImage() = runTest {
+        val profile = listOf("--profile", exampleProfile())
+        val image = Path.of("/opt/hermes/bin/hermes")
+        suspend fun proposed(appPath: Path?, args: List<String>): Pair<Boolean, HttpStatusCode> {
+            val running = assertIs<Launch.Running>(launch(args, env + DISPLAY, MemoryKeyring(), out::add, err::add, Machine(appPath, window = { FakeWindow() }) { }) { null })
+            return try {
+                HttpClient().use { client ->
+                    val address = "http://127.0.0.1:${running.port}"
+                    ("Add HERMES to the applications menu" in client.get("$address/").bodyAsText()) to client.post("$address/settings/menu-entry").status
+                }
+            } finally {
+                running.stop()
+            }
+        }
+        if (System.getProperty("os.name").startsWith("Linux")) assertTrue(proposed(image, profile).first)
+        for ((appPath, args) in listOf(image to profile + "--no-window", image to listOf("--demo"), null to profile)) {
+            assertEquals(false to HttpStatusCode.NotFound, proposed(appPath, args), "$appPath $args")
+        }
+        assertFalse(Files.exists(dataDirectory(env).resolveSibling("applications")))
+    }
+
     /** desktop R7: the roles file next to the image is taken when the data folder has none, and the one of the data folder first. */
     @Test
     fun takesTheRolesOfTheImage() = runTest {

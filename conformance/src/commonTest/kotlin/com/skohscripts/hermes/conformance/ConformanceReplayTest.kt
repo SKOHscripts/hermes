@@ -756,13 +756,13 @@ class ConformanceReplayTest {
             } ?: JsonNull
         },
         ("desktop" to "appBrowser") to cases { input -> appBrowser(input.text("forced"), input.strings("installed")!!)?.let(::JsonPrimitive) ?: JsonNull },
-        // The rewrite is named "HERMES", without the accent of the reference (desktop § Decisions): the other fields are compared.
+        // The rewrite is named "HERMES", without the accent of the reference, and its icon is a file of the image (desktop § Decisions): the other fields are compared.
         ("desktop" to "desktopEntry") to { fixture ->
             for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
                 val expected = case["expected"]!!.jsonObject["fields"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
-                val entry = desktopEntryFields(case["input"]!!.jsonObject.text("executable")!!)
-                assertEquals(expected - "Name", entry - "Name", case["id"]!!.jsonPrimitive.content)
-                assertEquals("[Desktop Entry]", desktopEntry("x").lines().first())
+                val entry = desktopEntryFields(case["input"]!!.jsonObject.text("executable")!!, "/icon.png")
+                assertEquals(expected - "Name" - "Icon", entry - "Name" - "Icon", case["id"]!!.jsonPrimitive.content)
+                assertEquals("[Desktop Entry]", desktopEntry("x", "y").lines().first())
             }
         },
         ("exports-and-sharing" to "csvCellSafe") to cases { input -> input["value"]!!.jsonPrimitive.let { if (it.isString) JsonPrimitive(csvSafe(it.content)) else it } },

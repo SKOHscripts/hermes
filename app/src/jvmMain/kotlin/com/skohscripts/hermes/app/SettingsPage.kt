@@ -15,6 +15,7 @@ import com.skohscripts.hermes.storage.ProtectionFile
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
@@ -282,14 +283,14 @@ private const val PROFILE_FORM = "profile"
  * The settings page (settings R1 to R5): the profile of [file] as a form, and the secrets of [profile] in [keyring].
  * A demo has no [file]: it shows no form.
  */
-internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder: Path?, env: Map<String, String>, keyring: Keyring?, notice: Notice, door: Door? = null) {
+internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder: Path?, env: Map<String, String>, keyring: Keyring?, notice: Notice, door: Door? = null, menu: MenuOffer? = null) {
     /** The secrets under the name that the file gives, where the next start looks for them (R5). */
     fun secrets(): List<Secret> = secretsOf(file?.let { runCatching { parseProduct(Files.readString(it)).single() }.getOrNull() } ?: profile)
     val sections = listOf("" to PROFILE_RULES.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
         PROFILE_RULES.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to PROFILE_RULES.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
 
     /** The page; [sent] is a form that was refused, with its [problems] (R3). */
-    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: List<String>, states: List<Pair<Secret, SecretState>>) {
+    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: List<String>, states: List<Pair<Secret, SecretState>>, entry: EntryState?) {
         pageHead(message("settings.pageTitle"))
         page("/settings", viewer) {
             h1 { +message("settings.heading") }
@@ -328,6 +329,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                 }
                 p { button(type = ButtonType.submit) { +message("settings.secrets.save") } }
             }
+            entry?.let { menuSettings(it) }
             if (viewer != null && Permission.ADMIN_SETTINGS !in viewer.permissions) return@page
             door?.let { encryption(it) }
             h2 { +message("settings.profile") }
@@ -403,12 +405,14 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
 
     fun stored(): JsonObject? = file?.let { runCatching { Json.parseToJsonElement(Files.readString(it)) as? JsonObject }.getOrNull() }
     fun states() = if (keyring == null) emptyList() else secrets().map { it to stateOf(it, env, keyring) }
+    suspend fun entry(call: ApplicationCall) = withContext(Dispatchers.IO) { menu?.takeUnless { fromAnotherMachine(call) }?.entry?.state() }
 
     routing {
         get("/settings") {
             val (json, found) = withContext(Dispatchers.IO) { stored() to states() }
+            val entry = entry(call)
             val shown = notice.take()
-            call.respondHtml { settings(call.viewer, shown, json, { json?.at(it) != null }, emptyList(), found) }
+            call.respondHtml { settings(call.viewer, shown, json, { json?.at(it) != null }, emptyList(), found, entry) }
         }
         post("/settings/profile") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -436,7 +440,8 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             }
             if (problems != null) {
                 val found = withContext(Dispatchers.IO) { states() }
-                return@post call.respondHtml(HttpStatusCode.BadRequest) { settings(call.viewer, null, sent, { fields["has:$it"] != null || RULES[it]?.required == true }, problems, found) }
+                val entry = entry(call)
+                return@post call.respondHtml(HttpStatusCode.BadRequest) { settings(call.viewer, null, sent, { fields["has:$it"] != null || RULES[it]?.required == true }, problems, found, entry) }
             }
             notice.set(message("settings.saved"))
             call.seeOther("/settings")

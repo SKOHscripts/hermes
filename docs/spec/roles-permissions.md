@@ -138,7 +138,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/history` | `history.read` | |
   | `/learning` | `delivery.read` | |
   | `/settings` | `settings.own` | |
-  | `/settings/secrets` | | `settings.own` |
+  | `/settings/secrets`, `/settings/menu-entry` (`desktop.md` R5) | | `settings.own` |
   | `/links` and under | `links.read` | `links.write` |
   | `/release-notes` and under | `releaseNotes.read` | `releaseNotes.write` |
   | `/refresh`, `/refresh/history` | | `delivery.read` |
