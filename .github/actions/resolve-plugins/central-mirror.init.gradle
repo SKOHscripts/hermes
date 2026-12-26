@@ -1,0 +1,13 @@
+// Maven Central refuses the requests of some runners, "HTTP 429" (#64). For the rest of the job, Google's mirror of it takes
+// its place (docs/spec/continuous-integration.md R9). gradle/verification-metadata.xml checks each file, wherever it comes from.
+def useMirror = { repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { repository ->
+        if (repository.url.host == 'repo.maven.apache.org') {
+            repository.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+        }
+    }
+}
+beforeSettings { settings ->
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+}

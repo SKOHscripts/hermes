@@ -17,7 +17,7 @@ def jobs(workflow: str) -> dict:
 
 class CiTest(unittest.TestCase):
     def test_gradle_jobs_resolve_the_plugins_first(self):
-        """continuous-integration R9: a job that runs Gradle resolves the plugins first, in three tries with the info log."""
+        """continuous-integration R9: a job that runs Gradle resolves the plugins first, in three tries with the info log, from the mirror after the first."""
         gradle = {}
         for workflow in sorted(path.name for path in (ROOT / ".github" / "workflows").glob("*.yml")):
             for name, body in jobs(workflow).items():
@@ -35,7 +35,14 @@ class CiTest(unittest.TestCase):
         action = (ROOT / ".github" / "actions" / "resolve-plugins" / "action.yml").read_text(encoding="utf-8")
         self.assertIn("using: composite", action)
         self.assertIn("for try in 1 2 3; do", action)
-        self.assertIn("./gradlew --no-daemon --info $([ \"$try\" -gt 1 ] && echo --refresh-dependencies) help", action)
+        self.assertIn("./gradlew --no-daemon --info help", action)
+        self.assertNotIn("--refresh-dependencies", action)  # it asks for every file again, where the requests are refused
+        # The mirror replaces Maven Central once a try has failed, and the build checks the files it gives.
+        self.assertLess(action.index("--info help"), action.index("central-mirror.init.gradle"))
+        mirror = (ROOT / ".github" / "actions" / "resolve-plugins" / "central-mirror.init.gradle").read_text(encoding="utf-8")
+        self.assertIn("'https://maven-central.storage-download.googleapis.com/maven2/'", mirror)
+        verification = (ROOT / "gradle" / "verification-metadata.xml").read_text(encoding="utf-8")
+        self.assertIn("<verify-metadata>true</verify-metadata>", verification)
         self.assertIn("tail -n 300", action)
         self.assertIn("::warning title=", action)
         self.assertIn("issue 64", action)
