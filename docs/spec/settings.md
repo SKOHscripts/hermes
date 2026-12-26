@@ -32,7 +32,7 @@ changes without opening a specification.
 #### The settings page
 
 - **R1.** `GET /settings`, for "own settings", says where the settings live: the profile file and the data
-  folder. It then shows the secrets (R5) and, for "settings and roles", the form of the profile (R2) and a link
+  folder. It then shows the secrets (R5), the entry of the applications menu (`desktop.md` R5) and, for "settings and roles", the form of the profile (R2) and a link
   to the roles. In a demo, which has no profile file and no keyring, it says "The demo has no settings to
   change." and shows no form (CFG-01, CFG-02, CFG-29).
 - **R2.** The form of the profile has one section per part of the profile, in the order of the profile's keys:

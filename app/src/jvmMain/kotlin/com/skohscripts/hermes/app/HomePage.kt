@@ -23,18 +23,20 @@ internal const val DOCUMENTATION = "https://skohscripts.github.io/hermes/"
 /**
  * The home page (skeleton R11): one tile per page that the navigation shows to the viewer, under its heading. It
  * is the page shown after an unlock, so it says what the unlock left to say (encryption R10); while the delivery tracker has
- * [noToken], it says so to whoever can give one (skeleton R8).
+ * [noToken], it says so to whoever can give one (skeleton R8). It proposes the entry of the applications [menu] (desktop R5).
  */
-internal fun Application.homePage(notice: Notice? = null, noToken: Boolean = false) {
+internal fun Application.homePage(notice: Notice? = null, noToken: Boolean = false, menu: MenuOffer? = null) {
     routing {
         get("/") {
             val viewer = call.viewer
             val shown = notice?.take()
+            val proposed = menu?.proposed(call)
             call.respondHtml {
                 pageHead(message("home.pageTitle"))
                 page("/", viewer) {
                     h1 { +message("home.heading") }
                     lastNotice(shown)
+                    proposed?.let { menuProposal(it) }
                     if (noToken && (viewer == null || Permission.OWN_SETTINGS in viewer.permissions)) {
                         p {
                             +message("home.noToken")

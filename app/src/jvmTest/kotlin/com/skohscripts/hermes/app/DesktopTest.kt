@@ -87,28 +87,6 @@ class DesktopTest {
         opened(machine = Machine(appPath = null) { throw IOException("no program") })
     }
 
-    /** desktop R5: the entry and the icon are written in the user's data home for the launcher that started, written again for another launcher, and not at all outside an image; a home that cannot be written stops nothing. */
-    @Test
-    fun writesTheDesktopEntry() {
-        val entry = folder.resolve("data/applications/hermes.desktop")
-        val icon = folder.resolve("data/icons/hicolor/scalable/apps/hermes.svg")
-        installDesktopEntry(null, env())
-        assertFalse(Files.exists(entry))
-
-        installDesktopEntry(Path.of("/opt/apps/hermes/bin/hermes"), env())
-        assertEquals(
-            "[Desktop Entry]\nType=Application\nName=HERMES\nExec=\"/opt/apps/hermes/bin/hermes\"\nIcon=hermes\nStartupWMClass=HERMES\nTerminal=false\nCategories=Utility;Development;\n",
-            Files.readString(entry),
-        )
-        assertTrue(Files.readString(icon).startsWith("<svg "), Files.readString(icon))
-        // An image that moved, with a name to escape.
-        installDesktopEntry(Path.of("/home/a \"b\$/bin/hermes"), env())
-        assertTrue("Exec=\"/home/a \\\"b\\\$/bin/hermes\"\n" in Files.readString(entry), Files.readString(entry))
-
-        val blocked = Files.writeString(folder.resolve("file"), "")
-        installDesktopEntry(Path.of("/opt/apps/hermes/bin/hermes"), mapOf("XDG_DATA_HOME" to "$blocked"))
-    }
-
     /** desktop R6: why a start failed is kept in the data folder and said on the error output; the file is opened when nobody reads that output. */
     @Test
     fun keepsWhyAStartFailed() {

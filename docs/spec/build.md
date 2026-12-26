@@ -300,7 +300,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 ### Out of scope / deferred
 
 - **Installers** (`.deb`, `.rpm`): the portable image is enough to run HERMES and closest to the single executable
-  of the reference (DSK-01); its desktop entry and its icon are written by the application (`desktop.md` R5).
+  of the reference (DSK-01); its entry in the applications menu is written by the application, on request (`desktop.md` R5).
 - **Windows and macOS**: not built until a user needs them (decision 0003).
 - **The check that the shared catalog keys are equal.** `core` compiles the shared holidays module of wip from the
   submodule's sources ("Business rules and data", decision 0011); comparing the keys both catalogs share,

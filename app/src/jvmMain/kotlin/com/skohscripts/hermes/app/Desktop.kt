@@ -3,7 +3,6 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.desktop.APP_BROWSERS
 import com.skohscripts.hermes.core.desktop.WINDOW_CLASS
 import com.skohscripts.hermes.core.desktop.appBrowser
-import com.skohscripts.hermes.core.desktop.desktopEntry
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.html.respondHtml
@@ -146,22 +145,6 @@ internal class InstanceLock private constructor(private val channel: FileChannel
             }
             return null
         }
-    }
-}
-
-/** Writes the desktop entry of the launcher [appPath] and its icon in the user's data home (desktop R5); a failure stops nothing. */
-internal fun installDesktopEntry(appPath: Path?, env: Map<String, String>) {
-    if (appPath == null) return
-    try {
-        val home = dataDirectory(env).parent
-        val entry = home.resolve("applications/hermes.desktop")
-        val icon = home.resolve("icons/hicolor/scalable/apps/hermes.svg")
-        Files.createDirectories(entry.parent)
-        Files.writeString(entry, desktopEntry("$appPath"))
-        Files.createDirectories(icon.parent)
-        Machine::class.java.getResourceAsStream("/logo.svg")?.use { Files.write(icon, it.readAllBytes()) }
-    } catch (e: IOException) {
-        // The application runs without its entry.
     }
 }
 

@@ -32,7 +32,7 @@ kotlin {
         jvmMain {
             resources.srcDir(exampleProfile)
             resources.srcDir(suiteTheme)
-            resources.srcDir(rootProject.layout.projectDirectory.dir("assets")) // the icon of the desktop entry (docs/spec/desktop.md R5)
+            resources.srcDir(rootProject.layout.projectDirectory.dir("assets")) // the icon of the window (docs/spec/desktop.md R1)
             dependencies {
                 implementation(project(":providers"))
                 implementation(project(":storage"))

@@ -3,13 +3,14 @@
 _Role: HERMES as an application of the desktop: its window, one instance per data folder, how it quits, its desktop
 entry, and what a failed start leaves. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/desktop/Desktop.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Desktop.kt`, `AppWindow.kt` and `WebWindow.kt` beside it,
-`app/src/jvmMain/resources/assets/window/`. Tests: `DesktopTest.kt`, `AppWindowTest.kt`, `LaunchTest.kt`,
-`ConformanceReplayTest.kt`._
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Desktop.kt`, `AppWindow.kt`, `WebWindow.kt` and `MenuEntry.kt` beside
+it, `app/src/jvmMain/resources/assets/window/`. Tests: `DesktopTest.kt`, `AppWindowTest.kt`, `MenuEntryTest.kt`,
+`LaunchTest.kt`, `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-19 (#164), with a window of its own since 2026-12-26 (#303, decision 0023). The application image and its release are in `build.md`; the command
+Status: implemented on 2026-12-19 (#164), with a window of its own (#303, decision 0023) and the entry of the menu
+proposed (#304) since 2026-12-26. The application image and its release are in `build.md`; the command
 line, the port and the host rule in `skeleton.md`; the network mode in `exports-and-sharing.md`.
-Tickets: #24, #164, #303.
+Tickets: #24, #164, #303, #304.
 
 ## 1. Business need
 
@@ -73,14 +74,27 @@ once, and stops from its window.
   installation waits for its passphrase, or for the choice of its protection, the pages of `encryption.md` show the
   button, and `POST /quit` is answered to the machine itself.
 
-#### The desktop entry
+#### The entry of the applications menu
 
-- **R5.** At each start with a window from an application image, HERMES writes the desktop entry
-  `applications/hermes.desktop` of the user's data home (`$XDG_DATA_HOME`, `~/.local/share` by default), and its
-  icon `icons/hicolor/scalable/apps/hermes.svg`: the type "Application", the name "HERMES", the launcher that
-  started it as command, between quotes, the icon "hermes", the window class of R1, no terminal, and the
-  categories "Utility" and "Development". The entry follows an image that moved; a failure to write it stops
-  nothing (DSK-15).
+- **R5.** HERMES has an entry in the applications menu when its user asks for it (DSK-15). Started with a window from an
+  application image, and not as a demo, on Linux, it looks at what the menu opens and gives to who has "own settings", on
+  the machine itself:
+  - on the home page, a banner: without an entry, "Add HERMES to the applications menu, with its icon?" and the button
+    "Add"; when the entry opens another copy, a version extracted elsewhere for example, "The applications menu opens
+    another copy of HERMES. Make it open this one?" and the button "Update"; with either, "No thanks", after which the
+    banner does not come back;
+  - on the settings page, under "Applications menu", which of the three states applies, and the buttons "Add" or "Update"
+    when the menu does not open this copy, and "Remove" when it opens one.
+
+  Each button says what it did, or why it could not. Removing counts as "No thanks"; adding and updating take the refusal
+  back, so that the next copy is proposed.
+- **R12.** On Linux the entry is the file `applications/hermes.desktop` of the user's data home (`$XDG_DATA_HOME`,
+  `~/.local/share` by default), executable: the type "Application", the name "HERMES", the launcher that started this copy
+  as command, the icon that the image holds, `lib/hermes.png`, the window class of R1, no terminal, and the categories
+  "Utility" and "Development". The entry starts a copy whose path holds spaces or the characters that the format reserves. The entry opens this copy when its
+  command starts with that launcher, options after it included. A file of that name without the window class of HERMES is
+  another application's: HERMES neither counts it, nor replaces it, nor removes it. Replacing or removing an entry written
+  by HERMES 0.7.0 or before also deletes its icon, `icons/hicolor/scalable/apps/hermes.svg`.
 
 #### A start that fails
 
@@ -113,6 +127,10 @@ once, and stops from its window.
 - **HERMES is closed while it writes to the tracker**: it stops as with "Quit". What was written stays, the rest is not.
 - **A second launch may not take the focus**: a desktop may announce that HERMES is ready instead of bringing its window
   to the front.
+- **The Python version writes the same file at each start of its window**: the menu then opens that version, which HERMES
+  sees as another copy, and proposes to update.
+- **The copy that the entry opens was deleted**: the entry stays in the menu and opens nothing, until another copy is
+  started, which proposes to update it.
 - **Two windows on the same data folder**, a demo beside HERMES: the second keeps nothing between two starts, which no
   page asks for.
 
@@ -143,9 +161,12 @@ once, and stops from its window.
 - R11: what each key does, on a French keyboard too (`AppWindowTest.kt::readsTheKeys`).
 - By hand, on a virtual screen, as they need a toolkit: the save dialog of R9, given up and accepted; the window brought
   back by a second launch (R3); the look of the pages, light and dark (R10).
-- R5: the entry and the icon written, rewritten for another launcher, nothing written outside an image
-  (`DesktopTest.kt::writesTheDesktopEntry`, and the replay of the fixture `desktop/desktopEntry` by
-  `ConformanceReplayTest.kt`).
+- R5: the banner and the part of the settings page in each state, what each button does and says, the refusal kept, the
+  right asked, another site refused (`MenuEntryTest.kt::proposesTheEntryOfTheMenu`); nothing written by a start, nothing
+  proposed by a demo, without window or outside an image (`LaunchTest.kt::proposesTheMenuEntryOfAnImage`).
+- R12: the entry written, updated and removed, that of 0.7.0 with its icon, a path of reserved characters, the entry of
+  another application left as it is (`MenuEntryTest.kt::writesTheEntryOfTheMenu`, and the replay of the fixture
+  `desktop/desktopEntry` by `ConformanceReplayTest.kt`).
 - R6: the file of a refused start and of an unforeseen failure, opened with a window
   (`DesktopTest.kt::keepsWhyAStartFailed`).
 - R7: the roles of the image taken when the data folder has none, and those of the data folder first
@@ -161,7 +182,8 @@ once, and stops from its window.
   taken port and failed.
 - **The release, its smoke test, the content of the image and the developer launch** (DSK-01, DSK-19, DSK-20,
   DSK-21, DSK-23): `build.md`.
-- **Installers, Windows and macOS**: #305.
+- **Installers, Windows and macOS**: #305. An installer brings its own entry; until then every image is a portable copy.
+- **An icon on the desktop itself**: each Linux desktop has its own way; the entry can be pinned to the dock.
 - **Searching in the page, and printing it**: the engine of the window has neither; the exports are there to be printed,
   and a browser can open the address that HERMES prints.
 - **Remembering the size of the window**: it opens at 1280 × 900, or at the size of a smaller screen.
@@ -171,10 +193,12 @@ once, and stops from its window.
 ### Design
 
 - `core`, package `desktop`, `Desktop.kt`: `APP_BROWSERS` and `appBrowser`, the choice of R1 and R2;
-  `desktopEntryFields` and `desktopEntry`, the entry of R5.
+  `desktopEntryFields` and `desktopEntry`, the text of the entry of R12.
 - `app`, `Desktop.kt`: `Machine`, what a launch asks of the machine (the launcher of the image, its window, starting a
-  program), replaced in tests; `withWindow`, the starts of R1; `openWindow`; `InstanceLock`; `installDesktopEntry`;
-  `startFailure`. `Main.kt` takes the lock before the store, and waits for the quit; `quitRoute` of `Desktop.kt` is R4.
+  program), replaced in tests; `withWindow`, the starts of R1; `openWindow`; `InstanceLock`; `startFailure`. `Main.kt` takes the lock before the store, and waits for the quit; `quitRoute` of `Desktop.kt` is R4.
+- `app`, `MenuEntry.kt`: `MenuEntry`, what a system does its own way: the state, creating, removing; `LinuxEntry`, the one
+  there is, given by `menuEntry`; `MenuOffer`, the refusal, kept in the store as the setting `menuEntryRefused` of the
+  application; the banner, the part of the settings page and the route, which know no system.
 - `app`, `AppWindow.kt`: `AppWindow`, what the rest of HERMES knows of the window, and what the server does for it: R9 is
   a step of the answers, which gives the body of an attachment to the window and answers 204, so that the page stays,
   whatever the method of the request; R10 is `tokens.css` with its dark values taken out of their condition, and `app.css`
@@ -194,6 +218,7 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 | `hermes --no-window` | Starts and opens nothing (R1). |
 | `HERMES_BROWSER`, `HERMES_NO_BROWSER` | R2. |
 | `POST /quit` | Stops the application started with a window (R4). |
+| `POST /settings/menu-entry` | Fields `do` (`create`, `remove` or `refuse`; 400 otherwise) and `from`, the page to come back to, `/` or `/settings` (R5). |
 
 ### Traceability
 
@@ -202,7 +227,7 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 | R1, R2 | `core/.../desktop/Desktop.kt`, `app/.../Desktop.kt`, `WebWindow.kt` | `DesktopTest.kt`, `ConformanceReplayTest.kt` |
 | R8, R9, R10, R11 | `app/.../AppWindow.kt`, `WebWindow.kt` | `AppWindowTest.kt` |
 | R3, R4, R7 | `app/.../Desktop.kt`, `Main.kt` | `LaunchTest.kt` |
-| R5 | `core/.../desktop/Desktop.kt`, `app/.../Desktop.kt` | `DesktopTest.kt`, `ConformanceReplayTest.kt` |
+| R5, R12 | `core/.../desktop/Desktop.kt`, `app/.../MenuEntry.kt`, `HomePage.kt`, `SettingsPage.kt` | `MenuEntryTest.kt`, `LaunchTest.kt`, `ConformanceReplayTest.kt` |
 | R6 | `app/.../Desktop.kt`, `Main.kt` | `DesktopTest.kt` |
 
 ### Decisions and pitfalls
@@ -224,12 +249,22 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 - **A lock of the system, not a probe**: the reference wrote its port and its process in a file and asked the
   port whether HERMES answered; a file locked by the process cannot be left behind by a crash. The file is never
   deleted: deleting a lock file lets two launches each lock one of its two lives.
+- **The entry is proposed, no longer written at each start** (2026-12-26, #304, the owner's request: as Kairos does, its
+  `raccourci-portable.md`). Writing at each start repaired an image that moved, as the reference does (DSK-15), but it
+  gave the menu to whichever copy started last, a build under test included, and to people who had not asked.
+- **What the entry says, not a file of state**: Kairos notes what it created. The window class says that HERMES wrote the
+  entry, and its command which copy it opens: the entries of the versions before this one are recognised too.
+- **The icon is a file of the image**, by its path, as in Kairos: a name of icon needs a copy in the icon theme, which a
+  desktop may read at the next session only. It goes with the copy, as the command does.
 - **The name of the entry is "HERMES"**, without the accent of the reference's: the name of the rewrite
-  everywhere. The replay of `desktop/desktopEntry` compares the other fields.
+  everywhere. The replay of `desktop/desktopEntry` compares the fields other than the name and the icon.
 - **A failed start opens a text file**, not a dialog: no toolkit to start, and the file is the one R6 writes.
 - **No delay before the window** (DSK-08): the server listens when the launch returns.
 - **Pitfall**: the engine takes the name of the window class from an internal class of JavaFX,
   `com.sun.glass.ui.Application`; the check of the image in CI reads the class of the window.
+- **Pitfall**: GNOME looks for the program of an entry before it reads the codes of its command, so it finds none when the
+  path holds a percent, `hermes%200.8` for example, although the format writes it `%%`. The command of such a path starts
+  with `env` (seen with GLib 2.90, 2026-12-26).
 - **Pitfall**: a browser of the family already running under the same profile takes the new window in its
   process; the profile of its own in the data folder avoids it.
 

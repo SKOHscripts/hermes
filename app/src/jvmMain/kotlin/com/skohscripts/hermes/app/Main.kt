@@ -490,10 +490,13 @@ private suspend fun serve(
             window = desktop.window
             this.dryRun = { (tracker.writes || requests?.writes == true) && dryRun.on }
         }
-        homePage(notice, noToken = tokens.any(String::isEmpty))
+        // A demo keeps nothing, not even a refusal; a start without window has no desktop to change.
+        val menu = if (desktop.window && demo == null) menuEntry(desktop.machine.appPath, desktop.env)?.let { MenuOffer(it, store) } else null
+        menu?.let { menuEntryRoute(it, notice) }
+        homePage(notice, noToken = tokens.any(String::isEmpty), menu)
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
-        settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door)
+        settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door, menu)
         refreshRoute(profile, tracker, store, notice, err, record, ready.trackers)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err)
@@ -572,7 +575,6 @@ private suspend fun serve(
     lock?.runs(Instance(port, window = false))
     if (desktop.window) {
         server.application.quitRoute(running.quit)
-        installDesktopEntry(desktop.machine.appPath, desktop.env)
         val folder = dataDirectory(desktop.env)
         val opened = withContext(Dispatchers.IO) {
             openWindow("http://$HOST:$port/", desktop.env, folder, desktop.machine, window, shown = { out("The window is open.") }, closed = { running.quit.complete(Unit) })
