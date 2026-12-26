@@ -1,0 +1,531 @@
+# Products: several trackers steered as one
+
+_Role: the product a profile describes, made of one or more trackers on any mix of providers: how a work item is named
+across them, how each tracker keeps its own words while HERMES compares them, how the linked subjects, the releases
+and the people of the product are found and confirmed, and how the estimates use the whole product without losing
+precision. Files covered: none yet; § Design names the planned ones. Tests: none yet; § Success criteria names them._
+
+Status: specified on 2026-12-26, not implemented; approved by the owner on 2026-12-26. Ticket: #255.
+
+Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
+[0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
+agents), [0005](../decisions/0005-provider-capabilities.md) (capabilities),
+[0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (corrected dates, origin of the figures).
+
+## 1. Business need
+
+### Problem and goal
+
+A product is rarely planned in one place. The [wip] suite is planned in three repositories; another team has its code
+in GitLab, its requests in Redmine and its support in Jira. HERMES reads one project of one tracker. Four things are
+lost:
+
+- **what blocks from elsewhere**: a work item that waits for another tracker looks ready. In the suite, 27 of the 58
+  blocking links join two repositories;
+- **what is the same subject**: the same work opened in three trackers, a work item moved from one to another, a theme
+  that bears two names;
+- **the real end of a release**: when several trackers deliver together, the last one gives the date, and it is often
+  not the main one (41 of 71 releases measured);
+- **the real load of a person** who works in several trackers.
+
+The goal: one HERMES for the whole product. Each tracker keeps its own words, workflow and releases. HERMES finds what
+links them, compares them on a common scale, and gives figures that are at least as precise as those of each tracker
+taken alone.
+
+### Users and roles
+
+- **The steering person** reads every page over the whole product or one tracker, and confirms or refuses the links,
+  the subjects and the releases that HERMES proposes (right `issues.write`).
+- **The administrator** (right "settings and roles") declares the trackers, their access and their tokens, and
+  confirms the people (R32).
+- **A team member** reads the pages, as today.
+- **An autonomous agent** (0010) uses the pages like a person, within the access of each tracker (R7).
+- No new right: the rights of [`roles-permissions.md`](roles-permissions.md) hold for the whole product.
+
+### Requirements
+
+#### The product and its trackers (lot 1)
+
+- **R1.** When a profile holds a `product` object, HERMES steers the trackers it lists, from 1 to 20, of which one at
+  least has the role "delivery". A profile with `deliveryTracker`, and `requestTracker` if any, stays valid: it is a
+  product of one delivery tracker and at most one request tracker, whose access is "write". A profile that holds both
+  forms is refused: "product: a profile lists its trackers in product, or names them in deliveryTracker and
+  requestTracker, not both".
+- **R2.** When the product has one delivery tracker, the pages are as they are without this spec: no column, no filter
+  and no prefix for the tracker.
+- **R3.** When the product has several trackers, HERMES writes a work item `<name of the tracker>#<number>`, for
+  example `wip#73`, and for Jira its own key, `ABC-12`. The name is 1 to 16 lowercase letters, digits or hyphens,
+  unique in the product.
+- **R4.** When two work items of two trackers have the same number, HERMES never mistakes one for the other, on a page,
+  in an address, in a link, in a backup, in an export or in the learning base. A work item is identified by the
+  address and the project of its tracker and by its number.
+- **R5.** When HERMES reads the conventions of a tracker (its workflow states, its priorities, its themes, its
+  criteria, its queues, its near-final states, its texts of the blocked-by section), it takes those the profile gives
+  for the product, and in their place, key by key, those that the `context` of the tracker gives. A key that a tracker
+  may not change (§ Interfaces) is refused in a `context`, with its name.
+- **R6.** When HERMES reaches a tracker, it uses the secret of that tracker, kept as `settings.md` says. A tracker
+  without its secret is not read: the pages say "<name>: no token, not read", and the others are read.
+- **R7.** When HERMES is about to write to a tracker whose access is "read", the default in `product`, it sends
+  nothing and answers "<name> is read-only in the profile". The pages show no form that would write to it. The lock
+  stands before every connector, for a person, for WALL-E and for an agent alike (0010).
+
+#### Reading the trackers (lot 1)
+
+- **R8.** When a refresh or a synchronisation runs, HERMES reads every tracker of the product, 4 at once at most. A
+  tracker that fails keeps the data and the day of its last reading, and the others are refreshed. The page says
+  "<name> could not be read: <what the tracker said>. Its data is from <day and hour>."
+- **R9.** When a tracker answers that its limit of requests is reached, HERMES waits as long as the tracker says, 60 s
+  at most in all. Beyond, it stops reading this tracker and says "<name> asks to wait until <hour>".
+- **R10.** When a figure rests on a tracker last read more than 24 hours before the others, it says "<name> read on
+  <day>".
+- **R11.** When a work item was moved from a tracker of the product to another, HERMES keeps the one it became, and
+  counts it once: with the day the first was created, and never as closed on the day it was moved. The move is known
+  from the tracker (§ Business rules, what each provider gives). Where the tracker does not say it, two items with the
+  same title, the same description and the same second of creation are proposed as "Moved" (R23), and count twice until
+  a person confirms.
+- **R12.** When a work item was closed without being done, HERMES counts it closed, but never as delivered: not in the
+  throughput, nor in the samples, the durations, the progress or the past releases. This is told by the reason the
+  tracker gives (not planned, duplicate, rejected), or by one of the labels of the key `notDelivered`.
+
+#### The common scale (lot 2)
+
+- **R13.** When a page shows a work item, its state, its priority, its labels and its release are written as its
+  tracker writes them. HERMES translates only to compare, to order, to count and to filter over several trackers.
+- **R14.** When HERMES compares the **states** of two trackers, it compares their queues (`work-queues.md` R2 and R3),
+  each state being mapped by the profile. A state that the profile maps to no queue takes the queue of its category
+  when the tracker has categories: "next to start" for to do, "development" for in progress; an open item without
+  state goes to "to qualify", as today.
+- **R15.** When HERMES compares the **priorities** of two trackers, it compares their rank in the scale of their
+  tracker, 1 for the highest. A tracker whose scale is longer or shorter may give the rank of each of its priorities
+  in the key `priorityRanks`; an item without priority comes after every other, as today.
+- **R16.** When HERMES compares the **criteria** (type, and any other of `categorisation.md`), two criteria of the same
+  name are the same criterion. Two values are the same when what follows their prefix is the same, compared without
+  case, accents, spaces or hyphens, or when the key `equivalents` says so. A criterion may be given as a list of
+  labels, for a tracker whose labels have no prefix.
+- **R17.** When the weights of two trackers have different units (points, hours, or none), HERMES never adds them. The
+  weights are totalled by tracker, and over the product the progress and the forecasts count work items.
+
+#### Linked subjects (lots 1 and 2)
+
+- **R18.** (lot 1) When a tracker gives a native link, or a parent, whose other end is in another tracker of the
+  product, HERMES reads it like a link inside a tracker: the blocker counts as a blocker (`dependencies.md` R6 and R7),
+  the child stands under its parent, and the queues order the two items (`work-queues.md` R4).
+- **R19.** (lot 1) When the other end is outside the product, HERMES shows it with its address, and its title and state
+  when the tracker gives them. An open blocker outside the product blocks; one whose state is unknown is "unread", and
+  blocks too.
+- **R20.** (lot 1) When the description or a comment of a work item holds the address of a work item of the product, or
+  its reference as its provider writes it (`group/project#12`, `owner/repository#12`, `ABC-12`), HERMES shows the two
+  items as "mentioned", on both. A mention blocks nothing.
+- **R21.** (lot 2) When two work items of two trackers look like **the same work**, HERMES
+  proposes the link "Same work". Both were created within 30 days of each other, one at least is open or was closed in
+  the last 30 days, and they have the same title (compared as in R16) or a closeness of 0.55 or more (§ Business
+  rules). A pair already linked, mentioned or refused is not proposed. Items of three trackers or more make one
+  proposal.
+- **R22.** (lot 2) When the page of a work item is asked for "Closest items in the other trackers", HERMES gives the 3
+  closest of each other tracker, with their title, their state and the words that count most. They are a help to
+  search: nothing says they are linked.
+- **R23.** (lot 2) When a person confirms a proposal, they choose what it is: "same work", "moved", "relates to",
+  "blocks" or "is blocked by". When they refuse it, it is never proposed again. The answer is kept with its day.
+- **R24.** (lot 2) When a link between two trackers is confirmed or added by hand, HERMES writes it, in this order:
+  as a native link when the two trackers share a provider and an address, the connector can write it, and the access
+  allows it; else, for a blocker, as a line of the blocked-by section of the blocked item (`dependencies.md` R13),
+  with the full address of the blocker, when that tracker may be written; else in HERMES only. The page says which:
+  "written in <name>" or "known to HERMES only".
+- **R25.** (lot 2) When work items are the same work in several trackers, the lists show them together, the first one
+  opened followed by the others. Each still counts as one work item: the work is done in each tracker.
+- **R26.** (lot 1) When an open work item waits for a blocker in another tracker, the page "Product" lists it under
+  "Waiting for another tracker", the longest wait first: the item, the blocker, its state, its assignee, its release
+  with its due date, and the days waited.
+
+#### Subjects, releases and people of the product (lot 2)
+
+- **R27.** When two trackers have a theme of the same name, their prefixes left out (compared as in R16), it is one
+  **subject** of the product. The administrator may add to a subject the themes, or the labels, that bear another name
+  in a tracker. The page of a subject shows its items from every tracker.
+- **R28.** When the administrator adds a label to a subject, HERMES gives the labels of the tracker in the order of
+  their closeness to the subject by the texts of their items, under "Closest by their texts". It selects none.
+- **R29.** When milestones of several trackers deliver together, they are one **product release**: at once when the
+  provider shares one milestone between projects; otherwise when a person confirms it. HERMES proposes to group the
+  milestones that have the same title or the same version number. A person may also make a product release by hand,
+  from milestones, from parent work items with all their descendants, or both, and give it a name and a due date.
+  HERMES writes nothing of it to the trackers.
+- **R30.** When HERMES counts a product release, it counts each work item once, even when it is in it by its milestone
+  and by its parent. A parent whose children are counted is not counted itself. The due date is the one given by hand,
+  else the latest of its milestones.
+- **R31.** When a product release changes, by a milestone or an item added or taken away, the change is in its burn-up
+  and in its scope growth (`forecast.md` R30 and R31), like that of a release.
+- **R32.** When the same person has an account in several trackers, HERMES makes them one: at once for the same username
+  at the same address; otherwise when the administrator confirms it. HERMES proposes the accounts that have the same
+  username or the same displayed name, and never reads, asks for or keeps an e-mail address.
+
+#### Estimates over the product (lot 3)
+
+- **R33.** When a product release has open work items, HERMES forecasts it tracker by tracker: in each trial, it draws a
+  past week, the same one for every tracker, and takes from each tracker's remaining items what that tracker closed in
+  that week (`forecast.md` R3 and R4). The end of the trial is the end of the last tracker to finish. The page gives
+  P50, P85 and P95, and for each tracker its own dates and the share of the trials in which it is the last.
+- **R34.** When a tracker of the release has no usable sample (fewer than 2 closings in the 26 weeks of the
+  window), or was never read, HERMES gives no date for the whole. It gives "at the earliest" the dates of the others,
+  and "without <name>: <reason>".
+- **R35.** When a product release has a past of its own kind (5 delivered product releases, or 20 releases within
+  reach), its dates are corrected as `machine-learning.md` R64 says, a product release counting as one release.
+- **R36.** When an open item of a release waits for a blocker in another tracker, and the blocker is planned later than
+  the P85 date of the release (by the P85 of the blocker's own release, else by its due date), the page says "This date
+  does not hold: <item> waits for <blocker>, planned on <day>". When the blocker has no date, it says "<item> waits for
+  <blocker>, which has no date".
+- **R37.** When a figure is learned for a work item or a release of a tracker, the past of the tracker is completed by
+  that of the other trackers of the product, whose weight is bounded: 30 examples in all for a duration, 5 releases in
+  all for a date, however many there are. The past of the product is itself completed in the same way, with the same
+  bound, by that of the other projects within reach. The figure says how many examples come from the tracker, from the
+  product and from elsewhere. This replaces the first two sentences of `machine-learning.md` R10.
+- **R38.** When the reach of a use is chosen (`machine-learning.md` R67), "the projects of the product" is a choice. It
+  is the default for the texts and the labels; the dates and the durations keep "every selected project".
+- **R39.** When a training or a replay ends, HERMES compares, for each tracker and each use, the reach in place with
+  "this project only", on at least 50 resolved cases (15 releases for the dates). When the reach loses, the whole
+  95 % interval being against it, this tracker goes back to its own history for this use, and the page "Training" says
+  "<use>: <name> learns alone, the product cost it <x> points [<low> ; <high>]". It is measured again at each training.
+  With fewer cases, the reach stays, and the page says "not checked yet: <n> of 50 cases".
+- **R40.** When HERMES suggests a label, a theme or a release for a work item, the value is one that exists in its
+  tracker, in the words of that tracker. The examples of the others count through the common scale (R16, R27). The
+  classifier has weights common to the product and weights of the tracker.
+- **R41.** When the load by person is on (`machine-learning.md` R33 and R34), a person has one line, with their open
+  items and the work that remains over every tracker, and the part of each tracker. HERMES suggests no assignee, and
+  ranks no one.
+- **R42.** When "Where this comes from" is opened on a figure of the product (`machine-learning.md` R66), it has one
+  line by tracker: the number of items, the day it was read, the pace taken, and the share of the trials in which it
+  ended last.
+
+#### The pages (lots 1 and 2)
+
+- **R43.** (lot 1) When the product has several trackers, every page that lists or counts work items covers them all,
+  has the filter "Tracker" (all by default, kept in the address), and a column with the name of the tracker. The
+  exports have the same column.
+- **R44.** (lot 1, then 2) When `GET /product` is requested, HERMES answers the page "Product · HERMES", in this order:
+  the trackers (name, provider, access, last reading, open items, closed in the last 4 weeks, next release); "Waiting
+  for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
+  the administrator, R32), each with its reason. A product of one tracker has no such page, and its address answers
+  404.
+- **R45.** (lot 2) When "To do" covers several trackers, the queues are one list, ordered as `work-queues.md` R5 to R7
+  on the common scale (R14, R15). The initiatives may take subjects of the product.
+- **R46.** (lot 2) When the weekly report covers several trackers, its figures are those of the product, with the part
+  of each tracker, and it has the list of R26.
+- **R47.** (lot 1) When a provider lacks what a column, an action or a page needs, this is hidden for its items only,
+  and the page "Product" says what is absent and why (0005).
+
+### Business rules and data
+
+**What a tracker of a product is.** One project of one provider at one address. Two projects of the same GitLab are two
+trackers. A group of projects is not a tracker: its projects are listed one by one.
+
+**Closeness of two texts** (R21, R22, R28): the mean of two cosines, between 0 and 1, on the title and the description
+without code, addresses or references. The first is on the words and pairs of words, reduced to their stem, the second
+on the sequences of 3 to 5 characters. Each word weighs by its rarity in the product. This is the comparison by words
+of `machine-learning.md` R32, without the subjects and without the pack: a threshold needs a scale that does not move
+from one installation to another. For R22 the order also takes the subjects and the pack in place.
+
+**What each provider gives.** Read in the documentation of each provider on 2026-12-26; what is marked "to check" was
+not found there, and is settled by the spec of the connector. A connector declares what it gives (0005); a line that
+says "none" is hidden (R47).
+
+| Need | GitLab | GitHub | Redmine | Jira |
+|---|---|---|---|---|
+| Number | in the project | in the repository | in the whole instance | in the project, with its key |
+| State | labels, open or closed | labels, open or closed | status, with a "closed" flag | status, with 3 fixed categories |
+| Closed without being done (R12) | a label | the closing reason "not planned" | a status | the resolution (to check) |
+| Moved (R11) | `moved_to_id` | the item leaves the repository, and its old address leads to the new one | the project changes, the number stays (to check) | the key changes (to check) |
+| "Blocks" links | issue links, across projects; the edition needed is to check | dependencies, across repositories | relations, across projects when the instance allows it | issue links between any two items (across projects, to check) |
+| Parent and children | the work-item hierarchy | sub-issues, 100 by parent, 8 levels, across the repositories of one owner | subtasks | the parent (to check) |
+| Link to another system | the text | the text | the text | remote links, with an address and a title |
+| Releases | milestones of a project or of a group, with a start and a due date | milestones of a repository, a due date only | versions, a due date only, shared between projects when chosen | versions, with a start and a release date, several by item |
+| Weight | on paid editions | none | estimated hours | a field of the instance |
+| History | events of labels, states and milestones | the timeline | journals | the changelog, 1,000 items by request |
+| People | username | username | identifier and name | account identifier; the e-mail may be hidden |
+| Limit of requests | set by the instance | 5,000 by hour and by token; a "not modified" answer is free | set by the instance | 429 with the seconds to wait |
+
+- A GitHub milestone, like a Redmine version, has no start date: the start of the release is the day its first item
+  entered it, else the day it was created.
+- A Jira item with several versions belongs to the first version not released, by date; without one, to the last.
+- GitHub lists pull requests with the issues: they are left out.
+
+**Bounds and defaults.** 20 trackers; 4 read at once; 60 s of waiting (R9); 24 hours (R10); 30 days and 0.55
+(R21); 3 items (R22); 2 closings (R34); 30 examples and 5 releases (R37); 50 cases and 15 releases (R39).
+
+**The suite, as the example.** Its profile is committed (0010), as `profiles/suite.json`:
+
+| | wip | hermes | kairos |
+|---|---|---|---|
+| Provider, role, access | GitHub, delivery, read | GitHub, delivery, read | GitHub, delivery, read |
+| Type (R16) | the labels `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
+| State (R14) | `needs-decision`, `needs-spec` and `deferred`: "to specify"; no label: "next to start" | the same | the same |
+| Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as a criterion | the same, and its own labels as a criterion |
+| Releases | the versions of wip | the phases | the versions of Kairos |
+| Priority, weight, assignee | none: hidden (R47) | none | none |
+
+Its product releases are the steps of the suite: each is an epic of wip with its sub-issues in the three repositories
+(R29, by the parent). A sandbox repository joins it with the access "write" when the agents write (0010).
+
+### Errors and edge cases
+
+- *No tracker can be read*: the pages show the last data of each, with its day. At the first start, "Nothing was read
+  yet" with the reason by tracker.
+- *A tracker taken out of the profile*: its items leave the pages at the next start; its backups and what was learned
+  stay, as for a project that is no longer followed (`storage.md`, `machine-learning.md` R8). Its links become links
+  outside the product (R19).
+- *A tracker renamed in the profile*: the name is only shown; the data, kept by address and project, stays.
+- *Two trackers with the same address and project*: the profile is refused, "product: <a> and <b> are the same
+  project".
+- *A cycle of blockers across trackers*: treated as inside a tracker (`work-queues.md` R4, `dependencies.md` R38).
+- *A link written on one side when the other refuses*: nothing is undone; the page says what was written and what was
+  not, and the link stays "known to HERMES only" for the part refused.
+- *A work item deleted or made private in its tracker*: it leaves the cache at the next refresh; the links that named
+  it become "unread" and are listed under "To confirm" with "no longer readable".
+- *A proposal on an item that is closed since*: it is withdrawn when both are closed for more than 30 days.
+- *Hundreds of same titles* ("test", "update"): a title of one word, and a title that more than 5 items of a tracker
+  bear, propose nothing by themselves; the closeness still can.
+- *A person with two accounts in one tracker*: two people, until the administrator joins them.
+- *A tracker in another language*: the closeness by words is low between two languages, so few pairs are proposed; the
+  names, the links and the mentions are not affected.
+
+### Non-functional requirements
+
+- **Precision**: over the replays of an installation, no figure of a tracker is worse, beyond its 95 % interval, than
+  the same figure learned on this tracker alone (R39).
+- **Performance**, on the JVM with 4 cores and 8 GB of memory, for 10 trackers and 50,000 work items of which 5,000
+  open: any page in under 1 s from the cache; the proposals of R21 recomputed in under 10 s, in the background, after
+  a refresh; the forecast of a product release over 10 trackers, 10,000 trials, in under 1 s.
+- **Reading**: a refresh asks for the links and the children only of the items that changed since the last reading, or
+  that say they have some. On GitHub, a refresh of the suite when nothing changed costs fewer than 20 requests.
+- **Privacy**: no e-mail address; the accounts joined (R32) stay in the local database, in no export and in no file of
+  the learning base saved on request.
+- **Security**: a token goes only to the address of its tracker; an address found in a text is never requested unless
+  it is that of a tracker of the product.
+- **Compatibility**: a profile of today opens with no change, and its database is migrated without losing a row.
+
+### Success criteria
+
+- R1, R3, R5: the two forms, the names, the context over the shared conventions, the refusals
+  (`ProductProfileTest.kt::readsAProduct`, `::readsTheProfileOfOneTracker`, `::refusesBothForms`,
+  `::takesTheContextOfTheTracker`).
+- R2: with one tracker, every page is the same, byte for byte, as before
+  (`ProductPagesTest.kt::changesNothingForOneTracker`).
+- R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
+  `ProductStoreTest.kt::keepsEqualNumbersApart`).
+- R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
+  (`ProductAccessTest.kt::skipsATrackerWithoutToken`, `::sendsNoWriteToAReadOnlyTracker`).
+- R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
+  `::waitsAsTheTrackerAsks`, `::saysAnOldReading`).
+- R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
+  (`ProductItemsTest.kt::countsAMovedItemOnce`, `::countsNoDeliveryForNotPlanned`).
+- R13 to R17: two trackers with different scales, criteria without prefix, points and hours
+  (`CommonScaleTest.kt::comparesTheQueues`, `::comparesTheRanks`, `::joinsTheCriteria`, `::neverAddsTwoUnits`).
+- R18, R19, R20: a blocker, a parent and a mention across trackers and outside the product
+  (`CrossLinksTest.kt::blocksAcrossTrackers`, `::placesAChildUnderItsParent`, `::showsALinkOutsideTheProduct`,
+  `::readsTheMentions`).
+- R21, R22, R23: the pairs of a set of invented texts, the refusals kept
+  (`SameWorkTest.kt::proposesTheSameWork`, `::proposesNothingUnderTheThreshold`, `::neverProposesARefusal`,
+  `::givesTheClosestItems`); on the public texts of the measures, at least 90 % of the pairs proposed are the same work
+  (acceptance step A2).
+- R24, R25, R26: the three places a link is written, the grouped lines, the waiting list
+  (`CrossLinksTest.kt::writesTheLinkWhereItCan`, `ProductPagesTest.kt::groupsTheSameWork`,
+  `::listsWhatWaitsForAnotherTracker`).
+- R27 to R32: `ProductGroupsTest.kt::joinsTheThemesOfOneName`, `::ordersTheLabelsByTheirTexts`,
+  `::proposesTheReleasesOfOneName`, `::countsAnItemOnce`, `::recordsTheScopeOfAProductRelease`,
+  `::joinsTheAccountsOfOnePerson`, `::readsNoEmail`.
+- R33, R34, R36: the last tracker gives the end, the same seed the same dates, a tracker without sample, a blocker
+  planned later (`ProductForecastTest.kt::endsWithTheLastTracker`, `::drawsTheSameWeeks`,
+  `::givesNoWholeDateWithoutATracker`, `::saysTheDateThatDoesNotHold`).
+- R35, R37, R38, R39: `ProductLearningTest.kt::correctsAProductRelease`, `::boundsTheWeightOfTheOthers`,
+  `::reachesTheProductForTheTexts`, `::goesBackToItsOwnHistoryWhenTheProductHarms`.
+- R40, R41, R42: `ProductLearningTest.kt::suggestsTheWordsOfTheTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`,
+  `OriginTest.kt::saysTheShareOfEachTracker`.
+- R43 to R47: `ProductPagesTest.kt::filtersByTracker`, `::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
+  `::reportsTheProduct`, `::saysWhatAProviderLacks`.
+- Performance: `ProductBudgetTest.kt`, kept out of the default run.
+
+Acceptance, by the owner:
+
+- **A1.** The suite profile is opened on the three repositories, read-only. The page "Product" gives the same open
+  issues, epics and blockers as the Gantt of wip on the same day, and scenario S13 is replayed.
+- **A2.** On the texts of the public projects used for the measures, kept out of the repository, the proposals of R21
+  are read one by one.
+- **A3.** On the same projects, the replay of R33 finds the figures of decision 0019 again, within 3 points.
+
+### Out of scope / deferred
+
+- **Creating the same label, milestone or work item in several trackers at once**: HERMES groups, it does not copy.
+- **Synchronising the content of two work items** that are the same work: each team keeps its own.
+- **The effect of a blocker of another tracker inside the draws** (R33): to measure once 50 such blocked items have a
+  recorded history; R36 says the risk until then.
+- **A calendar of working days by tracker or by person**: the product has one, that of `forecast.md` R15.
+- **A suggested assignee**: excluded by decision 0013 and `machine-learning.md` R34.
+- **The Jira connector, and Redmine as a delivery tracker**: a spec of their own, after the three lots; the table of
+  § Business rules says what they will give.
+- **Trackers of the product in the exchange with Kairos** (#200): the contract names a work item by its address, which
+  is enough.
+
+## 2. Technical solution
+
+### Design
+
+- `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/`, pure:
+  - `Product.kt`: `Product(name, trackers)`, `TrackerId(apiUrl, project)`, `ProductTracker(id, name, provider, role,
+    access, context)`, `ItemRef(tracker, number)`;
+  - `Context.kt`: the shared conventions with those of a tracker over them, key by key (R5);
+  - `CommonScale.kt`: queue, rank, criterion and unit of an item (R13 to R17);
+  - `CrossLinks.kt`: links, parents and mentions between trackers, and where a link can be written (R18 to R20, R24);
+  - `SameWork.kt`: titles, closeness, proposals (R21, R22);
+  - `Groups.kt`: subjects, product releases, people (R27 to R32);
+  - `ProductForecast.kt`: the trials by tracker over the same weeks, and the dates that do not hold (R33 to R36).
+- `DeliveryTracker.kt` stays the interface of **one** tracker. A `ProductReader` in `app` holds one connector by
+  tracker, each behind the lock of its access (R7), the write lock and the dry run, in this order.
+- The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
+  keep their numbers and run once by tracker. They receive the state of the blockers of other trackers as
+  `ItemRef` with a status, as they receive the requests today (`dependencies.md` R26).
+- The engines that read several trackers (queues, forecast, report, themes, panels) take `ItemRef`. The compiler shows
+  each place: `ItemRef` has no conversion from or to a number.
+- `providers/`: a connector of GitHub Issues, specified with #46. Each connector adds to its capabilities "links across
+  projects", "closing reason", "moved items" and "parents across projects".
+
+### Data model and migrations
+
+The cache, the settings, the backups, the links and the learning base are already kept by tracker and project
+(`storage.md` R6, R9 and R17, `machine-learning.md` R5): no row changes its key. One migration of the database adds:
+
+| Table | Holds |
+|---|---|
+| `item_link` | the links between trackers: the two items, the kind, the source (native, mentioned, confirmed), where it is written, the day |
+| `proposal_answer` | the proposals answered: the kind, the two sides, confirmed or refused, the day |
+| `product_subject`, `product_subject_label` | the subjects made by hand and their labels by tracker |
+| `product_release`, `product_release_part` | the product releases, their milestones and parents by tracker |
+| `person`, `person_account` | the people made of several accounts |
+
+What belongs to the product is kept under the `name` of the profile. The learning base gains nothing: the product of a
+project is read from the profile at each training.
+
+### Interfaces
+
+The profile, in place of `deliveryTracker` and `requestTracker`:
+
+```json
+{
+  "name": "example-product",
+  "product": {
+    "trackers": [
+      {"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4",
+       "project": "example-group/app", "role": "delivery", "access": "write"},
+      {"name": "site", "provider": "github", "apiUrl": "https://api.github.com",
+       "project": "example-org/site", "role": "delivery",
+       "context": {"dependencies": {"priorityScale": ["high", "low"]}, "priorityRanks": {"low": 3},
+                   "notDelivered": ["duplicate"], "weightUnit": "none"}},
+      {"name": "requests", "provider": "redmine", "apiUrl": "https://requests.example.org",
+       "project": "example", "role": "requests"}
+    ]
+  }
+}
+```
+
+| Key of a tracker | Meaning | Default | Bounds |
+|---|---|---|---|
+| `name` | the short name (R3) | required | 1 to 16 of `a-z`, `0-9`, `-`; unique |
+| `provider` | the connector | required | `gitlab`, `github`, `redmine`; `jira` with its connector |
+| `apiUrl`, `project` | the address and the project | required | the pair is unique |
+| `role` | `delivery` or `requests` | `delivery` | one `delivery` at least |
+| `access` | `read` or `write` (R7) | `read` | |
+| `context` | what differs from the shared conventions (R5) | nothing | the keys below |
+
+A `context` may hold `dependencies`, `workQueues` and `categorisation.criteria` as they are at the top of the profile,
+and `priorityRanks` (R15), `equivalents` (R16), `notDelivered` (R12) and `weightUnit` (`points`, `hours` or `none`,
+R17). It may not hold `forecast`, `learning`, `priorities`, `weeklyReport` or the rest of `categorisation`: these
+belong to the product.
+
+Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, or refuse);
+`GET /product/subjects/<id>`; `POST /product/subjects`, `/product/releases`, `/product/people` and the same with
+`/<id>` and `/<id>/delete`. The address of a work item takes the name of its tracker,
+`/work-items/<name>/<number>/edit`; the current one stays for a product of one tracker. Every page takes
+`tracker=<name>`, repeated for several.
+
+### Traceability
+
+| Req. | Code | Tests |
+|------|------|-------|
+| R1 to R5 | `core/product/Product.kt`, `core/product/Context.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json` | `ProductProfileTest.kt`, `ItemRefTest.kt` |
+| R6 to R10 | `app/ProductReader.kt`, `core/HeldTracker.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt` |
+| R11, R12 | `core/product/Product.kt`, the connectors | `ProductItemsTest.kt` |
+| R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
+| R18 to R20, R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
+| R21 to R23 | `core/product/SameWork.kt` | `SameWorkTest.kt` |
+| R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
+| R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
+| R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
+| R25, R26, R43 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
+
+### Decisions and pitfalls
+
+- **By tracker, then the last to finish** (2026-12-26). One pot held its P85 20 times in 100: it lets the fast tracker
+  finish the work of the slow one. Corrected by the past it holds 87 times in 100, against 77 by tracker, with 11 % more
+  error [-2; +27], a gap that stays uncertain; but it cannot say which tracker ends last. Drawing the same weeks for all
+  costs nothing and keeps the slow weeks common to a product (holidays, incidents); measured, it changes the error by
+  1 % only.
+- **A bounded total rather than a weight by example** (2026-12-26, amends 0018). At 0.5 by example, 5,000 examples of
+  others drown 100 of its own, and at 300 the figure jumps when they are dropped. Bounded at 30, the others matter for
+  a young tracker and fade by themselves.
+- **The replay decides by tracker** (2026-12-26). On average the product costs nothing. For the type of a work item, one
+  tracker of 13, with 30 examples of its own, fell from 65 to 35 right in 100 with those of the others, and an average
+  hides it.
+- **Names before texts for the labels** (2026-12-26). The texts put the right label first 16 to 72 times in 100: enough
+  to order a list, far too little to choose.
+- **0.55 and 30 days** (2026-12-26). 50 of 54 pairs right, read one by one; under 0.55 half are wrong; over 30 days they
+  are chores that come back. The threshold is not a setting: a person who refuses is heard at once.
+- **The same work counts in each tracker** (2026-12-26): it is done, reviewed and delivered in each. A moved item is
+  the opposite: one work, two traces.
+- **A move is never guessed** (2026-12-26). In family B of decision 0019, 39 of the 42 pairs with the same title and
+  the same text also have the same second of creation, and are moves. In family A, 14 pairs of 35 have it too, and are
+  the same work opened in each tracker by one gesture. The texts cannot tell the two cases apart.
+- **The two levels of R37 were measured for the durations**, the tracker, the product, then the others. For the dates
+  of the releases, one level was: the others, 5 releases in all. The replay of R39 watches the second.
+- **The number stays inside a tracker** (2026-12-26). Rejected: a text key everywhere, which would touch every engine
+  for no gain; a number of HERMES's own, which nobody could read.
+- **Read by default** (2026-12-26): a tracker added to a product is often another team's.
+- **The place of the lots** (2026-12-26, the owner's choice): lot 1 in Phase 7 with #46; lots 2 and 3 in Phase 8, the
+  second before the waves of 0018.
+- **A blocker without a common native link is written where the team reads it** (2026-12-26, the owner's choice): in the
+  blocked-by section of the blocked item when it may be written (R24). Rejected: HERMES only, which the team of that
+  tracker would never see.
+- **Jira comes after the three lots** (2026-12-26, the owner's choice), once GitHub has proved the model on the suite.
+- **A Redmine number is unique in its instance**, not in its project: two trackers on two projects of one Redmine must
+  not both take an item that moved. The project read with the item decides.
+- **A GitHub issue carries two numbers**: `number`, that people write, and `id`, that the dependencies and the
+  sub-issues ask for. `ItemRef` holds the first; the connector keeps the second to itself.
+
+### Open questions
+
+None. The owner answered the three that were open on 2026-12-26: they are in "Decisions and pitfalls".
+
+### Impacts on existing specs
+
+- [`skeleton.md`](skeleton.md) and `profiles/profile.schema.json`: the `product` object, `context`, the two forms; a
+  second example, `profiles/suite.json`.
+- [`providers.md`](providers.md): R1 (GitHub), R9 (four capabilities), R11 (links to another project, no longer "of the
+  project"), R24 (several request trackers), R30 (the network by tracker).
+- [`storage.md`](storage.md): R9 and R16 (a refresh by tracker), R19 (the workflow state by the context of the tracker),
+  the tables of § Data model.
+- [`dependencies.md`](dependencies.md): R2 and R3 (a full address in the section), R5 (links to another project kept
+  apart instead of ignored), R6 and R7 (the state of a blocker of another tracker), R17 (the mirror stays inside a
+  tracker), R33 to R39 (the panels over the product).
+- [`links.md`](links.md): R1 and R2 (a request of one of several request trackers, items of several delivery trackers).
+- [`work-queues.md`](work-queues.md): R4, R12, R20, R22, R31, R38 (the plan, the initiatives and the capacity over the
+  product).
+- [`backlog.md`](backlog.md): R1, R2, R4, R7, R8, R12, R15, R20 (tracker in the filter, the lists, the exports and the
+  addresses; children across trackers).
+- [`themes.md`](themes.md): R1, R4, R8 (subjects of the product); the writes of R12 to R14 stay by tracker.
+- [`categorisation.md`](categorisation.md): R1 (criteria as a list of labels), R4 to R7 (each tracker its criteria).
+- [`forecast.md`](forecast.md): R1 to R3 (closed without being done), R10 to R13, R16, R25 to R28 (product releases).
+- [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),
+  R21, R35, R61, R64, R67 (the reach "product") and the keys `minimumExamples`, `minimumReleases`, `textsReach`, R33.
+- [`weekly-report.md`](weekly-report.md), [`release-notes.md`](release-notes.md),
+  [`exports-and-sharing.md`](exports-and-sharing.md): the product, with the part of each tracker.
+- [`settings.md`](settings.md): one secret by tracker, the list of trackers in the form.
+- [`guards.md`](guards.md), [`dry-run.md`](dry-run.md): the access of the tracker before the other locks; the dry run by
+  tracker.
+- [`ci-robot.md`](ci-robot.md): WALL-E runs for the tracker of its pipeline only, and names it.
+- [`user-pages.md`](user-pages.md): the pages "What HERMES does" and "Use".

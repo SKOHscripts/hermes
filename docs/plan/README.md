@@ -204,9 +204,16 @@ then shadow run with zero difference, then done.
   HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
   is nothing.
 - Autonomous agents exercise the application on this use case, within bounds specified first (#46).
+- The foundations of a product of several trackers, by
+  [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): one profile that lists them, their
+  access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md).
 
 ### Phase 8: Kairos integration and ML forecasting
 
+- First, the steering of a product over all its trackers, by
+  [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): the linked subjects, the releases and the
+  people of the product, then the estimates over it with the waves below; lots 2 and 3 of
+  [`product.md`](../spec/product.md).
 - [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200), once the contract is in
   SKOHscripts/wip.
 - [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), with the choice of the code to share with
@@ -217,8 +224,10 @@ then shadow run with zero difference, then done.
 - [The learning base recorded from now on and backed up, and proposals from the
   texts](../decisions/0013-learning-record-and-proposals.md) (#215): the comments read, the proposals a person
   applies, the two drifts, the suggested order. The record and the backups come first, in Phase 6 (#218); then
-  one wave by issue: the forecasts (#220), the flow and the order (#221), the proposals from the texts (#222), the
-  load by person (#223). Closing a work item from HERMES is specified on its own (#224).
+  one wave by issue, in the order of
+  [decision 0018](../decisions/0018-corrected-dates-and-origin-of-figures.md): the forecasts, with the corrected
+  dates and the usual additions (#220), the proposals from the texts (#222), the flow and the order (#221), the load
+  by person (#223). Closing a work item from HERMES is specified on its own (#224).
 
 ## Risks
 
