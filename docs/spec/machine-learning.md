@@ -39,6 +39,8 @@ training on the installation and its page), approved by the owner on 2026-12-26,
 [0014](../decisions/0014-text-model.md). [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (the
 corrected dates, the end learned on releases, the origin of every figure, the projects a model learns from, the order
 of the waves) was approved by the owner on 2026-12-26.
+[0021](../decisions/0021-requests-are-followed-not-planned.md) (the requests are followed, never planned) asks for R71
+and R72, written the same day, which wait for the owner's approval (#282).
 
 ## 1. Business need
 
@@ -81,8 +83,9 @@ progress of the releases and their end dates, statistically sound.
 ### Requirements
 
 Each use keeps the number it has in decision 0008 (ML1 to ML6); the uses added by decision 0012 follow (ML7 to
-ML12), then those of decision 0013 (ML13 to ML17). "Learned" is said of a figure that comes from this spec, "current"
-of the figure HERMES gives without it. A "proposal" is a change that HERMES suggests and a person applies.
+ML12), those of decision 0013 (ML13 to ML17), then that of decision 0021 (ML18). "Learned" is said of a figure that
+comes from this spec, "current" of the figure HERMES gives without it. A "proposal" is a change that HERMES suggests and
+a person applies.
 
 #### Switches and limits
 
@@ -390,6 +393,24 @@ of the figure HERMES gives without it. A "proposal" is a change that HERMES sugg
   so they are in no copy (R42), no export and no file saved on request, and "Forget what was learned" deletes them
   (R8). Without comments (`learning.comments` is `false`) or without subject labels, the training reads the rest, and
   the page of R61 says what is missing.
+
+#### The requests of another team (R71, with the first wave; R72, with the second)
+
+Another team treats the requests at its own pace (`product.md` R48). These two uses help to follow them. Neither changes
+the order of the work, nor counts a request as work.
+
+- **R71.** (ML18) When an open work item waits for one or more blockers (`work-queues.md` R4 and R9), HERMES gives the
+  day it becomes **workable**, as a range from P50 to P85: each trial draws the time that is left of every blocker not
+  lifted, and the item becomes workable on the day of the last one; 10,000 trials by default. For a request, what is
+  left is drawn from the time that past requests took to reach a resolved status (`links.md` R11), the days it has
+  already waited counting as in R20; for a work item, it is that of R20. The day is shown where the wait is: the waiting
+  list of "To do", the links and the form of the work item. The order of "To do" is the same with and without it. It
+  asks for 30 past requests; under that, the page says "Workable day not shown: <n> of the 30 past requests needed."
+- **R72.** (ML11) When the profile names a project of the request tracker, HERMES reads the list of its open requests
+  and proposes the links that are missing, in both directions: for a request without link, the work items of R31; for an
+  open work item without link, the 3 requests at most that are closest to it, by the same levels (R32), one that its
+  texts mention (R40) first. "Link" records the link as the page does (`links.md` R4); a refused pair is not proposed
+  again (R47).
 
 #### The training, in view (from the first wave)
 
@@ -1181,6 +1202,10 @@ the others are planned.
   `TrainingRecordTest.kt::recordsTheProjects`).
 - R70: without randomness the trials are the deterministic plan, and give the items a release waits for
   (`EffortForecastTest.kt::equalsThePlanWithoutRandomness`, `EffortForecastTest.kt::givesTheItemsAReleaseWaitsFor`).
+- R71: one drawn duration by blocker, the latest one kept, the days already waited, the sentence under 30, and the same
+  order of "To do" with and without it (`WorkableDayTest.kt::keepsTheLatestBlocker`,
+  `WorkableDayTest.kt::countsTheDaysAlreadyWaited`, `WorkableDayTest.kt::neverChangesTheOrder`).
+- R72: both directions, a mention first, a refusal kept (`SuggestionsTest.kt::suggestsTheMissingLinks`).
 - R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
   `ProgressTest.kt::givesTheRecordOfTheForecasts`).
 - R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`).
@@ -1504,8 +1529,9 @@ The first nine rows exist; the others are planned.
 | R64, R65 | `PastReleases.kt`, `CorrectedDates.kt`, `app` (the pages of the milestones) | `PastReleasesTest.kt`, `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt` |
 | R66 | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R67 to R69 | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
+| R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
 | R25 to R28, R55, R56 | `EffortEstimate.kt`, `Stuck.kt`, `ScopeGrowth.kt`, `Unusual.kt`, `Order.kt` | `EffortEstimateTest.kt`, `StuckTest.kt`, `ScopeGrowthTest.kt`, `UnusualTest.kt`, `OrderTest.kt` |
-| R29 to R32, R51, R52, R58 | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `SuggestionsTest.kt`, `ClassifierTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
+| R29 to R32, R51, R52, R58, R72 | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `SuggestionsTest.kt`, `ClassifierTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
 | R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt`, `SuggestionsTest.kt` |
 | R53, R54 | `Finished.kt`, `app` (work items, milestones, "To do") | `FinishedTest.kt` |
@@ -1863,6 +1889,8 @@ The first nine rows exist; the others are planned.
 
 ### Open questions
 
+- **R71 and R72** are written from the owner's need of 2026-12-26 and wait for their approval (#282). The 30 past
+  requests of R71 are to measure on the reference base.
 - **A learning source on another tracker** than the one of the profile, with its own address and token: today a source
   is on the tracker of the profile (R7). To specify with the second provider (#46); the selection of R67 already names a
   project by its tracker and its path.
@@ -1881,7 +1909,8 @@ To report when a wave is implemented:
 - `storage.md`: the second database file, its copies and its restore; the events recorded at a refresh and at a
   backfill.
 - `providers.md`: R32 answers every comment a person wrote among the notes it reads, where it answers the latest
-  one today; the older comments are read in the background (R28).
+  one today; the older comments are read in the background (R28). For the request tracker: the day a request was
+  created, the days its status changed, and the open requests of a project (R71, R72).
 - `roles-permissions.md`: the right `load.read`, the addresses `/learning`, `/learning/training`,
   `/learning/training/progress`, `/learning/training/selection`, `/learning/training/contributions`, `/load` and the
   new ones of § Interfaces, the inventory tests.

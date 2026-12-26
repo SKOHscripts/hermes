@@ -4,8 +4,8 @@ _Role: the order of the "To do" page as a list to follow from its first line to 
 can be taken, then what becomes possible once the lines above are done. Files covered: none yet; § Design names the
 planned ones. Tests: none yet; § Success criteria names them._
 
-Status: specified on 2026-12-26, not implemented; the owner settled its two open questions the same day. The code waits
-for the owner's approval of this spec and of the "To do" page (#28). Ticket: #198.
+Status: specified and approved by the owner on 2026-12-26, not implemented; the code waits for their verdict on the "To
+do" page (#28). Ticket: #198.
 
 ## 1. Business need
 

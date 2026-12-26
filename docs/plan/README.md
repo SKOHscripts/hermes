@@ -213,6 +213,8 @@ then shadow run with zero difference, then done.
 - The foundations of a product of several trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): one profile that lists them, their
   access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md) (#257).
+- In that product, the request tracker is another team's: HERMES follows its requests through the links and never plans
+  them ([decision 0021](../decisions/0021-requests-are-followed-not-planned.md)).
 - Right after, the first insights, by
   [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#273): the facts that the links and the
   plan already hold; lot 1 of [`insights.md`](../spec/insights.md).
