@@ -23,12 +23,15 @@ const val TOKEN_VARIABLE = "HERMES_DELIVERY_TRACKER_TOKEN"
 
 fun tokenAccount(profileName: String) = "$profileName/delivery-tracker"
 
-/** The token of the profile's delivery tracker: the environment first, then the keyring (skeleton R8). */
-fun resolveToken(env: Map<String, String>, keyring: Keyring, profileName: String): String {
-    env[TOKEN_VARIABLE]?.takeIf { it.isNotEmpty() }?.let { return it }
-    val missing = "no token for the delivery tracker of profile $profileName: give it on the page \"Settings\", run `hermes token set` or set $TOKEN_VARIABLE"
+/** The token of the delivery tracker [name] of [product]: the environment first, then the keyring, where its own place is (skeleton R8, product R6). */
+internal fun resolveToken(env: Map<String, String>, keyring: Keyring, product: Product, name: String = product.trackers.first().deliveryTracker.name): String {
+    val secret = tokenOf(product, name)
+    env[secret.variable]?.takeIf { it.isNotEmpty() }?.let { return it }
+    val alone = product.trackers.size == 1
+    val missing = "no token for ${if (alone) "the delivery tracker" else name} of profile ${product.name}: give it on the page \"Settings\", " +
+        "run `hermes token set${if (alone) "" else " --tracker $name"}` or set ${secret.variable}"
     val stored = try {
-        keyring.get(tokenAccount(profileName))
+        keyring.get(secret.account)
     } catch (e: KeyringException) {
         throw TokenException("$missing\nkeyring: ${e.message}")
     }

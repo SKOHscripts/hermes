@@ -5,7 +5,6 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.conformance.FakeRedmineServer
 import com.skohscripts.hermes.core.DeliveryTracker
-import com.skohscripts.hermes.core.behindAccess
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.RequestTracker
@@ -16,11 +15,11 @@ import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.product.productOf
 import com.skohscripts.hermes.core.profile.MarkerSettings
 import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.writes
-import com.skohscripts.hermes.providers.deliveryTracker
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import com.skohscripts.hermes.storage.InstallationKey
 import com.skohscripts.hermes.storage.KeyUse
@@ -239,15 +238,18 @@ suspend fun launch(
         return Launch.Exit(0).also { checkKeyring(path, product, env, keyring, out) }
     }
     if (profilePath == null && !writeFirstProfile(Path.of(path), out, err)) return Launch.Exit(2)
-    val profile = loadProfile(path, err) ?: return Launch.Exit(2)
-    val token = try {
-        resolveToken(env, keyring, profile.name)
-    } catch (e: TokenException) {
-        // The pages open without it, and say where to give it (skeleton R8).
-        e.message!!.lines().forEach(err)
-        ""
+    // shortcut: a start reads one delivery tracker, until the pages read several (product R43, #257).
+    val product = loaded(path, err) { product -> product.also { it.single() } } ?: return Launch.Exit(2)
+    val tokens = product.trackers.map { tracker ->
+        try {
+            resolveToken(env, keyring, product, tracker.deliveryTracker.name)
+        } catch (e: TokenException) {
+            // The pages open without it, and say where to give it (skeleton R8).
+            e.message!!.lines().forEach(err)
+            ""
+        }
     }
-    val trackers = listOfNotNull(profile.deliveryTracker.apiUrl, profile.requestTracker?.apiUrl)
+    val trackers = product.addresses()
     // The proxy and the certificates of the environment (providers R30), refused before anything starts.
     val outbound = try {
         Outbound.of(env).also { it.lines(trackers) }
@@ -279,11 +281,11 @@ suspend fun launch(
         return Launch.Exit(2).also { lock?.release() }
     }
     // An installation in clear opens its stores before it serves (encryption R15); an encrypted one waits for its passphrase (R1).
-    val stores = if (standing == DoorState.Clear) openStores(profile, env, folder, null, err) ?: return Launch.Exit(2).also { lock?.release() } else null
+    val stores = if (standing == DoorState.Clear) openStores(product.recorded().first(), env, folder, null, err) ?: return Launch.Exit(2).also { lock?.release() } else null
     // The roles of the data folder, or else those handed with the image (desktop R7).
     val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
     return serve(
-        profile, token, resolveRequestKey(env, keyring, profile.name), chosen, stores, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
+        product, tokens, resolveRequestKey(env, keyring, product.name), chosen, stores, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
         outbound, dryRun, standing,
     )
 }
@@ -314,6 +316,9 @@ private fun writeFirstProfile(path: Path, out: (String) -> Unit, err: (String) -
         false
     }
 }
+
+/** The addresses of the trackers of the product, each once, for the lines about the way to them (providers R30). */
+private fun Product.addresses(): List<String> = (trackers.map { it.deliveryTracker.apiUrl } + requestTrackers.map { it.apiUrl }).distinct()
 
 internal fun loadProfile(path: String, err: (String) -> Unit): Profile? = loaded(path, err, Product::single)
 
@@ -369,7 +374,7 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     val (store, file) = openDemoStore()
     // A demo has no door: its data is synthetic, and its store is deleted when it stops (encryption R14).
     return serve(
-        profile, DemoData.TOKEN, DemoData.REQUEST_KEY, chosen, Stores(store, null, emptyList()), fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop,
+        productOf(profile), listOf(DemoData.TOKEN), DemoData.REQUEST_KEY, chosen, Stores(store, null, emptyList()), fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop,
         forceDryRun = dryRun,
     )
 }
@@ -394,9 +399,9 @@ internal fun sectionWrites(profile: Profile, store: LocalStore): DescriptionWrit
 }
 
 private suspend fun serve(
-    profile: Profile,
-    /** Empty when none is given: the tracker is not read, and the home page says so (skeleton R8). */
-    token: String,
+    product: Product,
+    /** The token of each delivery tracker, in their order; empty when none is given: the tracker is not read, and the home page says so (skeleton R8). */
+    tokens: List<String>,
     requestKey: String?,
     port: Int,
     /** The stores that the start opened; `null` for an installation that waits at its door (encryption R1, R9). */
@@ -425,6 +430,8 @@ private suspend fun serve(
     /** How the installation stands at its door (encryption R1, R9, R15); a demo has none (R14). */
     standing: DoorState? = null,
 ): Launch {
+    // The conventions that the trackers share, and the one that the pages read (product R43).
+    val profile = product.trackers.first()
     useLanguage(profile.language)
     val settings = profile.deliveryTracker
     val notice = Notice()
@@ -435,23 +442,21 @@ private suspend fun serve(
     lateinit var application: Application
     var door: Door? = null
 
-    /** What the pages need of the stores: the dry run and the connector behind its lock. */
-    class Ready(val stores: Stores, val dryRun: DryRun, val tracker: DeliveryTracker, val requests: RequestTracker?)
+    /** What the pages need of the stores: the delivery [trackers] behind their locks, and the [dryRun] of the first. */
+    class Ready(val stores: Stores, val dryRun: DryRun, val trackers: List<Reached>, val requests: RequestTracker?) {
+        val tracker: DeliveryTracker get() = trackers.first().tracker
+    }
 
     fun ready(stores: Stores): Ready {
         // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
-        val dryRun = DryRun(stores.store, settings, forceDryRun, byDefault = demo == null)
-        // The one place that builds a connector that can write: the pages know it behind the lock of the dry run only, whichever it is
-        // (dry-run R1). The connector of `hermes shadow` is built with a plan, and sends none (providers R33).
-        // The connector of a learning source refuses every write, whatever the dry run says (machine-learning R7).
-        stores.record?.connect = sourceConnector { source -> deliveryTracker(settings, token, outbound.client(settings.apiUrl), source) }
-        val connector = deliveryTracker(settings, token, outbound.client(settings.apiUrl), descriptionWrites = descriptionWrites(profile, stores.store))
+        val dryRuns = product.trackers.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
+        val dryRun = dryRuns.first()
+        val trackers = reach(product, tokens, dryRuns, stores, outbound::client)
         // Without its key the request tracker is not read (links R7).
         val requests = profile.requestTracker?.let { tracker ->
             requestKey?.let { key -> dryRun.lock(RedmineTracker(tracker.apiUrl, key, outbound.client(tracker.apiUrl), descriptionWrites = sectionWrites(profile, stores.store))) }
         }
-        // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
-        return Ready(stores, dryRun, behindAccess(settings, dryRun.lock(connector)), requests)
+        return Ready(stores, dryRun, trackers, requests)
     }
 
     /** What a start says once its stores are open. */
@@ -481,11 +486,11 @@ private suspend fun serve(
             window = desktop.window
             this.dryRun = { (tracker.writes || requests?.writes == true) && dryRun.on }
         }
-        homePage(notice, noToken = token.isEmpty())
+        homePage(notice, noToken = tokens.any(String::isEmpty))
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door)
-        refreshRoute(profile, tracker, store, notice, err, record)
+        refreshRoute(profile, tracker, store, notice, err, record, ready.trackers)
         backlogPage(profile, store, notice, tracker.writes)
         backlogEdit(profile, tracker, store, notice, err, dryRun)
         categorisationPage(profile, tracker, store, notice, err, dryRun)
@@ -509,7 +514,7 @@ private suspend fun serve(
     if (standing != null && dataFolder != null && keyring != null) {
         door = Door(dataFolder, standing, keyring, desktop.machine.wait, if (network) ::fromAnotherMachine else { _ -> false }) { key ->
             var failure: String? = null
-            val now = withContext(Dispatchers.IO) { openStores(profile, env, dataFolder, key) { failure = it; err(it) } } ?: return@Door failure ?: "the local database did not open"
+            val now = withContext(Dispatchers.IO) { openStores(product.recorded().first(), env, dataFolder, key) { failure = it; err(it) } } ?: return@Door failure ?: "the local database did not open"
             val ready = ready(now)
             // The roles file is read, and the pages are added to the server that runs.
             withContext(Dispatchers.IO) { application.pages(ready) }
@@ -555,7 +560,7 @@ private suspend fun serve(
         else -> out("HERMES ${HermesBuild.VERSION} is locked at http://$HOST:$port/unlock (profile ${profile.name}). Type the passphrase there to unlock it.")
     }
     first?.let { saidOnceOpen(it) }
-    outbound.lines(listOfNotNull(settings.apiUrl, profile.requestTracker?.apiUrl)).forEach(out)
+    outbound.lines(product.addresses()).forEach(out)
     if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
     val running = Launch.Running(server, port, opened::get, demo, demoServer, demoRequests, demoStoreFile, quit) { lock?.release() }
     lock?.port(port)

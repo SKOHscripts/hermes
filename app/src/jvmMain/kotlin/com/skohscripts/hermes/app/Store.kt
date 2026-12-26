@@ -119,10 +119,13 @@ internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore
 /**
  * Reads the project of [settings] from [tracker], by reads only, and replaces its cache in [store], where [track]
  * gives the items their entry days (storage R16, R19); then [record], when there is one, adds what was read to the
- * learning base (machine-learning R6) and starts its copy of the day (R42).
+ * learning base (machine-learning R6), starts its copy of the day (R42) and its first reading (R57).
  */
 internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts =
-    readProject(tracker, forRecord = record?.readsComments == true).keep(tracker, store, settings, track, record)
+    readProject(tracker, forRecord = record?.readsComments == true).keep(store, settings, track, record).also {
+        record?.backUp()
+        record?.catchUp(tracker)
+    }
 
 /** What a refresh read of a project, nothing of it kept yet: [hierarchy] is `null` on a tracker without one, and [comments] what it read of them. */
 internal class ProjectRead(val items: List<WorkItem>, val milestones: List<Milestone>, val hierarchy: Hierarchy?, val comments: CommentsRead)
@@ -136,7 +139,7 @@ internal suspend fun readProject(tracker: DeliveryTracker, forRecord: Boolean): 
 }
 
 /** Keeps what was read of the project of [settings] in the cache, then in the learning base (the second half of [refreshCache]). */
-internal suspend fun ProjectRead.keep(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts {
+internal suspend fun ProjectRead.keep(store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts {
     val pruned = withContext(Dispatchers.IO) {
         store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track).also {
             if (hierarchy != null) store.saveSetting(settings.apiUrl, settings.project, HIERARCHY_SETTING, Json.encodeToString(hierarchy))
@@ -144,8 +147,6 @@ internal suspend fun ProjectRead.keep(tracker: DeliveryTracker, store: LocalStor
     }
     record?.refreshed(items, hierarchy, comments)
     record?.forecasts(store)
-    record?.backUp()
-    record?.catchUp(tracker)
     val open = items.count { it.state == WorkItemState.OPEN }
     return RefreshCounts(items.size, open, items.size - open, pruned)
 }

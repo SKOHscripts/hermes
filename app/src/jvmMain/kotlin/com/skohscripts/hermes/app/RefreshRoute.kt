@@ -60,7 +60,7 @@ internal class Notice {
  * `POST /refresh` (work-queues R25): refreshes the cache of every one of [trackers] (product R8), by default that of
  * [profile]'s project from [tracker], one refresh at a time.
  */
-// shortcut: the start gives one tracker, and the history is read for [tracker] only, until the pages read several (product R43, #257).
+// shortcut: the start refuses several trackers, and the history is read for [tracker] only, until the pages read several (product R43, #257).
 internal fun Application.refreshRoute(
     profile: Profile,
     tracker: DeliveryTracker,

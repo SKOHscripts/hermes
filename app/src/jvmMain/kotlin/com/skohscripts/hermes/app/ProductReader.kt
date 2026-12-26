@@ -3,8 +3,12 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.behindAccess
+import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.providers.deliveryTracker
 import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -47,6 +51,36 @@ internal class Patience {
 /** A delivery tracker of the product as HERMES reaches it: the [tracker] of its [profile], and its [record]. */
 internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val record: Record? = null)
 
+/**
+ * The profile that each tracker of the product is recorded with in the learning base (machine-learning R7): the learning
+ * sources are read through the first one, and a project of the product, which has a record of its own, is none.
+ */
+// shortcut: a source is a path without a tracker; when it can name one, each tracker gets its own (product R8).
+internal fun Product.recorded(): List<Profile> = trackers.mapIndexed { index, one ->
+    val own = trackers.filter { it.deliveryTracker.apiUrl == one.deliveryTracker.apiUrl }.map { it.deliveryTracker.project }
+    one.copy(learning = one.learning?.let { it.copy(sources = if (index == 0) it.sources - own.toSet() else emptyList()) })
+}
+
+/**
+ * The delivery trackers of [product] as HERMES reaches them (product R6, R7), in its order: each has a connector that
+ * holds its own token of [tokens] and no other, behind its lock of [dryRuns] and its access, and its record in the one
+ * learning base of [stores]. The connectors of the learning sources have the token of the first.
+ */
+// The one place that builds a connector that can write: the pages know it behind the lock of the dry run only, whichever it is
+// (dry-run R1). The connector of `hermes shadow` is built with a plan, and sends none (providers R33).
+internal fun reach(product: Product, tokens: List<String>, dryRuns: List<DryRun>, stores: Stores, client: (apiUrl: String) -> HttpClient): List<Reached> {
+    val recorded = product.recorded()
+    return product.trackers.mapIndexed { index, one ->
+        val settings = one.deliveryTracker
+        val record = if (index == 0) stores.record else stores.record?.of(recorded[index])
+        // The connector of a learning source refuses every write, whatever the dry run says (machine-learning R7).
+        record?.connect = sourceConnector { source -> deliveryTracker(settings, tokens[index], client(settings.apiUrl), source) }
+        val connector = deliveryTracker(settings, tokens[index], client(settings.apiUrl), descriptionWrites = descriptionWrites(one, stores.store))
+        // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
+        Reached(one, behindAccess(settings, dryRuns[index].lock(connector)), record)
+    }
+}
+
 /** What a refresh did of one tracker: the [counts] of what it read, or the [error] that stopped it at [at]. */
 internal class Refreshed(val of: Reached, val counts: RefreshCounts? = null, val error: TrackerError? = null, private val at: Instant = Instant.now()) {
     /** What the page says of a tracker that was not read (product R6, R8, R9), `null` for one that was; the only one of its product, [alone], has no name to say. */
@@ -65,14 +99,21 @@ internal class Refreshed(val of: Reached, val counts: RefreshCounts? = null, val
  * Refreshes the cache of every tracker of the product (product R8): the trackers are read side by side, and each is kept
  * as soon as it is read, one at a time. One that fails keeps what its last reading gave, and stops no other.
  */
-internal suspend fun refreshProduct(trackers: List<Reached>, store: LocalStore): List<Refreshed> = coroutineScope {
+internal suspend fun refreshProduct(trackers: List<Reached>, store: LocalStore): List<Refreshed> = readProduct(trackers, store).also { all ->
+    val read = all.filter { it.counts != null }.map { it.of }
+    // One copy of the base for them all, once each is recorded (machine-learning R42), then their first readings (R57).
+    read.firstOrNull()?.record?.backUp()
+    for (one in read) one.record?.catchUp(one.tracker)
+}
+
+private suspend fun readProduct(trackers: List<Reached>, store: LocalStore): List<Refreshed> = coroutineScope {
     val places = Semaphore(READ_AT_ONCE)
     val keeping = Mutex()
     trackers.map { one ->
         async {
             try {
                 val read = places.withPermit { readProject(one.tracker, forRecord = one.record?.readsComments == true) }
-                Refreshed(one, keeping.withLock { read.keep(one.tracker, store, one.profile.deliveryTracker, one.profile.tracking(), one.record) })
+                Refreshed(one, keeping.withLock { read.keep(store, one.profile.deliveryTracker, one.profile.tracking(), one.record) })
             } catch (e: TrackerException) {
                 Refreshed(one, error = e.reason)
             }

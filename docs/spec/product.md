@@ -10,10 +10,10 @@ Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12
 (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
 `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in the application and in WALL-E (R7),
 the work items closed without being done (R12), which the learning base still takes as closed, and the reading of
-several trackers by a refresh (R8, R9), which skips one without its secret, and the place of each token (R6). Until the
-pages read several trackers (R8, R43), a product of more than one delivery tracker, or of more than one request tracker,
-is refused at start: "product: this version reads one delivery tracker and at most one request tracker". Tickets: #255,
-#257.
+several trackers by a refresh (R8, R9), which skips one without its secret, the place of each token (R6), and the
+connectors and the records that the start gives each tracker (R6, R8). Until the pages read several trackers (R43), a
+product of more than one delivery tracker, or of more than one request tracker, is refused at start: "product: this
+version reads one delivery tracker and at most one request tracker". Tickets: #255, #257.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -82,6 +82,9 @@ taken alone.
     `hermes --check-keyring` has one line for each secret (`settings.md` R6). With several delivery trackers, a
     `token set` that names none of them stores nothing and stops with "--tracker must name a delivery tracker of the
     profile: <names>".
+  - A start without the token of a tracker says the line of `skeleton.md` R8. With several, it names the tracker, the
+    command and the variable: "no token for <name> of profile <profile name>: give it on the page "Settings", run
+    `hermes token set --tracker <name>` or set HERMES_TOKEN_<NAME>".
 - **R7.** When HERMES is about to write to a tracker whose access is "read", the default in `product`, it sends
   nothing and answers "<name> is read-only in the profile". The pages show no form that would write to it. The lock
   stands before every connector, for a person, for WALL-E and for an agent alike (0010).
@@ -117,6 +120,12 @@ taken alone.
   - After `POST /refresh`, the next page says once the counts of `work-queues.md` R25, added up over the trackers read,
     then one sentence for each of the others, which HERMES also writes on its standard error after "refresh: ". With one
     tracker in the product, the sentences are those of `work-queues.md` R25.
+  - The trackers share one learning base (`machine-learning.md` R38): each is recorded there under its address and its
+    project, with its own first reading (R57 there). A refresh starts one copy of the day (R42 there), once every
+    tracker is recorded.
+  - Until a learning source (`machine-learning.md` R7) can name its tracker, it is a project at the address of the first
+    delivery tracker of the product, read with its token. A project of the product, which has its own record, is never
+    one.
 - **R9.** When a tracker answers that its limit of requests is reached, HERMES waits as long as the tracker says and
   asks again, 60 s at most in all for one refresh. Beyond, it stops reading this tracker and says "<name> asks to wait
   until <day and hour>.", then the last sentence of R8. A tracker that does not say how long is one that could not be
@@ -366,11 +375,12 @@ Its product releases are the steps of the suite: each is an epic of wip with its
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
   `ProductStoreTest.kt::keepsEqualNumbersApart`).
 - R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
-  (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `TokenTest.kt::keepsOneTokenForEachTracker`,
+  (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
+  `TokenTest.kt::keepsOneTokenForEachTracker`,
   `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`, `ProductAccessTest.kt::hidesTheFormsThatWrite`,
   `DryRunTest.kt::synchronisesByReading`; for WALL-E, the test of `ci-robot.md` R6).
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
-  `ProductRefreshTest.kt::readsFourTrackersAtOnce`,
+  `ProductRefreshTest.kt::readsFourTrackersAtOnce`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
   `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `::saysAnOldReading`).
 - R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
   (`ProductItemsTest.kt::countsAMovedItemOnce`, `ProductItemsTest.kt::countsNoDeliveryForNotPlanned`,
@@ -446,7 +456,10 @@ Acceptance, by the owner:
   builds its connector so, and WALL-E, which writes by itself, does not start on such a tracker unless it simulates
   (`ci-robot.md` R6).
 - `DeliveryTracker.kt` stays the interface of **one** tracker. `ProductReader.kt` in `app` holds one connector by
-  tracker (`Reached`), each behind the lock of its access (R7), the write lock and the dry run, in this order.
+  tracker (`Reached`), each behind the lock of its access (R7), the write lock and the dry run, in this order. `reach`
+  builds them, each with its token, its dry run and its `Record`; `refreshProduct` reads them.
+- `Record.kt` in `app`: `Record.of(profile)` gives the record of another tracker in the same base. What the records
+  share (the base, the turn of the writes, the copies, the restore) is in one place, `SharedBase`.
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
   keep their numbers and run once by tracker. They receive the state of the blockers of other trackers as
   `ItemRef` with a status, as they receive the requests today (`dependencies.md` R26).
@@ -578,6 +591,13 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 - **A tracker of a product is a whole profile** (2026-12-26, #257): the context is laid over the JSON of the shared
   conventions before the check, so one rule table, one decoder and every engine serve both forms. Rejected: a type of
   its own for the conventions of a tracker, which every page and engine would have to learn.
+- **One record for each tracker, over one base** (2026-12-26, #257): what is recorded follows the conventions of a
+  tracker, while the writes, the copies and a restore concern the whole file. Rejected: one record that takes the
+  tracker at each call, which every page would have to pass; and one base for each tracker, from which nothing could be
+  learned across them (R37).
+- **The learning sources follow the first tracker for now** (2026-12-26, #257): the profile lists them once for the
+  product, by their path alone, and a path asked through each tracker would leave with the token of another address. A
+  source that names its tracker comes with the learning over the product (§ Impacts, `machine-learning.md` R7).
 - **The settings form does not edit a product** (2026-12-26, #257): it writes the keys it knows, and would drop the list
   of the trackers. It says so and leaves the file to its editor until it has a form for the list (`settings.md` R2).
 - **A synchronisation of a read-only tracker reads** (2026-12-26, #257): it refreshes the requests and the cache, and

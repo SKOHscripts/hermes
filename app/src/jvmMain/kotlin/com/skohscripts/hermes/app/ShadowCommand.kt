@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.guards.DescriptionProblem
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.guards.replaceOrAppendBlock
+import com.skohscripts.hermes.core.product.productOf
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -79,7 +80,7 @@ internal suspend fun shadowCommand(
         return 2
     }
     val token = try {
-        resolveToken(env, keyring, profile.name)
+        resolveToken(env, keyring, productOf(profile))
     } catch (e: TokenException) {
         e.message!!.lines().forEach(err)
         return 2

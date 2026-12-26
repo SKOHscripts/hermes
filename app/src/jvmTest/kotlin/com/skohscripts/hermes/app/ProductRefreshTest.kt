@@ -1,30 +1,40 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.request.post
+import io.ktor.http.Url
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Instant
+import java.util.Collections
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class ProductRefreshTest {
     private val example = parseProfile(File("../profiles/example.json").readText())
     private val store = LocalStore.open(createTempDirectory("product-refresh").resolve("local.db"))
-    private val err = mutableListOf<String>()
+    private val err = Collections.synchronizedList(mutableListOf<String>())
 
     @AfterTest
     fun close() = store.close()
@@ -46,6 +56,11 @@ class ProductRefreshTest {
     /** The tracker [name] of the product, which HERMES reaches through [tracker]. */
     private fun reached(name: String, tracker: DeliveryTracker) =
         Reached(example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = address, project = "group/$name", name = name)), tracker)
+
+    /** Waits for what a refresh does in the background, 20 s at most of the real clock. */
+    private suspend fun until(what: String, reached: suspend () -> Boolean) = withContext(Dispatchers.Default) {
+        withTimeoutOrNull(20.seconds) { while (!reached()) delay(20.milliseconds) } ?: fail("not seen: $what")
+    }
 
     private fun cached(name: String) = store.workItems(address, "group/$name").size
 
@@ -103,6 +118,42 @@ class ProductRefreshTest {
         val (unsaid, none) = refreshed("lib", null)
         assertEquals("lib could not be read: the tracker's limit of requests is reached: try again later. It was never read." to 0L, unsaid.unread(store, alone = false) to none)
         assertEquals("The refresh failed: the tracker's limit of requests is reached: try again later. The cache is as it was.", unsaid.unread(store, alone = true))
+    }
+
+    /** product R6, R8: each tracker of a product is reached with its own token and no other, a learning source with that of the first; they share one learning base, which keeps their equal numbers apart, and whose copy of the day waits for them all. */
+    @Test
+    fun reachesEachTrackerWithItsToken() = runTest {
+        val names = listOf("app", "lib", "site")
+        fun listed(name: String, host: String = name) = """{"name": "$name", "provider": "gitlab", "apiUrl": "https://$host.example.org/api/v4", "project": "group/$name"}"""
+        fun product(trackers: String) = parseProduct("""{"name": "team", "learning": {"sources": ["group/library", "group/lib"]}, "product": {"trackers": [$trackers]}}""")
+        val keyring = MemoryKeyring().apply { for (name in listOf("app", "lib")) set("team/trackers/$name", "token-$name") }
+        // Each fake refuses every token but its own, and all of them have a work item 1.
+        val fakes = names.associateWith { name -> FakeGitLab("token-$name").apply { addProject("group/$name", listOf(WorkItem(1, "One of $name", WorkItemState.OPEN, ""))) } }
+        fakes.getValue("app").addProject("group/library", items(2))
+
+        val product = product(names.joinToString { listed(it) })
+        val tokens = names.map { resolveToken(mapOf("HERMES_TOKEN_SITE" to "token-site"), keyring, product, it) }
+        openRecord(product.recorded().first(), createTempDirectory("product-record"), err::add)!!.use { record ->
+            val dryRuns = product.trackers.map { DryRun(store, it.deliveryTracker) }
+            val trackers = reach(product, tokens, dryRuns, Stores(store, record, emptyList())) { address -> mockClient(fakes.getValue(Url(address).host.substringBefore('.'))) }
+            // "group/lib" is no project of the first tracker: only the source that exists is asked for below.
+            assertEquals(listOf(listOf("group/library", "group/lib"), emptyList(), emptyList()), trackers.map { it.record!!.sources })
+            assertEquals(listOf(1, 1, 1), refreshProduct(trackers, store).map { it.counts?.items })
+            assertEquals(names.map { listOf("One of $it") }, product.trackers.map { one -> store.workItems(one.deliveryTracker.apiUrl, one.deliveryTracker.project).map { it.title } })
+
+            // The refresh alone starts the copy and the first readings: nothing here does.
+            until("the copy of the day") { record.copy(record.day()) != null }
+            assertTrue(record.copy(record.day())!!.content!!.items >= 3, "the copy waits for every tracker")
+            until("the learning source, then the refusal of the other") { record.state().projects.size == 4 && err.isNotEmpty() }
+            assertEquals(
+                setOf("app" to "group/app", "app" to "group/library", "lib" to "group/lib", "site" to "group/site"),
+                record.state().projects.map { Url(it.tracker).host.substringBefore('.') to it.project }.toSet(),
+            )
+        }
+        assertEquals(listOf("learning base: the source group/lib could not be read: project group/lib was not found (HTTP 404)"), err.distinct())
+
+        // A project of the product has its own record: it is no learning source of its neighbour.
+        assertEquals(listOf(listOf("group/library"), emptyList()), product("${listed("app")}, ${listed("lib", host = "app")}").recorded().map { it.learning!!.sources })
     }
 
     /** product R6: a tracker without its secret is not read, and the others are. */
