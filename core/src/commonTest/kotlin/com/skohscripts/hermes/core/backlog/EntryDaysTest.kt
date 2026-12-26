@@ -8,6 +8,22 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class EntryDaysTest {
+    private fun profile(blockedLabel: String) = parseProfile(
+        """
+        {"name": "example", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "g/p"},
+         "dependencies": {
+           "headings": ["Blocked by"], "columns": ["Blocker", "Source", "Version", "Status", "Blocking"],
+           "workItemSource": "Tracker", "requestSource": "Request", "liftedWords": ["lifted"], "blockingWord": "**blocking**",
+           "openWord": "open", "developmentFinishedWord": "development finished", "closedWord": "closed", "help": "_Help._",
+           "tableMarkers": {"start": "<!-- B:START -->", "end": "<!-- B:END -->"}, "syncMarker": "<!-- B:SYNC {ids} -->",
+           "contextMarkers": {"start": "<!-- B:CONTEXT {id} -->", "end": "<!-- B:CONTEXT:END -->"},
+           "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"}, "requestLink": "/issues/(\\d+)",
+           "nearFinalStates": ["state::review"], "workflowStates": ["state::ready", "state::doing", "state::review"],
+           $blockedLabel "priorityScale": ["priority::1", "priority::2"], "releaseSuffix": " - m"}}
+        """.trimIndent(),
+    ).dependencies!!
+    private val link = Regex("""https://gitlab\.example\.org/[^\s|]*/-/issues/(\d+)""")
+
     private val today = "2026-03-18"
     private val since = EntryDays("2026-02-01", "2026-03-01", "2026-03-05")
     private val held = Held("1.2", "review", true)
@@ -94,21 +110,6 @@ class EntryDaysTest {
     /** storage R19: the tracking of a profile reads the milestone, the workflow state and the blocked label, or a declared blocker without that label; without dependencies, the release only. */
     @Test
     fun readsWhatAnItemHolds() {
-        fun profile(blockedLabel: String) = parseProfile(
-            """
-            {"name": "example", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "g/p"},
-             "dependencies": {
-               "headings": ["Blocked by"], "columns": ["Blocker", "Source", "Version", "Status", "Blocking"],
-               "workItemSource": "Tracker", "requestSource": "Request", "liftedWords": ["lifted"], "blockingWord": "**blocking**",
-               "openWord": "open", "developmentFinishedWord": "development finished", "closedWord": "closed", "help": "_Help._",
-               "tableMarkers": {"start": "<!-- B:START -->", "end": "<!-- B:END -->"}, "syncMarker": "<!-- B:SYNC {ids} -->",
-               "contextMarkers": {"start": "<!-- B:CONTEXT {id} -->", "end": "<!-- B:CONTEXT:END -->"},
-               "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"}, "requestLink": "/issues/(\\d+)",
-               "nearFinalStates": ["state::review"], "workflowStates": ["state::ready", "state::doing", "state::review"],
-               $blockedLabel "priorityScale": ["priority::1", "priority::2"], "releaseSuffix": " - m"}}
-            """.trimIndent(),
-        ).dependencies!!
-        val link = Regex("""https://gitlab\.example\.org/[^\s|]*/-/issues/(\d+)""")
         val section = "Goal\n\n## Blocked by\n\n| #7 | Tracker | - | - | **blocking** |"
         fun item(vararg labels: String, description: String = "", milestone: String? = "1.0") =
             WorkItem(1, "One", WorkItemState.OPEN, "", description, labels.toList(), milestone, createdAt = "2026-01-05T09:00:00Z", updatedAt = "2026-03-10T15:00:00Z")
@@ -131,5 +132,18 @@ class EntryDaysTest {
         assertEquals(EntryDays("2026-01-05", null, null), bare(null, item("state::doing", "blocked", description = section), today).item.days())
         assertEquals(EntryDays(today, null, null), bare(first.item, item(milestone = "1.1"), today).item.days())
         assertEquals(item().copy(stateSince = "2026-02-02"), NO_TRACKING(first.item, item().copy(stateSince = "2026-02-02"), today).item)
+    }
+
+    /** product R12: a closed item was not done when its tracker says so, or when it bears one of the labels of the profile, whatever their case; an open one still may be; the state it left then has no duration. */
+    @Test
+    fun settlesWhatWasNotDelivered() {
+        val track = entryTracking(profile(""), link, listOf("Duplicate"))
+        val doing = track(null, WorkItem(1, "One", WorkItemState.OPEN, "", labels = listOf("state::doing", "duplicate"), createdAt = "2026-01-05T09:00:00Z", updatedAt = "2026-03-10T15:00:00Z"), today).item
+        assertEquals(false, doing.notDelivered)
+        val closed = doing.copy(state = WorkItemState.CLOSED, labels = emptyList())
+        fun settled(item: WorkItem) = track(doing, item, today).let { it.item.notDelivered to it.left }
+        assertEquals(false to StateDuration("state::doing", 8), settled(closed))
+        assertEquals(true to null, settled(closed.copy(labels = listOf("duplicate"))))
+        assertEquals(true to null, settled(closed.copy(notDelivered = true)))
     }
 }

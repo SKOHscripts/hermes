@@ -3,7 +3,8 @@ SELECT number FROM work_item WHERE tracker = ? AND project = ?;
 
 workItems:
 SELECT number, title, state, web_url, description, labels, milestone, milestone_due_date, assignees, author,
-    created_at, updated_at, closed_at, due_date, weight, comment_count, project_id, release_since, state_since, blocked_since
+    created_at, updated_at, closed_at, due_date, weight, comment_count, project_id, release_since, state_since, blocked_since,
+    not_delivered
 FROM work_item
 WHERE tracker = ? AND project = ?
 ORDER BY number;
@@ -17,8 +18,8 @@ DELETE FROM work_item WHERE tracker = ? AND project = ? AND number = ?;
 insertWorkItem:
 INSERT INTO work_item (tracker, project, number, title, state, web_url, description, labels, milestone,
     milestone_due_date, assignees, author, created_at, updated_at, closed_at, due_date, weight, comment_count, project_id,
-    release_since, state_since, blocked_since)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    release_since, state_since, blocked_since, not_delivered)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 insertStateDuration:
 INSERT INTO state_duration (tracker, project, state, days, recorded_on) VALUES (?, ?, ?, ?, ?);

@@ -45,7 +45,9 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   percent; and the weighted progress, the mean of the way each item went, a whole percent: 1 for a closed item, for
   an open one the rank of its workflow state, from 1, over the number of workflow states plus 1, and 0 for an open
   item without workflow state or in the blocked state of the profile (SUB-09). It counts apart the open items
-  without state, those that have no workflow state and do not bear the blocked label (SUB-08, SUB-15).
+  without state, those that have no workflow state and do not bear the blocked label (SUB-08, SUB-15). A work item
+  closed without being done (`product.md` R12) is in no figure of a theme, nor in its closed work items (R6); a theme borne by
+  such work items only stays listed, its figures at 0.
 - **R3.** When HERMES tells the open work items of a theme by state, it gives, in the order of the workflow, each
   state that some of them are in, with their count and whether the state is near-final (SUB-08, SUB-16).
 

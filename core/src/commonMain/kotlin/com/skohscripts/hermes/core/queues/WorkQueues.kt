@@ -47,6 +47,8 @@ data class PlanItem(
     /** The title of its release and the day that release is due, which the order of a theme reads (themes R7). */
     val release: String? = null,
     val releaseDue: String? = null,
+    /** Closed without being done: no theme counts it (product R12). */
+    val notDelivered: Boolean = false,
 )
 
 /**

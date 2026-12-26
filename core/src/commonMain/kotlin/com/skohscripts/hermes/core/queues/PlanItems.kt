@@ -62,6 +62,7 @@ fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: W
             stateSince = item.stateSince,
             release = item.milestone,
             releaseDue = item.milestoneDueDate,
+            notDelivered = item.notDelivered,
         )
     }
 }

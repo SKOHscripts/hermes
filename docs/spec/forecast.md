@@ -52,7 +52,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   is the day written in its closing date; for an open item in a near-final state, the day it entered that state. A
   closed item without a readable closing date, and an open near-final item whose entry day is unknown, are done and
   have no done day; the entry day is the one the cache recorded (`storage.md` R19). What remains of a set of items is every item that is not done, so it differs from what is open
-  (FCS-12).
+  (FCS-12). A work item closed without being done (`product.md` R12) is in no set that this document measures.
 
 #### The throughput
 

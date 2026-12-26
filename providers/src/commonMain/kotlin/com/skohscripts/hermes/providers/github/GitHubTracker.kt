@@ -147,6 +147,8 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
         closedAt = issue["closedAt"].text().ifEmpty { null },
         commentCount = issue["comments"].long("totalCount").toInt(),
         projectId = issue["repository"].long("fullDatabaseId"),
+        // A reopened issue has a reason too, and is open.
+        notDelivered = state(issue) == WorkItemState.CLOSED && issue["stateReason"].text() in setOf("NOT_PLANNED", "DUPLICATE"),
     )
 
     private fun familyItem(issue: JsonElement?) =
@@ -282,7 +284,7 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
         private fun issues(name: String, node: String) = listQuery(name, "issues(first: 100, after: \$after, orderBy: {field: CREATED_AT, direction: ASC})", node)
 
         private const val HOME = "repository { fullDatabaseId }"
-        private const val ITEM_FIELDS = "number title state url body createdAt updatedAt closedAt author { login } assignees(first: 20) { nodes { login } } " +
+        private const val ITEM_FIELDS = "number title state stateReason url body createdAt updatedAt closedAt author { login } assignees(first: 20) { nodes { login } } " +
             "labels(first: 100) { nodes { name } } milestone { title dueOn } comments { totalCount } $HOME"
         private const val COMMENT = "body createdAt author { __typename login ... on User { name } }"
         private const val FAMILY_FIELDS = "number title state body $HOME comments(first: 100) { nodes { $COMMENT } }"

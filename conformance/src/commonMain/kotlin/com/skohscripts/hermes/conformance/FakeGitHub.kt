@@ -39,6 +39,7 @@ class FakeGitHub(private val token: String) {
     private val pullRequests = mutableSetOf<GitHubIssue>()
     private val links = mutableListOf<Triple<GitHubIssue, LinkType, GitHubIssue>>()
     private val parents = mutableMapOf<GitHubIssue, GitHubIssue>()
+    private val reasons = mutableMapOf<GitHubIssue, String>()
     private val comments = mutableMapOf<GitHubIssue, List<Pair<HumanComment, Boolean>>>()
     private val events = mutableMapOf<Pair<GitHubIssue, String>, List<HistoryEvent>>()
 
@@ -79,6 +80,11 @@ class FakeGitHub(private val token: String) {
     fun setHistory(issue: GitHubIssue, labels: List<HistoryEvent> = emptyList(), milestones: List<HistoryEvent> = emptyList()) {
         events[issue to "LabelEvents"] = labels
         events[issue to "MilestoneEvents"] = milestones
+    }
+
+    /** Gives [issue] the [reason] of its state, "NOT_PLANNED", "DUPLICATE" or "REOPENED"; a closed issue without one was completed. */
+    fun setReason(issue: GitHubIssue, reason: String) {
+        reasons[issue] = reason
     }
 
     /** Answers a request: [authorization] is its `Authorization` header, [body] the JSON of the query and its variables. */
@@ -137,6 +143,7 @@ class FakeGitHub(private val token: String) {
             put("fullDatabaseId", "${databaseId(self)}") // a big number, which GitHub writes as a text
             put("title", item.title)
             put("state", if (item.state == WorkItemState.CLOSED) "CLOSED" else "OPEN")
+            put("stateReason", reasons[self] ?: if (item.state == WorkItemState.CLOSED) "COMPLETED" else null)
             put("url", item.webUrl)
             put("body", item.description)
             put("createdAt", item.createdAt)

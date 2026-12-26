@@ -36,6 +36,8 @@ data class WorkItem(
     val releaseSince: String? = null,
     val stateSince: String? = null,
     val blockedSince: String? = null,
+    /** Closed without being done (product R12): said by the connector, or by a label when the cache settles it. */
+    val notDelivered: Boolean = false,
 )
 
 enum class WorkItemState { OPEN, CLOSED }

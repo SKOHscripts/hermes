@@ -261,9 +261,10 @@ configured address.
 - **R34.** When the provider of the delivery tracker is "github", HERMES reads the issues of one repository, written
   `owner/repository` in the profile, open and closed, through the query endpoint of GitHub, 100 at a time, up to 10,000.
   It gives each one the fields of R1, except the due date and the weight, which GitHub does not have, and sorts them by
-  number. The due date of a milestone is its day. A pull request is not a work item: it is neither listed nor read by
-  its number. In a text, only the link to an issue of the repository names a work item; for the mentions of the learning
-  base (`machine-learning.md` R40), so does the link to an issue of a repository the base follows. A project that is not
+  number. An issue closed as "not planned" or as a duplicate is closed without being done (`product.md` R12). The due
+  date of a milestone is its day. A pull request is not a work item: it is neither listed nor read by its number. In a
+  text, only the link to an issue of the repository names a work item; for the mentions of the learning base
+  (`machine-learning.md` R40), so does the link to an issue of a repository the base follows. A project that is not
   written `owner/repository` makes the profile refused: "deliveryTracker.project: a GitHub project is written
   owner/repository".
 - **R35.** Every request of the GitHub connector is a query, sent with the token to the query endpoint of the configured

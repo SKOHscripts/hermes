@@ -8,10 +8,10 @@ ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`; § Success criteri
 
 Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12-26 (#257): the two forms of the profile
 (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
-`categorisation.criteria` (R5), and what HERMES does with a tracker it only reads, in the application and in WALL-E
-(R7). Until the pages read several trackers (R8, R43), a product of more than one delivery tracker, or of more than one
-request tracker, is refused at start: "product: this version reads one delivery tracker and at most one request
-tracker". Tickets: #255, #257.
+`categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in the application and in WALL-E (R7),
+and the work items closed without being done (R12), which the learning base still takes as closed. Until the pages read
+several trackers (R8, R43), a product of more than one delivery tracker, or of more than one request tracker, is refused
+at start: "product: this version reads one delivery tracker and at most one request tracker". Tickets: #255, #257.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -100,7 +100,14 @@ taken alone.
   a person confirms.
 - **R12.** When a work item was closed without being done, HERMES counts it closed, but never as delivered: not in the
   throughput, nor in the samples, the durations, the progress or the past releases. This is told by the reason the
-  tracker gives (not planned, duplicate, rejected), or by one of the labels of the key `notDelivered`.
+  tracker gives (not planned, duplicate, rejected), or by one of the labels of the key `notDelivered`, compared without
+  case.
+  - It leaves the scope of its release and of its theme: they count it neither in their total nor in their progress,
+    and the burn-up drops it. A blocker closed so blocks nothing any more, the list of the work items shows it closed,
+    and the weekly report counts it among the closed, without its duration.
+  - HERMES settles it when it reads the work item, and keeps the answer in the cache: a change of the key applies at the
+    next refresh. Closing it records no duration for the state it leaves, and the reading of the history (`storage.md`
+    R25) records none for any of its states.
 
 #### The common scale (lot 2)
 
@@ -333,7 +340,8 @@ Its product releases are the steps of the suite: each is an epic of wip with its
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
   `::waitsAsTheTrackerAsks`, `::saysAnOldReading`).
 - R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
-  (`ProductItemsTest.kt::countsAMovedItemOnce`, `::countsNoDeliveryForNotPlanned`).
+  (`ProductItemsTest.kt::countsAMovedItemOnce`, `ProductItemsTest.kt::countsNoDeliveryForNotPlanned`,
+  `EntryDaysTest.kt::settlesWhatWasNotDelivered`; in the cache, the tests of `storage.md` R13, R20, R23 and R25).
 - R13 to R17: two trackers with different scales, criteria without prefix, points and hours
   (`CommonScaleTest.kt::comparesTheQueues`, `::comparesTheRanks`, `::joinsTheCriteria`, `::neverAddsTwoUnits`).
 - R18, R19, R20: a blocker, a parent and a mention across trackers and outside the product
@@ -462,8 +470,9 @@ A `context` may hold `dependencies`, `workQueues` and `categorisation.criteria` 
 and `priorityRanks` (R15), `equivalents` (R16), `notDelivered` (R12) and `weightUnit` (`points`, `hours` or `none`,
 R17). It may not hold `forecast`, `learning`, `priorities`, `weeklyReport` or the rest of `categorisation`: these belong
 to the product, and such a key is refused: "product.trackers[1].context.forecast: a tracker may not change this key".
-The four keys of the comparison are refused in the same way until the requirement that reads each one is there. The
-`context` of a tracker of role "requests" holds the other keys of `requestTracker` (`providers.md` R24):
+
+`priorityRanks`, `equivalents` and `weightUnit` are refused in the same way until the requirement that reads each one is
+there. The `context` of a tracker of role "requests" holds the other keys of `requestTracker` (`providers.md` R24):
 `followedFields`, `solvableStatuses`, `versionLabelPrefix` and `relatedLinks`; its `project` and its `access` are
 checked, and nothing uses them yet.
 
@@ -485,7 +494,7 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 |------|------|-------|
 | R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json` | `ProductProfileTest.kt`, `ItemRefTest.kt` |
 | R6 to R10 | `app/ProductReader.kt`, `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt` |
-| R11, R12 | `core/product/Product.kt`, the connectors | `ProductItemsTest.kt` |
+| R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
 | R18 to R20, R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
 | R21 to R23 | `core/product/SameWork.kt` | `SameWorkTest.kt` |
@@ -526,6 +535,8 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 - **A synchronisation of a read-only tracker reads** (2026-12-26, #257): it refreshes the requests and the cache, and
   has nothing to plan. Rejected: hiding the synchronisation, which would leave the requests of the links as they were;
   and planning the writes as a dry run does, a list that nobody could ever send.
+- **Not delivered is settled once, when the work item is read** (2026-12-26, #257): the cache keeps the answer, so that
+  the forecast, the themes, the report and the snapshots never disagree. Rejected: giving the labels to each engine.
 - **The number stays inside a tracker** (2026-12-26). Rejected: a text key everywhere, which would touch every engine
   for no gain; a number of HERMES's own, which nobody could read.
 - **Read by default** (2026-12-26): a tracker added to a product is often another team's.

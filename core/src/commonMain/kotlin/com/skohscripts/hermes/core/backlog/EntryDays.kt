@@ -2,6 +2,7 @@ package com.skohscripts.hermes.core.backlog
 
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.profile.DependencySettings
@@ -98,12 +99,14 @@ fun holding(dependencies: DependencySettings?, workItemLink: Regex): (WorkItem) 
 /**
  * The tracking of a profile (storage R19): the release is the milestone, the state the workflow state of
  * [dependencies], and an item is blocked when it bears their blocked label or, without one, when its blocked-by
- * section declares a blocker. Without [dependencies] only the release is followed.
+ * section declares a blocker. Without [dependencies] only the release is followed. A closed item that bears one of the
+ * labels [notDelivered] was not done, and the state it left has no duration (product R12).
  */
-fun entryTracking(dependencies: DependencySettings?, workItemLink: Regex): EntryTracking {
+fun entryTracking(dependencies: DependencySettings?, workItemLink: Regex, notDelivered: List<String> = emptyList()): EntryTracking {
     val held = holding(dependencies, workItemLink)
     return { previous, item, today ->
         val (days, left) = entryDays(held(item), previous?.let(held), EntryDays(previous?.releaseSince, previous?.stateSince, previous?.blockedSince), item.createdAt, item.updatedAt, today)
-        TrackedItem(item.copy(releaseSince = days.release, stateSince = days.state, blockedSince = days.blocked), left)
+        val undone = item.notDelivered || item.state == WorkItemState.CLOSED && item.labels.any { label -> notDelivered.any { it.equals(label, ignoreCase = true) } }
+        TrackedItem(item.copy(releaseSince = days.release, stateSince = days.state, blockedSince = days.blocked, notDelivered = undone), left.takeUnless { undone })
     }
 }

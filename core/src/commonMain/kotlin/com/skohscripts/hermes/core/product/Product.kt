@@ -48,7 +48,7 @@ private const val LISTED = "product.trackers"
 private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to listOf("redmine"))
 
 /** What the context of a delivery tracker may change (product § Interfaces), and that of a request tracker. */
-private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria")
+private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered")
 private val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "versionLabelPrefix", "relatedLinks")
 
 /** One tracker as the profile lists it, once its own keys are checked. */
