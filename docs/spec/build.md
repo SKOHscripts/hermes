@@ -198,7 +198,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   BSD-2-Clause, BSD-3-Clause, LGPL-2.1-or-later, LGPL-3.0, the curl licence (an MIT variant, for the libcurl that the
   Curl engine links into WALL-E), the public domain (the SQLite library that sqlite-jdbc bundles, owner, 2026-12-18,
   `storage.md` § Decisions), GPL-2.0 with the Classpath Exception (JavaFX, as the Java runtime of the image: the exception
-  lets HERMES use it under its own licence), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
+  lets HERMES use it under its own licence; owner, 2026-12-26), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
   are refused. The rule applies to what HERMES distributes: the libraries in the application image and those linked
   into WALL-E; a test-only dependency is listed with its licence but not refused (§ Decisions). A pull request that
   adds a library adds its row above and its catalog comment, and one line in `gradle/third-party/works.txt` for each
