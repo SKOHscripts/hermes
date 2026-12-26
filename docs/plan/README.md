@@ -217,8 +217,10 @@ then shadow run with zero difference, then done.
 - [The learning base recorded from now on and backed up, and proposals from the
   texts](../decisions/0013-learning-record-and-proposals.md) (#215): the comments read, the proposals a person
   applies, the two drifts, the suggested order. The record and the backups come first, in Phase 6 (#218); then
-  one wave by issue: the forecasts (#220), the flow and the order (#221), the proposals from the texts (#222), the
-  load by person (#223). Closing a work item from HERMES is specified on its own (#224).
+  one wave by issue, in the order of
+  [decision 0018](../decisions/0018-corrected-dates-and-origin-of-figures.md): the forecasts, with the corrected
+  dates and the usual additions (#220), the proposals from the texts (#222), the flow and the order (#221), the load
+  by person (#223). Closing a work item from HERMES is specified on its own (#224).
 
 ## Risks
 
