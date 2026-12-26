@@ -12,7 +12,6 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.themeDependencyOrder
 import com.skohscripts.hermes.core.dependencies.versionInversions
 import com.skohscripts.hermes.core.profile.DependencySettings
-import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import kotlinx.html.FlowContent
 import kotlinx.html.ThScope
 import kotlinx.html.a
@@ -44,9 +43,9 @@ internal class DependencyPanels(
 )
 
 /** The panels of the [cached] work items, read through [settings]; `null` when the profile has no `dependencies` object. */
-internal fun dependencyPanels(cached: List<WorkItem>, settings: DependencySettings?): DependencyPanels? {
+internal fun dependencyPanels(cached: List<WorkItem>, settings: DependencySettings?, workItemLink: Regex): DependencyPanels? {
     if (settings == null) return null
-    val format = settings.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
+    val format = settings.sectionFormat(workItemLink)
     val items = cached.map { item ->
         val declared = declaredBlockers(item.description, format)
         DependencyItem(item.number, item.state == WorkItemState.OPEN, item.labels, declared.workItems, declared.requests, declared.liftedRequests, release = item.milestone)

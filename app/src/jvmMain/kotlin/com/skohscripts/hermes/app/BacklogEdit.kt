@@ -19,7 +19,7 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.withBlockedBySection
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Profile
-import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -92,7 +92,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
 
     // The blockers are edited when the profile says how the section is written and the tracker writes descriptions (backlog R13).
     val dependencies = profile.dependencies?.takeIf { Capability.DESCRIPTION_WRITES in tracker.capabilities }
-    val format = dependencies?.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
+    val format = dependencies?.sectionFormat(delivery.workItemLink)
 
     /**
      * What "Blocked by" of [form] asks for [item], or `null` when the form does not manage the blockers: the boxes

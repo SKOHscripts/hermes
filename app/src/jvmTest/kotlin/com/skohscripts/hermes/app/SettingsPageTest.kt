@@ -87,7 +87,7 @@ class SettingsPageTest {
                 "<form action=\"/settings/profile\" method=\"post\" id=\"profile\">", "<details class=\"fold\" open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
                 "<label for=\"v:name\"><code>name</code> <span class=\"qualifier\">(required)</span></label>",
                 "<input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\" id=\"v:name\" aria-describedby=\"help:name\">",
-                "<select id=\"v:deliveryTracker.provider\" name=\"v:deliveryTracker.provider\" aria-describedby=\"help:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option></select>",
+                "<select id=\"v:deliveryTracker.provider\" name=\"v:deliveryTracker.provider\" aria-describedby=\"help:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option><option value=\"github\">github</option></select>",
                 "<textarea rows=\"4\" cols=\"70\" id=\"v:priorities.stakeholders\" name=\"v:priorities.stakeholders\" aria-describedby=\"help:priorities.stakeholders\">amy=Amy Lind*2\nbo=Bo Chen\ncy=Cy Moreau</textarea>",
                 "<input type=\"checkbox\" name=\"has:priorities.steeringBlock\" checked=\"checked\" aria-describedby=\"help:priorities.steeringBlock\"> <code>priorities.steeringBlock</code> present",
                 "<input type=\"checkbox\" name=\"has:forecast\"", "<a href=\"/roles\">Roles</a>",

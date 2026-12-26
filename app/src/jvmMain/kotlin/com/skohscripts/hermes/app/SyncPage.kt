@@ -19,7 +19,7 @@ import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.statusIsSolvable
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Profile
-import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
@@ -110,13 +110,14 @@ internal suspend fun knownRequests(
     settings: DependencySettings,
     solvableStatuses: List<String>,
     requests: RequestTracker?,
+    workItemLink: Regex,
 ): Map<Long, RequestInfo> {
     fun done(closedAt: String?, status: String) = closedAt != null || statusIsSolvable(status, solvableStatuses)
     val known = links.filter { it.syncedAt != null }
         .associate { it.request to RequestInfo(it.version.orEmpty(), it.status, done(it.closedAt, it.status), it.subject, it.batch) }
         .toMutableMap()
     if (requests == null) return known
-    val format = settings.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
+    val format = settings.sectionFormat(workItemLink)
     for (id in descriptions.flatMap { declaredBlockers(it, format).requests }.distinct().sorted()) {
         if (id in known) continue
         try {
@@ -165,9 +166,9 @@ internal fun Application.syncPage(
             (read ?: if (profile.requestTracker != null) sync.links.all() else emptyList()) to
                 store.workItems(delivery.apiUrl, delivery.project).map { (changed[it.number] ?: it).description }
         }
-        val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests)
+        val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests, delivery.workItemLink)
         val linked = links.flatMap { link -> link.workItems.map { it to link.request } }.groupBy({ it.first }, { it.second })
-        return DependencyRun(on, settings, GitLabTracker.WORK_ITEM_LINK, requests = known, linked = linked)
+        return DependencyRun(on, settings, delivery.workItemLink, requests = known, linked = linked)
     }
 
     /** Refreshes the cache; the sentence of its notice, and whether it succeeded. Its entry goes to [entries], a success only when [said] (history R3). */

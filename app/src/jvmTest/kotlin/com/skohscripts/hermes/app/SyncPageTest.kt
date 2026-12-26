@@ -126,10 +126,10 @@ class SyncPageTest {
             102L to RequestInfo("", "New", done = true),
             103L to RequestInfo("", "New"),
         )
-        val known = knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), requests)
+        val known = knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), requests, GitLabTracker.WORK_ITEM_LINK)
         assertEquals(fromLinks + (105L to RequestInfo("9.0", "Closed", done = true, subject = "By hand", batch = "Batch Z")), known)
         // Without the key of the request tracker, the links alone.
-        assertEquals(fromLinks, knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), null))
+        assertEquals(fromLinks, knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), null, GitLabTracker.WORK_ITEM_LINK))
     }
 
     /** dependencies R41, R42: a synchronisation that outlasts the wait is followed on its page and goes on to its end, a second one starts none, and one that stops says why; the page names each step in turn and the time spent, loads itself again, and leads to where the synchronisation ended. */

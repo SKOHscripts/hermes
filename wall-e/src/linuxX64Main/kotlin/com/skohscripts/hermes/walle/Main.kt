@@ -104,6 +104,9 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
         e.problems.forEach { err("wall-e: profile $path: $it") }
         return 2
     }
+    // The requests of a GitLab, with its token, must not leave for another tracker (providers R39).
+    val provider = profile.deliveryTracker.provider
+    if (provider != "gitlab") return fail(err, "the tracker of the profile is $provider: this command knows GitLab only")
     val settings = profile.dependencies ?: return fail(err, "profile $path: no dependencies settings")
     val apiUrl = (values["--api-url"] ?: env["CI_API_V4_URL"]?.takeIf { it.isNotEmpty() } ?: profile.deliveryTracker.apiUrl).removeSuffix("/")
     val project = values["--project"] ?: env["CI_PROJECT_ID"]?.takeIf { it.isNotEmpty() } ?: profile.deliveryTracker.project

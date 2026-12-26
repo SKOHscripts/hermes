@@ -291,6 +291,16 @@ class WallETest {
         assertEquals(emptyList(), out)
     }
 
+    /** providers R39: a profile of another tracker stops WALL-E before any request (exit 2). */
+    @Test
+    fun knowsGitLabOnly() = runBlocking {
+        val other = "build/wall-e-github-profile.json"
+        writeFile(other, readFile(PROFILE).replace("\"provider\": \"gitlab\"", "\"provider\": \"github\""))
+        assertEquals(2, wallE("--profile", other))
+        assertEquals(listOf("wall-e: the tracker of the profile is github: this command knows GitLab only"), err)
+        assertEquals(emptyList(), out)
+    }
+
     /** ci-robot R6: a failed read exits 2 with the message of providers R5, after the mode line. */
     @Test
     fun reportsReadErrors() {

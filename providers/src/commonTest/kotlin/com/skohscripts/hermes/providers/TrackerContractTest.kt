@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.providers
 
+import com.skohscripts.hermes.conformance.FakeGitHub
+import com.skohscripts.hermes.conformance.GitHubIssue
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.Comment
@@ -24,6 +26,8 @@ import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.providers.github.GitHubTracker
+import com.skohscripts.hermes.providers.github.gitHubClient
 import com.skohscripts.hermes.providers.gitlab.GitLabStub
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import kotlinx.coroutines.test.runTest
@@ -39,7 +43,8 @@ private val MARKERS = Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->"
 
 /**
  * The abstraction tests (providers R16): each one runs on the GitLab connector, answered by [GitLabStub], and on the
- * in-memory connector, from the same seed, and checks what the capabilities of each allow.
+ * in-memory connector, from the same seed, and checks what the capabilities of each allow. The reads run on the GitHub
+ * connector too, which writes nothing.
  */
 class TrackerContractTest {
     private val description = "Goal: ship the export\nKeep the old format\n$MARKERS_BLOCK"
@@ -72,38 +77,60 @@ class TrackerContractTest {
         )
     }
 
-    private suspend fun failure(block: suspend () -> Unit) = assertFailsWith<TrackerException> { block() }.message!!
-
-    /** providers R1, R16: every work item, sorted by number, with the fields it was seeded with. */
-    @Test
-    fun readsWorkItemsSortedByNumber() = runTest {
-        for ((name, tracker) in connectors()) assertEquals(seed.sortedBy { it.number }, tracker.workItems(), name)
+    /** What a connector must read of the seed: all of it, or less what GitHub does not have (providers R34, R36). */
+    private inner class Expected(name: String) {
+        private val github = name == "github"
+        val items = if (github) seed.map { it.copy(weight = null, projectId = 1) } else seed
+        val milestones = this@TrackerContractTest.milestones.map { if (github) it.copy(startDate = null) else it }
+        val labels = this@TrackerContractTest.labels.map { if (github) Label(0, it.name, it.color ?: "#cccccc", true) else it }
+        val links = this@TrackerContractTest.links[1]!!.map { if (github) it.copy(linkId = 10_000_002) else it }
+        val events = this@TrackerContractTest.events[1]!!.map { if (github) it.copy(id = 0) else it }
     }
 
-    /** providers R8, R16: one work item, an unknown one, and every read its capabilities declare. */
+    /** The connectors to read with: both of [connectors], and GitHub's. */
+    private fun readers(): List<Pair<String, DeliveryTracker>> {
+        val seeded = Expected("github")
+        val fake = FakeGitHub("token").apply {
+            addRepository(PROJECT, 1, seeded.items, seeded.milestones, members, seeded.labels)
+            addLink(GitHubIssue(PROJECT, 1), LinkType.BLOCKS, GitHubIssue(PROJECT, 2))
+            setHistory(GitHubIssue(PROJECT, 1), seeded.events, seeded.events)
+        }
+        return connectors() + ("github" to GitHubTracker("https://api.github.com", PROJECT, "token", gitHubClient(fake)))
+    }
+
+    private suspend fun failure(block: suspend () -> Unit) = assertFailsWith<TrackerException> { block() }.message!!
+
+    /** providers R1, R16, R34: every work item, sorted by number, with the fields it was seeded with. */
+    @Test
+    fun readsWorkItemsSortedByNumber() = runTest {
+        for ((name, tracker) in readers()) assertEquals(Expected(name).items.sortedBy { it.number }, tracker.workItems(), name)
+    }
+
+    /** providers R8, R16, R36: one work item, an unknown one, and every read its capabilities declare. */
     @Test
     fun readsWhatItsCapabilitiesAllow() = runTest {
-        for ((name, tracker) in connectors()) {
-            assertEquals(seed[1], tracker.workItem(1), name)
+        for ((name, tracker) in readers()) {
+            val expected = Expected(name)
+            assertEquals(expected.items[1], tracker.workItem(1), name)
             assertEquals("work item #99 was not found (HTTP 404)", failure { tracker.workItem(99) }, name)
             val capabilities = tracker.capabilities
-            if (Capability.MILESTONES in capabilities) assertEquals(milestones, tracker.milestones(), name)
+            if (Capability.MILESTONES in capabilities) assertEquals(expected.milestones, tracker.milestones(), name)
             if (Capability.ASSIGNEES in capabilities) assertEquals(members, tracker.members(), name)
-            if (Capability.LABELS in capabilities) assertEquals(labels, tracker.labels(), name)
-            if (Capability.LINKS in capabilities) assertEquals(links[1], tracker.links(1), name)
+            if (Capability.LABELS in capabilities) assertEquals(expected.labels, tracker.labels(), name)
+            if (Capability.LINKS in capabilities) assertEquals(expected.links, tracker.links(1), name)
             if (Capability.HISTORY in capabilities) {
-                assertEquals(events[1], tracker.labelEvents(1), name)
-                assertEquals(events[1], tracker.milestoneEvents(1), name)
+                assertEquals(expected.events, tracker.labelEvents(1), name)
+                assertEquals(expected.events, tracker.milestoneEvents(1), name)
             }
         }
     }
 
-    /** providers R9, R16, R26: GitLab declares all seven; an operation needing a missing capability fails before any change. */
+    /** providers R9, R16, R26: GitLab declares them all; an operation needing a missing capability fails before any change. */
     @Test
     fun refusesWhatItsCapabilitiesLack() = runTest {
         val declared = mapOf(
             "gitlab" to Capability.entries.toSet(),
-            "in-memory" to setOf(Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.ASSIGNEES),
+            "in-memory" to setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.ASSIGNEES),
         )
         for ((name, tracker) in connectors()) {
             assertEquals(declared[name], tracker.capabilities, name)

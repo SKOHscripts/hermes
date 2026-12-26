@@ -12,7 +12,7 @@ import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.parseProfile
-import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.deliveryTracker
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import com.skohscripts.hermes.storage.InstallationKey
 import com.skohscripts.hermes.storage.KeyUse
@@ -393,8 +393,8 @@ private suspend fun serve(
         // The one place that builds a connector that can write: the pages know it behind the lock of the dry run only, whichever it is
         // (dry-run R1). The connector of `hermes shadow` is built with a plan, and sends none (providers R33).
         // The connector of a learning source refuses every write, whatever the dry run says (machine-learning R7).
-        stores.record?.connect = sourceConnector { source -> GitLabTracker(settings.apiUrl, source, token, outbound.client(settings.apiUrl)) }
-        return Ready(stores, dryRun, dryRun.lock(GitLabTracker(settings.apiUrl, settings.project, token, outbound.client(settings.apiUrl), descriptionWrites(profile, stores.store))))
+        stores.record?.connect = sourceConnector { source -> deliveryTracker(settings, token, outbound.client(settings.apiUrl), source) }
+        return Ready(stores, dryRun, dryRun.lock(deliveryTracker(settings, token, outbound.client(settings.apiUrl), descriptionWrites = descriptionWrites(profile, stores.store))))
     }
 
     /** What a start says once its stores are open. */

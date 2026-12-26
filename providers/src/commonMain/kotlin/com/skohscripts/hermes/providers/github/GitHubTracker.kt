@@ -1,0 +1,310 @@
+package com.skohscripts.hermes.providers.github
+
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.Comment
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.HierarchyItem
+import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.Label
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.Member
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.RecentComments
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemFamily
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.providers.forTracker
+import com.skohscripts.hermes.providers.get
+import com.skohscripts.hermes.providers.list
+import com.skohscripts.hermes.providers.sendOrUnreachable
+import com.skohscripts.hermes.providers.text
+import io.ktor.client.HttpClient
+import io.ktor.client.request.header
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.Url
+import io.ktor.http.content.TextContent
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import kotlin.time.Clock
+
+/**
+ * The GitHub connector (providers R34 to R38): reads the issues of [project], `owner/repository`, at the API address
+ * [apiUrl], and writes nothing. Every read is a query of the query endpoint, which leaves the pull requests out and gives
+ * the parents and the links with the issues. [client] brings the engine, as for the GitLab connector.
+ */
+class GitHubTracker(apiUrl: String, private val project: String, private val token: String, client: HttpClient, retries: Int = 3) : DeliveryTracker {
+    private val client = client.forTracker(retries, readsOnly = true)
+    private val host = Url(apiUrl).host
+
+    // A server of one's own answers its queries beside its REST address, github.com under its address.
+    private val queryUrl = (if (apiUrl.endsWith("/api/v3")) apiUrl.removeSuffix("/v3") else apiUrl) + "/graphql"
+
+    override val capabilities: Set<Capability> = setOf(
+        Capability.LABELS, Capability.MILESTONES, Capability.ASSIGNEES, Capability.LINKS, Capability.HISTORY, Capability.COMMENTS, Capability.HIERARCHY,
+    )
+
+    override suspend fun workItems(): List<WorkItem> =
+        nodes(ITEMS, "issues", ITEM_PAGES, ITEM_BOUND).map(::workItem).associateBy { it.number }.values.sortedBy { it.number }
+
+    override suspend fun workItem(number: Long): WorkItem = workItem(query(ITEM, number))
+
+    override suspend fun labels(): List<Label> =
+        nodes(LABELS, "labels", 10, "1,000 labels").map { Label(0, it["name"].text(), "#" + it["color"].text(), projectLabel = true) }
+
+    override suspend fun milestones(): List<Milestone> = nodes(MILESTONES, "milestones", 1, "100 milestones").map {
+        Milestone(it.long("number"), it["title"].text(), it["state"].text() != "CLOSED", null, day(it["dueOn"]), it["description"].text(), it["url"].text())
+    }
+
+    override suspend fun members(): List<Member> =
+        nodes(MEMBERS, "assignableUsers", 1, "100 members").map { Member(it.long("databaseId"), it["login"].text(), it["name"].text()) }
+
+    override suspend fun links(number: Long): List<Link> {
+        val issue = query(LINKS, number, lists = LINK_TYPES.map { it.first })
+        return LINK_TYPES.flatMap { (connection, type) ->
+            if (issue[connection]["pageInfo"]["hasNextPage"].text() == "true") throw TrackerException(TrackerError.TooMany("100 links of work item #$number"))
+            issue[connection]["nodes"].seen().map { Link(it.long("fullDatabaseId"), it.long("number"), it["repository"].long("fullDatabaseId"), type) }
+        }
+    }
+
+    override suspend fun labelEvents(number: Long): List<HistoryEvent> =
+        events(number, LABEL_EVENTS, "label", "LabeledEvent") { it["label"]["name"].text() }
+
+    override suspend fun milestoneEvents(number: Long): List<HistoryEvent> =
+        events(number, MILESTONE_EVENTS, "milestone", "MilestonedEvent") { it["milestoneTitle"].text() }
+
+    override suspend fun comments(number: Long): List<Comment> =
+        nodes(COMMENTS, "comments", 20, "2,000 comments of work item #$number", number).map { Comment(it["body"].text()) }
+
+    override suspend fun family(number: Long): WorkItemFamily {
+        val issue = query(FAMILY, number, lists = listOf("comments", "subIssues"))
+        if (issue["subIssues"]["pageInfo"]["hasNextPage"].text() == "true") throw TrackerException(TrackerError.TooMany("100 children of work item #$number"))
+        return WorkItemFamily(familyItem(issue), issue["subIssues"]["nodes"].seen().filter { it.sameRepository(issue) }.map(::familyItem))
+    }
+
+    override suspend fun hierarchy(): List<HierarchyItem> = nodes(HIERARCHY, "issues", ITEM_PAGES, ITEM_BOUND).map { issue ->
+        // The number of a parent of another repository says nothing here.
+        val parent = issue["parent"].takeIf { it.sameRepository(issue) }
+        HierarchyItem(issue.long("number"), parent?.long("number"), issue["title"].text(), state(issue), issue["url"].text())
+    }
+
+    override suspend fun recentComments(): Map<Long, RecentComments> = nodes(LAST_COMMENTS, "issues", ITEM_PAGES, ITEM_BOUND).associate { issue ->
+        val comments = issue["comments"]["nodes"].seen()
+        // Fewer comments than asked: they are all the comments of the issue.
+        issue.long("number") to RecentComments(written(comments), if (comments.size < LAST) null else comments.minOf { it["createdAt"].text() })
+    }
+
+    override suspend fun attachment(url: String): ByteArray = throw TrackerException(TrackerError.NotSupported(Capability.ATTACHMENTS))
+
+    override suspend fun update(number: Long, change: WorkItemChange): WorkItem = readsOnly()
+    override suspend fun addLink(number: Long, target: Long, type: LinkType): Unit = readsOnly()
+    override suspend fun removeLink(number: Long, linkId: Long): Unit = readsOnly()
+    override suspend fun createMilestone(milestone: MilestoneChange): Milestone = readsOnly()
+    override suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone = readsOnly()
+    override suspend fun createLabel(name: String, color: String): Label = readsOnly()
+    override suspend fun renameLabel(name: String, newName: String): Unit = readsOnly()
+    override suspend fun deleteLabel(name: String): Unit = readsOnly()
+    override suspend fun addComment(number: Long, body: String): Unit = readsOnly()
+
+    private fun readsOnly(): Nothing = throw TrackerException(TrackerError.NotSupported(Capability.WRITES))
+
+    private suspend fun events(number: Long, document: String, what: String, added: String, name: (JsonElement) -> String): List<HistoryEvent> =
+        nodes(document, "timelineItems", 20, "2,000 $what events of work item #$number", number)
+            .map { HistoryEvent(0, it["__typename"].text() == added, it["createdAt"].text(), name(it)) }
+            .sortedBy { it.createdAt }
+
+    private fun workItem(issue: JsonElement?): WorkItem = WorkItem(
+        number = issue.long("number"),
+        title = issue["title"].text(),
+        state = state(issue),
+        webUrl = issue["url"].text(),
+        description = issue["body"].text(),
+        labels = issue["labels"]["nodes"].seen().map { it["name"].text() },
+        milestone = issue["milestone"]["title"].text().ifEmpty { null },
+        milestoneDueDate = day(issue["milestone"]["dueOn"]),
+        assignees = issue["assignees"]["nodes"].seen().map { it["login"].text() },
+        author = issue["author"]["login"].text().ifEmpty { null },
+        createdAt = issue["createdAt"].text().ifEmpty { null },
+        updatedAt = issue["updatedAt"].text().ifEmpty { null },
+        closedAt = issue["closedAt"].text().ifEmpty { null },
+        commentCount = issue["comments"].long("totalCount").toInt(),
+        projectId = issue["repository"].long("fullDatabaseId"),
+    )
+
+    private fun familyItem(issue: JsonElement?) =
+        FamilyItem(issue.long("number"), issue["title"].text(), issue["body"].text(), state(issue), written(issue["comments"]["nodes"].seen()))
+
+    /** The comments that people wrote, oldest first: those of the bots are left out (R37). */
+    private fun written(comments: List<JsonElement>): List<HumanComment> = comments.filter { it["author"]["__typename"].text() != "Bot" }
+        .sortedBy { it["createdAt"].text() }
+        .map { HumanComment(it["author"]["name"].text().ifEmpty { it["author"]["login"].text() }, it["body"].text(), it["createdAt"].text()) }
+
+    private fun state(issue: JsonElement?): WorkItemState = when (val state = issue["state"].text()) {
+        "OPEN" -> WorkItemState.OPEN
+        "CLOSED" -> WorkItemState.CLOSED
+        else -> throw unexpected("state $state of work item #${issue["number"].text()}")
+    }
+
+    /** GitHub gives the due date of a milestone as an instant of that day. */
+    private fun day(instant: JsonElement?): String? = instant.text().take(10).ifEmpty { null }
+
+    private fun JsonElement?.sameRepository(other: JsonElement?) = this is JsonObject && this["repository"]["fullDatabaseId"].text() == other["repository"]["fullDatabaseId"].text()
+
+    /** The nodes of a list, without the empty places of those that the token may not see (R35). */
+    private fun JsonElement?.seen(): List<JsonElement> = list().filterIsInstance<JsonObject>()
+
+    private fun JsonElement?.long(key: String): Long = this[key].text().toLongOrNull() ?: throw unexpected("no $key")
+
+    /**
+     * Every node of [connection], of the repository or of its issue [item], page after page: more than [maxPages] is the
+     * error naming [bound]. An entry the token may not see fails the read: a shorter list would pass for the whole one,
+     * and a refresh would drop the rest of the cache (R35).
+     */
+    private suspend fun nodes(document: String, connection: String, maxPages: Int, bound: String, item: Long? = null): List<JsonElement> {
+        val nodes = mutableListOf<JsonElement>()
+        var after: String? = null
+        repeat(maxPages) {
+            val page = query(document, item, after, listOf(connection), whole = true)[connection]
+            nodes += page["nodes"].list()
+            after = page["pageInfo"]["endCursor"].text().takeIf { it.isNotEmpty() && page["pageInfo"]["hasNextPage"].text() == "true" } ?: return nodes
+        }
+        throw TrackerException(TrackerError.TooMany(bound))
+    }
+
+    /**
+     * The repository as [document] asks it, or its issue [item] when it names one; every failure is an error of R35. The
+     * [lists] must be in the answer, and [whole], without the empty places of what the token may not see.
+     */
+    private suspend fun query(document: String, item: Long? = null, after: String? = null, lists: List<String> = emptyList(), whole: Boolean = false): JsonObject {
+        val body = buildJsonObject {
+            put("query", document)
+            putJsonObject("variables") {
+                put("owner", project.substringBefore('/'))
+                put("name", project.substringAfter('/'))
+                item?.let { put("number", it) }
+                after?.let { put("after", it) }
+            }
+        }
+        val response = client.sendOrUnreachable(host, queryUrl) {
+            method = HttpMethod.Post
+            header(HttpHeaders.Authorization, "Bearer $token")
+            header(HttpHeaders.UserAgent, "hermes") // GitHub refuses a request without one
+            setBody(TextContent(body.toString(), ContentType.Application.Json))
+        }
+        val status = response.status.value
+        val text = response.bodyAsText()
+        fun failed(reason: TrackerError) = TrackerException(reason, ErrorDescription.Http.of(status, queryUrl, text))
+        if (status !in 200..299) {
+            throw failed(
+                when {
+                    status == 401 -> TrackerError.TokenRefused()
+                    // The limit may come as a refusal of access: its headers or its message tell them apart.
+                    status == 429 || status == 403 && (response.waitSeconds() != null || "rate limit" in text) -> TrackerError.LimitReached(response.waitSeconds())
+                    status == 403 -> TrackerError.AccessDenied(project)
+                    status in 300..399 -> TrackerError.Redirection(response.headers[HttpHeaders.Location] ?: "no address")
+                    else -> TrackerError.HttpStatus(status)
+                },
+            )
+        }
+        val answer = try {
+            Json.parseToJsonElement(text) as? JsonObject ?: throw unexpected("not an object")
+        } catch (e: SerializationException) {
+            throw unexpected(e.message.orEmpty().lineSequence().first())
+        }
+        val errors = answer["errors"].list()
+        if (errors.any { it["type"].text().startsWith("RATE_LIMIT") }) throw failed(TrackerError.LimitReached(response.waitSeconds()))
+        errors.firstOrNull { it["type"].text() !in UNSEEN }?.let { throw unexpected("the query endpoint answered: ${it["message"].text()}") }
+        val denied = errors.any { it["type"].text() == "FORBIDDEN" }
+        val repository = answer["data"]["repository"] as? JsonObject ?: throw when {
+            errors.isEmpty() -> unexpected("no repository")
+            denied -> failed(TrackerError.AccessDenied(project))
+            else -> failed(TrackerError.ProjectNotFound(project))
+        }
+        val asked = if (item == null) repository else repository["issue"] as? JsonObject ?: throw failed(if (denied) TrackerError.AccessDenied(project) else TrackerError.WorkItemNotFound(item))
+        val unread = lists.firstOrNull { list -> (asked[list]["nodes"] as? JsonArray).let { it == null || whole && it.any { node -> node !is JsonObject } } }
+        if (unread != null) throw if (denied) failed(TrackerError.AccessDenied(project)) else unexpected("$unread is not whole")
+        return asked
+    }
+
+    /** How long GitHub asks to wait: said outright, or until the hour's count starts again when nothing is left of it. */
+    private fun HttpResponse.waitSeconds(): Long? = headers[HttpHeaders.RetryAfter]?.toLongOrNull()
+        ?: headers["x-ratelimit-reset"]?.toLongOrNull()?.takeIf { headers["x-ratelimit-remaining"] == "0" }?.let { it - Clock.System.now().epochSeconds }
+
+    private fun unexpected(detail: String) = TrackerException(TrackerError.UnexpectedAnswer(detail))
+
+    companion object {
+        /**
+         * The link to an issue of one of [projects] in a text, the number in its first group: that of another repository
+         * is not one (R34). The path of the repository stands before the match, where the mentions read it.
+         */
+        fun workItemLink(projects: Collection<String>): Regex =
+            Regex("(?<=/(?:${projects.joinToString("|") { Regex.escape(it) }}))/issues/(\\d+)", RegexOption.IGNORE_CASE)
+
+        /** The errors of an answer whose rest is kept: what the token may not see is empty in it. */
+        private val UNSEEN = setOf("NOT_FOUND", "FORBIDDEN")
+
+        private const val ITEM_PAGES = 100
+        private const val ITEM_BOUND = "10,000 work items"
+
+        /** The comments that [LAST_COMMENTS] asks of each issue. */
+        private const val LAST = 20
+
+        private val LINK_TYPES = listOf("relatesTo" to LinkType.RELATES_TO, "blocking" to LinkType.BLOCKS, "blockedBy" to LinkType.IS_BLOCKED_BY)
+
+        /** A query named [name] of the page after `$after` of a list of the repository. */
+        private fun listQuery(name: String, list: String, node: String) =
+            "query $name(\$owner: String!, \$name: String!, \$after: String) { repository(owner: \$owner, name: \$name) { " +
+                "$list { pageInfo { hasNextPage endCursor } nodes { $node } } } }"
+
+        /** A query named [name] of the issue `$number`, with the variable `$after` when it reads a list page after page. */
+        private fun issueQuery(name: String, fields: String) =
+            "query $name(\$owner: String!, \$name: String!, \$number: Int!${if ("\$after" in fields) ", \$after: String" else ""}) { " +
+                "repository(owner: \$owner, name: \$name) { issue(number: \$number) { $fields } } }"
+
+        private fun issues(name: String, node: String) = listQuery(name, "issues(first: 100, after: \$after, orderBy: {field: CREATED_AT, direction: ASC})", node)
+
+        private const val HOME = "repository { fullDatabaseId }"
+        private const val ITEM_FIELDS = "number title state url body createdAt updatedAt closedAt author { login } assignees(first: 20) { nodes { login } } " +
+            "labels(first: 100) { nodes { name } } milestone { title dueOn } comments { totalCount } $HOME"
+        private const val COMMENT = "body createdAt author { __typename login ... on User { name } }"
+        private const val FAMILY_FIELDS = "number title state body $HOME comments(first: 100) { nodes { $COMMENT } }"
+
+        private val ITEMS = issues("Items", ITEM_FIELDS)
+        private val ITEM = issueQuery("Item", ITEM_FIELDS)
+        private val LABELS = listQuery("Labels", "labels(first: 100, after: \$after)", "name color")
+        private val MILESTONES = listQuery("Milestones", "milestones(first: 100, after: \$after, orderBy: {field: NUMBER, direction: ASC})", "number title state dueOn description url")
+        private val MEMBERS = listQuery("Members", "assignableUsers(first: 100, after: \$after)", "databaseId login name")
+        private val LINKS = issueQuery(
+            "Links", LINK_TYPES.joinToString(" ") { (connection, _) -> "$connection(first: 100) { pageInfo { hasNextPage } nodes { number fullDatabaseId $HOME } }" },
+        )
+        private val LABEL_EVENTS = events("LabelEvents", "LABELED_EVENT, UNLABELED_EVENT", listOf("LabeledEvent", "UnlabeledEvent"), "label { name }")
+        private val MILESTONE_EVENTS = events("MilestoneEvents", "MILESTONED_EVENT, DEMILESTONED_EVENT", listOf("MilestonedEvent", "DemilestonedEvent"), "milestoneTitle")
+        private val HIERARCHY = issues("Hierarchy", "number title state url $HOME parent { number $HOME }")
+        private val LAST_COMMENTS = issues("LastComments", "number comments(last: $LAST) { nodes { $COMMENT } }")
+        private val COMMENTS = issueQuery("Comments", "comments(first: 100, after: \$after) { pageInfo { hasNextPage endCursor } nodes { body } }")
+        private val FAMILY = issueQuery("Family", "$FAMILY_FIELDS subIssues(first: 100) { pageInfo { hasNextPage } nodes { $FAMILY_FIELDS } }")
+
+        private fun events(name: String, types: String, events: List<String>, field: String) = issueQuery(
+            name, "timelineItems(first: 100, after: \$after, itemTypes: [$types]) { pageInfo { hasNextPage endCursor } nodes { __typename " +
+                events.joinToString(" ") { "... on $it { createdAt $field }" } + " } }",
+        )
+    }
+}

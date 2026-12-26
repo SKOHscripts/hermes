@@ -19,7 +19,7 @@ import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
-import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -189,7 +189,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             val model = BacklogModel(
                 profile, notice.take(), refreshedAt, cached, filter, items, backlogHygiene(items, day, STALE_DAYS), milestones.filter { it.open }.map { it.title }, dashboard,
                 withContext(Dispatchers.Default) { teamFlow(profile, cached, items, kotlinx.datetime.LocalDate.parse(day)) },
-                withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies) },
+                withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies, profile.deliveryTracker.workItemLink) },
                 tracked,
                 withContext(Dispatchers.IO) { store.hierarchy(delivery) },
             )
@@ -204,7 +204,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
             val items = withContext(Dispatchers.IO) { filterBacklog(store.workItems(delivery.apiUrl, delivery.project), filter, tracked) }
             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"work-items.csv\"")
             // The byte-order mark tells a spreadsheet that the file is UTF-8.
-            val format = profile.dependencies?.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
+            val format = profile.dependencies?.sectionFormat(profile.deliveryTracker.workItemLink)
             val rows = backlogCsvRows(items, tracked) { item -> format?.let { declaredBlockers(item.description, it) } }
             call.respondText("\uFEFF" + csv(rows), ContentType.Text.CSV.withCharset(Charsets.UTF_8))
         }

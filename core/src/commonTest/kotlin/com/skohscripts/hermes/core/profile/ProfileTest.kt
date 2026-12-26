@@ -23,6 +23,17 @@ class ProfileTest {
         assertEquals(DeliveryTrackerSettings("gitlab", "https://gitlab.example.org/api/v4", "example-group/example-project"), profile.deliveryTracker)
     }
 
+    /** providers R34: a repository of GitHub is named by its owner and its name. */
+    @Test
+    fun readsAGitHubTracker() {
+        fun of(project: String) = """{"name": "team-1", "deliveryTracker": {"provider": "github", "apiUrl": "https://api.github.com", "project": "$project"}}"""
+        assertEquals(DeliveryTrackerSettings("github", "https://api.github.com", "example/app"), parseProfile(of("example/app")).deliveryTracker)
+        for (project in listOf("7", "example/", "/app", "example/group/app", "example/my app")) {
+            val problems = assertFailsWith<ProfileException>(project) { parseProfile(of(project)) }.problems
+            assertEquals(listOf("deliveryTracker.project: a GitHub project is written owner/repository"), problems, project)
+        }
+    }
+
     /** skeleton R6: every problem is listed, one per key, not only the first; invalid JSON is one problem. */
     @Test
     fun listsEveryProblem() {
@@ -32,7 +43,7 @@ class ProfileTest {
         assertEquals(
             listOf(
                 "name: must match ^[a-z0-9][a-z0-9-]*$",
-                "deliveryTracker.provider: must be one of: gitlab",
+                "deliveryTracker.provider: must be one of: gitlab, github",
                 "deliveryTracker.apiUrl: must match ^https?://[^/?#\\s]+(/[^?#\\s]*)?$",
                 "deliveryTracker.project: expected a string",
             ),

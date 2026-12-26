@@ -261,13 +261,18 @@ private fun holding(name: String) = "^[\\s\\S]*\\{$name\\}[\\s\\S]*$"
 /** An absolute http(s) address with a host, without query or fragment. */
 private const val ADDRESS = "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
 
+/** The provider of the delivery trackers that HERMES reads on GitHub (providers R34). */
+const val GITHUB = "github"
+
+private val GITHUB_PROJECT = Regex("[^/\\s]+/[^/\\s]+")
+
 /** The profile table as data; profiles/profile.schema.json says the same (ProfileFilesTest). */
 val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("\$schema", ValueType.STRING, required = false),
     ProfileRule("name", ValueType.STRING, required = true, pattern = "^[a-z0-9][a-z0-9-]*$", minLength = 1, maxLength = 64),
     ProfileRule("language", ValueType.STRING, required = false, allowed = listOf("en", "fr")),
     ProfileRule("deliveryTracker", ValueType.OBJECT, required = true),
-    ProfileRule("deliveryTracker.provider", ValueType.STRING, required = true, allowed = listOf("gitlab")),
+    ProfileRule("deliveryTracker.provider", ValueType.STRING, required = true, allowed = listOf("gitlab", GITHUB)),
     ProfileRule("deliveryTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
     ProfileRule("deliveryTracker.project", ValueType.STRING, required = true, minLength = 1, maxLength = 255),
     ProfileRule("dependencies", ValueType.OBJECT, required = false),
@@ -396,6 +401,7 @@ fun parseProfile(text: String): Profile {
     val shared = profile.categorisation?.criteria().orEmpty().groupBy { it.prefix }.filterValues { it.size > 1 }.keys
     if (shared.isNotEmpty()) throw ProfileException(shared.map { "categorisation.criteria: two criteria share the prefix $it" })
     profile.priorities?.let { problems += stakeholderProblems(it) }
+    if (profile.deliveryTracker.provider == GITHUB && !GITHUB_PROJECT.matches(profile.deliveryTracker.project)) problems += "deliveryTracker.project: a GitHub project is written owner/repository"
     if (profile.priorities?.steeringBlock != null && profile.dependencies == null) problems += "priorities.steeringBlock: needs dependencies.steeringMarkers"
     if (problems.isNotEmpty()) throw ProfileException(problems)
     val country = profile.forecast?.holidayCountry

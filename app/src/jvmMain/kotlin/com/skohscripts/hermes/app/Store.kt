@@ -16,7 +16,7 @@ import com.skohscripts.hermes.core.backlog.projectHierarchy
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
-import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.StoreFiles
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +71,7 @@ internal fun openDemoStore(): Pair<LocalStore, Path> {
 }
 
 /** How the cache follows the entry days of the work items of this profile (storage R19). */
-internal fun Profile.tracking(): EntryTracking = entryTracking(dependencies, GitLabTracker.WORK_ITEM_LINK)
+internal fun Profile.tracking(): EntryTracking = entryTracking(dependencies, deliveryTracker.workItemLink)
 
 /** What a reading of the history did (storage R25): the items read, the release entry days it settled, the stays it found, the items skipped. */
 data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val skipped: Int)
@@ -84,7 +84,7 @@ data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val
  */
 internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, dependencies: DependencySettings?, record: Record?): BackfillCounts {
     val items = withContext(Dispatchers.IO) { store.workItems(settings.apiUrl, settings.project) }
-    val held = holding(dependencies, GitLabTracker.WORK_ITEM_LINK)
+    val held = holding(dependencies, settings.workItemLink)
     val states = dependencies?.workflowStates.orEmpty()
     val blockedLabel = dependencies?.blockedLabel?.ifEmpty { null }
     var skipped = 0

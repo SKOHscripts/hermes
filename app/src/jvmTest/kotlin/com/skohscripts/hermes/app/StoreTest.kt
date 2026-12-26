@@ -1,11 +1,15 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.DemoData
+import com.skohscripts.hermes.conformance.FakeGitHub
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.conformance.GitHubIssue
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -19,7 +23,9 @@ import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.providers.deliveryTracker
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
@@ -258,6 +264,30 @@ class StoreTest {
             refreshCache(InMemoryTracker(listOf(WorkItem(1, "Only", WorkItemState.OPEN, ""))), store, settings, NO_TRACKING, null)
             assertNull(store.hierarchy(settings))
         }
+    }
+
+    /** providers R34, R37: a profile of a GitHub repository fills the same cache, with its hierarchy, its history and its last comments, and its own link to an issue. */
+    @Test
+    fun refreshesFromGitHub() = runTest {
+        val settings = DeliveryTrackerSettings("github", "https://api.github.com", "example/app")
+        val address = "https://github.com/example/app/issues"
+        val items = listOf(
+            WorkItem(1, "Export", WorkItemState.OPEN, "$address/1", "See $address/2 and https://github.com/example/app/pull/9", listOf("type: feature"), "v1.0", "2026-06-30", commentCount = 1, projectId = 7),
+            WorkItem(2, "Import", WorkItemState.CLOSED, "$address/2", closedAt = "2026-02-03T08:00:00Z", projectId = 7),
+        )
+        val fake = FakeGitHub(TEST_TOKEN).apply {
+            addRepository(settings.project, 7, items, listOf(Milestone(1, "v1.0", true, null, "2026-06-30")), labels = listOf(Label(0, "type: feature", "#336699", true)))
+            setParent(GitHubIssue(settings.project, 2), GitHubIssue(settings.project, 1))
+            setComments(GitHubIssue(settings.project, 1), HumanComment("Ana", "Checked.", "2026-02-05T08:00:00Z") to false)
+        }
+        val tracker = deliveryTracker(settings, TEST_TOKEN, mockClient(fake))
+        LocalStore.open(dir.resolve("github.db")).use { store ->
+            refreshCache(tracker, store, settings, NO_TRACKING, null)
+            assertEquals(items, store.workItems(settings.apiUrl, settings.project).map { it.copy(releaseSince = null, stateSince = null, blockedSince = null) })
+            val read = store.hierarchy(settings)!!
+            assertEquals(mapOf(2L to 1L) to mapOf(1L to LastComment("Ana", "2026-02-05", "Checked.")), read.parents to read.lastComments)
+        }
+        assertEquals(listOf("2"), settings.workItemLink.findAll(items[0].description).map { it.groupValues[1] }.toList())
     }
 
     /** storage R16: a read that fails raises the tracker's error and keeps the cache and the time of its last refresh. */
