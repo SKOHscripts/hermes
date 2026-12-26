@@ -204,13 +204,13 @@ then shadow run with zero difference, then done.
   HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
   is nothing.
 - Autonomous agents exercise the application on this use case, within bounds specified first (#46).
-- The foundations of a product of several trackers, proposed in
+- The foundations of a product of several trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): one profile that lists them, their
   access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md).
 
 ### Phase 8: Kairos integration and ML forecasting
 
-- First, the steering of a product over all its trackers, proposed in
+- First, the steering of a product over all its trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): the linked subjects, the releases and the
   people of the product, then the estimates over it with the waves below; lots 2 and 3 of
   [`product.md`](../spec/product.md).

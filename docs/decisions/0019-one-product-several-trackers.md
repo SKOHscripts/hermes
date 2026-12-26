@@ -1,6 +1,6 @@
 # One product steered over several trackers
 
-Status: proposed on 2026-12-26. Issue: #255.
+Status: accepted on 2026-12-26. Issue: #255.
 
 ## Context
 

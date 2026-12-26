@@ -5,9 +5,9 @@ across them, how each tracker keeps its own words while HERMES compares them, ho
 and the people of the product are found and confirmed, and how the estimates use the whole product without losing
 precision. Files covered: none yet; § Design names the planned ones. Tests: none yet; § Success criteria names them._
 
-Status: specified on 2026-12-26, not implemented; proposed to the owner. Ticket: #255.
+Status: specified on 2026-12-26, not implemented; approved by the owner on 2026-12-26. Ticket: #255.
 
-Decisions: [0019](../decisions/0019-one-product-several-trackers.md) (proposed),
+Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
 agents), [0005](../decisions/0005-provider-capabilities.md) (capabilities),
 [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (corrected dates, origin of the figures).
@@ -486,6 +486,12 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 - **The number stays inside a tracker** (2026-12-26). Rejected: a text key everywhere, which would touch every engine
   for no gain; a number of HERMES's own, which nobody could read.
 - **Read by default** (2026-12-26): a tracker added to a product is often another team's.
+- **The place of the lots** (2026-12-26, the owner's choice): lot 1 in Phase 7 with #46; lots 2 and 3 in Phase 8, the
+  second before the waves of 0018.
+- **A blocker without a common native link is written where the team reads it** (2026-12-26, the owner's choice): in the
+  blocked-by section of the blocked item when it may be written (R24). Rejected: HERMES only, which the team of that
+  tracker would never see.
+- **Jira comes after the three lots** (2026-12-26, the owner's choice), once GitHub has proved the model on the suite.
 - **A Redmine number is unique in its instance**, not in its project: two trackers on two projects of one Redmine must
   not both take an item that moved. The project read with the item decides.
 - **A GitHub issue carries two numbers**: `number`, that people write, and `id`, that the dependencies and the
@@ -493,11 +499,7 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 
 ### Open questions
 
-- The place of the lots: lot 1 in Phase 7 with #46, lots 2 and 3 in Phase 8, the second before the waves of 0018
-  (recommended).
-- A blocker between two trackers without a common native link: written in the blocked-by section of the blocked item
-  when it may be (R24, recommended), or always kept in HERMES only.
-- Jira: after the three lots (recommended), or before the end of Phase 8.
+None. The owner answered the three that were open on 2026-12-26: they are in "Decisions and pitfalls".
 
 ### Impacts on existing specs
 
