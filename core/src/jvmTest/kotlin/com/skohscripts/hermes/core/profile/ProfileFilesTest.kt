@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core.profile
 
+import com.skohscripts.hermes.core.product.MAX_TRACKERS
+import com.skohscripts.hermes.core.product.TRACKER_RULES
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -26,11 +28,24 @@ class ProfileFilesTest {
         assertEquals(ReminderSettings("needs-categorisation", "2026-01-01"), profile.categorisation!!.reminders)
     }
 
-    /** skeleton R7: the schema and PROFILE_RULES have the same keys, types, required keys and rules, and the schema refuses unknown keys at every level. */
+    /** skeleton R7: the schema and PROFILE_RULES have the same keys, types, required keys and rules, and the schema refuses unknown keys at every level; so do the trackers of a product, listed instead of the one of the profile. */
     @Test
     fun schemaMatchesValidation() {
         val schema = Json.parseToJsonElement(File(profiles, "profile.schema.json").readText()).jsonObject
-        assertEquals(PROFILE_RULES.toSet(), rulesOf(schema, "").toSet())
+        val properties = schema["properties"]!!.jsonObject
+        // The first of the two forms is the one of PROFILE_RULES.
+        val forms = schema["oneOf"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("""{"required":["deliveryTracker"]}""", """{"required":["product"]}"""), forms.map { "$it" })
+        assertEquals("""{"required":["product","requestTracker"]}""", "${schema["not"]}")
+        val single = JsonObject(schema + ("properties" to JsonObject(properties - "product")) + ("required" to Json.parseToJsonElement("""["name", "deliveryTracker"]""")))
+        assertEquals(PROFILE_RULES.toSet(), rulesOf(single, "").toSet())
+
+        val trackers = properties["product"]!!.jsonObject["properties"]!!.jsonObject.values.single().jsonObject
+        assertEquals(1 to MAX_TRACKERS, trackers["minItems"]!!.jsonPrimitive.int to trackers["maxItems"]!!.jsonPrimitive.int)
+        val tracker = trackers["items"]!!.jsonObject
+        // What a context may hold depends on the role: the validation alone says it.
+        val own = JsonObject(tracker + ("properties" to JsonObject(tracker["properties"]!!.jsonObject - "context")))
+        assertEquals(TRACKER_RULES.toSet(), rulesOf(own, "").toSet())
     }
 
     private fun rulesOf(objectSchema: JsonObject, path: String): List<ProfileRule> {

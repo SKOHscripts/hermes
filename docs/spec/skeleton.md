@@ -186,6 +186,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `deliveryTracker.provider` | string | yes | `gitlab`, or `github`, which HERMES only reads (`providers.md` R34 to R38) |
   | `deliveryTracker.apiUrl` | string | yes | an absolute `http` or `https` address with a host, without query or fragment, such as `https://gitlab.example.org/api/v4`; a trailing `/` is removed |
   | `deliveryTracker.project` | string | yes | 1 to 255 characters: a numeric project ID or a path such as `group/project`; `owner/repository` for `github` |
+  | `product` | object | no | the trackers of a product, in place of `deliveryTracker` and `requestTracker`, whose keys and rules are in `product.md` § Interfaces (R1) |
   | `dependencies` | object | no | the settings of the dependency run, whose keys and rules are in `dependencies.md` § Interfaces (R25) |
   | `workQueues` | object | no | the steps of the workflow as the work queues read them, whose keys and rules are in `work-queues.md` § Interfaces (R21) |
   | `requestTracker` | object | no | the request tracker, whose keys and rules are in `providers.md` § Interfaces (R24) |

@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.priorities.stakeholders
 import com.skohscripts.wip.holidays.PublicHolidays
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -127,8 +128,21 @@ data class ReminderSettings(
     val noAnswer: String get() = noAnswerLabel ?: "$marker-no-answer"
 }
 
+/** What HERMES may do in a tracker (product R7). */
+enum class Access { READ, WRITE }
+
+/**
+ * The delivery tracker of a profile. [access] and [name] come from the product that lists it (product R1); a profile that
+ * names its one tracker may write to it, and gives it no name.
+ */
 @Serializable
-data class DeliveryTrackerSettings(val provider: String, val apiUrl: String, val project: String)
+data class DeliveryTrackerSettings(
+    val provider: String,
+    val apiUrl: String,
+    val project: String,
+    @Transient val access: Access = Access.WRITE,
+    @Transient val name: String = "",
+)
 
 /** The request tracker of a profile, never its key (providers R24). */
 @Serializable
@@ -259,7 +273,7 @@ private fun markers(key: String, startPattern: String? = null) = listOf(
 private fun holding(name: String) = "^[\\s\\S]*\\{$name\\}[\\s\\S]*$"
 
 /** An absolute http(s) address with a host, without query or fragment. */
-private const val ADDRESS = "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
+internal const val ADDRESS = "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
 
 /** The provider of the delivery trackers that HERMES reads on GitHub (providers R34). */
 const val GITHUB = "github"
@@ -388,12 +402,16 @@ class ProfileException(val problems: List<String>) : Exception(problems.joinToSt
 private val decoder = Json { ignoreUnknownKeys = true } // `$schema` only: unknown keys are refused before decoding
 
 /** Validates [text] against [PROFILE_RULES], listing every problem, then decodes it (skeleton R6). */
-fun parseProfile(text: String): Profile {
-    val root = try {
-        Json.parseToJsonElement(text)
-    } catch (e: SerializationException) {
-        throw ProfileException(listOf("\$: not valid JSON: ${e.message.orEmpty().lineSequence().first()}"))
-    }
+fun parseProfile(text: String): Profile = decodeProfile(parseJson(text))
+
+internal fun parseJson(text: String): JsonElement = try {
+    Json.parseToJsonElement(text)
+} catch (e: SerializationException) {
+    throw ProfileException(listOf("\$: not valid JSON: ${e.message.orEmpty().lineSequence().first()}"))
+}
+
+/** [parseProfile], from the parsed file. */
+internal fun decodeProfile(root: JsonElement): Profile {
     val problems = mutableListOf<String>()
     checkObject(root, "", problems)
     if (problems.isNotEmpty()) throw ProfileException(problems)
@@ -422,12 +440,13 @@ private fun stakeholderProblems(priorities: PrioritySettings): List<String> {
         listOfNotNull(priorities.owner?.takeIf { it !in known }?.let { "priorities.owner: no stakeholder has the ID $it" })
 }
 
-private fun checkObject(element: JsonElement, path: String, problems: MutableList<String>) {
+/** Checks [element], the object at [path], against the [table] of its keys: every problem goes to [problems]. */
+internal fun checkObject(element: JsonElement, path: String, problems: MutableList<String>, table: List<ProfileRule> = PROFILE_RULES) {
     if (element !is JsonObject) {
         problems += "${path.ifEmpty { "$" }}: expected an object"
         return
     }
-    val rules = PROFILE_RULES.filter { it.key.substringBeforeLast('.', "") == path }
+    val rules = table.filter { it.key.substringBeforeLast('.', "") == path }
     for (key in element.keys) {
         val full = if (path.isEmpty()) key else "$path.$key"
         if (rules.none { it.key == full }) problems += "$full: unknown key"
@@ -436,7 +455,7 @@ private fun checkObject(element: JsonElement, path: String, problems: MutableLis
         val value = element[rule.key.substringAfterLast('.')]
         when {
             value == null -> if (rule.required) problems += "${rule.key}: required key missing"
-            rule.type == ValueType.OBJECT -> checkObject(value, rule.key, problems)
+            rule.type == ValueType.OBJECT -> checkObject(value, rule.key, problems, table)
             rule.type == ValueType.BOOLEAN ->
                 if ((value as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == null) problems += "${rule.key}: expected true or false"
             rule.type == ValueType.INTEGER -> {
