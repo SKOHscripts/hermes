@@ -77,7 +77,7 @@ internal val RANKS = 2..5
  * its value once folded, its [kind], and its [rank] when it folds into the main cell under a width of the card.
  * [cell] writes what the column holds for a row, in its cell and in the line of the folded value alike. [head]
  * writes a header that is not the name alone (the box that selects every row), and [mark] an attribute of the cell
- * of a row (the step of a level of a tree).
+ * of a row (the step of a level of a tree). A column that the row says elsewhere writes no line once folded, [said].
  */
 internal class Column<R>(
     val name: String,
@@ -85,6 +85,7 @@ internal class Column<R>(
     val rank: Int? = null,
     val head: (TH.() -> Unit)? = null,
     val mark: (TD.(R) -> Unit)? = null,
+    val said: Boolean = false,
     val cell: FlowContent.(R) -> Unit,
 ) {
     init {
@@ -128,7 +129,7 @@ internal fun FlowContent.cardTable(name: String, captioned: Boolean = true, cont
 internal fun <R> FlowContent.dataTable(
     columns: List<Column<R>>, rows: Iterable<R>, caption: String? = null, name: String? = caption, row: (TR.(R) -> Unit)? = null,
 ) {
-    val folding = columns.filter { it.rank != null }
+    val folding = columns.filter { it.rank != null && !it.said }
     require(folding.isEmpty() || columns.count { it.kind == Kind.MAIN } == 1) { "the columns that fold need one main column" }
     tableCard(requireNotNull(name) { "a table of data has a caption or a name" }) {
         table {

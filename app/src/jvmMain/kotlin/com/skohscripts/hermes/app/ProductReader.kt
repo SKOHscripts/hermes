@@ -58,6 +58,9 @@ internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val d
     val workItems: String get() = listOfNotNull("/work-items", name).joinToString("/")
 
     fun ref(number: Long) = ItemRef(name, number)
+
+    /** The value that names an item in a form: `lib#12`, or `12` in a product of one tracker. */
+    fun value(number: Long) = "${ref(number)}".removePrefix("#")
 }
 
 /**

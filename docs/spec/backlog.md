@@ -57,7 +57,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`dependencies.md` R39); three folded panels side by side on one row (`application-theme.md` R11), "Team flow"
   (`forecast.md` R24), "Dependencies" (`dependencies.md` R37) and "Backlog hygiene" (R6); the count of the list
   (R3); and the inventory of the cached work items of the profile's project (`storage.md` R13) (BKL-01, the header
-  of BKL-18). The page has no card of figures. It reads nothing from the tracker. When the cache holds no work item
+  of BKL-18). The page has no card of figures. It reads nothing from the tracker. In a product of several trackers, it
+  covers them as `product.md` R43 says. When the cache holds no work item
   of the project, it shows the heading with "Refresh", then "The cache holds no work item: refresh the backlog." and
   nothing else.
 - **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12): `state`,

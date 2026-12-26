@@ -12,6 +12,7 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.links.region
 import com.skohscripts.hermes.core.product.Product
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.product.parseProduct
@@ -492,7 +493,7 @@ private suspend fun serve(
         sharePages(link, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door)
         refreshRoute(profile, tracker, store, notice, err, record, ready.trackers)
-        backlogPage(profile, store, notice, tracker.writes)
+        backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err)
         categorisationPage(profile, tracker, store, notice, err, dryRun)
         milestonesPage(profile, tracker, store, notice, err, dryRun, record)

@@ -96,6 +96,15 @@ class BacklogTest {
         assertEquals(BacklogCounters(0, 0, 0, 0, 0, 0), backlogCounters(emptyList(), setOf(1L)))
     }
 
+    /** product R43: the counters of several trackers are added up, and the share is that of the whole, not a mean of the shares. */
+    @Test
+    fun addsUpTheCounters() {
+        val one = backlogCounters(listOf(item(1), item(2, open = false)), setOf(1L))
+        val other = backlogCounters((1L..6L).map { item(it) }, emptySet())
+        assertEquals(BacklogCounters(8, 7, 1, 1, 7, 12), listOf(one, other).total())
+        assertEquals(BacklogCounters(0, 0, 0, 0, 0, 0), emptyList<BacklogCounters>().total())
+    }
+
     /** backlog R18: an item that a link names answers a request; any other one is a development. */
     @Test
     fun tellsTheTypeOfAnItem() {

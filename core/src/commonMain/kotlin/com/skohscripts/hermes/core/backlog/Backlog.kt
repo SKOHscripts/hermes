@@ -21,6 +21,8 @@ data class BacklogFilter(
     val type: ItemType? = null,
     /** A text that the title holds, without case, or the number of the item, with or without "#". */
     val search: String? = null,
+    /** The names of the trackers to list, all when empty (product R43): a list holds the items of one, so its caller applies it. */
+    val trackers: List<String> = emptyList(),
 )
 
 /** Whether [item] passes the [search] of a filter (backlog R2): the number is compared whole, so that "12" does not find #120. */
@@ -44,12 +46,16 @@ fun filterBacklog(items: List<WorkItem>, filter: BacklogFilter, tracked: Set<Lon
 data class BacklogCounters(val total: Int, val open: Int, val closed: Int, val tracked: Int, val development: Int, val trackedPercent: Int)
 
 /** Counts [items] by state and by type (backlog R3), [tracked] holding the numbers that the links name (R18). */
-fun backlogCounters(items: List<WorkItem>, tracked: Set<Long>): BacklogCounters {
-    val open = items.count { it.state == WorkItemState.OPEN }
-    val answering = items.count { it.number in tracked }
+fun backlogCounters(items: List<WorkItem>, tracked: Set<Long>): BacklogCounters =
+    counters(items.size, items.count { it.state == WorkItemState.OPEN }, items.count { it.number in tracked })
+
+/** The counters of the lists of several trackers, added up (product R43); the share is that of the whole. */
+fun List<BacklogCounters>.total(): BacklogCounters = counters(sumOf { it.total }, sumOf { it.open }, sumOf { it.tracked })
+
+private fun counters(total: Int, open: Int, tracked: Int): BacklogCounters {
     // A half goes to the even number, as in the reference and in the other shares of the application.
-    val percent = if (items.isEmpty()) 0 else round(100.0 * answering / items.size).toInt()
-    return BacklogCounters(items.size, open, items.size - open, answering, items.size - answering, percent)
+    val percent = if (total == 0) 0 else round(100.0 * tracked / total).toInt()
+    return BacklogCounters(total, open, total - open, tracked, total - tracked, percent)
 }
 
 /** What an item has among what the profile can tell (backlog R5); [missing] names the rest: "state", "theme", "milestone", "assignee". */
@@ -84,11 +90,11 @@ private val CSV_COLUMNS = listOf(
 /**
  * The lines of the CSV export (backlog R7), the column names first, each line as its cells; [tracked] holds the
  * numbers that the links name (R18), and [blockers] gives what an item's description declares, `null` when the profile
- * cannot tell.
+ * cannot tell. The name of the [tracker] of the items, when the product has several, is the first column (product R43).
  */
-fun backlogCsvRows(items: List<WorkItem>, tracked: Set<Long>, blockers: (WorkItem) -> DeclaredBlockers?): List<List<String>> = listOf(CSV_COLUMNS) + items.map { item ->
+fun backlogCsvRows(items: List<WorkItem>, tracked: Set<Long>, tracker: String? = null, blockers: (WorkItem) -> DeclaredBlockers?): List<List<String>> = listOf(listOfNotNull("tracker".takeIf { tracker != null }) + CSV_COLUMNS) + items.map { item ->
     val declared = blockers(item)
-    listOf(
+    listOfNotNull(tracker?.let(::text)) + listOf(
         "${item.number}",
         text(item.title),
         if (item.state == WorkItemState.OPEN) "open" else "closed",
