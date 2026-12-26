@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.7.0](https://github.com/SKOHscripts/hermes/compare/v0.6.0...v0.7.0) (2026-12-26)
+
+
+### Features
+
+* **providers:** read the issues of a GitHub repository [[#46](https://github.com/SKOHscripts/hermes/issues/46)] ([1233089](https://github.com/SKOHscripts/hermes/commit/1233089dc77bbad1e7c38a4d922905e0af1bb21e))
+
+
+### Specs and documentation
+
+* **claude:** say what HERMES is for [[#256](https://github.com/SKOHscripts/hermes/issues/256)] ([469b16b](https://github.com/SKOHscripts/hermes/commit/469b16ba73647452150d551d0dc8b4ca2a451513))
+* **decisions:** accept corrected dates and the origin of figures [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([950567e](https://github.com/SKOHscripts/hermes/commit/950567e25009afac5ff6f7845d4305f484e3fafc))
+* **decisions:** accept one product over several trackers [[#255](https://github.com/SKOHscripts/hermes/issues/255)] ([80fca1a](https://github.com/SKOHscripts/hermes/commit/80fca1a700e751e61fe185806a97ac8636957456))
+* **decisions:** accept the insights that nobody asked for [[#256](https://github.com/SKOHscripts/hermes/issues/256)] ([a5c6363](https://github.com/SKOHscripts/hermes/commit/a5c6363c94b5778a379645cbe9a69afa13470329))
+* **decisions:** accept words first and a model trained on subjects [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([3d12f09](https://github.com/SKOHscripts/hermes/commit/3d12f09b742e646c9d15ede2ef6a623acd3862bb))
+* **decisions:** complete the measure of the texts of other trackers [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([255a9f8](https://github.com/SKOHscripts/hermes/commit/255a9f814501b868da385e36bb21ae2cc2e7e00e))
+* **decisions:** give the corrected dates of each product forecast [[#255](https://github.com/SKOHscripts/hermes/issues/255)] ([cbf6536](https://github.com/SKOHscripts/hermes/commit/cbf6536c9ac6bdf1908198c99cf4966771459522))
+* **decisions:** propose corrected dates and the origin of figures [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([4e44ca0](https://github.com/SKOHscripts/hermes/commit/4e44ca0618942f3e57425d613cce4022c5d0ee58))
+* **decisions:** propose insights that nobody asked for [[#256](https://github.com/SKOHscripts/hermes/issues/256)] ([b97966e](https://github.com/SKOHscripts/hermes/commit/b97966eb98994641ffcfe6ea9b1487d9e72d2c0a))
+* **decisions:** propose one product steered over several trackers [[#255](https://github.com/SKOHscripts/hermes/issues/255)] ([0e66078](https://github.com/SKOHscripts/hermes/commit/0e66078608aea7d201a33743b58a29c5b9444aa6))
+* **decisions:** propose words first and models on request [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([531e1cf](https://github.com/SKOHscripts/hermes/commit/531e1cfa7451aba58711775b5e0bea5948094e46))
+* **decisions:** say how the links of the measure are dated [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([d296684](https://github.com/SKOHscripts/hermes/commit/d296684e441a8e328ae6238e29f104de86105213))
+* **plan:** analyse the forecasting code to share during Phase 7 [[#30](https://github.com/SKOHscripts/hermes/issues/30)] ([a00d4b1](https://github.com/SKOHscripts/hermes/commit/a00d4b1bcd2a3bdd66578b240c0902c995912422))
+* **plan:** put the texts before the flow in the waves of Phase 8 [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([24cb9b3](https://github.com/SKOHscripts/hermes/commit/24cb9b3287077d8a48d9a5f4edf91d7b30ac254d))
+* **spec:** correct release dates, name their origin and sources [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([bf36247](https://github.com/SKOHscripts/hermes/commit/bf36247b594df013e1f6e8e5d000488ef5521c82))
+* **spec:** describe the resemblance as decision 0017 proposes [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([124d624](https://github.com/SKOHscripts/hermes/commit/124d624fdc835af1bb193de4ddb5d73ad480c8c0))
+* **spec:** describe the training inputs and its page [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([328d30c](https://github.com/SKOHscripts/hermes/commit/328d30cde02774b57e4eca903b0989f7d4484d4b))
+* **spec:** follow a running training on a page of its own [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([dfc39df](https://github.com/SKOHscripts/hermes/commit/dfc39df3fd3714cbf103021d203a7ce84a98b9c0))
+* **spec:** specify products over several trackers [[#255](https://github.com/SKOHscripts/hermes/issues/255)] ([ebf045d](https://github.com/SKOHscripts/hermes/commit/ebf045d34019b122da9fa8810310f18ccf9660e9))
+* **spec:** specify the insights and their gate [[#256](https://github.com/SKOHscripts/hermes/issues/256)] ([97fa5b8](https://github.com/SKOHscripts/hermes/commit/97fa5b821b14289aa78189e16533c0e2e6dbefaa))
+* **spec:** specify the reads of the GitHub connector [[#46](https://github.com/SKOHscripts/hermes/issues/46)] ([f60d93b](https://github.com/SKOHscripts/hermes/commit/f60d93ba07eb3409d92da4fe5d988e182c61eab3))
+
+
+### Build
+
+* pin wip at its 1.9.0 release ([0a0ea36](https://github.com/SKOHscripts/hermes/commit/0a0ea36aa1acc5323ef410bea82b05bd347df94b))
+
 ## [0.6.0](https://github.com/SKOHscripts/hermes/compare/v0.5.0...v0.6.0) (2026-12-25)
 
 
