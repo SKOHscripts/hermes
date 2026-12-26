@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.8.0](https://github.com/SKOHscripts/hermes/compare/v0.7.0...v0.8.0) (2026-12-26)
+
+
+### Features
+
+* **desktop:** open in a window of its own, without a browser [[#303](https://github.com/SKOHscripts/hermes/issues/303)] ([85aeb9b](https://github.com/SKOHscripts/hermes/commit/85aeb9b0608ee327e1918de52478969a307e0ad6))
+* **desktop:** propose the entry of the applications menu [[#304](https://github.com/SKOHscripts/hermes/issues/304)] ([0b1a1d4](https://github.com/SKOHscripts/hermes/commit/0b1a1d431e9c024b4ec5d69cfaf4530effa2a584))
+
+
+### Bug fixes
+
+* **categorisation:** add the parents of a theme in the same write [[#311](https://github.com/SKOHscripts/hermes/issues/311)] ([e28b227](https://github.com/SKOHscripts/hermes/commit/e28b227dd7f74b839117f353b710634b92be10e3))
+* **dependencies:** send no description for a refused link alone [[#312](https://github.com/SKOHscripts/hermes/issues/312)] ([4de532e](https://github.com/SKOHscripts/hermes/commit/4de532e409bfa0fc7c17f975cdbf6fb2e8d26cc0))
+* **links:** put the steering block in the live description [[#310](https://github.com/SKOHscripts/hermes/issues/310)] ([52cd727](https://github.com/SKOHscripts/hermes/commit/52cd727466801d9d7216f6cffe71ef7a1bdd26ee))
+* **roles:** apply the role's write lock to the pages [[#309](https://github.com/SKOHscripts/hermes/issues/309)] ([528e2f6](https://github.com/SKOHscripts/hermes/commit/528e2f6c81830bbeaf27da1da6db4a13644e6a39))
+
+
+### Specs and documentation
+
+* **build:** record the agreement on the licence of JavaFX [[#303](https://github.com/SKOHscripts/hermes/issues/303)] ([c347060](https://github.com/SKOHscripts/hermes/commit/c3470609fbcc1fe18a43b11716cf8670af288701))
+* **dependencies:** say that the tracker removes the state too [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([b141eba](https://github.com/SKOHscripts/hermes/commit/b141eba587def65f747b2e7e1cd4dae03582754d))
+* **priorities:** say which blocks the first sync rewrites [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([03ad791](https://github.com/SKOHscripts/hermes/commit/03ad791ae4b10b039e986cfc2fe7f2d3693add0d))
+* **spec:** record the gaps the owner accepted [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([fc0bbb7](https://github.com/SKOHscripts/hermes/commit/fc0bbb7cc849da1194155565b6ddee7e76c170c6))
+
 ## [0.7.0](https://github.com/SKOHscripts/hermes/compare/v0.6.0...v0.7.0) (2026-12-26)
 
 
