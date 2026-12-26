@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.CurrentRole
 import com.skohscripts.hermes.core.roles.PASSWORD_ROUNDS
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.roles.Role
@@ -11,12 +12,16 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.encodeURLParameter
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.Hook
+import io.ktor.server.application.call
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.response.respondText
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.util.AttributeKey
+import io.ktor.util.pipeline.PipelinePhase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.a
@@ -32,6 +37,8 @@ import javax.crypto.Mac
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** The cookie of a signed-in person (roles-permissions R7), and how long it lasts. */
 internal const val SESSION_COOKIE = "hermes_session"
@@ -119,16 +126,18 @@ internal fun Viewer?.mayRead(address: String): Boolean = permissionFor(HttpMetho
 /** The addresses of signing in and out, which ask for nothing (roles-permissions R9), and of the unlock, which is before them (encryption R16). */
 private val SIGN_IN = setOf("/login", "/login/setup", "/logout", "/unlock")
 
-/** The right that [path] asks for under [method], or `null` for none (roles-permissions R10). */
 /** Whether a call reads the theme, which asks for nobody (application-theme R2). */
 private fun isAsset(read: Boolean, path: String) = read && path.startsWith("$ASSETS/")
 
+/** The right that [path] asks for under [method], or `null` for none (roles-permissions R10). */
 internal fun permissionFor(method: HttpMethod, path: String): Permission? {
     fun under(vararg roots: String) = roots.any { path == it || path.startsWith("$it/") }
     val read = method == HttpMethod.Get || method == HttpMethod.Head
     return when {
         path in SIGN_IN || (path == "/" && read) || (path.startsWith("/shared/") && read) || isAsset(read, path) -> null
         under("/roles") -> Permission.ADMIN_SETTINGS
+        // A sync writes on both trackers, a link only in HERMES.
+        under("/links") && path.endsWith("/sync") && !read -> Permission.PROJECT_MANAGE
         under("/links") -> if (read) Permission.LINKS_READ else Permission.LINKS_WRITE
         under("/release-notes") -> if (read) Permission.RELEASE_NOTES_READ else Permission.RELEASE_NOTES_WRITE
         (path == "/refresh" || path == "/refresh/history") && !read -> Permission.DELIVERY_READ
@@ -158,6 +167,16 @@ internal class RoleGateSettings {
 
     /** Whether a call comes from another machine, which the network mode asks (exports-and-sharing R14). */
     var fromAnotherMachine: (ApplicationCall) -> Boolean = { false }
+}
+
+/** The coroutine context that the pages answer a call in, once every gate has run. */
+private object PagesContext : Hook<(ApplicationCall) -> CoroutineContext> {
+    private val phase = PipelinePhase("PagesContext")
+
+    override fun install(pipeline: ApplicationCallPipeline, handler: (ApplicationCall) -> CoroutineContext) {
+        pipeline.insertPhaseBefore(ApplicationCallPipeline.Call, phase)
+        pipeline.intercept(phase) { withContext(handler(call)) { proceed() } }
+    }
 }
 
 /**
@@ -213,4 +232,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
         val needed = permissionFor(call.request.httpMethod, path) ?: return@onCall
         if (needed !in viewer.permissions) refuse(call, viewer, message("roles.refused", viewer.role.orEmpty(), message("permission.${needed.key}")))
     }
+
+    // The write lock of the trackers reads the rights there (providers R14).
+    on(PagesContext) { call -> call.viewer?.let { viewer -> CurrentRole(viewer.permissions.mapTo(mutableSetOf()) { it.key }) } ?: EmptyCoroutineContext }
 }

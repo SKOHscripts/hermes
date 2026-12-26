@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.priorities.WorkbookTexts
 import com.skohscripts.hermes.core.priorities.importSheet
 import com.skohscripts.hermes.core.priorities.workbookRows
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.reports.readWorkbook
 import com.skohscripts.hermes.reports.writeWorkbook
 import com.skohscripts.hermes.storage.LocalStore
@@ -125,6 +126,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
                 done.refused -> null
                 done.updated == 0 -> SyncEnd(message("workbook.report.noSync.nothing"), held = false)
                 done.created.isNotEmpty() -> SyncEnd(message("workbook.report.noSync.created"), held = false)
+                call.viewer?.let { Permission.PROJECT_MANAGE in it.permissions } == false -> SyncEnd(message("workbook.report.noSync.role", message("permission.${Permission.PROJECT_MANAGE.key}")), held = false)
                 else -> sync.requests?.let { sync.run(it) } ?: SyncEnd(message("workbook.report.noSync.noKey"), held = false)
             }
             report.set(done to synced)

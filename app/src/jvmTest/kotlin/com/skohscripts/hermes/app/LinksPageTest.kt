@@ -10,11 +10,13 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
@@ -663,6 +665,7 @@ internal class StubRequests(val requests: MutableMap<Long, Request>, private val
 
     override suspend fun updateDescription(id: Long, change: (String) -> String?): Boolean {
         if (id == refused) throw TrackerException(TrackerError.AccessDenied("request #$id"))
+        checkWriteLock("PUT", "/issues/$id", RedmineTracker.REQUEST_TRACKER_WRITE, emptyList())
         val new = change(request(id).description) ?: return false
         requests[id] = requests.getValue(id).copy(description = new)
         written += id

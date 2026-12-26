@@ -139,7 +139,8 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
   with a link to their list (`dry-run.md` R7, R9). Else the report says why no sync ran: "No
   sync ran: the import changed no request that had a link.", "No sync ran: synchronise the links the import
   created, once their work items are given.", or "No sync ran: the key of the request tracker is not known."
-  (PRI-06).
+  (PRI-06). Before that last reason, a role that may not synchronise (`roles-permissions.md` R10) reads "No sync ran:
+  your role lacks the right "<right>".", and its import is kept.
 
 ### Business rules and data
 
@@ -213,7 +214,8 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
 - R13: the import of an exported and edited workbook, its report shown once, the refused sheet, the file that is
   no workbook, and the refusals (`WorkbookPagesTest.kt::importsAWorkbook`).
 - R15: the sync after an import and its sentence, and the three reasons for none
-  (`WorkbookPagesTest.kt::synchronisesAfterAnImport`).
+  (`WorkbookPagesTest.kt::synchronisesAfterAnImport`); the reason of the role is
+  tested with `roles-permissions.md` R10.
 - R14: the section, its link with the filters, and the three states of the last import
   (`WorkbookPagesTest.kt::saysWhenTheLastImportWas`); the key of the profile
   (`ProfileTest.kt::readsTheStakeholders`).

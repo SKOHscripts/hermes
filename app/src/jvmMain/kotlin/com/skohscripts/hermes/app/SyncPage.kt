@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.CurrentRole
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.PlannedChange
 import com.skohscripts.hermes.core.PlanningTracker
@@ -37,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -65,6 +67,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** The page that follows a synchronisation as it runs (dependencies R42). */
 internal const val PROGRESS_PAGE = "/sync/progress"
@@ -296,7 +299,8 @@ internal fun Application.syncPage(
     suspend fun start(confirmed: Int?): Running {
         val kind = if (sync.holds()) PLANNED_RUN else SENT_RUN
         val running = Running(withContext(Dispatchers.IO) { runEstimate(durations(), kind) })
-        running.job = background.launch {
+        // The rights of who asked go with it: the write lock reads them (roles-permissions R10).
+        running.job = background.launch(currentCoroutineContext()[CurrentRole] ?: EmptyCoroutineContext) {
             val end = try {
                 sync.syncing.withLock {
                     val mark = ticks.markNow().also { running.started = it }

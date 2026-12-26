@@ -228,7 +228,7 @@ or the cache when the record is off.
 | `postponed` | labels that mean "postponed" (K2) | none | |
 | `hidden` | kinds never shown, `K1` to `K10` | none | |
 
-Routes: `GET /insights`, `POST /insights/answer` (the right of the page the insight comes from, `issues.write` to
+Routes: `GET /insights`, `POST /insights/answer` (the right of the page the insight comes from, `workItems.write` to
 apply).
 
 ### Traceability
