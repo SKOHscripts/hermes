@@ -183,9 +183,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `$schema` | string | no | ignored; lets an editor find the schema |
   | `name` | string | yes | 1 to 64 characters, `[a-z0-9-]`, starting with a letter or a digit; names the keyring account |
   | `language` | string | no | `en` (the default) or `fr`: the language of the pages (`work-queues.md` R35) |
-  | `deliveryTracker.provider` | string | yes | `gitlab` |
+  | `deliveryTracker.provider` | string | yes | `gitlab`, or `github`, which HERMES only reads (`providers.md` R34 to R38) |
   | `deliveryTracker.apiUrl` | string | yes | an absolute `http` or `https` address with a host, without query or fragment, such as `https://gitlab.example.org/api/v4`; a trailing `/` is removed |
-  | `deliveryTracker.project` | string | yes | 1 to 255 characters: a numeric project ID or a path such as `group/project` |
+  | `deliveryTracker.project` | string | yes | 1 to 255 characters: a numeric project ID or a path such as `group/project`; `owner/repository` for `github` |
   | `dependencies` | object | no | the settings of the dependency run, whose keys and rules are in `dependencies.md` § Interfaces (R25) |
   | `workQueues` | object | no | the steps of the workflow as the work queues read them, whose keys and rules are in `work-queues.md` § Interfaces (R21) |
   | `requestTracker` | object | no | the request tracker, whose keys and rules are in `providers.md` § Interfaces (R24) |
