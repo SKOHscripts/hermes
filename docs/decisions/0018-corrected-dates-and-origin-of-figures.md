@@ -1,6 +1,6 @@
 # Forecasts corrected by their own past, the origin of every figure, and the projects a model learns from
 
-Status: proposed on 2026-12-26. Issue: #220.
+Status: accepted on 2026-12-26. Issue: #220.
 
 ## Context
 

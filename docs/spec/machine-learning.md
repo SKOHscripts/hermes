@@ -38,7 +38,7 @@ proposals, the drift) and [0017](../decisions/0017-resemblance-of-texts.md) (the
 training on the installation and its page), approved by the owner on 2026-12-26, which replaces
 [0014](../decisions/0014-text-model.md). [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (the
 corrected dates, the end learned on releases, the origin of every figure, the projects a model learns from, the order
-of the waves) is proposed, and waits for the approval of the owner.
+of the waves) was approved by the owner on 2026-12-26.
 
 ## 1. Business need
 
@@ -1843,7 +1843,7 @@ The first nine rows exist; the others are planned.
   line would name one (`application-theme.md` R5).
 - **Sizes in units of a thousand**, "kB" and "MB", as file managers show them, written by the page: the theme has
   no component for it.
-- **Corrected dates, and learning on releases** (decision 0018, 2026-12-26, proposed). Traps met while measuring:
+- **Corrected dates, and learning on releases** (decision 0018, 2026-12-26). Traps met while measuring:
   - *A release judged once, at the middle of its life*, tells the model where the end is: the age and the time that
     remains are then the same number. The cases are taken every 14 days, and a release weighs one.
   - *The past of the other projects has a date too*: reading all of it, as if it were known, makes a young project
@@ -1853,12 +1853,12 @@ The first nine rows exist; the others are planned.
     against 86 out of 100).
   - *One place more, usual additions*: the model does not read the places, and its past ends already hold the
     additions; both scenarios of R49 are withdrawn.
-- **Unselected is not excluded** (2026-12-26, proposed). `excluded` takes a project out of the base and deletes its
+- **Unselected is not excluded** (2026-12-26). `excluded` takes a project out of the base and deletes its
   history (R8); `unselected` only stops it from teaching the others. One key for both would make a trial of the
   selection destroy a history that cannot be read again.
-- **The selection is a list of what is left out** (2026-12-26, proposed): a project that arrives with a new tracker
+- **The selection is a list of what is left out** (2026-12-26): a project that arrives with a new tracker
   takes part without a visit to the page, and is marked "new" so that the administrator sees it.
-- **A proposal does not prove itself right** (2026-12-26, proposed): a label applied from a suggestion agrees with it
+- **A proposal does not prove itself right** (2026-12-26): a label applied from a suggestion agrees with it
   by construction. Counted with the others, the reliability would rise with the clicks.
 
 ### Open questions
