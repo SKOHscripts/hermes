@@ -42,7 +42,9 @@ changes without opening a specification.
   whole number; a choice among "default", "yes" and "no" for a key that is true or false; a choice among its
   values for a key that allows only some. An object that the profile may leave out has a box "Present": its
   keys are written only when the box is ticked, and an object with the box ticked and no key filled is written
-  empty. A field left blank, or on "default", writes no key (CFG-01).
+  empty. A field left blank, or on "default", writes no key (CFG-01). A profile that lists its trackers in `product`
+  (`product.md` R1) has no form: the page says "This profile lists its trackers in its product key: change it in the
+  file.", and `POST /settings/profile` answers 409 and leaves the file as it is.
 - **R3.** `POST /settings/profile`, for "settings and roles", builds a profile from the form and checks it as a
   profile is checked at start. With a problem, it saves nothing and answers 400 with the form as it was sent,
   each problem under the field of its key, the others at the top, and the sections that have one opened.
@@ -108,7 +110,8 @@ changes without opening a specification.
   (`SettingsPageTest.kt::showsTheSettings`).
 - R2: the fields of each kind with the values of the example profile, the sections and the boxes; the example
   profile sent back as the form shows it gives the same profile
-  (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`).
+  (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`); for a product, no form, and a form
+  sent all the same refused, the file untouched (`SettingsPageTest.kt::leavesAProductToItsFile`).
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals with their fields,
   the file untouched; a file that cannot be written (`SettingsPageTest.kt::savesTheProfile`).
 - R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box;

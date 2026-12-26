@@ -84,6 +84,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   - the profile cannot be read, "wall-e: profile <path>: cannot be read", is not valid, one line per problem,
     "wall-e: profile <path>: <key>: <problem>", or has no `dependencies` object, "wall-e: profile <path>: no
     dependencies settings";
+  - it would write, not simulate (R2), and the access of its tracker is "read" (`product.md` R7): "wall-e: <name> is
+    read-only in the profile";
   - the project or its milestones cannot be read: "wall-e: <message>", the message of `providers.md` R5.
 - **R7.** WALL-E verifies the tracker's certificate against the bundle at the path in `SSL_CERT_FILE` when that
   variable names a file, and against `/etc/ssl/certs/ca-certificates.crt` otherwise; it goes through the proxy given by
@@ -249,7 +251,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   requests it would send and sends nothing, then the real run sends those requests; a failed write gives exit 1
   (`WallETest.kt::dryRunPlansWhatTheRealRunSends`, `WallETest.kt::reportsFailedWrites`).
 - R6: `WallETest.kt::namesMissingConfiguration`, `WallETest.kt::reportsProfileProblems`,
-  `WallETest.kt::reportsReadErrors`, `WallETest.kt::outputNeverShowsTheToken`.
+  `WallETest.kt::reportsReadErrors`, `WallETest.kt::outputNeverShowsTheToken`,
+  `WallETest.kt::writesToNoReadOnlyTracker`.
 - R7: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`,
   `WallETest.kt::helpPrintsUsage` (the Curl engine's CA bundle is the file of `SSL_CERT_FILE` when it names one, the
   default path otherwise; a real handshake is `skeleton.md` A1's).
