@@ -246,7 +246,7 @@ internal class LinkSync(
     private suspend fun sendItems(reading: Reading, entries: Journal.Run?): Pair<String, Boolean> {
         if (tracker == null || reading.planned == null) return reading.sentence to (reading.result.failed > 0)
         val delivery = profile.deliveryTracker
-        val sent = sendWorkItems(reading.changes, tracker, failures(entries))
+        val sent = sendWorkItems(reading.changes, tracker, rules.steeringMarkers, failures(entries))
         withContext(Dispatchers.IO) {
             val cached = if (entries == null) emptyMap() else store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number }
             for (written in sent.written) {

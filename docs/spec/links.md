@@ -243,7 +243,8 @@ Once an administrator exists, reading the links and changing them each need thei
   says the same thing, the line of the sync and the row of the modification aside (`guards.md` R6): a sync that
   changes no priority and no request data notifies nobody. The description goes with the labels in the one change
   of R14, through the description guard, which keeps a copy of the description before (`providers.md` R12, R13)
-  (LNK-05).
+  (LNK-05). When the change is sent, the block goes into the description that the work item has at that moment, not into
+  the one that the plan read: what somebody typed or removed in between stays.
 - **R23.** When the profile names a label to arbitrate (`priorities.arbitrateLabel`), the sync adds it to a work
   item while the opinions on one of its requests diverge, and removes it as soon as none does. The opinions on a
   request diverge when it has no arbitration, at least two stakeholders of the profile rated it, and the highest
@@ -325,7 +326,7 @@ Once an administrator exists, reading the links and changing them each need thei
 - A link without work item: not in the view by work item; its count and its filter are those of R17 and R18.
 - A section that a person edited: it no longer says what HERMES would, so the next sync writes it again. A section
   copied twice: the first copy is the one compared, and the next section written replaces them all (`guards.md` R8).
-- A text typed in the description between the plan and the write: kept (R29).
+- A text typed in the description between the plan and the write, or a line removed from it: kept as it is now (R22, R29).
 - Another request tracker than Redmine: the section is Textile, and the connector of a tracker that writes another
   markup will say so with its own capability (`providers.md` R21).
 - A stored list that cannot be read (a file edited by hand): the page fails with the error instead of showing an
@@ -403,7 +404,8 @@ Once an administrator exists, reading the links and changing them each need thei
 - R22: a block appended, replaced in place, left when only its times differ, with the labels in one change, and not
   written while a link was never read (`LinkSyncTest.kt::writesTheSteeringBlock`); through the page and the
   connector's guard, the blocks of two work items, one with two requests, and a second sync that writes nothing
-  (`LinksPageTest.kt::writesAtSync`).
+  (`LinksPageTest.kt::writesAtSync`); a description changed since the plan
+  (`LinkSyncTest.kt::putsTheBlockInTheLiveDescription`).
 - R23: the fixture `links/opinionsDiverge.json`, replayed; the label added, left and removed
   (`LinkSyncTest.kt::writesTheSteeringBlock`); its keys (`ProfileTest.kt::readsTheSteeringSettings`).
 - R27: the section, line by line, a missing value, a comment with line breaks, "|" and "=", the words of the profile
@@ -540,6 +542,10 @@ suspend fun sendSections(planned: List<PlannedSection>, tracker: RequestTracker,
 - **The section of a request is the profile's choice, off by default** (2026-12-26, #280, the owner uses it): a write in
   the tracker of another team notifies people who did not ask. The demo turns it on, on its synthetic tracker;
   `profiles/example.json`, which people copy, does not.
+- **The steering block goes into the live description too** (2026-12-26, #310): the guard refuses a write that loses a line
+  of the team, but does not see a line that the write brings back, nor an edit inside the "blocked by" section. Rejected:
+  leaving the item for the next sync, as the dependency run does (`dependencies.md` R22), since the block alone is
+  HERMES's and can always be placed.
 - **The section goes into the live description** (2026-12-26, #280): the reference puts it into the one that the sync
   read at its start. A synchronisation waits for a whole plan before it writes (`dry-run.md` R6), and for a person above
   50 writes: a line typed meanwhile would be refused by the guard, or lost inside the section.
