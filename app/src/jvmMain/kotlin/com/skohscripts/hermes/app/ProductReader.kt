@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.behindAccess
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.deliveryTracker
@@ -48,8 +49,16 @@ internal class Patience {
     }
 }
 
-/** A delivery tracker of the product as HERMES reaches it: the [tracker] of its [profile], and its [record]. */
-internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val record: Record? = null)
+/**
+ * A delivery tracker of the product as HERMES reaches it: the [tracker] of its [profile], its [dryRun] and its [record];
+ * [name] is the one the pages give it, `null` when the product has no other (product R2, R3).
+ */
+internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val dryRun: DryRun, val record: Record? = null, val name: String? = null) {
+    /** The address of its work items, which a number alone never reaches when the product has several trackers (product R4). */
+    val workItems: String get() = listOfNotNull("/work-items", name).joinToString("/")
+
+    fun ref(number: Long) = ItemRef(name, number)
+}
 
 /**
  * The profile that each tracker of the product is recorded with in the learning base (machine-learning R7): the learning
@@ -77,7 +86,7 @@ internal fun reach(product: Product, tokens: List<String>, dryRuns: List<DryRun>
         record?.connect = sourceConnector { source -> deliveryTracker(settings, tokens[index], client(settings.apiUrl), source) }
         val connector = deliveryTracker(settings, tokens[index], client(settings.apiUrl), descriptionWrites = descriptionWrites(one, stores.store))
         // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
-        Reached(one, behindAccess(settings, dryRuns[index].lock(connector)), record)
+        Reached(one, behindAccess(settings, dryRuns[index].lock(connector)), dryRuns[index], record, settings.name.takeIf { product.trackers.size > 1 })
     }
 }
 

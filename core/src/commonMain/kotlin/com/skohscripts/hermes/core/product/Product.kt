@@ -27,6 +27,16 @@ data class Product(val name: String, val trackers: List<Profile>, val requestTra
         ?: throw ProfileException(listOf("product: this version reads one delivery tracker and at most one request tracker"))
 }
 
+/** The work item [number] of the [tracker] of that name (product R3, R4), `null` when the product has one: `lib#12`, or `#12`. */
+data class ItemRef(val tracker: String?, val number: Long) {
+    override fun toString() = "${tracker.orEmpty()}#$number"
+
+    companion object {
+        /** What `lib#12`, `#12` or `12` names, or `null`: a number alone never gets the name of a tracker. */
+        fun parse(text: String): ItemRef? = text.substringAfterLast('#').toLongOrNull()?.let { ItemRef(text.substringBeforeLast('#', "").ifEmpty { null }, it) }
+    }
+}
+
 /** The product of a [profile] that names its trackers without a list (product R1). */
 fun productOf(profile: Profile): Product = Product(profile.name, listOf(profile), listOfNotNull(profile.requestTracker))
 

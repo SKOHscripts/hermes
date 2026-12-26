@@ -442,9 +442,10 @@ private suspend fun serve(
     lateinit var application: Application
     var door: Door? = null
 
-    /** What the pages need of the stores: the delivery [trackers] behind their locks, and the [dryRun] of the first. */
-    class Ready(val stores: Stores, val dryRun: DryRun, val trackers: List<Reached>, val requests: RequestTracker?) {
+    /** What the pages need of the stores: the delivery [trackers] behind their locks. */
+    class Ready(val stores: Stores, val trackers: List<Reached>, val requests: RequestTracker?) {
         val tracker: DeliveryTracker get() = trackers.first().tracker
+        val dryRun: DryRun get() = trackers.first().dryRun
     }
 
     fun ready(stores: Stores): Ready {
@@ -456,7 +457,7 @@ private suspend fun serve(
         val requests = profile.requestTracker?.let { tracker ->
             requestKey?.let { key -> dryRun.lock(RedmineTracker(tracker.apiUrl, key, outbound.client(tracker.apiUrl), descriptionWrites = sectionWrites(profile, stores.store))) }
         }
-        return Ready(stores, dryRun, trackers, requests)
+        return Ready(stores, trackers, requests)
     }
 
     /** What a start says once its stores are open. */
@@ -492,7 +493,7 @@ private suspend fun serve(
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door)
         refreshRoute(profile, tracker, store, notice, err, record, ready.trackers)
         backlogPage(profile, store, notice, tracker.writes)
-        backlogEdit(profile, tracker, store, notice, err, dryRun)
+        backlogEdit(ready.trackers, store, notice, err)
         categorisationPage(profile, tracker, store, notice, err, dryRun)
         milestonesPage(profile, tracker, store, notice, err, dryRun, record)
         val journal = Journal(store, profile)
@@ -501,7 +502,7 @@ private suspend fun serve(
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
         syncPage(profile, store, notice, linkSync, tracker, err, dryRun, journal, record)
-        dryRunPages(profile, store, notice, dryRun)
+        dryRunPages(ready.trackers, store, notice)
         historyPage(profile, store)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         toDoPage(profile, store, notice)

@@ -18,6 +18,7 @@ import com.skohscripts.hermes.core.dependencies.descriptionsEquivalent
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.withBlockedBySection
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.workItemLink
@@ -30,6 +31,7 @@ import io.ktor.server.html.respondHtml
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -79,12 +81,23 @@ private fun Parameters.itemEdit() = ItemEdit(
     newThemes = this["newThemes"].orEmpty(),
 )
 
+/** The edits of the work items of the product: that of one, at the address of its tracker, and that of several (backlog R8 to R14, product R4). */
+internal fun Application.backlogEdit(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+    routing {
+        for (one in trackers) itemEdit(one, store, notice, err)
+        bulkEdit(trackers, store, notice, err)
+    }
+}
+
 /**
- * The edit of one open work item (backlog R8 to R10): its form, and the write of what the form asks, sent to
- * [tracker], whose answer replaces the cached item in [store]; while [dryRun] is on, the forms say what they would
- * have written (dry-run R11, R12).
+ * The edit of one open work item of the tracker [of] (backlog R8 to R10): its form, and the write of what the form asks,
+ * whose answer replaces the cached item in [store]; while the dry run of that tracker is on, the form says what it would
+ * have written (dry-run R11).
  */
-internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun) {
+// All that a tracker decides comes from [of]: its words, its milestones, its links, its dry run (product R4).
+private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+    val profile = of.profile
+    val tracker = of.tracker
     val delivery = profile.deliveryTracker
 
     /** The open cached item of that number, or `null`: a closed item is not edited. */
@@ -128,7 +141,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
             // The links first: a blocker removed from the section alone would come back at the next run (dependencies R5).
             val links = blockerLinks(live, to.links(item.number), wanted)
             val present = links.present.toMutableList()
-            for (blocker in links.mutual) err("edit: " + message("edit.mutual", "${item.number}", "$blocker"))
+            for (blocker in links.mutual) err("edit: " + message("edit.mutual", "${of.ref(item.number)}", "$blocker"))
             for ((blocker, relatesTo) in links.add) {
                 try {
                     relatesTo?.let { to.removeLink(item.number, it) }
@@ -137,7 +150,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                     written++
                 } catch (e: TrackerException) {
                     failed++
-                    err("edit: " + message("edit.linkFailed", "${item.number}", "$blocker", e.message.orEmpty()))
+                    err("edit: " + message("edit.linkFailed", "${of.ref(item.number)}", "$blocker", e.message.orEmpty()))
                 }
             }
             for ((blocker, linkId) in links.remove) {
@@ -147,7 +160,7 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
                 } catch (e: TrackerException) {
                     present += blocker
                     failed++
-                    err("edit: " + message("edit.linkFailed", "${item.number}", "$blocker", e.message.orEmpty()))
+                    err("edit: " + message("edit.linkFailed", "${of.ref(item.number)}", "$blocker", e.message.orEmpty()))
                 }
             }
             synced = present
@@ -157,133 +170,166 @@ internal fun Application.backlogEdit(profile: Profile, tracker: DeliveryTracker,
         return Triple(if (descriptionsEquivalent(description, live.description)) change else change.copy(description = description), written, failed)
     }
 
-    routing {
-        get("/work-items/{number}/edit") {
-            if (!tracker.writes) return@get call.respond(HttpStatusCode.NotFound)
-            val back = address(call.request.queryParameters.backlogFilter())
-            val found = withContext(Dispatchers.IO) {
-                openItem(call.parameters["number"])?.let { item ->
-                    Triple(item, store.milestones(delivery.apiUrl, delivery.project).filter { it.open }, store.workItems(delivery.apiUrl, delivery.project))
-                }
-            } ?: return@get call.respond(HttpStatusCode.NotFound)
-            val (item, milestones, cached) = found
-            val (members, membersError) = try {
-                tracker.members() to null
-            } catch (e: TrackerException) {
-                emptyList<Member>() to e.message.orEmpty()
+    get("${of.workItems}/{number}/edit") {
+        if (!tracker.writes) return@get call.respond(HttpStatusCode.NotFound)
+        val back = address(call.request.queryParameters.backlogFilter())
+        val found = withContext(Dispatchers.IO) {
+            openItem(call.parameters["number"])?.let { item ->
+                Triple(item, store.milestones(delivery.apiUrl, delivery.project).filter { it.open }, store.workItems(delivery.apiUrl, delivery.project))
             }
-            val themes = profile.dependencies?.themes
-            val known = if (themes == null) emptyList() else cached.flatMap { themeNames(it, themes.prefix, themes.separator) }.distinct().sorted()
-            val blockers = format?.let {
-                val others = cached.associateBy { other -> other.number }
-                // A declared blocker that the cache does not hold has its box too, so that saving does not drop it.
-                declaredBlockers(item.description, it).workItems.distinct().sorted().map { number ->
-                    val other = others[number]
-                    Blocker(number, if (other == null) "#$number" else message(if (other.state == WorkItemState.OPEN) "edit.blocker" else "edit.closedBlocker", "$number", other.title))
-                }
+        } ?: return@get call.respond(HttpStatusCode.NotFound)
+        val (item, milestones, cached) = found
+        val (members, membersError) = try {
+            tracker.members() to null
+        } catch (e: TrackerException) {
+            emptyList<Member>() to e.message.orEmpty()
+        }
+        val themes = profile.dependencies?.themes
+        val known = if (themes == null) emptyList() else cached.flatMap { themeNames(it, themes.prefix, themes.separator) }.distinct().sorted()
+        val blockers = format?.let {
+            val others = cached.associateBy { other -> other.number }
+            // A declared blocker that the cache does not hold has its box too, so that saving does not drop it.
+            declaredBlockers(item.description, it).workItems.distinct().sorted().map { number ->
+                val other = others[number]
+                Blocker(number, if (other == null) "#$number" else message(if (other.state == WorkItemState.OPEN) "edit.blocker" else "edit.closedBlocker", "$number", other.title))
             }
-            call.respondHtml {
-                pageHead(message("edit.title", "${item.number}"))
-                page(call.request.path(), call.viewer) {
-                    pageTitle(
-                        "#${item.number} ${item.title}",
-                        line = {
-                            +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
+        }
+        call.respondHtml {
+            pageHead(message("edit.title", "${of.ref(item.number)}"))
+            page(call.request.path(), call.viewer) {
+                pageTitle(
+                    "${of.ref(item.number)} ${item.title}",
+                    line = {
+                        +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
+                        +" · "
+                        itemState(item, profile.dependencies?.workflowStates)
+                        if (item.webUrl.startsWith("https://") || item.webUrl.startsWith("http://")) {
                             +" · "
-                            itemState(item, profile.dependencies?.workflowStates)
-                            if (item.webUrl.startsWith("https://") || item.webUrl.startsWith("http://")) {
-                                +" · "
-                                a(href = item.webUrl) { +message("dashboard.tracker") }
-                            }
-                        },
-                    ) {
-                        a(href = back, classes = LINK_BUTTON) { +message("edit.back") }
-                    }
-                    editForm(profile, item, milestones, members, membersError, known, blockers, back)
+                            a(href = item.webUrl) { +message("dashboard.tracker") }
+                        }
+                    },
+                ) {
+                    a(href = back, classes = LINK_BUTTON) { +message("edit.back") }
                 }
+                editForm(profile, "${of.workItems}/${item.number}", item, milestones, members, membersError, known, blockers, back)
             }
-        }
-        post("/work-items/bulk") {
-            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val back = address(call.request.queryParameters.backlogFilter())
-            val form = call.receiveParameters()
-            val themes = profile.dependencies?.themes
-            val edit = ItemEdit(
-                milestone = form["milestone"]?.takeIf { it.isNotEmpty() && it != REMOVE_MILESTONE },
-                removeMilestone = form["milestone"] == REMOVE_MILESTONE,
-                addLabels = labels(form["addLabels"]) + listOfNotNull(form["addTheme"]?.takeIf { it.isNotEmpty() && themes != null }?.let { themes!!.prefix + it }),
-                removeLabels = labels(form["removeLabels"]) + listOfNotNull(form["removeTheme"]?.takeIf { it.isNotEmpty() && themes != null }?.let { themes!!.prefix + it }),
-            )
-            val selected = form.getAll("item").orEmpty().mapNotNull(String::toLongOrNull).toSet()
-            val planned = withContext(Dispatchers.IO) {
-                val milestones = store.milestones(delivery.apiUrl, delivery.project)
-                store.workItems(delivery.apiUrl, delivery.project).filter { it.number in selected }.map { it to planEdit(it, edit, profile.dependencies, milestones) }
-            }
-            val changes = planned.filterNot { it.second.isEmpty() }
-            if (planned.isEmpty() || edit == ItemEdit()) {
-                notice.set(message("bulk.nothing"))
-                return@post call.seeOther(back)
-            }
-            val failures = mutableListOf<String>()
-            val planning = dryRun.planning(tracker)
-            for ((item, change) in changes) {
-                // A failure on one item does not stop the others (BKL-29).
-                try {
-                    val changed = (planning ?: tracker).update(item.number, change)
-                    if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
-                } catch (e: TrackerException) {
-                    err("edit: #${item.number}: ${e.message}")
-                    failures += "#${item.number} (${e.message})"
-                }
-            }
-            if (planning != null) {
-                val held = Planned(message("held.already", "${planned.size - changes.size}"), failures.map { message("bulk.failed", it) }, planning.writes)
-                dryRun.hold(Operation(message("bulk.heading"), back), held, dry = true)
-                return@post call.seeOther(HELD_PAGE)
-            }
-            val result = message("bulk.result", changes.size - failures.size, planned.size - changes.size)
-            notice.set(if (failures.isEmpty()) result else "$result ${message("bulk.failed", failures.joinToString(", "))}", failed = failures.isNotEmpty())
-            call.seeOther(back)
-        }
-        post("/work-items/{number}") {
-            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val back = address(call.request.queryParameters.backlogFilter())
-            val form = call.receiveParameters()
-            val planned = withContext(Dispatchers.IO) {
-                openItem(call.parameters["number"])?.let { item ->
-                    val known = store.workItems(delivery.apiUrl, delivery.project).map { it.number }.toSet()
-                    Triple(item, planEdit(item, form.itemEdit(), profile.dependencies, store.milestones(delivery.apiUrl, delivery.project)), blockerDelta(item, form, known))
-                }
-            } ?: return@post call.respond(HttpStatusCode.NotFound)
-            val (item, asked, delta) = planned
-            // A typed blocker that names no work item of the project refuses the whole save (backlog R13): nothing is written.
-            if (delta != null && delta.refused.isNotEmpty()) {
-                notice.set(message("edit.blockersRefused", "${item.number}", delta.refused.joinToString(", ")), failed = true)
-                return@post call.seeOther(back)
-            }
-            val planning = dryRun.planning(tracker)
-            val to = planning ?: tracker
-            try {
-                val (change, linkWrites, linkFailures) = withBlockers(to, item, asked, delta)
-                if (!change.isEmpty()) {
-                    val changed = to.update(item.number, change)
-                    if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
-                }
-                val nothing = change.isEmpty() && linkWrites == 0
-                if (linkFailures > 0) {
-                    // The rest is written: the notice is an alert all the same (application-theme R27).
-                    notice.set(message("edit.linksFailed", "${item.number}", linkFailures), failed = true)
-                } else {
-                    notice.set(if (planning != null && !nothing) planning.itemNotice(item.number) else message(if (nothing) "edit.nothing" else "edit.done", "${item.number}"))
-                }
-            } catch (e: TrackerException) {
-                val failed = message("edit.failed", "${item.number}", e.message.orEmpty())
-                err("edit: $failed")
-                notice.set(failed, failed = true)
-            }
-            call.seeOther(back)
         }
     }
+    post("${of.workItems}/{number}") {
+        if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+        val back = address(call.request.queryParameters.backlogFilter())
+        val form = call.receiveParameters()
+        val planned = withContext(Dispatchers.IO) {
+            openItem(call.parameters["number"])?.let { item ->
+                val known = store.workItems(delivery.apiUrl, delivery.project).map { it.number }.toSet()
+                Triple(item, planEdit(item, form.itemEdit(), profile.dependencies, store.milestones(delivery.apiUrl, delivery.project)), blockerDelta(item, form, known))
+            }
+        } ?: return@post call.respond(HttpStatusCode.NotFound)
+        val (item, asked, delta) = planned
+        // A typed blocker that names no work item of the project refuses the whole save (backlog R13): nothing is written.
+        if (delta != null && delta.refused.isNotEmpty()) {
+            notice.set(message("edit.blockersRefused", "${of.ref(item.number)}", delta.refused.joinToString(", ")), failed = true)
+            return@post call.seeOther(back)
+        }
+        val planning = of.dryRun.planning(tracker)
+        val to = planning ?: tracker
+        try {
+            val (change, linkWrites, linkFailures) = withBlockers(to, item, asked, delta)
+            if (!change.isEmpty()) {
+                val changed = to.update(item.number, change)
+                if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
+            }
+            val nothing = change.isEmpty() && linkWrites == 0
+            if (linkFailures > 0) {
+                // The rest is written: the notice is an alert all the same (application-theme R27).
+                notice.set(message("edit.linksFailed", "${of.ref(item.number)}", linkFailures), failed = true)
+            } else {
+                notice.set(if (planning != null && !nothing) planning.itemNotice(of.ref(item.number)) else message(if (nothing) "edit.nothing" else "edit.done", "${of.ref(item.number)}"))
+            }
+        } catch (e: TrackerException) {
+            val failed = message("edit.failed", "${of.ref(item.number)}", e.message.orEmpty())
+            err("edit: $failed")
+            notice.set(failed, failed = true)
+        }
+        call.seeOther(back)
+    }
+}
+
+/** What the form of several work items asks of those of one tracker: the change [planned] for each, and what that tracker [lacks] of it, said when the product has others. */
+private class BulkPlan(val of: Reached, val edit: ItemEdit, val planned: List<Pair<WorkItem, WorkItemChange>>, val lacks: List<String>) {
+    val changes = planned.filterNot { it.second.isEmpty() }
+
+    /** An item that its tracker could not give what was asked is not as asked. */
+    val already: Int get() = if (lacks.isEmpty()) planned.size - changes.size else 0
+}
+
+/** The same change on several work items (backlog R11, R12), each written to its own tracker (product R4). */
+private fun Route.bulkEdit(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit) = post("/work-items/bulk") {
+    if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+    val back = address(call.request.queryParameters.backlogFilter())
+    val form = call.receiveParameters()
+    val selected = form.getAll("item").orEmpty().mapNotNull(ItemRef::parse).toSet()
+    val plans = withContext(Dispatchers.IO) { trackers.map { it.bulkPlan(form, selected, store) } }
+        .filter { it.planned.isNotEmpty() && (it.edit != ItemEdit() || it.lacks.isNotEmpty()) }
+    if (plans.isEmpty()) {
+        notice.set(message("bulk.nothing"))
+        return@post call.seeOther(back)
+    }
+    val operation = Operation(message("bulk.heading"), back)
+    val sent = mutableListOf<BulkPlan>()
+    val failed = mutableListOf<String>()
+    for (plan in plans) {
+        val of = plan.of
+        val delivery = of.profile.deliveryTracker
+        val planning = of.dryRun.planning(of.tracker)
+        val failures = mutableListOf<String>()
+        for ((item, change) in plan.changes) {
+            // A failure on one item does not stop the others (BKL-29).
+            try {
+                val changed = (planning ?: of.tracker).update(item.number, change)
+                if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, of.profile.tracking()) }
+            } catch (e: TrackerException) {
+                err("edit: ${of.ref(item.number)}: ${e.message}")
+                failures += "${of.ref(item.number)} (${e.message})"
+            }
+        }
+        if (planning == null) {
+            sent += plan
+            failed += failures
+        } else {
+            of.dryRun.hold(operation, Planned(message("held.already", "${plan.already}"), plan.lacks + failures.map { message("bulk.failed", it) }, planning.writes), dry = true)
+        }
+    }
+    if (sent.isNotEmpty()) {
+        val lacks = sent.flatMap { it.lacks }
+        val said = listOf(message("bulk.result", sent.sumOf { it.changes.size } - failed.size, sent.sumOf { it.already })) + lacks +
+            listOfNotNull(failed.takeIf { it.isNotEmpty() }?.let { message("bulk.failed", it.joinToString(", ")) })
+        notice.set(said.joinToString(" "), failed = failed.isNotEmpty() || lacks.isNotEmpty())
+    }
+    call.seeOther(if (sent.size < plans.size) HELD_PAGE else back)
+}
+
+/** What [form] asks of the [selected] work items of this tracker, with its own milestones and themes (backlog R12). */
+private fun Reached.bulkPlan(form: Parameters, selected: Set<ItemRef>, store: LocalStore): BulkPlan {
+    val delivery = profile.deliveryTracker
+    val themes = profile.dependencies?.themes
+    fun asked(name: String) = form[name]?.takeIf { it.isNotEmpty() }
+    val milestone = asked("milestone")?.takeIf { it != REMOVE_MILESTONE }
+    val edit = ItemEdit(
+        milestone = milestone,
+        removeMilestone = form["milestone"] == REMOVE_MILESTONE,
+        addLabels = labels(form["addLabels"]) + listOfNotNull(asked("addTheme")?.let { theme -> themes?.let { it.prefix + theme } }),
+        removeLabels = labels(form["removeLabels"]) + listOfNotNull(asked("removeTheme")?.let { theme -> themes?.let { it.prefix + theme } }),
+    )
+    val milestones = store.milestones(delivery.apiUrl, delivery.project)
+    val planned = store.workItems(delivery.apiUrl, delivery.project).filter { ref(it.number) in selected }.map { it to planEdit(it, edit, profile.dependencies, milestones) }
+    val lacks = name?.let {
+        listOfNotNull(
+            milestone?.takeIf { title -> milestones.none { it.title == title } }?.let { title -> message("bulk.noMilestone", it, title) },
+            message("bulk.noThemes", it).takeIf { themes == null && (asked("addTheme") ?: asked("removeTheme")) != null },
+        )
+    }.orEmpty()
+    return BulkPlan(this, edit, planned, lacks)
 }
 
 /** The themes a work item carries, without the prefix (work-queues R20). */
@@ -298,6 +344,7 @@ private fun unchanged(values: List<String>) = message("edit.unchanged.value", va
 
 private fun FlowContent.editForm(
     profile: Profile,
+    address: String,
     item: WorkItem,
     milestones: List<Milestone>,
     members: List<Member>,
@@ -306,7 +353,7 @@ private fun FlowContent.editForm(
     blockers: List<Blocker>?,
     back: String,
 ) =
-    form(action = "/work-items/${item.number}${back.removePrefix("/work-items")}", method = FormMethod.post) {
+    form(action = "$address${back.removePrefix("/work-items")}", method = FormMethod.post) {
         // Each list opens on what the item has, said without being sent: the value of that first choice is empty.
         fun choice(name: String, has: List<String>, values: List<Pair<String, String>>) = p {
             label {
