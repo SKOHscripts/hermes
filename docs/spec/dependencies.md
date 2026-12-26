@@ -889,7 +889,8 @@ string has at least one character, and every list holds strings of at least one 
   preview shows the state that goes. Rejected: detecting the capability and removing only where it is absent (a
   detection to maintain for the same labels); reading the answer and sending a second write (two writes, two
   notifications); removing the other workflow states of the profile rather than the labels of the scope (not what a
-  tracker does, and decision 0005 names the scoped labels).
+  tracker does, and decision 0005 names the scoped labels). Seen by the owner on their own tracker on 2026-12-27: it
+  removes the state at the moment the blocked label is added, so the run asks for what that tracker does anyway.
 - **The scope rule is not applied to the other writes** (2026-12-23, #180): the priorities, the version labels and
   the edits of the pages name what they remove (R18, `links.md` R12, `backlog.md` R9, `categorisation.md` R8), and
   the version labels must be able to hold several values under one prefix on a tracker without the rule. A label
