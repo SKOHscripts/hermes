@@ -168,7 +168,7 @@ class CategorisationPageTest {
         }
     }
 
-    /** categorisation R11: a fix replaces the value of an exclusive criterion and adds one to another, writes nothing when nothing changes, ignores a label that is no value of a criterion, says a failure, and comes back to the choices it was sent from. */
+    /** categorisation R11: a fix replaces the value of an exclusive criterion and adds one to another, a theme with its parents in the same write, writes nothing when nothing changes, ignores a label that is no value of a criterion, says a failure, and comes back to the choices it was sent from. */
     @Test
     fun fixesARow() = pages { client ->
         val answer = client.form("/categorisation/12", "label" to "priority::2", "label" to "theme:billing:invoices", "label" to "", "back" to "missing=1&days=14")
@@ -176,6 +176,11 @@ class CategorisationPageTest {
         assertEquals("Work item #12 categorised.", client.notice())
         assertEquals(setOf("priority::2", "theme:billing", "theme:billing:invoices", "state::ready"), fake.workItem(PROJECT, 12).labels.toSet())
         assertEquals(fake.workItem(PROJECT, 12).labels, store.workItems(API, PROJECT).first { it.number == 12L }.labels)
+
+        val before = fake.writeAttempts
+        client.form("/categorisation/16", "label" to "theme:support:mail")
+        assertEquals(setOf("theme:support", "theme:support:mail"), fake.workItem(PROJECT, 16).labels.toSet())
+        assertEquals(before + 1, fake.writeAttempts)
 
         // Nothing to change, and a label that is no value of a criterion: no write.
         val writes = fake.writeAttempts

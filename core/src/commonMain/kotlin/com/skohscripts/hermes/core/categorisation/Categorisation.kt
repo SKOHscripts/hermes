@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.categorisation
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.LabelChanges
+import com.skohscripts.hermes.core.dependencies.ancestors
 import com.skohscripts.hermes.core.profile.CategorisationSettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.queues.epochDay
@@ -74,8 +75,11 @@ fun labelScope(label: String, prefixes: List<String>): String =
     prefixes.filter { it.isNotEmpty() && label.startsWith(it) }.maxByOrNull { it.length }
         ?: if ("::" in label) label.substringBeforeLast("::") + "::" else ""
 
-/** The labels to add and to remove so that [current] holds [wanted], each replacing the labels of its scope (categorisation R8). */
-fun scopedLabelChange(current: List<String>, wanted: List<String>, prefixes: List<String>): LabelChanges {
+/**
+ * The labels to add and to remove so that [current] holds [wanted], each replacing the labels of its scope, and a theme of
+ * [themes] coming with its parents (categorisation R8).
+ */
+fun scopedLabelChange(current: List<String>, wanted: List<String>, prefixes: List<String>, themes: ThemeSettings? = null): LabelChanges {
     val add = mutableListOf<String>()
     val remove = mutableListOf<String>()
     for (label in wanted.map(String::trim).filter(String::isNotEmpty)) {
@@ -83,7 +87,8 @@ fun scopedLabelChange(current: List<String>, wanted: List<String>, prefixes: Lis
         val scope = labelScope(label, prefixes)
         if (scope.isNotEmpty()) remove += current.filter { it != label && it.startsWith(scope) && it !in remove }
     }
-    return LabelChanges(add, remove)
+    val parents = themes?.let { ancestors(add, it) }.orEmpty()
+    return LabelChanges(add + parents.filter { it !in current }, remove - parents.toSet())
 }
 
 /** What [workflowStates] share up to a double colon, `null` without it (categorisation R9). */

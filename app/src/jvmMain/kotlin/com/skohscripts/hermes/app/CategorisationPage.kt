@@ -132,7 +132,7 @@ internal fun Application.categorisationPage(
             val form = call.receiveParameters()
             // Only the values of a criterion: the form is not a way to set any label.
             val wanted = form.getAll("label").orEmpty().filter { label -> criteria.any { labelFills(label, it.prefix) } }
-            val change = scopedLabelChange(item.labels, wanted, criteria.filter { it.exclusive }.map { it.prefix })
+            val change = scopedLabelChange(item.labels, wanted, criteria.filter { it.exclusive }.map { it.prefix }, profile.dependencies?.themes)
             try {
                 if (change.add.isEmpty() && change.remove.isEmpty()) {
                     notice.set(message("categorise.nothing", "${item.number}"))
