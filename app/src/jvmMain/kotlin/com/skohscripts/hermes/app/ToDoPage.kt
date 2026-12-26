@@ -32,9 +32,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
-/** The window of "due soon", in days, until it is a setting (work-queues § Out of scope). */
-internal const val DUE_SOON_DAYS = 30
-
 /** The three settings of the "To do" page, kept per project in the store (work-queues § Business rules). */
 internal class ToDoSettings(private val store: LocalStore, private val tracker: String, private val project: String) {
     var queueLimit: Int
@@ -101,7 +98,7 @@ internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: N
         val planned = if (dependencies == null || queues == null) null else planItems(cached, dependencies, queues, delivery.workItemLink)
         val separator = dependencies?.themes?.separator ?: ":"
         // The throughput of the forecast, over the whole cache (forecast R2).
-        val throughput = if (planned == null) null else teamThroughput(flowItems(cached, dependencies!!.workflowStates), dependencies.nearFinalStates, day)
+        val throughput = if (planned == null) null else teamThroughput(flowItems(cached, dependencies!!.workflowStates), dependencies.nearFinalStates, day, profile.forecast.throughputWeeks)
         return ToDoModel(
             profile = profile,
             projectLine = message("page.projectLine", delivery.project, Url(delivery.apiUrl).host),
@@ -115,7 +112,7 @@ internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: N
             otherWeight = otherWeight,
             knownThemes = planned.orEmpty().flatMap { it.themes }.distinct().sorted(),
             plan = planned?.let {
-                initiativePlan(it, queueRules(dependencies!!, queues!!), initiatives, day, separator, otherWeight, limit, DUE_SOON_DAYS)
+                initiativePlan(it, queueRules(dependencies!!, queues!!), initiatives, day, separator, otherWeight, limit, queues.dueSoonDays)
             },
             items = cached.associateBy { it.number },
             releases = planned?.let {

@@ -595,9 +595,10 @@ Each feature of the inventory that this spec does not cover is in the spec named
   `history.md` R2.
 - **The history pages**: the sync history page, PRV-10, its grouping by run, PRV-28, and its links, PRV-29:
   `history.md` R5.
-- **Settings**: the log level, the first half of PRV-12: #276. The retry count (R7) stays a parameter of the connector.
-  The proxy and the certificates are R30; the switch that turns the verification off and the proxy settings applied
-  without a restart (PRV-11, PRV-18, fixture `providers/proxyEnvironment.json`) are dropped (§ Decisions).
+- **Settings**: the log level, the first half of PRV-12, is fixed (`settings.md` § Out of scope); the retry count (R7)
+  stays a parameter of the connector. The proxy and the certificates are R30; the switch that turns the verification off
+  and the proxy settings applied without a restart (PRV-11, PRV-18, fixture `providers/proxyEnvironment.json`) are
+  dropped (§ Decisions).
 - **A proxy that asks for a user name and a password**, a proxy reached by TLS or SOCKS, and an entry of
   `no_proxy` that is a range of addresses: refused or not matched (R30), until an instance needs one.
 - **The synthetic GitLab** (the rest of PRV-13): `skeleton.md` R18, with the seed of the demo in its R19.

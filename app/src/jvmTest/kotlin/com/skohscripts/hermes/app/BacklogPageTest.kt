@@ -10,6 +10,8 @@ import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.BacklogSettings
+import com.skohscripts.hermes.core.profile.ForecastSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.storage.LocalStore
@@ -657,6 +659,20 @@ class BacklogPageTest {
         val unread = client.get("/work-items").bodyAsText()
         assertFalse("ierarchy" in unread)
         assertEquals(listOf("#1", "#2"), numbers(unread))
+    }
+
+    /** settings R8: the page counts and names the items that are not updated, and measures the throughput, over the windows of the profile. */
+    @Test
+    fun followsTheWindowsOfTheProfile() = pages(example.copy(forecast = ForecastSettings(throughputWeeks = 4), backlog = BacklogSettings(staleDays = 60, listLength = 1))) { client ->
+        cache(
+            item(1, "state::ready", updated = "2026-01-02T10:00:00Z").copy(createdAt = "2026-01-01T10:00:00Z"),
+            item(2, "state::ready", updated = "2026-01-03T10:00:00Z").copy(createdAt = "2026-01-02T10:00:00Z"),
+            item(3, updated = "2026-02-01T10:00:00Z"), item(4, open = false).copy(createdAt = "2026-01-05T09:00:00Z", closedAt = "2026-03-10T09:00:00Z"),
+        )
+        val html = visible(client.get("/work-items").bodyAsText())
+        assertTrue("2 not updated for 60 days or more. #1 Title 1 · last updated on 2026-01-02 + 1 more." in html, html)
+        assertTrue("Team throughput: 0.25 work items a week, over the last 4 weeks." in html, html)
+        assertTrue("The 1 oldest of 2 are listed." in html, html)
     }
 
     /** backlog R6: the folded panel counts the open items of the filtered list that lack a milestone, an assignee or a label, and lists the stale ones. */

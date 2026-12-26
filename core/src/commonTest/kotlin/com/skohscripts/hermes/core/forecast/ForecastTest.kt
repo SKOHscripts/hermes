@@ -47,9 +47,9 @@ class ForecastTest {
         // 12 weeks before 2026-03-18 is 2025-12-24, included; the items without a done day and the open one are not counted.
         val recent = old + listOf(closed(4, "2025-12-24T00:00:00Z"), inState(5, "delivered", "2026-03-10"), inState(6, "review", "2026-03-10"), closed(7, null))
         assertEquals(Throughput(2.0 / 12, ThroughputBasis.RECENT), teamThroughput(recent, nearFinal, today))
-        assertEquals(Throughput(0.5, ThroughputBasis.RECENT), teamThroughput(recent, nearFinal, today, weeks = 2))
+        assertEquals(Throughput(0.5, ThroughputBasis.RECENT, 2), teamThroughput(recent, nearFinal, today, weeks = 2))
         // A done day after the day of the measure is in the window.
-        assertEquals(Throughput(1.0, ThroughputBasis.RECENT), teamThroughput(listOf(closed(1, "2026-03-20T08:00:00Z")), nearFinal, today, weeks = 1))
+        assertEquals(Throughput(1.0, ThroughputBasis.RECENT, 1), teamThroughput(listOf(closed(1, "2026-03-20T08:00:00Z")), nearFinal, today, weeks = 1))
 
         // Nothing in the window: 3 items over the 24 weeks since 2025-10-01.
         assertEquals(Throughput(0.125, ThroughputBasis.EXTENDED), teamThroughput(old, nearFinal, today))

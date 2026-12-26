@@ -7,6 +7,8 @@ import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.forecast.monteCarloForecast
+import com.skohscripts.hermes.core.profile.ForecastSettings
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
@@ -60,7 +62,7 @@ class MilestonesPageTest {
 
     private fun cached() = store.milestones(API, PROJECT).sortedBy { it.id }
 
-    private fun pages(check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(profile: Profile = this.profile, check: suspend (HttpClient) -> Unit) = testApplication {
         application {
             val notice = Notice()
             refreshRoute(profile, tracker, store, notice, errors::add)
@@ -151,6 +153,16 @@ class MilestonesPageTest {
         // A start date without a due date stands alone in the cell.
         store.replaceProjectCache(API, PROJECT, emptyList(), listOf(Milestone(9, "0.9", true, "2026-05-01", null, "")))
         assertEquals("from 2026-05-01", releaseRows(client.get("/milestones").bodyAsText())[1][4])
+    }
+
+    /** settings R8: the figure of the throughput and the cautious dates say the weeks that the profile looks back on. */
+    @Test
+    fun saysTheWeeksOfTheProfile() = pages(profile.copy(forecast = ForecastSettings(throughputWeeks = 2, sampleWeeks = 52))) { client ->
+        val done = WorkItem(2, "Title 2", WorkItemState.CLOSED, "", milestone = "0.1", closedAt = "2026-03-02T10:00:00Z")
+        store.replaceProjectCache(API, PROJECT, items + done, milestones)
+        val html = client.get("/milestones").bodyAsText()
+        assertTrue("none in the last 2 weeks" in html, html)
+        assertTrue("drawn from the last 52 weeks, 1 of them with work done" in html, html)
     }
 
     /**

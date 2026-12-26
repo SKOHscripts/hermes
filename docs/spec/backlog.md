@@ -315,8 +315,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - **Completeness**: a pair, points and possible points, with what is missing. The workflow states and the theme
   prefix are those of the profile's `dependencies` object (`dependencies.md` R25, `work-queues.md` R20). The page
   reads what is missing and shows no score (R5).
-- **Stale**: an open item whose last update day is 30 days or more before today. The window and the size of the list
-  (20) are constants until the settings slice makes them settings.
+- **Stale**: an open item whose last update day is 30 days or more before today. The profile may set this window and the
+  length of the list, 20 without it (`backlog.staleDays`, `backlog.listLength`, `settings.md` R8).
 - **Edit**: what the form of R8 sends: `state`, `priority`, `milestone` (a title), `assignee` (a member's ID),
   `addLabels`, `removeLabels`, `themes` (one per ticked box, without the prefix), `newThemes`, and `manageThemes`
   when the form shows the themes.
@@ -484,7 +484,6 @@ Each feature of the inventory that this part does not cover goes to the part or 
   it (`skeleton.md` R6); the settings page edits the profile (`settings.md`). The blocked label shown as a state
   (BKL-43) is the "blocked" mark of the lines (`work-queues.md`).
 - **Rights** (BKL-20): `roles-permissions.md` R10 and R11, and for the shared view `exports-and-sharing.md` R11.
-- **The hygiene window and the length of its list as settings** (the rest of BKL-09): #276.
 - **The label migration** (BKL-08, BKL-37, BKL-38, BKL-39, BKL-40, BKL-41, BKL-42): dropped, as
   it is never used any more in the reference (`docs/inventory/backlog.md`, "Decisions", #177). A label is renamed in
   the tracker, then in the profile.

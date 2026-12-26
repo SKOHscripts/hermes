@@ -506,6 +506,10 @@
             }
           }
         },
+        "dueSoonDays": {
+          "type": "integer",
+          "minimum": 0
+        },
         "importance": {
           "type": "object",
           "additionalProperties": false,
@@ -714,6 +718,30 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "minItems": 0
+        },
+        "throughputWeeks": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 520
+        },
+        "sampleWeeks": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 520
+        }
+      }
+    },
+    "backlog": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "staleDays": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "listLength": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     },

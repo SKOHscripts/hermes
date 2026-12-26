@@ -18,9 +18,7 @@ import com.skohscripts.hermes.core.forecast.Overlap
 import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.forecast.Roadmap
-import com.skohscripts.hermes.core.forecast.SAMPLE_WEEKS
 import com.skohscripts.hermes.core.forecast.StateCosts
-import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.WORKING_DAYS_PER_WEEK
 import com.skohscripts.hermes.core.forecast.burnSeries
@@ -71,7 +69,7 @@ import kotlinx.html.unsafe
 /** What the pages show of the releases on a day (forecast R16, R17), with the costs of the states, `null` without workflow, and the scope growth (forecast R32). */
 internal class Releases(
     val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, val activeWeeks: Int, val roadmap: Roadmap?,
-    val costs: StateCosts?, val scopeGrowth: Double,
+    val costs: StateCosts?, val scopeGrowth: Double, val sampleWeeks: Int,
 )
 
 /**
@@ -83,22 +81,23 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     val states = profile.dependencies?.workflowStates.orEmpty()
     val nearFinal = profile.dependencies?.nearFinalStates.orEmpty()
     val flow = flowItems(items, states)
-    val throughput = teamThroughput(flow, nearFinal, today.toString())
-    val holidays = Workdays.holidaysFor(today, profile.forecast?.holidayCountry, profile.forecast?.extraHolidays.orEmpty().joinToString(","))
-    val samples = weeklyThroughputSamples(flow, nearFinal, today.toString())
+    val forecast = profile.forecast
+    val throughput = teamThroughput(flow, nearFinal, today.toString(), forecast.throughputWeeks)
+    val holidays = Workdays.holidaysFor(today, forecast.holidayCountry, forecast.extraHolidays.joinToString(","))
+    val samples = weeklyThroughputSamples(flow, nearFinal, today.toString(), forecast.sampleWeeks)
     val costs = if (states.isEmpty()) null else stateCosts(durations, flow, states, today)
     val growth = if (historyRead) scopeGrowth(flow, milestones) else 0.0
     val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
     // Open first: the order of the readiness, by due date then title, is kept within each.
     val spans = rows.map { it.span }
-    return Releases(throughput, rows.sortedBy { it.milestone?.open == false }, versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth)
+    return Releases(throughput, rows.sortedBy { it.milestone?.open == false }, versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, forecast.sampleWeeks)
 }
 
 /** The team throughput with its measurement period (forecast R16). */
 internal fun FlowContent.throughputLine(throughput: Throughput) {
     // Two decimals under one item a week, where one would hide a slow team behind "0.0".
     val perWeek = (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
-    p { +message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "$THROUGHPUT_WEEKS") }
+    p { +message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "${throughput.weeks}") }
 }
 
 
@@ -111,7 +110,7 @@ internal fun FlowContent.methodLines(releases: Releases, cautious: Boolean, tria
     if (releases.scopeGrowth > 0) p { +message("readiness.scopeGrowth", "${Math.round(releases.scopeGrowth * 100)}") }
     if (cautious) {
         p {
-            +message(trials, "$FORECAST_TRIALS", "$FORECAST_SEED", "$SAMPLE_WEEKS", "${releases.activeWeeks}")
+            +message(trials, "$FORECAST_TRIALS", "$FORECAST_SEED", "${releases.sampleWeeks}", "${releases.activeWeeks}")
             if (releases.activeWeeks < MIN_ACTIVE_WEEKS) +" ${message("readiness.unreliable", "$MIN_ACTIVE_WEEKS")}"
         }
     }

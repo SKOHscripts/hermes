@@ -1,6 +1,10 @@
 package com.skohscripts.hermes.core.profile
 
 import com.skohscripts.hermes.core.categorisation.criteria
+import com.skohscripts.hermes.core.forecast.HORIZON_WEEKS
+import com.skohscripts.hermes.core.forecast.SAMPLE_WEEKS
+import com.skohscripts.hermes.core.forecast.STUCK_LISTED
+import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.priorities.DEFAULT_STAKEHOLDERS
 import com.skohscripts.hermes.core.priorities.Stakeholder
 import com.skohscripts.hermes.core.priorities.WEIGHT_SUFFIX
@@ -33,7 +37,8 @@ data class Profile(
     val workQueues: WorkQueueSettings? = null,
     val requestTracker: RequestTrackerSettings? = null,
     val categorisation: CategorisationSettings? = null,
-    val forecast: ForecastSettings? = null,
+    val forecast: ForecastSettings = ForecastSettings(),
+    val backlog: BacklogSettings = BacklogSettings(),
     val weeklyReport: WeeklyReportSettings? = null,
     val priorities: PrioritySettings? = null,
     val learning: LearningSettings? = null,
@@ -100,9 +105,21 @@ data class LearningSettings(
     val sources: List<String> = emptyList(),
 )
 
-/** The holidays the projections skip: the national ones of a country of the shared module, and the team's own days (forecast R15). */
+/**
+ * The holidays the projections skip: the national ones of a country of the shared module, and the team's own days (forecast
+ * R15); and the weeks that the throughput and the samples of the forecast look back on (forecast R2, R3).
+ */
 @Serializable
-data class ForecastSettings(val holidayCountry: String? = null, val extraHolidays: List<String> = emptyList())
+data class ForecastSettings(
+    val holidayCountry: String? = null,
+    val extraHolidays: List<String> = emptyList(),
+    val throughputWeeks: Int = THROUGHPUT_WEEKS,
+    val sampleWeeks: Int = SAMPLE_WEEKS,
+)
+
+/** The days without update after which an open item is stale (backlog R6), and the length of the lists of stale and of stuck items (forecast R23). */
+@Serializable
+data class BacklogSettings(val staleDays: Int = 30, val listLength: Int = STUCK_LISTED)
 
 /**
  * The criteria asked of each open work item, each "<name>=<prefix>", the rule of the precise themes (categorisation R1, R3),
@@ -236,6 +253,8 @@ data class WorkQueueSettings(
     val solvableState: String? = null,
     val acceptance: AcceptanceSettings? = null,
     val importance: ImportanceSettings? = null,
+    /** The days before a due date from which it comes before the priority; 0 switches the rule off (work-queues R6). */
+    val dueSoonDays: Int = 30,
 )
 
 /** The workflow states that feed each queue fed by a state (work-queues R2). */
@@ -358,6 +377,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     text("workQueues.acceptance.validated"),
     text("workQueues.acceptance.inProgress"),
     text("workQueues.acceptance.toAssign"),
+    ProfileRule("workQueues.dueSoonDays", ValueType.INTEGER, required = false, minimum = 0),
     ProfileRule("workQueues.importance", ValueType.OBJECT, required = false),
     text("workQueues.importance.mustHave", required = false),
     text("workQueues.importance.optional", required = false),
@@ -395,6 +415,11 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("forecast", ValueType.OBJECT, required = false),
     ProfileRule("forecast.holidayCountry", ValueType.STRING, required = false, pattern = "^[A-Z]{2}$"),
     ProfileRule("forecast.extraHolidays", ValueType.STRINGS, required = false, pattern = "^\\d{4}-\\d{2}-\\d{2}$", minLength = 1, minItems = 0),
+    ProfileRule("forecast.throughputWeeks", ValueType.INTEGER, required = false, minimum = 2, maximum = HORIZON_WEEKS),
+    ProfileRule("forecast.sampleWeeks", ValueType.INTEGER, required = false, minimum = 2, maximum = HORIZON_WEEKS),
+    ProfileRule("backlog", ValueType.OBJECT, required = false),
+    ProfileRule("backlog.staleDays", ValueType.INTEGER, required = false, minimum = 2),
+    ProfileRule("backlog.listLength", ValueType.INTEGER, required = false, minimum = 1),
     ProfileRule("learning", ValueType.OBJECT, required = false),
     ProfileRule("learning.record", ValueType.BOOLEAN, required = false),
     ProfileRule("learning.excluded", ValueType.STRINGS, required = false, minLength = 1, minItems = 0),
@@ -458,7 +483,7 @@ internal fun decodeProfile(root: JsonElement): Profile {
     if (profile.deliveryTracker.provider == GITHUB && !GITHUB_PROJECT.matches(profile.deliveryTracker.project)) problems += "deliveryTracker.project: a GitHub project is written owner/repository"
     if (profile.priorities?.steeringBlock != null && profile.dependencies == null) problems += "priorities.steeringBlock: needs dependencies.steeringMarkers"
     if (problems.isNotEmpty()) throw ProfileException(problems)
-    val country = profile.forecast?.holidayCountry
+    val country = profile.forecast.holidayCountry
     if (country != null && !PublicHolidays.isSupported(country)) throw ProfileException(listOf("forecast.holidayCountry: no holiday calendar for $country"))
     val tracker = profile.deliveryTracker
     return profile.copy(

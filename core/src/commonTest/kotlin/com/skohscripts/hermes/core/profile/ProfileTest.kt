@@ -273,11 +273,25 @@ class ProfileTest {
         )
     }
 
+    /** settings R8: the windows of the pages, those of the reference without a key, and refused under their minimum or over 520 weeks. */
+    @Test
+    fun readsTheWindowsOfThePages() {
+        fun with(keys: String) = valid.dropLast(1) + ", $keys}"
+        val plain = parseProfile(with(""""workQueues": {}"""))
+        assertEquals(listOf(12, 26, 30, 20, 30), listOf(plain.forecast.throughputWeeks, plain.forecast.sampleWeeks, plain.backlog.staleDays, plain.backlog.listLength, plain.workQueues!!.dueSoonDays))
+        val set = parseProfile(with(""""workQueues": {"dueSoonDays": 0}, "forecast": {"throughputWeeks": 8, "sampleWeeks": 52}, "backlog": {"staleDays": 45, "listLength": 5}"""))
+        assertEquals(listOf(8, 52, 45, 5, 0), listOf(set.forecast.throughputWeeks, set.forecast.sampleWeeks, set.backlog.staleDays, set.backlog.listLength, set.workQueues!!.dueSoonDays))
+        val wrong = assertFailsWith<ProfileException> {
+            parseProfile(with(""""workQueues": {"dueSoonDays": -1}, "forecast": {"throughputWeeks": 1, "sampleWeeks": 521}, "backlog": {"staleDays": 1, "listLength": 0}"""))
+        }.problems
+        assertEquals(listOf("workQueues.dueSoonDays", "forecast.throughputWeeks", "forecast.sampleWeeks", "backlog.staleDays", "backlog.listLength"), wrong.map { it.substringBefore(':') }, "$wrong")
+    }
+
     /** forecast R15: the holidays of the projections, a country of the shared module and the team's own days; a profile without them skips weekends only. */
     @Test
     fun readsTheForecastSettings() {
         fun with(keys: String) = valid.dropLast(1) + ", \"forecast\": {$keys}}"
-        assertNull(parseProfile(valid).forecast)
+        assertEquals(ForecastSettings(), parseProfile(valid).forecast)
         assertEquals(ForecastSettings("FR", listOf("2026-05-15", "2027-01-04")), parseProfile(with(""""holidayCountry": "FR", "extraHolidays": ["2026-05-15", "2027-01-04"]""")).forecast)
         assertEquals(ForecastSettings(), parseProfile(with("")).forecast)
         assertEquals(
