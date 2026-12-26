@@ -30,7 +30,8 @@ Those of `work-queues.md`: whoever may read the "To do" page. No new right.
 
 - **R1.** When an open item outside the blocked state has a near-final workflow state (`dependencies.nearFinalStates` of
   the profile) and no acceptance value, HERMES puts it in the queue "Almost finished", whatever queue the profile maps
-  this state to. The other steps are decided as today (`work-queues.md` R2).
+  this state to. The other steps are decided as today (`work-queues.md` R2). When the queue it leaves expects an
+  assignee and the item has none, it stays among the inconsistencies (`work-queues.md` R10).
 - **R2.** When HERMES gives the queues, "Almost finished" is the first one and "After unblocking" the last one. The
   others keep their order between them (`work-queues.md` R3). "Almost finished" is a queue in progress: the queue limit
   never cuts it (`work-queues.md` R11).
@@ -86,8 +87,8 @@ Those of `work-queues.md`: whoever may read the "To do" page. No new right.
 ### Success criteria
 
 - R1, R2: a near-final item in the first queue and in no other one, also when the profile maps its state to a queue; the
-  states of the profile changed, the queue follows; an item in acceptance stays in its acceptance queue
-  (`PlanOrderTest.kt::putsWhatIsAlmostFinishedFirst`).
+  states of the profile changed, the queue follows; an item without the assignee that its queue expected; an item in
+  acceptance stays in its acceptance queue (`PlanOrderTest.kt::putsWhatIsAlmostFinishedFirst`).
 - R3, R5: a simple blocker, a chain, several blockers, a shared blocker listed once, an optional item that unblocks a
   must-have one (`PlanOrderTest.kt::listsWhatBecomesPossible`); on 1,000 plans drawn at random, with every limit from 0
   to 10, no line of "After unblocking" stands above one of its blockers, or without it
@@ -147,10 +148,14 @@ the page "Settings" says.
 
 - **An item in acceptance whose state is near-final** (R1): it stays in its acceptance queue, which says who must act
   (recommended), or it goes to "Almost finished", which gathers everything but hides the step of the acceptance.
+- **A queue that only near-final states feed** (R1) stays empty, so the page no longer gives it. In the example profile
+  it is "control and monitoring", fed by `state::review` alone. Accept it, since "Almost finished" then holds the same
+  items, at the top of the page (recommended), or leave to their queue the states that the profile maps to one, and
+  "Almost finished" then holds only those mapped to none.
 
 ### Impacts on existing specs
 
-- [`work-queues.md`](work-queues.md): R2 and R3 (the two queues), R10 (no assignee expected in "Almost finished"), R11,
-  R16 to R18 (the deferred items leave "next to start"), R26, R27, R28, R32, R33, R40.
+- [`work-queues.md`](work-queues.md): R2 and R3 (the two queues), R10 (the assignee still expected in "Almost
+  finished"), R11, R16 to R18 (the deferred items leave "next to start"), R26, R27, R28, R32, R33, R40.
 - [`product.md`](product.md): R14 (the list of the queues) and R45.
 - [`cutover-import.md`](cutover-import.md): none; the comparison with the Python version (#28) is made on today's page.

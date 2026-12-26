@@ -214,7 +214,7 @@ then shadow run with zero difference, then done.
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): one profile that lists them, their
   access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md) (#257).
 - Right after, the first insights, by
-  [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#256): the facts that the links and the
+  [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#273): the facts that the links and the
   plan already hold; lot 1 of [`insights.md`](../spec/insights.md).
 - The analysis of the forecasting code to share with Kairos (SKOHscripts/wip#26), which the first wave of Phase 8 waits
   for and which needs nothing from this phase (owner, 2026-12-26).
