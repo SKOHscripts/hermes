@@ -87,15 +87,16 @@ class DryRunTest {
     /** The pages that write, with the lock in front of [connector] as the launch puts it. */
     private fun pages(profile: Profile = example, connector: DeliveryTracker = this.connector, check: suspend (HttpClient, LinkSync) -> Unit) = testApplication {
         val tracker = dryRun.lock(connector)
+        val trackers = listOf(Reached(profile, tracker, dryRun))
         val journal = Journal(store, profile)
         val sync = LinkSync(profile, store, dryRun, requests, err::add, tracker, journal)
         application {
             val notice = Notice()
             syncPage(profile, store, notice, sync, tracker, err::add, dryRun, journal, patience = Duration.INFINITE)
-            dryRunPages(profile, store, notice, dryRun)
+            dryRunPages(trackers, store, notice)
             linksPage(profile, store, notice, sync)
             backlogPage(profile, store, notice)
-            backlogEdit(profile, tracker, store, notice, err::add, dryRun)
+            backlogEdit(trackers, store, notice, err::add)
             categorisationPage(profile, tracker, store, notice, err::add, dryRun)
             milestonesPage(profile, tracker, store, notice, err::add, dryRun)
             themesPages(profile, tracker, store, notice, err::add, dryRun)

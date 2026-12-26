@@ -10,10 +10,11 @@ Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12
 (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
 `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in the application and in WALL-E (R7),
 the work items closed without being done (R12), which the learning base still takes as closed, and the reading of
-several trackers by a refresh (R8, R9), which skips one without its secret, the place of each token (R6), and the
-connectors and the records that the start gives each tracker (R6, R8). Until the pages read several trackers (R43), a
-product of more than one delivery tracker, or of more than one request tracker, is refused at start: "product: this
-version reads one delivery tracker and at most one request tracker". Tickets: #255, #257.
+several trackers by a refresh (R8, R9), which skips one without its secret, the place of each token (R6), the
+connectors and the records that the start gives each tracker (R6, R8), and the edits of the work items (R4). Until the
+pages read several trackers (R43), a product of more than one delivery tracker, or of more than one request tracker, is
+refused at start: "product: this version reads one delivery tracker and at most one request tracker". Tickets: #255,
+#257.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -68,6 +69,17 @@ taken alone.
 - **R4.** When two work items of two trackers have the same number, HERMES never mistakes one for the other, on a page,
   in an address, in a link, in a backup, in an export or in the learning base. A work item is identified by the
   address and the project of its tracker and by its number.
+  - With several trackers, the edit of a work item (`backlog.md` R8 to R14) is at `/work-items/<name>/<number>/edit`,
+    and its form is sent to `/work-items/<name>/<number>`. It has the words, the milestones, the members, the links and
+    the dry run of that tracker, and writes to no other. A number without a name answers 404, as a name that is not in
+    the product does: HERMES never picks a tracker by itself.
+  - The change of several work items (`backlog.md` R12) names each as in R3, `<name>#<number>`; a number without a name
+    selects nothing. Each work item is written to its own tracker, with the milestones and the theme labels of that
+    tracker. When a tracker lacks what is asked, the notice adds "<name> has no milestone <title>." or "<name> has no
+    themes." and is an alert; its work items that nothing changes are not counted "Already as asked".
+  - Each tracker follows its own dry run. When it is on for some of them only, the others are written to, and the page
+    of what was held back (`dry-run.md` R8) opens with their notice. That page has a block for each tracker that held
+    writes of the last operation: its name, its project line, then what one tracker shows.
 - **R5.** When HERMES reads the conventions of a tracker (its workflow states, its priorities, its themes, its
   criteria, its queues, its near-final states, its texts of the blocked-by section), it takes those the profile gives
   for the product, and in their place, key by key, those that the `context` of the tracker gives. A key that a tracker
@@ -373,7 +385,9 @@ Its product releases are the steps of the suite: each is an epic of wip with its
 - R2: with one tracker, every page is the same, byte for byte, as before
   (`ProductPagesTest.kt::changesNothingForOneTracker`).
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
-  `ProductStoreTest.kt::keepsEqualNumbersApart`).
+  `ProductStoreTest.kt::keepsEqualNumbersApart`); the edits, with a tracker whose words, milestones and dry run differ
+  (`ProductPagesTest.kt::writesToTheTrackerOfTheItem`, `ProductPagesTest.kt::changesTheItemsOfSeveralTrackers`,
+  `ProductPagesTest.kt::holdsTheWritesOfEachTracker`).
 - R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
   (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
   `TokenTest.kt::keepsOneTokenForEachTracker`,
@@ -443,8 +457,10 @@ Acceptance, by the owner:
   - `Product.kt`: `parseProduct(text)` reads both forms of a profile as `Product(name, trackers, requestTrackers)`: each
     of its delivery `trackers` is a whole `Profile`, the shared conventions with its context over them, key by key (R5),
     so that what works for a profile works for a tracker of a product; its `deliveryTracker` holds the name and the
-    access. `Product.single()` is the profile of a product of one tracker. Then `TrackerId(apiUrl, project)` and
-    `ItemRef(tracker, number)`, with the reading of several trackers;
+    access. `Product.single()` is the profile of a product of one tracker. `ItemRef(tracker, number)` is a work item as
+    the pages name it, the name of its tracker `null` in a product of one: it is for what a person reads and sends, and
+    nothing is stored under it, as a name may change. `TrackerId(apiUrl, project)` comes with the engines that read
+    several trackers;
   - `CommonScale.kt`: queue, rank, criterion and unit of an item (R13 to R17);
   - `CrossLinks.kt`: links, parents and mentions between trackers, and where a link can be written (R18 to R20, R24);
   - `SameWork.kt`: titles, closeness, proposals (R21, R22);
@@ -458,6 +474,9 @@ Acceptance, by the owner:
 - `DeliveryTracker.kt` stays the interface of **one** tracker. `ProductReader.kt` in `app` holds one connector by
   tracker (`Reached`), each behind the lock of its access (R7), the write lock and the dry run, in this order. `reach`
   builds them, each with its token, its dry run and its `Record`; `refreshProduct` reads them.
+- `BacklogEdit.kt` in `app` serves the edit of a work item once for each `Reached`, which gives it all that a tracker
+  decides; `bulkEdit` makes one plan by tracker. `dryRunPages` finds the trackers that held the last operation by the
+  `Operation` they share.
 - `Record.kt` in `app`: `Record.of(profile)` gives the record of another tracker in the same base. What the records
   share (the base, the turn of the writes, the copies, the restore) is in one place, `SharedBase`.
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
@@ -553,7 +572,7 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json` | `ProductProfileTest.kt`, `ItemRefTest.kt` |
+| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
 | R6 to R10 | `app/ProductReader.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
@@ -591,6 +610,12 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 - **A tracker of a product is a whole profile** (2026-12-26, #257): the context is laid over the JSON of the shared
   conventions before the check, so one rule table, one decoder and every engine serve both forms. Rejected: a type of
   its own for the conventions of a tracker, which every page and engine would have to learn.
+- **One tracker's dry run never holds back another** (2026-12-26, #257, R4): the mode is a setting of each tracker.
+  Rejected: holding back the whole change as soon as one tracker is in dry run, which would let the switch of one decide
+  for the others.
+- **A tracker that lacks what is asked is an alert** (2026-12-26, #257): on one tracker the milestones come from its own
+  list, so an unknown title changes nothing and says nothing (`backlog.md` R12). Over several, a milestone of one is
+  often unknown to another: counting its work items "Already as asked" would hide that they were not changed.
 - **One record for each tracker, over one base** (2026-12-26, #257): what is recorded follows the conventions of a
   tracker, while the writes, the copies and a restore concern the whole file. Rejected: one record that takes the
   tracker at each call, which every page would have to pass; and one base for each tracker, from which nothing could be

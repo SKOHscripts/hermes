@@ -55,7 +55,7 @@ class ProductRefreshTest {
 
     /** The tracker [name] of the product, which HERMES reaches through [tracker]. */
     private fun reached(name: String, tracker: DeliveryTracker) =
-        Reached(example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = address, project = "group/$name", name = name)), tracker)
+        Reached(example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = address, project = "group/$name", name = name)), tracker, DryRun(store, example.deliveryTracker))
 
     /** Waits for what a refresh does in the background, 20 s at most of the real clock. */
     private suspend fun until(what: String, reached: suspend () -> Boolean) = withContext(Dispatchers.Default) {

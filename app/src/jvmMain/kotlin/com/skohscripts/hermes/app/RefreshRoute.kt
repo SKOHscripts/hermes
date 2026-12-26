@@ -68,7 +68,7 @@ internal fun Application.refreshRoute(
     notice: Notice,
     err: (String) -> Unit,
     record: Record? = null,
-    trackers: List<Reached> = listOf(Reached(profile, tracker, record)),
+    trackers: List<Reached> = listOf(Reached(profile, tracker, DryRun(store, profile.deliveryTracker), record)),
 ) {
     val refreshing = Mutex()
     routing {

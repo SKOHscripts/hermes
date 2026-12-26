@@ -11,8 +11,8 @@ import com.skohscripts.hermes.core.dependencies.RunPlan
 import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.dependencies.RunText
 import com.skohscripts.hermes.core.links.PlannedSection
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
-import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
+import kotlinx.html.P
 import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.body
@@ -146,9 +147,10 @@ internal class HeldBack(val operation: Operation, val planned: Planned, val toCo
 /** The number of writes that a form confirms (dry-run R9); a text that is no such number confirms nothing. */
 internal fun Parameters.confirmed(): Int? = this["confirmed"]?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
-/** The page of what was held back and the switch of the mode (dry-run R4, R8). */
-internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice: Notice, dryRun: DryRun) {
-    val delivery = profile.deliveryTracker
+/** The page of what was held back, a block for each tracker of the product that the operation reached (product R4), and the switch of the mode (dry-run R4, R8). */
+internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore, notice: Notice) {
+    // shortcut: the switch turns the mode of the first tracker, until the page "Synchronise" shows several (product R43, #257).
+    val dryRun = trackers.first().dryRun
     routing {
         post("/sync/dry-run") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -166,17 +168,24 @@ internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice
             call.seeOther("/sync")
         }
         get(HELD_PAGE) {
-            val held = dryRun.last
-            val titles = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number } }
+            val kept = trackers.mapNotNull { one -> one.dryRun.last?.let { one to it } }
+            val held = kept.maxByOrNull { (_, last) -> last.at }?.second
+            val blocks = kept.filter { (_, last) -> last.operation === held?.operation }.map { (one, last) ->
+                val delivery = one.profile.deliveryTracker
+                Triple(one, last.planned, withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number } })
+            }
+            // What the operation wrote to the trackers whose dry run is off.
+            val written = if (trackers.size > 1) notice.take() else null
             call.respondHtml {
                 pageHead(message("held.pageTitle"))
                 page(HELD_PAGE, call.viewer) {
                     pageTitle(
                         message("held.heading"),
-                        line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
+                        line = { if (trackers.size == 1) projectLine(trackers.single()) },
                         // Back to the page that asked, with its filters; to "Synchronise everything" when nothing was held.
                         actions = { a(href = held?.operation?.back ?: "/sync", classes = LINK_BUTTON) { +message(if (held == null) "preview.back" else "held.back") } },
                     )
+                    lastNotice(written)
                     if (held == null) {
                         empty(message("held.none"))
                         return@page
@@ -186,7 +195,13 @@ internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice
                         span(MONO) { +localTime(held.at) }
                     }
                     p { +message(if (held.toConfirm) "held.toConfirm" else "held.dryRun") }
-                    plannedWrites(held.planned, delivery.project, "held.figure.total") { number -> titles[number]?.let { it.webUrl to it.title } }
+                    for ((one, planned, titles) in blocks) {
+                        one.name?.let { name ->
+                            h2 { +name }
+                            p(SECONDARY) { projectLine(one) }
+                        }
+                        plannedWrites(planned, one.profile.deliveryTracker.project, "held.figure.total", one.name) { number -> titles[number]?.let { it.webUrl to it.title } }
+                    }
                     held.operation.action?.takeIf { held.toConfirm }?.let { action ->
                         form(action = action, method = FormMethod.post) {
                             hiddenInput(name = "confirmed") { value = "${held.planned.size}" }
@@ -199,6 +214,8 @@ internal fun Application.dryRunPages(profile: Profile, store: LocalStore, notice
         }
     }
 }
+
+private fun P.projectLine(of: Reached) = +message("page.projectLine", of.profile.deliveryTracker.project, Url(of.profile.deliveryTracker.apiUrl).host)
 
 /** The state of the mode in a card, as a chip beside its name, with its button, on the page "Synchronise" (dry-run R4). */
 internal fun FlowContent.dryRunState(forced: Boolean, on: Boolean, delivery: DeliveryTrackerSettings) = section("card state") {
@@ -222,9 +239,9 @@ internal fun FlowContent.dryRunState(forced: Boolean, on: Boolean, delivery: Del
 /**
  * What an operation read and would write (links R24, dependencies R31, dry-run R8): the writes counted by kind, with
  * the total under the name of [total], what was read, its failures, its notes, and one row for each write; [item]
- * gives the address and the title of a cached work item.
+ * gives the address and the title of a cached work item of the [tracker] of that name, when the product has several.
  */
-internal fun FlowContent.plannedWrites(planned: Planned, project: String, total: String, item: (Long) -> Pair<String, String>?) {
+internal fun FlowContent.plannedWrites(planned: Planned, project: String, total: String, tracker: String? = null, item: (Long) -> Pair<String, String>?) {
     val hasRun = planned.run != null || planned.noRun != null
     section("card") {
         attributes["aria-label"] = message("figures.label")
@@ -241,7 +258,7 @@ internal fun FlowContent.plannedWrites(planned: Planned, project: String, total:
     if (planned.failures.isNotEmpty()) ul { for (failure in planned.failures) li { +failure } }
     if (planned.read != null) {
         if (hasRun) h2 { +message("preview.links.heading") }
-        changesTable(planned.changes, project, hasRun, item)
+        changesTable(planned.changes, project, hasRun, tracker, item)
     }
     if (planned.sections.isNotEmpty()) {
         h2 { +message("preview.sections.heading") }
@@ -249,11 +266,11 @@ internal fun FlowContent.plannedWrites(planned: Planned, project: String, total:
     }
     if (!hasRun) return
     if (planned.read != null) h2 { +message("preview.run.heading") }
-    if (planned.run == null) p { +planned.noRun.orEmpty() } else runTable(planned.run, project, under = planned.read != null, item)
+    if (planned.run == null) p { +planned.noRun.orEmpty() } else runTable(planned.run, project, under = planned.read != null, tracker, item)
 }
 
 /** The [changes] in order: the work item, and what would change (links R24, dry-run R12). */
-private fun FlowContent.changesTable(changes: List<PlannedChange>, project: String, withRun: Boolean, item: (Long) -> Pair<String, String>?) {
+private fun FlowContent.changesTable(changes: List<PlannedChange>, project: String, withRun: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
     if (changes.isEmpty()) {
         empty(message("preview.nothing"))
         return
@@ -263,7 +280,7 @@ private fun FlowContent.changesTable(changes: List<PlannedChange>, project: Stri
         tbody {
             for (change in changes) {
                 tr {
-                    td { workItem(change.item, item) }
+                    td { workItem(ItemRef(tracker, change.item), item) }
                     td {
                         val words = wouldChange(change)
                         if (change is PlannedChange.Update) {
@@ -280,7 +297,7 @@ private fun FlowContent.changesTable(changes: List<PlannedChange>, project: Stri
 }
 
 /** The planned writes of the dependency run, in order, with its notes, [under] the heading of the run when the page has one (dependencies R31). */
-private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean, item: (Long) -> Pair<String, String>?) {
+private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
     if (plan.notes.isNotEmpty()) {
         if (under) h3 { +message("preview.notes") } else h2 { +message("preview.notes") }
         ul { for (note in plan.notes) li { +note.worded() } }
@@ -294,7 +311,7 @@ private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean,
         tbody {
             for (write in plan.writes) {
                 tr {
-                    td { workItem(write.item, item) }
+                    td { workItem(ItemRef(tracker, write.item), item) }
                     td { +message("preview.step.${write.step.name}") }
                     td {
                         +write.says.worded()
@@ -322,9 +339,9 @@ private fun FlowContent.sectionsTable(sections: List<PlannedSection>) = cardTabl
     }
 }
 
-private fun FlowContent.workItem(number: Long, item: (Long) -> Pair<String, String>?) {
-    val cached = item(number)
-    span(MONO) { linked("#$number", cached?.first) }
+private fun FlowContent.workItem(ref: ItemRef, item: (Long) -> Pair<String, String>?) {
+    val cached = item(ref.number)
+    span(MONO) { linked("$ref", cached?.first) }
     if (cached != null) +" ${cached.second}"
 }
 
@@ -385,13 +402,13 @@ private fun wouldChange(write: PlannedChange): String {
 private fun asSentence(words: String) = words.ifEmpty { message("held.change.nothing") }.replaceFirstChar(Char::uppercase) + "."
 
 /** The notice of a form that would have written on work item [number] (dry-run R11): its own change first, then its links. */
-internal fun PlanningTracker.itemNotice(number: Long): String {
+internal fun PlanningTracker.itemNotice(item: ItemRef): String {
     val blockers = writes.filterIsInstance<PlannedChange.AddLink>().map { it.target }
     val said = writes.filterIsInstance<PlannedChange.Update>() + writes.filterIsInstance<PlannedChange.AddLink>() +
         // The "relates to" link that a blocking link replaces is part of the same write.
         writes.filterIsInstance<PlannedChange.RemoveLink>().filter { it.target !in blockers }
     val words = said.map(::wouldChange).filter { it.isNotEmpty() }.joinToString("; ")
-    return message("held.notice", message("held.item", "$number", words.ifEmpty { message("held.change.nothing") }))
+    return message("held.notice", message("held.item", "$item", words.ifEmpty { message("held.change.nothing") }))
 }
 
 /** The notice of a form that would have created or changed a milestone or theme labels (dry-run R13). */

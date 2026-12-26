@@ -14,6 +14,7 @@ import com.skohscripts.hermes.core.categorisation.scopedLabelChange
 import com.skohscripts.hermes.core.categorisation.statePrefix
 import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
@@ -139,7 +140,7 @@ internal fun Application.categorisationPage(
                     val planning = dryRun.planning(tracker)
                     val changed = (planning ?: tracker).update(item.number, WorkItemChange(addLabels = change.add, removeLabels = change.remove))
                     if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
-                    notice.set(planning?.itemNotice(item.number) ?: message("categorise.done", "${item.number}"))
+                    notice.set(planning?.itemNotice(ItemRef(null, item.number)) ?: message("categorise.done", "${item.number}"))
                 }
             } catch (e: TrackerException) {
                 val failed = message("categorise.failed", "${item.number}", e.message.orEmpty())
