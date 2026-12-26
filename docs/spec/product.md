@@ -10,9 +10,10 @@ Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12
 (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
 `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in the application and in WALL-E (R7),
 the work items closed without being done (R12), which the learning base still takes as closed, and the reading of
-several trackers by a refresh (R8, R9), which skips one without its secret (second sentence of R6). Until the pages read
-several trackers (R8, R43), a product of more than one delivery tracker, or of more than one request tracker, is refused
-at start: "product: this version reads one delivery tracker and at most one request tracker". Tickets: #255, #257.
+several trackers by a refresh (R8, R9), which skips one without its secret, and the place of each token (R6). Until the
+pages read several trackers (R8, R43), a product of more than one delivery tracker, or of more than one request tracker,
+is refused at start: "product: this version reads one delivery tracker and at most one request tracker". Tickets: #255,
+#257.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -72,6 +73,14 @@ taken alone.
   may not change (§ Interfaces) is refused in a `context`, with its name.
 - **R6.** When HERMES reaches a tracker, it uses the secret of that tracker, kept as `settings.md` says. A tracker
   without its secret is not read: the pages say "<name>: no token, not read", and the others are read.
+  - With one delivery tracker in the product, its token keeps the variable and the account of `skeleton.md` R8. With
+    several, each has its own: the variable `HERMES_TOKEN_<NAME>`, the name in capitals with "_" for "-", and the
+    account "<profile name>/trackers/<name>". None of them takes the token of `skeleton.md` R8, which belongs to another
+    address for all but one: once a second tracker is listed, each token is typed again.
+  - `hermes token set --tracker <name>` stores the token of this tracker (`skeleton.md` R9), and
+    `hermes --check-keyring` has one line for each secret (`settings.md` R6). With several delivery trackers, a
+    `token set` that names none of them stores nothing and stops with "--tracker must name a delivery tracker of the
+    profile: <names>".
 - **R7.** When HERMES is about to write to a tracker whose access is "read", the default in `product`, it sends
   nothing and answers "<name> is read-only in the profile". The pages show no form that would write to it. The lock
   stands before every connector, for a person, for WALL-E and for an agent alike (0010).
@@ -342,9 +351,9 @@ Its product releases are the steps of the suite: each is an epic of wip with its
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
   `ProductStoreTest.kt::keepsEqualNumbersApart`).
 - R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
-  (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`,
-  `ProductAccessTest.kt::hidesTheFormsThatWrite`, `DryRunTest.kt::synchronisesByReading`; for WALL-E, the test of
-  `ci-robot.md` R6).
+  (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `TokenTest.kt::keepsOneTokenForEachTracker`,
+  `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`, `ProductAccessTest.kt::hidesTheFormsThatWrite`,
+  `DryRunTest.kt::synchronisesByReading`; for WALL-E, the test of `ci-robot.md` R6).
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
   `ProductRefreshTest.kt::readsFourTrackersAtOnce`,
   `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `::saysAnOldReading`).
@@ -502,7 +511,7 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 | Req. | Code | Tests |
 |------|------|-------|
 | R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json` | `ProductProfileTest.kt`, `ItemRefTest.kt` |
-| R6 to R10 | `app/ProductReader.kt`, `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt` |
+| R6 to R10 | `app/ProductReader.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
 | R18 to R20, R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |

@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.product.Product
+
 /** The system keyring, under the service "HERMES" (skeleton R8, R9); in memory in the tests, since CI has none. */
 interface Keyring {
     /** The secret of [account], or null when none is stored; throws [KeyringException] when the keyring cannot be read. */
@@ -51,21 +53,30 @@ fun resolveRequestKey(env: Map<String, String>, keyring: Keyring, profileName: S
 }
 
 /**
- * `hermes token set`: stores [line], read without echo, in the keyring, as the token of the delivery tracker or, with
- * [requestTracker], as the key of the request tracker; returns the exit code (skeleton R9, links R7).
+ * `hermes token set`: stores the line of [readToken], read without echo, in the keyring, as the token of the delivery
+ * tracker named [tracker], which only a product of one may leave out (product R6), or, with [requestTracker], as the
+ * key of the request tracker; returns the exit code (skeleton R9, links R7).
  */
-fun storeToken(line: String?, keyring: Keyring, profileName: String, out: (String) -> Unit, err: (String) -> Unit, requestTracker: Boolean = false): Int {
+internal fun storeToken(product: Product, tracker: String?, requestTracker: Boolean, keyring: Keyring, out: (String) -> Unit, err: (String) -> Unit, readToken: () -> String?): Int {
+    val names = product.trackers.map { it.deliveryTracker.name }
+    val name = tracker ?: names.singleOrNull()
+    if (!requestTracker && name !in names) {
+        err("--tracker must name a delivery tracker of the profile: ${names.filter(String::isNotEmpty).joinToString().ifEmpty { "it names none" }}")
+        return 2
+    }
+    val line = readToken()
     if (line.isNullOrEmpty()) {
         err("empty token: nothing stored")
         return 2
     }
     try {
-        keyring.set(if (requestTracker) requestKeyAccount(profileName) else tokenAccount(profileName), line)
+        keyring.set(if (requestTracker) requestKeyAccount(product.name) else tokenOf(product, name!!).account, line)
     } catch (e: KeyringException) {
         err("cannot store the token in the keyring: ${e.message}")
         return 2
     }
-    out(if (requestTracker) "Key of the request tracker stored in the keyring for profile $profileName." else "Token stored in the keyring for profile $profileName.")
+    val stored = if (requestTracker) "Key of the request tracker" else if (names.size == 1) "Token" else "Token of $name"
+    out("$stored stored in the keyring for profile ${product.name}.")
     return 0
 }
 

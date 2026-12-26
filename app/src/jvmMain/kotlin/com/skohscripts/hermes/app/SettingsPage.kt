@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
@@ -103,10 +104,19 @@ internal fun profileOf(fields: Parameters): JsonObject {
 /** A secret of a profile (settings R5): the [field] of the form, its [account] in the keyring and the [variable] that gives it. */
 internal class Secret(val field: String, val account: String, val variable: String)
 
-internal fun secretsOf(profile: Profile): List<Secret> = listOfNotNull(
-    Secret("token", tokenAccount(profile.name), TOKEN_VARIABLE),
-    profile.requestTracker?.let { Secret("requestKey", requestKeyAccount(profile.name), REQUEST_KEY_VARIABLE) },
-)
+internal fun secretsOf(profile: Profile): List<Secret> = secretsOf(Product(profile.name, listOf(profile), listOfNotNull(profile.requestTracker)))
+
+/** The secrets of [product]: the token of each delivery tracker, in their order, then the key of the request tracker. */
+internal fun secretsOf(product: Product): List<Secret> = product.trackers.map { tokenOf(product, it.deliveryTracker.name) } +
+    listOfNotNull(Secret("requestKey", requestKeyAccount(product.name), REQUEST_KEY_VARIABLE).takeIf { product.requestTrackers.isNotEmpty() })
+
+/**
+ * Where the token of the delivery tracker [name] of [product] is (product R6). The only one keeps the place of
+ * skeleton R8; one of several never takes it, since what is there may be the token of another address.
+ */
+internal fun tokenOf(product: Product, name: String): Secret =
+    if (product.trackers.size == 1) Secret("token", tokenAccount(product.name), TOKEN_VARIABLE)
+    else Secret("token:$name", "${product.name}/trackers/$name", "HERMES_TOKEN_${name.uppercase().replace('-', '_')}")
 
 /** Where a secret comes from (settings R5, R6): the variable, the keyring with the length of the secret, or nowhere, with what the keyring answered. */
 internal sealed interface SecretState {
@@ -125,14 +135,14 @@ internal fun stateOf(secret: Secret, env: Map<String, String>, keyring: Keyring)
 }
 
 /**
- * `hermes --check-keyring` (settings R6): what gives each secret of [profile], without any secret; then, on an
+ * `hermes --check-keyring` (settings R6): what gives each secret of [product], without any secret; then, on an
  * encrypted installation, whether the keyring holds its passphrase, without the passphrase nor its length
  * (encryption R17).
  */
-internal fun checkKeyring(path: String, profile: Profile, env: Map<String, String>, keyring: Keyring, out: (String) -> Unit) {
+internal fun checkKeyring(path: String, product: Product, env: Map<String, String>, keyring: Keyring, out: (String) -> Unit) {
     out("Profile: $path")
     out("Session bus: DBUS_SESSION_BUS_ADDRESS is ${if (env["DBUS_SESSION_BUS_ADDRESS"].isNullOrEmpty()) "not set" else "set"}")
-    for (secret in secretsOf(profile)) {
+    for (secret in secretsOf(product)) {
         val state = when (val found = stateOf(secret, env, keyring)) {
             SecretState.Variable -> "given by the variable ${secret.variable}"
             is SecretState.Stored -> "present in the keyring (${found.length} characters)"
