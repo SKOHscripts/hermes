@@ -150,9 +150,16 @@ data class ReminderSettings(
 /** What HERMES may do in a tracker (product R7). */
 enum class Access { READ, WRITE }
 
+/** A part of the steering that a tracker takes part in, under its [key] of the profile (product R48). */
+enum class Part {
+    BACKLOG, QUEUES, RELEASES, REPORT, LOAD, LINKS;
+
+    val key: String get() = name.lowercase()
+}
+
 /**
- * The delivery tracker of a profile. [access] and [name] come from the product that lists it (product R1); a profile that
- * names its one tracker may write to it, and gives it no name.
+ * The delivery tracker of a profile. [access], [name] and [parts] come from the product that lists it (product R1, R48); a
+ * profile that names its one tracker may write to it, gives it no name, and steers with all of it.
  */
 @Serializable
 data class DeliveryTrackerSettings(
@@ -161,9 +168,10 @@ data class DeliveryTrackerSettings(
     val project: String,
     @Transient val access: Access = Access.WRITE,
     @Transient val name: String = "",
+    @Transient val parts: Set<Part> = Part.entries.toSet(),
 )
 
-/** The request tracker of a profile, never its key (providers R24). */
+/** The request tracker of a profile, never its key (providers R24); [name] and [parts] as those of a delivery tracker. */
 @Serializable
 data class RequestTrackerSettings(
     val provider: String,
@@ -178,6 +186,8 @@ data class RequestTrackerSettings(
     val relatedLinks: Boolean = true,
     /** The section written at the end of the description of a linked request; none is written without it (links R27, R28). */
     val steeringSection: SteeringSectionSettings? = null,
+    @Transient val name: String = "",
+    @Transient val parts: Set<Part> = setOf(Part.LINKS),
 )
 
 /**

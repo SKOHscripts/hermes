@@ -2,6 +2,7 @@ package com.skohscripts.hermes.core.product
 
 import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.RequestTrackerSettings
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -35,13 +36,39 @@ class ProductProfileTest {
             ),
             product.trackers.map { it.deliveryTracker },
         )
-        assertEquals(listOf(RequestTrackerSettings("redmine", "https://requests.example.org", listOf("Customer"))), product.requestTrackers)
+        assertEquals(listOf(RequestTrackerSettings("redmine", "https://requests.example.org", listOf("Customer"), name = "requests")), product.requestTrackers)
         assertEquals(List(2) { "state::ready" }, product.trackers.map { it.workQueues?.solvableState })
 
         val refusal = listOf("product: this version reads one delivery tracker and at most one request tracker")
         assertEquals(refusal, assertFailsWith<ProfileException> { product.single() }.problems)
         val one = parseProduct(product(site, requests)).single()
         assertEquals("site" to "https://requests.example.org", one.deliveryTracker.name to one.requestTracker?.apiUrl)
+    }
+
+    /** product R48: a tracker takes part in what its role gives, or in what its key "parts" says; until the pages read the key, a start refuses one that changes anything. */
+    @Test
+    fun readsThePartsOfEachTracker() {
+        fun parts(tracker: String, vararg keys: String) = tracker.dropLast(1) + ", \"parts\": [${keys.joinToString { "\"$it\"" }}]}"
+        val product = parseProduct(product(app, parts(site, "links", "backlog"), requests))
+        assertEquals(listOf(Part.entries.toSet(), setOf(Part.BACKLOG, Part.LINKS)), product.trackers.map { it.deliveryTracker.parts })
+        assertEquals("requests" to setOf(Part.LINKS), product.requestTrackers.single().let { it.name to it.parts })
+
+        val refusal = listOf("product: this version gives a tracker the parts of its role: take parts out of site")
+        assertEquals(refusal, assertFailsWith<ProfileException> { parseProduct(product(parts(site, "backlog"), requests)).single() }.problems)
+        val all = Part.entries.map { it.key }.toTypedArray()
+        assertEquals("site", parseProduct(product(parts(site, *all), parts(requests, "links"))).single().deliveryTracker.name)
+        assertEquals(listOf("product.trackers[0].parts: must hold at least 1 item(s)"), problems(product(parts(app))))
+        assertEquals(listOf("product.trackers[0].parts[1]: must be one of: backlog, queues, releases, report, load, links"), problems(product(parts(app, "links", "to-do"))))
+    }
+
+    /** product R48: a part that the connector of the tracker cannot feed is refused, with the connector. */
+    @Test
+    fun refusesAPartTheConnectorLacks() {
+        val planned = requests.dropLast(1) + """, "parts": ["queues", "links", "backlog"]}"""
+        assertEquals(
+            listOf("backlog", "queues").map { "product.trackers[1].parts: the redmine connector does not give $it" },
+            problems(product(app, planned)),
+        )
     }
 
     /** product R1: a profile that names its tracker is a product of this one, which may be written. */
