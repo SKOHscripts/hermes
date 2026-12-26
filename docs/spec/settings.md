@@ -57,6 +57,18 @@ changes without opening a specification.
   and what applies when it is left blank, on "default", or, for an object, left out. The sentences follow the
   language of the profile (`work-queues.md` R35), and a screen reader reads the sentence of a key as the
   description of its field or of its box.
+- **R8.** The profile sets the windows that the pages look back on and the length of their lists. Without a key, each
+  keeps the value of the reference (FCS-35, BKL-09, QUE-02):
+
+  | Key | Without it | Bounds | What it changes |
+  |---|---|---|---|
+  | `forecast.throughputWeeks` | 12 | 2 to 520 | the window of the team throughput, on every page that says it (`forecast.md` R2) |
+  | `forecast.sampleWeeks` | 26 | 2 to 520 | the weeks that the cautious dates draw from (`forecast.md` R3) |
+  | `backlog.staleDays` | 30 | 2 or more | the days without update after which an open item is stale (`backlog.md` R6) |
+  | `backlog.listLength` | 20 | 1 or more | the length of the lists of stale items (`backlog.md` R6) and of stuck ones (`forecast.md` R23) |
+  | `workQueues.dueSoonDays` | 30 | 0 or more | the days before a due date from which it comes before the priority; 0 switches the rule off (`work-queues.md` R5) |
+
+  A page that names a window says the one of the profile.
 
 #### The secrets
 
@@ -118,6 +130,9 @@ changes without opening a specification.
 - R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box;
   the text that applies to each blank word of the steering block is the code's own
   (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
+- R8: the value of each key, its default and its refusal (`ProfileTest.kt::readsTheWindowsOfThePages`); the pages that
+  use and name them (`BacklogPageTest.kt::followsTheWindowsOfTheProfile`,
+  `MilestonesPageTest.kt::saysTheWeeksOfTheProfile`, `ToDoPageTest.kt::switchesTheDueDatesOff`).
 - R5: the three states, a secret stored, cleared and left, the keyring that refuses, and no secret in any page
   (`SettingsPageTest.kt::keepsTheSecrets`).
 - R6: the lines of the diagnostic for each state, without any secret (`LaunchTest.kt::checksTheKeyring`).
@@ -133,6 +148,10 @@ changes without opening a specification.
   rendering the README (CFG-34, its decisions).
 - **The navigation that folds and remembers the scroll** (CFG-35): the scroll is `application-theme.md` R6; the
   navigation is a bar that wraps and does not fold (its § Out of scope).
+- **The number of trials of a forecast** (a part of FCS-35): fixed at 10,000. Fewer make the dates less sure and nobody
+  waits for them (`forecast.md` § Business rules and data).
+- **The log level** (the first half of PRV-12): fixed at "warn", so that no request header, and no token with it, is
+  ever written in a log (`skeleton.md` § Business rules and data, "Logs").
 - **The proxy and the certificates of a company network** (PRV-11, PRV-18): they are not keys of the profile nor
   fields of this page; the application follows the variables of its environment (`providers.md` R30).
 
@@ -164,6 +183,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt` |
+| R8 | `Profile.kt` (`ForecastSettings`, `BacklogSettings`, `WorkQueueSettings`), `ReleasePages.kt`, `BacklogPage.kt`, `ToDoPage.kt` | `ProfileTest.kt`, `BacklogPageTest.kt`, `MilestonesPageTest.kt`, `ToDoPageTest.kt` |
 | R7 | `SettingsPage.kt::settingHelp`, `messages.properties`, `messages_fr.properties`, `app.css` | `SettingsPageTest.kt::saysWhatEachSettingIsFor` |
 | R6 | `SettingsPage.kt`, `Main.kt` | `LaunchTest.kt` |
 
@@ -171,6 +191,9 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 
 - **A form drawn from the rule table**, not a page written key by key: the profile has some ninety keys, and
   each domain adds its own. A key added comes with its field, and a test fails until it has its sentence (R7).
+- **The windows are keys of the profile, each in the object of what it changes** (2026-12-26, #276), as the reference
+  had them as settings. The weeks and the days start at 2: a window of one week measures the week, not the pace of the
+  team.
 - **A sentence under each key, and the names of the keys kept** (owner, 2026-12-22, #203): this reopens the choice
   of 2026-12-19, fields labelled by their keys without a word of help. After the first real use, nothing said what a
   setting was for; the names stay, as they are those of the file and of the specs.

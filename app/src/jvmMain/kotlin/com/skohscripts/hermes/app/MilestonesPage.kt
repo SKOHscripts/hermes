@@ -7,7 +7,6 @@ import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.forecast.Readiness
-import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
@@ -178,9 +177,9 @@ private fun FlowContent.figures(releases: Releases, history: String?) = section(
         // Two decimals under one item a week, where one would hide a slow team behind "0.0".
         val perWeek = if (throughput.basis == ThroughputBasis.NONE) NO_VALUE else (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
         figure(
-            message("milestones.figure.throughput.$basis", "$THROUGHPUT_WEEKS"), perWeek,
+            message("milestones.figure.throughput.$basis", "${throughput.weeks}"), perWeek,
             // A pace that the last weeks do not confirm, or that nothing gives, is to watch.
-            note = if (throughput.basis == ThroughputBasis.RECENT) null else message("milestones.figure.throughput.$basis.note", "$THROUGHPUT_WEEKS"), tone = "watch",
+            note = if (throughput.basis == ThroughputBasis.RECENT) null else message("milestones.figure.throughput.$basis.note", "${throughput.weeks}"), tone = "watch",
         )
         figure(message("milestones.figure.effort"), "≈ " + "%.1f".format(Locale.ROOT, releases.rows.sumOf { it.remainingEffort }))
         figure(message("milestones.figure.open", open.size), "${open.size}")

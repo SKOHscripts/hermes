@@ -383,6 +383,19 @@ class ToDoPageTest {
         assertNull(ToDoSettings(store, API, "another/project").let { store.setting(API, "another/project", "toDo.queueLimit") })
     }
 
+    /** settings R8: with a due-soon window of 0, a close due date no longer comes before the priority, and the explanation does not name it. */
+    @Test
+    fun switchesTheDueDatesOff() {
+        cache(item(1, "state::ready", "priority::1"), item(2, "state::ready", "priority::2", due = "2026-03-20"))
+        fun order(html: String) = listOf("Title 1", "Title 2").sortedBy { html.indexOf(it) }
+        pages { client -> assertEquals(listOf("Title 2", "Title 1"), order(client.get("/to-do").bodyAsText())) }
+        pages(example.copy(workQueues = example.workQueues!!.copy(dueSoonDays = 0))) { client ->
+            val html = client.get("/to-do").bodyAsText()
+            assertEquals(listOf("Title 1", "Title 2"), order(html))
+            assertTrue("must-have items first, then the priority;" in visible(html) && "a due date within" !in html, html)
+        }
+    }
+
     /** work-queues R32: the list explains its initiatives with their shares and the rules of the planner, after the queues, the waiting list and the inconsistencies, inside what a copy takes. */
     @Test
     fun explainsHowTheListIsBuilt() {

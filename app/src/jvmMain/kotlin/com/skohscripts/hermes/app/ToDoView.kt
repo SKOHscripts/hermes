@@ -584,7 +584,8 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
             }
             rule("how.queues", full = true)
             if (named) rule("how.sharing")
-            rule("how.order", false, DUE_SOON_DAYS)
+            val dueSoon = model.profile.workQueues?.dueSoonDays ?: 0
+            if (dueSoon > 0) rule("how.order", false, dueSoon) else rule("how.orderNoDueDate")
             rule(if (named) "how.blockersInitiative" else "how.blockers")
             rule("how.deferred")
             if (model.profile.workQueues?.solvableState != null) rule("how.solvable")

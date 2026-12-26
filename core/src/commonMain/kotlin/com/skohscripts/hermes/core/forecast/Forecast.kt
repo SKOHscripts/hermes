@@ -42,8 +42,8 @@ data class FlowItem(
 /** How a throughput was measured (forecast R2). */
 enum class ThroughputBasis { RECENT, EXTENDED, NONE }
 
-/** The items done per week and what the figure rests on (forecast R2). */
-data class Throughput(val perWeek: Double, val basis: ThroughputBasis)
+/** The items done per week, what the figure rests on, and the window of [weeks] it was looked for in (forecast R2). */
+data class Throughput(val perWeek: Double, val basis: ThroughputBasis, val weeks: Int = THROUGHPUT_WEEKS)
 
 /**
  * A Monte Carlo forecast (forecast R4 to R6): the percentiles in weeks, `null` without a forecast or beyond the
@@ -90,10 +90,10 @@ fun teamThroughput(items: List<FlowItem>, nearFinalStates: List<String>, today: 
     val done = items.mapNotNull { doneDay(it, nearFinalStates) }
     val recent = done.count { it >= day - weeks * 7L }
     return when {
-        recent > 0 -> Throughput(recent.toDouble() / weeks, ThroughputBasis.RECENT)
-        done.isEmpty() -> Throughput(0.0, ThroughputBasis.NONE)
+        recent > 0 -> Throughput(recent.toDouble() / weeks, ThroughputBasis.RECENT, weeks)
+        done.isEmpty() -> Throughput(0.0, ThroughputBasis.NONE, weeks)
         // The earliest done day is before the window, so the span is longer than a week: no division by 0.
-        else -> Throughput(done.size / ((day - done.min()) / 7.0), ThroughputBasis.EXTENDED)
+        else -> Throughput(done.size / ((day - done.min()) / 7.0), ThroughputBasis.EXTENDED, weeks)
     }
 }
 

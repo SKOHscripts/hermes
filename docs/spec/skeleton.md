@@ -194,6 +194,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `workQueues` | object | no | the steps of the workflow as the work queues read them, whose keys and rules are in `work-queues.md` § Interfaces (R21) |
   | `requestTracker` | object | no | the request tracker, whose keys and rules are in `providers.md` § Interfaces (R24) |
   | `forecast` | object | no | the holidays the projections skip, whose keys and rules are in `forecast.md` § Business rules and data (R15) |
+  | `backlog` | object | no | what the page of work items watches, whose keys and bounds are in `settings.md` R8 |
   | `weeklyReport` | object | no | the label of the work items to raise, whose key and rule are in `weekly-report.md` § Business rules and data (R9) |
   | `learning` | object | no | the record of the history of the work items, on without it, whose keys and rules are in `machine-learning.md` § Settings (R36) |
   | `priorities` | object | no | the stakeholders who rate the requests, their owner, the steering block and the label to arbitrate, whose keys and rules are in `collaborative-priorities.md` § Business rules and data (R1) |

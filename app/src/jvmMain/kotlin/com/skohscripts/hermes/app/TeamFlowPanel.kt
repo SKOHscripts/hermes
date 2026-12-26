@@ -35,10 +35,10 @@ internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<Wor
     val flow = flowItems(cached, states)
     val delivery = deliveryTime(flow)
     return TeamFlow(
-        teamThroughput(flow, nearFinal, today.toString()), delivery,
+        teamThroughput(flow, nearFinal, today.toString(), profile.forecast.throughputWeeks), delivery,
         profile.dependencies?.let { stateBottlenecks(flowItems(listed, states), states, nearFinal, today) },
         // The correction of the reference: the 85th percentile is the delivery time itself (forecast R23).
-        profile.dependencies?.let { stuckItems(flow, nearFinal, today, delivery.medianDays, delivery.days) },
+        profile.dependencies?.let { stuckItems(flow, nearFinal, today, delivery.medianDays, delivery.days, profile.backlog.listLength) },
         cached.associateBy { it.number },
     )
 }

@@ -169,25 +169,25 @@ random computation owes its reader: the number of trials, the seed, the history 
   with an empty one, only the weekends are skipped. A country the shared module does not know makes the profile
   invalid: "forecast.holidayCountry: no holiday calendar for <code>" (FCS-04).
 - **R16.** When `GET /milestones` is requested, the table of the page (`backlog.md` R15) holds one row per release of
-  R10 on the current day, a release that only work items name included, without state, description or form, its cells
-  in the order of `backlog.md` R15: the due date is followed by "(today)", "(in N days)" or "(N days ago)"; the
-  progress is a bar named "Progress" with "N %" beside it and, under them, "N of M done"; then "Remaining"; "Projected
-  end", the date of R11 followed by "(+N d)" for a slip above 0 and "(on time)" for another, and by ", from <date>"
-  when the start point is after the day, or "undetermined" when items remain without a projected end; "Cautious date
-  (P85)", the date of R12 with its slip written the same way; and "Risk", one of "empty", "done", "overdue", "at
-  risk", "ok", followed by "overlaps <release> by N days" and "overlapped by <release> by N days" (R14), separated by
-  " · " (FCS-17). Above the table, the first figure of the page (`backlog.md` R15) gives the team throughput and its
-  measurement period (FCS-01): N named "work items a week, over the last 12 weeks"; or N named "work items a week,
-  since the first one done", with "none in the last 12 weeks" in an amber chip; or "–" named "work items a week", with
-  "no work item done yet: no end is projected" in an amber chip. N has one decimal, two under 1. Where the throughput
-  is a sentence (R17, R24, `work-queues.md` R38), it says "Team throughput: N work items a week, over the last 12
-  weeks.", or "…, since the first work item done: none was done in the last 12 weeks.", or "Team throughput:
-  undetermined, no work item has a done day yet. No end is projected.". When a cautious date is shown, a sentence
-  under the figures says what it rests on: "Cautious dates: 10000 trials with the seed 1234, drawn from the last 26
-  weeks, N of them with work done.", followed under 4 such weeks by "Under 4 such weeks, they are not to be trusted."
-  (R6). The title of a release leads to the page of work items filtered on it, where its dashboard is (R17). A date of
-  the table starts with its day in the monospace (`application-theme.md` R12). The remaining count, the projected end
-  and the sentences are completed as R32 says.
+  R10 on the current day, a release that only work items name included, without state, description or form, its cells in
+  the order of `backlog.md` R15: the due date is followed by "(today)", "(in N days)" or "(N days ago)"; the progress is
+  a bar named "Progress" with "N %" beside it and, under them, "N of M done"; then "Remaining"; "Projected end", the
+  date of R11 followed by "(+N d)" for a slip above 0 and "(on time)" for another, and by ", from <date>" when the start
+  point is after the day, or "undetermined" when items remain without a projected end; "Cautious date (P85)", the date
+  of R12 with its slip written the same way; and "Risk", one of "empty", "done", "overdue", "at risk", "ok", followed by
+  "overlaps <release> by N days" and "overlapped by <release> by N days" (R14), separated by " · " (FCS-17). Above the
+  table, the first figure of the page (`backlog.md` R15) gives the team throughput and its measurement period (FCS-01):
+  N named "work items a week, over the last 12 weeks", or the window of the profile (`settings.md` R8); or N named "work
+  items a week, since the first one done", with "none in the last 12 weeks" in an amber chip; or "–" named "work items a
+  week", with "no work item done yet: no end is projected" in an amber chip. N has one decimal, two under 1. Where the
+  throughput is a sentence (R17, R24, `work-queues.md` R38), it says "Team throughput: N work items a week, over the
+  last 12 weeks.", or "…, since the first work item done: none was done in the last 12 weeks.", or "Team throughput:
+  undetermined, no work item has a done day yet. No end is projected.". When a cautious date is shown, a sentence under
+  the figures says what it rests on: "Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, N
+  of them with work done.", followed under 4 such weeks by "Under 4 such weeks, they are not to be trusted." (R6). The
+  title of a release leads to the page of work items filtered on it, where its dashboard is (R17). A date of the table
+  starts with its day in the monospace (`application-theme.md` R12). The remaining count, the projected end and the
+  sentences are completed as R32 says.
 - **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
   durations the store recorded, and with the scope growth of R30, both over the whole cache. The scope growth is 0
   until the history of the tracker has been read once (`storage.md` R25), so neither the margin nor its sentence is
@@ -271,13 +271,13 @@ random computation owes its reader: the number of trials, the seed, the history 
   median and the largest of their ages in days, the number of the oldest, the first of them on a tie, and whether
   the state is near-final. The states whose median is the highest, above 0, are tagged as the bottleneck. A
   closed item, an item without state or without that day is in no row (FCS-26).
-- **R23.** When HERMES lists the stuck work items on a day, it takes the open items in a workflow state that is
-  not near-final, with their age in days since they entered it, or since their creation when that day is not
-  known; an item with neither is left out. An age above the 85th percentile of the delivery time (R21) is "beyond
-  the 85th percentile", else one above its median is "beyond the median", else the item is "within bounds";
-  without a delivery time every item is within bounds. It gives the count of each level over them all, their
-  total, and the oldest of them first, 20 by default. This is the correction of FCS-27: the reference compares
-  with statistics that carry no 85th percentile, so that level never shows there.
+- **R23.** When HERMES lists the stuck work items on a day, it takes the open items in a workflow state that is not
+  near-final, with their age in days since they entered it, or since their creation when that day is not known; an item
+  with neither is left out. An age above the 85th percentile of the delivery time (R21) is "beyond the 85th percentile",
+  else one above its median is "beyond the median", else the item is "within bounds"; without a delivery time every item
+  is within bounds. It gives the count of each level over them all, their total, and the oldest of them first, 20 by
+  default (`settings.md` R8). This is the correction of FCS-27: the reference compares with statistics that carry no
+  85th percentile, so that level never shows there.
 - **R24.** When the page of work items is shown with a cache that is not empty, a folded panel "Team flow" stands
   among the panels above the filters (`backlog.md` R1), a folded panel of the theme (`application-theme.md` R11)
   whose line says "throughput, delivery time, where the work waits" (FCS-08). It holds the sentence on the team
@@ -332,8 +332,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 - **Near-final states and workflow states**: `dependencies.nearFinalStates` and `dependencies.workflowStates` of
   the profile, in the order of the workflow (`dependencies.md`).
 - **Defaults**: throughput window 12 weeks; sample window 26 weeks; 10,000 trials; seed 1234; horizon 520 weeks
-  (10 years); reliability floor 4 active weeks. The windows and the number of trials become settings with the
-  settings of #276 (§ Out of scope); the horizon and the floor are constants.
+  (10 years); reliability floor 4 active weeks. The two windows are keys of the profile, 12 and 26 without them
+  (`settings.md` R8); the number of trials, the horizon and the floor are constants.
 - **Rank of a percentile**: `ceil(p × n / 100)`, at least 1 and at most n, computed on whole numbers. With 10,000
   trials: the 5,000th, the 8,500th and the 9,500th results.
 - **Generator of a trial**: `kotlin.random.Random`, seeded with the SplitMix64 mix of the seed plus the trial
@@ -349,13 +349,14 @@ random computation owes its reader: the number of trials, the seed, the history 
   input.
 - **Rounding**: a percentage and a number of working days are rounded to the nearest whole number, a half going to
   the even one, as the reference does.
-- **Profile keys** (R15):
+- **Profile keys** (R2, R3, R15):
 
   | Key | Type | Required | Meaning |
   |---|---|---|---|
   | `forecast` | object | no | the settings of the projections |
   | `forecast.holidayCountry` | string, two capital letters | no | the country whose national holidays are skipped; none without it |
   | `forecast.extraHolidays` | list of strings `YYYY-MM-DD` | no | the days the team does not work, added to them |
+  | `forecast.throughputWeeks`, `forecast.sampleWeeks` | whole number, 2 to 520 | no | the windows of the throughput and of the samples (`settings.md` R8) |
 
 
 ### Errors and edge cases
@@ -500,8 +501,6 @@ Each feature of the inventory that this part does not cover goes to the part or 
   state and rebuilds the durations: `storage.md` R24 to R26. Until it is read, the entry days are those the
   refreshes saw, the creation day at first sight (`storage.md` R19), so the scope growth of R30 counts an item
   created after the start of its release as added; the line of `storage.md` R26 says so on the page.
-- **The forecast settings** (FCS-35), the length of the list of stuck items included: #276; until then the defaults of
-  "Business rules and data" are the arguments' defaults, and the holidays are the profile's (R15).
 - **The shared view** (FCS-36), the roadmap included (a part of FCS-32): `exports-and-sharing.md` R11.
 - **Sharing forecasting code with Kairos**: SKOHscripts/wip#26, decided at Phase 8 ("Decisions and pitfalls").
 

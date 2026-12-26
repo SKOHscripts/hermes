@@ -84,9 +84,6 @@ import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
 
-/** The hygiene window, in days, until it is a setting (backlog § Business rules). */
-internal const val STALE_DAYS = 30
-
 /** A row of the inventory (backlog R4, R20): a work item of the cache, or one of its tasks, which is only read. */
 private class InventoryRow(val item: WorkItem, val task: ChildTask? = null)
 
@@ -189,7 +186,7 @@ internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice
                 withContext(Dispatchers.Default) { versionDashboard(profile, release, cached, milestones, kotlinx.datetime.LocalDate.parse(day), durations, historyReadAt != null, snapshots) }
             }
             val model = BacklogModel(
-                profile, notice.take(), refreshedAt, cached, filter, items, backlogHygiene(items, day, STALE_DAYS), milestones.filter { it.open }.map { it.title }, dashboard,
+                profile, notice.take(), refreshedAt, cached, filter, items, backlogHygiene(items, day, profile.backlog.staleDays, profile.backlog.listLength), milestones.filter { it.open }.map { it.title }, dashboard,
                 withContext(Dispatchers.Default) { teamFlow(profile, cached, items, kotlinx.datetime.LocalDate.parse(day)) },
                 withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies, profile.deliveryTracker.workItemLink) },
                 tracked,
@@ -550,8 +547,9 @@ private fun FlowContent.hygiene(model: BacklogModel) {
     val open = model.items.count { it.state == WorkItemState.OPEN }
     if (open == 0) return
     val hygiene = model.hygiene
-    fold(message("hygiene.heading"), message("hygiene.holds", hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, STALE_DAYS)) {
-        p { +message("hygiene.counts", open, hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, STALE_DAYS) }
+    val staleDays = model.profile.backlog.staleDays
+    fold(message("hygiene.heading"), message("hygiene.holds", hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, staleDays)) {
+        p { +message("hygiene.counts", open, hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, staleDays) }
         if (hygiene.stale.isNotEmpty()) {
             ul {
                 for (item in hygiene.stale) {

@@ -218,12 +218,12 @@ the plan, where the product owner sets the initiatives and copies the list for t
   as the position of its row, the rows of equal rank in their order; splits the themes on commas and semicolons;
   cleans the rows (R12); reads the weight of the other themes, empty for 0, unreadable for 1, negative for 0; keeps
   the result for the project; and redirects (303) to `/to-do`. Nothing is written to the tracker.
-- **R32.** When the plan has open items, the page explains how the list is built, after the list: under the title
-  "How this list is built", after the queues, the waiting list and the inconsistencies (R27 to R29), as the last
-  part of what a copy takes: the initiatives in order, each with its themes and "about <p> % of the places of each
-  queue", or "after the others" for a weight of 0, and the other themes likewise; then the rules of the planner in
-  sentences (the order of the queues, the sharing, the order inside a theme with the due-soon window, the urgency a
-  blocker takes, the deferred items, the solvable column, the optional items, the waiting list).
+- **R32.** When the plan has open items, the page explains how the list is built, after the list: under the title "How
+  this list is built", after the queues, the waiting list and the inconsistencies (R27 to R29), as the last part of what
+  a copy takes: the initiatives in order, each with its themes and "about <p> % of the places of each queue", or "after
+  the others" for a weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of
+  the queues, the sharing, the order inside a theme with the due-soon window unless it is 0, the urgency a blocker
+  takes, the deferred items, the solvable column, the optional items, the waiting list).
 - **R33.** When the user presses "Copy for the team", the browser copies the list of R26 to R29 and R32, in the order
   of the page, as rich text and as plain text (QUE-15); when they press "Copy next developments and analyses", it
   copies the same with the title "Next developments and analyses, by priority: as of <today>", without the summary
@@ -508,12 +508,9 @@ Each feature of the inventory that this slice does not cover goes to the slice n
 - **What stays in English whatever the language**: the messages of the command line and of WALL-E, the problems
   of a profile (they are also the command line's), and what a tracker answers. Dates and numbers keep their form
   (§ Decisions).
-- **The window of the throughput as a setting**: the reference lets the user set the window of its capacity
-  panel; the windows of the forecast become settings together (#276).
 - **The cadence in words, as the reference writes it** (a part of QUE-27, excluded from the fixture `workPlan`):
   the panel says the throughput with the sentence of `forecast.md` R16.
-- **The due-soon window as a setting**: the planner takes it as a parameter; the page uses the default of 30 days
-  until #276. The queue limit is set on the page itself (R30), not among the settings (the rest of QUE-06).
+- **The queue limit among the settings** (the rest of QUE-06): it is set on the page itself (R30).
 
 ## 2. Technical solution
 
@@ -601,6 +598,7 @@ least one character, and every list holds strings of at least one character:
 |---|---|---|
 | `stateQueues.integrated`, `stateQueues.toIntegrate`, `stateQueues.controlAndMonitoring`, `stateQueues.development`, `stateQueues.nextToStart`, `stateQueues.toSpecify`, `stateQueues.toDraftRequirements` | list; the object optional | the workflow states that feed each queue (R2); a state is written as in `dependencies.workflowStates` |
 | `solvableState` | string | the state that the solvable column marks (R8, R19) |
+| `dueSoonDays` | whole number of 0 or more | the due-soon window of R5, 30 without it; 0 switches its rule off (`settings.md` R8) |
 | `acceptance.prefix`, `acceptance.validated`, `acceptance.inProgress`, `acceptance.toAssign` | string, the four required; the object optional | the prefix of the acceptance labels and the three values that have a queue (R2); absent, no acceptance queue |
 | `importance.mustHave`, `importance.optional` | string; the object optional | the two importance labels (R20) |
 
