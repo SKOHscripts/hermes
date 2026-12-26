@@ -4,9 +4,9 @@ _Role: the insights, true and measurable things about the work that nobody asked
 one is worth a line, how much it weighs, what HERMES suggests, how its reliability is measured, and what becomes of the
 answer. Files covered: none yet; § Design names the planned ones. Tests: none yet; § Success criteria names them._
 
-Status: specified on 2026-12-26, not implemented; proposed to the owner. Ticket: #256.
+Status: specified on 2026-12-26, not implemented; approved by the owner on 2026-12-26. Ticket: #256.
 
-Decisions: [0020](../decisions/0020-show-what-the-person-does-not-see.md) (proposed),
+Decisions: [0020](../decisions/0020-show-what-the-person-does-not-see.md),
 [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (origin of the figures),
 [0019](../decisions/0019-one-product-several-trackers.md) (one product over several trackers).
 
@@ -128,7 +128,7 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
 
 #### Example
 
-On the suite, on 2026-12-26, K1 gives:
+On the suite, on the morning of 2026-12-26, K1 gives:
 
 > **hermes#30 holds 4 open issues, and is marked "deferred".** It holds hermes#220 directly, then #221, #222 and #223:
 > the four waves of Phase 8. Take hermes#30 first, or remove the link if it no longer holds. _Read in the trackers on
@@ -257,9 +257,8 @@ apply).
 
 ### Open questions
 
-- The place of the lots: lot 1 in Phase 7 right after the foundations of the product, lot 2 in Phase 8 with the
-  corrected dates (recommended); or both in Phase 8.
-- Five insights on the page and two elsewhere (recommended), or another number.
+None. The owner answered on 2026-12-26: lot 1 in Phase 7 right after the foundations of the product, lot 2 in Phase 8
+with the corrected dates; five insights on their page and two on another.
 
 ### Impacts on existing specs
 

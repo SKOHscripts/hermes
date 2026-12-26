@@ -15,7 +15,7 @@ The rewrite targets Kotlin Multiplatform ([decision 0001](../decisions/0001-kotl
 
 HERMES does more than answer: it **shows what the steering person does not see**, with the figures that prove it, and
 suggests what to do, on one tracker or on several. Machine learning and Monte Carlo serve this goal wherever they were
-measured better than a simple count (owner, 2026-12-26; how it is reached is proposed in
+measured better than a simple count (owner, 2026-12-26; how it is reached:
 [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md)).
 
 In an advanced version, HERMES and Kairos work together: from HERMES, a member's work can be used in Kairos directly.
@@ -212,7 +212,7 @@ then shadow run with zero difference, then done.
 - The foundations of a product of several trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): one profile that lists them, their
   access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md) (#257).
-- Right after, the first insights, proposed in
+- Right after, the first insights, by
   [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#256): the facts that the links and the
   plan already hold; lot 1 of [`insights.md`](../spec/insights.md).
 
@@ -223,7 +223,7 @@ then shadow run with zero difference, then done.
   people of the product (#258), then the estimates over it with the waves below (#259); lots 2 and 3 of
   [`product.md`](../spec/product.md). The connectors that follow, Jira and Redmine as a delivery tracker, come after
   (#260).
-- The insights that predict, with the corrected dates, proposed in
+- The insights that predict, with the corrected dates, by
   [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#256); lot 2 of
   [`insights.md`](../spec/insights.md).
 - [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200), once the contract is in

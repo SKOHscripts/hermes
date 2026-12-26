@@ -1,6 +1,6 @@
 # HERMES shows what the steering person does not see
 
-Status: proposed on 2026-12-26. Issue: #256.
+Status: accepted on 2026-12-26. Issue: #256.
 
 Builds on [0008](0008-ml-forecasting.md) and [0012](0012-machine-learning-across-steering.md) (learned figures behind a
 gate), [0018](0018-corrected-dates-and-origin-of-figures.md) (corrected dates, the origin of every figure) and

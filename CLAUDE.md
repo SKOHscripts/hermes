@@ -23,7 +23,7 @@ see**, with the figures that prove it, and suggests what to do, on one tracker o
 page, figure and spec: which insight would this data allow, how often would it be right, what would it change? Machine
 learning and Monte Carlo are used wherever a replay shows that they beat a simple count, and only there. A suggestion
 always says where it comes from, and never writes by itself. How:
-[decision 0020](docs/decisions/0020-show-what-the-person-does-not-see.md) and `docs/spec/insights.md`, both proposed.
+[decision 0020](docs/decisions/0020-show-what-the-person-does-not-see.md) and `docs/spec/insights.md`.
 
 **Everything is in English**: code, comments, docstrings, logs, specs, README, commits, PRs, issues, site. This is a
 deliberate break with the French of the dotfiles version. Translate what you take from the reference implementation.
