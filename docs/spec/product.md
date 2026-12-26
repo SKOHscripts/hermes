@@ -6,15 +6,17 @@ the people of the product are found and confirmed, and how the estimates use the
 Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Product.kt`; § Design names the planned
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12-26 (#257): the two forms of the profile
-(R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
+Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12-26 (#257): the two forms of the
+profile (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
 `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in the application and in WALL-E (R7),
 the work items closed without being done (R12), which the learning base still takes as closed, and the reading of
 several trackers by a refresh (R8, R9), which skips one without its secret, the place of each token (R6), the
-connectors and the records that the start gives each tracker (R6, R8), and the edits of the work items (R4). Until the
-pages read several trackers (R43), a product of more than one delivery tracker, or of more than one request tracker, is
-refused at start: "product: this version reads one delivery tracker and at most one request tracker". Tickets: #255,
-#257.
+connectors and the records that the start gives each tracker (R6, R8), the edits of the work items (R4), and the key
+`parts` with its defaults and its refusals (R48). Until the pages read several trackers (R43), a product of more than
+one delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one
+delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until the
+pages read them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets:
+#255, #257, #284.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -116,11 +118,12 @@ taken alone.
   trackers" of a list, a figure, a queue, a release, a person or a proposal, it means those that take part in it.
   - A part lists, counts, orders and forecasts nothing of a tracker that is not in it, and its filter "Tracker" does not
     offer that tracker. One line under the title of the page names what is left out: "Not in this page, by the profile:
-    <names>."
+    <names>." A product of one delivery tracker whose trackers all have the parts of their role has no such line (R2).
   - What a work item waits for is named whatever the parts of the tracker that holds it (`work-queues.md` R9): the
     blocker takes no place in a queue.
   - A part that the connector of the tracker cannot feed is refused: "product.trackers[2].parts: the redmine connector
-    does not give queues". The settings page shows one box for each part, that one greyed with its reason.
+    does not give queues". The settings page shows one box for each part, that one greyed with its reason. The boxes have a
+    form of their own, which changes the `parts` of the trackers and nothing else in the profile.
 
 #### Reading the trackers (lot 1)
 
@@ -421,9 +424,11 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   `::reachesTheProductForTheTexts`, `::goesBackToItsOwnHistoryWhenTheProductHarms`.
 - R40, R41, R42: `ProductLearningTest.kt::suggestsTheWordsOfTheTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`,
   `OriginTest.kt::saysTheShareOfEachTracker`.
-- R48: the defaults of each role, a delivery tracker left out of "To do" and a request tracker put in it, the line that
-  names what is left out, a blocker still named, and a part refused with its connector
-  (`ProductPagesTest.kt::coversTheTrackersOfEachPart`, `ProductProfileTest.kt::refusesAPartTheConnectorLacks`).
+- R48: the defaults of each role (`ProductProfileTest.kt::readsThePartsOfEachTracker`), a part refused with its
+  connector (`ProductProfileTest.kt::refusesAPartTheConnectorLacks`), a delivery tracker left out of a page, the line that
+  names it, a blocker still named (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), and the boxes of the settings page
+  (`SettingsPageTest.kt::choosesThePartsOfEachTracker`). A request tracker put in "To do" is proved with the connector that
+  lists its work items (#260).
 - R43 to R47: `ProductPagesTest.kt::filtersByTracker`, `::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
   `::reportsTheProduct`, `::saysWhatAProviderLacks`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
@@ -581,7 +586,8 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
-| R25, R26, R43 to R48 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
+| R25, R26, R43 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
+| R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -642,6 +648,10 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
   0022): the owner's request tracker is another team's work and only followed, but this is their case. The role gives
   the default. What a model learns from is chosen elsewhere (`machine-learning.md` R67). The owner approved the six parts
   and their defaults the same day (#284).
+- **A part that no page reads yet is refused at start** (2026-12-26, #284): accepted and ignored, it would show the work
+  items of a tracker that the profile leaves out, without a word. The boxes of the settings page come with the pages: before,
+  they could only save a profile that the next start refuses. Their form leaves the rest of the file as it is, so it does not
+  reopen "The settings form does not edit a product".
 - **The place of the lots** (2026-12-26, the owner's choice): lot 1 in Phase 7 with #46; lots 2 and 3 in Phase 8, the
   second before the waves of 0018.
 - **A blocker without a common native link is written where the team reads it** (2026-12-26, the owner's choice): in the
