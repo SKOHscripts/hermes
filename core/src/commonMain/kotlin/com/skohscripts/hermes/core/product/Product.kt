@@ -43,13 +43,14 @@ const val MAX_TRACKERS = 20
 private const val DELIVERY = "delivery"
 private const val REQUESTS = "requests"
 private const val LISTED = "product.trackers"
+private const val STEERING_SECTION = "steeringSection"
 
 /** The providers of each role: the connectors that HERMES has. */
 private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to listOf("redmine"))
 
 /** What the context of a delivery tracker may change (product § Interfaces), and that of a request tracker. */
 private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered")
-private val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "versionLabelPrefix", "relatedLinks")
+private val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "versionLabelPrefix", "relatedLinks", STEERING_SECTION)
 
 /** One tracker as the profile lists it, once its own keys are checked. */
 private class Listed(val at: String, json: JsonObject) {
@@ -134,6 +135,8 @@ private fun listed(product: JsonElement): List<Listed> {
             // A key of the first level, or the keys under it when the tracker may change some of them only.
             val changed = tracker.context.flatMap { (key, value) -> if (key !in allowed && value is JsonObject && allowed.any { it.startsWith("$key.") }) value.keys.map { "$key.$it" } else listOf(key) }
             problems += changed.filter { it !in allowed }.map { "$at.context.$it: a tracker may not change this key" }
+            // Off in silence would look like a section that HERMES forgets to write (product R7, links R28).
+            if (tracker.role == REQUESTS && STEERING_SECTION in tracker.context && tracker.access != Access.WRITE) problems += "$at.context.$STEERING_SECTION: needs the access write"
         }
     }.filterNotNull()
     problems += read.groupBy { it.name }.filterValues { it.size > 1 }.keys.map { "product: two trackers share the name $it" }

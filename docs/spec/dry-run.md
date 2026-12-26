@@ -42,7 +42,7 @@ still asks first.
 - **R1.** While the mode is on, HERMES sends no write to a tracker, whatever the connector, the page, the form, the
   role and the token. A lock stands in front of the connector, the same one for every connector that HERMES has or
   will have: it refuses each write before the connector does anything, with "the dry run is on: nothing is written to
-  the delivery tracker", and it asks for the state of the mode at each write. What HERMES reads, and what it keeps on
+  the trackers", and it asks for the state of the mode at each write. What HERMES reads, and what it keeps on
   its own machine, is not held back: the refresh, the links and their ratings, the drafts of release notes, the
   settings and the roles work as usual.
 - **R2.** The mode is kept for each project, across restarts. It is on until somebody turns it off, for a project that
@@ -79,12 +79,13 @@ still asks first.
 - **R6.** Each of the three synchronisations ("Synchronise everything", "Synchronise the requests", which the import of
   a workbook starts too, and "Synchronise" on the row of a link) plans all its writes before it sends the first one. It
   reads the requests and discovers their sub-requests (`links.md` R8, R9), and plans the writes on their work items
-  (`links.md` R11 to R14, R22, R23). "Synchronise everything" then refreshes the cache and plans the dependency run on
-  what these writes would leave (`links.md` R24, `dependencies.md` R29). Only then does it send, in the planned order:
-  the writes of the links, then those of the run. A refresh or a plan of the run that fails leaves the run out, and the
-  writes of the links are still sent. A mark "related" planned with the links and replaced by a blocking link of the run
-  is looked up when the run is sent, as the tracker gave it its identifier meanwhile. The notices, and the refresh after
-  the writes, stay those of `links.md` R8 and R14 and of `dependencies.md` R30; the history tells the refresh before the
+  (`links.md` R11 to R14, R22, R23) and the steering sections of the requests (`links.md` R28). "Synchronise everything"
+  then refreshes the cache and plans the dependency run on what these writes would leave (`links.md` R24,
+  `dependencies.md` R29). Only then does it send, in the planned order: the writes of the links, the sections of the
+  requests, then the writes of the run. A refresh or a plan of the run that fails leaves the run out, and the writes of
+  the links are still sent. A mark "related" planned with the links and replaced by a blocking link of the run is looked
+  up when the run is sent, as the tracker gave it its identifier meanwhile. The notices, and the refresh after the
+  writes, stay those of `links.md` R8 and R14 and of `dependencies.md` R30; the history tells the refresh before the
   writes of the links, in the order things happen.
 - **R7.** When a synchronisation is asked while the mode is on, HERMES does everything of R6 but send, then shows the
   page of R8 (303). What it read is kept: the data of the requests, their errors, the sub-requests discovered, and
@@ -99,10 +100,11 @@ still asks first.
   started: its name and its time, the time in the monospace, and "Dry run: nothing was sent."; then what the preview
   shows (`links.md` R24, `dependencies.md` R31): the card of figures, whose total is named "writes held back" ("write
   held back" for one) and which has the kinds of the writes only for an operation with a dependency run, what was read
-  under the figures, each failure, the notes, and one row for each write, with its work item, what would change, and
-  its step for a write of the run; an operation that would write nothing says "Nothing to write." Beside the title,
-  the neutral button "Back" leads to the page that asked, with its filters. Without such an operation the page says
-  "Nothing was held back since HERMES started.", and the button leads back to "Synchronise everything".
+  under the figures, each failure, the notes, and one row for each write, with its work item, or its request for a
+  section, what would change, and its step for a write of the run; an operation that would write nothing says "Nothing
+  to write." Beside the title, the neutral button "Back" leads to the page that asked, with its filters. Without such an
+  operation the page says "Nothing was held back since HERMES started.", and the button leads back to "Synchronise
+  everything".
 - **R9.** When a synchronisation plans more than 50 writes while the mode is off, HERMES sends none and does as in
   R7, but the page of R8 says "Nothing was sent yet: more than 50 writes are planned. Read the list, then confirm; the
   tracker notifies the people concerned." in place of the sentence of the dry run, and ends with the button "Write
@@ -132,9 +134,9 @@ still asks first.
 ### Business rules and data
 
 - **A write** is one row of the list: the change of one work item (its description, labels, milestone and assignees go
-  together), one link added, or one link removed. A blocking link that replaces a "relates to" link is one write. The
-  50 of R9 counts these rows, the writes of the links and those of the run together. 50 is the default cap of WALL-E
-  (`ci-robot.md` R4); it is not a setting.
+  together), one link added, one link removed, or the section of one request. A blocking link that replaces a "relates
+  to" link is one write. The 50 of R9 counts these rows, those of the links, of the requests and of the run together. 50
+  is the default cap of WALL-E (`ci-robot.md` R4); it is not a setting.
 - **What would change**, in this order, separated by "; ": "labels added: <names>", "labels removed: <names>",
   "milestone <old> → <new>", "assignees <old> → <new>", "description updated", "blocked by #<m>", "no longer linked
   to #<m>", "marked as related to #<m>". For a milestone: "title <old> → <new>", "start date <old> → <new>", "due date

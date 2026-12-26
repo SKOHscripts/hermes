@@ -2,9 +2,13 @@ package com.skohscripts.hermes.providers.redmine
 
 import com.skohscripts.hermes.conformance.FakeRedmine
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.CurrentRole
+import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.ErrorDescription
 import com.skohscripts.hermes.core.Request
+import com.skohscripts.hermes.core.RequestCapability
 import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.guards.Markers
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -13,7 +17,9 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -28,7 +34,7 @@ internal fun redmineClient(fake: FakeRedmine, seen: (HttpRequestData) -> Unit = 
     MockEngine { request ->
         seen(request)
         val query = request.url.parameters.names().associateWith { request.url.parameters[it]!! }
-        val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["X-Redmine-API-Key"])
+        val answer = fake.handle(request.method.value, request.url.encodedPath, query, request.headers["X-Redmine-API-Key"], (request.body as? TextContent)?.text)
         val headers = HeadersBuilder().apply {
             answer.headers.forEach { (name, value) -> append(name, value) }
             append("Content-Type", "application/json")
@@ -108,7 +114,7 @@ class RedmineTrackerTest {
         assertEquals("request #9 was not found (HTTP 404)", failure { tracker().leafSubRequests(9) }.message)
     }
 
-    /** providers R19: only GET requests, each with the key in its header and to the configured host; a redirection is refused, not followed. */
+    /** providers R19: a read is a GET with the key in its header, to the configured host; a redirection is refused, not followed. */
     @Test
     fun sendsOnlyReadsWithTheKey() = runTest {
         fake.addRequest(Request(1, "Top"))
@@ -123,6 +129,49 @@ class RedmineTrackerTest {
         fake.fault = Fault.Redirect("https://elsewhere.example.net/login")
         assertEquals("unexpected redirection to https://elsewhere.example.net/login", failure { tracker().request(1) }.message)
         assertEquals(listOf("requests.example.org"), requests.map { it.url.host })
+    }
+
+    /** providers R40: the change is made on the description as it is now, guarded, saved, then sent alone; nothing is sent when there is nothing to change, when the guard refuses, when the role lacks the right and without the capability; a copy that cannot be saved stops nothing. */
+    @Test
+    fun writesADescription() = runTest {
+        val goal = "Goal, see attachment:plan.pdf and !>screen.png!"
+        fake.addRequest(Request(1, "Top", "New", "Batch A", "1.2", updatedAt = "2026-03-02T10:00:00Z", description = goal, customFields = mapOf("Site" to "North")))
+        val saved = mutableListOf<Pair<String, String>>()
+        val writes = DescriptionWrites(Markers("<!-- S:START -->", "<!-- S:END -->"), emptyList()) { id, previous -> saved += id to previous }
+        val tracker = RedmineTracker(API, KEY, client, descriptionWrites = writes)
+        assertEquals(setOf(RequestCapability.SUB_REQUESTS, RequestCapability.DESCRIPTION_WRITES), tracker.capabilities)
+
+        assertTrue(tracker.updateDescription(1) { "$it\n\nMore é" })
+        val sent = requests.last()
+        assertEquals(HttpMethod.Put to "/tracker/issues/1.json", sent.method to sent.url.encodedPath)
+        assertEquals("""{"issue":{"description":"Goal, see attachment:plan.pdf and !>screen.png!\n\nMore é"}}""", (sent.body as TextContent).text)
+        assertEquals(KEY, sent.headers["X-Redmine-API-Key"])
+        assertEquals(listOf("1" to goal), saved)
+        // Nothing else of the request moves but the time that Redmine sets.
+        val after = tracker.request(1)
+        assertEquals(Request(1, "Top", "New", "Batch A", "1.2", updatedAt = after.updatedAt, description = "$goal\n\nMore é", customFields = mapOf("Site" to "North")), after)
+        assertTrue(after.updatedAt!! > "2026-03-02T10:00:00Z")
+
+        assertFalse(tracker.updateDescription(1) { null })
+        assertEquals(1, fake.writeAttempts)
+        for ((new, lost) in listOf("" to "the whole description would be erased", "Goal, see !screen.png! More é" to "attachments would disappear: plan.pdf", "attachment:plan.pdf" to "attachments would disappear: screen.png")) {
+            assertTrue(lost in failure { tracker.updateDescription(1) { new } }.message!!, lost)
+        }
+        val refusal = "the current role may not write to the tracker: it has none of the capabilities repository.manage. The personal token does not change this: the role is at fault."
+        withContext(CurrentRole(setOf("issues.write", "links.write"))) { assertEquals(refusal, failure { tracker.updateDescription(1) { "$it!" } }.message) }
+        assertEquals("the tracker does not support description writes", failure { tracker().updateDescription(1) { "$it!" } }.message)
+        assertEquals("request #9 was not found (HTTP 404)", failure { tracker.updateDescription(9) { "$it!" } }.message)
+        assertEquals(1 to 1, fake.writeAttempts to saved.size)
+
+        withContext(CurrentRole(setOf("repository.manage"))) { assertTrue(tracker.updateDescription(1) { "$it!" }) }
+        val unsaved = RedmineTracker(API, KEY, client, descriptionWrites = DescriptionWrites(writes.steering, emptyList()) { _, _ -> error("the disk is full") })
+        assertTrue(unsaved.updateDescription(1) { "$it!" })
+        assertEquals("$goal\n\nMore é!!", fake.description(1))
+        // A write is never sent twice: common code cannot tell whether the first one arrived (R7).
+        var puts = 0
+        val broken = HttpClient(MockEngine { request -> if (request.method == HttpMethod.Put) { puts++; error("Connection reset") } else respond("""{"issue": {"id": 1}}""") })
+        assertEquals("cannot reach requests.example.org: Connection reset", failure { RedmineTracker(API, KEY, broken, descriptionWrites = writes).updateDescription(1) { "New" } }.message)
+        assertEquals(1, puts)
     }
 
     /** providers R20: every case of the table, none holding the key, with the description of R6 and the retries of R7. */

@@ -91,12 +91,13 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   and optional spaces or tabs; the section ends at the next
   line made of 1 to 6 `#` followed by a space or a tab and a non-blank character, or at the end of the text. Only the
   first section counts. A request has no such section.
-- **Attachment references**: each is declared by the connector as a pattern; the reference is the pattern's first
-  group when it has one, else the whole match; its name is the text after its last `:`, then after its last `/`.
-  The reference trackers' patterns: on the delivery tracker, declared by the GitLab connector (`providers.md` R12) and
-  used by the replay, an upload path `/uploads/<32 hexadecimal digits>/<file name>`; on the request tracker, which the replay holds until its connector declares it, a link
-  `attachment:<file name>` and an inline image `!<file name>.<png, jpg, jpeg, gif, bmp, svg, webp, tif or tiff>!`, in
-  any case, with an optional style in braces or an alignment `<`, `>` or `=` before the name.
+- **Attachment references**: each is declared by the connector as a pattern; the reference is the pattern's first group
+  when it has one, else the whole match; its name is the text after its last `:`, then after its last `/`. The reference
+  trackers' patterns: on the delivery tracker, declared by the GitLab connector (`providers.md` R12) and used by the
+  replay, an upload path `/uploads/<32 hexadecimal digits>/<file name>`; on the request tracker, declared by the Redmine
+  connector (`providers.md` R40) and used by the replay, a link `attachment:<file name>` and an inline image `!<file
+  name>.<png, jpg, jpeg, gif, bmp, svg, webp, tif or tiff>!`, in any case, with an optional style in braces or an
+  alignment `<`, `>` or `=` before the name.
 - **Timestamp lines**: a line that starts with the profile's synchronisation prefix (neutral example:
   `_Last synchronised:`), and a table row whose first cell is the profile's modified label (neutral example:
   `Modified in the request tracker`), spaces around the label allowed. Such a line is blanked, not removed, before the
@@ -162,24 +163,21 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
 - **The writes themselves**, which call these guards, come with the slice that writes to each tracker (plan, Phase 5):
   - GRD-01 (no delete operation, the only request write is its description), GRD-02 (the live item re-read just
     before its description is written), GRD-08 (weight read, never written) and GRD-12 (no comment written but the
-    robot's reminders): for the delivery tracker, `providers.md` R4 and R12; for the requests, the request-tracker
-    connector slice ("Redmine connector, links and sync").
+    robot's reminders): for the delivery tracker, `providers.md` R4 and R12; for the requests, `providers.md` R40.
   - GRD-07 (the last 20 descriptions of an item saved locally before a rewrite), GRD-14 (the same for a request,
     after a re-read) and GRD-15 (a backup only when the text changes, and a failed backup never blocks the write):
-    for the delivery tracker, the caller's side in `providers.md` R13 and the store in the storage slice; then the
-    request-tracker connector slice.
+    for the delivery tracker, the caller's side in `providers.md` R13; for the requests, `providers.md` R40; the store
+    is `storage.md` R5.
   - GRD-10 (the request-tracker write is opt-in, off by default, a section at the end with no link to work items):
-    the request-tracker connector slice, which builds the section and reads the setting; R8 and R9 are its pure parts.
-  - Skipping the steering-section write of a finished request (the rest of GRD-11, which R10 decides): the
-    request-tracker connector slice.
-  - The refusal message of the write lock, which says that the role is at fault and not the token (the message part
-    of GRD-17), and the per-tracker capabilities a write requires: `providers.md` R14 for the delivery tracker, with
-    the client hook that calls R11; the request tracker's (`repository.manage` alone), the slice "Redmine connector,
-    links and sync". Setting and releasing the current role per HTTP request (the scoping part of GRD-18): the
-    settings, roles and sharing slice.
+    `links.md` R27 and R28; R8 and R9 are its pure parts.
+  - Skipping the steering-section write of a finished request (the rest of GRD-11, which R10 decides): `links.md` R28.
+  - The refusal message of the write lock, which says that the role is at fault and not the token (the message part of
+    GRD-17), and the per-tracker capabilities a write requires: `providers.md` R14 for the delivery tracker, with the
+    client hook that calls R11; the request tracker's (`repository.manage` alone), `providers.md` R40. Setting and
+    releasing the current role per HTTP request (the scoping part of GRD-18): the settings, roles and sharing slice.
 - **What a refused or failed write does to a run**: GRD-22 (a failed request-section write does not fail the sync) and
-  GRD-23 (a refused write is isolated to its item, in the sync and in the dependency engine): the request-tracker
-  connector slice for the sync; the dependency engine's part is `dependencies.md` R22.
+  GRD-23 (a refused write is isolated to its item, in the sync and in the dependency engine): `links.md` R29 and R14
+  for the sync; the dependency engine's part is `dependencies.md` R22.
 - **The scheduled automation**: GRD-24 (WALL-E re-reads, defers and guards each rewrite): `dependencies.md` R22, which
   native WALL-E runs (`ci-robot.md` R5).
 - **The list of repositories that may be written**, which the write guard enforces for autonomous agents
@@ -206,8 +204,8 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
 - `WriteLock.kt`: `writeAllowed(method, path, required, roleCapabilities, readOnlyPaths)` (R11).
 - The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) lists `guards` among the started domains and
   replays the nine fixture files of `conformance/fixtures/guards/` against these functions; it takes the
-  delivery tracker's attachment pattern from the GitLab connector, and holds the request tracker's until its connector
-  declares it, and the reference's read-only path for the lock's own fixture.
+  delivery tracker's attachment pattern from the GitLab connector and the request tracker's from the Redmine connector,
+  and holds the reference's read-only path for the lock's own fixture.
 
 ### Data model and migrations
 

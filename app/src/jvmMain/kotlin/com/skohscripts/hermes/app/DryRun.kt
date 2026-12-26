@@ -1,13 +1,16 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.HeldRequestTracker
 import com.skohscripts.hermes.core.HeldTracker
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.PlannedChange
 import com.skohscripts.hermes.core.PlanningTracker
+import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.dependencies.RunPlan
 import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.dependencies.RunText
+import com.skohscripts.hermes.core.links.PlannedSection
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
@@ -91,8 +94,11 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
     /** The [connector] as the application uses it: whatever a page forgot to hold back is refused here (dry-run R1). */
     fun lock(connector: DeliveryTracker): DeliveryTracker = HeldTracker(connector, held = ::isOn)
 
-    /** Whether [tracker] would be written to, and the mode holds it back: a tracker that HERMES only reads has nothing to hold back (product R7). */
-    suspend fun holds(tracker: DeliveryTracker?): Boolean = tracker?.writes != false && isOn()
+    /** The same lock in front of a request tracker, whose descriptions a synchronisation may write (links R28). */
+    fun lock(connector: RequestTracker): RequestTracker = HeldRequestTracker(connector, held = ::isOn)
+
+    /** Whether [tracker] or [requests] would be written to, and the mode holds it back: a tracker that HERMES only reads has nothing to hold back (product R7). */
+    suspend fun holds(tracker: DeliveryTracker?, requests: RequestTracker? = null): Boolean = (tracker?.writes != false || requests?.writes == true) && isOn()
 
     /** Where a form writes while the mode is on, `null` while it is off: asked once, at its start (dry-run R11 to R13). */
     suspend fun planning(tracker: DeliveryTracker): PlanningTracker? = if (holds(tracker)) PlanningTracker(tracker) else null
@@ -124,12 +130,14 @@ internal class Planned(
     val read: String? = null,
     val failures: List<String> = emptyList(),
     val changes: List<PlannedChange> = emptyList(),
+    /** The steering sections of the requests (links R28), written after the [changes]. */
+    val sections: List<PlannedSection> = emptyList(),
     val run: RunPlan? = null,
     /** Why there is no run, when there should be one. */
     val noRun: String? = null,
 ) {
     /** A write is one row of the list (dry-run § Business rules). */
-    val size: Int get() = changes.size + (run?.writes?.size ?: 0)
+    val size: Int get() = changes.size + sections.size + (run?.writes?.size ?: 0)
 }
 
 /** An operation whose writes were not sent (dry-run R7, R9). */
@@ -223,7 +231,8 @@ internal fun FlowContent.plannedWrites(planned: Planned, project: String, total:
         dl("figures") {
             figure(message(total, planned.size), "${planned.size}")
             // By kind when the operation has more than one: the writes of the links, then each step of the run.
-            if (planned.read != null && hasRun) figure(message("preview.kind.links"), "${planned.changes.size}")
+            if (planned.read != null && (hasRun || planned.sections.isNotEmpty())) figure(message("preview.kind.links"), "${planned.changes.size}")
+            if (planned.sections.isNotEmpty()) figure(message("preview.kind.sections"), "${planned.sections.size}")
             planned.run?.let { run -> for (step in RunStep.entries) figure(message("preview.step.${step.name}"), "${run.writes.count { it.step == step }}") }
         }
         val read = listOfNotNull(planned.read, planned.run?.let { message("preview.read", it.items) })
@@ -233,6 +242,10 @@ internal fun FlowContent.plannedWrites(planned: Planned, project: String, total:
     if (planned.read != null) {
         if (hasRun) h2 { +message("preview.links.heading") }
         changesTable(planned.changes, project, hasRun, item)
+    }
+    if (planned.sections.isNotEmpty()) {
+        h2 { +message("preview.sections.heading") }
+        sectionsTable(planned.sections)
     }
     if (!hasRun) return
     if (planned.read != null) h2 { +message("preview.run.heading") }
@@ -287,6 +300,22 @@ private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean,
                         +write.says.worded()
                         write.change?.description?.let { descriptionLines(write.read.orEmpty(), it) }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** The steering [sections] in order (links R24): the request, and the lines of its description that would change. */
+private fun FlowContent.sectionsTable(sections: List<PlannedSection>) = cardTable(message("preview.sections.caption")) {
+    thead { tr { for (column in listOf("request", "change")) th(ThScope.col) { +message("preview.column.$column") } } }
+    tbody {
+        for (section in sections) {
+            tr {
+                td { span(MONO) { +"#${section.request}" } }
+                td {
+                    +message("preview.section")
+                    descriptionLines(section.before, section.after)
                 }
             }
         }

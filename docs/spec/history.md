@@ -35,16 +35,16 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   text. The entries are saved when the run ends, failed or not (PRV-10). The entries that the import of
   `cutover-import.md` R12 brought bear the source "the Python version (import)", "la version Python (import)" in
   French.
-- **R2.** The synchronisation of the requests writes: one entry "done" for each request whose last-synchronised
-  time changed (`links.md` R8), with "First synchronisation: status <status>." or what changed among the status
-  and the version, as "status <before> → <after>", or "The data of the request changed." for anything else; one
-  entry "done" for each work item written, with the labels added, the labels removed and "description updated",
-  whichever apply, none when the writes are held back; and one entry "failed" for each failure that the
-  synchronisation reports: a request that
-  cannot be read, a write that the tracker or the guard refuses, each isolated to its item (PRV-30, LNK-22,
-  GRD-22, GRD-23, PRV-17). A synchronisation that held writes back ends with one entry "note" in place of theirs:
-  "Dry run: <n> writes held back, nothing was sent." or "<n> writes to confirm, nothing was sent." (`dry-run.md` R7,
-  R9).
+- **R2.** The synchronisation of the requests writes: one entry "done" for each request whose last-synchronised time
+  changed (`links.md` R8), with "First synchronisation: status <status>." or what changed among the status and the
+  version, as "status <before> → <after>", or "The data of the request changed." for anything else; one entry "done" for
+  each work item written, with the labels added, the labels removed and "description updated", whichever apply, and one
+  for each request whose steering section was written (`links.md` R28), "Steering section written in the description of
+  the request.", none when the writes are held back; one entry "note" for each section that was not, "Steering section
+  not written: <message>" (`links.md` R29); and one entry "failed" for each failure that the synchronisation reports: a
+  request that cannot be read, a write that the tracker or the guard refuses, each isolated to its item (PRV-30, LNK-22,
+  GRD-22, GRD-23, PRV-17). A synchronisation that held writes back ends with one entry "note" in place of theirs: "Dry
+  run: <n> writes held back, nothing was sent." or "<n> writes to confirm, nothing was sent." (`dry-run.md` R7, R9).
 - **R3.** In a whole synchronisation, the refresh writes one entry: "done" with the sentence of its counts, or
   "failed" with the sentence of its failure (PRV-20). It comes after the entries of the requests and before those of
   the work items written, as every write waits for the whole plan (`dry-run.md` R6). The second refresh, which reads

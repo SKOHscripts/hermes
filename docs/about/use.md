@@ -175,6 +175,23 @@ it changed, so nobody is notified for nothing, and it never touches the rest of 
 nobody arbitrated, and takes it off once they agree. An import of a workbook is followed by a sync, so the blocks
 say the new ratings at once.
 
+The people who follow a request can read its priority there too. With `steeringSection` in the `requestTracker` of your
+profile, the sync writes a section at the end of the description of each linked request: its final priority, and the
+rating and the comment of each person. It names no work item. The request tracker notifies the people who watch a
+request, so the section is written only when something in it changed, and never in a request that is finished. It is off
+until you ask for it:
+
+```json
+"requestTracker": {
+  "provider": "redmine",
+  "apiUrl": "https://requests.example.org",
+  "steeringSection": {
+    "markers": {"start": "<!-- STEERING-REQUEST:START -->", "end": "<!-- STEERING-REQUEST:END -->"},
+    "finishedStatuses": ["Resolved", "Rejected", "Closed"]
+  }
+}
+```
+
 For the people who do not open HERMES, "Exports", on the links page, gives the view you are looking at, with its
 filters, in three forms: a CSV file for a spreadsheet, a PDF report with a cover and one section per batch, and
 a table to copy into an e-mail. The table opens as a page that holds nothing else: select it all, copy, and paste

@@ -6,8 +6,8 @@ import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.guards.fold
 
-/** What a sync did (links R8): the links after it, and its counts. */
-data class SyncResult(val links: List<RequestLink>, val read: Int, val failed: Int, val discovered: Int)
+/** What a sync did (links R8): the links after it, its counts, and the description of each request it read, which no link keeps. */
+data class SyncResult(val links: List<RequestLink>, val read: Int, val failed: Int, val discovered: Int, val descriptions: Map<Long, String> = emptyMap())
 
 /**
  * This link with what [request] says (links R8): its data, the values of [followedFields], found by name without case
@@ -70,16 +70,19 @@ suspend fun syncLinks(
     val discovered = discoverSubRequests(links, links.filter { only == null || it.request == only }, tracker, failed)
     var failures = 0
     var read = 0
+    val descriptions = mutableMapOf<Long, String>()
     val synced = (links + discovered).map { link ->
         if (only != null && link.request != only && link !in discovered) return@map link
         read++
         try {
-            link.withRequest(tracker.request(link.request), followedFields, now)
+            val request = tracker.request(link.request)
+            descriptions[link.request] = request.description
+            link.withRequest(request, followedFields, now)
         } catch (e: TrackerException) {
             failures++
             failed("#${link.request}: ${e.message}")
             link.copy(error = e.message)
         }
     }
-    return SyncResult(synced, read - failures, failures, discovered.size)
+    return SyncResult(synced, read - failures, failures, discovered.size, descriptions)
 }

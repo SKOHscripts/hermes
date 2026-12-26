@@ -27,6 +27,9 @@ import com.skohscripts.hermes.core.links.syncLinks
 import com.skohscripts.hermes.core.links.writeWorkItems
 import com.skohscripts.hermes.core.links.workItemIds
 import com.skohscripts.hermes.core.links.NOT_RATED
+import com.skohscripts.hermes.core.links.PlannedSection
+import com.skohscripts.hermes.core.links.plannedSections
+import com.skohscripts.hermes.core.links.sendSections
 import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.priorities.Stakeholder
 import com.skohscripts.hermes.core.priorities.shownPriority
@@ -133,6 +136,7 @@ internal class LinkSync(
 
     /** One synchronisation at a time, whole or of the links, from its first read to its last write. */
     val syncing = Mutex()
+    private val section = profile.requestTracker?.steeringSection
     private val rules = LinkWrites(
         solvableState = profile.workQueues?.solvableState,
         solvableStatuses = profile.requestTracker?.solvableStatuses.orEmpty(),
@@ -147,11 +151,25 @@ internal class LinkSync(
         divergenceThreshold = profile.priorities?.divergenceThreshold ?: 2,
     )
 
-    /** What a sync read, [now], and what it would write on the work items (dry-run R6); [planned] is `null` without a delivery tracker. */
-    class Reading(val before: List<RequestLink>, val result: SyncResult, val planned: WriteResult?, val changes: List<PlannedChange>, val failures: List<String>, val now: Instant) {
+    /**
+     * What a sync read, [now], and what it would write (dry-run R6): the [changes] of the work items, [planned] being
+     * `null` without a delivery tracker, and the [sections] of the requests (links R28).
+     */
+    class Reading(
+        val before: List<RequestLink>,
+        val result: SyncResult,
+        val planned: WriteResult?,
+        val changes: List<PlannedChange>,
+        val sections: List<PlannedSection>,
+        val failures: List<String>,
+        val now: Instant,
+    ) {
         /** What the sync says of the requests (links R8). */
         val sentence: String get() = message("links.synced", result.read, result.failed, result.discovered)
     }
+
+    /** Whether the mode of the dry run holds a synchronisation back: it writes on the work items, on the requests, or on both. */
+    suspend fun holds(): Boolean = dryRun.holds(tracker, requests)
 
     /** Tells a failure to the error output, and to the run [entries] of the history. */
     fun failures(entries: Journal.Run?): (String) -> Unit = {
@@ -168,8 +186,9 @@ internal class LinkSync(
     }
 
     /**
-     * Reads the requests of every link, or of the link of [only], and leaves the writes on the work items in [planning]
-     * (dry-run R6, links R24): nothing is sent, and nothing kept until [keep]. A failure is told to [failed].
+     * Reads the requests of every link, or of the link of [only], plans their sections, and leaves the writes on the work
+     * items in [planning] (dry-run R6, links R24): nothing is sent, and nothing kept until [keep]. A failure is told to
+     * [failed].
      */
     suspend fun plan(requests: RequestTracker, planning: PlanningTracker?, only: Long? = null, failed: (String) -> Unit): Reading {
         val now = clock()
@@ -182,7 +201,8 @@ internal class LinkSync(
         val result = syncLinks(before, requests, profile.requestTracker?.followedFields.orEmpty(), now.toString(), said, only)
         val items = only?.let { id -> result.links.firstOrNull { it.request == id }?.workItems.orEmpty().toSet() }
         val planned = planning?.let { writeWorkItems(result.links, it, rules, said, items, localTime(now)) }
-        return Reading(before, result, planned, planning?.writes?.toList().orEmpty(), failures, now)
+        val sections = section?.takeIf { requests.writes }?.let { plannedSections(result, profile.stakeholders, it, localTime(now)) }
+        return Reading(before, result, planned, planning?.writes?.toList().orEmpty(), sections.orEmpty(), failures, now)
     }
 
     /** Keeps what [reading] read, sent or not (dry-run R7): the data of the requests, their errors and those of the work items that could not be read. */
@@ -208,6 +228,22 @@ internal class LinkSync(
      * notice, and whether a request or a work item failed (application-theme R27).
      */
     suspend fun send(reading: Reading, entries: Journal.Run?): Pair<String, Boolean> {
+        val (sentence, refused) = sendItems(reading, entries)
+        if (section == null || requests?.writes != true) return sentence to refused
+        var failures = 0
+        val written = sendSections(reading.sections, requests, section) { request, why ->
+            // The work items are written: a section that fails is said, and fails neither its link nor the sync (links R29).
+            failures++
+            failed("section of request #$request: $why")
+            entries?.info(message("history.request.sectionFailed", why), request = request)
+        }
+        for (request in written) entries?.ok(message("history.request.section"), request = request)
+        if (written.isNotEmpty()) links.change { current -> current.map { if (it.request in written) it.copy(syncedAt = reading.now.toString()) else it } }
+        return "$sentence ${message("links.sections", "${written.size}", "$failures")}" to refused
+    }
+
+    /** Sends the writes of [reading] on the work items: the first part of [send]. */
+    private suspend fun sendItems(reading: Reading, entries: Journal.Run?): Pair<String, Boolean> {
         if (tracker == null || reading.planned == null) return reading.sentence to (reading.result.failed > 0)
         val delivery = profile.deliveryTracker
         val sent = sendWorkItems(reading.changes, tracker, failures(entries))
@@ -226,11 +262,11 @@ internal class LinkSync(
     }
 
     private suspend fun sync(requests: RequestTracker, only: Long?, confirmed: Int?, back: String, entries: Journal.Run?): SyncEnd {
-        val dry = dryRun.holds(tracker)
+        val dry = holds()
         val reading = plan(requests, tracker?.takeIf { it.writes }?.let(::PlanningTracker), only, failures(entries))
         keep(reading, entries)
         val operation = if (only == null) Operation(message("links.sync"), back, "/links/sync") else Operation(message("links.syncOneLabel", "$only"), back, "/links/$only/sync")
-        val planned = Planned(reading.sentence, reading.failures, reading.changes)
+        val planned = Planned(reading.sentence, reading.failures, reading.changes, reading.sections)
         val note = dryRun.hold(operation, planned, dry, confirmed) ?: return send(reading, entries).let { (sentence, failed) -> SyncEnd(sentence, held = false, failed = failed) }
         if (planned.size > 0) entries?.info(note)
         return SyncEnd(note, held = true)

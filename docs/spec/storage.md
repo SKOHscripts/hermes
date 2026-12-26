@@ -344,7 +344,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   they are equal, and writing the description even when the backup fails (the caller's side of GRD-15), with the
   backup of a work item (GRD-07): the GitLab connector slice (#66), whose connector takes a function of the shape
   `suspend (itemId: String, previous: String) -> Unit` that the application adapts to R5; the re-read and backup of a
-  request (GRD-14): the request-tracker connector slice ("Redmine connector, links and sync").
+  request (GRD-14): `providers.md` R40, to which the application gives the same function (`sectionWrites` in `Main.kt`).
 - **A page that shows or restores the backups**: none in the reference either; the backups are read with R7.
 - **Running the refresh from a page**: the button, the notice with the counts and the notice of a failure (the
   rest of PRV-20's notices) are the "To do" page's (`work-queues.md` R25). The history entry of a refresh (PRV-20, PRV-10): `history.md` R3. The isolation

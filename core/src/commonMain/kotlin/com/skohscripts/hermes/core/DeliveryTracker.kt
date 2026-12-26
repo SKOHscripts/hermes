@@ -197,12 +197,12 @@ sealed class TrackerError(val message: String) {
     class NoManagedRegions : TrackerError("description writes need the managed regions of the profile")
     class DescriptionRefused(val problems: List<DescriptionProblem>) : TrackerError(refusalMessage(problems))
     class RoleLacksCapability(required: Set<String>) : TrackerError(
-        "the current role may not write to the delivery tracker: it has none of the capabilities " +
+        "the current role may not write to the tracker: it has none of the capabilities " +
             required.sorted().joinToString(", ") + ". The personal token does not change this: the role is at fault.",
     )
     /** The profile gives [tracker] the access "read" (product R7). */
     class ReadOnly(tracker: String) : TrackerError("$tracker is read-only in the profile")
-    class DryRun : TrackerError("the dry run is on: nothing is written to the delivery tracker")
+    class DryRun : TrackerError("the dry run is on: nothing is written to the trackers")
 }
 
 /** A failed tracker operation; [description] is set for a failure of the request itself (providers R6). */

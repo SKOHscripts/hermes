@@ -2,23 +2,25 @@
 
 _Role: the links between a request of a stakeholder and the work items that answer it: the link itself, kept in the
 local store, the page that records, changes and deletes links, and the sync that reads the linked requests from the
-request tracker and writes the solvable state, the version labels, the related marks, the steering block and the
-"to arbitrate" label on the work items, and the dashboard that counts, filters and groups the links, by batch, by
-version or by work item. Files covered:
+request tracker and writes the solvable state, the version labels, the related marks, the steering block and the "to
+arbitrate" label on the work items, the steering section at the end of the requests, and the dashboard that counts,
+filters and groups the links, by batch, by version or by work item. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Links.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Sync.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Writes.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/SteeringBlock.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/SteeringSection.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/links/Dashboard.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LinksPage.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/PlanningTracker.kt` (the preview). Tests: `LinksTest.kt`,
-`LinkSyncTest.kt`, `LinksPageTest.kt`, `PlanningTrackerTest.kt`._
+`SteeringSectionTest.kt`, `LinkSyncTest.kt`, `DryRunTest.kt`, `LinksPageTest.kt`, `PlanningTrackerTest.kt`._
 
 Status: the link and its page implemented on 2026-12-19 (#102), the sync of the requests on 2026-12-19 (#105), its
 labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112),
 the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117), the look of the page approved for
 the application on 2026-12-24 (#204). The form of a new link above the tables (a part of R3, #245) implemented on
-2026-12-25. Tickets: #11, #102, #105, #108, #112, #116, #117, #204, #245.
+2026-12-25. The steering section of the requests (R27 to R29) implemented on 2026-12-26 (#280). Tickets: #11, #102,
+#105, #108, #112, #116, #117, #204, #245, #280.
 
 ## 1. Business need
 
@@ -31,8 +33,9 @@ between the two trackers (the sync of a request's data, the steering block of a 
 resolved and what drifts) starts from these links.
 
 The first part gives the rewrite the link and the page where the product owner records it; the second reads the
-linked requests from the request tracker, so that the page says what each request is and where it stands. Nothing
-is written to either tracker yet.
+linked requests from the request tracker, so that the page says what each request is and where it stands. The sync then
+writes on the work items what their requests change and, when the profile asks for it, tells the people who follow a
+request its priority, in the request itself.
 
 ### Users and roles
 
@@ -257,7 +260,39 @@ the machine does everything.
   (`dry-run.md` R10), or "marked as related to #<m>" (R13). The dependency run
   that follows on the page is planned on what these writes would leave: the descriptions, the labels and the related
   marks as planned, and the links as just read (`dependencies.md` R31). A description write that the description
-  guard would refuse (`providers.md` R12) is listed as planned.
+  guard would refuse (`providers.md` R12) is listed as planned. The sections of R28 come after the writes on the work
+  items, under "Steering sections of the requests", one row for each: the request, "steering section written" and the
+  lines of its description that would change. The card counts them as "sections of the requests". Without a section to
+  write, neither shows.
+
+#### The steering section of a request
+
+- **R27.** The steering section of a request says to the people who follow it how it is ranked. It is in Textile, the
+  markup of the request tracker, between the markers of the profile (`requestTracker.steeringSection.markers`): the
+  title, "h3. <title>"; a table of two columns, `field` and `value`, with the final priority in bold
+  (`collaborative-priorities.md` R4) and when the request was modified in its tracker; a table of three columns,
+  `stakeholder`, `priority` and `comment`, with a row per stakeholder of the profile; and the line
+  "_<syncLine> <time>_", the local time of the sync. Values, priorities and times are written as in R21, and the texts
+  of people as `guards.md` R9 and R12 say. It names no work item: they say nothing to those people. Every text between
+  quotes or in code above is a key of `requestTracker.steeringSection`, so that a profile writes the section in the
+  words its tracker already holds (GRD-10).
+- **R28.** When the profile has `requestTracker.steeringSection`, each sync writes the section of each request that it
+  read, with a work item or not, unless the status of the request is one of `finishedStatuses` (`guards.md` R10):
+  HERMES never writes to a finished request (GRD-11). The sync of one link (R20) writes the section of its request, and
+  of the sub-requests just discovered. The section goes to the end of the description, wherever it was
+  (`guards.md` R8). Nothing is written when the section of the description says the same thing, the line of the sync and
+  the row of the modification aside (`guards.md` R6): the tracker notifies the people who watch a request at each
+  change, and each write moves the time of the request. Without the key, no request is ever written.
+- **R29.** When the sync sends the sections, after the writes on the work items, each one goes into the description that
+  the request has at that moment, not into the one that the plan read, through the description guard, which keeps a copy
+  of the description before (`providers.md` R40). A section that is refused or fails is written on the standard error as
+  "sync: section of request #<n>: <message>" and as a note of the history (`history.md` R2); it does not stop the
+  others, its link is not in error and the sync has not failed (GRD-22). The notice of R8 goes on with "Steering
+  sections of the requests: <w> written, <e> failed.", and the time of the last sync of a link moves when its section
+  was written. When HERMES only reads the delivery tracker (`product.md` R7), the sections are written all the same: the
+  dry run holds them back, the page "Synchronise" has the card of the mode, and says, under the reading of the requests,
+  "Then writes, at the end of the description of each linked request that is not finished, its final priority and the
+  opinions of the stakeholders."
 
 ### Business rules and data
 
@@ -289,6 +324,11 @@ the machine does everything.
 - A work item targeted by a link that a filter leaves out and by one that it keeps: its row lists both requests,
   so that "shared" and "all resolved" never depend on the filters (R25, R26).
 - A link without work item: not in the view by work item; its count and its filter are those of R17 and R18.
+- A section that a person edited: it no longer says what HERMES would, so the next sync writes it again. A section
+  copied twice: the first copy is the one compared, and the next section written replaces them all (`guards.md` R8).
+- A text typed in the description between the plan and the write: kept (R29).
+- Another request tracker than Redmine: the section is Textile, and the connector of a tracker that writes another
+  markup will say so with its own capability (`providers.md` R21).
 - A stored list that cannot be read (a file edited by hand): the page fails with the error instead of showing an
   empty list, so that a later change cannot replace the links with nothing.
 
@@ -367,13 +407,24 @@ the machine does everything.
   (`LinksPageTest.kt::writesAtSync`).
 - R23: the fixture `links/opinionsDiverge.json`, replayed; the label added, left and removed
   (`LinkSyncTest.kt::writesTheSteeringBlock`); its keys (`ProfileTest.kt::readsTheSteeringSettings`).
+- R27: the section, line by line, a missing value, a comment with line breaks, "|" and "=", the words of the profile
+  (`SteeringSectionTest.kt::writesTheSectionInTextile`); its keys are those of `providers.md` R24.
+- R28: a section appended, moved to the end, left when only its times or the line endings differ, a finished request, a
+  request that was not read, a request without work item (`SteeringSectionTest.kt::plansOnlyWhatSaysSomethingNew`); a
+  second sync that writes nothing though each write moved the time of its request
+  (`LinkSyncTest.kt::writesTheSectionsOnce`); the sync of one link, of every link and of everything
+  (`DryRunTest.kt::writesTheSectionsOfTheRequests`).
+- R29: a text typed since the plan kept, a failure that stops no other (`LinkSyncTest.kt::writesTheSectionsOnce`); the
+  notice, the history, the link without error (`DryRunTest.kt::writesTheSectionsOfTheRequests`); a delivery tracker that
+  HERMES only reads (`DryRunTest.kt::holdsTheSectionsBack`).
 - R15: a linked request registered, lifted once resolved, a resolved one not added
   (`SyncPageTest.kt::registersLinkedRequestsAsBlockers`).
-- R24: the rows of the links, their count, nothing sent, nothing saved; the sync that follows writes as many work
-  items, related marks and writes of the run as the preview listed, and the preview after it lists none; under a
-  profile whose steering block has another title, one write per linked work item
-  (`SyncPageTest.kt::previewsTheWritesOfTheLinks`). A change kept and read back, the links kept and read from both
-  ends, a comment refused (`PlanningTrackerTest.kt::keepsAChangeAndReadsItsResult`,
+- R24: the rows of the links, their count, nothing sent, nothing saved; the sync that follows writes as many work items,
+  related marks and writes of the run as the preview listed, and the preview after it lists none; under a profile whose
+  steering block has another title, one write per linked work item (`SyncPageTest.kt::previewsTheWritesOfTheLinks`); the
+  sections of the requests counted and shown, in the preview and in what was held back
+  (`DryRunTest.kt::holdsTheSectionsBack`). A change kept and read back, the links kept and read from both ends, a
+  comment refused (`PlanningTrackerTest.kt::keepsAChangeAndReadsItsResult`,
   `PlanningTrackerTest.kt::keepsTheLinksAndReadsThem`, `PlanningTrackerTest.kt::refusesAComment`).
 
 ### Out of scope / deferred
@@ -400,7 +451,9 @@ when it starts.
   `LinkedWorkItem` and `linkedWorkItems`, pure (R25).
   `links/Writes.kt`: `statusIsSolvable` and `plannedLabels`, pure (R11, R12); `writeWorkItems`, the live reads,
   the label changes and the related marks through the delivery tracker, which is a `PlanningTracker` in the application
-  (R13, R14); `sendWorkItems`, which sends what it left there (`dry-run.md` R6).
+  (R13, R14); `sendWorkItems`, which sends what it left there (`dry-run.md` R6). `links/SteeringSection.kt`:
+  `steeringSection` and `plannedSections`, pure (R27, R28), from the descriptions that `SyncResult` holds and no link
+  keeps; `sendSections`, which gives the connector the section and lets it read the description again (R29).
 - **`app`** (jvmMain, `LinksPage.kt`): `linksPage` adds `GET /links` and the three `POST` routes (R3 to R6), each
   `POST` after the check of `work-queues.md` R34. `LinkStore` reads and keeps the links of the project as one JSON
   text of the project's settings (`storage.md` R17), under the key `links`; a change reads the list, changes it and
@@ -421,8 +474,8 @@ No table and no migration: the links are one setting of the project (`storage.md
 `{"request": <number>, "workItems": [<number>, …]}`, each with the fields of the sync once it ran: `parent`,
 `subject`, `status`, `batch`, `version`, `closedAt`, `updatedAt`, `followed`, `followedBefore`, `error`,
 `syncedAt`. The profile gains `requestTracker.followedFields`, a list of names, optional, then
-`requestTracker.solvableStatuses`, `requestTracker.versionLabelPrefix` and `requestTracker.relatedLinks`
-(`providers.md` R24).
+`requestTracker.solvableStatuses`, `requestTracker.versionLabelPrefix` and `requestTracker.relatedLinks`, then the
+object `requestTracker.steeringSection` (`providers.md` R24).
 
 ### Interfaces
 
@@ -455,6 +508,9 @@ suspend fun syncLinks(links: List<RequestLink>, tracker: RequestTracker, followe
 fun statusIsSolvable(status: String, triggerStatuses: List<String>): Boolean
 fun plannedLabels(item: WorkItem, links: List<RequestLink>, rules: LinkWrites): WorkItemChange
 suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, rules: LinkWrites, failed: (String) -> Unit): WriteResult
+fun steeringSection(link: RequestLink, stakeholders: List<Stakeholder>, settings: SteeringSectionSettings, syncedAt: String): String
+fun plannedSections(read: SyncResult, stakeholders: List<Stakeholder>, settings: SteeringSectionSettings, now: String): List<PlannedSection>
+suspend fun sendSections(planned: List<PlannedSection>, tracker: RequestTracker, settings: SteeringSectionSettings, failed: (request: Long, why: String) -> Unit): List<Long>
 ```
 
 ### Traceability
@@ -476,10 +532,22 @@ suspend fun writeWorkItems(links: List<RequestLink>, tracker: DeliveryTracker, r
 | R25, R26 | `Dashboard.kt`, `LinksPage.kt`, `messages.properties`, `messages_fr.properties` | `LinksTest.kt`, `LinksPageTest.kt` |
 | R21 | `SteeringBlock.kt` | `LinksTest.kt` |
 | R22, R23 | `Writes.kt`, `SteeringBlock.kt`, `LinksPage.kt` | `LinkSyncTest.kt`, `LinksPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
+| R27, R28 | `SteeringSection.kt`, `Sync.kt`, `LinksPage.kt` (`LinkSync.plan`), `Profile.kt` | `SteeringSectionTest.kt`, `LinkSyncTest.kt`, `DryRunTest.kt` |
+| R29 | `SteeringSection.kt`, `RedmineTracker.kt`, `LinksPage.kt` (`LinkSync.send`), `SyncPage.kt` | `LinkSyncTest.kt`, `DryRunTest.kt` |
 | R24 | `PlanningTracker.kt`, `LinksPage.kt` (`LinkSync.plan`), `SyncPage.kt` | `SyncPageTest.kt::previewsTheWritesOfTheLinks`, `PlanningTrackerTest.kt` |
 
 ### Decisions and pitfalls
 
+- **The section of a request is the profile's choice, off by default** (2026-12-26, #280, the owner uses it): a write in
+  the tracker of another team notifies people who did not ask. The demo turns it on, on its synthetic tracker;
+  `profiles/example.json`, which people copy, does not.
+- **The section goes into the live description** (2026-12-26, #280): the reference puts it into the one that the sync
+  read at its start. A synchronisation waits for a whole plan before it writes (`dry-run.md` R6), and for a person above
+  50 writes: a line typed meanwhile would be refused by the guard, or lost inside the section.
+- **The first sync after the cutover rewrites the sections whose comments hold an "="** (2026-12-26, #280): HERMES
+  escapes it (`guards.md` R12) and the reference does not. The other sections, written with the same words, are left.
+- **A section written makes one entry "The data of the request changed." at the next sync** (2026-12-26, #280): the
+  write moved the time of the request. True, and once for each write.
 - **Resolved, for the dashboard, is the closing date** (2026-12-19, #116), as in the reference and its fixtures; the
   solvable state (R11) looks at the status instead. A request in a resolved status without closing date counts as
   not resolved here.

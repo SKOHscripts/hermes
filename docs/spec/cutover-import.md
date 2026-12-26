@@ -84,8 +84,9 @@ links, the same drafts and the same dates as the reference, and the reference ca
   recorded, joins the samples of the store (`storage.md` R20), when its day is within the 550 days the store keeps.
 - **R11.** Description backups. Each saved description of a work item of the export joins the backups of the store
   under the delivery tracker of the profile, with the time it was saved (`storage.md` R5). The store keeps the 20
-  newest of an item, as it does of its own. The saved descriptions of requests are counted and left out: the store
-  keeps none (§ Out of scope).
+  newest of an item, as it does of its own. The saved descriptions of requests join them in the same way, under the
+  request tracker of the profile and no project (`providers.md` R40); without a request tracker in the profile, they are
+  counted and left out.
 - **R12.** History. Each entry of the export becomes an entry of the history (`storage.md` R22) with its time, its
   outcome, its request when it has one and its text as it was written, under the source "reference". Entries of
   the same run stay one run, which starts at the time of its first entry; an entry without run is a run of its
@@ -175,8 +176,6 @@ links, the same drafts and the same dates as the reference, and the reference ca
 
 - **The durations of the past runs**: the time left of a synchronisation is learned from this application's own
   runs (`dependencies.md` R43), and the durations of the reference's runs say nothing of them.
-- **The saved descriptions of requests**: nothing in HERMES saves the description of a request yet
-  (`storage.md` § Out of scope); those of the reference stay in its archived database.
 - **The tokens of the trackers**: `hermes token set` asks for them (`skeleton.md` R9); nothing reads the
   reference's keyring entries.
 - **The roles and their passwords**: not exported. The owner works with one role, and creates the others again

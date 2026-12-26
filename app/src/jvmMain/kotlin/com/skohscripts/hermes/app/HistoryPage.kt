@@ -42,7 +42,7 @@ internal class Journal(private val store: LocalStore, profile: Profile, private 
 
         fun ok(text: String, item: Long? = null, request: Long? = null) = add(Outcome.OK, text, item, request)
 
-        fun info(text: String) = add(Outcome.INFO, text, null, null)
+        fun info(text: String, request: Long? = null) = add(Outcome.INFO, text, null, request)
 
         fun error(text: String, item: Long? = null) = add(Outcome.ERROR, text, item, null)
 

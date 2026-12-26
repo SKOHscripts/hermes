@@ -1,8 +1,9 @@
 package com.skohscripts.hermes.core
 
 /**
- * A request tracker: the requests of the stakeholders, read by their ID (providers R17, R18, R21). Every function
- * throws [TrackerException]; one whose capability the tracker lacks throws it before reading anything.
+ * A request tracker: the requests of the stakeholders, read by their ID (providers R17, R18, R21), whose description is
+ * the only thing written (R40). Every function throws [TrackerException]; one whose capability the tracker lacks throws
+ * it before reading anything.
  */
 interface RequestTracker {
     /** What the tracker supports beyond reading a request (R21). */
@@ -12,11 +13,21 @@ interface RequestTracker {
 
     /** The IDs of the leaves of the tree below request [id], depth first; none when it has no sub-request (R18). */
     suspend fun leafSubRequests(id: Long): List<Long>
+
+    /**
+     * Writes what [change] makes of the description that request [id] has now, guarded and saved before (providers R40);
+     * false when [change] answers `null`: there is nothing to write, and nothing is sent.
+     */
+    suspend fun updateDescription(id: Long, change: (String) -> String?): Boolean
 }
+
+/** Whether HERMES may write to this tracker: the profile asks for its steering section (links R28). */
+val RequestTracker.writes: Boolean get() = RequestCapability.DESCRIPTION_WRITES in capabilities
 
 /** What a request tracker supports beyond reading a request (decision 0005, providers R21). */
 enum class RequestCapability(val label: String) {
     SUB_REQUESTS("sub-requests"),
+    DESCRIPTION_WRITES("description writes"),
 }
 
 /**

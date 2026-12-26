@@ -121,5 +121,9 @@ class ProductProfileTest {
             problems(product(with(app, "{$wrong}"), requests, requests.replace("example\"", "other\"").replace("\"requests\", \"provider", "\"more\", \"provider"))),
         )
         assertEquals("ready", parseProduct(product(with(app, """{"workQueues": {"solvableState": "ready"}}"""), shared = wrong)).single().workQueues!!.solvableState)
+        // A section to write needs a tracker that HERMES may write to (R7).
+        val section = with(requests, """{"steeringSection": {"markers": {"start": "[s]", "end": "[e]"}, "finishedStatuses": ["Closed"]}}""")
+        assertEquals(listOf("product.trackers[1].context.steeringSection: needs the access write"), problems(product(app, section)))
+        assertEquals(listOf("Closed"), parseProduct(product(app, section.replace("\"role\"", "\"access\": \"write\", \"role\""))).requestTrackers.single().steeringSection!!.finishedStatuses)
     }
 }

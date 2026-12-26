@@ -160,7 +160,7 @@ configured address.
   request's method and path, the capabilities a write to the delivery tracker requires (`issues.write` or
   `repository.manage`), and the current role's capabilities, which the caller sets for the length of an interactive
   request and which are absent anywhere else (start-up, WALL-E, tests, batch runs). A refused request is not sent and
-  fails with "the current role may not write to the delivery tracker: it has none of the capabilities issues.write,
+  fails with "the current role may not write to the tracker: it has none of the capabilities issues.write,
   repository.manage. The personal token does not change this: the role is at fault." The GitLab connector declares
   one read-only path, `/api/graphql`, the query endpoint, where it sends queries only (R28): every other request it
   sends with a method other than GET, HEAD or OPTIONS is a write for the lock (GRD-09, GRD-17). While the dry run of
@@ -294,7 +294,7 @@ configured address.
   GitLab, start nothing, say "the tracker of the profile is <provider>: this command knows GitLab only", and exit 2: no
   token and no request leaves for the tracker.
 
-#### The request tracker (reads)
+#### The request tracker
 
 - **R17.** When HERMES reads a request, by its ID, the request-tracker connector answers with its ID, its subject, its
   status (the name of the status), its batch (the name of its project in the request tracker), its target version (the
@@ -308,9 +308,9 @@ configured address.
   request without children is a leaf, and a request five levels below the first is a leaf that is not read. The first
   request is never in the answer: a request without sub-requests has none. A child without an ID is left out (the read
   of LNK-12).
-- **R19.** Every request the Redmine connector sends is a `GET`, carries the key in the `X-Redmine-API-Key` header and
-  goes only to the configured address. When the tracker answers with a redirection (3xx), the read fails with an error
-  naming the target address, and the key is not sent to it. The connector offers no write.
+- **R19.** Every request the Redmine connector sends is a `GET`, or the `PUT` of R40, carries the key in the
+  `X-Redmine-API-Key` header and goes only to the configured address. When the tracker answers with a redirection (3xx),
+  the request fails with an error naming the target address, and the key is not sent to it.
 - **R20.** When a read of the request tracker fails, the error is one of these, its message never contains the key,
   it carries the description of R6, and the read was tried again as R7 says, every attempt giving up after 20 s
   (PRV-16 and PRV-17, for the request tracker):
@@ -327,24 +327,36 @@ configured address.
 
   The ID named is the one of the request being read, a sub-request included.
 - **R21.** When a caller asks a request-tracker connector what it supports, it gets its capabilities, among
-  "sub-requests"; reading a request needs none. The Redmine connector declares it. When a caller asks for the
-  sub-requests of a connector that does not declare it, the connector fails with "the tracker does not support
-  sub-requests" before it reads anything ([decision 0005](../decisions/0005-provider-capabilities.md)).
+  "sub-requests" and "description writes"; reading a request needs none. The Redmine connector declares the first, and
+  the second when it is given what R40 needs. When a caller asks for the sub-requests of a connector that does not
+  declare it, the connector fails with "the tracker does not support sub-requests" before it reads anything, and for a
+  description with "the tracker does not support description writes"
+  ([decision 0005](../decisions/0005-provider-capabilities.md)).
 - **R22.** HERMES has an in-memory request-tracker connector, seeded with requests, that declares no capability: it
   follows R17 for the requests it holds, answers "request #<id> was not found (HTTP 404)" for another, and R21. The
   same abstraction tests run on it and on the Redmine connector.
-- **R23.** HERMES has a synthetic Redmine for the tests, and later for the demo: a handler that answers the requests of
-  R17 and R18 the way Redmine does, over invented requests and their trees, only to its key. It answers 401 to another
-  key or none, 404 to a request it does not hold and to any other path, and 405 to a method other than `GET`, which it
-  counts as a write attempt; a request's children are in its answer only when the read asks for them and it has some;
+- **R23.** HERMES has a synthetic Redmine for the tests and the demo: a handler that answers the requests of R17, R18
+  and R40 the way Redmine does, over invented requests and their trees, only to its key. It answers 401 to another key
+  or none, 404 to a request it does not hold and to any other path. A `PUT` of the description alone answers 204 without
+  a body and moves the time of the last update; any other content answers 422, and any other method 405; each is counted
+  as a write attempt. A request's children are in its answer only when the read asks for them and it has some;
   a test can make it fail as the synthetic GitLab does (`skeleton.md` R18: a status, a body, a redirection) (PRV-13,
   the request tracker's side).
-- **R24.** When a profile has a `requestTracker` object, HERMES validates it with the rest of the profile
-  (`skeleton.md` R6): its `provider`, "redmine", and its `apiUrl`, the address of the tracker, whose trailing "/" is
-  removed; and its optional `followedFields`, the names of the custom fields that the sync of the links keeps
-  (`links.md` R8), `solvableStatuses`, at least one status, `versionLabelPrefix` and `relatedLinks`, which steer
-  what that sync writes (`links.md` R11 to R13). Any other key is refused, a key or a token first of all. A profile without the object is valid:
-  it has no request tracker.
+- **R24.** When a profile has a `requestTracker` object, HERMES validates it with the rest of the profile (`skeleton.md`
+  R6): its `provider`, "redmine", and its `apiUrl`, the address of the tracker, whose trailing "/" is removed; and its
+  optional `followedFields`, the names of the custom fields that the sync of the links keeps (`links.md` R8),
+  `solvableStatuses`, at least one status, `versionLabelPrefix` and `relatedLinks`, which steer what that sync writes
+  (`links.md` R11 to R13), and `steeringSection`, the section it writes in a request (`links.md` R27), with its two
+  `markers` and its `finishedStatuses`, at least one. Any other key is refused, a key or a token first of all. A profile
+  without the object is valid: it has no request tracker.
+- **R40.** When HERMES changes the description of a request, the only thing it ever writes there (GRD-01), the connector
+  reads the request again and gives its description, as it is now, to the caller, which answers the new text, or
+  nothing: nothing is sent then. Otherwise the description guard compares the two (`guards.md` R4), with the attachment
+  references that the connector declares, and refuses as in R12; the description before is handed to the backup of the
+  caller, which the store keeps under the address of the tracker and no project (GRD-14, `storage.md` R5), and a backup
+  that fails never blocks the write (GRD-15); then one `PUT` sends the description alone. It is not tried again (R7).
+  The role of the interactive request must have "repository.manage" (R14, `guards.md` R11), or nothing is read, saved or
+  sent. The errors are those of R20.
 
 #### The network of the application
 
@@ -519,6 +531,9 @@ configured address.
 - R18: a tree of three levels in the tracker's order, a request without children, a tree deeper than 5 levels, children
   under `subtasks`, a child without an ID (`RedmineTrackerTest.kt::readsTheLeavesOfTheSubRequestTree`).
 - R19: `RedmineTrackerTest.kt::sendsOnlyReadsWithTheKey`.
+- R40: the live text, what is sent, the fields that do not move, nothing to change, the three refusals of the guard, the
+  role, the capability, an unknown request, a backup that fails, a write not tried again
+  (`RedmineTrackerTest.kt::writesADescription`).
 - R20: every case of the table, none holding the key, the description of an HTTP status and of a failed connection, a
   read retried after failed connections and not after a time-out or a status
   (`RedmineTrackerTest.kt::mapsEveryErrorOfARead`).
@@ -562,10 +577,9 @@ configured address.
 Each feature of the inventory that this slice does not cover goes to the slice of the [plan](../plan/README.md),
 Phase 5, named here.
 
-- **The writes of the request-tracker connector**: the request section rewritten in a request's description, with the
-  request side of the guards (GRD-10, GRD-14) and of the role write lock: the next parts of the slice "Redmine
-  connector, links and sync". So are what the reads feed: choosing the followed custom fields by their names, case and
-  accents ignored (the rest of LNK-04), and the links made from the leaves (the rest of LNK-12).
+- **What the request-tracker connector feeds**: the section written in a request (GRD-10, GRD-14) is `links.md` R27 to
+  R29; the followed custom fields chosen by their names, case and accents ignored (the rest of LNK-04), and the links
+  made from the leaves (the rest of LNK-12), are `links.md` R8 and R9.
 - **The request tracker in the application**: resolving its key from the environment or the keyring, as the delivery
   tracker's token (`skeleton.md` R8), and building the connector from the profile: the same next parts, which bring the
   first page that reads requests. The synthetic Redmine is served over HTTP, with a demo seed, by the part whose page
@@ -649,17 +663,18 @@ Phase 5, named here.
   conformance replay of `guards/descriptionGuard.json` uses too; `WORK_ITEM_LINK`, an issue's or a work item's path,
   its declaration of a work-item link for the dependency run (`dependencies.md` § Business rules), which the replay of
   `conformance/fixtures/dependencies/` uses too.
-- **`core`**, `RequestTracker.kt`: the interface `RequestTracker` (`capabilities`, `request`, `leafSubRequests`), the
+- **`core`**, `RequestTracker.kt`: the interface `RequestTracker` (`capabilities`, `request`, `leafSubRequests`,
+  `updateDescription`), its extension `writes`, the
   enum `RequestCapability` and `Request` (R17). `TrackerError` gains `RequestNotFound`, and `NotSupported` also takes
   the name of a request-tracker capability.
 - **`providers`**, `Http.kt`: what both connectors share of R5 to R7, taken out of `GitLabTracker.kt`:
   `HttpClient.forTracker(retries)`, the derived client (no redirection followed, 20 s per attempt, reads retried), and
   `HttpClient.sendOrUnreachable(host, url, build)`, which sends one request and turns a failure before any answer into
   the "cannot reach" error with its description.
-- **`providers`**, `redmine/RedmineTracker.kt`: `RedmineTracker(apiUrl, apiKey, client, retries = 3)`. Every read goes
-  through `issue(id, children)`, which sends the `GET` with the key, maps the status to R20 and decodes the `issue`
-  object as JSON elements, since a custom field's value is a text, a list or nothing. `leafSubRequests` walks the tree
-  with one read per request, as the reference does.
+- **`providers`**, `redmine/RedmineTracker.kt`: `RedmineTracker(apiUrl, apiKey, client, retries = 3, descriptionWrites =
+  null)`. Every request goes through `send`, which adds the key and maps the status to R20, and every read through
+  `issue(id, children)`, which decodes the `issue` object as JSON elements, since a custom field's value is a text, a
+  list or nothing. `leafSubRequests` walks the tree with one read per request, as the reference does.
 - **`conformance`**, `FakeRedmine.kt`: `FakeRedmine(apiKey)` (R23), a pure handler like `FakeGitLab`, seeded with
   `addRequest(request, parent = null)`; it shares `FakeResponse` and `Fault`. `InMemoryRequestTracker.kt`:
   `InMemoryRequestTracker(requests)` (R22).
@@ -710,6 +725,7 @@ String) -> Unit)`, an empty list for no section. `CurrentRole(capabilities: Set<
 |---|---|---|
 | `request(id)` | one request (R17) | none |
 | `leafSubRequests(id)` | the IDs of the leaves below the request, none when it has no sub-request (R18) | sub-requests |
+| `updateDescription(id, change)` | whether the description was written, `change` giving the new text from the live one (R40) | description writes |
 
 `Request(id: Long, subject: String = "", status: String = "", batch: String = "", targetVersion: String? = null,
 closedAt: String? = null, updatedAt: String? = null, description: String = "", customFields: Map<String, String> = {})`.
@@ -720,6 +736,7 @@ Redmine requests, under the address of the profile:
 |---|---|
 | `request` | `GET /issues/<id>.json` |
 | `leafSubRequests` | `GET /issues/<id>.json?include=children`, for the request and for each sub-request down to level 4 |
+| `updateDescription` | `GET`, then `PUT /issues/<id>.json` with `{"issue": {"description": "<text>"}}` |
 
 **Profile keys** (R24), in the optional `requestTracker` object of a profile:
 
@@ -731,6 +748,10 @@ Redmine requests, under the address of the profile:
 | `requestTracker.solvableStatuses` | list of strings, at least one | no | the statuses of a resolved request (`links.md` R11); "Resolved" and "Closed" by default |
 | `requestTracker.versionLabelPrefix` | string | no | the prefix of the version labels (`links.md` R12); none written without it |
 | `requestTracker.relatedLinks` | boolean | no | the related marks (`links.md` R13); `true` by default |
+| `requestTracker.steeringSection` | object | no | the section written in the requests (`links.md` R27, R28); none written without it |
+| `requestTracker.steeringSection.markers` | object | yes | the two lines around the section, `start` and `end`, such as `<!-- STEERING-REQUEST:START -->` |
+| `requestTracker.steeringSection.finishedStatuses` | list of strings, at least one | yes | how the statuses of a request that is no longer written to start (`guards.md` R10); no default, as each instance has its own |
+| `requestTracker.steeringSection.<text>` | string | no | `title`, `field`, `value`, `finalPriority`, `modified`, `stakeholder`, `priority`, `comment` and `syncLine`: the words of the section; "Priorities (synchronised - do not edit by hand)", "Field", "Value", "Final priority", "Modified in the request tracker", "Stakeholder", "Priority", "Comment" and "Last synchronised:" by default |
 
 GitLab requests, under the API address, `<project>` URL-encoded:
 
@@ -778,7 +799,7 @@ read `repository(owner, name)`:
 | R1 to R8, R10, R11, R15 | `GitLabTracker.kt`, `WorkItem.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt`, `ConformanceReplayTest.kt` |
 | R9, R12 to R14 | `DeliveryTracker.kt::checkWriteLock`, `DeliveryTracker.kt::guardDescription`, `GitLabTracker.kt`, `InMemoryTracker.kt` | `TrackerContractTest.kt`, `GitLabTrackerTest.kt` |
 | R16 | `InMemoryTracker.kt` | `TrackerContractTest.kt` |
-| R17 to R21 | `RequestTracker.kt`, `RedmineTracker.kt`, `Http.kt` | `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt` |
+| R17 to R21, R40 | `RequestTracker.kt`, `RedmineTracker.kt`, `Http.kt` | `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt` |
 | R22 | `InMemoryRequestTracker.kt` | `RequestTrackerContractTest.kt` |
 | R25 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R26 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
