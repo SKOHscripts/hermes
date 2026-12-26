@@ -19,7 +19,7 @@ Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
 agents), [0005](../decisions/0005-provider-capabilities.md) (capabilities),
 [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (corrected dates, origin of the figures),
-[0021](../decisions/0021-requests-are-followed-not-planned.md) (the requests are another team's).
+[0022](../decisions/0022-each-tracker-chooses-its-parts.md) (the parts of the steering each tracker takes part in).
 
 ## 1. Business need
 
@@ -95,14 +95,17 @@ taken alone.
     under "What it does", it names the reads only, "Reads the linked requests." and "Refreshes the cache.". The header
     does not show the chip "Dry run", and the start does not say that nothing is written because of it.
 
-- **R48.** (lot 1) When a tracker has the role "requests", HERMES follows what it holds and never plans it: another team
-  schedules and develops it. Wherever this document says "the trackers" of a figure, a list, a queue, a release, a
-  person or a proposal between two trackers (R13 to R17, R21 to R46), it means the delivery trackers. A request is in
-  no queue of "To do", no count of open, closed or delivered work, no release, no pace, no capacity, no forecast and no
-  load by person, and the filter "Tracker" does not offer its tracker. HERMES shows it on the links (`links.md`), as
-  what a work item waits for (`work-queues.md` R9), and with the priorities of its stakeholders
-  (`collaborative-priorities.md`). The page "Product" lists its tracker with its access and its last reading, without
-  figures of work.
+- **R48.** (lot 1) When the profile lists a tracker, its `parts` say which parts of the steering it takes part in
+  (§ Interfaces): `backlog`, `queues`, `releases`, `report`, `load` and `links`. Without the key, a tracker of the role
+  "delivery" takes part in all of them, and one of the role "requests" in `links` only. Wherever this document says "the
+  trackers" of a list, a figure, a queue, a release, a person or a proposal, it means those that take part in it.
+  - A part lists, counts, orders and forecasts nothing of a tracker that is not in it, and its filter "Tracker" does not
+    offer that tracker. One line under the title of the page names what is left out: "Not in this page, by the profile:
+    <names>."
+  - What a work item waits for is named whatever the parts of the tracker that holds it (`work-queues.md` R9): the
+    blocker takes no place in a queue.
+  - A part that the connector of the tracker cannot feed is refused: "product.trackers[2].parts: the redmine connector
+    does not give queues". The settings page shows one box for each part, that one greyed with its reason.
 
 #### Reading the trackers (lot 1)
 
@@ -394,8 +397,9 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   `::reachesTheProductForTheTexts`, `::goesBackToItsOwnHistoryWhenTheProductHarms`.
 - R40, R41, R42: `ProductLearningTest.kt::suggestsTheWordsOfTheTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`,
   `OriginTest.kt::saysTheShareOfEachTracker`.
-- R48: a request tracker changes no queue, no count, no pace and no date, and the filter does not offer it
-  (`ProductPagesTest.kt::followsTheRequestsWithoutPlanningThem`).
+- R48: the defaults of each role, a delivery tracker left out of "To do" and a request tracker put in it, the line that
+  names what is left out, a blocker still named, and a part refused with its connector
+  (`ProductPagesTest.kt::coversTheTrackersOfEachPart`, `ProductProfileTest.kt::refusesAPartTheConnectorLacks`).
 - R43 to R47: `ProductPagesTest.kt::filtersByTracker`, `::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
   `::reportsTheProduct`, `::saysWhatAProviderLacks`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
@@ -496,7 +500,17 @@ The profile, in place of `deliveryTracker` and `requestTracker`:
 | `apiUrl`, `project` | the address and the project | required | the pair is unique |
 | `role` | `delivery` or `requests` | `delivery` | one `delivery` at least |
 | `access` | `read` or `write` (R7) | `read` | |
+| `parts` | the parts of the steering it takes part in (R48) | all for `delivery`, `links` for `requests` | one at least, among the table below |
 | `context` | what differs from the shared conventions (R5) | nothing | the keys below |
+
+| Part | What it covers |
+|---|---|
+| `backlog` | the work items, their categorisation, their themes and the health of the backlog |
+| `queues` | "To do" and the order of the work |
+| `releases` | the milestones, their readiness, the pace, the forecasts and the release notes |
+| `report` | the weekly report |
+| `load` | the load by person (`machine-learning.md` R33) |
+| `links` | the links between requests and work items, and between two trackers (R18 to R24) |
 
 A `context` may hold `dependencies`, `workQueues` and `categorisation.criteria` as they are at the top of the profile,
 and `priorityRanks` (R15), `equivalents` (R16), `notDelivered` (R12) and `weightUnit` (`points`, `hours` or `none`,
@@ -577,8 +591,9 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
   a label "ready" to add in the three repositories.
 - **One block by tracker before one list** (2026-12-26, the owner's choice, R43): without the common scale of lot 2, a
   merged list would order states and priorities that nothing compares yet. Rejected: moving the scale to lot 1.
-- **The requests are followed, never planned** (2026-12-26, the owner's choice, R48, decision 0021): the role of a
-  tracker says who does the work, so no page needs a filter to be right.
+- **The parts of a tracker are a setting, not a consequence of its role** (2026-12-26, the owner's choice, R48, decision
+  0022): the owner's request tracker is another team's work and only followed, but this is their case. The role gives
+  the default. What a model learns from is chosen elsewhere (`machine-learning.md` R67).
 - **The place of the lots** (2026-12-26, the owner's choice): lot 1 in Phase 7 with #46; lots 2 and 3 in Phase 8, the
   second before the waves of 0018.
 - **A blocker without a common native link is written where the team reads it** (2026-12-26, the owner's choice): in the
@@ -592,7 +607,10 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 
 ### Open questions
 
-None. The owner answered the five that were open on 2026-12-26: they are in "Decisions and pitfalls".
+- **The list of the parts and their defaults** (R48): the owner asked for the setting on 2026-12-26; the six parts are a
+  proposal, to approve before the code (#284).
+
+The owner answered the five others on 2026-12-26: they are in "Decisions and pitfalls".
 
 ### Impacts on existing specs
 

@@ -1,6 +1,9 @@
 # The requests are followed, never planned
 
-Status: accepted on 2026-12-26. Issue: #257.
+Status: superseded by 0022 on 2026-12-26. Issue: #257.
+
+It made a rule of what is one installation's choice. [0022](0022-each-tracker-chooses-its-parts.md) makes it a setting
+of each tracker, whose default is the case described here.
 
 Completes [0019](0019-one-product-several-trackers.md), which gives a tracker of a product the role "delivery" or
 "requests". Specs: [`product.md`](../spec/product.md) R48, [`links.md`](../spec/links.md),
