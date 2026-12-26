@@ -23,3 +23,5 @@ kotlin {
         }
     }
 }
+
+apply(from = "../gradle/third-party-notices.gradle.kts")

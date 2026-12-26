@@ -1,0 +1,41 @@
+# The works of others that HERMES ships, one per line (docs/spec/build.md R15): where | work | licence | file of its text.
+# where: app, the application image; wall-e, the native binary; or both, separated by a comma.
+# work: "group:" or "group:name", the start of the libraries it stands for; without a colon, a work that is no library.
+# file: from the root of the repository. Without one, the text is in the jar of the library.
+# The build fails when a library has no line here, and when a line stands for no library.
+app | app.cash.sqldelight: | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app | at.favre.lib: | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app | com.fasterxml:aalto-xml | Apache-2.0 |
+app | com.github.hypfvieh:dbus-java | MIT | gradle/third-party/dbus-java.txt
+app | com.github.javakeyring:java-keyring | BSD-3-Clause | gradle/third-party/java-keyring.txt
+app | com.github.rzymek:opczip | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app | com.typesafe:config | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app | commons-codec: | Apache-2.0 |
+app | commons-io: | Apache-2.0 |
+app | commons-logging: | Apache-2.0 |
+app | de.rototor.pdfbox:graphics2d | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app | de.swiesend:secret-service | MIT | gradle/third-party/secret-service.txt
+app | io.github.openhtmltopdf: | LGPL-2.1-or-later |
+app | io.github.willena:sqlite-jdbc | Apache-2.0 and BSD-2-Clause |
+app, wall-e | io.ktor: | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app | net.java.dev.jna: | LGPL-2.1-or-later or Apache-2.0 |
+app | org.apache.commons: | Apache-2.0 |
+app | org.apache.pdfbox: | Apache-2.0 |
+app | org.codehaus.woodstox:stax2-api | BSD-2-Clause |
+app | org.commonmark: | BSD-2-Clause |
+app | org.dhatim:fastexcel | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app | org.jetbrains.kotlin: | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app, wall-e | org.jetbrains.kotlinx: | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app | org.jetbrains:annotations | Apache-2.0 | gradle/third-party/apache-2.0.txt
+app | org.jsoup:jsoup | MIT |
+app | org.slf4j: | MIT |
+app | pt.davidafsilva.apple:jkeychain | BSD-2-Clause |
+app | SQLite (in sqlite-jdbc) | public domain |
+app | SQLite3 Multiple Ciphers (in sqlite-jdbc) | MIT | gradle/third-party/sqlite3-multiple-ciphers.txt
+app | Inter, the font of the pages | OFL-1.1 | wip/tools/suite/fonts/OFL-Inter.txt
+app | JetBrains Mono, the font of the figures | OFL-1.1 | wip/tools/suite/fonts/OFL.txt
+app | OpenJDK 21, the Java runtime | GPL-2.0 with the Classpath Exception (texts in lib/runtime/legal) |
+wall-e | curl (in ktor-client-curl) | curl | gradle/third-party/curl.txt
+wall-e | OpenSSL (in ktor-client-curl) | Apache-2.0 | gradle/third-party/apache-2.0.txt
+wall-e | nghttp2 (in ktor-client-curl) | MIT | gradle/third-party/nghttp2.txt
+wall-e | Kotlin/Native standard library and runtime | Apache-2.0 | gradle/third-party/kotlin-notice.txt

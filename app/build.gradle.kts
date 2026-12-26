@@ -85,6 +85,8 @@ val jlinkRuntime = tasks.register<Exec>("jlinkRuntime") {
     )
 }
 
+apply(from = "../gradle/third-party-notices.gradle.kts")
+
 tasks.register<Exec>("packageAppImage") {
     group = "distribution"
     description = "Writes the application image to app/build/jpackage/hermes/ (docs/spec/build.md R6)."
@@ -101,7 +103,12 @@ tasks.register<Exec>("packageAppImage") {
     inputs.property("version", version)
     outputs.dir(appImage)
     doFirst { appImage.get().asFile.deleteRecursively() } // jpackage refuses an existing image
-    doLast { exampleProfiles.copyRecursively(appImage.get().asFile.resolve("hermes/profiles")) }
+    val notices = tasks.named("thirdPartyNotices").map { it.outputs.files.singleFile }
+    inputs.files(notices)
+    doLast {
+        exampleProfiles.copyRecursively(appImage.get().asFile.resolve("hermes/profiles"))
+        notices.get().copyTo(appImage.get().asFile.resolve("hermes/THIRD-PARTY-NOTICES.txt"))
+    }
     executable = "${jdkHome.get()}/bin/jpackage"
     args(
         "--type", "app-image", "--name", "hermes", "--app-version", version.get(),

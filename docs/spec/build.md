@@ -103,8 +103,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **R10.** When the owner starts "HERMES release" from the Actions tab on `main` with a version `X.Y.Z`, the workflow
   first runs the release gate (R11); if it passes, it builds and tests both targets on the commit it checked (R8 minus
   the artefact retention and the browser check of the pages), then publishes in one step the tag `vX.Y.Z` on that commit
-  and a GitHub release named "HERMES X.Y.Z" with three files: `hermes-X.Y.Z-linux-x64.tar.gz` (the image of R6),
-  `wall-e-X.Y.Z-linux-x64` (the binary of R7, executable) and `SHA256SUMS`. Its notes are the version's section of
+  and a GitHub release named "HERMES X.Y.Z" with four files: `hermes-X.Y.Z-linux-x64.tar.gz` (the image of R6),
+  `wall-e-X.Y.Z-linux-x64` (the binary of R7, executable), `wall-e-X.Y.Z-THIRD-PARTY-NOTICES.txt` (R15) and
+  `SHA256SUMS`. Its notes are the version's section of
   `CHANGELOG.md` (R12).
 - **R11.** The release gate refuses the release, before any build and with the reason in the run's log, when: the run
   is not on `main`; the version is not three numbers `X.Y.Z`; it differs from `hermes.version`; the tag `vX.Y.Z`
@@ -127,6 +128,12 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **R14.** After "HERMES release" has published a version, it marks the merged release pull request as tagged (its
   label `autorelease: pending` becomes `autorelease: tagged`), so that the next release pull request can open.
+- **R15.** The build writes the notices of what each release file ships of the works of others,
+  `THIRD-PARTY-NOTICES.txt`: the list of these works, each library with the version the build resolved, and their
+  licence; then the text of each licence and notice, once, with the works it stands for. The image of R6 holds its own
+  at its root; that of WALL-E is a file of the release (R10). `./gradlew check` writes both, and fails when a library
+  has no line in `gradle/third-party/works.txt`, "third-party: <library> is in <app or wall-e> and has no line in
+  gradle/third-party/works.txt", or when a line stands for no library any more.
 
 ### Business rules and data
 
@@ -191,8 +198,12 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `storage.md` § Decisions), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
   are refused. The rule applies to what HERMES distributes: the libraries in the application image and those linked
   into WALL-E; a test-only dependency is listed with its licence but not refused (§ Decisions). A pull request that
-  adds a library adds its row above and its catalog comment, and lists its new transitive dependencies
-  (`./gradlew :<module>:dependencies`) with their licences.
+  adds a library adds its row above and its catalog comment, and one line in `gradle/third-party/works.txt` for each
+  library it brings to a release file, which R15 asks for.
+- **`gradle/third-party/works.txt`** gives one line per work: the release files that ship it (`app`, `wall-e`), the
+  start of the libraries it stands for (`io.ktor:`) or, without a colon, the name of a work that is no library (a font,
+  the Java runtime, what a library embeds), its licence, and the file of its text when no jar holds it. The texts that
+  the jars hold are read from them.
 - **Version numbers.** `X.Y.Z`, final releases only (the versions script of wip reads only `vX.Y.Z` tags). HERMES stays on `0.y.z`
   until it replaces the reference implementation: the walking skeleton is `0.1.0`, each slice of Phase 5 raises the
   minor, as does what Phase 6 releases before the cutover, and `1.0.0` is the cutover release (Phase 6). `main`
@@ -277,6 +288,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   the release pull request of `0.2.0`, opened by "HERMES release PR" (seen on GitHub on 2026-12-24, not by a unit
   test).
 - R13: `tools/test_release.py::ReleaseTest.test_release_files_name_the_last_release`.
+- R15: `check` runs `thirdPartyNotices` in `app` and in `wall-e`; the implementing pull request shows it failing once on
+  a line removed on purpose. The release holds the files, and each text the table names exists
+  (`tools/test_release.py::ReleaseTest.test_release_files_carry_the_notices`).
 - R14: the release pull request of `0.2.0` carries `autorelease: tagged` since its release (seen on GitHub on
   2026-12-24).
 
@@ -291,9 +305,10 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **An automatic check of the Kairos versions.** Until the included build exists, equality with Kairos rests on the
   rule above, on review, and on the acceptance step of `skeleton.md` (A5). Reading Kairos's catalog over the network
   in CI was rejected (§ Decisions).
-- **An automatic licence check**: rejected for now (§ Decisions); review enforces the list.
-- **A third-party notices file** in the release files: before the first release meant for users, the cutover. The
-  jars in the image keep their own licence and notice files.
+- **An automatic check of what a licence allows**: rejected for now (§ Decisions); review enforces the list. R15 checks
+  that every library shipped has a licence written down, not that this licence is right.
+- **What the libraries embed**, found by the build: the lines of curl, OpenSSL and nghttp2 (in the Curl engine) and of
+  SQLite (in sqlite-jdbc) are written by hand, to read again when one of the two libraries changes.
 - **Code signing** of the release files: no user needs it yet; `SHA256SUMS` lets a user check a download.
 
 ## 2. Technical solution
@@ -364,7 +379,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     hermes-$VERSION-linux-x64.tar.gz hermes` and the renamed binary, uploaded as run artefacts.
   - `publish`, `needs: [gate, jvm, native]`, `contents: write` and `pull-requests: write`: downloads the artefacts,
     writes `SHA256SUMS`, then `gh release create "v$VERSION" --target "$SHA" --title "HERMES $VERSION" --notes-file
-    release-notes.md` with the three files. `gh release create` creates the tag, so a failure before this step leaves
+    release-notes.md` with the four files. `gh release create` creates the tag, so a failure before this step leaves
     nothing behind. Then it creates the label `autorelease: tagged` when it is missing and moves each merged pull
     request from `autorelease: pending` to it (R14).
 - **`release-please.yml`** ("HERMES release PR"), on a push to `main` and on demand, permissions `contents: write`,
@@ -417,6 +432,7 @@ None.
 | R10, R11 | `.github/workflows/release.yml` | the release `v0.1.0` and one refused run |
 | R12 | `.github/workflows/release-please.yml`, `release-please-config.json` | `tools/test_release.py::ReleaseTest.test_release_please_proposes_the_version_of_main`, the release pull request of `0.2.0` |
 | R13 | `release-please-config.json`, `.release-please-manifest.json`, `version.txt`, `CHANGELOG.md` | `tools/test_release.py::ReleaseTest.test_release_files_name_the_last_release` |
+| R15 | `gradle/third-party-notices.gradle.kts`, `gradle/third-party/works.txt`, `app/build.gradle.kts`, `wall-e/build.gradle.kts`, `.github/workflows/release.yml` | the task `thirdPartyNotices` in `check`, `tools/test_release.py::ReleaseTest.test_release_files_carry_the_notices` |
 | R14 | `.github/workflows/release.yml` | the label of the release pull request of `0.2.0` after its release |
 
 ### Decisions and pitfalls
@@ -518,6 +534,10 @@ None.
   and the rule as first written refused EPL-1.0 without saying whether tests count. The curl licence is listed for the
   same reason: the static libcurl of the Curl engine, chosen above, ships in WALL-E. Rejected: `kotlin-test-testng`
   (Apache-2.0, but it changes the JVM test runner of every module); JUnit 5 (EPL-2.0, not on the list either).
+- **The licences are written in a table, not read from Maven Central** (2026-12-26, #278): twenty of the libraries name
+  their licence only in a parent file, and reading those files would add some fifty checksums to
+  `gradle/verification-metadata.xml`, to renew at each version. One line stands for a whole family (`io.ktor:`), so a
+  new version changes nothing in the table. Rejected: a licence-report plugin, as below.
 - **No automatic licence check** (2026-12-17): about fifteen artefacts, each added by a reviewed pull request with its
   licence. Rejected: a licence-report plugin, one more build plugin whose Gradle 9 support must be followed. To reopen
   when the dependencies stop being reviewable by hand.
