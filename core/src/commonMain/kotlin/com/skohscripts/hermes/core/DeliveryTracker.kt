@@ -197,6 +197,8 @@ sealed class TrackerError(val message: String) {
         "the current role may not write to the delivery tracker: it has none of the capabilities " +
             required.sorted().joinToString(", ") + ". The personal token does not change this: the role is at fault.",
     )
+    /** The profile gives [tracker] the access "read" (product R7). */
+    class ReadOnly(tracker: String) : TrackerError("$tracker is read-only in the profile")
     class DryRun : TrackerError("the dry run is on: nothing is written to the delivery tracker")
 }
 

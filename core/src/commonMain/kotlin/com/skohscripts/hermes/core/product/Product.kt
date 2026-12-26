@@ -1,0 +1,149 @@
+package com.skohscripts.hermes.core.product
+
+import com.skohscripts.hermes.core.profile.ADDRESS
+import com.skohscripts.hermes.core.profile.Access
+import com.skohscripts.hermes.core.profile.GITHUB
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.ProfileException
+import com.skohscripts.hermes.core.profile.ProfileRule
+import com.skohscripts.hermes.core.profile.RequestTrackerSettings
+import com.skohscripts.hermes.core.profile.ValueType
+import com.skohscripts.hermes.core.profile.checkObject
+import com.skohscripts.hermes.core.profile.decodeProfile
+import com.skohscripts.hermes.core.profile.parseJson
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * What a profile describes (product R1): the delivery [trackers], each as a whole profile, the shared conventions with
+ * its own over them (R5), whose `deliveryTracker` holds its name and its access; and the [requestTrackers].
+ */
+data class Product(val name: String, val trackers: List<Profile>, val requestTrackers: List<RequestTrackerSettings>) {
+    /** The profile of the one tracker of the product, with its request tracker if any. */
+    // shortcut: the pages read one tracker; every caller goes with the reading of several (product R8, R43, #257).
+    fun single(): Profile = trackers.singleOrNull()?.takeIf { requestTrackers.size <= 1 }
+        ?: throw ProfileException(listOf("product: this version reads one delivery tracker and at most one request tracker"))
+}
+
+/** The keys of one tracker of a product, as data (product § Interfaces); profiles/profile.schema.json says the same (ProfileFilesTest). */
+val TRACKER_RULES: List<ProfileRule> = listOf(
+    ProfileRule("name", ValueType.STRING, required = true, pattern = "^[a-z0-9-]*$", minLength = 1, maxLength = 16),
+    ProfileRule("provider", ValueType.STRING, required = true, allowed = listOf("gitlab", GITHUB, "redmine")),
+    ProfileRule("apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
+    ProfileRule("project", ValueType.STRING, required = true, minLength = 1, maxLength = 255),
+    ProfileRule("role", ValueType.STRING, required = false, allowed = listOf(DELIVERY, REQUESTS)),
+    ProfileRule("access", ValueType.STRING, required = false, allowed = listOf("read", "write")),
+)
+
+/** The most trackers a product lists (product R1). */
+const val MAX_TRACKERS = 20
+
+private const val DELIVERY = "delivery"
+private const val REQUESTS = "requests"
+private const val LISTED = "product.trackers"
+
+/** The providers of each role: the connectors that HERMES has. */
+private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to listOf("redmine"))
+
+/** What the context of a delivery tracker may change (product § Interfaces), and that of a request tracker. */
+private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria")
+private val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "versionLabelPrefix", "relatedLinks")
+
+/** One tracker as the profile lists it, once its own keys are checked. */
+private class Listed(val at: String, json: JsonObject) {
+    val name = json.text("name")
+    val role = json.text("role").ifEmpty { DELIVERY }
+    val access = if (json.text("access") == "write") Access.WRITE else Access.READ
+    val address = json.filterKeys { it in setOf("provider", "apiUrl", "project") }
+    val place = json.text("apiUrl").removeSuffix("/") to json.text("project")
+    val context = json["context"] as? JsonObject ?: NOTHING
+}
+
+private val NOTHING = JsonObject(emptyMap())
+
+private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content.orEmpty()
+
+/** Reads a profile of either form (product R1), listing every problem as `parseProfile` does. */
+fun parseProduct(text: String): Product {
+    val root = parseJson(text)
+    if (root !is JsonObject || "product" !in root) return decodeProfile(root).let { Product(it.name, listOf(it), listOfNotNull(it.requestTracker)) }
+    if ("deliveryTracker" in root || "requestTracker" in root) {
+        throw ProfileException(listOf("product: a profile lists its trackers in product, or names them in deliveryTracker and requestTracker, not both"))
+    }
+    val (delivery, requests) = listed(root.getValue("product")).partition { it.role == DELIVERY }
+    val problems = linkedSetOf<String>()
+    var shared = emptySet<String>()
+
+    /** The profile of [tracker] alone, with [context] over the shared conventions, and with [request] if any; each problem names its tracker, unless it is one of the [shared] ones. */
+    fun alone(tracker: Listed, request: Listed? = requests.firstOrNull(), context: JsonObject = tracker.context): Profile? {
+        val trackers = mapOf("deliveryTracker" to JsonObject(tracker.address)) +
+            listOfNotNull(request?.let { "requestTracker" to JsonObject(it.context + (it.address - "project")) })
+        return try {
+            decodeProfile(JsonObject(root - "product" + trackers).under(context))
+        } catch (e: ProfileException) {
+            problems += e.problems.map { problem ->
+                when (problem.substringBefore('.')) {
+                    "deliveryTracker" -> "${tracker.at}.${problem.substringAfter('.')}"
+                    "requestTracker" -> "${request!!.at}.context.${problem.substringAfter('.')}"
+                    else -> if (problem in shared || context.isEmpty()) problem else "${tracker.at}.context.$problem"
+                }
+            }
+            null
+        }
+    }
+
+    // What is wrong without any context is wrong in the shared conventions, unless every context puts it right.
+    alone(delivery.first(), context = NOTHING)
+    shared = problems.toSet()
+    problems.clear()
+    val profiles = delivery.map { tracker ->
+        alone(tracker)?.let { it.copy(deliveryTracker = it.deliveryTracker.copy(access = tracker.access, name = tracker.name)) }
+    }
+    val requestTrackers = requests.map { alone(delivery.first(), it)?.requestTracker }
+    if (problems.isNotEmpty()) throw ProfileException(problems.toList())
+    return Product(profiles.first()!!.name, profiles.filterNotNull(), requestTrackers.filterNotNull())
+}
+
+/** The trackers that [product] lists, each with its own keys checked (product § Interfaces). */
+private fun listed(product: JsonElement): List<Listed> {
+    val trackers = (product as? JsonObject)?.get("trackers")
+    val problems = mutableListOf<String>()
+    when {
+        product !is JsonObject -> problems += "product: expected an object"
+        trackers == null -> problems += "$LISTED: required key missing"
+        trackers !is JsonArray -> problems += "$LISTED: expected a list"
+        trackers.size !in 1..MAX_TRACKERS -> problems += "$LISTED: must hold from 1 to $MAX_TRACKERS items"
+    }
+    (product as? JsonObject)?.keys.orEmpty().filter { it != "trackers" }.forEach { problems += "product.$it: unknown key" }
+    if (problems.isNotEmpty()) throw ProfileException(problems)
+
+    val read = (trackers as JsonArray).mapIndexed { index, json ->
+        val at = "$LISTED[$index]"
+        val own = mutableListOf<String>()
+        checkObject(if (json is JsonObject) JsonObject(json - "context") else json, "", own, TRACKER_RULES)
+        problems += own.map { if (it.startsWith("$:")) at + it.drop(1) else "$at.$it" }
+        if (own.isNotEmpty()) return@mapIndexed null
+        json as JsonObject
+        Listed(at, json).also { tracker ->
+            val providers = PROVIDERS.getValue(tracker.role)
+            if (json.text("provider") !in providers) problems += "$at.provider: a tracker of role ${tracker.role} must be one of: ${providers.joinToString()}"
+            if ("context" in json && json["context"] !is JsonObject) problems += "$at.context: expected an object"
+            val allowed = if (tracker.role == DELIVERY) DELIVERY_CONTEXT else REQUESTS_CONTEXT
+            // A key of the first level, or the keys under it when the tracker may change some of them only.
+            val changed = tracker.context.flatMap { (key, value) -> if (key !in allowed && value is JsonObject && allowed.any { it.startsWith("$key.") }) value.keys.map { "$key.$it" } else listOf(key) }
+            problems += changed.filter { it !in allowed }.map { "$at.context.$it: a tracker may not change this key" }
+        }
+    }.filterNotNull()
+    problems += read.groupBy { it.name }.filterValues { it.size > 1 }.keys.map { "product: two trackers share the name $it" }
+    problems += read.groupBy { it.place }.values.filter { it.size > 1 }.map { "product: ${it[0].name} and ${it[1].name} are the same project" }
+    if (problems.isEmpty() && read.none { it.role == DELIVERY }) problems += "product: one tracker at least has the role delivery"
+    if (problems.isNotEmpty()) throw ProfileException(problems)
+    return read
+}
+
+/** This object with those of [context] over it, key by key (product R5): a list or a text replaces the whole one. */
+private fun JsonObject.under(context: JsonObject): JsonObject = JsonObject(
+    this + context.mapValues { (key, value) -> (this[key] as? JsonObject)?.let { own -> (value as? JsonObject)?.let(own::under) } ?: value },
+)

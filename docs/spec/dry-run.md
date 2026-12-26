@@ -247,10 +247,10 @@ still asks first.
   - `dryRunPages`: `GET /sync/held` and `POST /sync/dry-run`; `plannedWrites`, the list that this page and the preview
     share;
   - `differingLines(before, after)`: both texts without their common first lines, then without their common last lines.
-- `core`, `HeldTracker.kt`: `HeldTracker(inner, held)`, a `DeliveryTracker` in front of another one: it asks `held` at
-  each write and fails with `TrackerError.DryRun`, before the connector asks the role lock, takes a backup or sends
-  anything. It knows the interface alone, so it holds for any connector. No member is delegated with `by`: a write
-  added to `DeliveryTracker` does not compile there until it is held back.
+- `core`, `HeldTracker.kt`: `HeldTracker(inner, refusal, held)`, a `DeliveryTracker` in front of another one: it asks
+  `held` at each write and fails with `refusal`, `TrackerError.DryRun` by default, before the connector asks the role
+  lock, takes a backup or sends anything. It knows the interface alone, so it holds for any connector. No member is
+  delegated with `by`: a write added to `DeliveryTracker` does not compile there until it is held back.
 - `core`, `PlanningTracker.kt`: `PlannedChange` gains the creation and the change of a milestone, and the creation, the
   renaming and the deletion of a label; only the comment stays refused. What it read once is not read again, the list
   of the work items apart.

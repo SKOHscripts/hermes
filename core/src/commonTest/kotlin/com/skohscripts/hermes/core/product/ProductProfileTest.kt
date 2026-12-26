@@ -1,0 +1,124 @@
+package com.skohscripts.hermes.core.product
+
+import com.skohscripts.hermes.core.profile.Access
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.ProfileException
+import com.skohscripts.hermes.core.profile.RequestTrackerSettings
+import com.skohscripts.hermes.core.profile.parseProfile
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+class ProductProfileTest {
+    private val app = """{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4/", "project": "example-group/app", "access": "write"}"""
+    private val site = """{"name": "site", "provider": "github", "apiUrl": "https://api.github.com", "project": "example-org/site"}"""
+    private val requests = """{"name": "requests", "provider": "redmine", "apiUrl": "https://requests.example.org/", "project": "example", "role": "requests"}"""
+    private val queues = """"workQueues": {"solvableState": "state::ready", "stateQueues": {"development": ["state::doing"], "toSpecify": ["state::idea"]}}"""
+
+    private fun product(vararg trackers: String, shared: String = "") =
+        """{"name": "team-1", "product": {"trackers": [${trackers.joinToString()}]}${if (shared.isEmpty()) "" else ", $shared"}}"""
+
+    /** [tracker] with [context]. */
+    private fun with(tracker: String, context: String) = tracker.dropLast(1) + ", \"context\": $context}"
+
+    private fun problems(text: String) = assertFailsWith<ProfileException>(text) { parseProduct(text) }.problems
+
+    /** product R1, R3: the trackers of a product, each with its name, its address and its access, "read" unless the profile says "write"; this version reads one of them. */
+    @Test
+    fun readsAProduct() {
+        val product = parseProduct(product(app, site, with(requests, """{"followedFields": ["Customer"]}"""), shared = queues))
+        assertEquals("team-1", product.name)
+        assertEquals(
+            listOf(
+                DeliveryTrackerSettings("gitlab", "https://gitlab.example.org/api/v4", "example-group/app", Access.WRITE, "app"),
+                DeliveryTrackerSettings("github", "https://api.github.com", "example-org/site", Access.READ, "site"),
+            ),
+            product.trackers.map { it.deliveryTracker },
+        )
+        assertEquals(listOf(RequestTrackerSettings("redmine", "https://requests.example.org", listOf("Customer"))), product.requestTrackers)
+        assertEquals(List(2) { "state::ready" }, product.trackers.map { it.workQueues?.solvableState })
+
+        val refusal = listOf("product: this version reads one delivery tracker and at most one request tracker")
+        assertEquals(refusal, assertFailsWith<ProfileException> { product.single() }.problems)
+        val one = parseProduct(product(site, requests)).single()
+        assertEquals("site" to "https://requests.example.org", one.deliveryTracker.name to one.requestTracker?.apiUrl)
+    }
+
+    /** product R1: a profile that names its tracker is a product of this one, which may be written. */
+    @Test
+    fun readsTheProfileOfOneTracker() {
+        val text = """{"name": "team-1", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7"},
+            "requestTracker": {"provider": "redmine", "apiUrl": "https://requests.example.org"}}"""
+        val profile = parseProfile(text)
+        assertEquals(Product("team-1", listOf(profile), listOf(profile.requestTracker!!)), parseProduct(text))
+        assertEquals(profile, parseProduct(text).single())
+        assertEquals(Access.WRITE, profile.deliveryTracker.access)
+        assertEquals(listOf("name: required key missing", "deliveryTracker: required key missing"), problems("{}"))
+    }
+
+    /** product R1: a profile that holds both forms is refused. */
+    @Test
+    fun refusesBothForms() {
+        val refusal = listOf("product: a profile lists its trackers in product, or names them in deliveryTracker and requestTracker, not both")
+        assertEquals(refusal, problems(product(app, shared = """"deliveryTracker": {"provider": "gitlab"}""")))
+        assertEquals(refusal, problems(product(app, shared = """"requestTracker": {}""")))
+    }
+
+    /** product R1, R3: every problem of the list of the trackers is said, with the place of the tracker. */
+    @Test
+    fun refusesAWrongProduct() {
+        assertEquals(listOf("product: expected an object"), problems("""{"name": "a", "product": []}"""))
+        assertEquals(listOf("product.trackers: required key missing", "product.tracker: unknown key"), problems("""{"name": "a", "product": {"tracker": []}}"""))
+        assertEquals(listOf("product.trackers: must hold from 1 to 20 items"), problems(product()))
+        assertEquals(listOf("product.trackers: must hold from 1 to 20 items"), problems(product(*Array(21) { app })))
+        assertEquals(
+            listOf(
+                "product.trackers[0].token: unknown key",
+                "product.trackers[0].name: must match ^[a-z0-9-]*$",
+                "product.trackers[0].provider: must be one of: gitlab, github, redmine",
+                "product.trackers[0].project: required key missing",
+                "product.trackers[0].access: must be one of: read, write",
+                "product.trackers[1]: expected an object",
+                "product.trackers[2].provider: a tracker of role delivery must be one of: gitlab, github",
+            ),
+            problems(product("""{"name": "My App", "provider": "jira", "apiUrl": "https://a.example.org", "token": "x", "access": "admin"}""", "7", requests.replace(", \"role\": \"requests\"", ""))),
+        )
+        assertEquals(
+            listOf("product: two trackers share the name app", "product: app and app are the same project"),
+            problems(product(app, app.replace("/v4/", "/v4"))),
+        )
+        assertEquals(listOf("product: one tracker at least has the role delivery"), problems(product(requests)))
+        assertEquals(listOf("product.trackers[1].project: a GitHub project is written owner/repository"), problems(product(app, site.replace("example-org/site", "site"))))
+        assertEquals(listOf("name: required key missing"), problems(product(app).replace("\"name\": \"team-1\", ", "")))
+    }
+
+    /** product R5: a tracker takes the shared conventions, and in their place, key by key, those of its context; a key that it may not change is refused; a problem says whether it is shared. */
+    @Test
+    fun takesTheContextOfTheTracker() {
+        val changed = with(site, """{"workQueues": {"stateQueues": {"development": ["in progress"]}}, "categorisation": {"criteria": ["Type=kind:"]}}""")
+        val (first, second) = parseProduct(product(app, changed, shared = "$queues, \"categorisation\": {\"criteria\": [\"Type=type::\"], \"preciseThemes\": false}")).trackers
+        assertEquals(listOf("state::doing") to listOf("Type=type::"), first.workQueues!!.stateQueues.development to first.categorisation!!.criteria)
+        assertEquals(listOf("in progress") to listOf("Type=kind:"), second.workQueues!!.stateQueues.development to second.categorisation!!.criteria)
+        assertEquals(Triple(listOf("state::idea"), "state::ready", false), Triple(second.workQueues.stateQueues.toSpecify, second.workQueues.solvableState, second.categorisation.preciseThemes))
+
+        assertEquals(
+            listOf("forecast", "categorisation.preciseThemes", "weightUnit").map { "product.trackers[1].context.$it: a tracker may not change this key" } +
+                "product.trackers[2].context.workQueues: a tracker may not change this key",
+            problems(product(app, with(site, """{"forecast": {}, "categorisation": {"criteria": [], "preciseThemes": true}, "weightUnit": "none"}"""), with(requests, """{"workQueues": {}}"""))),
+        )
+        assertEquals(listOf("product.trackers[0].context: expected an object"), problems(product(with(app, "[]"))))
+        // Wrong for all, then wrong for one, then put right by the one tracker that reads it.
+        val wrong = """"workQueues": {"solvableState": 3}"""
+        assertEquals(listOf("workQueues.solvableState: expected a string"), problems(product(app, site, shared = wrong)))
+        assertEquals(
+            listOf("product.trackers[2].context.solvableStatuses: must hold at least 1 item(s)", "product.trackers[1].context.workQueues.solvableState: expected a string"),
+            problems(product(app, with(site, "{$wrong}"), with(requests, """{"solvableStatuses": []}"""))),
+        )
+        // The context of the first tracker is read once more for each request tracker: its problem is still said once.
+        assertEquals(
+            listOf("product.trackers[0].context.workQueues.solvableState: expected a string"),
+            problems(product(with(app, "{$wrong}"), requests, requests.replace("example\"", "other\"").replace("\"requests\", \"provider", "\"more\", \"provider"))),
+        )
+        assertEquals("ready", parseProduct(product(with(app, """{"workQueues": {"solvableState": "ready"}}"""), shared = wrong)).single().workQueues!!.solvableState)
+    }
+}

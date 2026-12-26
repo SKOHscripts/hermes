@@ -1,14 +1,21 @@
 package com.skohscripts.hermes.core
 
+import com.skohscripts.hermes.core.profile.Access
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+
 /**
- * The connector [inner], whichever tracker it talks to, with every write refused while [held] answers true (dry-run R1):
- * the refusal comes before the connector does anything, so nothing is read or sent for it. [held] is asked again at
+ * The connector [inner], whichever tracker it talks to, with every write refused while [held] answers true (dry-run R1, product R7):
+ * the [refusal] comes before the connector does anything, so nothing is read or sent for it. [held] is asked again at
  * each write, so that turning the dry run on stops the writes that are left.
  *
  * Every member is written out and none is delegated with `by`: a write added to [DeliveryTracker] does not compile
  * here until it is held back too, for every connector at once.
  */
-class HeldTracker(private val inner: DeliveryTracker, private val held: suspend () -> Boolean) : DeliveryTracker {
+class HeldTracker(
+    private val inner: DeliveryTracker,
+    private val refusal: TrackerError = TrackerError.DryRun(),
+    private val held: suspend () -> Boolean,
+) : DeliveryTracker {
     override val capabilities: Set<Capability> get() = inner.capabilities
 
     override suspend fun workItems(): List<WorkItem> = inner.workItems()
@@ -35,5 +42,9 @@ class HeldTracker(private val inner: DeliveryTracker, private val held: suspend 
     override suspend fun deleteLabel(name: String) = write { inner.deleteLabel(name) }
     override suspend fun addComment(number: Long, body: String) = write { inner.addComment(number, body) }
 
-    private suspend fun <T> write(send: suspend () -> T): T = if (held()) throw TrackerException(TrackerError.DryRun()) else send()
+    private suspend fun <T> write(send: suspend () -> T): T = if (held()) throw TrackerException(refusal) else send()
 }
+
+/** [tracker] behind the access that [settings] give it (product R7): a read-only one refuses every write, whoever asks. */
+fun behindAccess(settings: DeliveryTrackerSettings, tracker: DeliveryTracker): DeliveryTracker =
+    if (settings.access == Access.WRITE) tracker else HeldTracker(tracker, TrackerError.ReadOnly(settings.name)) { true }

@@ -291,6 +291,25 @@ class WallETest {
         assertEquals(emptyList(), out)
     }
 
+    /** ci-robot R6: WALL-E does not start on a tracker that the profile gives as read-only, unless it simulates (product R7). */
+    @Test
+    fun writesToNoReadOnlyTracker() {
+        val fake = project()
+        withTracker(fake) { apiUrl ->
+            val product = "build/wall-e-product-profile.json"
+            val tracker = """"name": "app", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "$PROJECT""""
+            fun listing(access: String) = readFile(PROFILE).replace(Regex("\"deliveryTracker\": \\{[^}]*\\}"), "\"product\": {\"trackers\": [{$tracker$access}]}").replace(Regex(",\\s*\"requestTracker\": \\{[^}]*\\}"), "")
+            writeFile(product, listing(""))
+            assertEquals(2, wallE("--profile", product))
+            assertEquals(listOf("wall-e: app is read-only in the profile"), err)
+            clear()
+            assertEquals(0, wallE("--profile", product, "--dry-run"), "$err")
+            assertEquals(0, fake.writeAttempts)
+            writeFile(product, listing(", \"access\": \"write\""))
+            assertEquals(0, wallE("--profile", product, "--force"), "$err")
+        }
+    }
+
     /** providers R39: a profile of another tracker stops WALL-E before any request (exit 2). */
     @Test
     fun knowsGitLabOnly() = runBlocking {

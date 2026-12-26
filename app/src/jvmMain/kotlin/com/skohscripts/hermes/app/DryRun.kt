@@ -88,7 +88,7 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
     suspend fun turn(on: Boolean) = withContext(Dispatchers.IO) { store.saveSetting(delivery.apiUrl, delivery.project, DRY_RUN, if (on) "on" else "off") }
 
     /** The [connector] as the application uses it: whatever a page forgot to hold back is refused here (dry-run R1). */
-    fun lock(connector: DeliveryTracker): DeliveryTracker = HeldTracker(connector, ::isOn)
+    fun lock(connector: DeliveryTracker): DeliveryTracker = HeldTracker(connector, held = ::isOn)
 
     /** Where a form writes while the mode is on, `null` while it is off: asked once, at its start (dry-run R11 to R13). */
     suspend fun planning(tracker: DeliveryTracker): PlanningTracker? = if (isOn()) PlanningTracker(tracker) else null

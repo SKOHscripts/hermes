@@ -308,6 +308,10 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                 p { +message("settings.unreadable") }
                 return@page
             }
+            if ("product" in json) {
+                p { +message("settings.product") }
+                return@page
+            }
             val byKey = problems.groupBy { problem -> problem.substringBefore(": ").replace(Regex("\\[\\d+]$"), "").takeIf { it in RULES }.orEmpty() }
             byKey[""]?.let { others ->
                 ul {
@@ -382,6 +386,8 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
         post("/settings/profile") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (file == null) return@post call.respond(HttpStatusCode.NotFound)
+            // The form writes the keys it knows: it would drop the list of the trackers (product R1).
+            if (withContext(Dispatchers.IO) { stored() }?.containsKey("product") == true) return@post call.respond(HttpStatusCode.Conflict)
             val fields = call.receiveParameters()
             val sent = profileOf(fields)
             val text = PRETTY.encodeToString(JsonObject.serializer(), sent) + "\n"

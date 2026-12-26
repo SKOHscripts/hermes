@@ -1,11 +1,17 @@
 # Products: several trackers steered as one
 
 _Role: the product a profile describes, made of one or more trackers on any mix of providers: how a work item is named
-across them, how each tracker keeps its own words while HERMES compares them, how the linked subjects, the releases
-and the people of the product are found and confirmed, and how the estimates use the whole product without losing
-precision. Files covered: none yet; § Design names the planned ones. Tests: none yet; § Success criteria names them._
+across them, how each tracker keeps its own words while HERMES compares them, how the linked subjects, the releases and
+the people of the product are found and confirmed, and how the estimates use the whole product without losing precision.
+Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Product.kt`; § Design names the planned
+ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`; § Success criteria names the planned ones._
 
-Status: specified on 2026-12-26, not implemented; approved by the owner on 2026-12-26. Ticket: #255.
+Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12-26 (#257): the two forms of the profile
+(R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
+`categorisation.criteria` (R5), and the lock of a read-only tracker, in the application and in WALL-E (R7, without the
+forms that the pages hide). Until the pages read several trackers (R8, R43), a product of more than one delivery
+tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery tracker and
+at most one request tracker". Tickets: #255, #257.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -304,14 +310,16 @@ Its product releases are the steps of the suite: each is an epic of wip with its
 ### Success criteria
 
 - R1, R3, R5: the two forms, the names, the context over the shared conventions, the refusals
-  (`ProductProfileTest.kt::readsAProduct`, `::readsTheProfileOfOneTracker`, `::refusesBothForms`,
-  `::takesTheContextOfTheTracker`).
+  (`ProductProfileTest.kt::readsAProduct`, `ProductProfileTest.kt::readsTheProfileOfOneTracker`,
+  `ProductProfileTest.kt::refusesBothForms`, `ProductProfileTest.kt::refusesAWrongProduct`,
+  `ProductProfileTest.kt::takesTheContextOfTheTracker`).
 - R2: with one tracker, every page is the same, byte for byte, as before
   (`ProductPagesTest.kt::changesNothingForOneTracker`).
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
   `ProductStoreTest.kt::keepsEqualNumbersApart`).
 - R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
-  (`ProductAccessTest.kt::skipsATrackerWithoutToken`, `::sendsNoWriteToAReadOnlyTracker`).
+  (`ProductAccessTest.kt::skipsATrackerWithoutToken`, `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`; for
+  WALL-E, the test of `ci-robot.md` R6).
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
   `::waitsAsTheTrackerAsks`, `::saysAnOldReading`).
 - R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
@@ -368,14 +376,19 @@ Acceptance, by the owner:
 ### Design
 
 - `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/`, pure:
-  - `Product.kt`: `Product(name, trackers)`, `TrackerId(apiUrl, project)`, `ProductTracker(id, name, provider, role,
-    access, context)`, `ItemRef(tracker, number)`;
-  - `Context.kt`: the shared conventions with those of a tracker over them, key by key (R5);
+  - `Product.kt`: `parseProduct(text)` reads both forms of a profile as `Product(name, trackers, requestTrackers)`: each
+    of its delivery `trackers` is a whole `Profile`, the shared conventions with its context over them, key by key (R5),
+    so that what works for a profile works for a tracker of a product; its `deliveryTracker` holds the name and the
+    access. `Product.single()` is the profile of a product of one tracker. Then `TrackerId(apiUrl, project)` and
+    `ItemRef(tracker, number)`, with the reading of several trackers;
   - `CommonScale.kt`: queue, rank, criterion and unit of an item (R13 to R17);
   - `CrossLinks.kt`: links, parents and mentions between trackers, and where a link can be written (R18 to R20, R24);
   - `SameWork.kt`: titles, closeness, proposals (R21, R22);
   - `Groups.kt`: subjects, product releases, people (R27 to R32);
   - `ProductForecast.kt`: the trials by tracker over the same weeks, and the dates that do not hold (R33 to R36).
+- `HeldTracker.kt`: `behindAccess(settings, tracker)` puts a tracker whose access is "read" behind a lock that refuses
+  every write (R7), in front of the lock of the dry run. The application builds its connector so, and WALL-E, which
+  writes by itself, does not start on such a tracker unless it simulates (`ci-robot.md` R6).
 - `DeliveryTracker.kt` stays the interface of **one** tracker. A `ProductReader` in `app` holds one connector by
   tracker, each behind the lock of its access (R7), the write lock and the dry run, in this order.
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
@@ -435,8 +448,18 @@ The profile, in place of `deliveryTracker` and `requestTracker`:
 
 A `context` may hold `dependencies`, `workQueues` and `categorisation.criteria` as they are at the top of the profile,
 and `priorityRanks` (R15), `equivalents` (R16), `notDelivered` (R12) and `weightUnit` (`points`, `hours` or `none`,
-R17). It may not hold `forecast`, `learning`, `priorities`, `weeklyReport` or the rest of `categorisation`: these
-belong to the product.
+R17). It may not hold `forecast`, `learning`, `priorities`, `weeklyReport` or the rest of `categorisation`: these belong
+to the product, and such a key is refused: "product.trackers[1].context.forecast: a tracker may not change this key".
+The four keys of the comparison are refused in the same way until the requirement that reads each one is there. The
+`context` of a tracker of role "requests" holds the other keys of `requestTracker` (`providers.md` R24):
+`followedFields`, `solvableStatuses`, `versionLabelPrefix` and `relatedLinks`; its `project` and its `access` are
+checked, and nothing uses them yet.
+
+The profile is checked as one of a single tracker is (`skeleton.md` R6), every problem listed. What is wrong in the
+shared conventions is said once; what is wrong with a tracker names it,
+`product.trackers[1].context.dependencies.headings: …`. Two trackers of the same name are refused, "product: two
+trackers share the name <name>", and so is a product without a delivery tracker, "product: one tracker at least has the
+role delivery".
 
 Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, or refuse);
 `GET /product/subjects/<id>`; `POST /product/subjects`, `/product/releases`, `/product/people` and the same with
@@ -448,8 +471,8 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R5 | `core/product/Product.kt`, `core/product/Context.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json` | `ProductProfileTest.kt`, `ItemRefTest.kt` |
-| R6 to R10 | `app/ProductReader.kt`, `core/HeldTracker.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt` |
+| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json` | `ProductProfileTest.kt`, `ItemRefTest.kt` |
+| R6 to R10 | `app/ProductReader.kt`, `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt` |
 | R11, R12 | `core/product/Product.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
 | R18 to R20, R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
@@ -483,6 +506,11 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
   the same work opened in each tracker by one gesture. The texts cannot tell the two cases apart.
 - **The two levels of R37 were measured for the durations**, the tracker, the product, then the others. For the dates
   of the releases, one level was: the others, 5 releases in all. The replay of R39 watches the second.
+- **A tracker of a product is a whole profile** (2026-12-26, #257): the context is laid over the JSON of the shared
+  conventions before the check, so one rule table, one decoder and every engine serve both forms. Rejected: a type of
+  its own for the conventions of a tracker, which every page and engine would have to learn.
+- **The settings form does not edit a product** (2026-12-26, #257): it writes the keys it knows, and would drop the list
+  of the trackers. It says so and leaves the file to its editor until it has a form for the list (`settings.md` R2).
 - **The number stays inside a tracker** (2026-12-26). Rejected: a text key everywhere, which would touch every engine
   for no gain; a number of HERMES's own, which nobody could read.
 - **Read by default** (2026-12-26): a tracker added to a product is often another team's.

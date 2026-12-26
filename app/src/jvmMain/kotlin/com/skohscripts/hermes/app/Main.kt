@@ -5,12 +5,14 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.conformance.FakeRedmineServer
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.behindAccess
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
+import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.deliveryTracker
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
@@ -287,7 +289,7 @@ internal fun loadProfile(path: String, err: (String) -> Unit): Profile? {
         return null
     }
     return try {
-        parseProfile(file.readText())
+        parseProduct(file.readText()).single()
     } catch (e: ProfileException) {
         e.problems.forEach { err("profile $path: $it") }
         null
@@ -394,7 +396,9 @@ private suspend fun serve(
         // (dry-run R1). The connector of `hermes shadow` is built with a plan, and sends none (providers R33).
         // The connector of a learning source refuses every write, whatever the dry run says (machine-learning R7).
         stores.record?.connect = sourceConnector { source -> deliveryTracker(settings, token, outbound.client(settings.apiUrl), source) }
-        return Ready(stores, dryRun, dryRun.lock(deliveryTracker(settings, token, outbound.client(settings.apiUrl), descriptionWrites = descriptionWrites(profile, stores.store))))
+        val connector = deliveryTracker(settings, token, outbound.client(settings.apiUrl), descriptionWrites = descriptionWrites(profile, stores.store))
+        // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
+        return Ready(stores, dryRun, behindAccess(settings, dryRun.lock(connector)))
     }
 
     /** What a start says once its stores are open. */

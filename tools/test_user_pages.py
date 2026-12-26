@@ -27,7 +27,8 @@ class UserPagesTest(unittest.TestCase):
             self.assertIn(name.replace("X.Y.Z", "$VERSION"), release)
         profile = json.loads(re.search(r"```json\n(.*?)```", page, re.DOTALL).group(1))
         schema = json.loads((ROOT / "profiles/profile.schema.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(schema["required"]), set(profile))
+        # Of the two forms of a profile, the first, which names its one tracker, is the shortest.
+        self.assertEqual({*schema["required"], *schema["oneOf"][0]["required"]}, set(profile))
         tracker = schema["properties"]["deliveryTracker"]
         self.assertEqual(set(tracker["required"]), set(profile["deliveryTracker"]))
 
