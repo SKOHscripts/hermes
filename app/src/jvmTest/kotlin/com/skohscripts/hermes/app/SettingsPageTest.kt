@@ -65,6 +65,20 @@ class SettingsPageTest {
     private fun edited(json: JsonObject, vararg changes: Pair<String, String?>): List<Pair<String, String>> =
         shown(json).filterNot { field -> changes.any { it.first == field.first } } + changes.mapNotNull { (name, value) -> value?.let { name to it } }
 
+    /** settings R2: the profile of a product has no form, and a form sent all the same changes nothing: it would drop the list of the trackers (product R1). */
+    @Test
+    fun leavesAProductToItsFile() {
+        val product = """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7"}]}}"""
+        Files.writeString(file, product)
+        pages { client ->
+            val html = client.get("/settings").bodyAsText()
+            assertParts(html, "This profile lists its trackers in its product key: change it in the file.", "Save the secrets")
+            assertFalse("Save the profile" in html, html)
+            assertEquals(HttpStatusCode.Conflict, client.form("/settings/profile", shown(Json.parseToJsonElement(text).jsonObject)).status)
+            assertEquals(product, Files.readString(file))
+        }
+    }
+
     /** application-theme R28: "Save the profile" stands in a bar after the form of the profile, which it names, so that it stays in sight from the top of the page; the secrets keep their own button. */
     @Test
     fun keepsSaveInSight() = pages { client ->

@@ -1,13 +1,30 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "HERMES profile",
-  "description": "The tracker a HERMES profile reads, the settings of its dependency run and those of its work queues and its request tracker (docs/spec/skeleton.md, docs/spec/dependencies.md, docs/spec/work-queues.md, docs/spec/providers.md). Never a token: it lives in the keyring or the environment.",
+  "description": "The tracker, or the product of several trackers, that a HERMES profile reads, the settings of its dependency run and those of its work queues and its request tracker (docs/spec/skeleton.md, docs/spec/product.md, docs/spec/dependencies.md, docs/spec/work-queues.md, docs/spec/providers.md). Never a token: it lives in the keyring or the environment.",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "name",
-    "deliveryTracker"
+    "name"
   ],
+  "oneOf": [
+    {
+      "required": [
+        "deliveryTracker"
+      ]
+    },
+    {
+      "required": [
+        "product"
+      ]
+    }
+  ],
+  "not": {
+    "required": [
+      "product",
+      "requestTracker"
+    ]
+  },
   "properties": {
     "$schema": {
       "type": "string"
@@ -49,6 +66,73 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 255
+        }
+      }
+    },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trackers"
+      ],
+      "properties": {
+        "trackers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "provider",
+              "apiUrl",
+              "project"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "pattern": "^[a-z0-9-]*$"
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "gitlab",
+                  "github",
+                  "redmine"
+                ]
+              },
+              "apiUrl": {
+                "type": "string",
+                "pattern": "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
+              },
+              "project": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "delivery",
+                  "requests"
+                ]
+              },
+              "access": {
+                "type": "string",
+                "enum": [
+                  "read",
+                  "write"
+                ]
+              },
+              "context": {
+                "type": "object",
+                "description": "What differs from the shared conventions, key by key: dependencies, workQueues and categorisation.criteria for a delivery tracker; followedFields, solvableStatuses, versionLabelPrefix and relatedLinks for a request tracker (docs/spec/product.md). HERMES checks it."
+              }
+            }
+          }
         }
       }
     },

@@ -7,8 +7,9 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.dependencies.DependencyRun
 import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.ProfileException
-import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.robot.DryRunMode
 import com.skohscripts.hermes.core.robot.ModeOrigin
 import com.skohscripts.hermes.core.robot.ReminderRun
@@ -99,7 +100,7 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
         return fail(err, "missing " + listOfNotNull("--profile".takeIf { path == null }, "GITLAB_TRIAGE_TOKEN".takeIf { token == null }).joinToString(", "))
     }
     val profile = try {
-        parseProfile(readText(path) ?: return fail(err, "profile $path: cannot be read"))
+        parseProduct(readText(path) ?: return fail(err, "profile $path: cannot be read")).single()
     } catch (e: ProfileException) {
         e.problems.forEach { err("wall-e: profile $path: $it") }
         return 2
@@ -107,6 +108,7 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
     // The requests of a GitLab, with its token, must not leave for another tracker (providers R39).
     val provider = profile.deliveryTracker.provider
     if (provider != "gitlab") return fail(err, "the tracker of the profile is $provider: this command knows GitLab only")
+    if (!mode.simulate && profile.deliveryTracker.access == Access.READ) return fail(err, "${profile.deliveryTracker.name} is read-only in the profile")
     val settings = profile.dependencies ?: return fail(err, "profile $path: no dependencies settings")
     val apiUrl = (values["--api-url"] ?: env["CI_API_V4_URL"]?.takeIf { it.isNotEmpty() } ?: profile.deliveryTracker.apiUrl).removeSuffix("/")
     val project = values["--project"] ?: env["CI_PROJECT_ID"]?.takeIf { it.isNotEmpty() } ?: profile.deliveryTracker.project
