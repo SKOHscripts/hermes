@@ -55,7 +55,7 @@ still asks first.
   When a HERMES already runs on the data folder, the option changes nothing to it, and the message of `desktop.md` R3
   goes on with "Its dry run is unchanged: --dry-run is ignored."
 - **R4.** The page "Synchronise" says the state of the mode in a card, "Dry run" with a chip beside it, and changes
-  it:
+  it, unless HERMES only reads the tracker, for which the mode changes nothing (`product.md` R7):
   - on: the amber chip "on", "The dry run is on: HERMES reads everything, and lists what it would write instead of
     writing it.", then, in the secondary colour, "Once it is off, the synchronisations and the edits are written to
     <project> on <host>, and the tracker notifies the people concerned." and the button "Turn the dry run off"; the

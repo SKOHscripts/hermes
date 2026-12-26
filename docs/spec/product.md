@@ -8,10 +8,10 @@ ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`; § Success criteri
 
 Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12-26 (#257): the two forms of the profile
 (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
-`categorisation.criteria` (R5), and the lock of a read-only tracker, in the application and in WALL-E (R7, without the
-forms that the pages hide). Until the pages read several trackers (R8, R43), a product of more than one delivery
-tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery tracker and
-at most one request tracker". Tickets: #255, #257.
+`categorisation.criteria` (R5), and what HERMES does with a tracker it only reads, in the application and in WALL-E
+(R7). Until the pages read several trackers (R8, R43), a product of more than one delivery tracker, or of more than one
+request tracker, is refused at start: "product: this version reads one delivery tracker and at most one request
+tracker". Tickets: #255, #257.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -74,6 +74,15 @@ taken alone.
 - **R7.** When HERMES is about to write to a tracker whose access is "read", the default in `product`, it sends
   nothing and answers "<name> is read-only in the profile". The pages show no form that would write to it. The lock
   stands before every connector, for a person, for WALL-E and for an agent alike (0010).
+  - Every tracker that HERMES only reads is shown so, one whose connector writes nothing among them (`providers.md`
+    R38): the pages hide the edit of a work item and of a selection, the choices of the categorisation, and the
+    creation, the change, the renaming and the deletion of milestones and themes; the address of the edit form answers
+    404.
+  - A synchronisation still reads the requests and the tracker, and keeps what it reads; it plans no write and no
+    dependency run, whatever the dry run says. The page "Synchronise" says "HERMES only reads this tracker: a
+    synchronisation reads, and writes nothing." in place of the card of the dry run, without the link to the preview;
+    under "What it does", it names the reads only, "Reads the linked requests." and "Refreshes the cache.". The header
+    does not show the chip "Dry run", and the start does not say that nothing is written because of it.
 
 #### Reading the trackers (lot 1)
 
@@ -318,8 +327,9 @@ Its product releases are the steps of the suite: each is an epic of wip with its
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
   `ProductStoreTest.kt::keepsEqualNumbersApart`).
 - R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
-  (`ProductAccessTest.kt::skipsATrackerWithoutToken`, `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`; for
-  WALL-E, the test of `ci-robot.md` R6).
+  (`ProductAccessTest.kt::skipsATrackerWithoutToken`, `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`,
+  `ProductAccessTest.kt::hidesTheFormsThatWrite`, `DryRunTest.kt::synchronisesByReading`; for WALL-E, the test of
+  `ci-robot.md` R6).
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
   `::waitsAsTheTrackerAsks`, `::saysAnOldReading`).
 - R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
@@ -387,8 +397,10 @@ Acceptance, by the owner:
   - `Groups.kt`: subjects, product releases, people (R27 to R32);
   - `ProductForecast.kt`: the trials by tracker over the same weeks, and the dates that do not hold (R33 to R36).
 - `HeldTracker.kt`: `behindAccess(settings, tracker)` puts a tracker whose access is "read" behind a lock that refuses
-  every write (R7), in front of the lock of the dry run. The application builds its connector so, and WALL-E, which
-  writes by itself, does not start on such a tracker unless it simulates (`ci-robot.md` R6).
+  every write (R7), in front of the lock of the dry run, and that does not declare "writes" nor "description writes" any
+  more: the pages ask `DeliveryTracker.writes`, whether HERMES may write to the tracker, for each form. The application
+  builds its connector so, and WALL-E, which writes by itself, does not start on such a tracker unless it simulates
+  (`ci-robot.md` R6).
 - `DeliveryTracker.kt` stays the interface of **one** tracker. A `ProductReader` in `app` holds one connector by
   tracker, each behind the lock of its access (R7), the write lock and the dry run, in this order.
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
@@ -511,6 +523,9 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
   its own for the conventions of a tracker, which every page and engine would have to learn.
 - **The settings form does not edit a product** (2026-12-26, #257): it writes the keys it knows, and would drop the list
   of the trackers. It says so and leaves the file to its editor until it has a form for the list (`settings.md` R2).
+- **A synchronisation of a read-only tracker reads** (2026-12-26, #257): it refreshes the requests and the cache, and
+  has nothing to plan. Rejected: hiding the synchronisation, which would leave the requests of the links as they were;
+  and planning the writes as a dry run does, a list that nobody could ever send.
 - **The number stays inside a tracker** (2026-12-26). Rejected: a text key everywhere, which would touch every engine
   for no gain; a number of HERMES's own, which nobody could read.
 - **Read by default** (2026-12-26): a tracker added to a product is often another team's.
