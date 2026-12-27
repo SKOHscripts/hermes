@@ -120,6 +120,7 @@ internal const val HISTORY_STALE_DAYS = 30
 internal fun historySentence(readAt: Instant?, cut: CutReading?, stands: Standing?, mayRefresh: Boolean, today: java.time.LocalDate): String {
     val days = readAt?.let { java.time.temporal.ChronoUnit.DAYS.between(it.atZone(ZoneId.systemDefault()).toLocalDate(), today) }
     return when {
+        stands?.queued == true -> message("backfill.turn")
         stands?.until != null && stands.error == null -> message("backfill.sparing", stands.read, stands.items, localTime(stands.until))
         stands?.until != null -> message("backfill.resting", stands.read, stands.items, localTime(stands.until)) + stands.error?.takeIf { mayRefresh }?.let { " " + message("backfill.why", it) }.orEmpty()
         stands != null -> message("backfill.reading", stands.read, stands.items, stands.seconds?.let { message("backfill.left", spell(it)) }.orEmpty())

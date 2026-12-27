@@ -196,7 +196,8 @@ reads in the background, after the first refresh and then every 30 days, when ea
 states, and corrects these figures. The page says how far this reading is, then when it was done. When the tracker asks
 to wait, or when you stop HERMES, the reading goes on by itself from where it was. GitHub and GitLab.com count the
 requests of all your tools together: HERMES leaves the last fifth of them to the others, and the page says when it goes
-on. "Read the history", beside the title of the page, makes it go further, or reads it all again once it is done.
+on. Trackers at one address are read one after the other. "Read the history", beside the title of the page, makes it go
+further, or reads it all again once it is done.
 Under the table, the folded panel "Roadmap" places the dated releases on one time axis
 and tells which ones overlap, as the table does, where a gap is left between two, and which release holds more than the
 team delivers in its window, with what to carry over to the next one; its line says how many releases are placed, and

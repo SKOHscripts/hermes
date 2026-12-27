@@ -53,6 +53,7 @@ import kotlin.time.toKotlinInstant
 class HistoryReadingTest {
     private val example = parseProfile(File("../profiles/example.json").readText())
     private val address = "https://tracker.example.org/api/v4"
+    private val elsewhere = "https://other.example.org/api/v4"
     private val time = Time(LocalDateTime.of(2026, 3, 10, 8, 0).atZone(ZoneId.systemDefault()).toInstant())
     private val store = LocalStore.open(createTempDirectory("history-reading").resolve("local.db"), time)
     private val roles = RoleStore(store, rounds = 1000)
@@ -92,12 +93,15 @@ class HistoryReadingTest {
         }
     }
 
-    /** The only project of its product, which HERMES reaches through [tracker]. */
-    private fun reached(tracker: DeliveryTracker, hours: Int = 24) =
-        Reached(example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = address, project = "group/app", refreshAfterHours = hours)), tracker, DryRun(store, example.deliveryTracker))
+    /** The project that HERMES reaches through [tracker] at [api], the only one of its product when it has no [name]. */
+    private fun reached(tracker: DeliveryTracker, hours: Int = 24, name: String? = null, api: String = address) = Reached(
+        example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = api, project = "group/${name ?: "app"}", refreshAfterHours = hours)), tracker, DryRun(store, example.deliveryTracker), name = name,
+    )
 
     /** The same, once a refresh read the work items of [past]. */
-    private fun refreshed(past: Past, hours: Int = 24) = reached(past, hours).also { store.replaceProjectCache(address, "group/app", past.items, emptyList(), it.profile.tracking()) }
+    private fun refreshed(past: Past, hours: Int = 24, name: String? = null, api: String = address) = reached(past, hours, name, api).also { one ->
+        one.profile.deliveryTracker.let { store.replaceProjectCache(it.apiUrl, it.project, past.items, emptyList(), one.profile.tracking()) }
+    }
 
     /** The tracker of [past] counts [limit] requests an hour, [left] of them left in the one that runs; two of them read a work item, each after [before]. */
     private fun counting(past: Past, left: Long, limit: Long = 100, before: suspend (Long) -> Unit = {}) {
@@ -111,9 +115,9 @@ class HistoryReadingTest {
 
     private fun reading(vararg ones: Reached, pause: suspend (Long) -> Unit = { awaitCancellation() }) = HistoryReading(ones.toList(), store, err::add, pause = pause) { time.now }
 
-    /** Serves the pages of [one], which HERMES reads by itself. */
-    private fun pages(one: Reached, check: suspend (HttpClient, HistoryReading) -> Unit) = testApplication {
-        val history = reading(one)
+    /** Serves the pages of [ones], the first of which HERMES refreshes by itself. */
+    private fun pages(vararg ones: Reached, check: suspend (HttpClient, HistoryReading) -> Unit) = testApplication {
+        val history = reading(*ones)
         application {
             install(RoleGate) {
                 roles = this@HistoryReadingTest.roles
@@ -121,9 +125,9 @@ class HistoryReadingTest {
             }
             val notice = Notice()
             val refreshing = Mutex()
-            val auto = AutoRefresh(listOf(one), store, err::add, listOf(refreshing), token = { TEST_TOKEN }) { time.now }
-            refreshRoute(listOf(one), store, notice, err::add, refreshing, auto, history)
-            milestonesPage(listOf(one), store, notice, err::add, history = history) { "2026-03-10" }
+            val auto = AutoRefresh(ones.take(1), store, err::add, listOf(refreshing), token = { TEST_TOKEN }) { time.now }
+            refreshRoute(ones.toList(), store, notice, err::add, refreshing, auto, history)
+            milestonesPage(ones.toList(), store, notice, err::add, history = history) { "2026-03-10" }
             autoRefresh(auto, history)
         }
         startApplication()
@@ -135,7 +139,7 @@ class HistoryReadingTest {
         withTimeoutOrNull(20.seconds) { while (!seen()) delay(10.milliseconds) } ?: fail("not seen: $what, $err")
     }
 
-    private fun readAt() = store.historyReadAt(address, "group/app")
+    private fun readAt(project: String = "group/app", api: String = address) = store.historyReadAt(api, project)
 
     /** What the figures rest on: the days that each work item entered its release and its state, and the days of the stays. */
     private fun figures() = store.workItems(address, "group/app").map { Triple(it.number, it.releaseSince, it.stateSince) } to store.stateDurations(address, "group/app")
@@ -280,9 +284,7 @@ class HistoryReadingTest {
         val waited = Collections.synchronizedList(mutableListOf<Pair<Long, Int>>())
         val one = refreshed(past)
         // Another address has a limit of its own.
-        val other = example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = "https://other.example.org/api/v4", project = "group/app"))
-        store.replaceProjectCache(other.deliveryTracker.apiUrl, "group/app", past.items, emptyList(), other.tracking())
-        reading(one, Reached(other, InMemoryTracker(emptyList()), DryRun(store, other.deliveryTracker))) { seconds ->
+        reading(one, refreshed(Past(past.items), name = "far", api = elsewhere)) { seconds ->
             waited += seconds to past.given.size
             time += seconds.seconds
             limits.next().let { counting(past, left = it, limit = it) }
@@ -338,6 +340,43 @@ class HistoryReadingTest {
             client.post("/refresh/history")
             rests(read = 3, given = 15)
         }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * storage R26, R33: the trackers at one address are read one after the other, beside that of another address. The page says that a tracker waits
+     * for its turn, which comes once the reading before it ends or rests; and HERMES stops while one is read and another one waits.
+     */
+    @Test
+    fun takesTurnsAtAnAddress() {
+        val gate = CompletableDeferred<Unit>()
+        val app = Past((1L..3L).map(::item))
+        counting(app, left = 23) { if (it == 2L) gate.await() }
+        val lib = Past(listOf(item(1)))
+        val far = Past(listOf(item(1)))
+        val first = reached(app, name = "app")
+        val second = reached(lib, name = "lib")
+        pages(first, second, reached(far, name = "far", api = elsewhere)) { client, history ->
+            until("the second work item of app") { history.of(first)?.read == 1 }
+            refreshed(lib, name = "lib")
+            refreshed(far, name = "far", api = elsewhere)
+            client.get("/milestones")
+            until("the end of far") { readAt("group/far", elsewhere) != null }
+            until("the wait of lib") { history.of(second)?.queued == true }
+            val page = client.get("/milestones").bodyAsText()
+            assertTrue("The history of the tracker waits for its turn: HERMES reads the trackers at one address one after the other." in page && "was never read" !in page, page)
+            assertEquals(emptyList(), lib.given)
+
+            // One that rests keeps nobody waiting.
+            gate.complete(Unit)
+            until("the end of lib") { readAt("group/lib") != null }
+            assertTrue(history.of(first)?.until != null)
+
+            for (past in listOf(app, lib)) past.before = { awaitCancellation() }
+            client.post("/refresh/history")
+            until("one of the two that waits") { listOf(first, second).count { history.of(it)?.queued == true } == 1 }
+        }
+        assertEquals(CutReading(2, 3), store.cutReading(first.profile.deliveryTracker))
         assertEquals(emptyList(), err)
     }
 

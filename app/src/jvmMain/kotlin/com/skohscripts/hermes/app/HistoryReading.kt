@@ -20,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
@@ -47,9 +48,10 @@ internal fun DeliveryTracker.sparedUntil(now: Instant, spared: (limit: Long) -> 
 
 /**
  * Where a reading of a history stands (storage R26): the work items [read] out of the [items] cached, and the [seconds] that the others
- * take while it runs, or [until] when it waits. [error] is what stopped it last, `null` when it leaves requests to the others.
+ * take while it runs, or [until] when it waits. [error] is what stopped it last, `null` when it leaves requests to the others. One that is
+ * [queued] waits for its turn at its address (R33).
  */
-internal class Standing(val read: Int, val items: Int, val seconds: Int? = null, val until: Instant? = null, val error: String? = null)
+internal class Standing(val read: Int, val items: Int, val seconds: Int? = null, val until: Instant? = null, val error: String? = null, val queued: Boolean = false)
 
 /**
  * The readings of the history behind the pages (storage R30), of each of the [trackers] that has one: by themselves when they are due, or
@@ -76,6 +78,9 @@ internal class HistoryReading(
 
     /** Those whose reading somebody asked for, until it ends (storage R32). */
     private val wanted: MutableSet<Reached> = ConcurrentHashMap.newKeySet()
+
+    /** The turn at each address, whose trackers share the limit of an account (storage R33). */
+    private val turns = trackers.associate { it.profile.deliveryTracker.apiUrl to Mutex() }
 
     /** Where the reading of [one] stands, `null` when none runs or waits. */
     fun of(one: Reached): Standing? = standings[one]
@@ -119,12 +124,23 @@ internal class HistoryReading(
         return last == null || store.cutReading(delivery) != null || now() >= last.plus(HISTORY_STALE_DAYS.toLong(), ChronoUnit.DAYS)
     }
 
-    /** The reading of [one] that runs, or a new one: with [anew], of every work item unless the last one stopped. */
+    /** The reading of [one] that runs, or a new one, which waits for its turn (storage R33): with [anew], of every work item unless the last one stopped. */
     private fun read(one: Reached, anew: Boolean = false): Deferred<Ended> = tries.compute(one) { _, running ->
         running?.takeIf { it.isActive } ?: background.async {
             val delivery = one.profile.deliveryTracker
-            if (anew && store.cutReading(delivery) == null) store.forgetHistory(delivery)
-            attempt(one)
+            val turn = turns.getValue(delivery.apiUrl)
+            if (!turn.tryLock()) {
+                val before = of(one)
+                standings[one] = Standing(before?.read ?: 0, before?.items ?: 0, error = before?.error, queued = true)
+                turn.lock()
+            }
+            // A try that stops ends here, before its rest: the next one has the turn meanwhile.
+            try {
+                if (anew && store.cutReading(delivery) == null) store.forgetHistory(delivery)
+                attempt(one)
+            } finally {
+                turn.unlock()
+            }
         }
     }!!
 
