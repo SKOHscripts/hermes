@@ -25,8 +25,9 @@ by the due date on 2026-12-24 (#204). The cells of a release in the order of the
 of R16, #245) implemented on 2026-12-25. The rank of a percentile and the mix of the generators taken from the shared
 module `forecast` on 2026-12-27 (#277). One definition of an overlap for the table and the roadmap (R14, R26) on
 2026-12-27 (#343). The days off of the example (a part of R16 and R17, #345) implemented on 2026-12-27, as are the
-dashboard and the team flow of a profile that does not describe its workflow (parts of R17 and R24, #349). Tickets:
-#18, #38, #103, #123, #126, #129, #131, #204, #245, #277, #343, #345, #349.
+dashboard and the team flow of a profile that does not describe its workflow (parts of R17 and R24, #349) and the words
+of the description of a milestone (a part of R17, #353). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245,
+#277, #343, #345, #349, #353.
 
 ## 1. Business need
 
@@ -221,7 +222,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   (`backlog.md` R1), whatever the other filters (FCS-07): "Version <title>"; under it, a line in the secondary
   colour: the risk in its chip, with the overlaps of R16, "starts on <start date>" when the milestone has one, "due
   on <due date>" with the days as in R16, or "no due date", and "Open in the tracker" linked to the address of the
-  milestone; the description of the milestone; and a card of its figures on the current day (`application-theme.md`
+  milestone; the words of its description, without the marks of their Markdown; and a card
+  of its figures on the current day (`application-theme.md`
   R11, FCS-20): "progress", the percentage of R10, with "<done> of <total> done"; "work items remaining" ("work item
   remaining" for one), with "≈ N units" when the effort is not the count (R32); "projected end", the day of R11, or
   a dash, with "undetermined" when items remain; "cautious date (P85)", the day of R12, or a dash; and, when the
@@ -631,7 +633,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R10 to R14 | `Readiness.kt` | `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
 | R15 | `Profile.kt` | `ProfileTest.kt` |
 | R16 | `MilestonesPage.kt`, `ReleasePages.kt`, `UnknownWords.kt` | `MilestonesPageTest.kt` |
-| R17 | `ReleasePages.kt`, `BacklogPage.kt`, `UnknownWords.kt` | `BacklogPageTest.kt`, `MilestonesPageTest.kt` |
+| R17 | `ReleasePages.kt`, `BacklogPage.kt`, `UnknownWords.kt`, `ReleaseNotePdf.kt` (`plainText`) | `BacklogPageTest.kt`, `MilestonesPageTest.kt` |
 | R18 to R20 | `VersionDashboard.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt` |
 | R21 to R23 | `TeamFlow.kt` | `TeamFlowTest.kt`, `ConformanceReplayTest.kt` |
 | R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |

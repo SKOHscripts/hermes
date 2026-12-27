@@ -48,7 +48,7 @@ class MilestonesPageTest {
     private val errors = mutableListOf<String>()
     private val milestones = listOf(
         Milestone(1, "0.3", true, null, null, ""),
-        Milestone(2, "0.2", true, "2026-04-01", "2026-06-30", "Second <b>release</b>", "https://gitlab.example.org/$PROJECT/-/milestones/2"),
+        Milestone(2, "0.2", true, "2026-04-01", "2026-06-30", "- [x] **Second** ~~`<b>`~~ [release](https://example.org)", "https://gitlab.example.org/$PROJECT/-/milestones/2"),
         Milestone(3, "0.1", false, "2026-01-01", "2026-03-31", "First"),
         Milestone(4, "0.1.1", true, null, "2026-04-15", ""),
     )
@@ -125,8 +125,8 @@ class MilestonesPageTest {
             "<li><a href=\"/release-notes\">Release notes</a></li>",
             "<p class=\"muted\">$PROJECT on gitlab.example.org · ", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\" id=\"refresh\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>",
             "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.3\">0.3</a></span>",
-            // The description of a milestone is a quieter line under its title.
-            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt;release&lt;/b&gt;</span>",
+            // The description of a milestone is a quieter line under its title: its words, without the marks of its Markdown, which its form keeps.
+            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt; release</span>",
             // A closed milestone lists its work items in every state: it has no open one, and the inventory opens on those.
             "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.1\">0.1</a></span>",
             // A closed milestone says so in a green chip, before its risk; the days are in the monospace, the start date under the due date.
@@ -141,7 +141,7 @@ class MilestonesPageTest {
             // The form of an open milestone, with what it holds.
             "<form action=\"/milestones/2\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"0.2\">",
             "<input type=\"date\" name=\"startDate\" value=\"2026-04-01\" placeholder=\"YYYY-MM-DD\">", "<input type=\"date\" name=\"dueDate\" value=\"2026-06-30\" placeholder=\"YYYY-MM-DD\">",
-            "<textarea rows=\"3\" name=\"description\">Second &lt;b&gt;release&lt;/b&gt;</textarea>",
+            "<textarea rows=\"3\" name=\"description\">- [x] **Second** ~~`&lt;b&gt;`~~ [release](https://example.org)</textarea>",
             // The creation form.
             "<form action=\"/milestones\" method=\"post\">", "<input type=\"text\" name=\"title\" required=\"required\">",
             "<input type=\"date\" name=\"startDate\" placeholder=\"YYYY-MM-DD\">", "<button type=\"submit\">Create the milestone</button>",
@@ -150,7 +150,7 @@ class MilestonesPageTest {
         assertEquals(listOf("Title", "Risk", "Progress", "Remaining", "Due date", "Projected end", "Cautious date (P85)", "Edit"), releaseRows(html).first())
         assertEquals(
             listOf(
-                listOf("0.1.1", "2026-04-15 (in 28 days)"), listOf("0.2 Second <b>release</b>", "2026-06-30 (in 104 days) from 2026-04-01"),
+                listOf("0.1.1", "2026-04-15 (in 28 days)"), listOf("0.2 Second <b> release", "2026-06-30 (in 104 days) from 2026-04-01"),
                 listOf("0.3", ""), listOf("0.1 First", "2026-03-31 (in 13 days) from 2026-01-01"),
             ),
             releaseRows(html).drop(1).map { listOf(it[0], it[4]) },

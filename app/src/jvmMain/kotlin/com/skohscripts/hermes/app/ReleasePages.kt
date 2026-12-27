@@ -41,6 +41,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.exampleWords
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
+import com.skohscripts.hermes.reports.plainText
 import com.skohscripts.wip.holidays.Workdays
 import java.util.Locale
 import kotlinx.datetime.LocalDate
@@ -269,7 +270,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
             linked(message("dashboard.tracker"), it)
         }
     }
-    milestone?.description?.takeIf { it.isNotBlank() }?.let { p { +it } }
+    milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { p { +it } }
     dashboardFigures(dashboard)
 
     h3 { +message("dashboard.states") }

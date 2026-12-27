@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.writes
+import com.skohscripts.hermes.reports.plainText
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -242,7 +243,7 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
         column("milestones.title", Kind.MAIN) { (one, row) ->
             // The row counts what is done with what remains: its link lists every state (backlog R2).
             span(MONO) { inventory(row.release, one.of, every = true) }
-            row.milestone?.description?.takeIf { it.isNotBlank() }?.let { under { +it } }
+            row.milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { under { +it } }
         },
         Column<ReleaseRow>(message("backlog.column.tracker"), Kind.KEY, 5) { (one) -> span(MONO) { +one.of.name.orEmpty() } }.takeIf { shown.any { it.of.name != null } },
         column("readiness.risk", Kind.TEXT, 2) { (one, row) ->

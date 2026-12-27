@@ -192,8 +192,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | SLF4J simple binding (`app`, Ktor needs an SLF4J binding) | `app` | MIT |
   | JavaFX 21.0.13.1: base, graphics, controls, media and web, for Linux on x64 (the window, [decision 0023](../decisions/0023-a-window-of-its-own.md)), with WebKit and the libraries it embeds | `app` | GPL-2.0 with the Classpath Exception; WebKit LGPL-2.1-or-later and BSD; the others in `gradle/third-party/javafx-embeds.txt` |
   | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`), with PDFBox 3, which the tests of `reports` also use to read a PDF | `reports` | LGPL-2.1-or-later; Apache-2.0 |
-| jsoup 1.24.1 (reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
-| commonmark 0.33.0 with its tables extension (`org.commonmark`: the Markdown of a release note) | `reports` | BSD-2-Clause |
+| jsoup 1.24.1 (reads HTML for OpenHTMLtoPDF, and the words of a Markdown text) | `reports` | MIT |
+| commonmark 0.33.0 with its tables extension (`org.commonmark`: the Markdown of a release note and of a milestone) | `reports` | BSD-2-Clause |
 | fastexcel 0.20.4, writer and reader (`org.dhatim`: the workbook of the priorities), with opczip, aalto-xml, stax2-api and Apache Commons Compress, IO, Codec, Lang and Logging | `reports` | Apache-2.0; stax2-api BSD-2-Clause |
 | SQLDelight 2.4.0 (`app.cash.sqldelight`): its Gradle plugin, which generates the database code at build time, and its SQLite driver, with the SQLDelight runtime and JDBC driver; and sqlite-jdbc 3.53.4.0 of `io.github.willena`, which takes the place of the sqlite-jdbc of `org.xerial` that the driver asks for (the same classes, built with SQLite3 Multiple Ciphers 2.4.0, decision 0015) and bundles the SQLite library (`storage.md`, `encryption.md`) | `storage` | Apache-2.0; sqlite-jdbc of `io.github.willena` Apache-2.0 and BSD-2-Clause, with SQLite3 Multiple Ciphers (MIT); the bundled SQLite is in the public domain (the licence list below); the plugin's own build-time dependencies, not distributed: KotlinPoet, sql-psi, jheaps (Apache-2.0), apfloat (MIT), JGraphT (EPL-2.0 or LGPL-2.1-or-later), the JUnit BOM (EPL-2.0) |
 

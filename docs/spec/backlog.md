@@ -24,7 +24,7 @@ numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245), as are the 
 row of the milestones (R15 as rewritten). Closing and reopening a work item (R22), and the edit of a closed one (R8
 to R10 as rewritten), implemented on 2026-12-27 (#224).
 A profile that names no state, priority or heading (R4, R5, R8 and R13 as rewritten) implemented on 2026-12-27 (#349).
-The project that holds nothing (parts of R1 and R15, #353) implemented on 2026-12-27.
+The project that holds nothing and the words of a description (parts of R1 and R15, #353) implemented on 2026-12-27.
 Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245, #349, #353.
 
 ## 1. Business need
@@ -302,7 +302,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`storage.md` R26) and what the dates of the table rest on (`forecast.md` R16, R32). The table lists the open
   milestones first, then by due date, those without one last, then by title, each in eight columns: the title in
   the monospace, linked to the inventory filtered on that milestone, with every state (R2), and
-  with the description on a line under it; "Risk" (`forecast.md` R16), where a closed milestone says "closed", in a
+  with the words of its description, without the marks of their Markdown, the box of a task and "~~" included, on a
+  line under it; "Risk" (`forecast.md` R16), where a closed milestone says "closed", in a
   green chip, before its risk; the progress, with what is done under its bar; "Remaining"; the due date, a day in
   the monospace, with "from <start date>" under it when the milestone has one, alone in the cell when it has no
   due date; "Projected end"; "Cautious date
@@ -635,7 +636,7 @@ catalogue.
 | R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R13 | `BacklogEdit.kt` (`editForm`, `blockerDelta`, `withBlockers`) | `BacklogEditTest.kt` |
-| R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt` | `MilestonesPageTest.kt` |
+| R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt`, `ReleaseNotePdf.kt` (`plainText`) | `MilestonesPageTest.kt` |
 | R14 | `BacklogEdit.kt`, `Edit.kt`, `Main.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R18 | `Backlog.kt` (`itemType`), `BacklogPage.kt`, `LinksPage.kt` (`LinkStore`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R19 | `Hierarchy.kt` (`projectHierarchy`), `Store.kt` (`refreshCache`) | `HierarchyTest.kt`, `StoreTest.kt` |
@@ -805,7 +806,9 @@ catalogue.
   of order stay open: they are what the page was asked for.
 - **The description of a milestone is a line under its title, not a column** (2026-12-24, #204): few milestones have
   one, and a column of blanks widened a table that already has eleven. It is said where the last comment of a work
-  item is, in the same quieter colour.
+  item is, in the same quieter colour. Its words only since 2026-12-27 (#353): a description is Markdown, whose marks
+  were shown as typed; the form of the milestone keeps them. Rejected: the Markdown rendered, whose headings, lists and
+  images have no room under a title.
 - **"Roadmap" and "New milestone" are folded, the roadmap even when releases are placed** (2026-12-24, #204): the
   table of the releases is what the page is opened for, and the roadmap is long. Its line says what would make one
   open it: how many releases are placed, between which days, and how many are overloaded or late. Rejected: a
