@@ -9,8 +9,30 @@ VERSION = re.compile(r"\d+\.\d+\.\d+")
 HEADING = re.compile(r"###? \[(\d+\.\d+\.\d+)\]")
 
 
+JOB_PAGE = "docs/spec/ci-robot.md"
+
+
 def read(name: str) -> str:
     return (ROOT / name).read_text(encoding="utf-8")
+
+
+def job_to_copy(page: str) -> str:
+    return re.search(r"```yaml\nwall-e:\n.*?```", page, re.DOTALL)[0]
+
+
+def release_please(lines: list, version: str) -> list:
+    """The "generic" updater of release-please on [lines], with its own expressions (its src/updaters/generic.ts): the
+    first version of each line marked, or between a start and an end marker, becomes [version]."""
+    number = re.compile(r"\d+\.\d+\.\d+(-[\w.]+)?(\+[-\w.]+)?")
+    out, block = [], False
+    for line in lines:
+        if block or re.search(r"x-release-please-(major|minor|patch|version-date|version|date)", line):
+            out.append(number.sub(version, line, count=1))
+            block = block and "x-release-please-end" not in line
+        else:
+            block = "x-release-please-start-version" in line
+            out.append(line)
+    return out
 
 
 class ReleaseTest(unittest.TestCase):
@@ -27,6 +49,29 @@ class ReleaseTest(unittest.TestCase):
         listed = {section["type"] for section in config["changelog-sections"]} - hidden
         self.assertEqual(hidden, {"chore", "test", "style"})
         self.assertEqual(listed, {"feat", "fix", "perf", "revert", "refactor", "docs", "build", "ci", "deps"})
+
+    def test_release_please_writes_the_version_in_the_job_to_copy(self):
+        """build R12: the release pull request writes its version in the job to copy, and nothing else of the page."""
+        config = json.loads(read("release-please-config.json"))
+        self.assertIn(JOB_PAGE, config["extra-files"])
+        before = read(JOB_PAGE).split("\n")
+        after = release_please(before, "12.34.56")
+        changed = [(old, new) for old, new in zip(before, after) if old != new]
+        self.assertEqual([new for _, new in changed], ['    WALL_E_VERSION: "12.34.56"'])
+        # The markers stay out of the job that is copied.
+        self.assertNotIn("x-release-please", job_to_copy("\n".join(before)))
+
+    def test_the_job_to_copy_names_the_last_release(self):
+        """build R13: the job to copy downloads the version of the manifest; the note on what 1.0.0 lacks goes after it."""
+        released = json.loads(read(".release-please-manifest.json"))["."]
+        job = job_to_copy(read(JOB_PAGE))
+        self.assertIn(f'WALL_E_VERSION: "{released}"\n', job)
+        self.assertNotRegex(job, r"\d+\.\d+\.\d+-linux", "release-please reads the suffix of a file name as a pre-release")
+        # Fails in the pull request that raises the version after a later release, never in a release pull request.
+        declared = re.search(r"^hermes\.version=(.+)$", read("gradle.properties"), re.MULTILINE)[1]
+        if released != "1.0.0" and declared != released:
+            for page in (JOB_PAGE, "docs/about/use.md"):
+                self.assertNotIn("libxcrypt-compat", read(page), f"{page}: 1.0.0 is no longer the release to speak of")
 
     def test_release_files_name_the_last_release(self):
         """build R13: version.txt, the manifest and the first section of CHANGELOG.md name the same released version."""

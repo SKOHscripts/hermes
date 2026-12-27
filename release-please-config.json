@@ -19,6 +19,7 @@
     { "type": "test", "section": "Tests", "hidden": true },
     { "type": "style", "section": "Style", "hidden": true }
   ],
+  "extra-files": ["docs/spec/ci-robot.md"],
   "packages": {
     ".": {
       "release-as": "1.1.0"
