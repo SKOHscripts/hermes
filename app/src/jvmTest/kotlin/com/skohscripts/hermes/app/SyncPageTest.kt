@@ -464,7 +464,7 @@ class SyncPageTest {
         // The requests are left out without the key of their tracker, and without a request tracker.
         pages(requests = null) { client, _ ->
             val page = client.get("/sync").bodyAsText()
-            assertTrue(steps(page)[0].endsWith("on the work items. No key for the request tracker: run `hermes token set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY."), page)
+            assertTrue(steps(page)[0].endsWith("on the work items. No key for the request tracker: HERMES reads none of its requests. Settings") && "<a href=\"/settings#secrets\">Settings</a></span>" in page, page)
         }
         pages(example.copy(requestTracker = null), requests = null) { client, _ ->
             val page = client.get("/sync").bodyAsText()

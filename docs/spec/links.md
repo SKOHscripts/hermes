@@ -21,8 +21,8 @@ the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117), 
 the application on 2026-12-24 (#204). The form of a new link above the tables (a part of R3, #245) implemented on
 2026-12-25. The steering section of the requests (R27 to R29) implemented on 2026-12-26 (#280). The stakeholders of the
 example (a part of R3, #345) implemented on 2026-12-27, as are the link to the setting that lacks and the solvable state
-of a profile without workflow states (parts of R3 and R11, #349). Tickets: #11, #102, #105, #108, #112, #116, #117,
-#204, #245, #280, #345, #349.
+of a profile without workflow states (parts of R3 and R11, #349) and the link to the key (a part of R7, #353). Tickets:
+#11, #102, #105, #108, #112, #116, #117, #204, #245, #280, #345, #349, #353.
 
 ## 1. Business need
 
@@ -99,10 +99,11 @@ Once an administrator exists, reading the links and changing them each need thei
   the environment variable `HERMES_REQUEST_TRACKER_KEY` when it is set and not empty, otherwise from the system
   keyring (service "HERMES", account "<profile name>/request-tracker"), without the white space around it as for the
   token (`skeleton.md` R8), and starts without one when neither holds
-  it or the keyring cannot be read: the page of links then says "No key for the request tracker: run `hermes token
-  set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY." and offers no sync (LNK-27). A key stored on the page
-  "Settings" offers the sync at once, or once HERMES restarts, and the page of links then says so instead (`settings.md`
-  R9). When the owner runs
+  it or the keyring cannot be read: the page of links then says "No key for the request tracker: HERMES reads none of
+  its requests." and offers no sync (LNK-27). A key stored on the page "Settings" offers the sync at once, or once
+  HERMES restarts, and the page of links then says so instead (`settings.md` R9). Either sentence is followed by a link
+  "Settings" for whoever may open that page (`roles-permissions.md` R10): to its secrets for a key to give, to its top,
+  where the button that restarts HERMES is, for a key that waits. When the owner runs
   `hermes token set --request-tracker [--profile PATH]`, HERMES stores the line read as that key, as `skeleton.md`
   R9 does for the token, and prints "Key of the request tracker stored in the keyring for profile <name>.".
 - **R8.** When `POST /links/sync` is requested and the key is known, HERMES reads each linked request through the
@@ -371,8 +372,8 @@ Once an administrator exists, reading the links and changing them each need thei
 
 - R7: the environment, the keyring, neither, the white space around the key, the command and its sentence
   (`TokenTest.kt::keepsTheRequestTrackerKey`);
-  the page without the key (`LinksPageTest.kt::synchronisesTheRequests`); a key stored while HERMES runs is
-  `settings.md` R9.
+  the page without the key, with its link and without it for who may not open "Settings"
+  (`LinksPageTest.kt::synchronisesTheRequests`); a key stored while HERMES runs is `settings.md` R9.
 - R8: the data kept, the followed fields and their previous values, an error and its clearing, the date of the
   last sync (`LinksTest.kt::keepsWhatARequestSays`, `LinkSyncTest.kt::synchronisesTheLinks`); the route, its notice, a
   link changed during the sync, 404 and 403 (`LinksPageTest.kt::synchronisesTheRequests`).
@@ -642,6 +643,9 @@ suspend fun sendSections(planned: List<PlannedSection>, tracker: RequestTracker,
 - **A table leaves out the column of its caption** (2026-12-24, #204): by batch every row of a table has the same
   batch, by version the same version. The table had ten columns before the stakeholders; the final priority in one
   column (`collaborative-priorities.md` R6) and this one bring it to eight.
+- **The sentence without a key names no command** (2026-12-27, #353): whoever reads it has a page under their eyes,
+  which gives the key, and often no terminal. It named `hermes token set --request-tracker` and the environment
+  variable, which serve as before.
 - **Pitfall**: the mark of a sub-request is hidden from assistive technologies, as the line under the request says
   the same in words; it ends with a no-break space, so that the mark never stands alone at the end of a line.
 

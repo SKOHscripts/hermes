@@ -32,6 +32,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.testing.testApplication
 import kotlinx.html.div
+import kotlinx.html.p
 import kotlinx.html.stream.createHTML
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -317,22 +318,25 @@ class LinksPageTest {
         suspend fun page() = client.get("/links").bodyAsText()
         page().let { html -> assertTrue("No key for the request tracker" in html && "/links/sync" !in html, html) }
         key.store("key")
-        page().let { html -> assertTrue("<p>The key of the request tracker is stored, and HERMES uses it once it restarts.</p>" in html && "No key" !in html && "/links/sync" !in html, html) }
+        page().let { html -> assertTrue("<p>The key of the request tracker is stored, and HERMES uses it once it restarts. <a href=\"/settings\">Settings</a></p>" in html && "No key" !in html && "/links/sync" !in html, html) }
         assertEquals(HttpStatusCode.NotFound, client.form("/links/sync").status)
         key.use()
         page().let { html -> assertTrue("key" !in visible(html) && "<form action=\"/links/sync\" method=\"post\"" in html, html) }
         assertEquals(HttpStatusCode.SeeOther, client.form("/links/sync").status)
     }
 
-    /** links R7, R8, R10: without the key the page says so and offers no sync; with it the sync reads each request, keeps an error on its link, discovers, and the page shows what was read; what a form changed during the sync is kept. */
+    /** links R7, R8, R10: without the key the page says so, sends to "Settings" whoever may open it, and offers no sync; with it the sync reads each request, keeps an error on its link, discovers, and the page shows what was read; what a form changed during the sync is kept. */
     @Test
     fun synchronisesTheRequests() {
         pages { client ->
             val html = client.get("/links").bodyAsText()
-            assertTrue("<p>No key for the request tracker: run `hermes token set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY.</p>" in html, html)
+            assertTrue("<p>No key for the request tracker: HERMES reads none of its requests. <a href=\"/settings#secrets\">Settings</a></p>" in html, html)
             assertFalse("/links/sync" in html)
             assertEquals(HttpStatusCode.NotFound, client.form("/links/sync").status)
         }
+        // Whoever may not open "Settings" is not sent there.
+        val reader = Viewer("Reader", setOf(Permission.LINKS_READ), open = false)
+        assertEquals("<p>No key for the request tracker: HERMES reads none of its requests.</p>", createHTML(prettyPrint = false).p { keyless(LinkSync(example, store, writing(example, store)), reader) })
         val tracker = StubRequests(
             mutableMapOf(
                 101L to Request(101, "Export", "In progress", "Batch A", "2.1", customFields = mapOf("customer" to "Team A")),

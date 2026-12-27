@@ -118,6 +118,15 @@ internal class LinkStore(private val store: LocalStore, private val delivery: De
  */
 internal class SyncEnd(val text: String, val held: Boolean, val failed: Boolean = false, val advice: List<Advice> = emptyList())
 
+/** Why the requests of a profile that names their tracker are not read, then the way to their key for whoever may open "Settings" (links R7). */
+internal fun FlowOrPhrasingContent.keyless(sync: LinkSync, viewer: Viewer?) {
+    +message(if (sync.keyWaits) "links.keyWaits" else "links.noKey")
+    if (!viewer.mayRead("/settings")) return
+    +" "
+    // The button that restarts HERMES, for a key that waits, is at the top of the page.
+    a(href = if (sync.keyWaits) "/settings" else "/settings#secrets") { +message("nav.settings") }
+}
+
 /**
  * The sync of the requests of [profile]'s project (links R8 to R14), shared by the pages that start it: it reads the
  * requests from [requests], `null` without the tracker's [key] (links R7), and plans what they change on their work
@@ -138,8 +147,8 @@ internal class LinkSync(
 ) {
     val requests: RequestTracker? get() = requestTracker.takeIf { key == null || key.value.isNotEmpty() }
 
-    /** Why the requests of a profile that names their tracker are not read (links R7). */
-    val keyless: String get() = message(if (key?.waits == true) "links.keyWaits" else "links.noKey")
+    /** Whether the key is stored, and serves once HERMES restarts (settings R9). */
+    val keyWaits: Boolean get() = key?.waits == true
     val links = LinkStore(store, profile.deliveryTracker)
     val failed = { message: String -> err("sync: $message") }
 
@@ -418,7 +427,7 @@ internal fun Application.linksPage(
                         }
                         return@page
                     }
-                    if (requests == null) p { +sync.keyless }
+                    if (requests == null) p { keyless(sync, call.viewer) }
                     exampleStakeholders(profile, call.viewer)
                     // The form of a new link stands above the tables, where the main button of the page is in sight
                     // (links R3, application-theme R28): folded when the page has links to show, open when it has none.

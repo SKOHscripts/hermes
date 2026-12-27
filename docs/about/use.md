@@ -242,7 +242,7 @@ page shows its subject, its status, its batch, its version and the fields your p
 sub-requests of a request to the same work items. It then writes on the work items what your profile asks for:
 the solvable state when every request of a work item is resolved, the labels of the versions its requests target,
 and a "related" mark between the work items of one request. It needs the key of the request tracker, given once
-with `hermes token set --request-tracker`.
+on the page "Settings", or with `hermes token set --request-tracker`.
 
 The same page is the dashboard of the links. It opens on a card of figures: the links, those "to synchronise", which
 no sync has read yet, the requests resolved, the links whose work remains, those "to close", whose request is resolved
