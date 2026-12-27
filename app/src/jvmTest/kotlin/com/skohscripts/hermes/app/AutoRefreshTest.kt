@@ -45,11 +45,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.nio.file.Path
 import java.sql.DriverManager
-import java.time.Clock
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createTempDirectory
@@ -84,14 +81,6 @@ private const val UNREAD = "Nothing was read yet"
 class AutoRefreshTest {
     private val dir = createTempDirectory("auto-refresh")
     private val example = parseProfile(File("../profiles/example.json").readText())
-
-    /** The clock of HERMES and of its store, which the tests move. */
-    private class Time(@Volatile var now: Instant) : Clock() {
-        override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId): Clock = fixed(now, zone)
-        operator fun plusAssign(duration: Duration) { now += duration.toJavaDuration() }
-    }
 
     private val morning = LocalDateTime.of(2026, 3, 10, 8, 0).atZone(ZoneId.systemDefault()).toInstant()
     private val time = Time(morning)
@@ -154,7 +143,7 @@ class AutoRefreshTest {
             backlogPage(trackers.toList(), store, notice)
             historyPage(trackers.first().profile, store)
             settingsPage(trackers.first().profile, null, null, emptyMap(), null, notice)
-            autoRefresh(auto)
+            autoRefresh(auto, HistoryReading(trackers.toList(), store, err::add))
         }
         startApplication()
         check(createClient { followRedirects = false })
@@ -258,7 +247,7 @@ class AutoRefreshTest {
     }
 
     /**
-     * storage R28: HERMES reads nothing by itself while a refresh, a reading of the history or a synchronisation runs;
+     * storage R28: HERMES reads nothing by itself while a refresh or a synchronisation runs;
      * "Refresh" asked while it reads waits, takes what it read and reads the other trackers only.
      */
     @Test
@@ -360,8 +349,9 @@ class AutoRefreshTest {
     }
 
     /**
-     * storage R28: HERMES reads what is due once its pages open, at its start or at its unlock, before any page is
-     * asked; without token it asks nothing, and a demo reads its project once, before it listens.
+     * storage R28, R30: HERMES reads what is due once its pages open, at its start or at its unlock, before any page is
+     * asked, then the history of what it read; without token it asks nothing, and a demo reads its project once, before
+     * it listens, and no history.
      */
     @Test
     fun readsOnceThePagesOpen() = runBlocking {
@@ -381,7 +371,7 @@ class AutoRefreshTest {
             }
         }
 
-        fun Launch.Running.read() = store.refreshedAt(server.apiUrl, DemoData.PROJECT) != null
+        fun Launch.Running.read() = store.refreshedAt(server.apiUrl, DemoData.PROJECT) != null && store.historyReadAt(server.apiUrl, DemoData.PROJECT) != null
         try {
             HttpClient { followRedirects = false }.use { client ->
                 started(inClear(mapOf("XDG_DATA_HOME" to "$dir/clear")) + token) { running -> until("the reading of the start", running::read) }
@@ -410,6 +400,8 @@ class AutoRefreshTest {
                     DriverManager.getConnection("jdbc:sqlite:${(demoStores() - before).single()}").use { file -> file.createStatement().use { it.execute("DELETE FROM cache_refresh") } }
                     val page = client.get("http://127.0.0.1:${running.port}/work-items").bodyAsText()
                     assertTrue("never refreshed" in page && CHIP !in page, page)
+                    val milestones = client.get("http://127.0.0.1:${running.port}/milestones").bodyAsText()
+                    assertTrue("The history of the tracker was never read" in milestones, milestones)
                 }
             }
         } finally {

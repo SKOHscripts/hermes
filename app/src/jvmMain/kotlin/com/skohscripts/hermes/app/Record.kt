@@ -362,18 +362,11 @@ internal class Record private constructor(
             err("learning base: ${e.message}")
             return FirstReading(0)
         }
-        // The older comments come with the history (R39), by the request that reads a work item with its comments.
-        val withComments = readsComments && Capability.COMMENTS in tracker.capabilities && Capability.HIERARCHY in tracker.capabilities
-        val named = if (project == delivery.project) mentions else rules(project)
         var read = 0
         for (number in waiting) {
             try {
                 val asked = now()
-                val events = ItemEvents(number, tracker.milestoneEvents(number), tracker.labelEvents(number), asked)
-                // Asked before the history is recorded: a refusal leaves the work item waiting for both.
-                val older = if (withComments) olderComments(tracker, number) else null
-                histories(listOf(events), project)
-                if (older != null) writing { base.recordOlderComments(delivery.apiUrl, project, number, older, today(), named) }
+                recordHistory(tracker, ItemEvents(number, tracker.milestoneEvents(number), tracker.labelEvents(number), asked), project)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -387,6 +380,19 @@ internal class Record private constructor(
             read++
         }
         return FirstReading(read)
+    }
+
+    /**
+     * Records the [history] of a work item of [project] with its older comments (machine-learning R39), which come with it, by the
+     * request that reads a work item with its comments.
+     */
+    suspend fun recordHistory(tracker: DeliveryTracker, history: ItemEvents, project: String = delivery.project) {
+        val withComments = readsComments && Capability.COMMENTS in tracker.capabilities && Capability.HIERARCHY in tracker.capabilities
+        // Asked before the history is recorded: a refusal leaves the work item waiting for both.
+        val older = if (withComments) olderComments(tracker, history.number) else null
+        histories(listOf(history), project)
+        val named = if (project == delivery.project) mentions else rules(project)
+        if (older != null) writing { base.recordOlderComments(delivery.apiUrl, project, history.number, older, today(), named) }
     }
 
     /**
@@ -469,10 +475,14 @@ internal class Record private constructor(
     /**
      * Starts the first reading in the background, unless one is running, and answers its job: no page waits for it
      * (machine-learning R57). The learning sources follow (R7), within what the reading of the project left of
-     * its limit.
+     * its limit. Until the whole history of the project was read once, which [store] knows, that reading gives the
+     * base the same events (storage R30), and this one asks for the sources only.
      */
-    fun catchUp(tracker: DeliveryTracker): Job = synchronized(this) {
-        reading?.takeIf { it.isActive } ?: background.launch { readSources(FIRST_READING_LIMIT - readWaiting(tracker).read) }.also { reading = it }
+    fun catchUp(tracker: DeliveryTracker, store: LocalStore): Job = synchronized(this) {
+        reading?.takeIf { it.isActive } ?: background.launch {
+            val waits = io { store.historyReadAt(delivery.apiUrl, delivery.project) } != null
+            readSources(FIRST_READING_LIMIT - if (waits) readWaiting(tracker).read else 0)
+        }.also { reading = it }
     }
 
     /**

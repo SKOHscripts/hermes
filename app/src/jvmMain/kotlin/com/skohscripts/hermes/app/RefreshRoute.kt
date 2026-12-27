@@ -10,6 +10,7 @@ import io.ktor.http.Parameters
 import io.ktor.http.encodeURLParameter
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.request.contentType
 import io.ktor.server.request.header
 import io.ktor.server.request.host
@@ -57,8 +58,11 @@ internal class Notice {
     fun take(): Said? = said.getAndSet(null)
 }
 
-/** `POST /refresh` (work-queues R25) and `POST /refresh/history` (storage R26) of every one of [trackers] (product R8), one at a time, and never beside what HERMES reads by itself with [auto], under the same lock (storage R28). */
-internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, refreshing: Mutex = Mutex(), auto: AutoRefresh? = null) {
+/**
+ * `POST /refresh` (work-queues R25) of every one of [trackers] (product R8), one at a time, and never beside what HERMES reads by itself with
+ * [auto], under the same lock (storage R28); and `POST /refresh/history` (storage R26), whose readings wait for none of them.
+ */
+internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, refreshing: Mutex = Mutex(), auto: AutoRefresh? = null, history: HistoryReading = HistoryReading(trackers, store, err)) {
     routing {
         post("/refresh") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -72,13 +76,13 @@ internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore
             }
             call.seeOther(call.request.queryParameters["back"].takeIf { it in REFRESH_PAGES } ?: "/to-do")
         }
-        // The same lock as the refresh: the entry days it reads are those it corrects.
         post("/refresh/history") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            refreshing.withLock { notice.set(readHistories(trackers, store, err)) }
+            history.ask()?.let(notice::set)
             call.seeOther("/milestones")
         }
     }
+    monitor.subscribe(ApplicationStopped) { history.close() }
 }
 
 /** The time of the last refresh of [delivery]'s project in the machine's time zone, `null` when there was none. */
@@ -109,11 +113,16 @@ internal fun FlowContent.refreshButton(back: String) = form(action = "/refresh?b
 /** The days after which the history of the tracker is to read again (storage R26). */
 internal const val HISTORY_STALE_DAYS = 30
 
-/** What the page of the milestones says of the history of the tracker (storage R26): where its reading was [cut], or when it was read, and whether it is to read again on [today]. */
-internal fun historySentence(readAt: Instant?, cut: CutReading?, today: java.time.LocalDate): String {
+/**
+ * What the page of the milestones says of the history of the tracker on [today] (storage R26): how the reading that runs or waits [stands],
+ * with what stopped it for who [mayRefresh], how far one of an earlier start was [cut], or when it was read, and whether to read it again.
+ */
+internal fun historySentence(readAt: Instant?, cut: CutReading?, stands: Standing?, mayRefresh: Boolean, today: java.time.LocalDate): String {
     val days = readAt?.let { java.time.temporal.ChronoUnit.DAYS.between(it.atZone(ZoneId.systemDefault()).toLocalDate(), today) }
     return when {
-        cut != null -> message("backfill.unfinished", cut.read, cut.items, localTime(Instant.parse(cut.from)))
+        stands?.until != null -> message("backfill.resting", stands.read, stands.items, localTime(stands.until)) + stands.error?.takeIf { mayRefresh }?.let { " " + message("backfill.why", it) }.orEmpty()
+        stands != null -> message("backfill.reading", stands.read, stands.items, stands.seconds?.let { message("backfill.left", spell(it)) }.orEmpty())
+        cut != null -> message("backfill.unfinished", cut.read, cut.items)
         readAt == null || days == null -> message("backfill.never")
         days >= HISTORY_STALE_DAYS -> message("backfill.stale", localTime(readAt), days)
         else -> message("backfill.last", localTime(readAt))

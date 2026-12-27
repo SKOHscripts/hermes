@@ -89,7 +89,7 @@ once, and stops from its window.
   restart: it is still doing what another page asked. Try again in a moment."): "Settings" says so, as a failure. Once
   the restart is accepted, a request that may write does nothing and is answered 503, "HERMES is restarting, and nothing
   was done. Go back and try again in a moment." A page that only reads is cut. So is what HERMES reads by itself
-  (`storage.md` R28), which it reads again once it is back, or from the next page when the restart was refused.
+  (`storage.md` R28, R30), which it reads again once it is back, or from the next page when the restart was refused.
 
 #### The entry of the applications menu
 

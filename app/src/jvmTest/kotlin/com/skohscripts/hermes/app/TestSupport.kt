@@ -27,14 +27,26 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Path
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlin.time.toJavaDuration
 
 const val TEST_TOKEN = "glpat-RECOGNISABLE-test-token"
+
+/** The clock of HERMES and of its store, which a test moves. */
+internal class Time(@Volatile var now: Instant) : Clock() {
+    override fun instant(): Instant = now
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+    override fun withZone(zone: ZoneId): Clock = fixed(now, zone)
+    operator fun plusAssign(duration: Duration) { now += duration.toJavaDuration() }
+}
 
 /** The synthetic tracker in memory behind Ktor's MockEngine, as a client for [GitLabTracker]. */
 fun mockClient(fake: FakeGitLab) = HttpClient(

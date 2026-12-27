@@ -66,8 +66,10 @@ class SourcesTest {
         LocalStore.open(dir.resolve("hermes.db"), clock(day)).use { store ->
             openRecord(profile, dir, err::add, clock(day))!!.use { record ->
                 record.connect = connector(fake)
+                // The whole history of the project was read once (storage R30): what waits of it is read after each refresh.
+                store.replaceHistory(settings.apiUrl, settings.project, emptyMap(), emptyList())
                 refreshCache(tracker(fake), store, settings, profile.tracking(), record)
-                record.catchUp(tracker(fake)).join()
+                record.catchUp(tracker(fake), store).join()
                 check(record, store)
             }
         }

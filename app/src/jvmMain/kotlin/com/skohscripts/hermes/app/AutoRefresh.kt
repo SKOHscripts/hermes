@@ -27,8 +27,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.reflect.KClass
 
-/** How long HERMES leaves alone a tracker that it could not read, unless the tracker asks for longer (storage R28). */
-private const val REST_SECONDS = 15 * 60L
+/** How long HERMES leaves alone a tracker that it could not read, unless the tracker asks for longer (storage R28, R30). */
+internal const val REST_SECONDS = 15 * 60L
 
 /** The age, in hours, up to which data of an earlier day is due too (storage R28). */
 private const val DAY_HOURS = 24
@@ -161,19 +161,23 @@ internal class AutoRefresh(
 }
 
 /**
- * Makes HERMES read by itself what is due (storage R28): as the pages open, then at each page that somebody who may
- * refresh opens, until the application stops. The gate of the roles stands before.
+ * Makes HERMES read by itself what is due (storage R28), then the [history] of what was refreshed (R30): as the pages open, then at each
+ * page that somebody who may refresh opens, until the application stops. The gate of the roles stands before.
  */
-internal fun Application.autoRefresh(auto: AutoRefresh) {
+internal fun Application.autoRefresh(auto: AutoRefresh, history: HistoryReading) {
+    fun start() {
+        auto.start()?.invokeOnCompletion { stopped -> if (stopped == null) history.start() }
+        history.start()
+    }
     install(
         createApplicationPlugin("AutoRefresh") {
             onCall { call ->
                 // A call that a gate has answered is no page, nor is one that asks for nobody, such as a file of the theme.
                 if (call.response.isCommitted || call.request.httpMethod != HttpMethod.Get || asksForNobody(true, call.request.path())) return@onCall
-                if (call.viewer?.mayRefresh == true) withContext(Dispatchers.IO) { auto.start() }
+                if (call.viewer?.mayRefresh == true) withContext(Dispatchers.IO) { start() }
             }
         },
     )
     monitor.subscribe(ApplicationStopped) { auto.close() }
-    auto.start()
+    start()
 }

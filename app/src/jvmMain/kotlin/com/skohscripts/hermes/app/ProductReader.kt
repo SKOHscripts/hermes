@@ -1,6 +1,5 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -9,7 +8,6 @@ import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.deliveryTracker
-import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
@@ -143,7 +141,7 @@ internal suspend fun refreshProduct(trackers: List<Reached>, store: LocalStore):
     val read = all.filter { it.counts != null }.map { it.of }
     // One copy of the base for them all, once each is recorded (machine-learning R42), then their first readings (R57).
     read.firstOrNull()?.record?.backUp()
-    for (one in read) one.record?.catchUp(one.tracker)
+    for (one in read) one.record?.catchUp(one.tracker, store)
 }
 
 private suspend fun readProduct(trackers: List<Reached>, store: LocalStore): List<Refreshed> = coroutineScope {
@@ -170,34 +168,4 @@ internal suspend fun List<Refreshed>.said(store: LocalStore, err: (String) -> Un
     val unread = withContext(Dispatchers.IO) { mapNotNull { it.unread(store) } }
     unread.forEach { err("refresh: $it") }
     return Said((listOfNotNull(done()) + unread).joinToString(" "), failed = unread.isNotEmpty(), advice = mapNotNull { it.advice })
-}
-
-/**
- * Reads the history of every one of [trackers] that has one (product R8). What the next page says of it: the counts of
- * the trackers read, added up (storage R26), then a sentence for each of the others, that of a cut reading included,
- * which goes to [err] too.
- */
-// shortcut: one tracker after the other, while the page waits; read them side by side with the progress of #238.
-internal suspend fun readHistories(trackers: List<Reached>, store: LocalStore, err: (String) -> Unit): Said {
-    val alone = trackers.size == 1
-    val read = mutableListOf<BackfillCounts>()
-    val unread = mutableListOf<String>()
-    val advice = mutableListOf<Advice>()
-    // Beside others, a tracker without a history is not asked for one: each of its work items would count as skipped.
-    for (one in trackers) if (alone || Capability.HISTORY in one.tracker.capabilities) {
-        try {
-            val counts = backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.profile.requestLink, one.record)
-            if (counts.cut == null) read += counts else unread += one.said(message("backfill.cut", counts.cut.read, counts.cut.items, localTime(Instant.parse(counts.cut.from))))
-        } catch (e: TrackerException) {
-            unread += if (alone) message("backfill.failed", e.reason.message) else one.unread(e.reason)
-            one.whatToDo(e.reason)?.let { advice += it }
-        }
-    }
-    unread.forEach { err("history: $it") }
-    val done = when {
-        read.any { it.items + it.skipped > 0 } -> message("backfill.done", read.sumOf { it.items }, read.sumOf { it.releases }, read.sumOf { it.stays }, read.sumOf { it.skipped })
-        unread.isEmpty() -> message("backfill.empty")
-        else -> null
-    }
-    return Said((listOfNotNull(done) + unread).joinToString(" "), failed = unread.isNotEmpty(), advice)
 }

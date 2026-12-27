@@ -3,9 +3,12 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.FamilyItem
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
@@ -85,11 +88,16 @@ class CatchUpTest {
             assertEquals(closings + ofThree, base.events(settings.apiUrl, settings.project))
         }
 
-        // A refresh starts the reading of what still waits, and no page waits for it.
+        // A refresh starts the reading of what still waits, and no page waits for it: not before the whole history was read (storage
+        // R30), as that reading gives the same events.
         LocalStore.open(dir.resolve("hermes.db"), clock("2026-03-18")).use { store ->
             openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
                 refreshCache(tracker(fake), store, settings, example.tracking(), record)
-                record.catchUp(tracker(fake)).join()
+                record.catchUp(tracker(fake), store).join()
+                base().use { assertEquals(listOf(2L, 1L), it.waiting(settings.apiUrl, settings.project, 500)) }
+                store.replaceHistory(settings.apiUrl, settings.project, emptyMap(), emptyList())
+                refreshCache(tracker(fake), store, settings, example.tracking(), record)
+                record.catchUp(tracker(fake), store).join()
                 // Once: nothing waits, and nothing is read again.
                 assertEquals(FirstReading(0), record.readWaiting(tracker(fake)))
             }
@@ -156,7 +164,10 @@ class CatchUpTest {
         LocalStore.open(dir.resolve("hermes.db"), clock("2026-03-18")).use { store ->
             store.replaceProjectCache(settings.apiUrl, settings.project, listOf(one), emptyList())
             openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
-                repeat(2) { backfillHistory(tracker(fake), store, settings, example.dependencies, example.requestLink, record) }
+                repeat(2) {
+                    backfillHistory(tracker(fake), store, settings, example.dependencies, example.requestLink, record)
+                    store.forgetHistory(settings)
+                }
             }
         }
         base().use { base ->
@@ -209,7 +220,8 @@ class CatchUpTest {
     /**
      * machine-learning R39, R57: the comments older than the last notes of a work item are read with its history,
      * by the read that gives a work item with its comments: they join those a refresh read, which stay, and what
-     * they name is kept with them. A profile that keeps no comment reads none, and the history is read all the same.
+     * they name is kept with them. The reading of the whole history (storage R25) reads them too, and goes on when they
+     * are refused. A profile that keeps no comment reads none, and the history is read all the same.
      */
     @Test
     fun readsTheOlderCommentsWithTheHistory() = runTest {
@@ -219,18 +231,37 @@ class CatchUpTest {
         }
         // The refresh read the last notes of the work item, which start after the first comment.
         val recent = mapOf(3L to RecentComments(listOf(said("2026-02-19", "Done, as planned."), said("2026-03-01", "Reopen?")), since = "2026-02-01T00:00:00Z"))
-        openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
-            record.refreshed(tracker(fake).workItems(), null, CommentsRead.Read(recent))
-            assertEquals(FirstReading(3), record.readWaiting(tracker(fake)))
-        }
-        base().use { base ->
-            assertEquals(
-                mapOf(3L to listOf(RecordedComment("2026-01-15T08:00:00Z", "Blocked by #1."), RecordedComment("2026-02-19T08:00:00Z", "Done, as planned."), RecordedComment("2026-03-01T08:00:00Z", "Reopen?"))),
-                base.comments(settings.apiUrl, settings.project),
-            )
-            assertEquals(listOf(Triple(3L, "2026-01-15", 1L)), base.mentions(settings.apiUrl, settings.project).map { Triple(it.number, it.day, it.mention.number) })
-            assertEquals(0, base.counts().waiting)
-            base.forget()
+        LocalStore.open(dir.resolve("hermes.db"), clock("2026-03-18")).use { store ->
+            store.replaceProjectCache(settings.apiUrl, settings.project, tracker(fake).workItems(), emptyList())
+            suspend fun whole(record: Record, tracker: DeliveryTracker = tracker(fake)) = backfillHistory(tracker, store, settings, example.dependencies, example.requestLink, record).items
+            for (read in listOf<suspend (Record) -> Int>({ it.readWaiting(tracker(fake)).read }, { whole(it) })) {
+                openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+                    record.refreshed(tracker(fake).workItems(), null, CommentsRead.Read(recent))
+                    assertEquals(3, read(record))
+                }
+                base().use { base ->
+                    assertEquals(
+                        mapOf(3L to listOf(RecordedComment("2026-01-15T08:00:00Z", "Blocked by #1."), RecordedComment("2026-02-19T08:00:00Z", "Done, as planned."), RecordedComment("2026-03-01T08:00:00Z", "Reopen?"))),
+                        base.comments(settings.apiUrl, settings.project),
+                    )
+                    assertEquals(listOf(Triple(3L, "2026-01-15", 1L)), base.mentions(settings.apiUrl, settings.project).map { Triple(it.number, it.day, it.mention.number) })
+                    assertEquals(0, base.counts().waiting)
+                    base.forget()
+                }
+            }
+
+            // The comments refused: the history of the cache is read, and the work items still wait in the base.
+            store.forgetHistory(settings)
+            openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+                record.refreshed(tracker(fake).workItems(), null)
+                assertEquals(3, whole(record, object : DeliveryTracker by tracker(fake) {
+                    override suspend fun family(number: Long) = throw TrackerException(TrackerError.HttpStatus(500))
+                }))
+            }
+            base().use { base ->
+                assertEquals(3, base.counts().waiting)
+                base.forget()
+            }
         }
 
         // Without comments: the history is read, and no comment enters the base.
