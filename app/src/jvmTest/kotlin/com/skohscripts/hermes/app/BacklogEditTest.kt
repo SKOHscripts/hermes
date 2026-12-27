@@ -36,6 +36,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private const val API = "https://gitlab.example.org/api/v4"
@@ -97,7 +98,7 @@ class BacklogEditTest {
     private fun options(html: String, name: String) =
         Regex("<option value=\"([^\"]*)\">([^<]*)</option>").findAll(html.substringAfter("<select name=\"$name\">", "").substringBefore("</select>")).map { it.groupValues[1] to it.groupValues[2] }.toList()
 
-    /** backlog R8: an open row links to its edit page, which shows the form with the lists of the profile, of the cache and of the tracker; a closed or unknown item has none. */
+    /** backlog R8: a row links to its edit page, which shows the form with the lists of the profile, of the cache and of the tracker, for a closed item too; an unknown one has none. */
     @Test
     fun showsTheEditForm() {
         pages { client ->
@@ -105,7 +106,7 @@ class BacklogEditTest {
             assertTrue("<a href=\"/work-items/1/edit?label=bug\" aria-label=\"Edit #1\">Edit</a>" in inventory, inventory)
             val all = client.get("/work-items").bodyAsText()
             assertTrue("<a href=\"/work-items/3/edit\" aria-label=\"Edit #3\">Edit</a>" in all, all)
-            assertFalse("/work-items/2/edit" in all)
+            assertTrue("<a href=\"/work-items/2/edit?state=closed\" aria-label=\"Edit #2\">Edit</a>" in client.get("/work-items?state=closed").bodyAsText())
             // The table of the inventory, in the form of the bulk edit: the panel of the dependencies comes before it.
             assertEquals("Edit", rows(all.substringAfter("<form action=\"/work-items/bulk\"")).first().last())
 
@@ -131,7 +132,8 @@ class BacklogEditTest {
             for (name in listOf("Workflow state", "Priority", "Milestone", "Assignee", "Labels to add, separated by commas", "Labels to remove, separated by commas", "New themes, separated by commas")) {
                 assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(html), name)
             }
-            for (missing in listOf("/work-items/2/edit", "/work-items/99/edit", "/work-items/x/edit")) assertEquals(HttpStatusCode.NotFound, client.get(missing).status, missing)
+            assertEquals(HttpStatusCode.OK, client.get("/work-items/2/edit").status)
+            for (missing in listOf("/work-items/99/edit", "/work-items/x/edit")) assertEquals(HttpStatusCode.NotFound, client.get(missing).status, missing)
             assertEquals(0, fake.writeAttempts)
 
             // The members cannot be read: the form stays, without that list.
@@ -187,6 +189,7 @@ class BacklogEditTest {
         assertEquals("" to "unchanged: none", options(html, "priority").first())
         assertEquals("" to "unchanged: 0.1", options(html, "milestone").first())
         assertEquals("" to "unchanged: ana", options(html, "assignee").first())
+        assertEquals("" to "unchanged: open", options(html, "closing").first())
         // Its labels as tags, a theme with its scope apart; an item without label says "none".
         assertTrue(
             "<p class=\"shown\"><span>Labels</span><span class=\"chips\"><span class=\"chip chip-label\" title=\"$state\">" in flat &&
@@ -207,10 +210,10 @@ class BacklogEditTest {
         assertFalse("javascript:" in unsafe || "Open in the tracker" in unsafe, unsafe)
 
         // Showing a value never writes it: each page sent as it was shown changes nothing, blockers and themes included.
-        for (number in listOf(1, 3, 5)) {
+        for (number in listOf(1, 2, 3, 5)) {
             val fields = untouched(client.get("/work-items/$number/edit").bodyAsText())
-            assertTrue(fields.map { it.first }.containsAll(listOf("state", "priority", "milestone", "assignee", "addLabels", "removeLabels", "manageBlockers", "addBlockers", "manageThemes", "newThemes")), "$fields")
-            assertEquals(listOf("", "", "", ""), fields.take(4).map { it.second }, "$fields")
+            assertTrue(fields.map { it.first }.containsAll(listOf("state", "priority", "milestone", "assignee", "closing", "addLabels", "removeLabels", "manageBlockers", "addBlockers", "manageThemes", "newThemes")), "$fields")
+            assertEquals(listOf("", "", "", "", ""), fields.take(5).map { it.second }, "$fields")
             val answer = client.form("/work-items/$number", *fields.toTypedArray())
             assertEquals(HttpStatusCode.SeeOther, answer.status)
             assertTrue("<p role=\"status\">#$number: nothing to change.</p>" in client.get("/work-items").bodyAsText(), "#$number")
@@ -247,7 +250,7 @@ class BacklogEditTest {
         assertEquals("/work-items", client.form("/work-items/3?back=https://elsewhere.example.org/&type=dev", "addLabels" to "docs").headers[HttpHeaders.Location])
     }
 
-    /** backlog R10: an empty change sends nothing and says so; a closed or unknown item is 404, and a form from another origin 403. */
+    /** backlog R10: an empty change sends nothing and says so; an unknown item is 404, and a form from another origin 403. */
     @Test
     fun sendsNothingWhenNothingChanges() = pages { client ->
         val answer = client.form("/work-items/1", "state" to "", "milestone" to "", "assignee" to "", "addLabels" to " , ", "removeLabels" to "")
@@ -256,11 +259,49 @@ class BacklogEditTest {
         // What the item already has, what the profile does not know, a milestone that is not cached, an assignee that is no number.
         client.form("/work-items/1", "state" to state, "priority" to "urgent", "milestone" to "0.1", "addLabels" to "bug", "removeLabels" to "absent", "assignee" to "ben")
         client.form("/work-items/1", "milestone" to "2.0", "manageThemes" to "1", "themes" to "core")
-        assertEquals(HttpStatusCode.NotFound, client.form("/work-items/2", "addLabels" to "docs").status)
         assertEquals(HttpStatusCode.NotFound, client.form("/work-items/99", "addLabels" to "docs").status)
         assertEquals(HttpStatusCode.Forbidden, client.form("/work-items/1", "addLabels" to "docs", origin = "https://elsewhere.example.org").status)
         assertEquals(0, fake.writeAttempts)
         assertEquals(items[0], cached(1))
+        assertEquals(emptyList(), errors)
+    }
+
+    /** backlog R22: the form closes an open item and reopens a closed one, in the one write of the edit, which leaves the rest of the item and the items it blocks; the notice says where to take a closing back. */
+    @Test
+    fun closesAndReopensAWorkItem() = pages { client ->
+        fun sent() = fake.writes.map { it.path.substringAfterLast('/') to it.body.toString() }
+        assertEquals(listOf("" to "unchanged: open", "close" to "close"), options(client.get("/work-items/3/edit").bodyAsText(), "closing"))
+        val answer = client.form("/work-items/3?type=development", "closing" to "close")
+        assertEquals(HttpStatusCode.SeeOther to "/work-items?type=development", answer.status to answer.headers[HttpHeaders.Location])
+        val close = "3" to """{"state_event":"close"}"""
+        assertEquals(listOf(close), sent())
+        assertEquals(items[2].copy(state = WorkItemState.CLOSED, closedAt = assertNotNull(cached(3).closedAt)), cached(3))
+        // It blocks item 5, which is left as it was until the next synchronisation.
+        assertEquals(items[3], cached(5))
+        val page = client.get("/work-items").bodyAsText()
+        assertTrue("<p role=\"status\">#3 closed. It is now under &quot;Closed&quot;, where &quot;Edit&quot; can reopen it.</p>" in page, page)
+        assertFalse("/work-items/3/edit" in page, page)
+
+        // Taken back from its own page: the item is as it was.
+        assertTrue("/work-items/3/edit?state=closed" in client.get("/work-items?state=closed").bodyAsText())
+        assertEquals(listOf("" to "unchanged: closed", "reopen" to "reopen"), options(client.get("/work-items/3/edit").bodyAsText(), "closing"))
+        client.form("/work-items/3", "closing" to "reopen")
+        val reopen = "3" to """{"state_event":"reopen"}"""
+        assertEquals(listOf(close, reopen), sent())
+        assertEquals(items[2], cached(3))
+        assertTrue("<p role=\"status\">#3 changed.</p>" in client.get("/work-items").bodyAsText())
+
+        // With the rest of the form, in the same write.
+        client.form("/work-items/1", "state" to otherState, "closing" to "close")
+        val both = "1" to """{"add_labels":"$otherState","remove_labels":"$state","state_event":"close"}"""
+        assertEquals(listOf(close, reopen, both), sent())
+
+        // The state it has, a value that is neither, and the form of several items: nothing.
+        client.form("/work-items/3", "closing" to "reopen")
+        client.form("/work-items/2", "closing" to "close")
+        client.form("/work-items/3", "closing" to "delete")
+        client.form("/work-items/bulk", "item" to "3", "closing" to "close")
+        assertEquals(listOf(close, reopen, both), sent())
         assertEquals(emptyList(), errors)
     }
 

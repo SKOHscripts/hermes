@@ -38,6 +38,7 @@ import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private const val API = "https://tracker.example.org/api/v4"
@@ -174,7 +175,7 @@ class TrackerContractTest {
             var on = true
             val held = HeldTracker(tracker) { on }
             val writes = listOf<suspend () -> Unit>(
-                { held.update(1, WorkItemChange(description = "x", milestoneId = 4)) },
+                { held.update(1, WorkItemChange(description = "x", milestoneId = 4)) }, { held.update(1, WorkItemChange(open = false)) },
                 { held.addLink(1, 2, LinkType.RELATES_TO) }, { held.removeLink(1, 21) },
                 { held.createMilestone(MilestoneChange(title = "v2")) }, { held.updateMilestone(4, MilestoneChange(title = "v2")) },
                 { held.createLabel("a", "#000000") }, { held.renameLabel("shared", "b") }, { held.deleteLabel("shared") }, { held.addComment(1, "x") },
@@ -206,7 +207,7 @@ class TrackerContractTest {
         }
     }
 
-    /** providers R10, R16: a milestone and assignees are set, read back, then removed with 0 and an empty list. */
+    /** providers R10, R16: a milestone and assignees are set, read back, then removed with 0 and an empty list; a work item closed, then reopened, is back as it was. */
     @Test
     fun appliesAChange() = runTest {
         for ((name, tracker) in connectors()) {
@@ -215,6 +216,12 @@ class TrackerContractTest {
             assertEquals(expected, set, name)
             assertEquals(expected, tracker.workItem(2), name)
             assertEquals(seed[2], tracker.update(2, WorkItemChange(milestoneId = 0, assigneeIds = emptyList())), name)
+            val closed = tracker.update(3, WorkItemChange(open = false))
+            assertEquals(seed[0].copy(state = WorkItemState.CLOSED, closedAt = assertNotNull(closed.closedAt, name)), closed, name)
+            assertEquals(closed, tracker.workItem(3), name)
+            assertEquals(seed[0], tracker.update(3, WorkItemChange(open = true)), name)
+            // One that is closed already keeps its date.
+            assertEquals(seed[2], tracker.update(2, WorkItemChange(open = false)), name)
             if (Capability.LABELS in tracker.capabilities) {
                 assertEquals(listOf("type::feature", "shared"), tracker.update(3, WorkItemChange(addLabels = listOf("type::feature", "shared"))).labels, name)
                 assertEquals(listOf("type::feature"), tracker.update(3, WorkItemChange(removeLabels = listOf("shared"))).labels, name)
@@ -293,6 +300,7 @@ class TrackerContractTest {
                 withContext(CurrentRole(role)) {
                     assertEquals(seed[2], tracker.workItem(2), name) // reads pass
                     assertEquals(refusal, failure { tracker.update(2, WorkItemChange(milestoneId = 4)) }, name)
+                    assertEquals(refusal, failure { tracker.update(2, WorkItemChange(open = true)) }, name)
                 }
             }
             assertEquals(seed[2], tracker.workItem(2), name)

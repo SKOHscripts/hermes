@@ -21,6 +21,9 @@ import kotlinx.serialization.json.long
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class FakeGitLabTest {
     private val fake = FakeGitLab("test-token").apply {
@@ -142,6 +145,27 @@ class FakeGitLabTest {
         assertEquals(listOf("PUT", "POST", "DELETE"), fake.writes.map { it.method })
         assertEquals(PlannedWrite("DELETE", "$path/issues/1/links/1001", null), fake.writes.last())
         assertEquals(4, fake.writeAttempts)
+    }
+
+    /** skeleton R18: a work item is closed, dated at the time of the request, then open again without that date; the rest of it stays. */
+    @Test
+    fun closesAndReopensAWorkItem() {
+        val fake = FakeGitLab("test-token")
+        val item = WorkItem(1, "One", WorkItemState.OPEN, "https://gitlab.example.org/group/app/-/issues/1", "Text", listOf("a"), projectId = 7)
+        fake.addProject("group/app", listOf(item))
+        fun ask(event: String): JsonObject {
+            val answer = fake.handle("PUT", "/api/v4/projects/group%2Fapp/issues/1", emptyMap(), "test-token", """{"state_event":"$event"}""")
+            assertEquals(200, answer.status)
+            return Json.parseToJsonElement(answer.body).jsonObject
+        }
+        val started = Clock.System.now()
+        val closed = ask("close")
+        assertEquals("closed", closed["state"]!!.jsonPrimitive.content)
+        assertTrue(Instant.parse(closed["closed_at"]!!.jsonPrimitive.content) >= started)
+        // Closed again: nothing moves, its date included.
+        assertEquals(closed, ask("close"))
+        ask("reopen")
+        assertEquals(item, fake.workItem("group/app", 1))
     }
 
     /** skeleton R18: a milestone is created with the next ID and changed, an empty date clearing it, the work items following its title; an unknown one is 404. */

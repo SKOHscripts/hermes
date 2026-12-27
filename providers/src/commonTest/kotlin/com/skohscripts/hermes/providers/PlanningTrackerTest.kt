@@ -53,6 +53,9 @@ class PlanningTrackerTest {
         val then = planning.update(1, WorkItemChange(removeLabels = listOf("c"), milestoneId = 0, assigneeIds = emptyList()))
         assertEquals(after.copy(labels = listOf("a"), milestone = null, milestoneDueDate = null, assignees = emptyList()), then)
         assertEquals<List<PlannedChange>>(listOf(PlannedChange.Update(item(1), after, change), PlannedChange.Update(after, then, WorkItemChange(removeLabels = listOf("c"), milestoneId = 0, assigneeIds = emptyList()))), planning.writes)
+        // A closing leaves the rest, so that a reopening gives the work item back.
+        assertEquals(item(2).copy(state = WorkItemState.CLOSED), planning.update(2, WorkItemChange(open = false)))
+        assertEquals(item(2), planning.update(2, WorkItemChange(open = true)))
     }
 
     /** links R24: a link added or removed is kept, and the links read from both of its ends follow. */

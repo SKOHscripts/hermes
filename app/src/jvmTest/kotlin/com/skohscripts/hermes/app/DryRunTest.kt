@@ -680,7 +680,7 @@ class DryRunTest {
         }
     }
 
-    /** dry-run R11: the edit of a work item, of its blockers and its categorisation say what they would have written, send nothing and leave the cache; a form that asks for nothing says so as usual, and one that is wrong is refused as usual. */
+    /** dry-run R11: the edit of a work item, its closing, the edit of its blockers and its categorisation say what they would have written, send nothing and leave the cache; a form that asks for nothing says so as usual, and one that is wrong is refused as usual. */
     @Test
     fun anEditSaysWhatItWouldWrite() = pages { client, _ ->
         store.replaceProjectCache(API, PROJECT, items, milestones)
@@ -696,6 +696,8 @@ class DryRunTest {
         assertEquals("Dry run, nothing was sent. #13: milestone - → 0.1.", client.notice("/work-items"))
         client.form("/work-items/13")
         assertEquals("#13: nothing to change.", client.notice("/work-items"))
+        client.form("/work-items/13", "closing" to "close")
+        assertEquals("Dry run, nothing was sent. #13: closed.", client.notice("/work-items"))
 
         client.form("/categorisation/13", "label" to "priority::2")
         assertEquals("Dry run, nothing was sent. #13: labels added: priority::2.", client.notice("/categorisation"))
@@ -704,13 +706,16 @@ class DryRunTest {
         assertEquals(before, cached())
         assertEquals(0, fake.writeAttempts)
         assertEquals(emptyList(), err)
-        // A blocker taken away, once it was there.
+        // A blocker taken away, once it was there, and a work item reopened, once it was closed.
         dryRun.turn(false)
         client.form("/work-items/12", "manageBlockers" to "1", "addBlockers" to "13")
         assertEquals("#12 changed.", client.notice("/work-items"))
+        client.form("/work-items/13", "closing" to "close")
         dryRun.turn(true)
         client.form("/work-items/12", "manageBlockers" to "1", "shownBlockers" to "13")
         assertEquals("Dry run, nothing was sent. #12: description updated; no longer linked to #13.", client.notice("/work-items"))
+        client.form("/work-items/13", "closing" to "reopen")
+        assertEquals("Dry run, nothing was sent. #13: reopened.", client.notice("/work-items"))
     }
 
     /** dry-run R12: the form of several work items leads to the page of what was held back: a row for each work item that would change, the count of the others, the way back with its filters. */

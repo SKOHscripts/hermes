@@ -408,13 +408,13 @@ class FakeGitLab(private val token: String) {
         return response
     }
 
-    /** [item] with the description, labels, milestone and assignees of a PUT [body] applied, as GitLab does. */
+    /** [item] with the description, labels, milestone, assignees and state of a PUT [body] applied, as GitLab does. */
     private fun update(project: String, item: WorkItem, body: JsonObject): WorkItem {
         fun names(key: String) = body[key]?.jsonPrimitive?.content?.split(",").orEmpty()
         val milestoneId = body["milestone_id"]?.jsonPrimitive?.long
         val milestone = milestones.getValue(project).firstOrNull { it.id == milestoneId }
         bear(project, names("add_labels"))
-        return item.copy(
+        val changed = item.copy(
             description = body["description"]?.jsonPrimitive?.content ?: item.description,
             labels = if (exclusiveScopedLabels) {
                 applyLabelChange(item.labels, names("add_labels"), names("remove_labels"))
@@ -426,6 +426,7 @@ class FakeGitLab(private val token: String) {
             milestoneDueDate = if (milestoneId == null) item.milestoneDueDate else milestone?.dueDate,
             assignees = (body["assignee_ids"] as? JsonArray)?.mapNotNull { id -> members.getValue(project).firstOrNull { it.id == id.jsonPrimitive.long }?.username } ?: item.assignees,
         )
+        return body["state_event"]?.let { changed.opened(it.jsonPrimitive.content == "reopen") } ?: changed
     }
 
     /** One page of [entries] with GitLab's headers: 20 by default, 100 at most. */

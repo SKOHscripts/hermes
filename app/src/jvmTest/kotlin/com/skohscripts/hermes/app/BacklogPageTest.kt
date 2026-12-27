@@ -511,7 +511,7 @@ class BacklogPageTest {
             assertEquals(
                 listOf(
                     listOf("", "Item", "Title", "State", "Priority", "Theme", "Milestone", "Assignee", "Other labels", "Updated", "Edit"),
-                    listOf("", "#1", "Title 1", "closed", "–", "–", "–", "–", "–", "", ""),
+                    listOf("", "#1", "Title 1", "closed", "–", "–", "–", "–", "–", "", "Edit"),
                     listOf("", "#2", "request <b>Bold</b> & co", "doing", "2", "core reports:kpi", "1.0", "ana, ben", "bug", "2026-03-10", "Edit"),
                     listOf("", "#3", "Title 3", "ready doing", "–", "missing", "1.0", "missing", "–", "2026-03-10", "Edit"),
                 ),

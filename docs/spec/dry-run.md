@@ -117,10 +117,10 @@ still asks first.
 
 #### The edits
 
-- **R11.** When a form changes one work item while the mode is on (its edit, its blockers, its categorisation), HERMES
-  plans the change as it otherwise would, sends nothing, leaves the cache as it is, and comes back to the same page as
-  after a write, with the notice "Dry run, nothing was sent. #<n>: <what would change>.". A form that asks for no
-  change says so as it does with the mode off.
+- **R11.** When a form changes one work item while the mode is on (its edit, its closing, its blockers, its
+  categorisation), HERMES plans the change as it otherwise would, sends nothing, leaves the cache as it is, and comes
+  back to the same page as after a write, with the notice "Dry run, nothing was sent. #<n>: <what would change>.". A
+  form that asks for no change says so as it does with the mode off.
 - **R12.** When the form for several work items is sent while the mode is on, HERMES shows the page of R8 with one row
   for each work item that would change, and says "<n> already as asked." for the others.
 - **R13.** When a form creates or changes a milestone, or creates, renames or deletes a theme, while the mode is on,
@@ -133,14 +133,15 @@ still asks first.
 
 ### Business rules and data
 
-- **A write** is one row of the list: the change of one work item (its description, labels, milestone and assignees go
-  together), one link added, one link removed, or the section of one request. A blocking link that replaces a "relates
-  to" link is one write. The 50 of R9 counts these rows, those of the links, of the requests and of the run together. 50
-  is the default cap of WALL-E (`ci-robot.md` R4); it is not a setting.
+- **A write** is one row of the list: the change of one work item (its description, labels, milestone, assignees and
+  closing go together), one link added, one link removed, or the section of one request. A blocking link that replaces a
+  "relates to" link is one write. The 50 of R9 counts these rows, those of the links, of the requests and of the run
+  together. 50 is the default cap of WALL-E (`ci-robot.md` R4); it is not a setting.
 - **What would change**, in this order, separated by "; ": "labels added: <names>", "labels removed: <names>",
-  "milestone <old> → <new>", "assignees <old> → <new>", "description updated", "blocked by #<m>", "no longer linked
-  to #<m>", "marked as related to #<m>". For a milestone: "title <old> → <new>", "start date <old> → <new>", "due date
-  <old> → <new>", "description updated", "closed", "reopened", or "nothing to change". A missing value is "-".
+  "milestone <old> → <new>", "assignees <old> → <new>", "description updated", "closed", "reopened", "blocked by
+  #<m>", "no longer linked to #<m>", "marked as related to #<m>". For a milestone: "title <old> → <new>", "start date
+  <old> → <new>", "due date <old> → <new>", "description updated", "closed", "reopened", or "nothing to change". A
+  missing value is "-".
 - **The kept mode**: "on" or "off", by tracker and project, on this machine; nothing of it is sent to the tracker, to
   the profile or to an export.
 - **The last operation held back** is one for the application, whoever asked for it. The next one replaces it. It is
@@ -211,8 +212,8 @@ still asks first.
   that shrank is sent (`DryRunTest.kt::asksAboveFiftyWrites`).
 - R10: a block replaced in the middle of a text, a text added at the end, an empty text before
   (`DryRunTest.kt::showsTheLinesThatDiffer`).
-- R11: the notice for labels, milestone, assignees, blockers and a categorisation, the cache unchanged, nothing to
-  change (`DryRunTest.kt::anEditSaysWhatItWouldWrite`).
+- R11: the notice for labels, milestone, assignees, blockers, a closing, a reopening and a categorisation, the cache
+  unchanged, nothing to change (`DryRunTest.kt::anEditSaysWhatItWouldWrite`).
 - R12: the rows and the count of the others (`DryRunTest.kt::aBulkEditListsItsRows`).
 - R13: the notices of a milestone and of a theme, 21 labels, the checks of the forms
   (`DryRunTest.kt::milestonesAndThemesSayWhatTheyWouldWrite`); the planned milestones and labels

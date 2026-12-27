@@ -246,6 +246,20 @@ class BacklogTest {
         assertEquals(WorkItemChange(addLabels = listOf("docs"), milestoneId = 12), planEdit(current, ItemEdit(state = "state::review", priority = "priority::1", milestone = "1.1", addLabels = listOf("docs"), themes = emptyList()), null, milestones))
     }
 
+    /** backlog R22: closing and reopening are a part of the change, alone or with the rest; asked for the state that the item has, that part changes nothing. */
+    @Test
+    fun plansAClosing() {
+        val open = item(1, "state::doing")
+        val closed = open.copy(state = WorkItemState.CLOSED)
+        fun plan(on: WorkItem, edit: ItemEdit) = planEdit(on, edit, dependencies, emptyList())
+        assertEquals(WorkItemChange(open = false), plan(open, ItemEdit(open = false)))
+        assertEquals(WorkItemChange(open = true), plan(closed, ItemEdit(open = true)))
+        assertEquals(false, plan(open, ItemEdit(open = false)).isEmpty())
+        assertEquals(true to true, plan(open, ItemEdit(open = true)).isEmpty() to plan(closed, ItemEdit(open = false)).isEmpty())
+        // The labels go only when the form says so, and in the same change.
+        assertEquals(WorkItemChange(addLabels = listOf("state::review"), removeLabels = listOf("state::doing"), open = false), plan(open, ItemEdit(state = "state::review", open = false)))
+    }
+
     /** backlog R14: the links of the item's project become the wanted blockers: one created, one in place of a "relates to", one removed, none to an item it blocks. */
     @Test
     fun plansTheBlockerLinks() {

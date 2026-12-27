@@ -47,6 +47,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private const val TOKEN = "glpat-RECOGNISABLE-test-token"
@@ -377,6 +378,23 @@ class GitLabTrackerTest {
         tracker.update(1, WorkItemChange())
         assertEquals(listOf("PUT"), stub.requests.map { it.method.value })
         assertEquals("{}", GitLabStub.bodyOf(stub.writes.single()).toString())
+    }
+
+    /** providers R10: a closing or a reopening is sent alone and leaves the rest of the work item; with a description, both go in one request, and neither goes when the guard refuses the text. */
+    @Test
+    fun closesAndReopensAWorkItem() = runTest {
+        val item = stubItem(1, "Line").copy(labels = listOf("a"))
+        val stub = GitLabStub(listOf(item))
+        val tracker = stubbed(stub)
+        val closed = tracker.update(1, WorkItemChange(open = false))
+        assertEquals(item.copy(state = WorkItemState.CLOSED, closedAt = assertNotNull(closed.closedAt)), closed)
+        assertEquals(item, tracker.update(1, WorkItemChange(open = true)))
+        assertFailsWith<TrackerException> { tracker.update(1, WorkItemChange("", open = false)) }
+        tracker.update(1, WorkItemChange("Line\nmore", open = false))
+        assertEquals(
+            listOf("""{"state_event":"close"}""", """{"state_event":"reopen"}""", """{"description":"Line\nmore","state_event":"close"}"""),
+            stub.writes.map { GitLabStub.bodyOf(it).toString() },
+        )
     }
 
     /** providers R11: a link is sent with its type and removed by its ID, both items staying; an unknown item is named. */

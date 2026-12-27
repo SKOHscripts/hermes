@@ -19,9 +19,18 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemFamily
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
+import kotlin.time.Clock
+
+/** This work item reopened, or closed now, as a tracker does it: one that is so already keeps its closing date (skeleton R18). */
+fun WorkItem.opened(open: Boolean): WorkItem = when {
+    open -> copy(state = WorkItemState.OPEN, closedAt = null)
+    state == WorkItemState.CLOSED -> this
+    else -> copy(state = WorkItemState.CLOSED, closedAt = Clock.System.now().toString())
+}
 
 /**
  * The in-memory delivery-tracker connector (providers R16): capabilities other than GitLab's, a tracker without labels,
@@ -72,6 +81,7 @@ class InMemoryTracker(
             updated = updated.copy(milestone = milestone?.title, milestoneDueDate = milestone?.dueDate)
         }
         change.assigneeIds?.let { ids -> updated = updated.copy(assignees = members.filter { it.id in ids }.map { it.username }) }
+        change.open?.let { updated = updated.opened(it) }
         items[number] = updated
         return updated
     }
