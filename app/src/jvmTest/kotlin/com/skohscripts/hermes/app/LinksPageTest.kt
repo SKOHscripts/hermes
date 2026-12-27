@@ -346,6 +346,24 @@ class LinksPageTest {
         }
     }
 
+    /** links R10: the error of a link is shown without a cause that is not plain text, and whole otherwise. */
+    @Test
+    fun leavesOutACauseThatIsNotPlainText() = pages { client ->
+        links.change {
+            listOf(
+                RequestLink(101, error = "cannot reach requests.example.org: Connection reset\rby the peer"),
+                RequestLink(102, listOf(12), error = "work item #12: cannot reach gitlab.example.org: Connection reset\nby the peer"),
+                RequestLink(103, error = "cannot reach requests.example.org: Connection refused"),
+            )
+        }
+        val html = client.get("/links").bodyAsText()
+        assertEquals(
+            setOf("cannot reach requests.example.org", "work item #12: cannot reach gitlab.example.org", "cannot reach requests.example.org: Connection refused"),
+            Regex("chip-error\">failed</span><br><span class=\"sub\">([^<]*)</span>").findAll(html).map { it.groupValues[1] }.toSet(),
+        )
+        assertFalse("by the peer" in html)
+    }
+
     /** links R10, R14, R22: the sync gives the solvable state, the version labels and the steering block, marks the work items of a request related, keeps what the tracker answers in the cache, and keeps the error of a work item on its links. The page says the error of a write with the status of its link. */
     @Test
     fun writesAtSync() {

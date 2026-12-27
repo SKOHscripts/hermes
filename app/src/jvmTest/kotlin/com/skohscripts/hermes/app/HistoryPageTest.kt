@@ -132,6 +132,24 @@ class HistoryPageTest {
         }
     }
 
+    /** history R5: a text stops before a cause that is not plain text, whatever its outcome, and is whole otherwise. */
+    @Test
+    fun leavesOutACauseThatIsNotPlainText() = pages { client ->
+        val run = "2026-03-18T09:00:00Z"
+        val texts = listOf(
+            Outcome.ERROR to "The refresh failed: cannot reach gitlab.example.org: Connection reset\rby the peer. The cache is as it was.",
+            Outcome.ERROR to "#101: cannot reach requests.example.org: Connection refused",
+            Outcome.INFO to "The section was not written: cannot reach requests.example.org: Connection reset\nby the peer",
+        )
+        store.addHistory(API, PROJECT, texts.map { (outcome, text) -> HistoryEntry(run, run, "sync", outcome, text) })
+        val html = client.get("/history").bodyAsText()
+        assertEquals(
+            listOf("The refresh failed: cannot reach gitlab.example.org", "#101: cannot reach requests.example.org: Connection refused", "The section was not written: cannot reach requests.example.org"),
+            rows(html).drop(1).map { it[3] },
+        )
+        assertFalse("by the peer" in html)
+    }
+
     /** history R5, R6: the page shows the runs, the last first and open, each with its counts and its entries, a work item and a request linked, a text as text; it says when older entries are not shown, and when there is none; the right "history" reads it. */
     @Test
     fun showsTheHistory() = pages { client ->

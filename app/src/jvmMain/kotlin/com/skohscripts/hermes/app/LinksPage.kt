@@ -97,7 +97,8 @@ internal class LinkStore(private val store: LocalStore, private val delivery: De
 
     /** Throws when the kept text cannot be read: an empty list would let the next change erase the links. */
     fun all(): List<RequestLink> =
-        store.setting(delivery.apiUrl, delivery.project, "links")?.let { Json.decodeFromString<List<RequestLink>>(it) }.orEmpty().sortedBy { it.request }
+        store.setting(delivery.apiUrl, delivery.project, "links")?.let { Json.decodeFromString<List<RequestLink>>(it) }.orEmpty()
+            .map { it.copy(error = it.error?.let(::plainCause)) }.sortedBy { it.request }
 
     /** Keeps what [change] makes of the links, one change at a time; `null` keeps them as they are and answers false. */
     suspend fun change(change: (List<RequestLink>) -> List<RequestLink>?): Boolean = changing.withLock {

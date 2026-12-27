@@ -124,7 +124,8 @@ Once an administrator exists, reading the links and changing them each need thei
   for a link without status that was never read; the batch or the target version (R3); the followed fields as
   "<name>: <value>", followed by "(was <old>)", or "(was empty)", when the value changed at the last sync; the time
   of the last sync in the machine's time zone, in the monospace; and, for a link whose last read or write failed,
-  the red chip "failed" after the status, with the message on a line under it. When the key is known, "Synchronise
+  the red chip "failed" after the status, with the message on a line under it, without a cause that is not plain text
+  (`history.md` R5). When the key is known, "Synchronise
   the requests", the button of R8, stands beside the title of the page.
 
 #### What the sync writes on the work items
@@ -370,7 +371,9 @@ Once an administrator exists, reading the links and changing them each need thei
   (`LinksPageTest.kt::discoversAfterAForm`).
 - R10: the cells of a synchronised link, of a sub-request with its mark and of a failed one with its chip
   (`LinksPageTest.kt::synchronisesTheRequests`); the error of a write, said with the status
-  (`LinksPageTest.kt::writesAtSync`); a link never read (`LinksPageTest.kt::showsTheDashboard`).
+  (`LinksPageTest.kt::writesAtSync`); a link never read (`LinksPageTest.kt::showsTheDashboard`); a cause that is not
+  plain text, left out of the page (`LinksPageTest.kt::leavesOutACauseThatIsNotPlainText`) and of a shared view
+  (`SharePagesTest.kt::leavesOutACauseThatIsNotPlainText`).
 
 - R11: a status that triggers, by prefix, without case or accents (`LinksTest.kt::tellsASolvableStatus`, and the
   replay of `conformance.md`); the state given, an item with a workflow state,

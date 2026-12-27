@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
@@ -184,6 +185,17 @@ class SharePagesTest {
         share.token = null
         assertEquals(HttpStatusCode.NotFound, client.page("/shared/$token").status)
         assertEquals(HttpStatusCode.SeeOther to "/login", client.page("/links", view).goesTo())
+    }
+
+    /** links R10: a shared view shows the error of a link without a cause that is not plain text. */
+    @Test
+    fun leavesOutACauseThatIsNotPlainText() = pages { client ->
+        administrator()
+        LinkStore(store, example.deliveryTracker).change { listOf(RequestLink(101, error = "cannot reach requests.example.org: Connection reset\rby the peer")) }
+        share.create()
+        val html = client.page("/links", client.page("/shared/${share.token}").cookie(SHARED_COOKIE)!!).bodyAsText()
+        assertTrue("Read-only view, shared by a link." in html && ">cannot reach requests.example.org<" in html)
+        assertFalse("by the peer" in html)
     }
 
     /** exports-and-sharing R12: while a link exists, the links page gives the link of its view, with its filters, to who may read the links and the delivery. */
