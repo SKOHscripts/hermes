@@ -487,6 +487,32 @@ class AutoRefreshTest {
     }
 
     /**
+     * work-queues R24: while HERMES reads by itself, "To do" says so of a project that was never read, beside the plan of another and
+     * the sentence of an empty one, and does not load itself again; a reading that ends while the page is made is in the page.
+     */
+    @Test
+    fun saysThatThePlanIsBeingRead() {
+        store.replaceProjectCache(address, "group/lib", ITEMS, emptyList())
+        store.replaceProjectCache(address, "group/site", emptyList(), emptyList())
+        var ends = {}
+        testApplication {
+            application {
+                install(RoleGate) {
+                    roles = this@AutoRefreshTest.roles
+                    reading = { true.also { ends() } }
+                }
+                toDoPage(listOf("app", "lib", "site").map { reached(Asked(), it) }, store, notice)
+            }
+            val first = FIRST.replace("<p>", "<p>app: ")
+            val plan = client.get("/to-do").bodyAsText()
+            for (said in listOf(first, "First", "<p>site: The project has no open work item")) assertTrue(said in plan, "$said\n$plan")
+            assertFalse(AGAIN in plan || "refresh the backlog" in plan, plan)
+            ends = { store.replaceProjectCache(address, "group/app", ITEMS, emptyList()) }
+            assertFalse(first in client.get("/to-do").bodyAsText())
+        }
+    }
+
+    /**
      * storage R29: a tracker that HERMES could not read by itself is said once, at the top of the next page that somebody
      * who may refresh opens, on the standard error and in the history; nobody else is told, and a page that loads itself
      * again leaves it to the next one. The same failure is said again after a success only, another one at once, one that

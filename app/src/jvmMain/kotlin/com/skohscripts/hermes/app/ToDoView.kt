@@ -267,7 +267,7 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null) {
         lastNotice(toDo.notice, viewer)
         if (shown.isEmpty()) return@page
         trackerForm("/to-do", toDo.names, toDo.kept)
-        for (model in shown) lacking(model, viewer)
+        for (model in shown) lacking(model, toDo.reading, viewer)
         if (listed.isNotEmpty()) {
             figures(listed)
             p("$SECONDARY sheet-label") { +message("list.sheet", message("copy.full")) }
@@ -286,9 +286,10 @@ private val ToDoModel.stateQueues: Map<Queue, List<String>> get() = queueRules(d
 private val ToDoModel.inBrief: Boolean get() = BRIEF.any { !stateQueues[it].isNullOrEmpty() }
 
 /** That the tracker of [model] has no open work item to show (work-queues R24), or what its queues lack to sort them, outside what a copy takes (R23). */
-private fun FlowContent.lacking(model: ToDoModel, viewer: Viewer?) {
+private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: Viewer?) {
+    // shortcut: HERMES may be reading another tracker than this one; name those it reads once a product of several starts (storage R29, #257).
     val (said, setting) = when {
-        model.plan.total == 0 -> (if (model.refreshedAt != null) "toDo.none" else "toDo.empty") to null
+        model.plan.total == 0 -> (if (model.refreshedAt != null) "toDo.none" else if (reading) "refresh.first" else "toDo.empty") to null
         model.dependencies.workflowStates.isEmpty() -> "toDo.noStates" to "dependencies.workflowStates"
         model.stateQueues.values.all { it.isEmpty() } -> "toDo.noQueueStates" to "workQueues.stateQueues"
         else -> return

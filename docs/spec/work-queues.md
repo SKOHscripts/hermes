@@ -25,8 +25,8 @@ rewritten) implemented on 2026-12-25 (#245); the explanation before the queues a
 [`plan-order.md`](plan-order.md) (R2, R3, R9 to R11, R16 to R19, R27, R28, R32, R33), on 2026-12-27 (#198). The plan of
 a short profile (R23 as rewritten, R41) on 2026-12-27 (#349). The project that holds nothing (R24 as rewritten) and
 the profile without blocked label (a part of R41) on 2026-12-27 (#353). The page of a product of several trackers
-(`product.md` R43) on 2026-12-27 (#257).
-Tickets: #80, #86, #178, #198, #245, #257, #317, #349, #353.
+(`product.md` R43), and what it says during a first reading (a part of R24), on 2026-12-27 (#257, #356).
+Tickets: #80, #86, #178, #198, #245, #257, #317, #349, #353, #356.
 
 ## 1. Business need
 
@@ -192,9 +192,10 @@ the plan, where the product owner sets the initiatives and copies the list for t
   developments and analyses" is left out when no state feeds "next to start" nor "to specify", since it copies these two
   queues (R33).
 - **R24.** When the cache holds no open work item of the project, the page shows, in place of the list, "The cache
-  holds no open work item: refresh the backlog." (QUE-29) until the project was read once, and after that "The project
-  has no open work item: those you create in the tracker show here after a refresh."; the refresh line, the "Refresh"
-  button and the panel "Settings of this page" stay, without the figures, the copy buttons and the other panels.
+  holds no open work item: refresh the backlog." (QUE-29) until the project was read once, or, while HERMES reads it by
+  itself, the sentence of `storage.md` R29; and after that "The project has no open work item: those you create in the
+  tracker show here after a refresh."; the refresh line, the "Refresh" button and the panel "Settings of this page" stay,
+  without the figures, the copy buttons and the other panels.
 - **R25.** When the page is shown, the line under its title ends with its refresh line: " · last refresh <yyyy-MM-dd
   HH:mm>", the time of the project's last refresh (`storage.md` R12) in the machine's time zone, written in the
   monospace, or " · never refreshed"; "Refresh" is a text button beside the title (`application-theme.md` R10). When
@@ -483,7 +484,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   short copy, no inconsistency, no "no state" (`ToDoPageTest.kt::plansWithAShortProfile`); the sentence of each lacking
   setting, its link, and who has it (`ToDoPageTest.kt::saysWhatTheProfileLacks`).
 - R24: a project never read, an empty one and closed items only, each with its sentence: the button and the settings
-  stay, the figures and the copy buttons do not (`ToDoPageTest.kt::asksForARefreshWhenNothingIsOpen`).
+  stay, the figures and the copy buttons do not (`ToDoPageTest.kt::asksForARefreshWhenNothingIsOpen`); a project that
+  HERMES reads for the first time (`AutoRefreshTest.kt::saysThatThePlanIsBeingRead`).
 - R25: "never refreshed", the text button, the time after a refresh, the notice once with its counts, a failed
   refresh with its message on the page and on the standard error, the cache kept, the return to the page of work
   items and to no other address (`ToDoPageTest.kt::refreshesTheCacheFromThePage`).

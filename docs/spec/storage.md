@@ -175,7 +175,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     for the first time: its work items show here once it has finished." (`backlog.md` R1), and the browser loads it again
     every five seconds, without script, unless it shows a notice, which would go, or the card of the guided tour
     (`feature-guide.md` R12), whose buttons would lose the focus. No other page loads itself again:
-    somebody may be typing there.
+    somebody may be typing there. "To do" says the same sentence of a project that was never read (`work-queues.md` R24).
   - When it ends, the history has one run, "refresh by HERMES itself", for each tracker it read, with one entry
     (`history.md` R1, R3).
   - When a tracker could not be read, HERMES says so in the words of "Refresh" (`work-queues.md` R25, `product.md` R8),
