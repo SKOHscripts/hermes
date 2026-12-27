@@ -2,8 +2,8 @@
 
 Issue: #8.
 
-"The same usage" is defined by these scenarios. Each one is replayed on the new application at cutover (#28), and each
-step cites the feature IDs it exercises.
+"The same usage" is defined by these scenarios. S1 to S12 were replayed on the new application at cutover, on
+2026-12-27 (#28, with the limits it names), and each step cites the feature IDs it exercises.
 
 The scenarios and their frequencies are confirmed by the owner (2026-12-22); a missing one is added here.
 
@@ -26,10 +26,11 @@ The scenarios and their frequencies are confirmed by the owner (2026-12-22); a m
 
 Frequencies given by the owner on 2026-12-18 (#8). Those of S9, S10 and S11 were recommended on 2026-12-19 under the
 owner's delegation, and confirmed on 2026-12-22 with the usages of the inventories. S9 is done on request, less often
-than the weekly e-mail of S3, which took over most of its use. S10 and S11 have never been played, as they are not
-usable yet in the reference implementation. The three are kept and replayed at cutover: [decision
-0002](../decisions/0002-ui-architecture.md) chose the architecture that keeps share links and roles. S8 is to be made
-more fluid and easier to use than in the reference implementation: the release-notes spec takes it up.
+than the weekly e-mail of S3, which took over most of its use. S10 and S11 were never played in the reference
+implementation, where they were not usable. The three were kept and replayed at cutover (S11 as far as the settings page, which the
+demo lacks): [decision 0002](../decisions/0002-ui-architecture.md) chose the architecture that keeps share links and
+roles. S8 is to be made more fluid and easier to use than in the reference implementation: the release-notes spec
+takes it up.
 
 The *Usage* column of each inventory takes, for a feature, the most frequent scenario that exercises it in the table
 below: `daily` for "every day", `weekly` for "every week" and "twice a week", `monthly` for "every 2 weeks" (the

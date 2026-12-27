@@ -27,8 +27,8 @@ The rest of the domain (the writes to the request tracker, the cache, the sync a
 Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and on 2026-12-19 for the reads of the
 request-tracker connector (#91) and the comments of a work item (#120), on 2026-12-23 for the hierarchy and the last
 comments of a project (#176), on 2026-12-24 for the command of the shadow run (#214), on 2026-12-26 for the reads of the
-GitHub connector (#46); the rest of the domain comes with its slices (§ Out of scope), and acceptance step A1 is the
-owner's. Tickets: #66, #46.
+GitHub connector (#46); the rest of the domain comes with its slices (§ Out of scope), and acceptance step A1, the
+shadow run, was replaced on 2026-12-26 by a comparison of both versions on a copy of the data (#28). Tickets: #66, #46.
 
 ## 1. Business need
 
