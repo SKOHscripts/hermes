@@ -128,7 +128,7 @@ class AutoRefreshTest {
         tracker, DryRun(store, example.deliveryTracker), name = name,
     )
 
-    private fun auto(vararg trackers: Reached) = AutoRefresh(trackers.toList(), store, Journal(store, trackers.first().profile) { time.now }, err::add, listOf(refreshing, syncing)) { time.now }
+    private fun auto(vararg trackers: Reached) = AutoRefresh(trackers.toList(), store, err::add, listOf(refreshing, syncing)) { time.now }
 
     /** Serves the pages of [trackers], which HERMES reads by itself with [auto]. */
     private fun pages(auto: AutoRefresh, vararg trackers: Reached, check: suspend (HttpClient) -> Unit) = testApplication {
@@ -165,7 +165,7 @@ class AutoRefreshTest {
     private fun unreadOf(html: String) = Regex("<main id=\"content\">\\s*$FAILED_NOTICE([^<]*)</p>").find(html)?.groupValues?.get(1)
 
     /** The entries of the history, by run, the last run first. */
-    private fun runs() = historyRuns(store.history(address, "group/app", 100)).map { run -> run.source to run.entries.map { it.outcome to it.text } }
+    private fun runs(project: String = "group/app") = historyRuns(store.history(address, project, 100)).map { run -> run.source to run.entries.map { it.outcome to it.text } }
 
     /**
      * storage R28: a tracker is due when it was never read, when its data is as old as its profile says and, up to 24
@@ -411,7 +411,7 @@ class AutoRefreshTest {
             assertFalse(CHIP in read || AGAIN in read, read)
             assertNull(noticeOf(read))
             val counts = "Refreshed: 2 work items read, 2 open, 0 closed, 0 no longer listed."
-            assertEquals(listOf("refresh" to listOf(Outcome.OK to "app: $counts", Outcome.OK to "lib: $counts")), runs())
+            for (project in listOf("group/app", "group/lib")) assertEquals(listOf("refresh" to listOf(Outcome.OK to counts)), runs(project), project)
             assertTrue("refresh by HERMES itself" in page("/history"))
         }
         assertEquals(emptyList(), err)

@@ -158,13 +158,15 @@ private suspend fun readProduct(trackers: List<Reached>, store: LocalStore): Lis
     }.awaitAll()
 }
 
+/** The counts of the trackers read, added up (product R8); `null` when none was. */
+internal fun List<Refreshed>.done(): String? = mapNotNull { it.counts }.takeIf { it.isNotEmpty() }
+    ?.let { counts -> message("refresh.done", counts.sumOf { it.items }, counts.sumOf { it.open }, counts.sumOf { it.closed }, counts.sumOf { it.pruned }) }
+
 /** What the next page says of a refresh: the counts of the trackers read, added up, then a sentence for each of the others (product R8); each of those goes to [err] too. */
 internal suspend fun List<Refreshed>.said(store: LocalStore, err: (String) -> Unit): Said {
     val unread = withContext(Dispatchers.IO) { mapNotNull { it.unread(store) } }
     unread.forEach { err("refresh: $it") }
-    val counts = mapNotNull { it.counts }
-    val read = if (counts.isEmpty()) null else message("refresh.done", counts.sumOf { it.items }, counts.sumOf { it.open }, counts.sumOf { it.closed }, counts.sumOf { it.pruned })
-    return Said((listOfNotNull(read) + unread).joinToString(" "), failed = unread.isNotEmpty())
+    return Said((listOfNotNull(done()) + unread).joinToString(" "), failed = unread.isNotEmpty())
 }
 
 /**

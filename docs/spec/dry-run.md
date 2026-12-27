@@ -51,7 +51,8 @@ still asks first.
   trackers are synthetic, starts with the mode off.
 - **R3.** When HERMES is started with `--dry-run`, the mode is on until it stops, and the choice kept by R2 is neither
   used nor changed. The option goes with `--profile`, `--port`, `--network`, `--no-window` and `--demo`. When the mode is
-  on at a start, HERMES prints, after the line that gives its address, "Dry run: nothing is written to the tracker."
+  on at a start, HERMES prints, after the line that gives its address, "Dry run: nothing is written to the tracker.",
+  or the names of the trackers that the mode holds in a product of several (`product.md` R4).
   When a HERMES already runs on the data folder, the option changes nothing to it, and the message of `desktop.md` R3
   goes on with "Its dry run is unchanged: --dry-run is ignored."
 - **R4.** The page "Synchronise" says the state of the mode in a card, "Dry run" with a chip beside it, and changes
@@ -67,12 +68,14 @@ still asks first.
 
   The buttons send `POST /sync/dry-run`, which comes back to the page (303) with "The dry run is now on." or "The dry
   run is now off." as notice. Under R3 it changes nothing and gives the sentence above. A state that is neither "on"
-  nor "off" gets 400, and a form sent from another origin 403.
+  nor "off" gets 400, and a form sent from another origin 403. In a product of several trackers, each has its card and
+  its address (`product.md` R4, R7).
 - **R5.** While the mode is on, the header of every page shows the chip "Dry run", in amber, in its first row
   (`application-theme.md` R4, R8). The chip says "Dry run: nothing is written to the tracker." to who points at it
   and to a screen reader, and it is a link to the page "Synchronise", where the mode is changed (R4), for who may
   read that page; for another it is the chip alone. A shared view (`exports-and-sharing.md` R11), which cannot
-  write, does not show it.
+  write, does not show it. In a product of several trackers, the sentence names those that the mode holds, and the
+  text of the chip too while HERMES writes to another (`product.md` R4).
 
 #### The synchronisations
 
@@ -104,13 +107,14 @@ still asks first.
   section, what would change, and its step for a write of the run; an operation that would write nothing says "Nothing
   to write." Beside the title, the neutral button "Back" leads to the page that asked, with its filters. Without such an
   operation the page says "Nothing was held back since HERMES started.", and the button leads back to "Synchronise
-  everything".
+  everything". In a product of several trackers, the page has a block for each one that held writes (`product.md` R4).
 - **R9.** When a synchronisation plans more than 50 writes while the mode is off, HERMES sends none and does as in
   R7, but the page of R8 says "Nothing was sent yet: more than 50 writes are planned. Read the list, then confirm; the
   tracker notifies the people concerned." in place of the sentence of the dry run, and ends with the button "Write
   these <n> changes to the tracker". The note of the history is "<n> writes to confirm, nothing was sent." The button
   asks for the same synchronisation with the number it shows. HERMES then plans again, and sends when the new plan has
-  50 writes or fewer, or no more than that number; otherwise it shows the new list and asks again.
+  50 writes or fewer, or no more than that number; otherwise it shows the new list and asks again. In a product of
+  several trackers, the writes are counted, and confirmed, over them (`product.md` R4).
 - **R10.** When a row of the page of R8, or of the preview, changes a description, it has a folded part "Description"
   with two blocks, "Before" and "After": the lines of each text from the first line that differs to the last one that
   differs. A side without such a line says "nothing".
@@ -242,8 +246,8 @@ still asks first.
 - `app`, `DryRun.kt` (new):
   - `DryRun(store, delivery, forced, byDefault)`: `on`, read from the store at each use, `forced` first; `turn(on)`;
     `lock(connector)`, the connector behind the lock of R1; `planning(tracker)`, a `PlanningTracker` when the mode is
-    on, else `null`, which each form asks for once, at its start; `hold(operation, planned, dry, confirmed)`, which
-    decides whether the writes are sent, held back or to confirm (R7, R9), and `last`, the last `HeldBack`;
+    on, else `null`, which each form asks for once, at its start; `hold(operation, planned, dry, confirmed, total)`,
+    which decides whether the writes are sent, held back or to confirm (R7, R9), and `last`, the last `HeldBack`;
   - `Operation`, its name, its way back and the address of its confirmation; `Planned`, the sentence and the failures
     of what was read, the planned writes of the links, the plan of the run or why there is none; `HeldBack`, both with
     their time;
@@ -266,7 +270,8 @@ still asks first.
   the machine's unless a test fixes it (#240).
 - `app`, `BacklogEdit.kt`, `CategorisationPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`: they write to
   `planning(tracker) ?: tracker`, and word what the planning tracker kept.
-- `app`, `RoleGate.kt`: `Viewer` says whether the mode is on, and `pagesNav` (`ToDoView.kt`) shows R5 from it.
+- `app`, `RoleGate.kt`: `Viewer` has the sentence of R5 while the mode holds a tracker, and `pagesNav`
+  (`ToDoView.kt`) shows it.
 - `app`, `Main.kt`: the option, the line of the start, the message of a second launch. `ProductReader.kt` (`reach`):
   the lock, put in front of each connector at the one place that builds it: the pages know no other tracker.
   `ImportCommand.kt`: the mode turned on in the transaction of the import.
@@ -281,7 +286,7 @@ the key is on (R2).
 | Interface | Detail |
 |---|---|
 | `hermes [--dry-run]` | R3. Refused, as an unknown option, by `hermes token set`, `hermes import` and `hermes shadow`. |
-| `POST /sync/dry-run` | `state`: `on` or `off`. Right: `project.manage`. 303 to `/sync`, 400, 403. |
+| `POST /sync/dry-run`, `/sync/dry-run/<name>` in a product of several trackers | `state`: `on` or `off`. Right: `project.manage`. 303 to `/sync`, 400, 403. |
 | `GET /sync/held` | The page of R8. Right: `delivery.read`. |
 | `POST /sync`, `POST /links/sync`, `POST /links/<request>/sync` | `confirmed`: the number of R9, a whole number of 1 or more, optional. 303 to `/sync/held` when nothing was sent, else to the page the synchronisation came from. |
 

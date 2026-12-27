@@ -27,8 +27,12 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Path
+import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 const val TEST_TOKEN = "glpat-RECOGNISABLE-test-token"
 
@@ -141,6 +145,16 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
 /** The weekly report of a [profile] alone. */
 internal fun Application.reportPage(profile: Profile, store: LocalStore, today: () -> LocalDate = LocalDate::now) =
     reportPage(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store)), store, today)
+
+/** "Synchronise everything" of a [profile] alone, which writes to [tracker]. */
+internal fun Application.syncPage(
+    profile: Profile, store: LocalStore, notice: Notice, sync: LinkSync, tracker: DeliveryTracker, err: (String) -> Unit, dryRun: DryRun,
+    patience: Duration = 1.seconds, ticks: TimeSource = TimeSource.Monotonic, now: () -> Instant = Instant::now,
+) = syncPage(listOf(Reached(profile, tracker, dryRun)), store, notice, sync, err, patience, ticks, now)
+
+/** The history of the project of a [profile] alone. */
+internal fun Application.historyPage(profile: Profile, store: LocalStore) =
+    historyPage(listOf(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store))), store)
 
 /** The refresh of a [profile] alone, read from [tracker]. */
 internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) =

@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.PlannedChange
 import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.RequestTracker
+import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.RunPlan
 import com.skohscripts.hermes.core.dependencies.RunStep
@@ -108,15 +109,36 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
 
     /**
      * Keeps [planned] for the page of what was held back when nothing of [operation] is to be sent: it was asked in a
-     * [dry] run (dry-run R7), or it plans more writes than are sent without asking, and than were [confirmed] (R9).
-     * Answers the sentence of the history, or `null` when the writes may be sent.
+     * [dry] run (dry-run R7), or it plans more writes than are sent without asking, and than were [confirmed] (R9), its
+     * [total] being that of every tracker it would write to (product R4). Answers the sentence of the history, or `null`
+     * when the writes may be sent.
      */
-    fun hold(operation: Operation, planned: Planned, dry: Boolean, confirmed: Int? = null): String? {
+    fun hold(operation: Operation, planned: Planned, dry: Boolean, confirmed: Int? = null, total: Int = planned.size): String? {
         val writes = planned.size
-        if (!dry && (writes <= WRITES_WITHOUT_ASKING || (confirmed != null && writes <= confirmed))) return null
+        if (!dry && (writes == 0 || total <= WRITES_WITHOUT_ASKING || (confirmed != null && total <= confirmed))) return null
         last = HeldBack(operation, planned, toConfirm = !dry)
         return message(if (dry) "held.note" else "held.note.toConfirm", writes)
     }
+}
+
+/** Those of the trackers that HERMES may write to (product R7); what the links write on the [requests] follows the dry run of the first (links R28). */
+internal fun List<Reached>.writtenTo(requests: RequestTracker?): List<Reached> = filterIndexed { index, one -> one.tracker.writes || (index == 0 && requests?.writes == true) }
+
+/** Those of the trackers whose writes the mode holds back now (dry-run R1, product R4). */
+internal suspend fun List<Reached>.held(requests: RequestTracker?): List<Reached> = writtenTo(requests).filter { it.dryRun.isOn() }
+
+/** What a start says of the trackers that the mode holds (dry-run R3), by their names in a product of several (product R4); `null` when there are none. */
+internal fun List<Reached>.saidAtStart(): String? = if (isEmpty()) null else "Dry run: nothing is written to ${mapNotNull { it.name }.joinToString(", ").ifEmpty { "the tracker" }}."
+
+/**
+ * What the header of a page says of the mode (dry-run R5): the text of its chip, which names the trackers held while
+ * HERMES writes to another (product R4), then its sentence; `null` while it holds none.
+ */
+internal suspend fun List<Reached>.saidInHeader(requests: RequestTracker?): Pair<String, String>? {
+    val held = held(requests).ifEmpty { return null }
+    val names = held.mapNotNull { it.name }.joinToString(", ")
+    val chip = message("dryRun.chip")
+    return (if (held.size < writtenTo(requests).size) "$chip · $names" else chip) to (if (names.isEmpty()) message("dryRun.banner") else message("dryRun.banner.several", names))
 }
 
 /**
@@ -149,33 +171,28 @@ internal class HeldBack(val operation: Operation, val planned: Planned, val toCo
 /** The number of writes that a form confirms (dry-run R9); a text that is no such number confirms nothing. */
 internal fun Parameters.confirmed(): Int? = this["confirmed"]?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
-/** The page of what was held back, a block for each tracker of the product that the operation reached (product R4), and the switch of the mode (dry-run R4, R8). */
+/** The page of what was held back, a block for each tracker of the product that the operation reached, and the switch of the mode of each (dry-run R4, R8, product R4). */
 internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore, notice: Notice) {
-    // shortcut: the switch turns the mode of the first tracker, until the page "Synchronise" shows several (product R43, #257).
-    val dryRun = trackers.first().dryRun
     routing {
-        post("/sync/dry-run") {
+        for (one in trackers) post(one.at("/sync/dry-run")) {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val on = when (call.form()["state"]) {
                 "on" -> true
                 "off" -> false
                 else -> return@post call.respond(HttpStatusCode.BadRequest)
             }
-            if (dryRun.forced) {
-                notice.set(message("dryRun.forced"), failed = true)
+            if (one.dryRun.forced) {
+                notice.set(one.said(message("dryRun.forced")), failed = true)
             } else {
-                dryRun.turn(on)
-                notice.set(message(if (on) "dryRun.nowOn" else "dryRun.nowOff"))
+                one.dryRun.turn(on)
+                notice.set(one.said(message(if (on) "dryRun.nowOn" else "dryRun.nowOff")))
             }
             call.seeOther("/sync")
         }
         get(HELD_PAGE) {
             val kept = trackers.mapNotNull { one -> one.dryRun.last?.let { one to it } }
             val held = kept.maxByOrNull { (_, last) -> last.at }?.second
-            val blocks = kept.filter { (_, last) -> last.operation === held?.operation }.map { (one, last) ->
-                val delivery = one.profile.deliveryTracker
-                Triple(one, last.planned, withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number } })
-            }
+            val blocks = kept.filter { (_, last) -> last.operation === held?.operation }.map { (one, last) -> Triple(one, last, one.cached(store)) }
             // What the operation wrote to the trackers whose dry run is off.
             val written = if (trackers.size > 1) notice.take() else null
             call.respondHtml {
@@ -183,7 +200,7 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
                 page(HELD_PAGE, call.viewer) {
                     pageTitle(
                         message("held.heading"),
-                        line = { if (trackers.size == 1) projectLine(trackers.single()) },
+                        line = trackers.singleOrNull()?.let { one -> { projectLine(one) } },
                         // Back to the page that asked, with its filters; to "Synchronise everything" when nothing was held.
                         actions = { a(href = held?.operation?.back ?: "/sync", classes = LINK_BUTTON) { +message(if (held == null) "preview.back" else "held.back") } },
                     )
@@ -196,19 +213,19 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
                         +"${held.operation.name} · "
                         span(MONO) { +localTime(held.at) }
                     }
-                    p { +message(if (held.toConfirm) "held.toConfirm" else "held.dryRun") }
-                    for ((one, planned, titles) in blocks) {
-                        one.name?.let { name ->
-                            h2 { +name }
-                            p(SECONDARY) { projectLine(one) }
-                        }
-                        plannedWrites(planned, one.profile.deliveryTracker.project, "held.figure.total", one.name) { number -> titles[number]?.let { it.webUrl to it.title } }
+                    for ((one, last, cached) in blocks) {
+                        val why = if (!last.toConfirm) "held.dryRun" else if (one.name == null) "held.toConfirm" else "held.toConfirm.several"
+                        trackerWrites(one, last.planned, "held.figure.total", cached, message(why))
                     }
-                    held.operation.action?.takeIf { held.toConfirm }?.let { action ->
+                    // One button for all of those that wait for it: their writes are counted together (product R4).
+                    val waiting = blocks.filter { (_, last) -> last.toConfirm }
+                    held.operation.action?.takeIf { waiting.isNotEmpty() }?.let { action ->
+                        val writes = "${waiting.sumOf { (_, last) -> last.planned.size }}"
+                        val names = waiting.mapNotNull { (one) -> one.name }
                         form(action = action, method = FormMethod.post) {
-                            hiddenInput(name = "confirmed") { value = "${held.planned.size}" }
+                            hiddenInput(name = "confirmed") { value = writes }
                             if (held.operation.filters.isNotEmpty()) hiddenInput(name = "back") { value = held.operation.filters }
-                            p { button(type = ButtonType.submit) { +message("held.confirm", "${held.planned.size}") } }
+                            p { button(type = ButtonType.submit) { +if (names.isEmpty()) message("held.confirm", writes) else message("held.confirm.several", writes, names.joinToString(", ")) } }
                         }
                     }
                 }
@@ -217,13 +234,23 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
     }
 }
 
-private fun P.projectLine(of: Reached) = +message("page.projectLine", of.profile.deliveryTracker.project, Url(of.profile.deliveryTracker.apiUrl).host)
+internal fun P.projectLine(of: Reached) = +message("page.projectLine", of.profile.deliveryTracker.project, Url(of.profile.deliveryTracker.apiUrl).host)
 
-/** The state of the mode in a card, as a chip beside its name, with its button, on the page "Synchronise" (dry-run R4). */
-internal fun FlowContent.dryRunState(forced: Boolean, on: Boolean, delivery: DeliveryTrackerSettings) = section("card state") {
-    id = "dry-run"
+/** The work items of the tracker as the cache has them, by number. */
+internal suspend fun Reached.cached(store: LocalStore): Map<Long, WorkItem> =
+    withContext(Dispatchers.IO) { store.workItems(profile.deliveryTracker.apiUrl, profile.deliveryTracker.project).associateBy { it.number } }
+
+/** The state of the mode of the tracker [of] in a card, as a chip beside its name, with its button, on the page "Synchronise" (dry-run R4, product R4). */
+internal fun FlowContent.dryRunState(of: Reached, on: Boolean) = section("card state") {
+    val forced = of.dryRun.forced
+    val delivery = of.profile.deliveryTracker
+    // The option of the command line holds every tracker: its card names none (dry-run R3).
+    val name = of.name.takeUnless { forced }
+    id = listOfNotNull("dry-run", name).joinToString("-")
     h2 {
-        +"${message("dryRun.name")} "
+        +message("dryRun.name")
+        ofTracker(name)
+        +" "
         // An outline while nothing is written: the state to have in mind before reading what follows.
         if (forced || on) chip(message("dryRun.chip.on"), "watch") else chip(message("dryRun.chip.off"))
     }
@@ -233,21 +260,43 @@ internal fun FlowContent.dryRunState(forced: Boolean, on: Boolean, delivery: Del
     }
     p { +message(if (on) "dryRun.on" else "dryRun.off") }
     if (on) note { +message("dryRun.on.hint", delivery.project, Url(delivery.apiUrl).host) }
-    form(action = "/sync/dry-run", method = FormMethod.post) {
+    form(action = of.at("/sync/dry-run"), method = FormMethod.post) {
         hiddenInput(name = "state") { value = if (on) "off" else "on" }
-        p { button(type = ButtonType.submit) { +message(if (on) "dryRun.turnOff" else "dryRun.turnOn") } }
+        p {
+            button(type = ButtonType.submit) {
+                val turn = message(if (on) "dryRun.turnOff" else "dryRun.turnOn")
+                if (of.name != null) attributes["aria-label"] = of.named(turn)
+                +turn
+            }
+        }
     }
 }
+
+/**
+ * What an operation would write to the tracker [of], as a block that its name opens in a product of several (product R4,
+ * R43): its project line, [why] nothing was sent, then [plannedWrites], with the titles of the work items [cached].
+ */
+internal fun FlowContent.trackerWrites(of: Reached, planned: Planned, total: String, cached: Map<Long, WorkItem>, why: String? = null) {
+    if (of.name != null) {
+        h2 { +of.name }
+        p(SECONDARY) { projectLine(of) }
+    }
+    if (why != null) p { +why }
+    plannedWrites(planned, of.profile.deliveryTracker.project, total, of.name) { number -> cached[number]?.let { it.webUrl to it.title } }
+}
+
+/** A heading of what an operation would write, under the name of the [tracker] when it opens the block. */
+private fun FlowContent.blockHeading(tracker: String?, text: String) = if (tracker == null) h2 { +text } else h3 { +text }
 
 /**
  * What an operation read and would write (links R24, dependencies R31, dry-run R8): the writes counted by kind, with
  * the total under the name of [total], what was read, its failures, its notes, and one row for each write; [item]
  * gives the address and the title of a cached work item of the [tracker] of that name, when the product has several.
  */
-internal fun FlowContent.plannedWrites(planned: Planned, project: String, total: String, tracker: String? = null, item: (Long) -> Pair<String, String>?) {
+private fun FlowContent.plannedWrites(planned: Planned, project: String, total: String, tracker: String?, item: (Long) -> Pair<String, String>?) {
     val hasRun = planned.run != null || planned.noRun != null
     section("card") {
-        attributes["aria-label"] = message("figures.label")
+        attributes["aria-label"] = listOfNotNull(message("figures.label"), tracker).joinToString(" · ")
         dl("figures") {
             figure(message(total, planned.size), "${planned.size}")
             // By kind when the operation has more than one: the writes of the links, then each step of the run.
@@ -260,15 +309,15 @@ internal fun FlowContent.plannedWrites(planned: Planned, project: String, total:
     }
     if (planned.failures.isNotEmpty()) ul { for (failure in planned.failures) li { +failure } }
     if (planned.read != null) {
-        if (hasRun) h2 { +message("preview.links.heading") }
+        if (hasRun) blockHeading(tracker, message("preview.links.heading"))
         changesTable(planned.changes, project, hasRun, tracker, item)
     }
     if (planned.sections.isNotEmpty()) {
-        h2 { +message("preview.sections.heading") }
+        blockHeading(tracker, message("preview.sections.heading"))
         sectionsTable(planned.sections)
     }
     if (!hasRun) return
-    if (planned.read != null) h2 { +message("preview.run.heading") }
+    if (planned.read != null) blockHeading(tracker, message("preview.run.heading"))
     if (planned.run == null) p { +planned.noRun.orEmpty() } else runTable(planned.run, project, under = planned.read != null, tracker, item)
 }
 
@@ -302,7 +351,7 @@ private fun FlowContent.changesTable(changes: List<PlannedChange>, project: Stri
 /** The planned writes of the dependency run, in order, with its notes, [under] the heading of the run when the page has one (dependencies R31). */
 private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
     if (plan.notes.isNotEmpty()) {
-        if (under) h3 { +message("preview.notes") } else h2 { +message("preview.notes") }
+        if (under) h3 { +message("preview.notes") } else blockHeading(tracker, message("preview.notes"))
         ul { for (note in plan.notes) li { +note.worded() } }
     }
     if (plan.writes.isEmpty()) {

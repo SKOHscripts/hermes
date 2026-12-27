@@ -92,7 +92,7 @@ class DryRunTest {
         val sync = LinkSync(profile, store, dryRun, requests, err::add, tracker, journal)
         application {
             val notice = Notice()
-            syncPage(profile, store, notice, sync, tracker, err::add, dryRun, journal, patience = Duration.INFINITE)
+            syncPage(profile, store, notice, sync, tracker, err::add, dryRun, patience = Duration.INFINITE)
             dryRunPages(trackers, store, notice)
             linksPage(profile, store, notice, sync)
             backlogPage(profile, store, notice)
@@ -440,7 +440,7 @@ class DryRunTest {
         } finally {
             running.stop()
         }
-        fun header(vararg rights: Permission) = createHTML().div { pagesNav("/links", Viewer("Reader", rights.toSet(), open = false, dryRun = true)) }
+        fun header(vararg rights: Permission) = createHTML().div { pagesNav("/links", Viewer("Reader", rights.toSet(), open = false, dryRun = "Dry run" to BANNER)) }
         // The chip alone for who may not read "Synchronise", the link for who may.
         assertTrue("<span class=\"chip chip-watch\" role=\"note\" title=\"$BANNER\" aria-label=\"$BANNER\" tabindex=\"0\">Dry run</span>" in header(Permission.LINKS_READ))
         assertTrue("<a href=\"/sync\" class=\"chip chip-watch\" title=\"$BANNER\" aria-label=\"$BANNER\">Dry run</a>" in header(Permission.DELIVERY_READ))

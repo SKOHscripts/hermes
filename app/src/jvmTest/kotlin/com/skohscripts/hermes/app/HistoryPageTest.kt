@@ -50,7 +50,7 @@ class HistoryPageTest {
 
     private fun pages(check: suspend (HttpClient) -> Unit) = testApplication {
         application {
-            syncPage(example, store, Notice(), sync, tracker, {}, writing(example, store), journal, patience = Duration.INFINITE)
+            syncPage(example, store, Notice(), sync, tracker, {}, writing(example, store), patience = Duration.INFINITE)
             historyPage(example, store)
         }
         check(createClient { followRedirects = false })

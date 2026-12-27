@@ -399,7 +399,7 @@ class ThemeTest {
      */
     @Test
     fun drawsTheHeaderAsABand() = testApplication {
-        val page = flat(header("/links", Viewer("Reader", setOf(Permission.LINKS_READ, Permission.OWN_SETTINGS), open = false, window = true, dryRun = true)))
+        val page = flat(header("/links", Viewer("Reader", setOf(Permission.LINKS_READ, Permission.OWN_SETTINGS), open = false, window = true, dryRun = "Dry run" to "Dry run: nothing is written to the tracker.")))
         val band = Regex("<header class=\"app-bar\"><div class=\"app-band\">(<div class=\"app-row\">.*?</div>)</div>(.*)</header>").find(page)
         assertTrue(band != null, page)
         // In the band: the name, the headings, the session and its buttons.
@@ -443,22 +443,22 @@ class ThemeTest {
             Regex("</nav>(<p class=\"app-state\">.*?</p>)?(?:<form|</div>)").find(html)!!.groupValues[1]
         }
         val all = Permission.entries.toSet()
-        assertEquals("<p class=\"app-state\">$dryChip</p>", states(Viewer("Admin", all, open = false, dryRun = true)))
+        assertEquals("<p class=\"app-state\">$dryChip</p>", states(Viewer("Admin", all, open = false, dryRun = "Dry run" to dry)))
         assertEquals("<p class=\"app-state\">$openChip</p>", states(Viewer(null, all, open = true)))
-        assertEquals("<p class=\"app-state\">$dryChip$openChip</p>", states(Viewer(null, all, open = true, dryRun = true)))
+        assertEquals("<p class=\"app-state\">$dryChip$openChip</p>", states(Viewer(null, all, open = true, dryRun = "Dry run" to dry)))
         assertEquals("", states(Viewer("Admin", all, open = false)))
         // Who may not read "Synchronise" has the chip alone, with its sentence.
         assertEquals(
             "<p class=\"app-state\"><span class=\"chip chip-watch\" role=\"note\" title=\"$dry\" aria-label=\"$dry\" tabindex=\"0\">Dry run</span></p>",
-            states(Viewer("Reader", setOf(Permission.LINKS_READ), open = false, dryRun = true)),
+            states(Viewer("Reader", setOf(Permission.LINKS_READ), open = false, dryRun = "Dry run" to dry)),
         )
         // HERMES reading by itself comes last: the chips that stay do not move when it goes.
         val reading = "HERMES is reading the project by itself: the pages show what it read once it has finished."
         val readingChip = "<span class=\"chip chip-short\" role=\"note\" title=\"$reading\" aria-label=\"Reading the project: $reading\" tabindex=\"0\">Reading the project</span>"
         assertEquals("<p class=\"app-state\">$readingChip</p>", states(Viewer("Admin", all, open = false, reading = { true })))
-        assertEquals("<p class=\"app-state\">$dryChip$openChip$readingChip</p>", states(Viewer(null, all, open = true, dryRun = true, reading = { true })))
+        assertEquals("<p class=\"app-state\">$dryChip$openChip$readingChip</p>", states(Viewer(null, all, open = true, dryRun = "Dry run" to dry, reading = { true })))
         // The session follows the chips in the row.
-        assertTrue("$dryChip</p><form action=\"/logout\" method=\"post\">" in flat(header("/links", Viewer("Admin", all, open = false, dryRun = true))))
+        assertTrue("$dryChip</p><form action=\"/logout\" method=\"post\">" in flat(header("/links", Viewer("Admin", all, open = false, dryRun = "Dry run" to dry))))
     }
 
     /**

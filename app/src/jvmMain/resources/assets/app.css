@@ -22,6 +22,7 @@ body {
 /* The states of the installation (the dry run, an open application): chips of the first row, between the
    navigation and the session; a chip that leads to its page is underlined under the pointer only. */
 .app-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.app-state .chip { white-space: normal; }
 .app-state a.chip { text-decoration: none; }
 .app-state a.chip:hover { text-decoration: underline; }
 

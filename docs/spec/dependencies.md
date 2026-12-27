@@ -288,7 +288,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   order, the requests, the refresh and the run, a step that the profile leaves out saying why on a line under it, in
   the secondary colour: "No key for the request tracker: …" (`links.md` R7) or "The profile names no request tracker:
   the requests are left out." for the first, "The profile has no dependency settings: the dependency run is left out."
-  for the third. The navigation of every page gains "Synchronise".
+  for the third. The navigation of every page gains "Synchronise". In a product of several trackers, one
+  synchronisation covers them all, and the page names each (`product.md` R4, R7, R8).
 - **R31.** When `GET /sync/preview` is requested, HERMES plans the run (R15, R29) and writes nothing; with a request
   tracker, it first plans the sync of the links, and the run on what that sync would leave, under the heading
   "Dependency run" (`links.md` R24). The page, "Preview of the synchronisation", has "Back to "Synchronise
@@ -301,7 +302,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   the cache knows it, the step, and what would change with its cause, the journal text of R16 to R20 and R28
   (DEP-14, DEP-29), the lines of a description that would change being folded in the row (`dry-run.md` R10). Nothing
   planned shows "Nothing to write."; a read that fails shows "Dependency run impossible: <error>"; a profile without
-  the `dependencies` object shows the sentence of R30 in place of the run.
+  the `dependencies` object shows the sentence of R30 in place of the run. In a product of several trackers, the page
+  has a block for each (`product.md` R43).
 - **R41.** When `POST /sync` is accepted, HERMES runs the synchronisation of R30 apart from the request, so that it
   goes on to its end whatever becomes of the page that asked, and waits for it one second: ended by then, it answers
   as R30 says; else it redirects (303) to `/sync/progress`. While a synchronisation runs, another `POST /sync` starts
@@ -316,7 +318,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   writes" or "Reading the project again"; the time since it started; a progress bar and the time left (R43); the
   sentence "The synchronisation goes on if you leave this page: its result is in the history."; and the link "Back to
   Synchronise". When none runs, it redirects (303) to where the last one ended, `/sync` or the page of what was held
-  back, and to `/sync` when none ran since HERMES started (PRV-08).
+  back, and to `/sync` when none ran since HERMES started (PRV-08). In a product of several trackers, the step says
+  which one it is about (`product.md` R8).
 - **R43.** When a synchronisation reaches its end with its refresh succeeded, HERMES keeps how long it lasted, from
   the moment it had its turn, under its kind: "sent" when it sent its writes or had none to hold, "planned" when it
   held them back, as the dry run and the cap do. It keeps the five latest of each kind in the settings of the project
@@ -326,7 +329,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   stands at the time spent over the estimate, 99 % at most, and the page says "About <time> left: the earlier runs
   lasted <time> on average.", or, once the estimate is spent, "Longer than the earlier runs, which lasted <time> on
   average."; without one, the bar has no value and the page says "No earlier run to learn from: the time left is
-  shown from the next one.". A time reads "<s> s" under a minute, "<m> min <ss> s" from there.
+  shown from the next one.". A time reads "<s> s" under a minute, "<m> min <ss> s" from there. A product of several
+  trackers keeps its durations as one (`product.md` R8).
 - **R44.** When the profile asks for it (`createMissingReleases`) and R18 needs a release that has no milestone and
   whose title ends with the suffix of the release convention, the run of the application plans its creation, once,
   before the write of the first item that needs it: a milestone of that title, due the number of working days of the
@@ -634,11 +638,11 @@ Phase 5, named here.
   counters of the page, above the list, over the whole cache; `ThemesPage.kt` calls the panel with the order, above
   the table of the themes. The texts are the `dependencyPanel.*` and `inversions.*` keys of the two catalogues.
 - `SyncPage.kt`, the progress of a synchronisation (R41 to R43): `syncPage` keeps a scope of its own, cancelled when
-  the application stops, and the last synchronisation started, a `Running`: its estimate, its `SyncStep`, the mark
-  of its start and where it ended. `start` makes it the last one, so that its page knows it from its first step, then
-  launches it there: it takes the turn of the operations (`LinkSync.syncing`), runs `everything`, which says each step
-  it starts and answers whether every refresh succeeded, keeps the duration with `keepRun` in the setting
-  `sync.durations`, then leaves the notice. `POST /sync` starts one under a lock, or finds the one that runs, and joins
+  the application stops, and the last synchronisation started, a `Running`: its estimate, the name of its `SyncStep`,
+  the mark of its start and where it ended. `start` makes it the last one, so that its page knows it from its first
+  step, then launches it there: it takes the turn of the operations (`LinkSync.syncing`), runs `everything`, which
+  says each step it starts and answers whether every refresh succeeded, keeps the duration with `keepRun` in the
+  setting `sync.durations`, then leaves the notice. `POST /sync` starts one under a lock, or finds the one that runs, and joins
   it for `patience`, one second, which the tests make endless or null;
   `GET /sync/progress` writes the page with `pageHead(title, reload = 2)` and reads the time on `ticks`, a
   `TimeSource` the tests move by hand. `spell` writes a time.

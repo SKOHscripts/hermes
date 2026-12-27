@@ -171,7 +171,7 @@ internal class LinkSync(
     }
 
     /** Whether the mode of the dry run holds a synchronisation back: it writes on the work items, on the requests, or on both. */
-    suspend fun holds(): Boolean = dryRun.holds(tracker, requests)
+    private suspend fun holds(): Boolean = dryRun.holds(tracker, requests)
 
     /** Tells a failure to the error output, and to the run [entries] of the history. */
     fun failures(entries: Journal.Run?): (String) -> Unit = {

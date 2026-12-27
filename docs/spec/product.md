@@ -13,8 +13,9 @@ the work items closed without being done (R12), which the learning base still ta
 several trackers by a refresh (R8, R9), which skips one without its secret, the place of each token (R6), the
 connectors and the records that the start gives each tracker (R6, R8), the edits of the work items (R4), the key
 `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on 2026-12-27, the
-pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), and the
-reading of the history of every tracker (R8). Until every page reads several trackers (R43), a product of more than one
+pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), the
+reading of the history of every tracker (R8), and "Synchronise everything" with its preview, the dry run of each tracker
+and the page "History" (R4, R7, R8, R43). Until every page reads several trackers (R43), a product of more than one
 delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery
 tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until every page
 reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255,
@@ -69,7 +70,8 @@ taken alone.
   and no prefix for the tracker.
 - **R3.** When the product has several trackers, HERMES writes a work item `<name of the tracker>#<number>`, for
   example `wip#73`, and for Jira its own key, `ABC-12`. The name is 1 to 16 lowercase letters, digits or hyphens,
-  unique in the product.
+  unique in the product. A number alone inside the text of a planned write, of a note, of a failure or of an entry of
+  the history ("“blocked by” link to #12") is that of the same tracker, which the block, the run or the line names.
 - **R4.** When two work items of two trackers have the same number, HERMES never mistakes one for the other, on a page,
   in an address, in a link, in a backup, in an export or in the learning base. A work item is identified by the
   address and the project of its tracker and by its number.
@@ -101,7 +103,19 @@ taken alone.
     error after "themes: ".
   - Each tracker follows its own dry run. When it is on for some of them only, the others are written to, and the page
     of what was held back (`dry-run.md` R8) opens with their notice. That page has a block for each tracker that held
-    writes of the last operation: its name, its project line, then what one tracker shows.
+    writes of the last operation: its name, its project line, which is no longer under the title, then what one tracker
+    shows, the sentence that says why nothing was sent included.
+  - With several trackers, the switch of the dry run (`dry-run.md` R4) is sent to `/sync/dry-run/<name>`, and turns the
+    mode of that tracker only. Without a name, or with one that is not in the product, the address answers 404. The
+    notice starts with "<name>: ". The chip of the header and the line of a start (`dry-run.md` R3, R5) are there as
+    soon as the mode holds one tracker, and name those that it holds: "Dry run: nothing is written to <names>.". The
+    text of the chip ends with these names, "Dry run · <names>", while HERMES writes to another tracker: "Dry run"
+    alone says that nothing is written at all.
+  - The 50 writes that a synchronisation sends without asking (`dry-run.md` R9) are those of the trackers whose dry run
+    is off, added up. Above, HERMES writes to none of them: each one that has writes has its block, with "Nothing was
+    sent yet: more than 50 writes are planned over the trackers. Read the lists, then confirm; the trackers notify the
+    people concerned.", and the page of what was held back ends with one button for them all, "Write these <n> changes
+    to <names>". A tracker whose dry run is on holds its writes in both cases, and they are not counted.
 - **R5.** When HERMES reads the conventions of a tracker (its workflow states, its priorities, its themes, its
   criteria, its queues, its near-final states, its texts of the blocked-by section), it takes those the profile gives
   for the product, and in their place, key by key, those that the `context` of the tracker gives. A key that a tracker
@@ -135,6 +149,10 @@ taken alone.
     synchronisation reads, and writes nothing." in place of the card of the dry run, without the link to the preview;
     under "What it does", it names the reads only, "Reads the linked requests." and "Refreshes the cache.". The header
     does not show the chip "Dry run", and the start does not say that nothing is written because of it.
+  - With several trackers, that page has the card of the dry run of each tracker that HERMES writes to, "Dry run ·
+    <name>", then, for each of the others, "<name>: HERMES only reads this tracker: a synchronisation reads, and writes
+    nothing.". With `--dry-run` (`dry-run.md` R3), which holds them all, one card without a name says so. Under "What it
+    does", the dependency run names each tracker whose profile has no dependency settings.
 
 - **R48.** (lot 1) When the profile lists a tracker, its `parts` say which parts of the steering it takes part in
   (§ Interfaces): `backlog`, `queues`, `releases`, `report`, `load` and `links`. Without the key, a tracker of the role
@@ -166,6 +184,25 @@ taken alone.
     writes on its standard error after "history: "; it says these only when nothing was read.
     A tracker that fails keeps the days and the durations it had, and stops no other. With one tracker in the product,
     the sentences are those of `storage.md` R26.
+  - "Synchronise everything" (`dependencies.md` R30) is one operation over the product. HERMES reads the requests of the
+    links, refreshes every tracker, plans the dependency run of each one that it writes to, and only then sends, so that
+    nothing is written before the whole is planned (`dry-run.md` R6). The plans, then the writes, go tracker after
+    tracker, in the order of the profile. The run of a tracker reads its work items in its own words, and writes to it
+    only, whatever numbers two trackers have in common. A tracker that is not read, or whose run cannot be planned or
+    sent, stops no other.
+  - The notice of a synchronisation has the counts of the refresh and the sentences of the trackers that were not read,
+    as after `POST /refresh`, and what was written to each tracker, after "<name>: ". On the standard error, after
+    "sync: ", a note and a run that cannot be planned start with "<name>: ", and a work item that a run could not write
+    is named as in R3. The page that follows a synchronisation (`dependencies.md` R42) says "Reading the projects" while
+    it reads several, and names the tracker when a step is about one: "Sending the writes · <name>".
+  - The links between requests and work items (`links.md` R1) are those of the first delivery tracker, until the page
+    "Links" covers several (§ Impacts): a synchronisation reads their requests, and writes what they change to that
+    tracker and, under its dry run, to the requests. The run of another tracker gets no link; what it knows of the
+    requests that the descriptions of its work items name comes from the same reading (`dependencies.md` R29). Until
+    then too, a work item of the links that could not be read or written keeps its number alone on the standard error.
+  - How long a synchronisation lasts (`dependencies.md` R43) is kept for the product when it has several trackers
+    (§ Data model), once every one of them was read. It is of the kind "planned" when writes were held back and none was
+    sent.
   - The trackers share one learning base (`machine-learning.md` R38): each is recorded there under its address and its
     project, with its own first reading (R57 there). A refresh starts one copy of the day (R42 there), once every
     tracker is recorded.
@@ -366,6 +403,13 @@ taken alone.
     the report of a theme lead to the work items of their tracker only: the address says `tracker=<name>`. The title is
     a plain text when the page of the work items does not cover that tracker (R48), whose name would filter nothing
     there.
+  - The preview of a synchronisation (`dependencies.md` R31) has a block for each tracker, as the page of what was held
+    back (R4).
+  - "History" (`history.md` R5) has the runs of every tracker in one list, the last first, and the filter "Tracker" as a
+    form above them. One synchronisation is a run for each tracker, in the order of the profile, with what was read of
+    it and written to it, and so is a refresh that HERMES made by itself (`storage.md` R28), for each tracker it read.
+    The line of a run ends its source with " · <name>", and its work items are written as in R3. The 2,000 newest
+    entries are those of the trackers shown, taken together.
 - **R44.** (lot 1, then 2) When `GET /product` is requested, HERMES answers the page "Product · HERMES", in this order:
   the trackers (name, provider, access, last reading, open items, closed in the last 4 weeks, next release); "Waiting
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
@@ -482,7 +526,13 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   `ProductPagesTest.kt::holdsTheWritesOfEachTracker`); the fix of a row of "Categorise", with trackers that hold the
   same numbers and the same labels, each write received by one tracker only, with its token, its dry run, its access
   and the right of the role (`ProductPagesTest.kt::fixesTheRowOfItsTracker`,
-  `ProductPagesTest.kt::refusesWhatTheRoleMayNotWrite`); the creation and the change of a milestone, with trackers
+  `ProductPagesTest.kt::refusesWhatTheRoleMayNotWrite`); the switch of the dry run, with the card, the address, the
+  right and the notice of each tracker, the option of the command line, the chip of the header and the line of a start
+  (`ProductPagesTest.kt::turnsTheDryRunOfOneTracker`, `ProductPagesTest.kt::refusesWhatTheRoleMayNotWrite`); a
+  synchronisation with one tracker in dry run, one that receives its writes and one that is only read
+  (`ProductPagesTest.kt::holdsTheSynchronisationOfEachTracker`), and the confirmation of more than 50 writes over two
+  trackers that have fewer each, one of them then in dry run
+  (`ProductPagesTest.kt::confirmsTheWritesOfEveryTracker`); the creation and the change of a milestone, with trackers
   that hold the same IDs and the same titles, in the same way
   (`ProductPagesTest.kt::writesTheMilestonesOfItsTracker`); the creation, the renaming and the deletion of a theme,
   with trackers that hold the same labels, in the same way, and with one whose prefix and separator differ
@@ -492,13 +542,19 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
   `TokenTest.kt::keepsOneTokenForEachTracker`,
   `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`, `ProductAccessTest.kt::hidesTheFormsThatWrite`,
-  `DryRunTest.kt::synchronisesByReading`; for WALL-E, the test of `ci-robot.md` R6).
+  `DryRunTest.kt::synchronisesByReading`, `ProductPagesTest.kt::turnsTheDryRunOfOneTracker`; for WALL-E, the test of
+  `ci-robot.md` R6).
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
   `ProductRefreshTest.kt::readsFourTrackersAtOnce`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
   `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `::saysAnOldReading`); the history of every tracker, with one that
   has none, two that fail and one cut by its limit (`ProductRefreshTest.kt::readsTheHistoryOfEveryTracker`); what a
   write reads again and what the histories give, recorded for their tracker alone
-  (`ProductPagesTest.kt::recordsEachTrackerApart`).
+  (`ProductPagesTest.kt::recordsEachTrackerApart`); a synchronisation of trackers that hold the same numbers, with words
+  of their own, the links of the requests in the first alone and one that is only read
+  (`ProductPagesTest.kt::synchronisesEveryTracker`), one where a tracker is not read, refuses its writes, cannot be
+  planned or is not read again (`ProductPagesTest.kt::goesOnWithoutTheTrackerThatFails`), its steps, and how long it
+  lasts
+  (`ProductPagesTest.kt::followsTheStepsOfEveryTracker`).
 - R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
   (`ProductItemsTest.kt::countsAMovedItemOnce`, `ProductItemsTest.kt::countsNoDeliveryForNotPlanned`,
   `EntryDaysTest.kt::settlesWhatWasNotDelivered`; in the cache, the tests of `storage.md` R13, R20, R23 and R25).
@@ -540,7 +596,9 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   labels cannot be read and one without theme labels (`ProductPagesTest.kt::listsTheThemesOfEveryTracker`); the report
   of a theme that two trackers have, and of one that the other has
   (`ProductPagesTest.kt::reportsTheThemeOfItsTracker`); the releases of the weekly report
-  (`ProductPagesTest.kt::leadsFromTheReportToItsTracker`).
+  (`ProductPagesTest.kt::leadsFromTheReportToItsTracker`); the preview of a synchronisation
+  (`ProductPagesTest.kt::previewsEveryTracker`); the runs of the history, the filter, and the limit over the trackers
+  shown (`ProductPagesTest.kt::showsTheHistoryOfEveryTracker`).
 - R44 to R47: `ProductPagesTest.kt::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
   `::reportsTheProduct`, `::saysWhatAProviderLacks`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
@@ -600,6 +658,12 @@ Acceptance, by the owner:
   for each `Reached`, which gives them all that a tracker decides, its address among them (`Reached.at`); `bulkEdit`
   makes one plan by tracker. `dryRunPages` finds the trackers that held the last operation by the `Operation` they
   share.
+- `SyncPage.kt` in `app`: `plan` gives a `Whole` for each tracker, for a synchronisation and for its preview: what the
+  links read for it, its dependency run, and what both would write. `everything` decides on all of them, with
+  `DryRun.hold` and the total of the writes, before it sends the first. `writtenTo` and `held` (`DryRun.kt`) give the
+  trackers that HERMES may write to and those that the mode holds: the cards, the header, the line of a start and the
+  count of R4 rest on them. `List<Journal>.record` (`HistoryPage.kt`) opens a run in the journal of each tracker, all of
+  one start.
 - `Record.kt` in `app`: `Record.of(profile)` gives the record of another tracker in the same base. What the records
   share (the base, the turn of the writes, the copies, the restore) is in one place, `SharedBase`.
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
@@ -623,8 +687,9 @@ The cache, the settings, the backups, the links and the learning base are alread
 | `product_release`, `product_release_part` | the product releases, their milestones and parents by tracker |
 | `person`, `person_account` | the people made of several accounts |
 
-What belongs to the product is kept under the `name` of the profile. The learning base gains nothing: the product of a
-project is read from the profile at each training.
+What belongs to the product is kept under the `name` of the profile: how long its synchronisations last (R8) is the
+setting `sync.durations` of the project of that name, whose address is empty. The learning base gains nothing: the
+product of a project is read from the profile at each training.
 
 ### Interfaces
 
@@ -691,15 +756,16 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 `/<id>` and `/<id>/delete`. The address of a work item takes the name of its tracker,
 `/work-items/<name>/<number>/edit` and `/categorisation/<name>/<number>`, and that of a milestone too,
 `/milestones/<name>/<id>`, as does the address of a creation, `/milestones/<name>`, and those of a theme,
-`/themes/<name>/<theme>`, `/themes/<name>`, `/themes/<name>/rename` and `/themes/<name>/delete`; the current ones stay
-for a product of one tracker. Every page takes `tracker=<name>`, repeated for several.
+`/themes/<name>/<theme>`, `/themes/<name>`, `/themes/<name>/rename` and `/themes/<name>/delete`, and that of the switch
+of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of one tracker. Every page takes
+`tracker=<name>`, repeated for several.
 
 ### Traceability
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
-| R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt` |
+| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/DryRun.kt`, `app/SyncPage.kt` | `ProductProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
+| R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
 | R18 to R20, R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
@@ -707,7 +773,7 @@ for a product of one tracker. Every page takes `tracker=<name>`, repeated for se
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
-| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ReportPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
+| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
 | R25, R26, R44 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
@@ -782,6 +848,28 @@ for a product of one tracker. Every page takes `tracker=<name>`, repeated for se
 - **The histories are read one tracker after the other** (2026-12-27, #257, R8): a reading asks the tracker twice for
   each work item while the page waits without a word, which #238 is about. Rejected until then: four trackers at once,
   as a refresh does; it belongs with the progress that #238 shows.
+- **Every tracker is planned before one is written to** (2026-12-27, #257, R8): the 50 writes sent without asking can
+  only be counted over the plans of all. Rejected: planning and writing one tracker after the other, where the first is
+  already written to when the second goes over the count.
+- **The 50 writes are counted over the trackers written to together** (2026-12-27, #257, R4): one button sends them, and
+  a person must know what it sends. Rejected: 50 for each tracker, which lets four trackers receive 200 writes without
+  a word; and counting those of a tracker in dry run, which are not sent.
+- **One synchronisation is one run of the history for each tracker** (2026-12-27, #257, R43): the entries stay under
+  their tracker, as `storage.md` keeps them, and the filter "Tracker" shows whole runs. A refresh that HERMES made by
+  itself follows: it was one run of the first tracker, whose name it would have borne. Rejected: one run with the
+  tracker as a column, which the filter would cut into pieces.
+- **The text of a write keeps the numbers of its tracker** (2026-12-27, #257, R3): it says what is written there, where
+  "#12" is that of the tracker. Rejected: the name before each number, which the engines that work inside one tracker
+  do not know.
+- **How long a synchronisation lasts belongs to the product** (2026-12-27, #257, R8): it reads and writes them all.
+  Rejected: keeping it with the first tracker, whose durations alone would then follow the number of the others.
+- **Only the run of the first tracker gets the links** (2026-12-27, #257, R8). Pitfall: the request tracker belongs to
+  the shared conventions, so that the profile of every tracker has it, and a link names its work items by their number
+  alone. Given to each run, the request of `app#12` would also block `lib#12`.
+- **"Dry run" alone in the header means that nothing is written at all** (2026-12-27, #257, R4), as with one tracker.
+  Rejected: the chip alone as soon as the mode holds one tracker, which tells whoever edits a work item of another that
+  nothing leaves; and the names of all when all are held, which fill the header of a new product, whose trackers all
+  start in dry run.
 - **One record for each tracker, over one base** (2026-12-26, #257): what is recorded follows the conventions of a
   tracker, while the writes, the copies and a restore concern the whole file. Rejected: one record that takes the
   tracker at each call, which every page would have to pass; and one base for each tracker, from which nothing could be
