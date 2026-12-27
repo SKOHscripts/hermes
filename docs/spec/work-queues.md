@@ -208,7 +208,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   the profile gives the address of a work item, and followed by "(not in the list shown)" when its line is one that the
   limit leaves out of a queue (`plan-order.md` R4), a request as "<request word> #<number>", linked when the profile
   gives the address of a request, or a circle as "Circle: #a waits for #b, #b waits for #a" (`plan-order.md` R7); "Items
-  held", each as "#<number> <title>" on its line. Under it, "+ <h> more blockers." when groups are left out.
+  held", each as "#<number> <title>" on its line. Under it, "+ 1 more blocker." or "+ <h> more blockers." when groups
+  are left out.
 - **R29.** When the plan has inconsistencies, the page lists them under "Inconsistencies to fix", each as "<kind>
   (<count>): #a, #b", the items linked (the display of QUE-05).
 - **R30.** When the page is shown, a form gives the queue limit of the project, 10 until it is set; when `POST

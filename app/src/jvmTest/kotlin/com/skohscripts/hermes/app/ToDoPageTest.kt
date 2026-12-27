@@ -298,6 +298,7 @@ class ToDoPageTest {
             assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/77\" style=\"color: $RED;\">#77</a>" in html, html)
             assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/23\" style=\"color: $RED;\">#23</a>" in html, html)
             assertTrue("+ 3 more blockers." in visible(client.get("/to-do?limit=1").bodyAsText()))
+            assertTrue("+ 1 more blocker." in visible(client.get("/to-do?limit=3").bodyAsText()))
 
             settings().initiatives = listOf(Initiative("Platform", listOf("core"), 1))
             val named = client.get("/to-do").bodyAsText()
