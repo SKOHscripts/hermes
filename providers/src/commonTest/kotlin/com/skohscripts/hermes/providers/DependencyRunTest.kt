@@ -374,6 +374,29 @@ class DependencyRunTest {
     }
 
     /**
+     * product R18: the row and the native link of a moved work item are read as the one it became: the row is written again on it, blocking
+     * while it is not read, whatever the old one said, and a second run has nothing to write.
+     */
+    @Test
+    fun writesTheRowOfAMovedItemOnWhatItBecame() = runTest {
+        val lib = "https://tracker.example.org/group/lib/-/issues"
+        val with = settings.copy(themes = null, mustHave = null)
+        val old = "## Blocked by\n\n<!-- BLOCKERS:START -->\n<!-- BLOCKERS:SYNC 12 -->\n| Blocker | Source | Version | Status | Blocking |\n| --- | --- | --- | --- | --- |\n" +
+            "| #12 | Tracker | - | closed | lifted |\n<!-- BLOCKERS:END -->"
+        val stub = stub(item(12, open = false), item(50, old, listOf("state::ready")), links = mapOf(50L to listOf(Link(101, 12, 1, LinkType.IS_BLOCKED_BY))))
+        fun linked(name: String, items: List<WorkItem>, moved: Map<Long, String> = emptyMap()) =
+            LinkedTracker(Profile(name, deliveryTracker = DeliveryTrackerSettings("gitlab", API, "group/$name", name = name), dependencies = with), LINK, REQUEST_LINK, items, emptyList(), moved)
+        fun run() = crossLinks(listOf(linked("app", stub.items.values.filter { it.number != 12L }, mapOf(12L to "$lib/7")), linked("lib", emptyList())))
+            .let { DependencyRun(gitlab(stub), with, LINK, REQUEST_LINK, across = it.getValue("app")) }
+
+        val plan = run().plan()
+        assertEquals(emptyList(), run().apply(plan.writes).mapNotNull { it.error })
+        val rows = stub.items.getValue(50).description.lines().filter { it.startsWith("| ") }.drop(2)
+        assertEquals(listOf("| [group/lib#7]($lib/7) | Tracker | - | - | **blocking** |"), rows)
+        assertEquals(emptyList(), run().plan().writes.journal())
+    }
+
+    /**
      * product R18: a blocker of another tracker of the product keeps its row, with the state that its own tracker gives it, and counts for the
      * blocked label, as one that a native link alone names; its number is not one of the project, no link between the two is created, and a
      * second run has nothing to write.

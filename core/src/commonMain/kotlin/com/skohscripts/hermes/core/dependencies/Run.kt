@@ -266,7 +266,8 @@ class DependencyRun(
             val relates = linked.filter { relatedLinks && it.type == LinkType.RELATES_TO }.associate { it.number to it.linkId }
             val blocks = linked.filter { it.type == LinkType.BLOCKS }.map { it.number }.toSet()
             val section = declaredBlockers(copy.description, format).workItems
-            val wanted = mergeBlockers(section, native.toList(), syncedBlockers(copy.description, format)).filter { it != copy.number }
+            // A link to a moved work item would write its old row again (product R18); the sync marker still records it.
+            val wanted = mergeBlockers(section, (native - across?.moved.orEmpty()).toList(), syncedBlockers(copy.description, format)).filter { it != copy.number }
             val expected = native.toMutableSet()
             for (blocker in wanted) {
                 if (blocker in native) continue

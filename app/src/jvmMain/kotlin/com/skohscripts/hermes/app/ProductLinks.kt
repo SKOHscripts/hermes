@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.product.movedAway
 import com.skohscripts.hermes.core.dependencies.BlockerStatus
 import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.FarReader
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.LinkedTracker
 import com.skohscripts.hermes.core.product.References
@@ -35,8 +36,12 @@ private const val LINKS_FAILURE = "links.failure"
 internal val Reached.takesLinks: Boolean get() = name != null && Part.LINKS in profile.deliveryTracker.parts
 
 /** What tells the work items of the [product] from the others: where the project of each tracker stands, as far as HERMES knows (product R18). */
-private fun LocalStore.references(product: List<Profile>) =
-    References(product.mapNotNull { one -> one.deliveryTracker.let { placeOf(it, workItemAddress(it.apiUrl, it.project)) } })
+private fun LocalStore.references(product: List<Profile>) = References(
+    places(product),
+    product.flatMap { one -> kept(one.deliveryTracker).map { (number, to) -> ItemRef(one.deliveryTracker.name, number) to to } }.toMap(),
+)
+
+private fun LocalStore.places(product: List<Profile>) = product.mapNotNull { one -> one.deliveryTracker.let { placeOf(it, workItemAddress(it.apiUrl, it.project)) } }
 
 /**
  * What reads the work items of other projects in the texts of the tracker of [one], of the [product], or of its learning [source] (product
@@ -53,11 +58,12 @@ private const val MOVED = "links.moved"
 
 /** The moves last told of the project of [one], those whose destination the [product] still holds (product R11). */
 internal fun LocalStore.keptMoves(one: Profile, product: List<Profile>): Map<Long, String> {
-    val settings = one.deliveryTracker
-    val kept = setting(settings.apiUrl, settings.project, MOVED) ?: return emptyMap()
-    val references = references(product)
-    return runCatching { Json.decodeFromString<Map<Long, String>>(kept) }.getOrDefault(emptyMap()).filterValues { references.at(it) != null }
+    val references = References(places(product))
+    return kept(one.deliveryTracker).filterValues { references.at(it) != null }
 }
+
+private fun LocalStore.kept(settings: DeliveryTrackerSettings): Map<Long, String> =
+    setting(settings.apiUrl, settings.project, MOVED)?.let { runCatching { Json.decodeFromString<Map<Long, String>>(it) }.getOrNull() }.orEmpty()
 
 /** Those of the [items] of the project of [one] that the last moves told take out of it (product R11). */
 internal fun LocalStore.movedAway(items: List<WorkItem>, one: Profile, product: List<Profile>): Map<Long, String> = movedAway(items, keptMoves(one, product), references(product))
@@ -104,7 +110,10 @@ internal fun LocalStore.linksOf(product: List<Reached>, read: Map<Reached, List<
     if (product.size < 2) return emptyMap()
     val links = crossLinks(product.map { one ->
         val settings = one.profile.deliveryTracker
-        LinkedTracker(one.profile, settings.workItemLink, one.profile.requestLink, read[one] ?: workItemsOf(one), itemLinks(settings.apiUrl, settings.project))
+        LinkedTracker(
+            one.profile, settings.workItemLink, one.profile.requestLink, read[one] ?: workItemsOf(one), itemLinks(settings.apiUrl, settings.project),
+            keptMoves(one.profile, product.map { it.profile }),
+        )
     })
     return product.associateWith { links.getValue(it.profile.deliveryTracker.name) }
 }

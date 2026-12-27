@@ -93,7 +93,10 @@ fun declaredBlockers(description: String?, format: SectionFormat): DeclaredBlock
     requests += numbers(format.requestLink, format.workItemLink.replace(rest, " "))
     workItems += numbers(SHORT_REFERENCE, format.workItemLink.replace(MARKDOWN_LINK.replace(rest, " "), " "))
     val declaredRequests = distinctPositive(requests)
-    val elsewhere = (rows.flatMap { row -> row.elsewhere.map { format.believed(it, row.cells.getOrNull(1)) } } + far).distinctBy { it.key }
+    val named = (rows.flatMap { row -> row.elsewhere.map { format.believed(it, row.cells.getOrNull(1)) } } + far).distinctBy { it.key }
+    // A move that led back to this project names a number of its own (product R18).
+    val (mine, elsewhere) = named.partition { it.mine }
+    workItems += mine.map { it.ref!!.number }
     return DeclaredBlockers(distinctPositive(workItems), declaredRequests, distinctPositive(lifted).filter { it in declaredRequests }, elsewhere)
 }
 
@@ -178,7 +181,7 @@ fun withBlockedBySection(
         val status = statuses[id]?.let { format.word(it) } ?: rows[BlockerSource.WORK_ITEM to id]?.status.orEmpty()
         lines += row(link(format.workItemUrl, id), format.workItemSource, null, status, format.lifts(status), format)
     }
-    val far = section?.let { scan(text.substring(it), format).first }.orEmpty().flatMap { row -> row.elsewhere.map { it.key to row.cells.getOrNull(1) } }.toMap()
+    val far = section?.let { scan(text.substring(it), format).first }.orEmpty().flatMap { row -> row.elsewhere.filterNot { it.followed }.map { it.key to row.cells.getOrNull(1) } }.toMap()
     for (item in read.elsewhere) {
         val status = format.word(item.status) ?: far[item.key].orEmpty()
         lines += row("[${item.path}](${item.address})", format.workItemSource, null, status, format.lifts(status), format)
