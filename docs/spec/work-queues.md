@@ -23,8 +23,9 @@ plan by release, its capacity panel and its view on 2026-12-23 (#178). The figur
 rewritten) implemented on 2026-12-25 (#245); the explanation before the queues and the column of the dependencies alone
 (R27, R32 as rewritten) on 2026-12-27 (#317). The plan read from top to bottom, whose rules are in
 [`plan-order.md`](plan-order.md) (R2, R3, R9 to R11, R16 to R19, R27, R28, R32, R33), on 2026-12-27 (#198). The plan of
-a short profile (R23 as rewritten, R41) on 2026-12-27 (#349). The project that holds nothing (R24 as rewritten) on
-2026-12-27 (#353). Tickets: #80, #86, #178, #198, #245, #317, #349, #353.
+a short profile (R23 as rewritten, R41) on 2026-12-27 (#349). The project that holds nothing (R24 as rewritten) and
+the profile without blocked label (a part of R41) on 2026-12-27 (#353).
+Tickets: #80, #86, #178, #198, #245, #317, #349, #353.
 
 ## 1. Business need
 
@@ -105,7 +106,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   of R9; blocked state without blocker, an item of the blocked state with no blocker of R9; no state, an item of "to
   qualify"; no priority, an item without priority level, whatever its queue.
 - **R41.** When the profile does not name what an inconsistency of R10 rests on, HERMES leaves this kind out: "no state"
-  without workflow states, "no priority" without a priority scale. Such an item lacks nothing that the profile asks for.
+  without workflow states, "no priority" without a priority scale, "cites an open blocker without the blocked state"
+  without a `blockedLabel`. Such an item lacks nothing that the profile asks for.
 - **R11.** When a queue limit above 0 is given (10 by default, ≥ 0, 0 for no limit), HERMES gives at most that many
   lines in each queue that is not started (acceptance to assign, acceptance to launch, next to start, to specify, to
   draft requirements, other states, to qualify, after unblocking) and at most that many groups of the waiting list, the
@@ -444,8 +446,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`WorkQueuesTest.kt::groupsTheWaitingListByBlocker`); the circles (`plan-order.md` R7).
 - R10: the five kinds, their order, the items by number, an empty kind left out
   (`WorkQueuesTest.kt::listsTheInconsistencies`); an item almost finished without assignee (`plan-order.md` R1).
-- R41: a profile without workflow states and one without scale, each losing its kind and no other
-  (`WorkQueuesTest.kt::leavesOutWhatTheProfileCannotTell`), and the page of one that has neither
+- R41: a profile without workflow states, one without scale and one without blocked label, each losing its kind and no
+  other (`WorkQueuesTest.kt::leavesOutWhatTheProfileCannotTell`), and the page of one that has neither
   (`ToDoPageTest.kt::plansWithAShortProfile`).
 - R11: not-started queues and groups cut, queues in progress whole, the counts, 0 for no limit, a negative limit
   refused (`WorkQueuesTest.kt::limitsTheQueuesNotStarted`).

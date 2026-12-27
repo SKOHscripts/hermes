@@ -29,6 +29,7 @@ fun queueRules(dependencies: DependencySettings, queues: WorkQueueSettings): Que
     nearFinalStates = dependencies.nearFinalStates,
     solvableState = queues.solvableState,
     untold = setOfNotNull(
+        AnomalyKind.CITES_OPEN_BLOCKER_WITHOUT_BLOCKED_STATE.takeIf { dependencies.blockedLabel.isNullOrEmpty() },
         AnomalyKind.NO_STATE.takeIf { dependencies.workflowStates.isEmpty() },
         AnomalyKind.NO_PRIORITY.takeIf { dependencies.priorityScale.isEmpty() },
     ),

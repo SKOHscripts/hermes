@@ -295,7 +295,7 @@ class WorkQueuesTest {
         assertEquals(emptyList(), plan(listOf(item(7, state = "doing", assignees = listOf("ana")))).anomalies)
     }
 
-    /** work-queues R41: what the profile cannot tell is not listed: a state when it names none, a priority when it has no scale; the other kinds stay. */
+    /** work-queues R41: what the profile cannot tell is not listed: a state when it names none, a priority when it has no scale, the blocked state when no label says it; the other kinds stay. */
     @Test
     fun leavesOutWhatTheProfileCannotTell() {
         val items = listOf(item(1, state = null, priority = null), item(2, state = "doing", priority = null), item(3, state = null, blocked = true))
@@ -310,7 +310,8 @@ class WorkQueuesTest {
         assertEquals(emptySet(), untold(dependencies))
         assertEquals(setOf(AnomalyKind.NO_STATE), untold(dependencies.copy(workflowStates = emptyList())))
         assertEquals(setOf(AnomalyKind.NO_PRIORITY), untold(dependencies.copy(priorityScale = emptyList())))
-        assertEquals(setOf(AnomalyKind.NO_STATE, AnomalyKind.NO_PRIORITY), untold(DependencySettings()))
+        for (label in listOf(null, "")) assertEquals(setOf(AnomalyKind.CITES_OPEN_BLOCKER_WITHOUT_BLOCKED_STATE), untold(dependencies.copy(blockedLabel = label)))
+        assertEquals(setOf(AnomalyKind.CITES_OPEN_BLOCKER_WITHOUT_BLOCKED_STATE, AnomalyKind.NO_STATE, AnomalyKind.NO_PRIORITY), untold(DependencySettings()))
     }
 
     /** work-queues R11: the limit cuts the queues not started and the waiting groups, counts what it leaves out, and 0 cuts nothing. */
