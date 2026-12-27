@@ -1,0 +1,168 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.HttpMethod
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopped
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.install
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.reflect.KClass
+
+/** How long HERMES leaves alone a tracker that it could not read, unless the tracker asks for longer (storage R28). */
+private const val REST_SECONDS = 15 * 60L
+
+/** The age, in hours, up to which data of an earlier day is due too (storage R28). */
+private const val DAY_HOURS = 24
+
+/** The source of its runs in the history (history R1). */
+private const val SOURCE = "refresh"
+
+/**
+ * The refreshes that HERMES starts by itself (storage R28, R29): it reads those of the [trackers] whose data is due, in
+ * the background, while it holds the [locks] of all that reads or writes the project. A tracker without token is none of them.
+ */
+internal class AutoRefresh(
+    private val trackers: List<Reached>,
+    private val store: LocalStore,
+    private val journal: Journal,
+    private val err: (String) -> Unit,
+    private val locks: List<Mutex>,
+    private val now: () -> Instant = Instant::now,
+) : AutoCloseable {
+    /**
+     * A tracker that could not be read: [why], [until] when it is left alone, the time of its [data] then, which a refresh that
+     * succeeds moves, and the sentence that says so, [unsaid] until somebody has it.
+     */
+    private class Unread(val why: KClass<*>, val until: Instant, val data: Instant?, val unsaid: AtomicReference<String?>)
+
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val unread = ConcurrentHashMap<Reached, Unread>()
+
+    /** Whether HERMES is reading by itself now (storage R29). */
+    @Volatile
+    var reading: Boolean = false
+        private set
+
+    /** What the last of its readings gave, another list each time: "Refresh" takes the one that ended while it waited (storage R28). */
+    @Volatile
+    var last: List<Refreshed> = emptyList()
+        private set
+
+    /** Starts to read what is due and gives that reading; `null` when nothing is, or while something else reads or writes. It blocks for a look at [store] only. */
+    fun start(): Job? {
+        if (due().isEmpty()) return null
+        val held = locks.takeWhile { it.tryLock() }
+        var started: Job? = null
+        try {
+            // Looked at again: what held the locks until now may have read it.
+            val due = if (held.size == locks.size) due() else emptyList()
+            if (due.isNotEmpty()) {
+                reading = true
+                started = background.launch { read(due) }
+            }
+        } finally {
+            if (started == null) held.forEach { it.unlock() }
+        }
+        started?.invokeOnCompletion {
+            reading = false
+            held.forEach { it.unlock() }
+        }
+        return started
+    }
+
+    /** Takes note of what "Refresh" [read], which says itself what it could not read: HERMES neither says it again nor asks at once. */
+    fun asked(read: List<Refreshed>) {
+        for (one in read) if (one.error != null) rests(one.of, one.error, text = null)
+    }
+
+    /** What HERMES could not read, to say now: once, and no more when it was read since (storage R29). */
+    fun tell(): Said? = trackers.mapNotNull { one -> unread[one]?.let { left -> left.unsaid.getAndSet(null)?.takeIf { left.data == dataOf(one) } } }
+        .distinct().takeIf { it.isNotEmpty() }?.let { Said(it.joinToString(" "), failed = true) }
+
+    /** Ends the reading, before the stores close: what it had not kept yet is not kept (storage R28). */
+    override fun close() = runBlocking { background.coroutineContext.job.cancelAndJoin() }
+
+    private fun dataOf(one: Reached): Instant? = one.profile.deliveryTracker.let { store.refreshedAt(it.apiUrl, it.project) }
+
+    private fun dayOf(instant: Instant) = instant.atZone(ZoneId.systemDefault()).toLocalDate()
+
+    private fun due(): List<Reached> = trackers.filter { one ->
+        val hours = one.profile.deliveryTracker.refreshAfterHours
+        val data = dataOf(one)
+        val at = now()
+        when {
+            hours == 0 -> false
+            unread[one]?.let { it.data == data && at < it.until } == true -> false
+            data == null -> true
+            else -> at >= data.plus(hours.toLong(), ChronoUnit.HOURS) || (hours <= DAY_HOURS && dayOf(data) < dayOf(at))
+        }
+    }
+
+    private suspend fun read(due: List<Reached>) {
+        try {
+            val read = refreshProduct(due, store)
+            last = read
+            // A failure that was said already is no news.
+            val news = read.map { it to listOf(it).said(store) {} }.filter { (one, said) -> one.error == null || rests(one.of, one.error, said.text) }
+            journal.record(SOURCE) { run -> for ((one, said) in news) if (said.failed) run.error(said.text) else run.ok(one.of.said(said.text)) }
+            for ((_, said) in news) if (said.failed) err("refresh: ${said.text}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Nobody waits for this reading: what stopped it is said as the failure of a tracker is.
+            val said = message("refresh.failed", e.message ?: "$e")
+            if (due.count { rests(it, e, said) } == 0) return
+            err("refresh: $said")
+            journal.record(SOURCE) { it.error(said) }
+        }
+    }
+
+    /**
+     * Leaves [one] alone for a while, as it could not be read: [why] is the reason that its tracker gave, or what nobody foresaw,
+     * and [text] says so, `null` when somebody has it. Whether it is news: not the same kind of reason again since its data was read.
+     */
+    private fun rests(one: Reached, why: Any, text: String?): Boolean {
+        val data = dataOf(one)
+        val before = unread[one]?.takeIf { it.why == why::class && it.data == data }
+        val seconds = maxOf(REST_SECONDS, (why as? TrackerError.LimitReached)?.seconds ?: 0)
+        unread[one] = Unread(why::class, now().plusSeconds(seconds), data, if (text == null) AtomicReference() else before?.unsaid ?: AtomicReference(text))
+        return before == null
+    }
+}
+
+/**
+ * Makes HERMES read by itself what is due (storage R28): as the pages open, then at each page that somebody who may
+ * refresh opens, until the application stops. The gate of the roles stands before.
+ */
+internal fun Application.autoRefresh(auto: AutoRefresh) {
+    install(
+        createApplicationPlugin("AutoRefresh") {
+            onCall { call ->
+                // A call that a gate has answered is no page, nor is one that asks for nobody, such as a file of the theme.
+                if (call.response.isCommitted || call.request.httpMethod != HttpMethod.Get || asksForNobody(true, call.request.path())) return@onCall
+                if (call.viewer?.mayRefresh == true) withContext(Dispatchers.IO) { auto.start() }
+            }
+        },
+    )
+    monitor.subscribe(ApplicationStopped) { auto.close() }
+    auto.start()
+}

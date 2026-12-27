@@ -144,7 +144,12 @@ private class Inventory(
     val cached: List<WorkItem>,
     /** The trackers that pass the filter, in the order of the profile. */
     val shown: List<BacklogModel>,
+    /** Whether HERMES is reading the project by itself (storage R29). */
+    val reading: Boolean,
 )
+
+/** How often the page asks for itself again while the first reading fills it (storage R29). */
+private const val FILLING_SECONDS = 5
 
 private val BULK_SCRIPT: String = BacklogModel::class.java.getResource("/bulk.js")!!.readText()
 
@@ -236,14 +241,18 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
     val names = covered.mapNotNull { it.name }
     routing {
         get("/work-items") {
+            // Asked before the cache is read: a reading that ends in between is in the page, or the page comes back (storage R29).
+            val reading = call.viewer?.reading?.invoke() == true
             val filter = call.request.queryParameters.backlogFilter().over(names)
             val day = today()
             val cached = withContext(Dispatchers.IO) { covered.map { it to store.workItemsOf(it) } }
             val shown = cached.filter { (one) -> one.keptBy(filter.trackers) }.map { (one, items) -> modelOf(one, items, filter, store, day) }
-            val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown)
+            val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown, reading)
+            // Nobody types in a page without a work item: it comes back until there are some, but not over a notice, shown once (storage R29).
+            val reloads = reading && model.cached.isEmpty() && model.notice == null
             call.respondHtml {
-                pageHead(message("backlog.title"))
-                page("/work-items", call.viewer, WIDE) { backlog(model) }
+                pageHead(message("backlog.title"), reload = FILLING_SECONDS.takeIf { reloads })
+                page("/work-items", call.viewer, WIDE, reloads) { backlog(model) }
             }
         }
         get("/work-items.csv") {
@@ -284,7 +293,7 @@ private fun MAIN.backlog(model: Inventory) {
     lastNotice(model.notice)
     if (model.shown.isEmpty()) return
     if (model.cached.isEmpty()) {
-        p { +message("backlog.empty") }
+        p { +message(if (model.reading) "refresh.first" else "backlog.empty") }
         return
     }
     val filter = model.filter

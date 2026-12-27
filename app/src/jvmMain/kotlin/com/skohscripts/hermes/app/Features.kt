@@ -151,8 +151,8 @@ private val BASE = setOf(Need.NOT_A_DEMO, Need.RECORD)
 private val WRITES = setOf(Need.WRITES)
 
 /** What the [key] of the profile turns on: its place is the field of the key. */
-private fun setting(id: String, key: String, needs: Set<Need> = emptySet()) =
-    Feature(id, "/settings", fieldOf(key), needs + Need.NOT_A_DEMO + Need.FORM, "POST /settings/profile", key = key)
+private fun setting(id: String, key: String, needs: Set<Need> = emptySet(), since: String? = null) =
+    Feature(id, "/settings", fieldOf(key), needs + Need.NOT_A_DEMO + Need.FORM, "POST /settings/profile", key = key, since = since)
 
 /**
  * Everything HERMES can do, page by page in the order of the navigation, then the settings of the profile and the commands:
@@ -228,6 +228,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("forget", "/learning", "forget", setOf(Need.NOT_A_DEMO), "POST /learning/forget"),
 
     setting("language", "language"),
+    setting("auto-refresh", "deliveryTracker.refreshAfterHours", since = "1.1.0"),
     setting("holidays", "forecast.holidayCountry"),
     setting("flag-label", "weeklyReport.flagLabel"),
     setting("learning-sources", "learning.sources", BASE),

@@ -160,6 +160,9 @@ enum class Part {
     val key: String get() = name.lowercase()
 }
 
+/** The age, in hours, from which HERMES refreshes a tracker by itself when the profile does not say (storage R28). */
+private const val REFRESH_AFTER_HOURS = 24
+
 /**
  * The delivery tracker of a profile. [access], [name] and [parts] come from the product that lists it (product R1, R48); a
  * profile that names its one tracker may write to it, gives it no name, and steers with all of it.
@@ -172,6 +175,8 @@ data class DeliveryTrackerSettings(
     @Transient val access: Access = Access.WRITE,
     @Transient val name: String = "",
     @Transient val parts: Set<Part> = Part.entries.toSet(),
+    /** The age of its data, in hours, from which HERMES refreshes it by itself; 0 for never (storage R28). */
+    val refreshAfterHours: Int = REFRESH_AFTER_HOURS,
 )
 
 /** The request tracker of a profile, never its key (providers R24); [name] and [parts] as those of a delivery tracker. */
@@ -360,6 +365,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("deliveryTracker.provider", ValueType.STRING, required = true, allowed = listOf("gitlab", GITHUB)),
     ProfileRule("deliveryTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
     ProfileRule("deliveryTracker.project", ValueType.STRING, required = true, minLength = 1, maxLength = 255),
+    ProfileRule("deliveryTracker.refreshAfterHours", ValueType.INTEGER, required = false, minimum = 0),
     ProfileRule("dependencies", ValueType.OBJECT, required = false),
     texts("dependencies.headings", minItems = 1),
     texts("dependencies.columns", minItems = 5, maxItems = 5),

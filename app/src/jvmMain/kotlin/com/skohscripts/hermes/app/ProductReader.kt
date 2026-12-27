@@ -122,10 +122,10 @@ internal fun reach(product: Product, tokens: List<String>, dryRuns: List<DryRun>
 
 /** What a refresh did of one tracker: the [counts] of what it read, or the [error] that stopped it at [at]. */
 internal class Refreshed(val of: Reached, val counts: RefreshCounts? = null, val error: TrackerError? = null, private val at: Instant = Instant.now()) {
-    /** What the page says of a tracker that was not read (product R6, R8, R9), `null` for one that was; the only one of its product, [alone], has no name to say. */
-    fun unread(store: LocalStore, alone: Boolean): String? {
+    /** What the page says of a tracker that was not read (product R6, R8, R9), `null` for one that was; the only one of its product has no name to say. */
+    fun unread(store: LocalStore): String? {
         if (error == null) return null
-        if (alone) return message("refresh.failed", error.message)
+        if (of.name == null) return message("refresh.failed", error.message)
         val what = of.unread(error, at)
         if (error is TrackerError.NoToken) return what
         return "$what " + (store.refreshTime(of.profile.deliveryTracker)?.let { message("product.dataFrom", it) } ?: message("product.neverRead"))
@@ -160,7 +160,7 @@ private suspend fun readProduct(trackers: List<Reached>, store: LocalStore): Lis
 
 /** What the next page says of a refresh: the counts of the trackers read, added up, then a sentence for each of the others (product R8); each of those goes to [err] too. */
 internal suspend fun List<Refreshed>.said(store: LocalStore, err: (String) -> Unit): Said {
-    val unread = withContext(Dispatchers.IO) { mapNotNull { it.unread(store, alone = size == 1) } }
+    val unread = withContext(Dispatchers.IO) { mapNotNull { it.unread(store) } }
     unread.forEach { err("refresh: $it") }
     val counts = mapNotNull { it.counts }
     val read = if (counts.isEmpty()) null else message("refresh.done", counts.sumOf { it.items }, counts.sumOf { it.open }, counts.sumOf { it.closed }, counts.sumOf { it.pruned })

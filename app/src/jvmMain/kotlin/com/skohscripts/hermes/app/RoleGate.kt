@@ -111,9 +111,16 @@ internal class RoleStore(private val store: LocalStore, private val rounds: Int 
 /**
  * Who a page is shown to (roles-permissions R4, R8, R11): the [role] signed in, what it may do, whether the
  * application is [open], whether this is a view [shared] by a link (exports-and-sharing R11), and whether the page says
- * that the [dryRun] is on (dry-run R5).
+ * that the [dryRun] is on (dry-run R5), that HERMES is [reading] the project by itself (storage R29), which the page
+ * itself may have started, or what it could not read, [unread], which one page takes.
  */
-internal class Viewer(val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false, val window: Boolean = false, val dryRun: Boolean = false)
+internal class Viewer(
+    val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false, val window: Boolean = false, val dryRun: Boolean = false,
+    val reading: () -> Boolean = { false }, val unread: () -> Said? = { null },
+) {
+    /** Whether "Refresh" is for them (work-queues R25), and with it what HERMES reads by itself (storage R28, R29). */
+    val mayRefresh: Boolean get() = !shared && Permission.DELIVERY_READ in permissions
+}
 
 private val VIEWER = AttributeKey<Viewer>("viewer")
 
@@ -129,13 +136,16 @@ private val SIGN_IN = setOf("/login", "/login/setup", "/logout", "/unlock")
 /** Whether a call reads the theme, which asks for nobody (application-theme R2). */
 private fun isAsset(read: Boolean, path: String) = read && path.startsWith("$ASSETS/")
 
+/** Whether [path] asks for nobody (roles-permissions R9, exports-and-sharing R10, application-theme R2): signing in, a share link, the theme. */
+internal fun asksForNobody(read: Boolean, path: String) = path in SIGN_IN || (path.startsWith("/shared/") && read) || isAsset(read, path)
+
 /** The right that [path] asks for under [method], or `null` for none (roles-permissions R10). */
 internal fun permissionFor(method: HttpMethod, path: String): Permission? {
     fun under(vararg roots: String) = roots.any { path == it || path.startsWith("$it/") }
     val read = method == HttpMethod.Get || method == HttpMethod.Head
     return when {
         // The table of the features says what each role may do, to every role (feature-guide R1).
-        path in SIGN_IN || ((path == "/" || path == FEATURES_PAGE) && read) || (path.startsWith("/shared/") && read) || isAsset(read, path) -> null
+        asksForNobody(read, path) || ((path == "/" || path == FEATURES_PAGE) && read) -> null
         under("/roles") -> Permission.ADMIN_SETTINGS
         // A sync writes on both trackers, a link only in HERMES.
         under("/links") && path.endsWith("/sync") && !read -> Permission.PROJECT_MANAGE
@@ -166,6 +176,12 @@ internal class RoleGateSettings {
     /** Whether the dry run is on, which every page says (dry-run R5). */
     var dryRun: () -> Boolean = { false }
 
+    /** Whether HERMES is reading the project by itself, which every page says (storage R29). */
+    var reading: () -> Boolean = { false }
+
+    /** What HERMES could not read by itself, which one page says to somebody who may refresh (storage R29). */
+    var unread: () -> Said? = { null }
+
     /** Whether a call comes from another machine, which the network mode asks (exports-and-sharing R14). */
     var fromAnotherMachine: (ApplicationCall) -> Boolean = { false }
 }
@@ -190,6 +206,8 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
     val fromAnotherMachine = pluginConfig.fromAnotherMachine
     val window = pluginConfig.window
     val dryRun = pluginConfig.dryRun
+    val reading = pluginConfig.reading
+    val unread = pluginConfig.unread
 
     suspend fun refuse(call: ApplicationCall, viewer: Viewer, why: String) = call.respondHtml(HttpStatusCode.Forbidden) {
         pageHead(message("roles.refused.title"))
@@ -207,24 +225,21 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
         val viewer = withContext(Dispatchers.IO) {
             val roles = store.roles()
             if (!adminConfigured(roles)) {
-                Viewer(null, Permission.entries.toSet(), open = true, window = window, dryRun = dryRun())
+                Viewer(null, Permission.entries.toSet(), open = true, window = window, dryRun = dryRun(), reading = reading, unread = unread)
             } else {
                 // A cookie that cannot be decoded is no cookie.
                 val name = store.signedIn(runCatching { call.request.cookies[SESSION_COOKIE] }.getOrNull(), roles)
                 if (name == null && share?.accepts(runCatching { call.request.cookies[SHARED_COOKIE] }.getOrNull()) == true) {
                     Viewer(null, SHARED_RIGHTS, open = false, shared = true)
                 } else {
-                    Viewer(name, permissionsOf(name, roles), open = false, window = window, dryRun = dryRun())
+                    Viewer(name, permissionsOf(name, roles), open = false, window = window, dryRun = dryRun(), reading = reading, unread = unread)
                 }
             }
         }
         call.attributes.put(VIEWER, viewer)
         // Everybody can do everything on the machine itself only (exports-and-sharing R14).
         if (viewer.open && fromAnotherMachine(call)) return@onCall call.respondText(message("share.setAdminFirst"), status = HttpStatusCode.Forbidden)
-        // The sign-in and a share link ask for nobody (roles-permissions R9, exports-and-sharing R10).
-        val read = call.request.httpMethod in setOf(HttpMethod.Get, HttpMethod.Head)
-        // The theme is everybody's, the sign-in page's too (application-theme R2).
-        if (path in SIGN_IN || (path.startsWith("/shared/") && read) || isAsset(read, path)) return@onCall
+        if (asksForNobody(call.request.httpMethod in setOf(HttpMethod.Get, HttpMethod.Head), path)) return@onCall
         if (viewer.shared) {
             if (!sharedOpens(call.request.httpMethod, path)) refuse(call, viewer, message("share.refused"))
             return@onCall

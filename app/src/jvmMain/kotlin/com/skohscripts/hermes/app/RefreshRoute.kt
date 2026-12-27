@@ -19,8 +19,10 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
@@ -55,13 +57,19 @@ internal class Notice {
     fun take(): Said? = said.getAndSet(null)
 }
 
-/** `POST /refresh` (work-queues R25) and `POST /refresh/history` (storage R26) of every one of [trackers] (product R8), one at a time. */
-internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
-    val refreshing = Mutex()
+/** `POST /refresh` (work-queues R25) and `POST /refresh/history` (storage R26) of every one of [trackers] (product R8), one at a time, and never beside what HERMES reads by itself with [auto], under the same lock (storage R28). */
+internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, refreshing: Mutex = Mutex(), auto: AutoRefresh? = null) {
     routing {
         post("/refresh") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            refreshing.withLock { notice.set(refreshProduct(trackers, store).said(store, err)) }
+            val known = auto?.last
+            refreshing.withLock {
+                // What HERMES read by itself while this form waited is not read again (storage R28).
+                val brought = auto?.last?.takeIf { it !== known }.orEmpty()
+                val read = brought + refreshProduct(trackers - brought.map { it.of }.toSet(), store)
+                withContext(Dispatchers.IO) { auto?.asked(read) }
+                notice.set(read.sortedBy { trackers.indexOf(it.of) }.said(store, err))
+            }
             call.seeOther(call.request.queryParameters["back"].takeIf { it in REFRESH_PAGES } ?: "/to-do")
         }
         // The same lock as the refresh: the entry days it reads are those it corrects.

@@ -653,6 +653,7 @@ The profile, in place of `deliveryTracker` and `requestTracker`:
 | `name` | the short name (R3) | required | 1 to 16 of `a-z`, `0-9`, `-`; unique |
 | `provider` | the connector | required | `gitlab`, `github`, `redmine`; `jira` with its connector |
 | `apiUrl`, `project` | the address and the project | required | the pair is unique |
+| `refreshAfterHours` | the age, in hours, from which HERMES refreshes this tracker by itself (`storage.md` R28); a tracker of role `delivery` only | 24 | a whole number, 0 or more; 0 for never |
 | `role` | `delivery` or `requests` | `delivery` | one `delivery` at least |
 | `access` | `read` or `write` (R7) | `read` | |
 | `parts` | the parts of the steering it takes part in (R48) | all for `delivery`, `links` for `requests` | one at least, among the table below |

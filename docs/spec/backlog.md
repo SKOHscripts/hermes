@@ -61,7 +61,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   of BKL-18). The page has no card of figures. It reads nothing from the tracker. In a product of several trackers, it
   covers them as `product.md` R43 says. When the cache holds no work item
   of the project, it shows the heading with "Refresh", then "The cache holds no work item: refresh the backlog." and
-  nothing else.
+  nothing else. While HERMES reads the project by itself, another sentence takes its place (`storage.md` R29).
 - **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12): `state`,
   "open", "closed" or "all"; `milestone`, the exact title of the item's milestone; `label`, one of the item's labels,
   exactly; `type`, "tracked" or "development" (R18); `search`, a text, which an item passes when its title holds the

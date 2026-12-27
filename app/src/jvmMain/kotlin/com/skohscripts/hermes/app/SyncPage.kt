@@ -394,7 +394,7 @@ internal fun Application.syncPage(
             val spent = running.started?.elapsedNow()?.inWholeSeconds?.toInt() ?: 0
             call.respondHtml {
                 pageHead(message("sync.progress.pageTitle"), reload = 2)
-                page(PROGRESS_PAGE, call.viewer) {
+                page(PROGRESS_PAGE, call.viewer, reloads = true) {
                     pageTitle(
                         message("sync.progress.heading"),
                         line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },

@@ -142,6 +142,8 @@ passwords, a role also needs the right that goes with a feature.
 
 - **Choose the language of the pages**: English or French, for everybody who opens this HERMES.\
   Key: `language`. Needs: your own project (not the demo).
+- **Choose how often HERMES reads by itself** (since 1.1.0): HERMES reads your project once a day, when a page opens: give another number of hours, or 0 to read it only when you ask.\
+  Key: `deliveryTracker.refreshAfterHours`. Needs: your own project (not the demo).
 - **Leave public holidays out of the dates**: Give your country: the dates that HERMES computes then count no work on its public holidays.\
   Key: `forecast.holidayCountry`. Needs: your own project (not the demo).
 - **List apart the items to raise**: Name a label: the weekly report lists apart the work items that bear it, for your next meeting.\

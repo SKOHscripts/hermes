@@ -44,6 +44,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -485,12 +486,20 @@ private suspend fun serve(
         share.set(link)
         rolesFile?.let { importRolesFile(roles, it, err) }
         door?.roles = roles
+        // One refresh at a time, asked or not, and none by itself beside a synchronisation (storage R28).
+        val refreshing = Mutex()
+        val journal = Journal(store, profile)
+        val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)
+        // The project of a demo is read once, before it listens (storage R15); a tracker without token is not asked (skeleton R8).
+        val auto = if (demo != null) null else AutoRefresh(ready.trackers.filterIndexed { index, _ -> tokens[index].isNotEmpty() }, store, journal, err, listOf(refreshing, linkSync.syncing))
         install(RoleGate) {
             this.roles = roles
             this.share = link
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
             this.dryRun = { (tracker.writes || requests?.writes == true) && dryRun.on }
+            reading = { auto?.reading == true }
+            unread = { auto?.tell() }
         }
         // A demo keeps nothing, not even a refusal; a start without window has no desktop to change.
         val menu = if (desktop.window && demo == null) menuEntry(desktop.machine.appPath, desktop.env)?.let { MenuOffer(it, store) } else null
@@ -505,13 +514,11 @@ private suspend fun serve(
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door, menu)
-        refreshRoute(ready.trackers, store, notice, err)
+        refreshRoute(ready.trackers, store, notice, err, refreshing, auto)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err)
         categorisationPage(ready.trackers, store, notice, err, product.without(Part.BACKLOG))
         milestonesPage(ready.trackers, store, notice, err, product.without(Part.RELEASES))
-        val journal = Journal(store, profile)
-        val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)
         linksPage(profile, store, notice, linkSync, share = link)
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
@@ -523,6 +530,7 @@ private suspend fun serve(
         reportPage(ready.trackers.first(), store)
         themesPages(ready.trackers, store, notice, err, product.without(Part.BACKLOG))
         releaseNotesPages(profile, tracker, store, notice, err)
+        auto?.let { autoRefresh(it) }
     }
 
     val runningLine = "HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop."
@@ -541,7 +549,7 @@ private suspend fun serve(
     }
     val first = stores?.let(::ready)
     if (demo != null && first != null) {
-        // The demo shows its project at the first page (storage R15); a real cache waits for the user's refresh.
+        // The demo shows its project at the first page (storage R15); a real one is read once the pages answer (R28).
         try {
             refreshCache(first.tracker, first.stores.store, settings, profile.tracking(), first.stores.record)
         } catch (e: TrackerException) {
