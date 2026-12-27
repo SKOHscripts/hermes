@@ -75,6 +75,7 @@ internal fun Application.featuresPage(notice: Notice? = null, tips: Tips? = null
                     val first = stepsFor(installation, viewer).firstOrNull()
                     pageTitle(message("features.heading"), { +message("features.intro") }, actions = {
                         first?.let { takeTheTour(it) }
+                        demoButton(installation, viewer, FEATURES_PAGE)
                         tipsOn?.let { tipsSwitch(it) }
                     })
                     lastNotice(said)

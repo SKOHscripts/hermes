@@ -8,10 +8,10 @@ it, `app/src/jvmMain/resources/assets/window/`. Tests: `DesktopTest.kt`, `AppWin
 `LaunchTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19 (#164), with a window of its own (#303, decision 0023) and the entry of the menu
-proposed (#304) since 2026-12-26, and the restart from a page (#348) since 2026-12-27.
+proposed (#304) since 2026-12-26, the restart from a page (#348) and the demo opened from a page (#344) since 2026-12-27.
 The application image and its release are in `build.md`; the command
 line, the port and the host rule in `skeleton.md`; the network mode in `exports-and-sharing.md`.
-Tickets: #24, #164, #303, #304, #348.
+Tickets: #24, #164, #303, #304, #344, #348.
 
 ## 1. Business need
 
@@ -104,6 +104,25 @@ once, and stops from its window.
   was done. Go back and try again in a moment." A page that only reads is cut. So is what HERMES reads by itself
   (`storage.md` R28, R30), which it reads again once it is back, or from the next page when the restart was refused.
 
+#### The demo opened from a page
+
+- **R18.** Started with a window of its own from an application image, and not as a demo, HERMES opens the demo
+  (`skeleton.md` R14) when who has "own settings" presses "Try HERMES on an invented project" on the machine itself
+  (`POST /demo`). The answer is the page it was pressed on, which says "The demo is starting: its window opens in a
+  moment.", "The demo is already open: it is in its own window." or, when the launcher could not be started, "The demo
+  did not start." without anything else. There is neither button nor address without a window of its own (`--no-window`,
+  a service, an image that runs without display, `HERMES_BROWSER`), outside an application image, nor in a demo: the
+  demo is then `hermes --demo`. A view shared by a link and another machine have no button, and are refused.
+- **R19.** The demo so opened is a second program, the launcher of the image with `--demo` alone: it takes the first
+  free port (`skeleton.md` R10) and stops when its window closes (R4). One is open at a time for a HERMES, a restart of
+  it included (R13). It stays when the first stops. Every demo, this one or one started from a terminal, keeps its
+  store, what its window writes and the profile of a browser in one temporary folder of its own, deleted when it stops:
+  it takes no lock (R3), reads no setting and no profile file, asks nothing of the keyring and offers no entry of the
+  menu (R5), so the first installation is as it was. A demo that fails to start writes its trace (R6) outside the data
+  folder too.
+- **R20.** The button of R18 stands on the page "Features", beside its title, and on the home page under what fills the
+  pages (`feature-guide.md` R8), while HERMES has no token or has never read its project, and nowhere else.
+
 #### The entry of the applications menu
 
 - **R5.** HERMES has an entry in the applications menu when its user asks for it (DSK-15). Started with a window from an
@@ -173,8 +192,9 @@ once, and stops from its window.
   sees as another copy, and proposes to update.
 - **The copy that the entry opens was deleted**: the entry stays in the menu and opens nothing, until another copy is
   started, which proposes to update it.
-- **Two windows on the same data folder**, a demo beside HERMES: the second keeps nothing between two starts, which no
-  page asks for.
+- **A demo whose window cannot open** shows in a browser (R2), which does not stop it: "Quit" does.
+- **A demo that was killed** leaves its temporary folder, which the system clears with its other temporary files.
+- **The demo beside HERMES** opens in the language of the example profile, English, whatever the language of the first.
 
 ### Non-functional requirements
 
@@ -209,6 +229,13 @@ once, and stops from its window.
   (`DesktopTest.kt::cutsNothingThatWrites`), during a synchronisation too
   (`SyncPageTest.kt::doesNotRestartDuringASynchronisation`), and while HERMES reads by itself
   (`AutoRefreshTest.kt::makesWayForARestart`). No browser opened again (`DesktopTest.kt::opensTheWindow`).
+- R18, R20: the button and its notices, on "Features" and on a home page that nothing fills yet; no button nor address
+  without window, outside an image, in a demo, for a view shared by a link or a role without "own settings"; another
+  site refused; the launcher started with `--demo` alone, once while it runs (`LaunchTest.kt::opensTheDemo`).
+- R19: the window of a demo writes outside the data folder, where nothing is created, and its folder is gone once it
+  stops (`LaunchTest.kt::keepsADemoOutOfTheData`); the demo started
+  without the mark of the launcher that runs (`LaunchTest.kt::startsTheDemoWithoutTheMarkOfTheLauncher`). By hand, on a virtual screen: the two windows, and the demo gone
+  with its own.
 - By hand, on a virtual screen: the window that comes back by itself, and one closed during a restart (R13). By hand
   too, in the network mode: neither button nor restart from another machine.
 - R8: the addresses that stay in the window, those that go to the browser, and those that go nowhere
@@ -297,6 +324,7 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 | R13 | `app/.../Desktop.kt`, `Main.kt`, `WebWindow.kt`, `Network.kt` (`Outbound.close`), `AutoRefresh.kt` (`cut`) | `LaunchTest.kt`, `DesktopTest.kt`, `SyncPageTest.kt`, `AutoRefreshTest.kt` |
 | R5, R12 | `core/.../desktop/Desktop.kt`, `app/.../MenuEntry.kt`, `HomePage.kt`, `SettingsPage.kt` | `MenuEntryTest.kt`, `LaunchTest.kt`, `ConformanceReplayTest.kt` |
 | R6 | `app/.../Desktop.kt`, `Main.kt` | `DesktopTest.kt` |
+| R18 to R20 | `app/.../Desktop.kt`, `Main.kt`, `HomePage.kt`, `FeaturesPage.kt`, `Features.kt`, `RoleGate.kt` | `LaunchTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -314,6 +342,11 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
   `hermes-desktop` opened the window. The owner started the first, saw nothing, and had no button to quit. Who starts a
   program from a desktop expects a window; who writes a service writes its options.
 - **A window of its own rather than a browser found on the machine** (2026-12-26, decision 0023).
+- **The demo of the pages is a second program** (2026-12-27, #344): a restart (R13) starts again in the same
+  process, which has one window and one language of the pages; the demo needs its own of each. No button without a
+  window of its own, where nobody would see the demo, nor outside an image, which has no launcher to start.
+- **The launcher of an image marks its own process** with `_JPACKAGE_LAUNCHER` (2026-12-27, #344): a launcher started
+  with the mark takes `--demo` for an option of Java and ends at once. The demo is started without it.
 - **The server saves the files of the window** (2026-12-26): the engine drops an answer that it cannot show, without its
   body, and asking for it again would not work for a form. Rejected: a download from the window with a copy of its cookies.
 - **A restart in the same process** (2026-12-27, #348). What started HERMES goes on: the launcher with its options and

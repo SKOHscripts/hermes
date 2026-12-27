@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.Encrypting
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.ProtectionFile
+import com.skohscripts.hermes.storage.StoreFiles
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
@@ -427,7 +428,7 @@ class AutoRefreshTest {
         }
     }
 
-    private fun demoStores(): Set<Path> = Path.of(System.getProperty("java.io.tmpdir")).listDirectoryEntries("hermes-demo*.db").toSet()
+    private fun demoStores(): Set<Path> = Path.of(System.getProperty("java.io.tmpdir")).listDirectoryEntries("hermes-demo*").map { it.resolve(StoreFiles.CACHE) }.toSet()
 
     /**
      * storage R29: while HERMES reads by itself, every page says so in its header, and the page "Work items" with

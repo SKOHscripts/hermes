@@ -15,7 +15,7 @@
 // inside the window: the first row of "Work items", the explanation of the list of "To do", the main button of
 // "Synchronise", of "Links", of the edit page of a work item and of "Settings" when it has one (the demo keeps no
 // profile file, so it has none), and the bar of "Work items" and of the edit page once the page is scrolled to its
-// middle. "Row menus" (R13) opens the menu of each row of "Milestones" and of "Themes" and lists a row that grows, a
+// middle. "Row menus" (R13) opens the menu of each row of "Milestones", of "Themes" and of "Links" and lists a row that grows, a
 // page that widens or a panel cut by the window.
 // "Places" (docs/spec/feature-guide.md R2) follows each link of the page "Features" that names an element of a page, and
 // lists an element that is missing, outside the window, in a closed panel or without an outline.
@@ -36,7 +36,7 @@ const FOLDING = ["/work-items", "/milestones", "/themes", "/categorisation"];
 // The windows of the first screen (R28): a laptop, and half of a wide screen.
 const WINDOWS = [[1280, 800], [960, 1000]];
 // The pages whose rows open their forms in a menu (R13).
-const ROW_MENUS = ["/milestones", "/themes"];
+const ROW_MENUS = ["/milestones", "/themes", "/links"];
 // The widths of the guided tour, its steps on the demo, which has them all, and its card (feature-guide R12).
 const TOUR_WIDTHS = [360, 1280];
 const TOUR = ["/work-items", "/to-do", "/milestones", "/links", "/sync", "/report", "/features"];

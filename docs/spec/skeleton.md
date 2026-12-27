@@ -141,9 +141,11 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R14.** When the owner runs `hermes --demo [--port N]`, HERMES starts the synthetic tracker (R18) on a free
   loopback port, loads the example profile with its API address replaced by the synthetic tracker's and the token
   "demo-token", then starts as in R10, and also prints "Demo tracker at <api address>, project
-  example-group/example-project, token demo-token." Its local store is a temporary file, refreshed once
+  example-group/example-project, token demo-token." Its local store is in a temporary folder (`desktop.md` R19), refreshed once
   (`storage.md` R15). Its dry run starts off, unless `--dry-run` is given (`dry-run.md` R2, R3).
 
+- **R34.** Every page of a demo that has the header says so there, by the chip "Demo" and its sentence "This is the
+  demo: its project is invented, and what you change here is gone when it stops."
 - **R24.** When the owner runs `hermes` without `--profile` and the default path of R10 holds no file, HERMES writes the
   example profile (R7) there, creates its folders, prints "No profile yet: the example is copied to <path>. Change it on
   the page "Settings"." and starts with it. On a system in French, this copy has `"language": "fr"` (`work-queues.md`
@@ -204,16 +206,22 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   not in the backlog, so that a release note has sections to edit and an image to embed (`release-notes.md` R6, R14),
   and work item 3 is a child of work item 2, so that the inventory has a child, two tasks and a last comment to list
   (`backlog.md` R20); the project has those two milestones and three members, so that
-  an item can be edited (`backlog.md` R8); tests add their
+  an item can be edited (`backlog.md` R8); the demo starts with seven links of its requests already recorded, as a
+  synchronisation would have left them, so that the page of links has figures, filters and groups to show
+  (`links.md` R17 to R19): one waits for an arbitration, its ratings far apart (`links.md` R23), one was arbitrated and
+  has no work item yet, one targets the work item that is past its due date, one is to close, one reopened and one done
+  (`links.md` R16); the ratings are those of the three invented stakeholders of the example profile, the requests those
+  of two invented teams; the blocker of one work item is one of these requests, which "To do" then names; tests add their
   own generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
   application and WALL-E are shown to read the same items.
 - **R20.** In every test of this spec, the synthetic tracker records zero write attempts, WALL-E's dry run on the demo
   project included.
 - **R22.** When the demo starts, it also serves a synthetic request tracker (`providers.md` R23) on 127.0.0.1, with
   the key "demo-key", holding invented requests: 4021, with the sub-requests 4022 and 4023, and 4024, resolved, each
-  with the followed field of the example profile. The profile of the demo names it, with the steering section on
+  with the followed field of the example profile, and 4025 to 4031, one for each link of R19; 4021 to 4024 are
+  left unlinked, to be linked by hand. The profile of the demo names it, with the steering section on
   (`links.md` R27), which the example profile leaves off, and the demo prints "Demo
-  request tracker at http://127.0.0.1:<port>, requests 4021 to 4024, key demo-key." after its tracker line, so that
+  request tracker at http://127.0.0.1:<port>, requests 4021 to 4031, key demo-key." after its tracker line, so that
   a link can be recorded and synchronised (`links.md` R8, R9).
 - **R21.** When a request reaches the application with a `Host` header that names neither `127.0.0.1` nor
   `localhost`, whatever the route, HERMES answers 403 and does nothing: a page of another site whose name is made to
@@ -332,7 +340,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `FakeGitLabTest.kt::closesAndReopensAWorkItem`,
   `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`, `FakeGitLabTest.kt::keepsTheHistoryOfAWorkItem`,
   `FakeGitLabTest.kt::replacesTheLabelsOfAScope`.
-- R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.
+- R34: `DemoTest.kt::demoShowsItsLinks`.
+- R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `DemoTest.kt::demoShowsItsLinks`, `WallETest.kt::dryRunReadsTheDemoItems`.
 - R22: `DemoTest.kt::demoSynchronisesALink`.
 - R20: `DemoTest.kt::demoServesTheDemoProjectOverHttp`,
   `WallETest.kt::dryRunReadsTheDemoItems`, each ending with zero write attempts.
@@ -489,6 +498,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
 | R22 | `FakeGitLabServer.kt` (`FakeRedmineServer`), `DemoData.kt`, `Main.kt` | `DemoTest.kt` |
+| R34 | `ToDoView.kt` (`pagesNav`), `RoleGate.kt`, `Main.kt` | `DemoTest.kt` |
 
 ### Decisions and pitfalls
 

@@ -23,12 +23,18 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import java.io.File
+import java.io.IOException
+import kotlinx.html.div
+import kotlinx.html.stream.createHTML
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.exists
+import kotlin.io.path.listDirectoryEntries
+import io.ktor.http.parameters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -395,6 +401,85 @@ class LaunchTest {
             next.stop()
         }
         assertEquals(emptyList(), err)
+    }
+
+    /** desktop R18, R20: started with a window from an image, "Features" and a home page that nothing fills yet offer the demo, which starts the launcher with --demo alone, once while it runs; nothing without window, outside an image or in a demo, and another site is refused. */
+    @Test
+    fun opensTheDemo() = runTest {
+        assertEquals(Permission.OWN_SETTINGS, permissionFor(HttpMethod.Post, "/demo"))
+        val started = mutableListOf<List<String>>()
+        var runs = true
+        val launcher = Path.of("/opt/hermes/bin/hermes")
+        suspend fun start(args: List<String>, appPath: Path? = launcher) = assertIs<Launch.Running>(
+            launch(args, inClear(env + DISPLAY), MemoryKeyring(), out::add, err::add, Machine(appPath, window = { FakeWindow() }, spawn = { started += it; { runs } }) { }) { null },
+            "$err",
+        )
+        val button = "action=\"/demo\""
+        val running = start(emptyList())
+        try {
+            HttpClient().config { followRedirects = false }.use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                for (page in listOf("/", "/features")) assertTrue(button in client.get("$address$page").bodyAsText(), page)
+                assertEquals(HttpStatusCode.Forbidden, client.submitForm("$address/demo") { header(HttpHeaders.Origin, "https://elsewhere.example.org") }.status)
+                assertEquals(emptyList(), started)
+                suspend fun press(): String {
+                    val answer = client.submitForm("$address/demo", parameters { append("from", "/features") })
+                    assertEquals("/features", answer.headers[HttpHeaders.Location])
+                    return visible(client.get("$address/features").bodyAsText())
+                }
+                assertTrue("The demo is starting" in press())
+                assertTrue("The demo is already open" in press())
+                assertEquals(listOf(listOf("$launcher", "--demo")), started)
+                runs = false
+                assertTrue("The demo is starting" in press())
+                assertEquals(2, started.size)
+            }
+        } finally {
+            running.stop()
+        }
+        // Neither a shared view nor a role without "own settings" has the button; who has the right has it.
+        fun button(viewer: Viewer) = createHTML().div { demoButton(installation(opensDemo = true), viewer, "/") }
+        assertTrue(button in button(Viewer("Lead", setOf(Permission.OWN_SETTINGS), open = false)))
+        assertFalse(button in button(Viewer("Reader", setOf(Permission.DELIVERY_READ), open = false)))
+        assertFalse(button in button(Viewer(null, setOf(Permission.OWN_SETTINGS), open = false, shared = true)))
+        assertEquals("demo.failed", Machine(launcher, spawn = { throw IOException() }) { }.openDemo())
+        for ((args, appPath) in listOf(listOf("--no-window") to launcher, emptyList<String>() to null, listOf("--demo") to launcher)) {
+            val other = start(args, appPath)
+            try {
+                HttpClient().use { client ->
+                    val address = "http://127.0.0.1:${other.port}"
+                    for (page in listOf("/", "/features")) assertFalse(button in client.get("$address$page").bodyAsText(), "$args $page")
+                    assertEquals(HttpStatusCode.NotFound, client.submitForm("$address/demo").status, "$args")
+                }
+            } finally {
+                other.stop()
+            }
+        }
+    }
+
+    /** desktop R19: the demo is started as from the desktop, without the mark that the launcher of the running HERMES left in its environment. */
+    @Test
+    fun startsTheDemoWithoutTheMarkOfTheLauncher() {
+        val program = ProcessBuilder("hermes").apply { environment()["_JPACKAGE_LAUNCHER"] = "1" }
+        assertFalse("_JPACKAGE_LAUNCHER" in apart(program).environment())
+    }
+
+    /** desktop R19: what the window of a demo writes goes to a temporary folder of its own, gone at its stop; the data folder is not even created. */
+    @Test
+    fun keepsADemoOutOfTheData() = runTest {
+        val shown = FakeWindow()
+        val data = createTempDirectory("demo-data")
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env + DISPLAY + ("XDG_DATA_HOME" to "$data"), MemoryKeyring(), out::add, err::add, Machine(appPath = null, window = { shown }) { }) { null })
+        // The window folder is "hermes/window" of the folder of the demo.
+        val folder = shown.folders.single().parent.parent
+        try {
+            assertFalse(folder.startsWith(data), "$folder")
+            assertTrue(folder.exists())
+        } finally {
+            running.stop()
+        }
+        assertFalse(folder.exists())
+        assertEquals(emptyList(), data.listDirectoryEntries())
     }
 
     /** desktop R4: started with a window, every page shows "Quit", which answers that HERMES is stopping and asks the launch to stop, as closing the window does; from another site it is refused; without a window neither the button nor the address exists. */

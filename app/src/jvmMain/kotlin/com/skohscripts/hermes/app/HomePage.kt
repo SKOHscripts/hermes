@@ -58,6 +58,7 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
                     walk?.let { tourOffer(it) }
                     tip?.let { tipCard(it) }
                     whatFillsThePages(installation, viewer)
+                    if (installation.noToken || installation.neverRead) demoButton(installation, viewer, "/")
                     p { +message("home.intro") }
                     // The tiles stand under the headings of the navigation, the home page itself aside.
                     for (heading in headingsFor(viewer).drop(1)) {
