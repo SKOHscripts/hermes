@@ -106,8 +106,9 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   lines in a folded group, a warning, 30 seconds, and the same command, three tries in all (R9). This init script
   declares the mirror before the settings of the build declare their own repositories, so Gradle asks it first, for the
   plugins and for the libraries, in every command of the job.
-- `tools/wall_e_images.py`, run with the path of the binary by a step of `native` before the artefact is kept (R10). Each image is pulled from
-  Google's copy of Docker Hub, then from Docker Hub; WALL-E and `profiles/example.json` are mounted read-only.
+- `tools/wall_e_images.py`, run with the path of the binary by a step of `native` before the artefact is kept (R10).
+  Each image is pulled from Google's copy of Docker Hub, then from Docker Hub; WALL-E and `profiles/example.json` are
+  mounted read-only.
 - `release.yml` ("HERMES release"): the gate, the builds and the publication of `build.md` R10 and R11.
 - `release-please.yml` ("HERMES release PR"): the release pull request of `build.md` R12, which writes `CHANGELOG.md`.
   It starts `checks.yml` on that pull request's branch, since a pull request opened with the workflow's own token
