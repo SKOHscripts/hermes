@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.forecast.HORIZON_WEEKS
 import com.skohscripts.hermes.core.forecast.SAMPLE_WEEKS
 import com.skohscripts.hermes.core.forecast.STUCK_LISTED
 import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
+import com.skohscripts.hermes.core.insights.InsightKind
 import com.skohscripts.hermes.core.priorities.DEFAULT_STAKEHOLDERS
 import com.skohscripts.hermes.core.priorities.Stakeholder
 import com.skohscripts.hermes.core.priorities.WEIGHT_SUFFIX
@@ -39,6 +40,7 @@ data class Profile(
     val categorisation: CategorisationSettings? = null,
     val forecast: ForecastSettings = ForecastSettings(),
     val backlog: BacklogSettings = BacklogSettings(),
+    val insights: InsightSettings = InsightSettings(),
     val weeklyReport: WeeklyReportSettings? = null,
     val priorities: PrioritySettings? = null,
     val learning: LearningSettings? = null,
@@ -126,6 +128,18 @@ data class ForecastSettings(
 /** The days without update after which an open item is stale (backlog R6), and the length of the lists of stale and of stuck items (forecast R23). */
 @Serializable
 data class BacklogSettings(val staleDays: Int = 30, val listLength: Int = STUCK_LISTED)
+
+/**
+ * What HERMES points out (insights R17): the insights shown on their page, the open work items that one must hold to be pointed
+ * out (K1), the labels that mean "postponed" (K2), and the kinds never shown.
+ */
+@Serializable
+data class InsightSettings(
+    val shown: Int = 5,
+    val holdsAtLeast: Int = 3,
+    val postponed: List<String> = emptyList(),
+    val hidden: List<String> = emptyList(),
+)
 
 /**
  * The criteria asked of each open work item, each "<name>=<prefix>", the rule of the precise themes (categorisation R1, R3),
@@ -471,6 +485,11 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("backlog", ValueType.OBJECT, required = false),
     ProfileRule("backlog.staleDays", ValueType.INTEGER, required = false, minimum = 2),
     ProfileRule("backlog.listLength", ValueType.INTEGER, required = false, minimum = 1),
+    ProfileRule("insights", ValueType.OBJECT, required = false),
+    ProfileRule("insights.shown", ValueType.INTEGER, required = false, minimum = 1, maximum = 20),
+    ProfileRule("insights.holdsAtLeast", ValueType.INTEGER, required = false, minimum = 2, maximum = 50),
+    texts("insights.postponed", required = false),
+    ProfileRule("insights.hidden", ValueType.STRINGS, required = false, minLength = 1, minItems = 0, allowed = InsightKind.entries.map { it.name }),
     ProfileRule("learning", ValueType.OBJECT, required = false),
     ProfileRule("learning.record", ValueType.BOOLEAN, required = false),
     ProfileRule("learning.excluded", ValueType.STRINGS, required = false, minLength = 1, minItems = 0),

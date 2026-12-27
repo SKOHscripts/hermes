@@ -46,7 +46,8 @@ changes without opening a specification.
   theme (`application-theme.md` R11). Each key has one field,
   labelled by its key and filled with the value of the profile file: a text; a list of texts, one per line; a
   whole number; a choice among "default", "yes" and "no" for a key that is true or false; a choice among its
-  values for a key that allows only some. An object that the profile may leave out has a box "present", a word that a
+  values for a key that allows only some, where a list of such values is typed as any list. An object that the
+  profile may leave out has a box "present", a word that a
   narrow window leaves whole, where the name of the object wraps: its keys are written only when the box is ticked, and
   an object with the box ticked and no key filled is written empty. A field left blank, or on "default", writes no key
   (CFG-01), but for a list that the profile must hold and that may be empty, `categorisation.criteria`: it is written
@@ -205,7 +206,8 @@ changes without opening a specification.
   (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`); for a product, no form, and a form
   sent all the same refused, the file untouched (`SettingsPageTest.kt::leavesAProductToItsFile`); the list that may be
   empty, saved so from a blank field, and the keys that a blank field leaves out, whose defaults apply
-  (`SettingsPageTest.kt::savesAnEmptyList`).
+  (`SettingsPageTest.kt::savesAnEmptyList`); a list whose values are known, typed as any list
+  (`SettingsPageTest.kt::typesAListOfKnownTexts`).
 - R2, R3: a key no longer used, named with what replaces it for both forms of the profile, left out by a save and
   kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted at the top of the
