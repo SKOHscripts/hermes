@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.learning.RecordedItem
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.name
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -45,7 +46,7 @@ class MigrationTest {
         return dir
     }
 
-    private fun names(dir: Path): List<String> = Files.walk(dir).use { all -> all.filter(Files::isRegularFile).map { dir.relativize(it).toString() }.sorted().toList() }
+    private fun names(dir: Path): List<String> = Files.walk(dir).use { all -> all.filter(Files::isRegularFile).map { dir.relativize(it).invariantSeparatorsPathString }.sorted().toList() }
 
     private fun shows(dir: Path): List<String> = Files.walk(dir).use { all -> all.filter(Files::isRegularFile).toList() }
         .filter { String(Files.readAllBytes(it), Charsets.ISO_8859_1).contains(mark) }.map { it.name }.sorted()

@@ -33,10 +33,11 @@ app | org.slf4j: | MIT |
 app | pt.davidafsilva.apple:jkeychain | BSD-2-Clause |
 app | SQLite (in sqlite-jdbc) | public domain |
 app | SQLite3 Multiple Ciphers (in sqlite-jdbc) | MIT | gradle/third-party/sqlite3-multiple-ciphers.txt
-app | WebKit, ICU, libxml2, libxslt, GStreamer, GLib, libffi, Mesa and libjpeg (in JavaFX) | LGPL-2.1-or-later, BSD, MIT and others | gradle/third-party/javafx-embeds.txt
+app | WebKit, ICU, libxml2, libxslt, GStreamer, GLib, libffi, Mesa, libjpeg and, on Windows, DirectShow (in JavaFX) | LGPL-2.1-or-later, BSD, MIT and others | gradle/third-party/javafx-embeds.txt
 app | Inter, the font of the pages | OFL-1.1 | wip/tools/suite/fonts/OFL-Inter.txt
 app | JetBrains Mono, the font of the figures | OFL-1.1 | wip/tools/suite/fonts/OFL.txt
-app | OpenJDK 21, the Java runtime | GPL-2.0 with the Classpath Exception (texts in lib/runtime/legal) |
+app | OpenJDK 21, the Java runtime | GPL-2.0 with the Classpath Exception (texts in its folder "legal") |
+app | the C and C++ runtime of Microsoft, on Windows (in the Java runtime and in JavaFX) | that of Microsoft Visual Studio, which lets a program ship it |
 wall-e | curl (in ktor-client-curl) | curl | gradle/third-party/curl.txt
 wall-e | OpenSSL (in ktor-client-curl) | Apache-2.0 | gradle/third-party/apache-2.0.txt
 wall-e | nghttp2 (in ktor-client-curl) | MIT | gradle/third-party/nghttp2.txt

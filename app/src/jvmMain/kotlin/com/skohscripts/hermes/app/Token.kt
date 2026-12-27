@@ -83,11 +83,15 @@ internal fun storeToken(product: Product, tracker: String?, requestTracker: Bool
     return 0
 }
 
-/** The keyring of the desktop session through java-keyring (Secret Service on Linux). */
+/** The keyring of the session through java-keyring: Secret Service or KWallet on Linux, the Credential Manager of Windows, the Keychain of macOS (systems R7). */
 class SystemKeyring : Keyring {
     // java-keyring answers a missing secret and an unreadable keyring with the same exception: both are reported
-    // with the keyring's message.
-    override fun get(account: String): String? = use { it.getPassword(SERVICE, account) }
+    // with the keyring's message, but on Windows, whose message for a missing one is a bare number.
+    override fun get(account: String): String? = try {
+        use { it.getPassword(SERVICE, account) }
+    } catch (e: KeyringException) {
+        if (e.message == NOT_FOUND_ON_WINDOWS) null else throw e
+    }
 
     override fun set(account: String, secret: String) = use { it.setPassword(SERVICE, account, secret) }
 
@@ -101,5 +105,6 @@ class SystemKeyring : Keyring {
 
     private companion object {
         const val SERVICE = "HERMES"
+        const val NOT_FOUND_ON_WINDOWS = "Error code 1168"
     }
 }

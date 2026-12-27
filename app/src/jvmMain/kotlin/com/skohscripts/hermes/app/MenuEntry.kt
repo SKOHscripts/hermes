@@ -42,8 +42,8 @@ internal interface MenuEntry {
 }
 
 /** The entry of the copy that the launcher [appPath] started; `null` outside an application image, and on a system that has none yet. */
-internal fun menuEntry(appPath: Path?, env: Map<String, String>): MenuEntry? =
-    if (appPath != null && System.getProperty("os.name").startsWith("Linux")) LinuxEntry(appPath, dataDirectory(env).parent) else null
+internal fun menuEntry(appPath: Path?, env: Map<String, String>, os: Os = Os.CURRENT): MenuEntry? =
+    if (appPath != null && os == Os.LINUX) LinuxEntry(appPath, dataDirectory(env).parent) else null
 
 /** The desktop entry of [launcher] in the [home] of the user's data (desktop R12). */
 internal class LinuxEntry(launcher: Path, private val home: Path) : MenuEntry {

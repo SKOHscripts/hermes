@@ -555,7 +555,11 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
                     passphraseField("passphrase", message("unlock.passphrase"), new = false, focus = true)
                     p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("unlock.submit") } }
                 }
-                note { +message("unlock.forgotten", directory) }
+                note {
+                    +message("unlock.forgotten", directory)
+                    +" "
+                    a(href = "${DOCUMENTATION}about/use/#encrypt-your-data") { +message("unlock.forgotten.how") }
+                }
                 note { +message("unlock.startOver", directory) }
                 if (window) quitButton()
             } else {

@@ -116,7 +116,7 @@ class LaunchTest {
             assertEquals(
                 listOf(
                     "HERMES ${com.skohscripts.hermes.core.HermesBuild.VERSION} is running at http://127.0.0.1:${running.port}/work-items (profile example). Press Ctrl+C to stop.",
-                    "The history of the work items is recorded in ${env["XDG_DATA_HOME"]}/hermes/learning.db at each refresh (profile key learning.record).",
+                    "The history of the work items is recorded in ${dataDirectory(env).resolve("learning.db")} at each refresh (profile key learning.record).",
                     "Dry run: nothing is written to the tracker.",
                 ),
                 out,
@@ -272,7 +272,7 @@ class LaunchTest {
         val machine = Machine(appPath = null, window = { window }) { started += it }
         suspend fun start(vararg args: String) = launch(listOf("--profile", path) + args, env + DISPLAY, MemoryKeyring(), out::add, err::add, machine) { null }
         val first = assertIs<Launch.Running>(start("--no-window"))
-        val folder = "${env["XDG_DATA_HOME"]}/hermes"
+        val folder = "${dataDirectory(env)}"
         try {
             assertEquals("${first.port}", Files.readString(Path.of(folder, "instance.lock")))
             out.clear()
@@ -281,7 +281,7 @@ class LaunchTest {
             assertTrue(started.isEmpty(), "$started")
             // The first runs as a service: a second launch opens it in a browser, not in a window whose closing would stop nothing.
             assertEquals(Launch.Exit(0), start())
-            assertEquals(listOf(listOf("xdg-open", "http://127.0.0.1:${first.port}/")), started)
+            assertEquals(listOf(Os.CURRENT.opener("http://127.0.0.1:${first.port}/")), started)
             assertEquals(emptyList(), window.opened)
             // A demo has data of its own.
             assertIs<Launch.Running>(run("--demo")).stop()
@@ -364,7 +364,7 @@ class LaunchTest {
                 running.stop()
             }
         }
-        if (System.getProperty("os.name").startsWith("Linux")) assertTrue(proposed(image, profile).first)
+        assertEquals(Os.CURRENT == Os.LINUX, proposed(image, profile).first)
         for ((appPath, args) in listOf(image to profile + "--no-window", image to listOf("--demo"), null to profile)) {
             assertEquals(false to HttpStatusCode.NotFound, proposed(appPath, args), "$appPath $args")
         }
@@ -389,7 +389,7 @@ class LaunchTest {
         }
         assertEquals(emptySet(), names())
         Files.writeString(image.resolve("roles.json"), roles("FromTheImage"))
-        assertEquals(setOf("FromTheImage"), names())
+        assertEquals(if (Os.CURRENT == Os.LINUX) setOf("FromTheImage") else emptySet(), names())
 
         // Another data folder, with a file of its own: it comes first.
         val data = createTempDirectory("hermes-data")
@@ -509,7 +509,7 @@ class LaunchTest {
         assertEquals(emptyList(), config.list()!!.toList())
         // A folder that cannot be created.
         assertEquals(Launch.Exit(2), run(env = env + ("XDG_CONFIG_HOME" to File(config, "file").apply { writeText("") }.path)))
-        assertTrue(err.single().startsWith("profile $config/file/hermes/profile.json: cannot be written: "), "$err")
+        assertTrue(err.single().startsWith("profile ${File(config, "file/hermes/profile.json")}: cannot be written: "), "$err")
 
         err.clear()
         path.parentFile.mkdirs()

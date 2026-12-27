@@ -33,12 +33,6 @@ import java.nio.file.attribute.PosixFilePermissions
 /** What a refresh read and removed (storage R16). */
 data class RefreshCounts(val items: Int, val open: Int, val closed: Int, val pruned: Int)
 
-/** The directory of the local store (storage R14). */
-internal fun dataDirectory(env: Map<String, String>): Path {
-    val data = env["XDG_DATA_HOME"]?.takeIf { it.isNotEmpty() } ?: "${env["HOME"] ?: System.getProperty("user.home")}/.local/share"
-    return Path.of(data, "hermes")
-}
-
 /** Creates the data directory when it is missing, for the user only (storage R14). */
 internal fun createDataDirectory(directory: Path) {
     if (Files.isDirectory(directory)) return

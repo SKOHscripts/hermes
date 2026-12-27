@@ -20,9 +20,14 @@ val suiteTheme = tasks.register<Sync>("suiteTheme") {
     doFirst { check(suite.file("tokens.css").asFile.exists()) { "wip/ is empty: run git submodule update --init" } }
 }
 
+// jpackage packages for the system it runs on, and for no other (docs/spec/systems.md R1).
+val windows = System.getProperty("os.name").startsWith("Windows")
+val macos = System.getProperty("os.name").startsWith("Mac")
+val arm = System.getProperty("os.arch") == "aarch64"
+
 // JavaFX has a jar per system, its native libraries inside.
-// shortcut: Linux on x64, the only system released; the others are linux-aarch64, mac, mac-aarch64 and win (#305).
-val javafxSystem = "linux"
+// shortcut: Linux on x64 only; linux-aarch64 is there the day HERMES is released for it.
+val javafxSystem = if (windows) "win" else if (macos && arm) "mac-aarch64" else if (macos) "mac" else "linux"
 
 kotlin {
     jvmToolchain(21)
@@ -59,6 +64,9 @@ kotlin {
     }
 }
 
+// The tests open no window on a system that always has a display (docs/spec/systems.md § Design).
+tasks.withType<Test>().configureEach { systemProperty("java.awt.headless", "true") }
+
 // Application image (docs/spec/build.md R6): jlink then jpackage, the JDK's own tools from the Java 21 toolchain.
 val jdkHome = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
     .map { it.metadata.installationPath.asFile.absolutePath }
@@ -71,14 +79,14 @@ val appImage = layout.buildDirectory.dir("jpackage")
 val javafxJars = configurations.named("jvmRuntimeClasspath").map { all -> all.filter { it.name.startsWith("javafx-") } }
 val javafxJar = tasks.register<Jar>("javafxJar") {
     archiveBaseName = "javafx"
-    from(javafxJars.map { jars -> jars.map { zipTree(it) } }) { exclude("*.so", "module-info.class", "META-INF/**") }
+    from(javafxJars.map { jars -> jars.map { zipTree(it) } }) { exclude("*.so", "*.dll", "*.dylib", "module-info.class", "META-INF/**") }
 }
 
 val collectJars = tasks.register<Sync>("collectJars") {
     from(tasks.named("jvmJar"))
     from(configurations.named("jvmRuntimeClasspath")) { exclude("javafx-*.jar") }
     from(javafxJar)
-    from(javafxJars.map { jars -> jars.map { zipTree(it) } }) { include("*.so") }
+    from(javafxJars.map { jars -> jars.map { zipTree(it) } }) { include("*.so", "*.dylib") }
     into(jpackageInput)
 }
 
@@ -86,9 +94,10 @@ val collectJars = tasks.register<Sync>("collectJars") {
 // build/jpackage-input/*.jar` (the module path lets jdeps find the libraries that name their modules), plus
 // jdk.crypto.ec, which jdeps does not report and without which a TLS handshake with an elliptic-curve certificate
 // fails in the image only (docs/spec/build.md § Decisions). Run jdeps again when a library is added.
-val runtimeModules = listOf(
+val runtimeModules = listOfNotNull(
     "java.base", "java.desktop", "java.instrument", "java.logging", "java.management", "java.net.http", "java.sql",
     "jdk.jfr", "jdk.jsobject", "jdk.net", "jdk.security.auth", "jdk.unsupported", "jdk.xml.dom", "jdk.crypto.ec",
+    "jdk.crypto.mscapi".takeIf { windows }, // the certificates that Windows trusts (docs/spec/systems.md R10), which jdeps does not report either
 )
 
 val jlinkRuntime = tasks.register<Exec>("jlinkRuntime") {
@@ -105,34 +114,79 @@ val jlinkRuntime = tasks.register<Exec>("jlinkRuntime") {
 
 apply(from = "../gradle/third-party-notices.gradle.kts")
 
-tasks.register<Exec>("packageAppImage") {
+val exampleProfiles = rootProject.layout.projectDirectory.dir("profiles")
+val notices = tasks.named("thirdPartyNotices")
+
+// macOS seals the application with its signature: what goes in it goes there before (docs/spec/systems.md R3).
+val macosResources = tasks.register<Sync>("macosResources") {
+    from(exampleProfiles) { into("profiles") }
+    from(notices)
+    into(layout.buildDirectory.dir("macos/Resources"))
+}
+
+val packageAppImage = tasks.register<Exec>("packageAppImage") {
     group = "distribution"
-    description = "Writes the application image to app/build/jpackage/hermes/ (docs/spec/build.md R6)."
+    description = "Writes the application image to app/build/jpackage/ (docs/spec/build.md R6)."
     val version = providers.gradleProperty("hermes.version")
     dependsOn(collectJars, jlinkRuntime)
     inputs.dir(jpackageInput)
     inputs.dir(runtimeImage)
-    val icon = rootProject.layout.projectDirectory.file("assets/logo.png")
+    val icon = rootProject.layout.projectDirectory.file(if (windows) "app/icons/hermes.ico" else if (macos) "app/icons/hermes.icns" else "assets/logo.png")
     inputs.file(icon)
-    // The example profile and its schema, to copy from (docs/spec/build.md R6). Not `--app-content`, which puts them in
-    // lib/: the message of a missing profile says profiles/example.json.
-    val exampleProfiles = rootProject.layout.projectDirectory.dir("profiles").asFile
-    inputs.dir(exampleProfiles)
     inputs.property("version", version)
     outputs.dir(appImage)
     doFirst { appImage.get().asFile.deleteRecursively() } // jpackage refuses an existing image
-    val notices = tasks.named("thirdPartyNotices").map { it.outputs.files.singleFile }
-    inputs.files(notices)
-    doLast {
-        exampleProfiles.copyRecursively(appImage.get().asFile.resolve("hermes/profiles"))
-        notices.get().copyTo(appImage.get().asFile.resolve("hermes/THIRD-PARTY-NOTICES.txt"))
-    }
     executable = "${jdkHome.get()}/bin/jpackage"
     args(
-        "--type", "app-image", "--name", "hermes", "--app-version", version.get(),
+        "--type", "app-image", "--name", if (windows || macos) "HERMES" else "hermes", "--app-version", version.get(),
         "--input", jpackageInput.get().asFile.absolutePath, "--main-jar", "app-jvm.jar",
         "--main-class", "com.skohscripts.hermes.app.MainKt",
         "--runtime-image", runtimeImage.get().asFile.absolutePath, "--dest", appImage.get().asFile.absolutePath,
         "--icon", icon.asFile.absolutePath,
     )
+    if (macos) {
+        dependsOn(macosResources)
+        inputs.files(macosResources)
+        args("--mac-package-identifier", "com.skohscripts.hermes", "--app-content", macosResources.get().destinationDir.absolutePath)
+    } else {
+        // The example profile and its schema, to copy from (docs/spec/build.md R6). Not `--app-content`, which puts them in
+        // lib/ on Linux: the message of a missing profile says profiles/example.json.
+        inputs.dir(exampleProfiles)
+        inputs.files(notices)
+        val image = appImage.get().dir(if (windows) "HERMES" else "hermes").asFile
+        doLast {
+            exampleProfiles.asFile.copyRecursively(image.resolve("profiles"))
+            notices.get().outputs.files.singleFile.copyTo(image.resolve("THIRD-PARTY-NOTICES.txt"))
+            // JavaFX looks for its libraries beside its jar, but on Windows in the folder bin beside that of its jar.
+            if (windows) copy { from(javafxJars.get().map { zipTree(it) }) { include("*.dll") }; into(image.resolve("bin")) }
+        }
+    }
+}
+
+// The file to open that installs HERMES (docs/spec/systems.md R1 to R3); on Linux, the archive of the image is the release file.
+if (windows || macos) tasks.register<Exec>("packageInstaller") {
+    group = "distribution"
+    description = "Writes the file that installs HERMES on this system to app/build/installer/ (docs/spec/systems.md R1)."
+    val version = providers.gradleProperty("hermes.version")
+    val installer = layout.buildDirectory.dir("installer")
+    dependsOn(packageAppImage)
+    inputs.dir(appImage)
+    outputs.dir(installer)
+    doFirst { installer.get().asFile.deleteRecursively() }
+    executable = "${jdkHome.get()}/bin/jpackage"
+    args(
+        "--type", if (windows) "msi" else "dmg", "--name", "HERMES", "--app-version", version.get(),
+        "--app-image", appImage.get().asFile.resolve(if (windows) "HERMES" else "HERMES.app").absolutePath, "--dest", installer.get().asFile.absolutePath,
+    )
+    if (windows) args(
+        "--vendor", "SKOHscripts", "--win-per-user-install", "--win-menu", "--win-menu-group", "HERMES", "--win-shortcut",
+        // Never the folder that jpackage chooses, %LOCALAPPDATA%\HERMES, where the data is: an update and a removal delete the folder they installed.
+        "--install-dir", "HERMES-app",
+        // Never changed: Windows knows by it that a file replaces the version installed.
+        "--win-upgrade-uuid", "076ee339-a406-4657-9e78-209dec6c99e3",
+    )
+    doLast {
+        val name = "hermes-${version.get()}-" + if (windows) "windows-x64.msi" else if (arm) "macos-arm64.dmg" else "macos-x64.dmg"
+        installer.get().asFile.listFiles()!!.single().renameTo(installer.get().asFile.resolve(name))
+    }
 }

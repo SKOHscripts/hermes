@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.storage
 
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.HexFormat
@@ -40,7 +41,8 @@ class KeyFileTest {
         assertFalse(passphrase in text)
         for (secret in listOf(key.bytes) + KeyUse.entries.map(key::of)) assertFalse(HexFormat.of().formatHex(secret) in text, "a key is in the key file")
         assertTrue("\"mode\": \"encrypted\"" in text && "\"cost\": $cost" in text && "\"derivation\": \"PBKDF2WithHmacSHA256\"" in text, text)
-        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+        // Windows gives a file the rights of its folder.
+        if ("posix" in FileSystems.getDefault().supportedFileAttributeViews()) assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
 
         val read = encrypted()
         val unlocked = assertNotNull(ProtectionFile.unlock(read, passphrase.toCharArray()))

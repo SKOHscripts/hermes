@@ -40,6 +40,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
@@ -48,6 +50,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.HexFormat
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -114,13 +117,15 @@ class LockTest {
 
     private suspend fun start(vararg options: String, keyring: Keyring = this.keyring, env: Map<String, String> = this.env): Launch.Running {
         out.clear()
-        return assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()) + options, env, keyring, out::add, err::add, machine) { null }).also { running += it }
+        return assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()) + options, env, keyring, out::add, err::add, machine) { null }, "$err").also { running += it }
     }
 
-    /** Stops the instance, as the owner does, which locks an encrypted installation again. */
+    /** Stops the instance, as the owner does, which locks an encrypted installation again; its port is free on return. */
     private fun Launch.Running.quitNow() {
         stop()
         running -= this
+        // macOS keeps a port until the clients have closed their side of the connections too.
+        repeat(250) { if (runCatching { ServerSocket(port, 1, InetAddress.getByName("127.0.0.1")).close() }.isSuccess) return else Thread.sleep(20) }
     }
 
     /**
@@ -144,7 +149,7 @@ class LockTest {
 
     /** The files of the data directory and what they hold, the lock of the running instance aside. */
     private fun files(): Map<String, List<Byte>> = Files.walk(folder).use { all -> all.filter(Files::isRegularFile).toList() }
-        .filter { it.name != "instance.lock" }.associate { "${folder.relativize(it)}" to Files.readAllBytes(it).toList() }
+        .filter { it.name != "instance.lock" }.associate { folder.relativize(it).invariantSeparatorsPathString to Files.readAllBytes(it).toList() }
 
     private suspend fun Browser.unlock(with: String = passphrase, next: String? = null): HttpResponse = post("/unlock" + next?.let { "?next=$it" }.orEmpty(), "passphrase" to with)
 
@@ -193,7 +198,7 @@ class LockTest {
             "<title>Unlock · HERMES</title>", "<h1>Unlock HERMES</h1>", "<form action=\"/unlock?next=%2Fwork-items\" method=\"post\">",
             "<input type=\"password\" name=\"passphrase\" id=\"field-passphrase\" required=\"required\" autocomplete=\"current-password\" autofocus=\"autofocus\">",
             "data-shows=\"field-passphrase\"", ">Show what is typed</button>",
-            "Forgotten? The system keyring of this session keeps it, under HERMES, passphrase/$folder.",
+            "Forgotten? The system keyring of this session keeps it, under HERMES, passphrase/$folder. <a href=\"https://skohscripts.github.io/hermes/about/use/#encrypt-your-data\">How to read it</a>",
             "To start over, stop HERMES and move the directory $folder away: the cache is read again from the tracker, and the recorded history is lost.",
             // A window that nobody unlocked can still be quit (desktop R4).
             "<form action=\"/quit\" method=\"post\">",
@@ -231,7 +236,7 @@ class LockTest {
         assertEquals(
             listOf(
                 "HERMES $version is running at http://127.0.0.1:${hermes.port}/work-items (profile example). Press Ctrl+C to stop.",
-                "The history of the work items is recorded in $folder/learning.db at each refresh (profile key learning.record).",
+                "The history of the work items is recorded in ${folder.resolve("learning.db")} at each refresh (profile key learning.record).",
                 "Dry run: nothing is written to the tracker.",
             ),
             out,
@@ -677,7 +682,7 @@ class LockTest {
         assertEquals(
             listOf(
                 "HERMES $version is running at http://127.0.0.1:${hermes.port}/work-items (profile example). Press Ctrl+C to stop.",
-                "The history of the work items is recorded in $folder/learning.db at each refresh (profile key learning.record).",
+                "The history of the work items is recorded in ${folder.resolve("learning.db")} at each refresh (profile key learning.record).",
                 "Dry run: nothing is written to the tracker.",
             ),
             out,

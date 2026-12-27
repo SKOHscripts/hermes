@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
@@ -83,7 +84,8 @@ class ShadowCommandTest {
             ),
             err,
         )
-        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+        // Windows gives a file the rights of its folder.
+        if ("posix" in FileSystems.getDefault().supportedFileAttributeViews()) assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
 
         val written = Json.parseToJsonElement(file.readText()).jsonObject
         assertEquals(JsonPrimitive(1), written["format"])

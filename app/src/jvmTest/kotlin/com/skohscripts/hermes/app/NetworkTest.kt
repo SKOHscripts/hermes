@@ -91,7 +91,8 @@ class NetworkTest {
 
     /**
      * providers R30: the certificates are those of SSL_CERT_FILE when it names a file, which must hold some; else
-     * those of the machine when it has them; else the JVM's own, which do not know the test authority.
+     * those of the machine when it has them; else the JVM's own, which do not know the test authority, with those
+     * that the system keeps in a store beside them.
      */
     @Test
     fun choosesTheCertificates() {
@@ -116,6 +117,12 @@ class NetworkTest {
         // Nothing on the machine, or nothing readable there: the JVM's own.
         assertNull(Outbound.of(emptyMap(), none).bundle)
         assertNull(Outbound.of(emptyMap(), empty).bundle)
+        assertNull(Outbound.of(emptyMap(), null) { emptyList() }.trust)
+        // Those of a store join the JVM's own, never replace them; a file comes before the store.
+        val joined = assertNotNull(Outbound.of(emptyMap(), null) { listOf(certificate) }.trust)
+        assertTrue(trusts(joined))
+        assertEquals(jvm.acceptedIssuers.toSet() + certificate, joined.acceptedIssuers.toSet())
+        assertEquals(listOf(certificate), Outbound.of(emptyMap(), bundle) { error("not read") }.trust?.acceptedIssuers?.distinct())
         assertEquals("SSL_CERT_FILE: no certificate can be read from $empty", assertFailsWith<NetworkException> { Outbound.of(mapOf("SSL_CERT_FILE" to "$empty"), bundle) }.message)
 
         assertEquals(

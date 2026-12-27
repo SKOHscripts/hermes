@@ -1,0 +1,156 @@
+# HERMES for Windows and macOS (docs/spec/systems.md R12), on a machine of each system: the tests of the JVM, then the file
+# that installs HERMES, used as a person does: installed, started on the demo and on a first profile, updated and removed.
+# On every push to main, on the pull requests that change what the file is made of, and in "HERMES release", which publishes
+# the files it tried.
+name: HERMES for Windows and macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - ".gitattributes"
+      - ".github/workflows/installers.yml"
+      - "app/build.gradle.kts"
+      - "app/icons/**"
+      - "app/src/*/kotlin/com/skohscripts/hermes/app/Os*.kt"
+      - "app/src/*/kotlin/com/skohscripts/hermes/app/WebWindow.kt"
+      - "gradle/**"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "The commit to build, that of the run by default"
+        type: string
+        default: ""
+
+# A PR that receives a new commit cancels the previous run; the other runs never cancel each other.
+concurrency:
+  group: installers-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows-x64, runner: windows-latest }
+          - { system: macos-arm64, runner: macos-latest }
+          - { system: macos-x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    # An installer that asks something waits for ever.
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: ./.github/actions/resolve-plugins
+      - name: Tests
+        run: ./gradlew --no-daemon jvmTest
+      - name: Installer
+        run: ./gradlew --no-daemon :app:packageInstaller
+
+      # Without a question, as nobody answers here: what a double click does, but for its windows.
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        run: |
+          MSYS_NO_PATHCONV=1 msiexec /i "$(cygpath -w app/build/installer/hermes-*.msi)" /qn /l*v install.log || { iconv -f UTF-16LE -t UTF-8 install.log | tail -n 80; exit 1; }
+          test -f "$APPDATA/Microsoft/Windows/Start Menu/Programs/HERMES/HERMES.lnk"
+          test -f "$USERPROFILE/Desktop/HERMES.lnk"
+          {
+            echo "HERMES=$(cygpath "$LOCALAPPDATA")/HERMES-app/HERMES.exe"
+            echo "PROFILE=$(cygpath "$APPDATA")/HERMES/profile.json"
+            echo "DATA=$(cygpath "$LOCALAPPDATA")/HERMES"
+          } >> "$GITHUB_ENV"
+      - name: Install on macOS
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -readonly app/build/installer/hermes-*.dmg
+          cp -R /Volumes/HERMES/HERMES.app /Applications/
+          # A signature that is not whole makes macOS say that HERMES is damaged, with nothing to press.
+          codesign --verify --deep --strict /Applications/HERMES.app
+          {
+            echo "HERMES=/Applications/HERMES.app/Contents/MacOS/HERMES"
+            echo "PROFILE=$HOME/Library/Application Support/HERMES/profile.json"
+            echo "DATA=$HOME/Library/Application Support/HERMES/data"
+          } >> "$GITHUB_ENV"
+
+      - name: Start on the demo
+        run: |
+          "$HERMES" --demo --port 8000 > demo.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items" && grep -q "The window is open." demo.log; then started=1; break; fi
+            sleep 1
+          done
+          cat demo.log
+          sleep 5 # the time to draw the page
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -Command 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("window.png")'
+          else
+            screencapture -x window.png
+          fi
+          kill "$pid"
+          if [ -z "$started" ]; then
+            echo "::error::The installed application did not serve /work-items, or did not open its window, within 90 s."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: window-${{ matrix.system }}
+          path: window.png
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: First profile, data and keyring
+        run: |
+          "$HERMES" --no-window --port 8001 > first.log 2>&1 &
+          pid=$!
+          curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8001/protect
+          curl -s -o /dev/null -d choice=clear http://127.0.0.1:8001/protect
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/work-items)
+          cat first.log
+          kill "$pid"
+          test "$status" = 200
+          test -s "$PROFILE"
+          test -s "$DATA/hermes.db"
+          echo "a-token" | "$HERMES" token set
+          "$HERMES" --check-keyring | tee keyring.log
+          grep -q "example/delivery-tracker: present in the keyring (7 characters)" keyring.log
+      - uses: actions/upload-artifact@v6
+        with:
+          name: hermes-${{ matrix.system }}
+          path: app/build/installer/hermes-*
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+      # On macOS a person replaces a folder, then deletes it: there is nothing of HERMES to try.
+      - name: Update and remove on Windows
+        if: runner.os == 'Windows'
+        run: |
+          msi() { MSYS_NO_PATHCONV=1 msiexec "$1" "$(cygpath -w app/build/installer/hermes-*.msi)" /qn /l*v msi.log || { iconv -f UTF-16LE -t UTF-8 msi.log | tail -n 80; exit 1; }; }
+          sha256sum "$PROFILE" "$DATA"/*.db > kept.txt
+          ./gradlew --no-daemon :app:packageInstaller -Phermes.version=255.0.0
+          msi /i
+          "$HERMES" --version | grep -x "HERMES 255.0.0"
+          sha256sum --check kept.txt
+          msi /x
+          test ! -e "$(dirname "$HERMES")"
+          test ! -e "$APPDATA/Microsoft/Windows/Start Menu/Programs/HERMES"
+          sha256sum --check kept.txt
