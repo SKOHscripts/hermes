@@ -202,7 +202,7 @@ class SettingsPageTest {
         val html = refused.bodyAsText()
         assertParts(
             html, "value=\"Not A Name\"", "value=\"ftp://nowhere\"", "name=\"v:priorities.divergenceThreshold\" value=\"many\"",
-            "<p role=\"alert\">name: must match ^[a-z0-9][a-z0-9-]*\$</p>", "<p role=\"alert\">deliveryTracker.apiUrl: must match ", "<p role=\"alert\">priorities.divergenceThreshold: expected a whole number",
+            "<p role=\"alert\">name: expected lower-case letters, digits and hyphens only, as my-product</p>", "<p role=\"alert\">deliveryTracker.apiUrl: expected an address ", "<p role=\"alert\">priorities.divergenceThreshold: expected a whole number",
         )
         assertEquals(3, Regex("<details class=\"fold\" open").findAll(html).count())
         assertEquals(kept, Files.readString(file))

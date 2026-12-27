@@ -132,7 +132,7 @@ class ProductProfileTest {
         assertEquals(
             listOf(
                 "product.trackers[0].token: unknown key",
-                "product.trackers[0].name: must match ^[a-z0-9-]*$",
+                "product.trackers[0].name: expected lower-case letters, digits and hyphens only, as app",
                 "product.trackers[0].provider: must be one of: gitlab, github, redmine",
                 "product.trackers[0].project: required key missing",
                 "product.trackers[0].access: must be one of: read, write",

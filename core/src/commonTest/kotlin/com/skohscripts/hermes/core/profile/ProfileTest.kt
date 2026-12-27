@@ -3,6 +3,10 @@ package com.skohscripts.hermes.core.profile
 import com.skohscripts.hermes.core.categorisation.Criterion
 import com.skohscripts.hermes.core.categorisation.criteria
 import com.skohscripts.hermes.core.priorities.Stakeholder
+import com.skohscripts.hermes.core.product.TRACKER_RULES
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -42,9 +46,9 @@ class ProfileTest {
         }
         assertEquals(
             listOf(
-                "name: must match ^[a-z0-9][a-z0-9-]*$",
+                "name: expected lower-case letters, digits and hyphens only, as my-product",
                 "deliveryTracker.provider: must be one of: gitlab, github",
-                "deliveryTracker.apiUrl: must match ^https?://[^/?#\\s]+(/[^?#\\s]*)?$",
+                "deliveryTracker.apiUrl: expected an address that starts with http:// or https:// and holds no space, ? or #, as https://gitlab.example.org/api/v4",
                 "deliveryTracker.project: expected a string",
             ),
             error.problems,
@@ -54,13 +58,33 @@ class ProfileTest {
             assertFailsWith<ProfileException> { parseProfile("{}") }.problems,
         )
         assertEquals(
-            listOf("name: must be from 1 to 64 characters", "name: must match ^[a-z0-9][a-z0-9-]*$", "deliveryTracker: expected an object"),
+            listOf("name: must be from 1 to 64 characters", "name: expected lower-case letters, digits and hyphens only, as my-product", "deliveryTracker: expected an object"),
             assertFailsWith<ProfileException> { parseProfile("""{"name": "", "deliveryTracker": []}""") }.problems,
         )
         val notJson = assertFailsWith<ProfileException> { parseProfile("{name") }.problems
         assertEquals(1, notJson.size)
         assertTrue(notJson.single().startsWith("\$: not valid JSON: "), notJson.single())
         assertEquals(listOf("\$: expected an object"), assertFailsWith<ProfileException> { parseProfile("[]") }.problems)
+    }
+
+    /** skeleton R6: a text that is not written as its key asks is told how to write it, with an example that the key takes; no problem shows a regular expression. */
+    @Test
+    fun saysHowToWriteEachText() {
+        fun problems(table: List<ProfileRule>, rule: ProfileRule, text: String): List<String> {
+            val value = JsonPrimitive(text).let { if (rule.type == ValueType.STRINGS) JsonArray(listOf(it)) else it }
+            val found = mutableListOf<String>()
+            checkObject(JsonObject(mapOf(rule.key.substringAfterLast('.') to value)), rule.key.substringBeforeLast('.', ""), found, table)
+            // The keys beside it, which are missing, say so.
+            return found.filter { it.startsWith(rule.key) }
+        }
+        for (table in listOf(PROFILE_RULES, TRACKER_RULES)) {
+            for (rule in table) {
+                val pattern = rule.pattern ?: continue
+                val place = if (rule.type == ValueType.STRINGS) "${rule.key}[0]" else rule.key
+                assertEquals(listOf("$place: expected ${pattern.words}, as ${pattern.example}"), problems(table, rule, "?"))
+                assertEquals(emptyList(), problems(table, rule, pattern.example), rule.key)
+            }
+        }
     }
 
     /** skeleton R6: an unknown key is refused at every level, a `token` key first of all; `$schema` is allowed. */
@@ -138,9 +162,9 @@ class ProfileTest {
                 "dependencies.headings[1]: must have at least 1 character(s)",
                 "dependencies.columns: must hold from 5 to 5 items",
                 "dependencies.liftedWords: must hold at least 1 item(s)",
-                "dependencies.syncMarker: must match ^[\\s\\S]*\\{ids\\}[\\s\\S]*$",
-                "dependencies.contextMarkers.start: must match ^[\\s\\S]*\\{id\\}[\\s\\S]*$",
-                "dependencies.requestAddress: must match ^[\\s\\S]*\\{id\\}[\\s\\S]*$",
+                "dependencies.syncMarker: expected a text with {ids} where the numbers go, as <!-- BLOCKERS:SYNC {ids} -->",
+                "dependencies.contextMarkers.start: expected a text with {id} where the number goes, as <!-- BLOCKERS:CONTEXT {id} -->",
+                "dependencies.requestAddress: expected a text with {id} where the number goes, as https://requests.example.org/issues/{id}",
                 "dependencies.priorityScale: expected a list of strings",
                 "dependencies.themes.separator: required key missing",
                 "dependencies.nativeLinks: expected true or false",
@@ -237,7 +261,7 @@ class ProfileTest {
             listOf(
                 "requestTracker.token: unknown key",
                 "requestTracker.provider: must be one of: redmine",
-                "requestTracker.apiUrl: must match ^https?://[^/?#\\s]+(/[^?#\\s]*)?$",
+                "requestTracker.apiUrl: expected an address that starts with http:// or https:// and holds no space, ? or #, as https://requests.example.org",
             ),
             assertFailsWith<ProfileException> { parseProfile(withRequests(""""provider": "gitlab", "apiUrl": "requests.example.org", "token": "key-x"""")) }.problems,
         )
@@ -261,9 +285,8 @@ class ProfileTest {
         val defaults = parseProfile(with(""""criteria": []""")).categorisation!!
         assertEquals(emptyList<Criterion>() to true, defaults.criteria() to defaults.preciseThemes)
 
-        val pattern = "^[^=]*\\S[^=]*=\\s*\\S+:\\s*$"
         assertEquals(
-            listOf("=kind::", "Kind=kind", "Kind", "Kind=", "Kind=two words:").mapIndexed { index, _ -> "categorisation.criteria[$index]: must match $pattern" },
+            List(5) { "categorisation.criteria[$it]: expected a name, =, then a prefix that ends with a colon, as Theme=theme:" },
             assertFailsWith<ProfileException> {
                 parseProfile(with(""""criteria": ["=kind::", "Kind=kind", "Kind", "Kind=", "Kind=two words:"]"""))
             }.problems,
@@ -304,7 +327,7 @@ class ProfileTest {
             assertFailsWith<ProfileException> { parseProfile(with(""""holidayCountry": "ZZ"""")) }.problems,
         )
         assertEquals(
-            listOf("forecast.country: unknown key", "forecast.holidayCountry: must match ^[A-Z]{2}$", "forecast.extraHolidays[1]: must match ^\\d{4}-\\d{2}-\\d{2}$"),
+            listOf("forecast.country: unknown key", "forecast.holidayCountry: expected the two capital letters of a country, as FR", "forecast.extraHolidays[1]: expected a day, as 2027-05-15"),
             assertFailsWith<ProfileException> { parseProfile(with(""""country": "FR", "holidayCountry": "fr", "extraHolidays": ["2026-05-15", "15 May"]""")) }.problems,
         )
     }
@@ -321,10 +344,9 @@ class ProfileTest {
             listOf(Stakeholder("bo", "Bo Chen", owner = true), Stakeholder("amy", "Amy Lind", 2.0), Stakeholder("cy_2", "Cy Moreau", 0.5)),
             declared.stakeholders,
         )
-        val pattern = "must match " + PROFILE_RULES.single { it.key == "priorities.stakeholders" }.pattern
         assertEquals(
-            listOf("bo-2=Bo Chen", "bo=", "bo", "bo=Bo*heavy", "bo=Bo*-1", "bo=Bo=Chen").indices.map { "priorities.stakeholders[$it]: $pattern" } +
-                "priorities.owner: must match ^[A-Za-z0-9_]+$",
+            List(6) { "priorities.stakeholders[$it]: expected an ID of letters, digits or _, =, a name and, for a weight, * and a number, as amy=Amy Lind*2" } +
+                "priorities.owner: expected an ID of letters, digits or _, as amy",
             assertFailsWith<ProfileException> {
                 parseProfile(with(""""stakeholders": ["bo-2=Bo Chen", "bo=", "bo", "bo=Bo*heavy", "bo=Bo*-1", "bo=Bo=Chen"], "owner": "bo 2""""))
             }.problems,
@@ -360,7 +382,7 @@ class ProfileTest {
             listOf(
                 "priorities.arbitrateLabel: must have at least 1 character(s)", "priorities.divergenceThreshold: expected a whole number of 1 or more",
                 "priorities.steeringBlock.words: unknown key", "priorities.steeringBlock.title: must have at least 1 character(s)",
-                "priorities.steeringBlock.requestHeading: must match ^[\\s\\S]*\\{id\\}[\\s\\S]*$",
+                "priorities.steeringBlock.requestHeading: expected a text with {id} where the number goes, as Request #{id}",
             ),
             assertFailsWith<ProfileException> {
                 parseProfile(with(""""arbitrateLabel": "", "divergenceThreshold": 0, "steeringBlock": {"words": "x", "title": "", "requestHeading": "Request"}"""))
@@ -435,12 +457,12 @@ class ProfileTest {
             listOf(
                 "categorisation.reminders.days: unknown key",
                 "categorisation.reminders.marker: required key missing",
-                "categorisation.reminders.startDate: must match ^\\d{4}-\\d{2}-\\d{2}$",
+                "categorisation.reminders.startDate: expected a day, as 2027-05-15",
                 "categorisation.reminders.delayDays: expected a whole number of 0 or more",
                 "categorisation.reminders.followUpDays: expected a whole number of 0 or more",
                 "categorisation.reminders.maxFollowUps: expected a whole number of 0 or more",
                 "categorisation.reminders.noAnswerLabel: must have at least 1 character(s)",
-                "categorisation.reminders.commentMarker: must match ^<!--[\\s\\S]*-->$",
+                "categorisation.reminders.commentMarker: expected a hidden comment, as <!-- categorisation-reminder -->",
             ),
             assertFailsWith<ProfileException> {
                 parseProfile(with(""""days": 2, "startDate": "1 March", "delayDays": -1, "followUpDays": 1.5, "maxFollowUps": "3", "noAnswerLabel": "", "commentMarker": "reminder""""))
