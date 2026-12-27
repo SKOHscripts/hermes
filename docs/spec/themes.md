@@ -102,7 +102,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
 - **R8.** When `GET /themes/<name>` is requested, the name being the theme without its prefix, HERMES answers the
   page "<label> · HERMES", headed "Theme <label>", with the header of R4 and, beside the title, the links "All
   themes", to the overview, and "Its work items", to the page of work items filtered on the label, where an item is
-  edited and several are changed at once (SUB-04, SUB-26). It gives a card of figures (`application-theme.md` R11):
+  edited and several are changed at once (SUB-04, SUB-26). First comes the block of the insights about the work items
+  of the theme (`insights.md` R3). It gives a card of figures (`application-theme.md` R11):
   "progress", "<p> %" with "<c> % closed" (SUB-15); "work items", with "<n> closed"; "open", with "<n> must-have ·
   <n> optional"; and, when there are some, "without state" and "blocked". When the profile names workflow states, it
   gives, under "Progress by state", the states of R3, each in a chip with its count, a near-final one followed by the

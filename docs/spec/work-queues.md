@@ -179,7 +179,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   heading "To do" with the line under it and its buttons (R25, R33; `application-theme.md` R10), the figures of R40,
   the plan of the cached work items of the profile's project (`storage.md` R13), read through the profile (R20) and
   shared between the kept initiatives (R14 to R19), for today, the day of the machine in its own time zone. The page
-  reads nothing from the tracker. Under the plan come the folded panels of the page, in this order: the view by
+  reads nothing from the tracker. Above the plan, and outside what the copy buttons take, stands the block of the
+  insights that the page holds (`insights.md` R3). Under the plan come the folded panels of the page, in this order: the view by
   release (R39), the capacity (R38) and "Settings of this page", whose line reads "lines per queue, priorities by
   initiative" and which holds the two forms of R30 and R31. It and the page of work items each link to the other
   (`skeleton.md` R11). In a product of several trackers, it covers them as `product.md` R43 says.

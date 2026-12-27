@@ -12,16 +12,15 @@ answer. Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/i
 
 Status: approved by the owner on 2026-12-26; not implemented, except lot 1, on 2026-12-27 (#273): the facts K1 to K3,
 their page, their weight by the number of work items, and their answers (R1, R2, R4 to R6, R10 to R12, R14 to R18). Of
-lot 1, four things wait for another change:
+lot 1, three things wait for another change:
 
-- The blocks of the other pages and of the weekly report (R3), with their key `insights.perPage`, come with the second
-  pull request of #273.
+- The insights that the weekly report proposes (R3) wait for the report over several trackers (`product.md` R43,
+  #257).
 - K3 and the figures by tracker (R15) are on the page, and nobody can see them until HERMES starts with several delivery
   trackers (`product.md` R43, #257). K3 compares the titles; the closeness of the texts comes with `product.md` R21
   (#258).
 - On a GitHub repository that HERMES only reads, alone in its product, K1 and K2 are not checked: a refresh reads the
   links of the trackers in a product of several only (`product.md` R18). The page says so (R17).
-- The page "Product" shows its insights when it exists (`product.md` R44).
 
 Lot 2 is not started: R7 to R9, R13, the trials of R5 and the kinds K4 to K10. Tickets: #256, #273 (lot 1).
 
@@ -75,8 +74,20 @@ changes, what to do, and how often it was right. The person reads five lines, an
 - **R3.** When a page of HERMES holds the subject of an insight, it shows it above its list, 2 at most by page (key
   `insights.perPage`), with a link to the others. "To do", "Milestones", the page of a release, "Themes" and "Product"
   do so. The weekly report proposes the 3 heaviest, which the person keeps or removes before sending.
-  - § Where an insight is shown says which facts each page holds. The block has the heaviest of them, then "<n> more"
-    with the link to "What HERMES sees". It stands outside what a button of the page copies.
+  - § Where an insight is shown says which facts each page holds. The block, under the title "What HERMES sees", has
+    the heaviest of them, then "<n> more" with the link to that page, <n> being those that the page holds beyond its
+    bound. It stands outside what a button of the page copies. A page that holds none, and every page when
+    `insights.perPage` is 0, has no block.
+  - Of an insight, the block has its fact, what HERMES suggests and its first button (R10), no other part, on one line
+    where the window is wide enough, so that the page keeps what it is for on its first screen
+    (`application-theme.md` R28). Where the
+    buttons of an insight are those that remove a link, the first of them says which: "Remove the link: #3 waits for
+    #4".
+  - An insight put aside (R11) or of a kind rarely followed (R12) is on no other page. A person who may not read the
+    work items (R14) has no block.
+  - In a product of several trackers, "To do" holds the insights about a work item of a tracker that its filter keeps,
+    and "Milestones" likewise; the page of a release and the report of a theme are those of one tracker each. A
+    release of the same name in two trackers has on each work item page the insights of the trackers shown.
   - Each insight that the report proposes has the link "Remove". The choice is in the address of the report, beside its
     period, and nothing is written.
   - A view opened by a share link (`exports-and-sharing.md` R11) shows no insight.
@@ -275,6 +286,7 @@ the panel and leads to the first work item that waits.
 | the page of a release (`forecast.md` R17) | those that are about a work item of this release, or concern one |
 | the report of a theme (`themes.md` R8) | those that are about a work item of this theme, or concern one |
 | "Themes" | none in lot 1: it holds the themes, which K7 and K8 are about |
+| "Product" (`product.md` R44) | those about work items of two trackers or more |
 
 #### Example
 
@@ -295,6 +307,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 - *A cycle of blockers*: K1 counts each work item once. The cycle itself is a K2: "These <n> work items wait for each
   other."
 - *A hundred insights in force*: the page shows 5 and folds the rest; no page shows more than its bound.
+- *The insights cannot be computed*: another page is shown without their block (R3), and HERMES says why in the
+  background (R6).
 - *The suggestion cannot be written* (a read-only tracker, a missing capability, no right): the button gives way to the
   link to the work item in its tracker.
 - *The insight no longer holds when its answer arrives*, or its button names a form that it does not open: nothing is
@@ -319,7 +333,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 - R1, R2, R4: the page, its five parts, its empty state, its bound (`InsightsPageTest.kt::showsTheHeaviestFirst`,
   `InsightsPageTest.kt::showsTheFiveParts`, `InsightsPageTest.kt::saysThatThereIsNothing`).
 - R3: two at most by page, three in the report (`InsightsPageTest.kt::showsTwoOnAPage`,
-  `ReportPageTest.kt::proposesThreeInsights`).
+  `InsightsPageTest.kt::showsOnAPageWhatItHolds`, `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`,
+  `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`; in the report, to come, `ReportPageTest.kt::proposesThreeInsights`).
 - R5: the heaviest first on the page (`InsightsPageTest.kt::showsTheHeaviestFirst`); the order by the number of work
   items, the same twice (`InsightWeightTest.kt::ordersByWhatItChanges`, `InsightWeightTest.kt::isReproducible`); with
   lot 2, the three ranks and the same seed.
@@ -332,14 +347,17 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   `InsightGateTest.kt::saysWhyAKindIsHidden`).
 - R10: the form is filled, nothing is written before it is sent, the link takes the place of the button
   (`InsightsPageTest.kt::opensTheFormFilled`, `InsightsPageTest.kt::writesNothingByItself`,
-  `InsightsPageTest.kt::leadsToTheTrackerThatItCannotWrite`).
+  `InsightsPageTest.kt::leadsToTheTrackerThatItCannotWrite`,
+  `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`).
 - R11, R12: the three answers, the kind that folds (`InsightAnswerTest.kt::comesBackAfterFourWeeks`,
   `InsightAnswerTest.kt::neverRepeatsADismissal`, `InsightAnswerTest.kt::foldsAKindRarelyFollowed`); the last answer to
   each insight is kept (`StorageTest.kt::keepsTheLastAnswerToEachInsight`); what the page makes of them
   (`InsightsPageTest.kt::putsAsideAndShowsAgain`, `InsightsPageTest.kt::foldsAKindRarelyFollowed`,
+  `InsightsPageTest.kt::showsOnAPageWhatItHolds`,
   `InsightsPageTest.kt::keepsNoAnswerToWhatLeft`).
 - R13: `InsightAnswerTest.kt::saysWhatCameOfIt`.
-- R14, R16: `InsightsPageTest.kt::hidesWhatTheRoleCannotRead`, `InsightsPageTest.kt::namesNoPerson`.
+- R14, R16: `InsightsPageTest.kt::hidesWhatTheRoleCannotRead`, `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`,
+  `InsightsPageTest.kt::namesNoPerson`.
 - R15: `InsightsTest.kt::readsTheLinksOfTheProduct`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::groupsTheTrackers`, `InsightsTest.kt::hidesTheKindsOfSeveralTrackers`; the page over several
   trackers (`InsightsPageTest.kt::coversTheTrackers`).
@@ -408,7 +426,7 @@ cache when the record is off.
 | Key of `insights` | Meaning | Default | Bounds |
 |---|---|---|---|
 | `shown` | insights shown on their page (R1) | 5 | 1 to 20 |
-| `perPage`, to come with R3 | insights at most on another page (R3) | 2 | 0 to 5 |
+| `perPage` | insights at most on another page (R3), 0 for none | 2 | 0 to 5 |
 | `holdsAtLeast` | open work items held (K1) | 3 | 2 to 50 |
 | `postponed` | labels that mean "postponed" (K2) | none | |
 | `hidden` | kinds never shown, `K1` to `K3` in lot 1 | none | |
@@ -426,7 +444,7 @@ what it fills in, `fill-` before the name of the field: `fill-state`, `fill-mile
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4, R10, R14 | `app/InsightsPage.kt`, `app/BacklogEdit.kt`, `app/ReportPage.kt` | `InsightsPageTest.kt`, `ReportPageTest.kt` |
+| R1 to R4, R10, R14 | `app/InsightsPage.kt`, `app/BacklogEdit.kt`, `app/ToDoView.kt`, `app/MilestonesPage.kt`, `app/BacklogPage.kt`, `app/ThemesPage.kt`, `app/ProductPage.kt`, `app/ReportPage.kt` | `InsightsPageTest.kt`, `ReportPageTest.kt` |
 | R5 | `core/insights/Facts.kt`; in lot 2 `core/insights/InsightWeight.kt` | `InsightWeightTest.kt`, `InsightsBudgetTest.kt` |
 | R6 | `app/Insights.kt`, `storage/LocalStore.kt` | `InsightsTest.kt`, `InsightsPageTest.kt`, `StorageTest.kt` |
 | R7 to R9 | `core/insights/InsightGate.kt` | `InsightGateTest.kt` |
@@ -460,8 +478,11 @@ what it fills in, `fill-` before the name of the field: `fill-state`, `fill-mile
   "nothing holds anything".
 - **The answers are the team's** (2026-12-27, #273): one installation has one list, as it has one profile. An answer by
   person would need accounts.
-- **A line to open on the other pages** (2026-12-27, #273): the five parts of two insights would push the list that the
-  person came for out of sight.
+- **Two sentences and a button on the other pages** (2026-12-28, #273): the five parts of two insights would push the
+  list that the person came for out of sight. The fact and the suggestion are read at once; the rest, the answers
+  "Later" and "Not useful" among them, is on the page of the insights.
+- **Held by where it is, not by a name** (2026-12-28, #273): a release holds an insight when one of its work items,
+  concerned or about, is in it; so does a theme. A blocker outside the release is what its page does not show.
 - **A work item put off counts among those that are held** (2026-12-27, #273), as "holds 4 open work items" must stay
   true to the letter. It does not count among those that "can start as soon as it is done".
 - **On GitHub, the section that HERMES writes** (2026-12-27, #273). With one tracker, a refresh reads no link of GitHub,
@@ -488,5 +509,5 @@ Those of lot 1 are reported. Still to come:
   R50 (the drift is a reason), R66 (the panel of an insight).
 - [`forecast.md`](forecast.md): R22 to R24 (the panel "Team flow" links to the insights), R20 (the go/no-go says the K4
   of its release).
-- [`product.md`](product.md): R26 and R44 (the page "Product" shows its insights), R21 (K3 by the closeness of the
+- [`product.md`](product.md): R21 (K3 by the closeness of the
   texts).

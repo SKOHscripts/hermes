@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
+import com.skohscripts.hermes.core.insights.Fact
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
@@ -126,7 +127,7 @@ private fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?,
  * The routes of the "To do" page (work-queues R22 to R34): the plan of each of the [trackers] whose parts hold it (product R43, R48),
  * the names of the others being [notHere], and their settings, kept in [store]; [notice] is what the last action said.
  */
-internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, notice: Notice, notHere: List<String> = emptyList(), today: () -> LocalDate = LocalDate::now) {
+internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, notice: Notice, notHere: List<String> = emptyList(), insights: Insights? = null, today: () -> LocalDate = LocalDate::now) {
     val covered = trackers.filter { Part.QUEUES in it.profile.deliveryTracker.parts }
     val names = covered.mapNotNull { it.name }
     routing {
@@ -142,7 +143,10 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
                 cached.map { (one, items) -> toDoModel(one, items, links[one], store, oneOff, day) }
             }
             val page = ToDo(shown, names, kept, notHere, notice.take(), reading, day)
-            call.respondHtml { toDoView(page, call.viewer) }
+            val rows = shown.map { it.of.name }.toSet()
+            // A release that ends before the one that waits is for "Milestones" (insights § Where an insight is shown).
+            val block = insights.block(call, store) { insight -> insight.fact != Fact.RELEASE_ENDS_BEFORE && insight.about.any { it.ref.tracker in rows } }
+            call.respondHtml { toDoView(page, call.viewer, block) }
         }
         for (one in covered) settingRoutes(one, names, store)
     }

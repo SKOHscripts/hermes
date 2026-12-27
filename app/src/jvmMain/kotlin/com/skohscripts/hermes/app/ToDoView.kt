@@ -249,7 +249,7 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
 }
 
 /** The "To do" page (work-queues R22 to R33, R38, R39), whose parts have each a block for each tracker (product R43). */
-internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null) {
+internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowContent.() -> Unit)? = null) {
     pageHead(message("toDo.title"))
     page("/to-do", viewer) {
         val shown = toDo.shown
@@ -276,6 +276,7 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null) {
         if (shown.isEmpty()) return@page
         trackerForm("/to-do", toDo.names, toDo.kept)
         for (model in shown) lacking(model, toDo.reading, viewer)
+        insights?.invoke(this)
         if (listed.isNotEmpty()) {
             figures(listed)
             p("$SECONDARY sheet-label") { +message("list.sheet", message("copy.full")) }

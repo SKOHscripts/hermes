@@ -31,6 +31,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
@@ -40,6 +41,7 @@ import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.MAIN
+import kotlinx.html.a
 import kotlinx.html.button
 import kotlinx.html.dd
 import kotlinx.html.details
@@ -48,12 +50,14 @@ import kotlinx.html.dl
 import kotlinx.html.dt
 import kotlinx.html.form
 import kotlinx.html.h2
+import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.p
 import kotlinx.html.section
 import kotlinx.html.span
+import kotlinx.html.strong
 import kotlinx.html.summary
 import kotlinx.html.ul
 import java.time.Instant
@@ -175,6 +179,13 @@ private class Sight(
 
     private fun links(one: Insight): List<Act> = one.items.take(LISTED).flatMap { item -> one.blockersOf(item).map { unlink(item, it) } }
 
+    /** The button that the block of another page shows (R3): the first one; among those that remove a link, its label says which. */
+    fun first(one: Insight): Act? = acts(one).firstOrNull() ?: one.items.take(LISTED).firstNotNullOfOrNull { item ->
+        one.blockersOf(item).firstNotNullOfOrNull { blocker ->
+            unlink(item, blocker).takeIf { address(it) != null }?.let { Act(message("insight.do.unlink.label", "${item.ref}", "${blocker.ref}"), item, it.fill) }
+        }
+    }
+
     /** The form that [act] opens (R10); `null` when nobody may send it: the link to the work item in its tracker then takes its place. */
     fun address(act: Act): String? {
         val of = insights.of(act.item)
@@ -186,22 +197,57 @@ private class Sight(
     fun forms(one: Insight): List<String> = (acts(one) + links(one)).mapNotNull(::address)
 }
 
-/** The page of the [insights] and their answers (insights R1, R10 to R12); [notHere] names the trackers that the profile leaves out of the page (product R48). */
-internal fun Application.insightsPage(insights: Insights, store: LocalStore, notice: Notice, notHere: List<String> = emptyList()) {
-    suspend fun sight(call: ApplicationCall): Sight {
-        val found = insights.current()
-        fun <T : Any> each(of: (DeliveryTrackerSettings) -> T?): Map<String?, T> = insights.trackers.mapNotNull { one -> of(one.profile.deliveryTracker)?.let { one.name to it } }.toMap()
-        return withContext(Dispatchers.IO) {
-            Sight(
-                insights, found, call.viewer, insights.today(), store.insightAnswers(),
-                readAt = each { store.refreshedAt(it.apiUrl, it.project) },
-                releases = each { of -> store.milestones(of.apiUrl, of.project).filter { it.open }.map { it.title } },
-            )
+/**
+ * The block of the insights above the list of another page (insights R3): those that this page [holds], the heaviest first, as many as
+ * the profile says, then the number of the others; `null` when there is none, and for a view opened by a share link (R14).
+ */
+internal suspend fun Insights?.block(call: ApplicationCall, store: LocalStore, holds: (Insight) -> Boolean): (FlowContent.() -> Unit)? {
+    val viewer = call.viewer
+    if (this == null || settings.perPage == 0 || viewer?.shared == true || !viewer.mayRead("/work-items")) return null
+    // A page stays without them when they cannot be computed: HERMES says why in the background (R6).
+    val sight = runCatching { sight(call, store) }.getOrElse { if (it is CancellationException) throw it else return null }
+    val held = sight.shown.filter { holds(it.insight) }
+    if (held.isEmpty()) return null
+    return {
+        section("card seen") {
+            id = "insights-block"
+            h2 { +message("insights.heading") }
+            div {
+                for (one in held.take(settings.perPage)) {
+                    val (fact, _, suggests) = one.insight.sentences()
+                    div("actions") {
+                        p {
+                            strong { sentence(fact) }
+                            +" "
+                            sentence(suggests)
+                        }
+                        sight.first(one.insight)?.let { act(one, it, sight, orElse = true) }
+                    }
+                }
+                val more = held.size - settings.perPage
+                if (more > 0) p { a(href = INSIGHTS_PAGE) { +message("insights.more", more) } }
+            }
         }
     }
+}
+
+private suspend fun Insights.sight(call: ApplicationCall, store: LocalStore): Sight {
+    val found = current()
+    fun <T : Any> each(of: (DeliveryTrackerSettings) -> T?): Map<String?, T> = trackers.mapNotNull { one -> of(one.profile.deliveryTracker)?.let { one.name to it } }.toMap()
+    return withContext(Dispatchers.IO) {
+        Sight(
+            this@sight, found, call.viewer, today(), store.insightAnswers(),
+            readAt = each { store.refreshedAt(it.apiUrl, it.project) },
+            releases = each { of -> store.milestones(of.apiUrl, of.project).filter { it.open }.map { it.title } },
+        )
+    }
+}
+
+/** The page of the [insights] and their answers (insights R1, R10 to R12); [notHere] names the trackers that the profile leaves out of the page (product R48). */
+internal fun Application.insightsPage(insights: Insights, store: LocalStore, notice: Notice, notHere: List<String> = emptyList()) {
     routing {
         get(INSIGHTS_PAGE) {
-            val sight = sight(call)
+            val sight = insights.sight(call, store)
             call.respondHtml {
                 pageHead(message("insights.title"))
                 page(INSIGHTS_PAGE, call.viewer) { insights(sight, notice.take(), notHere) }
@@ -221,7 +267,7 @@ internal fun Application.insightsPage(insights: Insights, store: LocalStore, not
                 notice.set(message("insights.said.$answer"))
                 return@post call.seeOther(INSIGHTS_PAGE)
             }
-            val sight = sight(call)
+            val sight = insights.sight(call, store)
             val one = sight.found.insights.firstOrNull { it.kind == kind && it.subject == subject }?.takeIf { sight.mayRead }
             val leadsTo = one?.let { if (answer == InsightAnswer.APPLIED) form["open"].takeIf { asked -> asked in sight.forms(it.insight) } else INSIGHTS_PAGE }
             if (one == null || leadsTo == null) {

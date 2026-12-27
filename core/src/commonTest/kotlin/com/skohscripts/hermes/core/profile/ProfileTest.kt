@@ -457,21 +457,21 @@ class ProfileTest {
         assertEquals(listOf("learning.sources[0]: must have at least 1 character(s)"), assertFailsWith<ProfileException> { parseProfile(with(""""sources": [""]""")) }.problems)
     }
 
-    /** insights R17: what HERMES points out is set by four optional keys, each within its bounds; a kind to hide is one that exists. */
+    /** insights R17: what HERMES points out is set by five optional keys, each within its bounds; a kind to hide is one that exists. */
     @Test
     fun readsWhatTheInsightsWatch() {
         fun with(keys: String) = valid.dropLast(1) + ", \"insights\": {$keys}}"
-        assertEquals(InsightSettings(shown = 5, holdsAtLeast = 3, postponed = emptyList(), hidden = emptyList()), parseProfile(valid).insights)
+        assertEquals(InsightSettings(shown = 5, perPage = 2, holdsAtLeast = 3, postponed = emptyList(), hidden = emptyList()), parseProfile(valid).insights)
         assertEquals(
-            InsightSettings(20, 50, listOf("deferred", "state::later"), listOf("K1", "K3")),
-            parseProfile(with(""""shown": 20, "holdsAtLeast": 50, "postponed": ["deferred", "state::later"], "hidden": ["K1", "K3"]""")).insights,
+            InsightSettings(20, 0, 50, listOf("deferred", "state::later"), listOf("K1", "K3")),
+            parseProfile(with(""""shown": 20, "perPage": 0, "holdsAtLeast": 50, "postponed": ["deferred", "state::later"], "hidden": ["K1", "K3"]""")).insights,
         )
         assertEquals(
             listOf(
-                "insights.shown: expected a whole number from 1 to 20", "insights.holdsAtLeast: expected a whole number from 2 to 50",
+                "insights.shown: expected a whole number from 1 to 20", "insights.perPage: expected a whole number from 0 to 5", "insights.holdsAtLeast: expected a whole number from 2 to 50",
                 "insights.postponed[0]: must have at least 1 character(s)", "insights.hidden[1]: must be one of: K1, K2, K3",
             ),
-            assertFailsWith<ProfileException> { parseProfile(with(""""shown": 0, "holdsAtLeast": 1, "postponed": [""], "hidden": ["K1", "K11"]""")) }.problems,
+            assertFailsWith<ProfileException> { parseProfile(with(""""shown": 0, "perPage": 6, "holdsAtLeast": 1, "postponed": [""], "hidden": ["K1", "K11"]""")) }.problems,
         )
     }
 

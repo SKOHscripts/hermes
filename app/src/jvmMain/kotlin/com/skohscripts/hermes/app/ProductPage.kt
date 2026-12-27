@@ -55,7 +55,7 @@ private class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: S
  * The page "Product" of a product of several trackers (product R44): its trackers, what waits for another tracker (R26)
  * and what their providers lack (R47), from the cache alone. A product of one tracker has none (R2).
  */
-internal fun Application.productPage(trackers: List<Reached>, store: LocalStore, notice: Notice, today: () -> LocalDate = LocalDate::now) {
+internal fun Application.productPage(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights? = null, today: () -> LocalDate = LocalDate::now) {
     routing {
         get("/product") {
             if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
@@ -69,11 +69,14 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
                     .map { one.said(message(it.value.first, one.profile.deliveryTracker.provider)) }
             }
             val said = notice.take()
+            // What one tracker alone cannot show: the insights about two or more (insights § Where an insight is shown).
+            val block = insights.block(call, store) { insight -> insight.items.distinctBy { it.ref.tracker }.size > 1 }
             call.respondHtml {
                 pageHead(message("product.pageTitle"))
                 page("/product", call.viewer, WIDE) {
                     pageTitle(message("product.heading"), line = null) { refreshButton("/product", emptyList()) }
                     lastNotice(said, call.viewer)
+                    block?.invoke(this)
                     trackerTable(rows)
                     waitingTable(waits, (trackers - listed(trackers).toSet()).mapNotNull { it.name })
                     if (lacks.isNotEmpty()) {

@@ -516,7 +516,8 @@ taken alone.
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
   the administrator, R32), each with its reason. A product of one tracker has no such page, and its address answers
   404.
-  - In lot 1, the page has the trackers, then "Waiting for another tracker", then what the providers lack (R47).
+  - In lot 1, the page has the block of the insights about two trackers or more (`insights.md` R3), the trackers,
+    then "Waiting for another tracker", then what the providers lack (R47).
   - The trackers are the delivery trackers, in the order of the profile. "Open" counts the open work items of the
     cache. "Closed, 4 weeks" counts those closed in the last 28 days, today included, whether they were delivered or not
     (R12). "Next release" is the open milestone that comes first by due date, an overdue one included, those without a

@@ -219,7 +219,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 #### The dashboard of a version
 
 - **R17.** When the page of work items is filtered on a release (`backlog.md` R2) that a milestone or a work item
-  names, HERMES shows the dashboard of that version under the figures of the page, above its panels and its filters
+  names, HERMES shows the block of the insights that the release holds (`insights.md` R3), then the dashboard of that
+  version, under the figures of the page, above its panels and its filters
   (`backlog.md` R1), whatever the other filters (FCS-07): "Version <title>"; under it, a line in the secondary
   colour: the risk in its chip, with the overlaps of R16, "starts on <start date>" when the milestone has one, "due
   on <due date>" with the days as in R16, or "no due date", and "Open in the tracker" linked to the address of the

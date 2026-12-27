@@ -130,12 +130,13 @@ data class ForecastSettings(
 data class BacklogSettings(val staleDays: Int = 30, val listLength: Int = STUCK_LISTED)
 
 /**
- * What HERMES points out (insights R17): the insights shown on their page, the open work items that one must hold to be pointed
+ * What HERMES points out (insights R17): the insights shown on their page and at most on another (R3), the open work items that one must hold to be pointed
  * out (K1), the labels that mean "postponed" (K2), and the kinds never shown.
  */
 @Serializable
 data class InsightSettings(
     val shown: Int = 5,
+    val perPage: Int = 2,
     val holdsAtLeast: Int = 3,
     val postponed: List<String> = emptyList(),
     val hidden: List<String> = emptyList(),
@@ -487,6 +488,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("backlog.listLength", ValueType.INTEGER, required = false, minimum = 1),
     ProfileRule("insights", ValueType.OBJECT, required = false),
     ProfileRule("insights.shown", ValueType.INTEGER, required = false, minimum = 1, maximum = 20),
+    ProfileRule("insights.perPage", ValueType.INTEGER, required = false, minimum = 0, maximum = 5),
     ProfileRule("insights.holdsAtLeast", ValueType.INTEGER, required = false, minimum = 2, maximum = 50),
     texts("insights.postponed", required = false),
     ProfileRule("insights.hidden", ValueType.STRINGS, required = false, minLength = 1, minItems = 0, allowed = InsightKind.entries.map { it.name }),

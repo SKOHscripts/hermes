@@ -363,6 +363,10 @@ page ends with what HERMES checks, and says what it could not check and why. It 
 how many insights the page shows, and the checks to leave out. The rules are in the
 [insights specification](../spec/insights.md).
 
+"To do", "Milestones", the page of a release, the report of a theme and "Product" show, above their list, the
+insights that are about what they list ("Product": those about two trackers or more): two at most, or what
+`insights.perPage` says (0 for none), each with its fact, what HERMES suggests and its first button.
+
 Until you set a password, anyone who reaches the application can do everything in it: a chip "No password", in the
 header of every page, says so and leads to the page that sets one, which creates the role "Admin". From then on,
 people sign in: they choose a role and enter its password, and stay signed in for 14 days. On the "Roles" page, the
