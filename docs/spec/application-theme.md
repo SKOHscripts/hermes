@@ -77,8 +77,8 @@ no value of its own and nothing fetched from elsewhere.
   its line, the path of a file, breaks. A card of the application, the card of a table and a group of fields, has
   the hairline edge of the theme's cards (theme R12). Under its title, a page that reads the project names it and
   its tracker in one line, in the secondary colour.
-- **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was
-  followed, it is shown at the scroll position it was left at (CFG-35).
+- **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was followed,
+  it is shown at the scroll position it was left at (CFG-35).
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and loses
   its boxes and its fields, and the links to an edit page go with them. A folded panel or a menu (R13) that holds
   such forms and neither a link nor a table goes with them: its name would open on nothing. The gate refuses them in
@@ -111,7 +111,7 @@ no value of its own and nothing fetched from elsewhere.
   colour of the text otherwise (parts of FCS-29 and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the team"
   on "To do", "Create the draft" on "Release notes" and "Save" on a draft, "Record the link" on "Links", "Synchronise
-  everything" on "Synchronise", "Save the profile" on "Settings", "Save the role" on "Roles", "Save" on the edit page
+  everything" on "Synchronise", "Save the settings" on "Settings", "Save the role" on "Roles", "Save" on the edit page
   of a work item (`backlog.md` R8), "Sign in" on the sign-in page and "Create the administrator" on the first start.
   Every other button is neutral. The main button is in sight when the page opens (R28). A page that only reads has no
   main button, and a button that deletes is never the main one.
@@ -360,16 +360,17 @@ no value of its own and nothing fetched from elsewhere.
   that HERMES refused before the tracker was asked failed too: a date or a priority that cannot be read, a name
   that lacks, a box to tick that was not, a link that exists already, a dry run forced at the start that a form
   tries to turn. So did, on the other pages, what could not be done: a draft of a release note or one of its
-  parents that could not be read, a role that was refused, a secret that the keyring refused, a passphrase that
-  was not changed, a file or a copy of the learning base that could not be saved or restored, an address of the
-  share link that was refused, a workbook that could not be read.
+  parents that could not be read, a role that was refused, a profile that was refused or that could not be
+  written, a secret that the keyring refused, a passphrase that was not changed, a file or a copy of the learning
+  base that could not be saved or restored, an address of the share link that was refused, a workbook that could
+  not be read.
 - **R28.** What a page is there for is on its first screen, when it is opened on the demo in a window of 1280 by 800
   and of 960 by 1000. On "Work items", the first row of the list is wholly inside the window (`backlog.md` R1); on "To
   do", the explanation of how the list is built is (`work-queues.md` R32). The main button of a page (R9) is inside
   the same windows: beside the title on "Synchronise" (R10); in the panel "New link" above the tables on "Links"
   (`links.md` R3); and, where it ends a form longer than the window, in a bar that stays at the bottom of the window
-  while the page scrolls: "Save the profile" on "Settings", where the bar follows the form of the profile, which its
-  button names, so that it shows from the top of the page, above the secrets; "Save" on the edit page of a work item
+  while the page scrolls: "Save the settings" on "Settings", where the bar follows the form, which its button names, so
+  that it shows from the top of the page, whatever stands above the form; "Save" on the edit page of a work item
   (`backlog.md` R8); and the folded panel of the selection on "Work items" (`backlog.md` R11). A main button in a
   folded panel is in sight when the line that opens its panel is. The bar has the raised ground and the shadow of what
   floats, the width of the page, and is drawn above the header of a table and under an open menu; a field that takes
@@ -482,8 +483,8 @@ no value of its own and nothing fetched from elsewhere.
   (`ThemeTest.kt::mutesTheProjectLine`); the learning page, with the path of its copies, measured in Chromium at 360 px,
   not wider than the screen (manual check, 2026-12-25); the pages looked at in Firefox at 1280 and 360 px, light and
   dark (manual check, listed in the pull request).
-- R6: the position kept after a form and after a link to the same page, not after a link to another page
-  (manual check with the script run on a stand-in page, listed in the pull request).
+- R6: the position kept after a form and after a link to the same page, not after a link to another page (manual check
+  with the script run on a stand-in page, listed in the pull request).
 - R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it, with
   a folded panel and a menu that hold nothing else, and the banner follows the header
   (`ThemeTest.kt::hidesTheFormsOfASharedView`).
@@ -617,8 +618,8 @@ no value of its own and nothing fetched from elsewhere.
   of the edit page of a work item inside the window, and the bar of "Work items" and of the edit page still inside it
   once the page is scrolled to its middle (`tools/layout_check.mjs`, pass "first screen", which names the page, the
   window and the distance when it fails, and measures the button of "Settings" when the page has one: the demo keeps
-  no profile file, and shows no form); the bar of "Settings" after the form of the profile, with the button that names
-  it (`SettingsPageTest.kt::keepsSaveInSight`); the stylesheet keeps the bar at the bottom, on the raised ground,
+  no profile file, and shows no form); the bar of "Settings" after its form, with the button that names it
+  (`SettingsPageTest.kt::keepsSaveInSight`); the stylesheet keeps the bar at the bottom, on the raised ground,
   above a table header and under a menu
   (`tools/test_application_theme.py::ApplicationThemeTest.test_bar_stays_at_the_bottom`; the panels above a list on
   one row, by the test of R11); the eight pages looked at in light and dark at 1280 and 360 px, with the keyboard on

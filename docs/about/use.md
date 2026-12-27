@@ -34,19 +34,18 @@ on the home page, for your applications menu to open it, and add `--no-window` w
    without ([Encrypt your data](#encrypt-your-data)). It also writes your profile, the file that tells HERMES your
    tracker and your words: a copy of the example, in `~/.config/hermes/profile.json`. If you come from the Python
    version, bring your own profile first: see [Move from the Python version](#move-from-the-python-version).
-2. Open "Settings". Under "Secrets", type the token of your tracker and press "Save the secrets": a personal access token
-   of GitLab with the scope `api`, or one of GitHub that may read the issues of the repository. HERMES stores it in the
-   keyring of your session.
-3. On the same page, under "deliveryTracker", give the provider, the address and the project of your tracker, then press
-   "Save the profile". The other sections of the example hold invented labels, names and addresses: write yours, or clear
-   the box "present" of the sections you do not use.
+2. Open "Settings". Under "Secrets", type the token of your tracker: a personal access token of GitLab with the scope
+   `api`, or one of GitHub that may read the issues of the repository. Under "deliveryTracker", give the provider, the
+   address and the project of your tracker. Then press "Save the settings", once for all: HERMES stores the token in the
+   keyring of your session, and the rest in your profile. The other sections of the example hold invented labels, names
+   and addresses: write yours, or clear the box "present" of the sections you do not use.
    For a repository of GitHub, the provider is `github`, the address `https://api.github.com` and the project
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
    writes nothing to GitHub. An issue closed as "not planned" or as a duplicate counts as closed, never as delivered;
    on GitLab, name in `notDelivered` the labels that say so, such as `["duplicate"]`.
-4. Press "Quit" and start `hermes` again: what you saved applies. Then open "Work items" and press "Refresh":
+3. Press "Quit" and start `hermes` again: what you saved applies. Then open "Work items" and press "Refresh":
    HERMES reads your project. Reading writes nothing to the tracker.
-5. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
+4. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
    everything, writes nothing to your tracker, and lists what it would have written. Read the list, correct the profile
    and start again until it is right, then press "Turn the dry run off" on the same page.
 
@@ -268,9 +267,9 @@ The rules are in the [roles and permissions specification](../spec/roles-permiss
 
 The "Settings" page changes your profile without an editor: one field per key, by sections, a box for each part
 that a profile may leave out, and under each name a sentence that says what it changes and what applies when you
-leave it blank. Saving checks the whole profile as a start does; with a problem nothing is saved and
-each problem is written under its field. The file as it was is kept next to it, with ".bak" after its name. The
-same page stores the token of each tracker in the keyring of your session, or clears it, and never shows it. What
+leave it blank. The same page stores the token of each tracker in the keyring of your session, or clears it, and never
+shows it. One button saves all that you typed. It checks the whole profile as a start does: with a problem the file
+stays as it is and each problem is written under its field; a token is stored all the same. The file as it was is kept next to it, with ".bak" after its name. What
 you save applies at the next start of HERMES. When the home page says that a token is missing, `hermes --check-keyring`
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
 [settings specification](../spec/settings.md).

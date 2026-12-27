@@ -3,13 +3,14 @@
 _Role: the settings page: where the settings of an installation live, the form that changes the profile, the
 secrets kept in the keyring, and the command that says what the keyring holds. Files covered:
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SettingsPage.kt`. Tests: `SettingsPageTest.kt`,
-`LaunchTest.kt`._
+`RolesPagesTest.kt`, `LaunchTest.kt`._
 
 Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155), the sentence of each
-setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288). The home page is `skeleton.md` R11. The
-profile, its keys and its checks are in `skeleton.md` and in the domain specs it names; the roles are in
+setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one press that saves all on 2026-12-27
+(#346). The home page is `skeleton.md` R11. The profile,
+its keys and its checks are in `skeleton.md` and in the domain specs it names; the roles are in
 `roles-permissions.md`.
-Tickets: #23, #155, #203, #288, #347.
+Tickets: #23, #155, #203, #288, #346, #347.
 
 ## 1. Business need
 
@@ -33,9 +34,11 @@ changes without opening a specification.
 #### The settings page
 
 - **R1.** `GET /settings`, for "own settings", says where the settings live: the profile file and the data
-  folder. It then shows the secrets (R5), the entry of the applications menu (`desktop.md` R5) and, for "settings and roles", the form of the profile (R2) and a link
-  to the roles. In a demo, which has no profile file and no keyring, it says "The demo has no settings to
-  change." and shows no form (CFG-01, CFG-02, CFG-29).
+  folder. It then shows, in this order, the secrets (R5); for "settings and roles", the profile (R2); the entry of the
+  applications menu (`desktop.md` R5); and, for "settings and roles", the encryption of the installation
+  (`encryption.md` R9, R11) and a link to the roles. One form holds all that its button saves: for "settings and roles"
+  the secrets and the profile are one form, whose button is "Save the settings" (R3). In a demo, which has no profile
+  file and no keyring, it says "The demo has no settings to change." and shows no form (CFG-01, CFG-02, CFG-29).
 - **R2.** The form of the profile has one section per part of the profile, in the order of the profile's keys:
   "General" for the keys of the first level, then one per object of the first level, each a folded panel of the
   theme (`application-theme.md` R11). Each key has one field,
@@ -51,13 +54,21 @@ changes without opening a specification.
   key that HERMES no longer uses (`skeleton.md` R6), a text under "Profile" says so: what replaces the key, that a
   save takes it out (R3), and which version of WALL-E still needs it.
 - **R3.** `POST /settings/profile`, for "settings and roles", builds a profile from the form and checks it as a
-  profile is checked at start. With a problem, it saves nothing and answers 400 with the form as it was sent,
-  each problem under the field of its key, the others at the top, and the sections that have one opened.
-  Without problem, it keeps the file as it was under its name followed by ".bak", writes the new file in one
-  move, without the keys that HERMES no longer uses, and says "Settings saved: restart HERMES to apply them." When the
-  name of the profile changes, the secrets that the keyring holds under the former name are copied under the new one,
-  where the next start looks for them; an account that already holds a secret keeps it. A number that is not one is a
-  problem of its field, as any other (CFG-25, CFG-28).
+  profile is checked at start, then does what the form asks of the secrets (R5), whatever became of the profile (CFG-25,
+  CFG-28).
+  - *Without problem*, it keeps the file as it was under its name followed by ".bak", writes the new file in one move,
+    without the keys that HERMES no longer uses, and says "Settings saved: restart HERMES to apply them.", followed by
+    "Secrets: 1 stored, 0 cleared." when the form held a secret or a ticked box. A form that says what the file
+    already says leaves the file and its copy as they are; without any secret either, the page says "Nothing was
+    changed."
+  - *With a problem*, it leaves the file as it is and answers 400 with the form as it was sent. The page starts with a
+    notice of failure (`application-theme.md` R27), "Nothing was saved: 2 settings are refused." Each problem
+    is under the field of its key, and the sections that have one are opened. A page never sends a secret back, so
+    those typed are stored all the same, and the notice becomes "The profile was not saved: 2 settings are refused.
+    Secrets: 1 stored, 0 cleared." A number that is not one is a problem of its field, as any other.
+  - *When the name of the profile changes*, the secrets that the keyring holds under the former name are copied under
+    the new one, where the next start looks for them; an account that already holds a secret keeps it. A secret typed
+    in the same form goes under the new name, whatever is there, and a box "Clear" clears the one of the former name.
 - **R4.** A setting saved applies at the next start of the application: the page says so under its heading
   (CFG-26).
 - **R7.** Under the name of each key, before its field, the form says in one or two sentences what the key changes
@@ -79,15 +90,18 @@ changes without opening a specification.
 
 #### The secrets
 
-- **R5.** The page lists the secrets of the profile: the token of the delivery tracker, and the key of the
-  request tracker when the profile names one. For each it says, under its name, "defined in the keyring", "given by the
-  variable <name>" when the environment gives it, or "not defined", with what the keyring answered when it gave
-  no secret; then a field that never shows the secret, and a box "Clear". `POST /settings/secrets`, for "own
-  settings", stores in the keyring each secret typed, without the white space around it (`skeleton.md` R8), deletes from
-  it each secret whose box is ticked, and
-  leaves the others; it says what it did and "restart HERMES to apply", or what the keyring refused. The accounts are
-  those of the name that the profile file gives, which the next start reads. A secret
-  is never written to a file by HERMES (CFG-03, CFG-10, CFG-27).
+- **R5.** The page lists the secrets of the profile: the token of the delivery tracker, and the key of the request
+  tracker when the profile names one. For each it says, under its name, "defined in the keyring", "given by the
+  variable <name>" when the environment gives it, or "not defined", with what the keyring answered when it gave no
+  secret; then a field that never shows the secret, and a box "Clear". A save stores in the keyring each secret typed,
+  without the white space around it (`skeleton.md` R8), deletes from it each secret whose box is ticked, and leaves the
+  others. It says "Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.", or "Nothing was
+  changed."; when the keyring refuses, the notice is one of failure that says "1 secret was not changed, the keyring
+  refused: <its answer>." before what was saved, and what could be saved is. The secrets are in the form of the profile
+  when the page shows one (R1, R3). Otherwise, for "own settings" alone, for a profile that lists its trackers or whose
+  file cannot be read, they have a form of their own, with one button, "Save the secrets", and
+  `POST /settings/secrets`, for "own settings". The accounts are those of the name that the profile file gives, which
+  the next start reads. A secret is never written to a file by HERMES (CFG-03, CFG-10, CFG-27).
 
 #### The diagnostic
 
@@ -115,22 +129,27 @@ changes without opening a specification.
 
 - **The profile file changed by hand while the page is open**: the form sent replaces it; the copy ".bak" holds
   what it replaced.
-- **The profile file cannot be written**: nothing changes and the page says why.
-- **No keyring** (no Secret Service): the page says what the keyring answered next to each secret, and storing
-  fails with the same answer; the environment variables stay the way to run without a keyring.
+- **The profile file cannot be written**: it stays as it is and the page says why at its top, with the form as it was
+  sent; the secrets typed are stored all the same (R3).
+- **No keyring** (no Secret Service): the page says what the keyring answered next to each secret, and storing fails
+  with the same answer, while the profile is saved all the same (R5); the environment variables stay the way to run
+  without a keyring.
 - **A form sent from another site** is refused (`work-queues.md` R34).
 
 ### Non-functional requirements
 
 - **Security.** No page, no message and no line of the diagnostic shows a secret or its beginning; a secret
-  typed travels in the body of a form only. The profile file keeps the rights it had.
+  typed travels in the body of a form only, and its field asks the browser not to fill in a password it knows
+  (`autocomplete="new-password"`), such as the one of the sign-in page. The profile file that a save writes is for its
+  owner alone to read (rights 600).
 - The form asks nothing of a tracker.
 - **Accessibility.** Each field has its key as its label and its sentence as its description (`aria-describedby`).
 
 ### Success criteria
 
 - R1: the page of a profile file, its two paths, and the page of a demo
-  (`SettingsPageTest.kt::showsTheSettings`).
+  (`SettingsPageTest.kt::showsTheSettings`); the order of its parts, for a profile with a form and for one without
+  (`SettingsPageTest.kt::ordersThePage`).
 - R2: the fields of each kind with the values of the example profile, the sections and the boxes; the example
   profile sent back as the form shows it gives the same profile
   (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`); for a product, no form, and a form
@@ -138,8 +157,12 @@ changes without opening a specification.
   empty, saved so from a blank field (`SettingsPageTest.kt::savesAnEmptyList`).
 - R2, R3: a key no longer used, named with what replaces it for both forms of the profile, left out by a save and
   kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
-- R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals with their fields,
-  the file untouched; a file that cannot be written (`SettingsPageTest.kt::savesTheProfile`).
+- R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted, each
+  under its field, the file untouched; a file that cannot be written
+  (`SettingsPageTest.kt::savesTheProfile`).
+- R3, R5: one press for a change and a secret; a secret alone, which leaves the copy; nothing changed; the secrets
+  stored when the profile is refused, and the profile saved when the keyring refuses
+  (`SettingsPageTest.kt::savesAllInOnePress`).
 - R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box;
   the text that applies to each blank word of the steering block is the code's own
   (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
@@ -147,8 +170,8 @@ changes without opening a specification.
   use and name them (`BacklogPageTest.kt::followsTheWindowsOfTheProfile`,
   `MilestonesPageTest.kt::saysTheWeeksOfTheProfile`, `ToDoPageTest.kt::switchesTheDueDatesOff`).
 - R5: the three states, a secret stored, cleared and left, the white space around it, the keyring that refuses, and no
-  secret in any page
-  (`SettingsPageTest.kt::keepsTheSecrets`).
+  secret in any page (`SettingsPageTest.kt::keepsTheSecrets`); one button for an administrator, and one for "own settings" alone
+  (`RolesPagesTest.kt::givesOneButtonToSaveTheSettings`).
 - R3, R5: the secrets of a profile saved under another name, one typed afterwards, and an account that holds another
   (`SettingsPageTest.kt::keepsTheSecretsOfARenamedProfile`).
 - R6: the lines of the diagnostic for each state, without any secret (`LaunchTest.kt::checksTheKeyring`).
@@ -176,8 +199,9 @@ changes without opening a specification.
 ### Design
 
 `app`, `SettingsPage.kt`: `fieldValue`, what a field shows for a key of a profile; `profileOf`, the profile that
-a form describes, as JSON; `settingsPage`, the page and its two forms; `checkKeyring`, the lines of R6. The form
-and its reading both walk `PROFILE_RULES`, so they cannot differ on a key. `Keyring` (`Token.kt`) gains `delete`.
+a form describes, as JSON; `settingsPage`, the page, its form and, in `Keyring.save`, what a form asks of the secrets
+with the words of the notice, for the two routes; `checkKeyring`, the lines of R6. The form and its reading both walk
+`PROFILE_RULES`, so they cannot differ on a key. `Keyring` (`Token.kt`) gains `delete`.
 `settingHelp` gives the sentence of a key, `settings.help.<key>` in the two catalogues (R7); the names that a value
 holds between braces, such as `{id}`, are arguments of the sentence, as braces mean something in a pattern. A key no
 longer used has its own, `settings.retired.<key>` (R2).
@@ -191,7 +215,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | Interface | Detail |
 |---|---|
 | `GET /settings` | The page (R1, R2, R5). |
-| `POST /settings/profile` | Fields `v:<key>`, the value of a key, and `has:<key>`, the box of an optional object (R3). |
+| `POST /settings/profile` | Fields `v:<key>`, the value of a key, `has:<key>`, the box of an optional object, and those of `POST /settings/secrets` (R3, R5). |
 | `POST /settings/secrets` | Fields `token`, `requestKey`, and the boxes `clear:token`, `clear:requestKey` (R5). |
 | `hermes --check-keyring [--profile PATH]` | The diagnostic (R6). |
 
@@ -199,7 +223,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 
 | Requirement | Code | Tests |
 |---|---|---|
-| R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt` |
+| R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt` |
 | R8 | `Profile.kt` (`ForecastSettings`, `BacklogSettings`, `WorkQueueSettings`), `ReleasePages.kt`, `BacklogPage.kt`, `ToDoPage.kt` | `ProfileTest.kt`, `BacklogPageTest.kt`, `MilestonesPageTest.kt`, `ToDoPageTest.kt` |
 | R7 | `SettingsPage.kt::settingHelp`, `messages.properties`, `messages_fr.properties`, `app.css` | `SettingsPageTest.kt::saysWhatEachSettingIsFor` |
 | R6 | `SettingsPage.kt`, `Main.kt` | `LaunchTest.kt` |
@@ -208,9 +232,26 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 
 - **A form drawn from the rule table**, not a page written key by key: the profile has some ninety keys, and
   each domain adds its own. A key added comes with its field, and a test fails until it has its sentence (R7).
+- **One form and one button for all that the page saves** (2026-12-27, #346): the secrets and the profile had a form
+  each. Whoever typed a token and pressed the button of the profile, the blue one, lost the token without a word, and
+  needed 3 restarts to read a first project, or 1 at best. The menu entry and the encryption stand under the form,
+  since their buttons load the page again and lose what is typed. Rejected: two forms and a script that warns, as a
+  page works without script; the former order, with the fields of the secrets tied to the form of the profile by their
+  `form` attribute, since those buttons would stand between the two.
+- **The order of a save** (2026-12-27, #346): the file first, as the accounts follow the name it gives; then the
+  secrets ticked are cleared under the former name, the others follow the name, and those typed are stored under the
+  new one. Each secret is tried by itself, so that one refusal does not lose the other. The key typed for a request
+  tracker that the same save takes out of the profile is stored where it was.
+- **A secret typed is stored even when the profile is refused** (2026-12-27, #346): the page that comes back cannot hold
+  it, and it would have to be typed again after each refusal. "Nothing was saved" is said only when nothing was.
+- **A form that says what the file says leaves the file** (2026-12-27, #346): whoever stores a token sends the whole
+  form, and writing the same profile again would replace the copy ".bak", the only way back. The form of a file that
+  holds a key no longer used differs from it, so a press for a token alone takes that key out too (R2).
 - **A blank list is written `[]` when the profile must hold it and may hold it empty** (2026-12-27, #347): it wrote no
   key, and the check refused a profile that the page had no way to correct. Rejected: making these keys optional,
   which changes the format of the file for a matter of form.
+- **"new-password" on the fields of the secrets** (2026-12-27, #346): browsers do not follow "off" on a password
+  field, and the password of the sign-in page, filled in without a word, would be stored as the token at each save.
 - **The windows are keys of the profile, each in the object of what it changes** (2026-12-26, #276), as the reference
   had them as settings. The weeks and the days start at 2: a window of one week measures the week, not the pace of the
   team.

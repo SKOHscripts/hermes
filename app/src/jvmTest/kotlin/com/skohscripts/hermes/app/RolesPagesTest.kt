@@ -58,6 +58,7 @@ class RolesPagesTest {
     private val store = LocalStore.open(directory.resolve("hermes.db"))
     private val roles = RoleStore(store, rounds = 1000)
     private val everything = Permission.entries
+    private val keyring = MemoryKeyring()
 
     @AfterTest
     fun close() = store.close()
@@ -70,6 +71,7 @@ class RolesPagesTest {
             homePage()
             backlogPage(example, store, notice)
             linksPage(example, store, notice, LinkSync(example, store, writing(example, store)))
+            settingsPage(example, File("../profiles/example.json").copyTo(directory.resolve("profile.json").toFile(), overwrite = true).toPath(), directory, emptyMap(), keyring, notice)
         }
         check(createClient { followRedirects = false })
     }
@@ -282,6 +284,24 @@ class RolesPagesTest {
             assertEquals(everything.map { it.key }.toSet(), seen.last(), path)
         }
         assertEquals(both, writes { import(admin) })
+    }
+
+    /** settings R5: a role that has "own settings" alone has one button on the settings page, for the secrets, and no profile; the administrator has one too, which saves both. */
+    @Test
+    fun givesOneButtonToSaveTheSettings() = pages { client ->
+        roles.save(mapOf("Admin" to roles.role(everything, "admin-pass"), "Reader" to roles.role(READER, "reader-pass")))
+        val reader = client.signIn("Reader", "reader-pass")
+        suspend fun page(cookie: String) = client.page("/settings", cookie).bodyAsText().substringAfter("<main")
+        fun buttons(html: String) = Regex("<button type=\"submit\"[^>]*>([^<]*)</button>").findAll(html).map { it.groupValues[1] }.toList()
+        val own = page(reader)
+        assertEquals(listOf("Save the secrets"), buttons(own))
+        assertFalse("<h2>Profile</h2>" in own, own)
+        assertEquals(listOf("Save the settings"), buttons(page(client.signIn("Admin", "admin-pass"))))
+
+        assertEquals(HttpStatusCode.Forbidden, client.form("/settings/profile", "token" to "typed", cookie = reader).status)
+        assertEquals(emptyMap(), keyring.secrets)
+        assertEquals(HttpStatusCode.SeeOther to "/settings", client.form("/settings/secrets", "token" to "typed", cookie = reader).goesTo())
+        assertEquals(mapOf("example/delivery-tracker" to "typed"), keyring.secrets)
     }
 
     /** roles-permissions R12, R13, R14, R15: the roles page lists the roles, their rights and their state in chips, and who can do what; its form creates a role from a preset, from the boxes or as a reader, and replaces one; the last administrator is neither deleted nor demoted; the roles are exported without any password. */

@@ -351,12 +351,12 @@ class ThemeTest {
             running.stop()
         }
         assertEquals(emptyList(), err)
-        // The settings of a profile kept in a file, which a demo has not: "Save the profile".
+        // The settings of a profile kept in a file, which a demo has not: "Save the settings".
         val folder = createTempDirectory("theme-settings")
         val text = File("../profiles/example.json").readText()
         testApplication {
             application { settingsPage(parseProfile(text), folder.resolve("profile.json").also { Files.writeString(it, text) }, folder, emptyMap(), MemoryKeyring(), Notice()) }
-            assertEquals(listOf("Save the profile"), main(client.get("/settings").bodyAsText()))
+            assertEquals(listOf("Save the settings"), main(client.get("/settings").bodyAsText()))
         }
     }
 
