@@ -64,7 +64,7 @@ reason in the issue (owner, 2026-12-22). The release 1.0.0 ends Phase 6.
 |---|---|---|---|
 | 0. Framing | Decisions, glossary, scenarios | Decisions recorded, especially the UI architecture | done |
 | 1. Inventory | One inventory per domain, feature IDs | Every feature confirmed with its usage frequency | done |
-| 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | done; the writes were compared at the cutover (#28) |
+| 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | done, but for LNK-11 and RPT-14 (reasons in `docs/spec/conformance.md`); the writes were compared at the cutover (#28) |
 | 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | done |
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | done; the checks on the owner's machine are in #28 |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | done; the owner accepted the differences left (#28) |
