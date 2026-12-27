@@ -404,7 +404,7 @@ private fun FlowContent.releaseView(model: ToDoModel, plan: ReleasePlan) = fold(
                             for (number in group.items) {
                                 li {
                                     style = BULLET
-                                    releaseLine(model, plan, number)
+                                    releaseLine(model, number)
                                 }
                             }
                         }
@@ -416,7 +416,7 @@ private fun FlowContent.releaseView(model: ToDoModel, plan: ReleasePlan) = fold(
 }
 
 /** A line of the view by release (work-queues R39): the item, its marks, its title, its state, its assignees and what it still waits for. */
-private fun FlowContent.releaseLine(model: ToDoModel, plan: ReleasePlan, number: Long) {
+private fun FlowContent.releaseLine(model: ToDoModel, number: Long) {
     val planned = model.planned.getValue(number)
     item(model, number)
     val marks = listOfNotNull(
@@ -432,15 +432,9 @@ private fun FlowContent.releaseLine(model: ToDoModel, plan: ReleasePlan, number:
     +model.items[number]?.title.orEmpty()
     +" · ${if (planned.blocked) message("theme.line.blocked") else planned.workflowState ?: message("theme.line.noState")}"
     +" · ${planned.assignees.joinToString().ifEmpty { message("report.unassigned") }}"
-    val blockers = plan.openBlockers[number].orEmpty()
-    if (blockers.isEmpty() && planned.requestBlockers.isEmpty()) return
-    +" · "
-    span {
-        style = WARNING
-        +"${message("line.blockedBy")} "
-        references(blockers) { item(model, it, WARNING) }
-        if (blockers.isNotEmpty() && planned.requestBlockers.isNotEmpty()) +", "
-        references(planned.requestBlockers) { request(model, it) }
+    blockedBy(model, number)?.let {
+        +" · "
+        it()
     }
 }
 
@@ -550,48 +544,46 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
         +(plan.queues.map { "${it.count} ${message("queue.${it.queue.name}").lowercase()}" } + message("list.waiting", plan.waitingCount)).joinToString(" · ")
     }
 
-    // How the list is built comes after the list, as the last part of what a copy takes (work-queues R32): a mail
-    // starts with the work and ends with the method.
-    fun how() {
+    // How the list is built comes first, as in the reference (work-queues R32): whoever reads the list, here or in a
+    // mail, starts with the initiatives and their shares.
+    p {
+        style = HEADING
+        +message("how.heading")
+    }
+    if (named) {
         p {
-            style = HEADING
-            +message("how.heading")
+            style = "margin: 0 0 4px;"
+            +message("how.initiatives")
         }
-        if (named) {
-            p {
-                style = "margin: 0 0 4px;"
-                +message("how.initiatives")
-            }
-            ol {
-                style = BULLETS
-                for (index in plan.initiatives.indices.toList() + null) {
-                    li {
-                        style = BULLET
-                        strong { +initiative(index) }
-                        if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
-                        +colon()
-                        +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
-                    }
+        ol {
+            style = BULLETS
+            for (index in plan.initiatives.indices.toList() + null) {
+                li {
+                    style = BULLET
+                    strong { +initiative(index) }
+                    if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
+                    +colon()
+                    +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
                 }
             }
         }
-        ul {
-            style = BULLETS
-            fun rule(key: String, full: Boolean = false, vararg arguments: Any) = li {
-                if (full) fullOnly()
-                style = BULLET
-                +message(key, *arguments)
-            }
-            rule("how.queues", full = true)
-            if (named) rule("how.sharing")
-            val dueSoon = model.profile.workQueues?.dueSoonDays ?: 0
-            if (dueSoon > 0) rule("how.order", false, dueSoon) else rule("how.orderNoDueDate")
-            rule(if (named) "how.blockersInitiative" else "how.blockers")
-            rule("how.deferred")
-            if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
-            rule("how.optional")
-            rule("how.waiting", full = true)
+    }
+    ul {
+        style = BULLETS
+        fun rule(key: String, full: Boolean = false, vararg arguments: Any) = li {
+            if (full) fullOnly()
+            style = BULLET
+            +message(key, *arguments)
         }
+        rule("how.queues", full = true)
+        if (named) rule("how.sharing")
+        val dueSoon = model.profile.workQueues?.dueSoonDays ?: 0
+        if (dueSoon > 0) rule("how.order", false, dueSoon) else rule("how.orderNoDueDate")
+        rule(if (named) "how.blockersInitiative" else "how.blockers")
+        rule("how.deferred")
+        if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
+        rule("how.optional")
+        rule("how.waiting", full = true)
     }
 
     for (queue in plan.queues) {
@@ -695,7 +687,6 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
             }
         }
     }
-    how()
 }
 
 /** The header and the lines of a queue, one column per datum (work-queues R27). */
@@ -768,7 +759,7 @@ private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boo
     }
 }
 
-/** What explains the place of a line (work-queues R27), its parts separated by " · ". */
+/** What ties a line to other items (work-queues R27), its parts separated by " · "; nothing for a line on its own. */
 private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
     val parts = mutableListOf<FlowContent.() -> Unit>()
     val unblocks = line.line.unblocks
@@ -784,19 +775,26 @@ private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
             item(model, source)
         }
     }
-    if (line.blockedBy.isNotEmpty()) {
-        parts += {
-            span {
-                style = WARNING
-                +"${message("line.blockedBy")} "
-                references(line.blockedBy) { item(model, it, WARNING) }
-            }
-        }
-    }
-    line.line.daysInState?.let { days -> parts += { +message("line.daysInState", days) } }
+    blockedBy(model, line.line.item)?.let { parts += it }
     parts.forEachIndexed { index, part ->
         if (index > 0) +" · "
         part()
+    }
+}
+
+/** "blocked by" and all that [number] still waits for, work items then requests (work-queues R27, R39); `null` when it waits for nothing. */
+private fun blockedBy(model: ToDoModel, number: Long): (FlowContent.() -> Unit)? {
+    val items = model.releases?.openBlockers?.get(number).orEmpty()
+    val requests = model.planned[number]?.requestBlockers.orEmpty()
+    if (items.isEmpty() && requests.isEmpty()) return null
+    return {
+        span {
+            style = WARNING
+            +"${message("line.blockedBy")} "
+            references(items) { item(model, it, WARNING) }
+            if (items.isNotEmpty() && requests.isNotEmpty()) +", "
+            references(requests) { request(model, it) }
+        }
     }
 }
 

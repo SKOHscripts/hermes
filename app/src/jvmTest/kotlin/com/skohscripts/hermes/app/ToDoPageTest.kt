@@ -231,7 +231,8 @@ class ToDoPageTest {
         assertEquals(listOf("#10", "Title 10", "", "", "unblocks #11 · priority for #12"), rowOf(plain, "#10"))
         assertEquals(listOf("#13", "<b>Bold</b> & co", "Solvable", "2026-03-01 (overdue)", "unblocks #14"), rowOf(plain, "#13"))
         assertEquals(listOf("#14", "Title 14", "", "", "blocked by #13"), rowOf(plain, "#14"))
-        assertEquals(listOf("#15", "Title 15", "2026-12-31", "in its state for 8 days"), rowOf(plain, "#15"))
+        // Nothing ties #15 to another item: its last cell is empty, its days in the state are not said.
+        assertEquals(listOf("#15", "Title 15", "2026-12-31", ""), rowOf(plain, "#15"))
         assertTrue("&lt;b&gt;Bold&lt;/b&gt; &amp; co" in plain)
         assertTrue(Regex("<strong style=\"[^\"]+\">2026-03-01</strong>").containsMatchIn(plain))
         assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/10\" style=\"color: $ACCENT;\">#10</a>" in plain, plain)
@@ -245,12 +246,29 @@ class ToDoPageTest {
         assertEquals("Platform", rowOf(named, "#12")[0])
         assertEquals("Reporting", rowOf(named, "#13")[0])
         // #11 comes from #12, which its dependencies cell names already.
-        assertEquals(listOf("Platform", "#11", "Title 11", "", "", "unblocks #12"), rowOf(named, "#11"))
+        assertEquals(listOf("Platform", "#11", "Title 11", "", "", "unblocks #12 · blocked by #10"), rowOf(named, "#11"))
         assertTrue("Next to start (5) Platform 3, Reporting 2" in visible(named), visible(named))
         assertTrue("Development (1)" in visible(named))
 
         val cut = visible(client.get("/to-do?limit=2").bodyAsText())
         assertTrue("+ 3 more, in the same order." in cut, cut)
+    }
+
+    /** work-queues R27: a line names all that its item still waits for, work items then requests, whatever its state. */
+    @Test
+    fun saysWhatEachLineStillWaitsFor() = pages { client ->
+        cache(
+            item(1, "state::ready"),
+            item(2, "state::doing", blockedBy = "#1 #4 https://requests.example.org/issues/101", assignee = "ana"),
+            item(3, "state::ready", blockedBy = "https://requests.example.org/issues/102"),
+            item(4, "state::doing", assignee = "ana", open = false),
+            item(5, "state::blocked", blockedBy = "#1"),
+        )
+        val html = client.get("/to-do").bodyAsText()
+        assertEquals(listOf("#2", "Title 2", "", "blocked by #1 , Request #101"), rowOf(html, "Title 2"))
+        assertEquals(listOf("#3", "Title 3", "", "blocked by Request #102"), rowOf(html, "Title 3"))
+        assertEquals(listOf("#5", "Title 5", "", "blocked by #1"), rowOf(html, "Title 5"))
+        assertTrue("<a href=\"https://requests.example.org/issues/102\" style=\"color: $RED;\">Request #102</a>" in html, html)
     }
 
     /** work-queues R28: the waiting list is a table of blockers, linked when their address is known, with the items they hold. */
@@ -396,7 +414,7 @@ class ToDoPageTest {
         }
     }
 
-    /** work-queues R32: the list explains its initiatives with their shares and the rules of the planner, after the queues, the waiting list and the inconsistencies, inside what a copy takes. */
+    /** work-queues R32: the list explains its initiatives with their shares and the rules of the planner, between its summary and its queues, inside what a copy takes. */
     @Test
     fun explainsHowTheListIsBuilt() {
         // A queue, a waiting item and an inconsistency (in progress without assignee), so that every part of the list is there.
@@ -404,12 +422,9 @@ class ToDoPageTest {
         pages { client ->
             val html = client.get("/to-do").bodyAsText()
             val list = html.substringAfter("<div id=\"plan-copy\"").substringBefore("<details")
-            val places = listOf("<caption", "Waiting (1)", "Inconsistencies to fix", "How this list is built").map { list.indexOf(it) }
+            val places = listOf("3 open work items", "How this list is built", "<caption", "Waiting (1)", "Inconsistencies to fix").map { list.indexOf(it) }
             assertTrue(places.all { it >= 0 } && places == places.sorted(), "$places")
-            // The explanation ends the list: no table and no other heading follow it, and the list closes on its last rule.
-            val how = list.substringAfter("How this list is built")
-            assertFalse("<table" in how || "font-weight: bold" in how, how)
-            assertTrue(Regex("</ul>\\s*</div>\\s*$").containsMatchIn(list), list.takeLast(300))
+            val how = list.substringAfter("How this list is built").substringBefore("<div")
             // Both copies take it: only the two rules that speak of the whole list are left out of the short one.
             assertEquals(2, Regex("data-full-only").findAll(how).count(), how)
             assertFalse(Regex("<p data-full-only=\"\"[^>]*>\\s*How this list is built").containsMatchIn(list))

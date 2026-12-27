@@ -10,10 +10,10 @@ embedded. Files covered:
 `app/src/jvmMain/resources/release-note.js`. Tests: `ReleaseNotesTest.kt`, `ReleaseNotePdfTest.kt`,
 `ReleaseNotesPageTest.kt`, `ConformanceReplayTest.kt`, `tools/test_release_note_script.py`._
 
-Status: the drafts implemented on 2026-12-19 (#141), the export as a PDF and its embedded images on 2026-12-19
-(#142); the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24; the parents added
-to a draft, the save as it is typed and the PDF in the look of the suite (#213), on 2026-12-24. Tickets: #20, #141,
-#142, #204, #213.
+Status: the drafts implemented on 2026-12-19 (#141), the export as a PDF and its embedded images on 2026-12-19 (#142);
+the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24; the parents added to a draft,
+the save as it is typed and the PDF in the look of the suite (#213), on 2026-12-24; the size of an image left out of
+the PDF (#316), on 2026-12-27. Tickets: #20, #141, #142, #204, #213, #316.
 
 ## 1. Business need
 
@@ -156,11 +156,12 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   secondary text, the separator, the fill and the accent. The text is set in Noto Sans, the print font of the suite
   (`docs/spec/theme.md` R10 of SKOHscripts/wip), embedded in the file with its bold and its italics, so that it
   prints the same on every machine; code keeps the monospace built into the format.
-- **R13.** When HERMES prints a text of a draft, the summary, the text of a section or the final section, it
-  renders its Markdown: headings, lists, bold, links, tables, code blocks, quotes, and a line end inside a
-  paragraph as a line break; the HTML the text holds is kept as it is, as the texts come from the owner's own
-  tracker and edits. A cell of the header table renders the Markdown of one line, so that it may hold a link
-  (REL-20).
+- **R13.** When HERMES prints a text of a draft, the summary, the text of a section or the final section, it renders
+  its Markdown: headings, lists, bold, links, tables, code blocks, quotes, and a line end inside a paragraph as a line
+  break; the HTML the text holds is kept as it is, as the texts come from the owner's own tracker and edits. The
+  attributes in braces that a tracker writes right after a Markdown image, such as `{width=600 height=400}`, are not
+  printed: the image keeps its own size, never wider than the text. A cell of the header table renders the Markdown of
+  one line, so that it may hold a link (REL-20).
 - **R14.** When HERMES prints a text of a draft, it first embeds its images: for each Markdown image and each HTML
   `img` of the summary, of the included sections and of the final section, it reads the file and puts it in the
   page in place of its address; the draft itself is not changed. An upload of the tracker,
@@ -250,8 +251,11 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   feet with the page count, a section left out, and one image of the size embedded
   (`ReleaseNotePdfTest.kt::rendersThePdf`); the four faces embedded, and a ligature, a typographic apostrophe, Greek
   and Cyrillic printed as written (`ReleaseNotePdfTest.kt::embedsThePrintFont`).
-- R13: each construct and the HTML kept (`ReleaseNotePdfTest.kt::rendersTheMarkdown`); a link in a cell of the
-  header table (`ReleaseNotePdfTest.kt::laysOutTheNote`).
+- R13: each construct and the HTML kept (`ReleaseNotePdfTest.kt::rendersTheMarkdown`); the attributes of an image left
+  out in a paragraph, a link and a table, the other braces and a code span kept
+  (`ReleaseNotePdfTest.kt::leavesOutTheSizeOfAnImage`), and none in the texts of the PDF
+  (`ReleaseNotePdfTest.kt::rendersThePdf`); a link in a cell of the header table
+  (`ReleaseNotePdfTest.kt::laysOutTheNote`).
 - R14: the fixture `release-notes/imageSources.json`, replayed; a Markdown and an HTML image embedded, the second
   source, one read for two references, and the three kinds left as they are, with the counts
   (`ReleaseNotePdfTest.kt::embedsTheImages`); through the page, an upload read with the token, an image of another
@@ -394,6 +398,10 @@ its creation and of its last save beside it.
 - **commonmark for the Markdown** (2026-12-19, #142): the reference uses a Markdown library with tables, fenced
   code and line breaks; commonmark with its tables extension and a soft break rendered as a line break gives the
   same constructs. Rejected: a renderer of our own.
+- **The size written after an image is left out, not applied** (2026-12-27, #316): GitLab writes it after each image
+  pasted in a text. The reference reads it and prints the image at its own size, bounded by the width of the text, and
+  the owner found their notes right but for this text beside the images. Rejected: the image extension of commonmark,
+  which would give the image that size, and so change images the owner accepts.
 - **The headings of a text are printed smaller than those of the page** (2026-12-19, #142): the "## Comments" of a
   section would else look like a part of the note.
 - **The export prints the draft as saved**: an edit that is not saved is not in the PDF, and the page says so. Where

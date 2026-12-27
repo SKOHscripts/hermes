@@ -360,20 +360,19 @@ no value of its own and nothing fetched from elsewhere.
   parents that could not be read, a role that was refused, a secret that the keyring refused, a passphrase that
   was not changed, a file or a copy of the learning base that could not be saved or restored, an address of the
   share link that was refused, a workbook that could not be read.
-- **R28.** What a page is there for is on its first screen. On "Work items" and on "To do", opened on the demo in a
-  window of 1280 by 800 and of 960 by 1000, the first row of the list is wholly inside the window (`backlog.md` R1,
-  `work-queues.md` R32). The main button of a page (R9) is inside the same windows: beside the title on
-  "Synchronise" (R10); in the panel "New link" above the tables on "Links" (`links.md` R3); and, where it ends a
-  form longer than the window, in a bar that stays at the bottom of the window while the page scrolls: "Save the
-  profile" on "Settings", where the bar follows the form of the profile, which its button names, so that it shows
-  from the top of the page, above the secrets; "Save" on the edit page of a work item (`backlog.md` R8); and the
-  folded panel of the selection on "Work items" (`backlog.md` R11). A main button in a folded panel is in sight
-  when the line that opens its panel is. The bar has the
-  raised ground and the shadow of what floats, the width of the page, and is drawn above the header of a table and
-  under an open menu; a field that takes the focus is scrolled clear of it; at the end of the page it rests in its
-  place in the form.
-  An open panel in a bar takes half the height of the window at most and scrolls past that; a row that takes the
-  focus is scrolled clear of it.
+- **R28.** What a page is there for is on its first screen, when it is opened on the demo in a window of 1280 by 800
+  and of 960 by 1000. On "Work items", the first row of the list is wholly inside the window (`backlog.md` R1); on "To
+  do", the explanation of how the list is built is (`work-queues.md` R32). The main button of a page (R9) is inside
+  the same windows: beside the title on "Synchronise" (R10); in the panel "New link" above the tables on "Links"
+  (`links.md` R3); and, where it ends a form longer than the window, in a bar that stays at the bottom of the window
+  while the page scrolls: "Save the profile" on "Settings", where the bar follows the form of the profile, which its
+  button names, so that it shows from the top of the page, above the secrets; "Save" on the edit page of a work item
+  (`backlog.md` R8); and the folded panel of the selection on "Work items" (`backlog.md` R11). A main button in a
+  folded panel is in sight when the line that opens its panel is. The bar has the raised ground and the shadow of what
+  floats, the width of the page, and is drawn above the header of a table and under an open menu; a field that takes
+  the focus is scrolled clear of it; at the end of the page it rests in its place in the form. An open panel in a bar
+  takes half the height of the window at most and scrolls past that; a row that takes the focus is scrolled clear of
+  it.
 
 ### Business rules and data
 
@@ -608,17 +607,17 @@ no value of its own and nothing fetched from elsewhere.
   (`ThemeTest.kt::saysWhenANoticeFailed`); each action that fails is read as an alert by the test of its own
   requirement, in its spec; the edit of a work item whose link write failed while the rest was written
   (`BacklogEditTest.kt::saysALinkThatCouldNotBeWritten`).
-- R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items", above its bar,
-  and of "To do", and the main button of "Synchronise", of "Links", by the line of its panel, and of the edit page
-  of a work item inside the window, and the bar of "Work items" and of the edit page still inside it once the page
-  is scrolled to its middle (`tools/layout_check.mjs`, pass "first screen", which names the page, the window and
-  the distance when it fails, and measures the button of "Settings" when the page has one: the demo keeps no
-  profile file, and shows no form); the bar of "Settings" after the form of the profile, with the button that
-  names it (`SettingsPageTest.kt::keepsSaveInSight`); the stylesheet keeps the bar at the bottom, on the raised
-  ground, above a table header and under a menu
-  (`tools/test_application_theme.py::ApplicationThemeTest.test_bar_stays_at_the_bottom`; the panels above a list
-  on one row, by the test of R11); the eight pages looked at in
-  light and dark at 1280 and 360 px, with the keyboard on "Settings" (manual check, listed in the pull request).
+- R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items", above its bar, the
+  explanation of the list of "To do", and the main button of "Synchronise", of "Links", by the line of its panel, and
+  of the edit page of a work item inside the window, and the bar of "Work items" and of the edit page still inside it
+  once the page is scrolled to its middle (`tools/layout_check.mjs`, pass "first screen", which names the page, the
+  window and the distance when it fails, and measures the button of "Settings" when the page has one: the demo keeps
+  no profile file, and shows no form); the bar of "Settings" after the form of the profile, with the button that names
+  it (`SettingsPageTest.kt::keepsSaveInSight`); the stylesheet keeps the bar at the bottom, on the raised ground,
+  above a table header and under a menu
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_bar_stays_at_the_bottom`; the panels above a list on
+  one row, by the test of R11); the eight pages looked at in light and dark at 1280 and 360 px, with the keyboard on
+  "Settings" (manual check, listed in the pull request).
 
 ### Out of scope
 
@@ -1065,7 +1064,8 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   band, so the chip is told by its word, at more than 4.5:1 on its own ground, not by its edge.
 - **What is used first, what explains after** (owner, 2026-12-25, #242, #245): the order of "Work items" and of
   "To do" (`backlog.md`, `work-queues.md`, § Decisions), and the panels of a list on one row. R28 makes it a
-  measure, on the two windows the audit used, so that a later block cannot push the list down unnoticed.
+  measure, on the two windows the audit used, so that a later block cannot push the list down unnoticed. On "To do"
+  the owner took the explanation back above the list on 2026-12-27 (#317), and R28 measures the explanation there.
   Rejected: measuring a phone too: there the list starts under the filters whatever the order, about 900 px down.
 - **A bar at the bottom of the window for a long form** (2026-12-25, #245): the button of "Settings" stood under
   thirty fields, and the form of the selection under a list without an end. Sticking, not fixed: at the end of the

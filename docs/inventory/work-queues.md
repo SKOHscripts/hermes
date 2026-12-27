@@ -47,8 +47,8 @@ These are the features of this domain in the reference implementation (Python, `
 
 ## Decisions
 
-- **Reference defects are fixed, not reproduced** (owner, 2026-12-18): the rewrite corrects QUE-31. The corrected behaviour is written in the
-  domain's spec, and the parity oracle does not pin the defect ([conformance spec](../spec/conformance.md)).
+- **Reference defects are fixed, not reproduced** (owner, 2026-12-18). QUE-31 is settled by the owner on 2026-12-27:
+  the days in the state are not shown ([work queues spec](../spec/work-queues.md), § Decisions).
 
 ## Done when
 

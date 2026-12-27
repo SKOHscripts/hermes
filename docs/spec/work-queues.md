@@ -19,9 +19,9 @@ the page, `ToDoPage.kt`, `ToDoView.kt` and `Texts.kt` of `app/src/jvmMain/kotlin
 `conformance/fixtures/work-queues/` in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its settings and its copies (#86); the
-plan by release, its capacity panel and its view on 2026-12-23 (#178). The explanation of the list after the list
-and the figures that lead to their queue (R32, R40 as rewritten) implemented on 2026-12-25 (#245).
-Tickets: #80, #86, #178, #245.
+plan by release, its capacity panel and its view on 2026-12-23 (#178). The figures that lead to their queue (R40 as
+rewritten) implemented on 2026-12-25 (#245); the explanation before the queues and the column of the dependencies alone
+(R27, R32 as rewritten) on 2026-12-27 (#317). Tickets: #80, #86, #178, #245, #317.
 
 ## 1. Business need
 
@@ -82,9 +82,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   same plan.
 - **R8.** When HERMES gives a line of a queue, it gives with the item what explains its place (QUE-03): the items it
   unblocks directly, in the order of R7; the item its urgency comes from (R6), or none; whether its due date is
-  passed; the number of days since it entered its state, or nothing when that day is unknown (QUE-31: the reference
-  computed it and never showed it; the page shows it); and whether it is in the solvable state that the profile names
-  (QUE-12).
+  passed; the number of days since it entered its state, or nothing when that day is unknown (QUE-31: the page does not
+  show it, as in the reference, § Decisions); and whether it is in the solvable state that the profile names (QUE-12).
 - **R9.** When HERMES gives the waiting list, it groups the items of the blocked state by what they wait for (QUE-04):
   each work-item blocker that is not lifted (open and not in a near-final state, or not among the items read, the item
   itself left out), and each request blocker that is not lifted. An item that waits for several blockers is in the
@@ -191,11 +190,11 @@ the plan, where the product owner sets the initiatives and copies the list for t
   followed by "via #<n>" when it comes from an unblocked item that the line does not name already (R14); "Item",
   "#<number>" linking to its web address; "Title", as text; "Solvable", only in a queue that shows the solvable column
   (R19), saying "Solvable" for the lines in that state (QUE-12); "Due date", the day, in bold and followed by
-  "(overdue)" when passed; "Dependencies", what explains the place of the line (the display of QUE-03), separated by " ·
-  ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock directly; "blocked
-  by #y" for a deferred line, the work items it waits for (R17); and "in its state for <n> days", or "in its state
-  since today", when the day it entered its state is known (R8, QUE-31). Under the table, "+ <h> more, in the same order." when
-  lines are left out by the limit.
+  "(overdue)" when passed; "Dependencies", what ties the item to others and nothing else (the display of QUE-03),
+  separated by " · ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock
+  directly; and "blocked by" with all that the item still waits for whatever its state, its work items then its requests
+  (R9), written as the blockers of R28. The cell of an item tied to no other is empty. Under the table, "+ <h> more, in
+  the same order." when lines are left out by the limit.
 - **R28.** When the plan has waiting groups, the page shows "Waiting (<count>): by blocker, " followed by "the first
   initiative first" when initiatives are kept and "the most penalising first" otherwise, then a table (QUE-30):
   "Initiative", only when initiatives are kept; "Blocker", a work item as in R27, linked when it is cached or when
@@ -218,12 +217,12 @@ the plan, where the product owner sets the initiatives and copies the list for t
   as the position of its row, the rows of equal rank in their order; splits the themes on commas and semicolons;
   cleans the rows (R12); reads the weight of the other themes, empty for 0, unreadable for 1, negative for 0; keeps
   the result for the project; and redirects (303) to `/to-do`. Nothing is written to the tracker.
-- **R32.** When the plan has open items, the page explains how the list is built, after the list: under the title "How
-  this list is built", after the queues, the waiting list and the inconsistencies (R27 to R29), as the last part of what
-  a copy takes: the initiatives in order, each with its themes and "about <p> % of the places of each queue", or "after
-  the others" for a weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of
-  the queues, the sharing, the order inside a theme with the due-soon window unless it is 0, the urgency a blocker
-  takes, the deferred items, the solvable column, the optional items, the waiting list).
+- **R32.** When the plan has open items, the page explains how the list is built, before the queues: under the title
+  "How this list is built", between the summary line (R26) and the first queue (R27), in what both copies take: the
+  initiatives in order, each with its themes and "about <p> % of the places of each queue", or "after the others" for a
+  weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of the queues, the
+  sharing, the order inside a theme with the due-soon window unless it is 0, the urgency a blocker takes, the deferred
+  items, the solvable column, the optional items, the waiting list).
 - **R33.** When the user presses "Copy for the team", the browser copies the list of R26 to R29 and R32, in the order
   of the page, as rich text and as plain text (QUE-15); when they press "Copy next developments and analyses", it
   copies the same with the title "Next developments and analyses, by priority: as of <today>", without the summary
@@ -451,8 +450,10 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R26: the title with today, the summary with and without optional items
   (`ToDoPageTest.kt::summarisesThePlan`).
 - R27: each column, the initiative column only with initiatives, "via", the solvable column, an overdue date, each
-  part of the dependencies cell, the days in the state, the lines left out, markup in a title shown as text
-  (`ToDoPageTest.kt::showsEachQueueAsATable`).
+  part of the dependencies cell, an empty one although the day it entered its state is known, the lines left out, markup
+  in a title shown as text (`ToDoPageTest.kt::showsEachQueueAsATable`); an item in progress that waits for a work item
+  and a request, one that waits for a request without the blocked state, a closed blocker left out
+  (`ToDoPageTest.kt::saysWhatEachLineStillWaitsFor`).
 - R28: both headings, a cached blocker, an unknown one with and without the address, a request with and without the
   address, the groups left out (`ToDoPageTest.kt::showsTheWaitingList`).
 - R29: the kinds with their counts and links (`ToDoPageTest.kt::listsTheInconsistenciesOnThePage`).
@@ -462,8 +463,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   reorder, an unreadable rank, themes split and cleaned, the three readings of the other weight, kept per project
   (`ToDoPageTest.kt::keepsTheInitiatives`).
 - R32: the initiatives with their shares, a weight of 0, the rules, with and without initiatives, and their place
-  after the inconsistencies, inside what both copies take (`ToDoPageTest.kt::explainsHowTheListIsBuilt`); the first
-  row of the first queue on the first screen (`application-theme.md` R28).
+  between the summary and the queues, inside what both copies take (`ToDoPageTest.kt::explainsHowTheListIsBuilt`); the
+  whole explanation on the first screen (`application-theme.md` R28).
 - R33: the two buttons, the parts marked for the full copy and for the short one, inline styles on the copied
   elements, in no colour but those of the theme, the script (`ToDoPageTest.kt::marksWhatEachCopyTakes`); the copy
   itself is the acceptance step A1.
@@ -622,13 +623,21 @@ least one character, and every list holds strings of at least one character:
 - **"Refresh" only reads** (accepted by the owner, 2026-12-26, #28): in the reference, the same button runs the whole
   synchronisation, writes included. Here the synchronisation has its own page (`dependencies.md` R30), so that a
   person can read fresh data without notifying anybody.
-- **The list first, how it is built after it** (owner, 2026-12-25, #242, #245): reopens the place of R32, "between
-  the summary and the queues". The explanation is read once and stood before every reading of the list: the first
-  line to handle was 863 px down a window of 1280 by 800. It stays in what a copy takes, at its end: a mail starts
-  with the work and ends with the method. Rejected: a folded panel, which a copy would take closed or not at all;
-  leaving the explanation out of the copy, when the team asks how the order was made. The names of the figures
-  lead to their queue lower on the page, as those of "Links" lead to their list: a place on the page, not a second
-  way to filter, which `backlog.md` rejected for its own figures.
+- **How the list is built comes first again** (owner, 2026-12-27, #317): reopens the order of 2026-12-25 (#242, #245),
+  which put the list first to bring up the first line to handle, 863 px down a window of 1280 by 800. Under the whole
+  list, the explanation was taken for missing: whoever reads the list looks first for the initiatives and their shares,
+  where the reference has them. What it costs: the first line to handle is below the first screen again, on the page as
+  in a mail. The names of the figures, above, lead to each queue, as those of "Links" lead to their list: a place on the
+  page, not a second way to filter, which `backlog.md` rejected for its own figures. Rejected: a folded panel, which a
+  copy would take closed or not at all; leaving the explanation out of the copy, when the team asks how the order was
+  made.
+- **The last column holds dependencies only** (owner, 2026-12-27, #317): it settles QUE-31. The days in the state stood
+  on every line, and hid the few that wait for something. They still break a tie (R7), and "Stuck work items" lists them
+  where they matter, on the page of work items (`forecast.md` R24). The planner still counts them (R8), as the parity
+  fixtures ask.
+- **"Blocked by" on every line that still waits** (2026-12-27, #317), as in the reference (QUE-03). The first version
+  said it for the deferred lines only: an item in progress held by a request had an empty cell, and was only listed
+  among the inconsistencies.
 - **Thirteen fixed queues, fed by the profile** (2026-12-19). The queues and their order are the planner's; the
   profile says which workflow states feed the seven queues that a state can feed. The parity fixtures were exported
   in this shape. Rejected: a free list of queues in the profile, each with its traits: no instance asks for it, and

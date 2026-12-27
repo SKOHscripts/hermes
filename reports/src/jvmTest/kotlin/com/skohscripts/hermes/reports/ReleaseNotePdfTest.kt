@@ -115,10 +115,34 @@ class ReleaseNotePdfTest {
         }
     }
 
-    /** release-notes R12: the PDF has the texts of the note, the two feet of each page, the name of the note and the page with the page count, and the image of a `data:` address. */
+    /** release-notes R13: the attributes in braces that GitLab writes right after an image are not printed, in a paragraph, a table or a link; any other brace is. */
+    @Test
+    fun leavesOutTheSizeOfAnImage() {
+        val html = markdown(
+            """
+            ![shot](a.png "Title"){width=600 height=400} then text
+
+            [![linked](b.png){width="75%"}](https://example.org) {kept} ![last](c.png) {apart}
+
+            | A |
+            |---|
+            | ![cell](d.png){height=20px} |
+
+            `![code](e.png){width=10}`
+            """.trimIndent(),
+        )
+        for (part in listOf(
+            "<img src=\"a.png\" alt=\"shot\" title=\"Title\" /> then text", "<img src=\"b.png\" alt=\"linked\" /></a> {kept} <img src=\"c.png\" alt=\"last\" /> {apart}",
+            "<td><img src=\"d.png\" alt=\"cell\" /></td>", "<code>![code](e.png){width=10}</code>",
+        )) {
+            assertTrue(part in html, "missing: $part in $html")
+        }
+    }
+
+    /** release-notes R12, R13: the PDF has the texts of the note, the two feet of each page, the name of the note and the page with the page count, and the image of a `data:` address, without its size in braces. */
     @Test
     fun rendersThePdf() {
-        val bytes = pdf(releaseNoteHtml(note.copy(intro = "## Scope\n\nWhat the version brings.", extra = "![shot]($data)\n\n" + "Filler paragraph.\n\n".repeat(120)), texts))
+        val bytes = pdf(releaseNoteHtml(note.copy(intro = "## Scope\n\nWhat the version brings.", extra = "![shot]($data){width=24 height=12}\n\n" + "Filler paragraph.\n\n".repeat(120)), texts))
         assertEquals("%PDF", bytes.decodeToString(0, 4))
         Loader.loadPDF(bytes).use { document ->
             val text = PDFTextStripper().getText(document).replace(Regex("\\s+"), " ")
@@ -130,7 +154,7 @@ class ReleaseNotePdfTest {
             )) {
                 assertTrue(part in text, "missing: $part in $text")
             }
-            assertFalse("Hidden" in text)
+            assertFalse("Hidden" in text || "width=" in text)
             val images = document.pages.flatMap { page -> page.resources.xObjectNames.map { page.resources.getXObject(it) }.filterIsInstance<PDImageXObject>() }
             assertEquals(listOf(48 to 24), images.map { it.width to it.height })
         }
