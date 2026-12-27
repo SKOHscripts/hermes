@@ -247,7 +247,7 @@ class SettingsPageTest {
         }
     }
 
-    /** settings R5: each secret says where it comes from and is never shown; the form stores what is typed, deletes what is ticked and leaves the rest; what the keyring refuses is said. */
+    /** settings R5: each secret says where it comes from and is never shown; the form stores what is typed, without the white space around it, deletes what is ticked and leaves the rest; what the keyring refuses is said. */
     @Test
     fun keepsTheSecrets() {
         pages(env = mapOf(REQUEST_KEY_VARIABLE to "from-the-environment")) { client ->
@@ -260,7 +260,7 @@ class SettingsPageTest {
             assertFalse("from-the-environment" in html)
         }
         pages { client ->
-            assertEquals(HttpStatusCode.SeeOther, client.form("/settings/secrets", listOf("token" to "glpat-secret-1", "requestKey" to "")).status)
+            assertEquals(HttpStatusCode.SeeOther, client.form("/settings/secrets", listOf("token" to " glpat-secret-1\r\n", "requestKey" to "")).status)
             assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1"), keyring.secrets)
             val html = client.get("/settings").bodyAsText()
             assertParts(html, "<p role=\"status\">Secrets: 1 stored, 0 cleared: restart HERMES to apply.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">defined in the keyring</span>", "Key of the request tracker<br><span class=\"qualifier\">not defined</span>")
@@ -271,7 +271,7 @@ class SettingsPageTest {
             client.form("/settings/secrets", listOf("token" to "ignored", "clear:token" to "on"))
             assertEquals(mapOf("example/request-tracker" to "key-2"), keyring.secrets)
             assertEquals("Secrets: 0 stored, 1 cleared: restart HERMES to apply.", client.notice())
-            client.form("/settings/secrets", listOf("token" to "", "requestKey" to ""))
+            client.form("/settings/secrets", listOf("token" to "", "requestKey" to " \n"))
             assertEquals("No secret was typed or cleared: nothing was changed.", client.notice())
             assertEquals(HttpStatusCode.Forbidden, client.form("/settings/secrets", listOf("token" to "x"), origin = "https://evil.example").status)
 

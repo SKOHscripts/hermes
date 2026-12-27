@@ -87,7 +87,7 @@ class WallETest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** ci-robot R1: the address and project come from the options, else the pipeline's variables (a trailing slash, a numeric ID), else the profile. */
+    /** ci-robot R1: the address and project come from the options, else the pipeline's variables (a trailing slash, a numeric ID), else the profile; the white space around the token is left out. */
     @Test
     fun takesItsSettingsFromThePipeline() {
         val fake = FakeGitLab(TOKEN).apply {
@@ -104,7 +104,7 @@ class WallETest {
             clear()
             val profile = "build/wall-e-profile.json"
             writeFile(profile, readFile(PROFILE).replace("https://gitlab.example.org/api/v4", apiUrl).replace("example-group/example-project", "42"))
-            assertEquals(0, wallE("--profile", profile, env = mapOf("CI_API_V4_URL" to "", "CI_PROJECT_ID" to "", "GITLAB_TRIAGE_TOKEN" to TOKEN)))
+            assertEquals(0, wallE("--profile", profile, env = mapOf("CI_API_V4_URL" to "", "CI_PROJECT_ID" to "", "GITLAB_TRIAGE_TOKEN" to " $TOKEN\r\n")))
             assertTrue(out.last().startsWith("1 work item(s) read from 42: "), out.last())
         }
         assertEquals(emptyList(), err)
@@ -262,9 +262,11 @@ class WallETest {
         assertEquals(2, wallE(env = emptyMap()))
         assertEquals(listOf("wall-e: missing --profile, GITLAB_TRIAGE_TOKEN"), err)
         clear()
-        assertEquals(2, wallE("--profile", PROFILE, env = mapOf("GITLAB_TRIAGE_TOKEN" to "")))
-        assertEquals(listOf("wall-e: missing GITLAB_TRIAGE_TOKEN"), err)
-        clear()
+        for (nothing in listOf("", " \r\n")) {
+            assertEquals(2, wallE("--profile", PROFILE, env = mapOf("GITLAB_TRIAGE_TOKEN" to nothing)))
+            assertEquals(listOf("wall-e: missing GITLAB_TRIAGE_TOKEN"), err)
+            clear()
+        }
         assertEquals(2, wallE("--write"))
         assertEquals(listOf("wall-e: unknown option --write") + USAGE.lines(), err)
         clear()

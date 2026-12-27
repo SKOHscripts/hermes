@@ -69,7 +69,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 - **R8.** When the application starts, it takes the delivery tracker's token from the environment variable
   `HERMES_DELIVERY_TRACKER_TOKEN` when it is set and not empty, otherwise from the system keyring (service "HERMES",
-  account "<profile name>/delivery-tracker"). When neither holds one, or the keyring cannot be read, it says on its
+  account "<profile name>/delivery-tracker"). The white space around a token, line breaks included, is not part of it:
+  HERMES leaves it out, and a value of white space only is no token. When neither holds one, or the keyring cannot be
+  read, it says on its
   error output "no token for the delivery tracker of profile <name>: give it on the page "Settings", run `hermes token
   set` or set HERMES_DELIVERY_TRACKER_TOKEN" and, for an unreadable keyring, the keyring's error (CFG-03, keyring read
   only), then starts. It asks nothing of the tracker (`providers.md` R5), and the home page says to whoever has "own
@@ -79,9 +81,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   account "passphrase/<data directory>", the copy of the passphrase of an encrypted installation (`encryption.md`
   R10), which no start reads to open anything.
 - **R9.** When the owner runs `hermes token set [--tracker NAME] [--profile PATH]`, HERMES reads one line from the
-  standard input without echoing it when it is a terminal, stores it in the keyring under the account of R8, replacing
-  any previous one, and prints "Token stored in the keyring for profile <name>." `--tracker` names a tracker of a
-  product that lists several (`product.md` R6). An empty line stores nothing and stops with "empty token: nothing
+  standard input without echoing it when it is a terminal, stores it, without the white space around it, in the keyring
+  under the account of R8, replacing any previous one, and prints "Token stored in the keyring for profile <name>."
+  `--tracker` names a tracker of a product that lists several (`product.md` R6). A line that is empty, or of white space
+  only, stores nothing and stops with "empty token: nothing
   stored" (CFG-03, keyring write only).
 
 #### The application
@@ -259,11 +262,13 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `LaunchTest.kt::saysThatAKeyIsNoLongerUsed`.
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
 - R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::saysThatTheTokenIsMissing`,
-  `HomePageTest.kt::saysThatTheTokenIsMissing`, `LaunchTest.kt::startsWithoutProfileNorToken`.
+  `HomePageTest.kt::saysThatTheTokenIsMissing`, `LaunchTest.kt::startsWithoutProfileNorToken`; the white space around a
+  token (`TokenTest.kt::leavesOutTheWhiteSpaceAroundAToken`).
 - R24: the example copied, its pages open, a token typed there taken by the next start, which leaves the profile as it is
   (`LaunchTest.kt::startsWithoutProfileNorToken`); nothing created by the other commands nor for a `--profile` that names
   no file, and a folder that cannot be written (`LaunchTest.kt::stopsOnInvalidProfile`).
-- R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`.
+- R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`,
+  `TokenTest.kt::leavesOutTheWhiteSpaceAroundAToken`.
 - R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
   `LaunchTest.kt::refusesUnknownOptions`.
 - R11: the tiles in the order of the navigation, under its headings, the tile of a page that a role may not read,
@@ -517,6 +522,11 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   variable is the documented way there. `hermes token set` exists because the keyring has no other entry point until
   the settings page (CFG-10), and the account names java-keyring writes are not something to type by hand with
   `secret-tool`.
+- **The white space around a token or a key is left out, each time one is read** (2026-12-27): a copy and a file often
+  add a space or a line break at the end, and no tracker gives a secret that has one. When it is read and not only when
+  it is stored, since a variable is never stored and a keyring may hold one already. The keyring itself gives and takes
+  a text as it is: it also keeps the passphrase of an encrypted installation, where a space may count. Rejected:
+  refusing such a token, which asks the person for what HERMES can do.
 - **The writable-repository list of decision 0010 is not a key yet**: the skeleton writes nothing; the key arrives
   in Phase 7 (`providers.md` § Out of scope), with its guard in the connector's request layer.
 - **Texts the spec left open** (2026-12-18, at implementation), all on the standard error with exit 2 unless said:

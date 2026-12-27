@@ -44,9 +44,10 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 - **R1.** When WALL-E runs as `wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--max-reminders N]
   [--api-url URL] [--project ID_OR_PATH]`, it loads the profile at `PATH` (validated as `skeleton.md` R6 says, the
   `dependencies` object required, and a key no longer used said on the standard error, "wall-e: profile <path>: <key>:
-  no longer used, it can stay"), takes the token from `GITLAB_TRIAGE_TOKEN` only, the API address from `--api-url`, else
-  `CI_API_V4_URL`, else the profile's, and the project from `--project`, else `CI_PROJECT_ID`, else the profile's, an
-  empty variable counting as absent; it builds the GitLab connector with the Curl engine and the profile's managed
+  no longer used, it can stay"), takes the token from `GITLAB_TRIAGE_TOKEN` only, without the white space around it
+  (`skeleton.md` R8), the API address from `--api-url`, else `CI_API_V4_URL`, else the profile's, and the project from
+  `--project`, else `CI_PROJECT_ID`, else the profile's, an empty variable, or a token of white space only, counting as
+  absent; it builds the GitLab connector with the Curl engine and the profile's managed
   regions, and runs the dependency run with no request version (`dependencies.md` R24), so it never reads the request
   tracker and never creates a milestone (BOT-01, BOT-02, BOT-03, BOT-09).
 - **R2.** When WALL-E starts, it decides its mode from the `TRIAGE_DRY_RUN` variable alone (BOT-06): its value, trimmed
@@ -241,7 +242,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 
 ### Success criteria
 
-- R1: the address and project from the options, the variables or the profile; a real run against the synthetic
+- R1: the address and project from the options, the variables or the profile, and the white space around the token; a
+  real run against the synthetic
   tracker sends the run's writes (`WallETest.kt::takesItsSettingsFromThePipeline`,
   `WallETest.kt::runsTheDependencyRunForReal`); a profile without request tracker that holds a key no longer used keeps
   the requests of a description (`WallETest.kt::keepsTheRequestsOfADescription`).
