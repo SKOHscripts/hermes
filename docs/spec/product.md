@@ -22,7 +22,8 @@ reading of the history of every tracker (R8), "Synchronise everything" with its 
 and the page "History" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20), "To
 do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product" with its trackers, what
 waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on 2026-12-28,
-the weekly report with a block for each tracker (R43). Until every page reads several trackers (R43), a product of
+the weekly report with a block for each tracker (R43) and the sentence on a tracker read
+long before the others (R10). Until every page reads several trackers (R43), a product of
 more than one delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads
 one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until
 every page reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets:
@@ -227,7 +228,11 @@ taken alone.
   long is one that could not be read (R8). What the reading of a history keeps then, says, and when it goes on:
   `storage.md` R25, R26, R30.
 - **R10.** When a figure rests on a tracker last read more than 24 hours before the others, it says "<name> read on
-  <day>".
+  <day>". A page that counts over several trackers together says it once, under its title: the page of the work items,
+  "Categorise", "Themes" and "What HERMES sees". "The others" are the most recently read of the trackers that the page
+  counts: one that the filter or its parts leave out is not compared, and one that was never read has no day and
+  is not compared. "To do", "Milestones" and the weekly report add nothing up, and each tracker has its line of
+  the last refresh there. A product of one tracker never has the sentence (R2).
 - **R11.** When a work item was moved from a tracker of the product to another, HERMES keeps the one it became, and
   counts it once: with the day the first was created, and never as closed on the day it was moved. The move is known
   from the tracker (§ Business rules, what each provider gives). Where the tracker does not say it, two items with the
@@ -685,7 +690,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `GitHubPagesTest.kt::writesToARepositoryGivenAsWritable`; for WALL-E, the test of `ci-robot.md` R6).
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
   `ProductRefreshTest.kt::readsFourTrackersAtOnce`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
-  `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `::saysAnOldReading`); the history of every tracker, with one that
+  `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `ProductPagesTest.kt::saysAnOldReading`); the history of every tracker, with one that
   has none, two that fail and one cut by its limit (`ProductRefreshTest.kt::readsTheHistoryOfEveryTracker`); what a
   write reads again and what the histories give, recorded for their tracker alone
   (`ProductPagesTest.kt::recordsEachTrackerApart`); a synchronisation of trackers that hold the same numbers, with words
@@ -944,6 +949,7 @@ repeated for several.
 |------|------|-------|
 | R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/DryRun.kt`, `app/SyncPage.kt` | `ProductProfileTest.kt`, `ProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
 | R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `GitHubPagesTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
+| R10 | `app/ProductReader.kt` (`oldReadings`), `app/Theme.kt` (`oldReadingsLine`), `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/ThemesPage.kt`, `app/InsightsPage.kt` | `ProductPagesTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
 | R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `core/backlog/EntryDays.kt`, `core/learning/Record.kt`, `app/ProductLinks.kt`, `app/ProductReader.kt`, `app/Record.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `EntryDaysTest.kt`, `RecordRulesTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
@@ -1096,6 +1102,9 @@ repeated for several.
 - **A key of the profile says where an item without state goes** (2026-12-26, the owner's choice, R14): in the suite,
   no state label means ready, while in the reference profile it means "to qualify", which stays the default. Rejected:
   a label "ready" to add in the three repositories.
+- **The old reading is one sentence under the title** (2026-12-28, #257, R10): it is about every figure of the page, so
+  it stands once, above them. A tracker is compared with the most recent reading of those counted: compared with each
+  of the others, two trackers both left behind would hide each other. Set aside: the sentence in each card of figures.
 - **One block by tracker before one list** (2026-12-26, the owner's choice, R43): without the common scale of lot 2, a
   merged list would order states and priorities that nothing compares yet. Rejected: moving the scale to lot 1.
 - **The parts of a tracker are a setting, not a consequence of its role** (2026-12-26, the owner's choice, R48, decision

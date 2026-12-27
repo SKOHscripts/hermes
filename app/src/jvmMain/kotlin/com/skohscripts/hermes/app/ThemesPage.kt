@@ -190,12 +190,14 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
             val shown = overviews(kept)
             for (one in shown) if (one.failure != null) err("themes: ${one.of.said(message("themes.labelsFailed", one.failure.message))}")
             val lines = refreshTimes(shown.map { it.of }.ifEmpty { covered })
+            val old = withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) }
             val said = notice.take()
             call.respondHtml {
                 pageHead(message("themes.pageTitle"))
                 // The overview holds the table of the themes, a wide one (application-theme R18).
                 page("/themes", call.viewer, WIDE) {
                     pageTitle(message("themes.heading"), line = { projectLines(lines, { it.first }) { refreshed(it.second) } })
+                    oldReadingsLine(old)
                     notInThisPage(notHere)
                     if (shown.isNotEmpty() && without.isNotEmpty()) p(SECONDARY) { +message("themes.noneFor", without.joinToString(", ")) }
                     lastNotice(said)

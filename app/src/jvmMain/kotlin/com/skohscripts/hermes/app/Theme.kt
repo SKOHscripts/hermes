@@ -157,6 +157,11 @@ internal fun <T> P.projectLines(shown: List<T>, of: (T) -> Reached, more: P.(T) 
     more(one)
 }
 
+/** The trackers of a count that were read long before the others, under the title of its page (product R10); nothing when none was. */
+internal fun FlowContent.oldReadingsLine(said: List<String>) {
+    if (said.isNotEmpty()) p(SECONDARY) { +said.joinToString(" · ") }
+}
+
 /** The line that names what the profile keeps out of a page (product R48); nothing when it keeps nothing out. */
 internal fun FlowContent.notInThisPage(names: List<String>) {
     if (names.isNotEmpty()) p(SECONDARY) { +message("product.notHere", names.joinToString(", ")) }

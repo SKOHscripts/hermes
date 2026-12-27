@@ -57,6 +57,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.time.Clock
+import java.time.ZoneOffset
 import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -77,7 +79,8 @@ import kotlin.time.TestTimeSource
 
 /** The pages over a product of three trackers, app and lib, which HERMES writes to, and site, which it reads; each has a work item 12. */
 class ProductPagesTest {
-    private val store = LocalStore.open(createTempDirectory("product-pages").resolve("local.db"))
+    private val database = createTempDirectory("product-pages").resolve("local.db")
+    private val store = LocalStore.open(database)
     private val err = mutableListOf<String>()
     private val notice = Notice()
     private val names = listOf("app", "lib", "site")
@@ -132,6 +135,7 @@ class ProductPagesTest {
             toDoPage(trackers, store, notice, product.without(Part.QUEUES)) { LocalDate.parse("2026-03-18") }
             releaseNotesPages(trackers, store, notice, err::add, product.without(Part.RELEASES)) { "2026-03-18" }
             reportPage(trackers, store, notHere = product.without(Part.REPORT)) { LocalDate.parse("2026-03-18") }
+            insightsPage(Insights(trackers, store), store, notice, product.without(Part.BACKLOG))
             refreshRoute(trackers, store, notice, err::add)
             dryRunPages(trackers, store, notice)
             val first = trackers.first()
@@ -844,6 +848,33 @@ class ProductPagesTest {
             assertEquals(listOf("tracker=lib", "tracker=lib", "days=14"), hidden(kept))
             val range = client.get("/report?since=2026-03-01&until=2026-03-10").bodyAsText()
             assertEquals(listOf("since=2026-03-01", "until=2026-03-10"), hidden(range))
+        }
+    }
+
+    /** Keeps the cache of the tracker of that name as if it had been read [at] that instant. */
+    private fun readAt(name: String, at: Instant) = LocalStore.open(database, Clock.fixed(at, ZoneOffset.UTC)).use {
+        val (url, project) = "https://$name.example.org/api/v4" to "group/$name"
+        it.replaceProjectCache(url, project, store.workItems(url, project), store.milestones(url, project))
+    }
+
+    /** product R10: a page that counts over several trackers says which one was read more than 24 hours before the last read of those it counts, and no other page does. */
+    @Test
+    fun saysAnOldReading() {
+        val latest = Instant.parse("2026-03-18T09:00:00Z")
+        val old = latest.minusSeconds(24 * 3600 + 1)
+        readAt("app", latest)
+        readAt("lib", latest.minusSeconds(24 * 3600))
+        readAt("site", old)
+        val said = "site read on ${dayOf(old)}"
+        pages { client ->
+            for (address in listOf("/work-items", "/categorisation", "/themes", "/insights")) {
+                val html = visible(client.get(address).bodyAsText())
+                assertTrue(said in html && "lib read on" !in html && "app read on" !in html, "$address $html")
+            }
+            // "lib" and "site" are a second apart; a tracker that the filter leaves out is not compared.
+            for (address in listOf("/work-items?tracker=lib&tracker=site", "/work-items?tracker=app&tracker=lib", "/categorisation?tracker=lib&tracker=site", "/themes?tracker=site", "/to-do", "/milestones", "/report")) {
+                assertFalse(" read on " in visible(client.get(address).bodyAsText()), address)
+            }
         }
     }
 

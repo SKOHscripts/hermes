@@ -139,10 +139,12 @@ internal fun Application.categorisationPage(
             val triages = withContext(Dispatchers.IO) {
                 criteria.filterKeys { it.keptBy(query.trackers) }.map { (one, own) -> triage(one, own, store.workItemsOf(one), query.missing?.let(joined::getOrNull), query, day) }
             }
+            val old = withContext(Dispatchers.IO) { store.oldReadings(triages.map { it.of }) }
             call.respondHtml {
                 pageHead(message("categorise.pageTitle"))
                 page("/categorisation", call.viewer) {
                     pageTitle(message("categorise.heading"), { projectLines(triages.map { it.of }.ifEmpty { covered }, { it }) })
+                    oldReadingsLine(old)
                     notInThisPage(notHere)
                     if (triages.isNotEmpty() && without.isNotEmpty()) p(SECONDARY) { +message("categorise.noneFor", without.joinToString(", ")) }
                     lastNotice(shown)
