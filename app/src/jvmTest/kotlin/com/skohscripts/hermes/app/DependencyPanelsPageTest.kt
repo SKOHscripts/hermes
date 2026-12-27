@@ -60,7 +60,7 @@ class DependencyPanelsPageTest {
         check(createClient { followRedirects = false }.get("/themes").bodyAsText())
     }
 
-    private fun panel(html: String) = html.substringAfter("<details class=\"fold\"><summary>Dependencies", "").substringBefore("</details>")
+    private fun panel(html: String) = html.substringAfter("<details class=\"fold\" id=\"dependencies\"><summary>Dependencies", "").substringBefore("</details>")
 
     /**
      * dependencies R37: the folded panel lists the open items that declare a blocker, over the whole cache, with what

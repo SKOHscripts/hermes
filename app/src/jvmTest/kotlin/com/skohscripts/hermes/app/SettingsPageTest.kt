@@ -312,8 +312,8 @@ class SettingsPageTest {
                     settingsPage(example, file, folder, emptyMap(), keyring, Notice(), door, MenuOffer(LinuxEntry(Path.of("/opt/hermes/bin/hermes"), folder), store))
                 }
                 val html = client.get("/settings").bodyAsText()
-                assertEquals(listOf("Secrets", "Profile", "Applications menu", "Encryption"), Regex("<h2>([^<]*)</h2>").findAll(html).map { it.groupValues[1] }.toList(), content)
-                assertTrue("<a href=\"/roles\">" in html.substringAfter("<h2>Encryption</h2>"), html)
+                assertEquals(listOf("Secrets", "Profile", "Applications menu", "Encryption"), Regex("<h2[^>]*>([^<]*)</h2>").findAll(html).map { it.groupValues[1] }.toList(), content)
+                assertTrue("<a href=\"/roles\">" in html.substringAfter(">Encryption</h2>"), html)
                 // One form holds what its button saves: nothing else is sent, nor loses what was typed.
                 assertEquals(if (content == text) 0 else 1, Regex("Save the secrets").findAll(html).count(), html)
             }

@@ -157,7 +157,7 @@ internal fun Application.categorisationPage(
                     figures(counts, joined)
                     choices(counts, joined, query, names)
                     val rows = triages.flatMap { one -> one.rows.map { TriageRow(one, it) } }.sortedWith(compareBy(triageOrder(query.leastFilled)) { it.row })
-                    if (rows.isEmpty()) empty(message("categorise.empty")) else rowsTable(rows, triages.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }, query)
+                    if (rows.isEmpty()) empty(message("categorise.empty"), id = "to-categorise".takeIf { triages.any { it.of.tracker.writes } }) else rowsTable(rows, triages.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }, query)
                     for (one in triages) {
                         val unfilled = one.criteria.filterIndexed { rank, _ -> one.view.choices[rank].isEmpty() }
                         if (unfilled.isNotEmpty()) p { +one.of.said(message("categorise.noLabel", unfilled.joinToString(", ") { it.prefix })) }
@@ -303,7 +303,7 @@ private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: T
             }
         },
     )
-    dataTable(columns, rows, caption = message("categorise.caption", title))
+    dataTable(columns, rows, caption = message("categorise.caption", title), id = "to-categorise".takeIf { rows.any { it.of.of.tracker.writes } })
 }
 
 /** What a row has for one criterion, and the list of the values it could get, sent with the form [formId]; [ref] names the work item. */

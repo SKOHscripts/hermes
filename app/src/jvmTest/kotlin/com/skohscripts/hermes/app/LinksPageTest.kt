@@ -87,10 +87,10 @@ class LinksPageTest {
     fun listsTheLinks() {
         pages { client ->
             val empty = client.get("/links").bodyAsText()
-            assertTrue("<p class=\"empty\">No link recorded.</p>" in empty && "<table" !in empty && "class=\"figures\"" !in empty, empty)
+            assertTrue("<p class=\"empty\" id=\"links\">No link recorded.</p>" in empty && "<table" !in empty && "class=\"figures\"" !in empty, empty)
             // The form that records the first link is there all the same, open: the page has nothing else to show.
             assertTrue("<form action=\"/links\" method=\"post\">" in empty, empty)
-            assertTrue(Regex("<p class=\"empty\">No link recorded.</p>\\s*<details class=\"fold\" open=\"open\">\\s*<summary>New link ").containsMatchIn(empty), empty)
+            assertTrue(Regex("<p class=\"empty\" id=\"links\">No link recorded.</p>\\s*<details class=\"fold\" id=\"new-link\" open=\"open\">\\s*<summary>New link ").containsMatchIn(empty), empty)
             links.change { listOf(RequestLink(205, listOf(13, 12, 99)), RequestLink(101)) }
             val answer = client.get("/links")
             assertEquals(HttpStatusCode.OK, answer.status)
@@ -103,7 +103,7 @@ class LinksPageTest {
                 "<div><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a></span> Export &lt;the&gt; list</div>",
                 "<div><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/13\">#13</a></span> Old import <span class=\"chip chip-done\">closed</span></div>",
                 "<div><span class=\"mono\">#99</span></div>", "<span class=\"muted\">no work item</span>",
-                "<details class=\"fold\"><summary>New link <span class=\"muted\">a request and the work items that answer it</span></summary>",
+                "<details class=\"fold\" id=\"new-link\"><summary>New link <span class=\"muted\">a request and the work items that answer it</span></summary>",
                 "<form action=\"/links\" method=\"post\">", "<input type=\"number\" name=\"request\" min=\"1\" required=\"required\">",
                 "<input type=\"text\" name=\"workItems\">", "<button type=\"submit\" class=\"button-primary\">Record the link</button>",
                 "<p class=\"note\">The work items are those of $PROJECT.</p>",
@@ -118,7 +118,7 @@ class LinksPageTest {
             )
             // The panel of a new link stands above the tables, after the figures and before the filters, folded: its main button is a press away on the first screen.
             assertTrue(html.indexOf("class=\"figures\"") < html.indexOf("<summary>New link ") && html.indexOf("<summary>New link ") < html.indexOf("class=\"filters\""), html)
-            assertTrue(html.indexOf("<summary>New link ") < html.indexOf("<table") && "<details class=\"fold\" open" !in html, html)
+            assertTrue(html.indexOf("<summary>New link ") < html.indexOf("<table") && "<details class=\"fold\" id=\"new-link\">" in html, html)
             for (name in listOf("Request number", "Work item numbers, separated by commas")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(html), name)
         }
         // Without an address for requests, the number is not a link.
@@ -302,7 +302,7 @@ class LinksPageTest {
         pages(requests = tracker, err = err::add) { client ->
             links.change { listOf(RequestLink(101, listOf(12)), RequestLink(205)) }
             val before = client.get("/links").bodyAsText()
-            assertTrue("<form action=\"/links/sync\" method=\"post\">" in before && "<button type=\"submit\">Synchronise the requests</button>" in before, before)
+            assertTrue("<form action=\"/links/sync\" method=\"post\" id=\"sync-requests\">" in before && "<button type=\"submit\">Synchronise the requests</button>" in before, before)
             assertFalse("No key for the request tracker" in before)
             assertEquals(HttpStatusCode.Forbidden, client.form("/links/sync", origin = "https://elsewhere.example.org").status)
             assertEquals(listOf(RequestLink(101, listOf(12)), RequestLink(205)), links.all())
@@ -612,7 +612,7 @@ class LinksPageTest {
             "<p>2 of 5 links shown. <a href=\"/links?view=version\">Show all links</a></p>",
         )) assertTrue(part in flagged, "$part\n$flagged")
         val none = at("?status=Nope")
-        assertTrue("<p class=\"empty\">No link matches the filters.</p>" in none && "<table" !in none && "<p>0 of 5 links shown. " in none, none)
+        assertTrue("<p class=\"empty\" id=\"links\">No link matches the filters.</p>" in none && "<table" !in none && "<p>0 of 5 links shown. " in none, none)
         // Empty values are no filter.
         val all = at("?batch=&status=&drift=")
         assertTrue(listed(all).size == 5 && "links shown" !in all, all)

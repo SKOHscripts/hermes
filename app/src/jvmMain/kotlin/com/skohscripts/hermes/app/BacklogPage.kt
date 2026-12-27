@@ -275,7 +275,10 @@ private fun MAIN.backlog(model: Inventory) {
         line = { projectLines(model.shown, { it.of }) { refreshed(it.refreshedAt) } },
     ) {
         refreshButton("/work-items")
-        if (model.cached.isNotEmpty()) a(href = address(model.filter, "/work-items.csv"), classes = LINK_BUTTON) { +message("backlog.export") }
+        if (model.cached.isNotEmpty()) a(href = address(model.filter, "/work-items.csv"), classes = LINK_BUTTON) {
+            id = "export"
+            +message("backlog.export")
+        }
     }
     notInThisPage(model.notHere)
     lastNotice(model.notice)
@@ -421,6 +424,7 @@ private fun MAIN.backlog(model: Inventory) {
         dataTable(columns, shown.flatMap { it.rows }, caption = message("backlog.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }))
         // The form of the selection: a folded panel that stays at the bottom of the window while the list scrolls (backlog R11, application-theme R28).
         if (written.isNotEmpty()) details("fold stay") {
+            id = "bulk-edit"
             summary {
                 +message("bulk.heading")
                 +" "
@@ -473,7 +477,10 @@ private fun MAIN.backlog(model: Inventory) {
         }
     }
     if (written.isEmpty()) return list()
-    form(action = address(filter, "/work-items/bulk"), method = FormMethod.post) { list() }
+    form(action = address(filter, "/work-items/bulk"), method = FormMethod.post) {
+        id = "work-items"
+        list()
+    }
     script { unsafe { +BULK_SCRIPT } }
 }
 
@@ -594,7 +601,7 @@ private fun FlowContent.hygiene(shown: List<BacklogModel>) {
     val stale = shown.flatMap { one -> one.hygiene.stale.map { one.of to it } }.take(shown.first().of.profile.backlog.listLength)
     val all = shown.map { it.hygiene }
     val hygiene = Hygiene(all.sumOf { it.noMilestone }, all.sumOf { it.noAssignee }, all.sumOf { it.noLabel }, all.sumOf { it.staleCount }, stale.map { it.second })
-    fold(message("hygiene.heading"), message("hygiene.holds", hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, staleDays)) {
+    fold("hygiene", message("hygiene.heading"), message("hygiene.holds", hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, staleDays)) {
         p { +message("hygiene.counts", open, hygiene.noMilestone, hygiene.noAssignee, hygiene.noLabel, hygiene.staleCount, staleDays) }
         if (stale.isNotEmpty()) {
             ul {

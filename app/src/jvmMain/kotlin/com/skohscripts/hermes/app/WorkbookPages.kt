@@ -60,6 +60,7 @@ import kotlinx.html.ul
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.html.id
 
 internal const val IMPORTED_AT = "linksImportedAt"
 private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -191,6 +192,7 @@ internal fun Application.workbookPages(profile: Profile, store: LocalStore, noti
  * the import form, and when the last import was, as the store of [profile]'s project says.
  */
 internal fun FlowContent.workbookSection(profile: Profile, importedAt: String?, query: String, now: Instant) = details("fold") {
+    id = "workbook"
     // The last import is said on the closed panel: it is what tells to import again.
     summary {
         +message("workbook.heading")

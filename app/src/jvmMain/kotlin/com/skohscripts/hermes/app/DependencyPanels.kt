@@ -98,7 +98,7 @@ internal fun FlowContent.dependencyPanel(all: List<DependencyPanels>, withOrder:
         message("dependencyPanel.blocked", blocked.sumOf { panels -> panels.blocked.count { it.active } }),
         message("dependencyPanel.cycle").takeIf { blocked.any { it.themeOrder.cycles.isNotEmpty() } },
     )
-    fold(message("dependencyPanel.heading"), holds.joinToString(" · ")) {
+    fold("dependencies", message("dependencyPanel.heading"), holds.joinToString(" · ")) {
         for (panels in blocked) {
             trackerHeading(panels.tracker)
             dependenciesOf(panels, withOrder)

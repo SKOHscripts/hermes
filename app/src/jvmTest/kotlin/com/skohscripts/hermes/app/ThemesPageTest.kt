@@ -83,7 +83,7 @@ class ThemesPageTest {
     private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/themes").bodyAsText())?.groupValues?.get(1)?.let(::visible)
 
     /** The rows of the tables of the themes: those of the dependencies panel, which comes first, have their own tests (`DependencyPanelsPageTest`). */
-    private fun themeRows(html: String) = rows(html.replace(Regex("<details class=\"fold\"><summary>Dependencies.*?</details>", RegexOption.DOT_MATCHES_ALL), ""))
+    private fun themeRows(html: String) = rows(html.replace(Regex("<details class=\"fold\" id=\"dependencies\"><summary>Dependencies.*?</details>", RegexOption.DOT_MATCHES_ALL), ""))
 
     private fun cachedLabels() = store.workItems(API, PROJECT).associate { it.number to it.labels }
 
@@ -186,7 +186,7 @@ class ThemesPageTest {
         }
         store.replaceProjectCache(API, PROJECT, listOf(item(1, "state::ready")), emptyList())
         page("/themes") { html ->
-            assertParts(html, "<p class=\"empty\">No work item of the cache bears a theme.</p>")
+            assertParts(html, "<p class=\"empty\" id=\"themes\">No work item of the cache bears a theme.</p>")
             assertFalse("<table" in html)
             // The three themes of the tracker have no work item any more.
             assertEquals(listOf("themes: 0", "themes without work item: 3", "open work items without theme: 1"), figures(html))
@@ -239,7 +239,7 @@ class ThemesPageTest {
             "<form action=\"/themes\" method=\"post\">", "Name, after theme: <input type=\"text\" name=\"name\" required=\"required\">",
             "<input type=\"color\" name=\"color\" value=\"#6699cc\">", "<button type=\"submit\">Create the theme</button>",
         )
-        val panel = flat(html).substringAfterLast("<details class=\"fold\">")
+        val panel = flat(html).substringAfterLast("<details class=\"fold\" id=\"new-theme\">")
         assertTrue(panel.startsWith("<summary>New theme <span class=\"muted\">its name and its colour</span></summary><form action=\"/themes\" method=\"post\">"), panel)
         assertFalse("<h2" in panel || "<details" in panel || " open" in panel.substringBefore(">"), panel)
         // One menu per theme, against the end of its row, none open; the dependencies panel, folded, is not one of them.

@@ -76,7 +76,7 @@ class BacklogPageTest {
     private fun numbers(html: String) = rows(html).mapNotNull { it.getOrNull(1)?.takeIf { cell -> cell.startsWith("#") } }
 
     /** The dashboard of a version on a page, from its section to the panels that follow it; empty without one. */
-    private fun dashboard(html: String) = html.substringAfter("<section class=\"dashboard\">", "").substringBefore("<details class=\"fold\">")
+    private fun dashboard(html: String) = html.substringAfter("<section class=\"dashboard\">", "").substringBefore("<details class=\"fold\"")
 
     /** The figures of a dashboard, "name: value", followed by the note in parentheses, or in brackets when it is a chip. */
     private fun dashboardFigures(section: String) =
@@ -228,7 +228,7 @@ class BacklogPageTest {
             dated(item(3, "state::doing", milestone = "0.2"), "2026-02-25T10:00:00Z"), dated(item(4, "state::ready"), "2026-03-17T10:00:00Z"),
             dated(item(5, "state::review"), "2026-01-10T10:00:00Z"), dated(item(6), "2026-01-10T10:00:00Z"),
         )
-        fun panel(address: String) = runBlocking { client.get(address).bodyAsText() }.substringAfter("<details class=\"fold\">").substringBefore("</details>")
+        fun panel(address: String) = runBlocking { client.get(address).bodyAsText() }.substringAfter("<details class=\"fold\" id=\"team-flow\">").substringBefore("</details>")
         val flow = panel("/work-items")
         for (part in listOf(
             "<summary>Team flow <span class=\"muted\">throughput, delivery time, where the work waits</span></summary>", "<p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
@@ -277,7 +277,7 @@ class BacklogPageTest {
     @Test
     fun showsTheTeamFlowWithoutWorkflow() = pages(example.copy(dependencies = null, workQueues = null)) { client ->
         cache(item(1, open = false).copy(createdAt = "2026-01-05T09:00:00Z", closedAt = "2026-01-07T21:00:00Z"), item(3, "state::doing").copy(createdAt = "2026-02-25T10:00:00Z"))
-        val flow = client.get("/work-items").bodyAsText().substringAfter("<details class=\"fold\">").substringBefore("</details>")
+        val flow = client.get("/work-items").bodyAsText().substringAfter("<details class=\"fold\" id=\"team-flow\">").substringBefore("</details>")
         for (part in listOf("<summary>Team flow <span class=\"muted\">throughput, delivery time, where the work waits</span></summary>", "<p>Team throughput: 0.08 work items a week", "within 2.5 days (median 2.5 days, over 1 work item).</p>")) assertTrue(part in flow, "$part\n$flow")
         assertFalse("Bottlenecks" in flow || "Stuck" in flow || "<table" in flow, flow)
     }
@@ -302,7 +302,7 @@ class BacklogPageTest {
         for (part in listOf(
             "<html lang=\"en\">", "<title>Work items · HERMES</title>", "name=\"viewport\"", "<h1>Work items</h1>",
             "<p class=\"muted\">example-group/example-project on gitlab.example.org · never refreshed</p>",
-            "<form action=\"/refresh?back=%2Fwork-items\" method=\"post\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>", "<p>The cache holds no work item: refresh the backlog.</p>",
+            "<form action=\"/refresh?back=%2Fwork-items\" method=\"post\" id=\"refresh\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>", "<p>The cache holds no work item: refresh the backlog.</p>",
             "<a href=\"/work-items\" aria-current=\"page\">Work items</a>", "<a href=\"/to-do\">To do</a>",
         )) assertTrue(part in nothing, part)
         for (absent in listOf("<table", "action=\"/work-items\"", "work-items.csv", "<details", "class=\"figures\"")) assertFalse(absent in nothing, absent)
@@ -328,18 +328,18 @@ class BacklogPageTest {
         val html = client.get("/work-items?milestone=1.0").bodyAsText()
         val parts = listOf(
             "<h1>Work items</h1>", "<form action=\"/work-items\" method=\"get\" class=\"filters\">", "Milestone: 1.0</a>", "<section class=\"dashboard\">", "<div class=\"insights\">",
-            "<summary>Team flow ", "<summary>Dependencies ", "<summary>Backlog hygiene ", "<p class=\"muted\">2 of 3 work items</p>", "<form action=\"/work-items/bulk?milestone=1.0\" method=\"post\">", "<caption>Work items of ",
-            "<details class=\"fold stay\">", "<summary>Change the selected work items ",
+            "<summary>Team flow ", "<summary>Dependencies ", "<summary>Backlog hygiene ", "<p class=\"muted\">2 of 3 work items</p>", "<form action=\"/work-items/bulk?milestone=1.0\" method=\"post\" id=\"work-items\">", "<caption>Work items of ",
+            "<details class=\"fold stay\" id=\"bulk-edit\">", "<summary>Change the selected work items ",
         )
         for (part in parts) assertTrue(part in html, part)
         assertEquals(parts.map(html::indexOf).sorted(), parts.map(html::indexOf), "the order of the page")
         // The three panels are the only content of their row, and it ends before the list.
         val row = html.substringAfter("<div class=\"insights\">").substringBefore("<p class=\"muted\">2 of 3")
-        assertEquals(3, Regex("<details class=\"fold\">").findAll(row).count(), row)
+        assertEquals(3, Regex("<details class=\"fold\"").findAll(row).count(), row)
         // Without a release in the filters: no dashboard, the panels right after the filters; and never a card of figures.
         val plain = client.get("/work-items").bodyAsText()
         assertFalse("<section class=\"dashboard\">" in plain || "aria-label=\"Figures\"" in plain, plain)
-        val rest = listOf("class=\"filters\">", "<div class=\"insights\">", "<p class=\"muted\">2 of 3 work items</p>", "<caption>Work items of ", "<details class=\"fold stay\">")
+        val rest = listOf("class=\"filters\">", "<div class=\"insights\">", "<p class=\"muted\">2 of 3 work items</p>", "<caption>Work items of ", "<details class=\"fold stay\" id=\"bulk-edit\">")
         assertEquals(rest.map(plain::indexOf).sorted(), rest.map(plain::indexOf), "the order without a release")
         assertTrue(rest.all { it in plain }, plain)
         // A list without an open item has no hygiene to show: the row holds the other panels only.
@@ -368,8 +368,8 @@ class BacklogPageTest {
         assertTrue("<a href=\"/work-items\">State: all</a>" in every && "<a href=\"/work-items\">Clear all</a>" in every, every)
         assertTrue("<a href=\"/work-items\">State: closed</a>" in client.get("/work-items?state=closed").bodyAsText())
         // The links of the page keep the state: the export, the form of the selection, the edit link of a row.
-        for (part in listOf("<a href=\"/work-items.csv?state=all\" class=", "<form action=\"/work-items/bulk?state=all\" method=\"post\">", "<a href=\"/work-items/1/edit?state=all\" ")) assertTrue(part in every, part)
-        for (part in listOf("<a href=\"/work-items.csv\" class=", "<form action=\"/work-items/bulk\" method=\"post\">", "<a href=\"/work-items/1/edit\" ")) assertTrue(part in open, part)
+        for (part in listOf("<a href=\"/work-items.csv?state=all\" class=", "<form action=\"/work-items/bulk?state=all\" method=\"post\" id=\"work-items\">", "<a href=\"/work-items/1/edit?state=all\" ")) assertTrue(part in every, part)
+        for (part in listOf("<a href=\"/work-items.csv\" class=", "<form action=\"/work-items/bulk\" method=\"post\" id=\"work-items\">", "<a href=\"/work-items/1/edit\" ")) assertTrue(part in open, part)
     }
 
     /** backlog R2, R3: the address filters by state, milestone, label and type, together, each segment of the state counting what it would list; the form lists what the cache carries, and each active filter can be removed. */
@@ -418,7 +418,7 @@ class BacklogPageTest {
         assertTrue("<input type=\"search\" name=\"search\" value=\"title 1\" placeholder=\"Number or title\" aria-label=\"Search by number or title\">" in searched, searched)
         assertEquals(listOf(listOf("open", "true", "Open", "1"), listOf("closed", "false", "Closed", "0"), listOf("all", "false", "All", "1")), segments(searched))
         assertTrue("<a href=\"/work-items\">Search: title 1</a>" in searched, searched)
-        assertTrue("<a href=\"/work-items.csv?search=title+1\" class=\"button button-secondary\">Export as CSV</a>" in searched, searched)
+        assertTrue("<a href=\"/work-items.csv?search=title+1\" class=\"button button-secondary\" id=\"export\">Export as CSV</a>" in searched, searched)
         assertTrue("<input type=\"search\" name=\"search\" value=\"\" placeholder=" in html, html)
         // The Enter key in the search sends the first submit button of the form: a hidden one, with the state in effect.
         fun form(page: String) = page.substringAfter("<form action=\"/work-items\" method=\"get\" class=\"filters\">")
@@ -685,7 +685,7 @@ class BacklogPageTest {
             item(4, open = false, updated = "2025-01-01T10:00:00Z"),
         )
         val html = client.get("/work-items").bodyAsText()
-        val panel = "<summary>Backlog hygiene" + html.substringAfter("<details class=\"fold\"><summary>Backlog hygiene").substringBefore("</details>")
+        val panel = "<summary>Backlog hygiene" + html.substringAfter("<details class=\"fold\" id=\"hygiene\"><summary>Backlog hygiene").substringBefore("</details>")
         assertFalse("<details open" in html)
         assertTrue("<summary>Backlog hygiene <span class=\"muted\">1 without milestone · 2 without assignee · 1 without label · 2 not updated for 30 days</span></summary>" in panel, html)
         assertTrue("Among the 3 open work items: 1 without milestone · 2 without assignee · 1 without label · 2 not updated for 30 days or more." in visible(panel), visible(panel))
@@ -734,9 +734,9 @@ class BacklogPageTest {
         assertEquals(3, client.get("/work-items.csv?state=all").bodyAsText().trim().lines().size - 1)
         // The type filters the export as it filters the page, and the link of the page carries it.
         assertEquals(listOf("1"), client.get("/work-items.csv?state=all&type=development").bodyAsText().trim().lines().drop(1).map { it.substringBefore(";") })
-        assertTrue("<a href=\"/work-items.csv?type=tracked\" class=\"button button-secondary\">Export as CSV</a>" in client.get("/work-items?type=tracked").bodyAsText())
-        assertTrue("<a href=\"/work-items.csv?state=closed&amp;milestone=1.0\" class=\"button button-secondary\">Export as CSV</a>" in client.get("/work-items?state=closed&milestone=1.0").bodyAsText())
-        assertTrue("<a href=\"/work-items.csv\" class=\"button button-secondary\">Export as CSV</a>" in client.get("/work-items").bodyAsText())
+        assertTrue("<a href=\"/work-items.csv?type=tracked\" class=\"button button-secondary\" id=\"export\">Export as CSV</a>" in client.get("/work-items?type=tracked").bodyAsText())
+        assertTrue("<a href=\"/work-items.csv?state=closed&amp;milestone=1.0\" class=\"button button-secondary\" id=\"export\">Export as CSV</a>" in client.get("/work-items?state=closed&milestone=1.0").bodyAsText())
+        assertTrue("<a href=\"/work-items.csv\" class=\"button button-secondary\" id=\"export\">Export as CSV</a>" in client.get("/work-items").bodyAsText())
     }
 
     /** skeleton R11: a path or a method that no page answers is 404. */

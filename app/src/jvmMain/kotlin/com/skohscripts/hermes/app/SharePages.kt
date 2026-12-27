@@ -34,6 +34,7 @@ import java.net.URI
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.HexFormat
+import kotlinx.html.id
 
 internal const val SHARED_COOKIE = "hermes_shared"
 
@@ -94,7 +95,10 @@ internal fun fromAnotherMachine(call: ApplicationCall): Boolean = runCatching { 
 
 /** The section "Share link" of the roles page (exports-and-sharing R8, R9). */
 internal fun FlowContent.shareSection(address: String?, base: String, network: Boolean) {
-    h2 { +message("share.heading") }
+    h2 {
+        id = "share-link"
+        +message("share.heading")
+    }
     if (address == null) {
         empty(message("share.none"))
     } else {

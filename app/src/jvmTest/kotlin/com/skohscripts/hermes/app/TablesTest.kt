@@ -229,7 +229,7 @@ class TablesTest {
                     assertFalse(before.endsWith(">") && before.substringAfterLast("<").startsWith("div class=\"table-card\""), page)
                     copies += page
                 } else {
-                    val card = Regex("<div class=\"table-card\" role=\"region\" tabIndex=\"0\" aria-label=\"([^\"]+)\">$").find(before)
+                    val card = Regex("<div class=\"table-card\"(?: id=\"[a-z-]+\")? role=\"region\" tabIndex=\"0\" aria-label=\"([^\"]+)\">$").find(before)
                     assertTrue(card != null, "$page: ${before.takeLast(200)}")
                     assertTrue(card.groupValues[1].isNotBlank(), page)
                     // A caption, when the table has one, is the name of its card.

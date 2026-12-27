@@ -78,7 +78,7 @@ class LinkExportsTest {
         pages { client ->
             assertParts(
                 client.get("/links?batch=Batch+A&view=version").bodyAsText(),
-                "<details class=\"fold\"><summary>Exports <span class=\"muted\">CSV, PDF, a table for an e-mail</span></summary>",
+                "<details class=\"fold\" id=\"exports\"><summary>Exports <span class=\"muted\">CSV, PDF, a table for an e-mail</span></summary>",
                 "<a href=\"/links/export.csv?batch=Batch+A&amp;view=version\">Export the links as CSV</a>",
                 "<a href=\"/links/export.pdf?batch=Batch+A&amp;view=version\">Export the report as PDF</a>",
                 "<a href=\"/links/export.html?batch=Batch+A&amp;view=version\">Open the table to copy into an e-mail</a>",

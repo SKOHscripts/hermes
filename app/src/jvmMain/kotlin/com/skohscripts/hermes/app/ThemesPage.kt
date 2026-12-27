@@ -402,7 +402,7 @@ private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<S
     // The order to treat the themes in, by their dependencies (dependencies R37, R38).
     dependencyPanel(shown.mapNotNull { dependencyPanels(it.items.values.toList(), it.dependencies, it.of.profile.deliveryTracker.workItemLink, requestLink = it.of.profile.requestLink, tracker = it.of.name) }, withOrder = true)
     if (rows.isEmpty()) {
-        empty(message("themes.none"))
+        empty(message("themes.none"), id = "themes")
     } else {
         fun column(name: String, kind: Kind, rank: Int? = null, mark: (TD.(ThemeLine) -> Unit)? = null, cell: FlowContent.(ThemeLine) -> Unit) =
             Column(message("themes.column.$name"), kind, rank, mark = mark, cell = cell)
@@ -430,7 +430,7 @@ private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<S
             column("states", Kind.LABELS, 3) { (_, row) -> if (row.figures.byState.isNotEmpty() || row.withoutState > 0) states(row.figures, row.withoutState, "themes.withoutState") },
             column("edit", Kind.ACTIONS) { (one, row) -> if (one.of.tracker.writes) editForms(one, row.name, kept, atEnd = true) }.takeIf { shown.any { it.of.tracker.writes } },
         )
-        dataTable(columns, rows, name = message("themes.heading"))
+        dataTable(columns, rows, name = message("themes.heading"), id = "themes")
     }
     h2 { +message("themes.orphans", "${orphans.size}") }
     if (orphans.isEmpty()) {
@@ -466,7 +466,7 @@ private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<S
             }
         }
     }
-    for (one in shown) if (one.of.tracker.writes) fold(message("themes.new"), message("themes.new.holds"), tracker = one.of.name) {
+    for (one in shown) if (one.of.tracker.writes) fold("new-theme", message("themes.new"), message("themes.new.holds"), tracker = one.of.name) {
         form(action = keeping(kept, one.of.at("/themes")), method = FormMethod.post) {
             p {
                 label {

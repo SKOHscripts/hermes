@@ -184,8 +184,14 @@ internal fun FlowContent.trackerForm(path: String, names: List<String>, kept: Li
     }
 }
 
-/** The sentence of an empty list or section (application-theme R20): it is not a value, and is in the secondary colour. */
-internal fun FlowContent.empty(text: String) = p("empty") { +text }
+/**
+ * The sentence of an empty list or section (application-theme R20): it is not a value, and is in the secondary colour. It
+ * takes the [id] of the list whose place it holds, so that an address still leads there (feature-guide R2).
+ */
+internal fun FlowContent.empty(text: String, id: String? = null) = p("empty") {
+    id?.let { this.id = it }
+    +text
+}
 
 /** The class of what qualifies the name of a field, "(required)" (application-theme R20). */
 internal const val QUALIFIER = "qualifier"
@@ -202,9 +208,10 @@ internal fun FlowOrPhrasingContent.dated(text: String) {
 /**
  * A folded panel of the suite theme (application-theme R11): its [title], which ends with the name of the [tracker] that
  * it is about in a product of several (product R43), the line that says what it [holds], then its [content], closed
- * when the page opens.
+ * when the page opens. [id] is its place, where the table of the features leads (feature-guide R2, R6).
  */
-internal fun FlowContent.fold(title: String, holds: String, open: Boolean = false, tracker: String? = null, content: DETAILS.() -> Unit) = details("fold") {
+internal fun FlowContent.fold(id: String, title: String, holds: String, open: Boolean = false, tracker: String? = null, content: DETAILS.() -> Unit) = details("fold") {
+    this.id = if (tracker == null) id else "$id-$tracker"
     this.open = open
     summary {
         +title
