@@ -131,7 +131,9 @@ a person applies.
 - **R8.** When an event enters the base, it stays: the base has no age limit. When a project is excluded in the
   settings, or a learning source taken out of their list, its work items leave the base at the next refresh. When the
   administrator confirms "Forget what was learned", HERMES deletes the base, the models, the recorded predictions and
-  answers, and the automatic copies (R42), and nothing else: a file saved on request (R44) is the administrator's.
+  answers, and the automatic copies (R42), and nothing else: a file saved on request (R44) is the administrator's. A
+  reading of the history that runs meanwhile (`storage.md` R30) brings nothing of it back: it records a work item only
+  while the base holds it.
 - **R39.** When a refresh of a project ends and its tracker has comments, HERMES adds to the base the comments people
   wrote among the last 20 notes of each work item (the request of `providers.md` R32), each with its text and the time
   it was written; the author is not kept, and the notes the tracker wrote itself are left out. The older comments of a
@@ -1111,8 +1113,9 @@ the others are planned.
   text in the file (`LearningBaseTest.kt::takesAProjectOutOfTheBase`, `RecordTest.kt::anExcludedProjectLeavesTheBase`,
   `LearningBaseTest.kt::aProjectTakenOutLeavesNoTextInTheFile`, `LearningBaseTest.kt::forgetsEverything`,
   `LearningPageTest.kt::forgetsWhatWasLearned`, `SourcesTest.kt::aSourceTakenOutOfTheListLeavesTheBase`,
-  `LearningBaseTest.kt::keepsTheSourcesOfAProfile`). To come with the models: forgetting deletes them and the recorded
-  predictions and answers too.
+  `LearningBaseTest.kt::keepsTheSourcesOfAProfile`), nor does a reading of the history that runs meanwhile bring one
+  back (`CatchUpTest.kt::bringsNothingBackOnceForgotten`). To come with the models: forgetting deletes them and the
+  recorded predictions and answers too.
 - R39: the comments people wrote among the last notes enter the base at a refresh without their author nor the notes of
   the tracker, an edited one gets its text and a deleted one leaves from the time these notes start at, the older ones
   come with the history, and a profile without comments keeps none, in the base nor in its file; the page says why none
@@ -1332,10 +1335,11 @@ exist (#218); everything else below is planned.
   (`BaseCounts`: projects, work items, closed ones, events, the day the record began, work items that wait, comments,
   mentions) read and prune it. `recordRefresh` takes the `MentionRules` and keeps the mentions of the descriptions;
   `recordComments(tracker, project, recent, day, mentions)` applies `afterRefresh` to each work item the base holds, in
-  one transaction, and `recordOlderComments(tracker, project, number, read, day, mentions)` `afterHistory` to one, each
-  rewriting the comments of a work item with their mentions only when they changed, or when the signature kept in
-  `learning_meta` for the project is another; `removeComments(tracker, project)` deletes those of a project with what
-  they mention; `comments` and `mentions` read them. Each write that changes the base counts itself in `learning_meta`;
+  one transaction, and `recordOlderComments(tracker, project, number, read, day, mentions)` `afterHistory` to one that
+  the base holds, each rewriting the comments of a work item with their mentions only when they changed, or when the
+  signature kept in `learning_meta` for the project is another; `removeComments(tracker, project)` deletes those of a
+  project with what they mention; `comments` and `mentions` read them. Each write that changes the base counts itself in
+  `learning_meta`;
   `content()` gives what a copy must share with its base (`BaseContent`: work items, events, comments, forecasts, first
   and last day), `snapshot(into)` writes the
   base into a file with SQLite's `VACUUM INTO` and answers a `BaseSnapshot` (the file, its content, the count of
@@ -1866,6 +1870,9 @@ The first nine rows exist; the others are planned.
   "Forget what was learned" and after a refresh that took an excluded project out; the tests read the bytes of the
   file. The cost is a full rewrite, in the turn of the writes: seconds on a large base, on two rare actions.
   Rejected: `secure_delete`, which overwrites at every deletion and slows every refresh for those two cases.
+- **Forgetting does not stop the reading of the history** (2026-12-27, #238, R8), as it stops the first reading: it also
+  corrects the figures of the pages, which are not forgotten. The base passes over the work items it no longer holds.
+  Before, only their events were passed over: their comments, texts that people wrote, came back.
 - **A base set aside is not forgotten**: HERMES cannot read it, so it cannot say what it would delete, and it may
   be the only trace of a history the administrator wants back. The form says that it stays, and the page names
   the file to delete.

@@ -277,4 +277,29 @@ class CatchUpTest {
         assertEquals(0, fake.writeAttempts)
         assertEquals(emptyList(), err)
     }
+
+    /** machine-learning R8: what is forgotten while a reading of the history runs stays so: the work items read after that bring no comment back. */
+    @Test
+    fun bringsNothingBackOnceForgotten() = runTest {
+        val fake = history().apply {
+            for (item in listOf(one, two, three)) setFamily(settings.project, WorkItemFamily(FamilyItem(item.number, item.title, comments = listOf(HumanComment("Ana Example", "Said there.", "2026-01-15T08:00:00Z")))))
+        }
+        LocalStore.open(dir.resolve("hermes.db"), clock("2026-03-18")).use { store ->
+            openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+                store.replaceProjectCache(settings.apiUrl, settings.project, tracker(fake).workItems(), emptyList())
+                record.refreshed(tracker(fake).workItems(), null)
+                val forgetting = object : DeliveryTracker by tracker(fake) {
+                    override suspend fun labelEvents(number: Long): List<HistoryEvent> {
+                        if (number == 2L) {
+                            assertEquals(setOf(3L), base().use { it.comments(settings.apiUrl, settings.project).keys })
+                            record.forget()
+                        }
+                        return tracker(fake).labelEvents(number)
+                    }
+                }
+                assertEquals(3, backfillHistory(forgetting, store, settings, example.dependencies, example.requestLink, record).items)
+            }
+        }
+        base().use { assertEquals(emptyMap(), it.comments(settings.apiUrl, settings.project)) }
+    }
 }
