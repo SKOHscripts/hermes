@@ -21,7 +21,8 @@ project, the application lists them on a page, and native WALL-E reads the same 
 Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, and steps A2 and A4 passed with the owner
 (#28); step A3 withdrawn; step A1 waits for a pipeline that runs WALL-E
 ([decision 0016](../decisions/0016-pipeline-script-may-stay.md)). The words of the example (R25) implemented on
-2026-12-27 (#345). Tickets: #27, #345.
+2026-12-27 (#345). The first profile in French (a part of R24) implemented on 2026-12-27 (#353).
+Tickets: #27, #345, #353.
 
 ## 1. Business need
 
@@ -145,7 +146,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 
 - **R24.** When the owner runs `hermes` without `--profile` and the default path of R10 holds no file, HERMES writes the
   example profile (R7) there, creates its folders, prints "No profile yet: the example is copied to <path>. Change it on
-  the page "Settings"." and starts with it. It never replaces a file. When the file cannot be written, it stops (exit 2)
+  the page "Settings"." and starts with it. On a system in French, this copy has `"language": "fr"` (`work-queues.md`
+  R35): the first of the variables `LC_ALL`, `LC_MESSAGES` and `LANG` that is not empty names it. It never replaces a
+  file, nor changes the language of one. When the file cannot be written, it stops (exit 2)
   with "profile <path>: cannot be written: <cause>". No other command creates a profile.
 
 #### WALL-E
@@ -302,8 +305,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `HomePageTest.kt::saysThatTheTokenIsMissing`, `LaunchTest.kt::startsWithoutProfileNorToken`; the white space around a
   token (`TokenTest.kt::leavesOutTheWhiteSpaceAroundAToken`).
 - R24: the example copied, its pages open, a token typed there taken at once and by the next start, which leaves the
-  profile as it is
-  (`LaunchTest.kt::startsWithoutProfileNorToken`); nothing created by the other commands nor for a `--profile` that names
+  profile as it is (`LaunchTest.kt::startsWithoutProfileNorToken`); the system in French, its three variables, and a
+  profile in English that stays so (`LaunchTest.kt::writesTheFirstProfileInFrench`);
+  nothing created by the other commands nor for a `--profile` that names
   no file, and a folder that cannot be written (`LaunchTest.kt::stopsOnInvalidProfile`).
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`,
   `TokenTest.kt::leavesOutTheWhiteSpaceAroundAToken`.
@@ -459,6 +463,7 @@ None: nothing is stored.
 |---|---|---|
 | `HERMES_DELIVERY_TRACKER_TOKEN` | `hermes` | Token, before the keyring (R8). |
 | `XDG_CONFIG_HOME` | `hermes` | Default profile path (R10). |
+| `LC_ALL`, `LC_MESSAGES`, `LANG` | `hermes` | The language of the first profile (R24). |
 | `CI_API_V4_URL`, `CI_PROJECT_ID`, `GITLAB_TRIAGE_TOKEN`, `TRIAGE_DRY_RUN`, `SSL_CERT_FILE`, proxies | `wall-e` | In `ci-robot.md` § Interfaces. |
 | `HERMES_PDF_SAMPLE` | `PdfEarlyCheckTest.kt` | Local sample of A2. |
 
@@ -621,6 +626,9 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **Only a web address becomes a link** (2026-12-18, at implementation): a work item's address that does not start with
   `http://` or `https://` is shown as "#<number>" without a link, so a tracker cannot put a `javascript:` link on the
   page.
+- **The language of the system serves the first profile only** (2026-12-27, #353): the pages speak the language of the
+  profile, which serves one team (`work-queues.md` § Decisions). Read at each start, the system would change it for
+  everybody the day HERMES moves to another machine. A profile without `language` stays in English.
 - **The plain command opens the window** (2026-12-26, #303; from 2026-12-17 it only printed its address, and
   `--window` asked for the window): `desktop.md` R1 and § Decisions (DSK-03).
 - **Page read live, no cache** (2026-12-17): storage is the next slice; a cache now would be specified twice.

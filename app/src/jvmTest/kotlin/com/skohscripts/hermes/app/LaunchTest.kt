@@ -751,6 +751,35 @@ class LaunchTest {
         assertEquals(emptyList(), parts.filter { part -> (pages + out + err + kept).any { part in it } })
     }
 
+    /** skeleton R24: on a system in French, the first profile asks for French, and its pages speak it; a profile that exists stays as it is. */
+    @Test
+    fun writesTheFirstProfileInFrench() = runTest {
+        val path = Path.of(env["XDG_CONFIG_HOME"]!!, "hermes", "profile.json")
+        val example = File("../profiles/example.json").readText()
+        suspend fun language(): String {
+            val running = assertIs<Launch.Running>(run(env = env - TOKEN_VARIABLE + ("LANG" to "fr_FR.UTF-8")), "$err")
+            return try {
+                HttpClient().use { it.get("http://127.0.0.1:${running.port}/work-items").bodyAsText() }.substringAfter("<html lang=\"").substringBefore('"')
+            } finally {
+                running.stop()
+            }
+        }
+        Files.createDirectories(path.parent)
+        Files.writeString(path, example)
+        try {
+            assertEquals("en" to example, language() to Files.readString(path))
+            Files.delete(path)
+            assertEquals("fr" to example.replaceFirst("{", "{\n  \"language\": \"fr\","), language() to Files.readString(path))
+        } finally {
+            useLanguage("en")
+        }
+        // The first variable that is not empty wins, and a code of three letters is another language.
+        for ((locale, french) in listOf(
+            mapOf("LC_ALL" to "", "LC_MESSAGES" to "fr", "LANG" to "en_GB.UTF-8") to true, mapOf("LC_ALL" to "C.UTF-8", "LANG" to "fr_FR.UTF-8") to false,
+            mapOf("LANG" to "frp_FR.UTF-8") to false, emptyMap<String, String>() to false,
+        )) assertEquals(french, firstProfile(locale) != example, "$locale")
+    }
+
     /** skeleton R6, R10, R24: an invalid profile stops the start with every problem; a profile that is named and missing stops it with how to make one, as it stops the commands that are no start, and nothing is created. */
     @Test
     fun stopsOnInvalidProfile() = runTest {

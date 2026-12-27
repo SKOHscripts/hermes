@@ -62,7 +62,8 @@ applications menu to open it, and add `--no-window` where you started `hermes` a
 
 1. Start `hermes`: it opens in a window of its own. The first start asks how to protect what HERMES keeps on your machine: with a passphrase, or
    without ([Encrypt your data](#encrypt-your-data)). It also writes your profile, the file that tells HERMES your
-   tracker and your words: a copy of the example, in `~/.config/hermes/profile.json`. If you come from the Python
+   tracker and your words: a copy of the example, in `~/.config/hermes/profile.json`, with the pages in French when your
+   system is. If you come from the Python
    version, bring your own profile first: see [Move from the Python version](#move-from-the-python-version).
 2. Open "Settings". Under "Secrets", type the token of your tracker: a personal access token of GitLab with the scope
    `api`, or one of GitHub that may read the issues of the repository. Under "deliveryTracker", give the provider, the
