@@ -2,14 +2,15 @@
 
 _Role: run the checks that keep HERMES releasable and its specs bijective, and publish the documentation site. Files
 covered:
-`.github/workflows/checks.yml`, `.github/workflows/release.yml`, `.github/workflows/release-please.yml`,
-`.github/workflows/pages.yml`, `.github/actions/resolve-plugins/action.yml`,
+`.github/workflows/checks.yml`, `.github/workflows/installers.yml`, `.github/workflows/release.yml`,
+`.github/workflows/release-please.yml`, `.github/workflows/pages.yml`, `.github/actions/resolve-plugins/action.yml`,
 `.github/actions/resolve-plugins/central-mirror.init.gradle`, `.github/pull_request_template.md`.
 Tests: the workflow runs themselves, and `tools/test_ci.py`._
 
 Status: implemented on 2026-11-25; application job switched from `pytest` to Gradle on 2026-12-04 (#2); Pages
 publishes the documentation site since 2026-12-04 (#31); the `jvm` and `native` jobs and the release workflow of
-`build.md` since 2026-12-18 (#27); the Gradle jobs resolve the plugins first since 2026-12-24 (#64). Ported from
+`build.md` since 2026-12-18 (#27); the Gradle jobs resolve the plugins first since 2026-12-24 (#64); HERMES is tried on
+Windows and macOS since 2026-12-27 (#305). Ported from
 the Kairos workflows ("Kairos checks", "Pages") and from the HERMES CI in dotfiles. Ticket: none.
 
 ## 1. Business need
@@ -27,7 +28,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   A failure turns the PR red. The coverage report
   of the fixtures (`conformance.md` R8) runs too and never fails.
 - **R2.** On every pull request and every push to `main`, the same workflow runs the application's checks, `build.md`
-  R8 and R9.
+  R8 and R9. "HERMES for Windows and macOS" runs those of `systems.md` R12, when that requirement says.
 - **R3.** A new commit on a PR cancels the PR's previous run. Runs on `main` and manual runs are never cancelled.
 - **R4.** On every push to `main`, the "Pages" workflow publishes the documentation site (`docs-site.md` R1) at
   `https://skohscripts.github.io/hermes/`, with the code map at `/code/`.
@@ -43,7 +44,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   contract test. The portal of wip derives the compatibility table of the suite from it. At a release, the gate of
   `build.md` R11 runs `python3 wip/tools/versions.py release --tool hermes`.
 
-- **R9.** When a job runs the Gradle build, in "HERMES checks" and in "HERMES release", the build asks a mirror of Maven
+- **R9.** When a job runs the Gradle build, in "HERMES checks", in "HERMES for Windows and macOS" and in "HERMES release", the build asks a mirror of Maven
   Central first, and Maven Central only for a file that the mirror lacks. The job first resolves the build's plugins, by
   configuring the build with the info log and running no task of the application. When that fails, the job prints the end
   of that log and raises a warning that names #64; it waits 30 seconds and tries again, and the third failure fails it.
@@ -100,8 +101,9 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   labels of the suite and never deletes one (R7).
 - `checks.yml`, jobs `jvm` ("Application (JVM)") and `native` ("WALL-E (linuxX64)"): the application's checks, its
   packaged start, the browser check of its pages and the native binary, as `build.md` § Design describes them.
-- `.github/actions/resolve-plugins/action.yml`, a local action that the four Gradle jobs of `checks.yml` and
-  `release.yml` use after `setup-gradle` and the caches: `central-mirror.init.gradle` copied to the `init.d` folder of
+- `installers.yml` ("HERMES for Windows and macOS"): `systems.md` § Design.
+- `.github/actions/resolve-plugins/action.yml`, a local action that the five Gradle jobs of `checks.yml`,
+  `installers.yml` and `release.yml` use after `setup-gradle` and the caches: `central-mirror.init.gradle` copied to the `init.d` folder of
   Gradle, then `./gradlew --no-daemon --info help`, its output kept in a file of the runner; on a failure, the last 300
   lines in a folded group, a warning, 30 seconds, and the same command, three tries in all (R9). This init script
   declares the mirror before the settings of the build declare their own repositories, so Gradle asks it first, for the
@@ -154,7 +156,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - **Concurrency group per PR branch, unique per run otherwise**, copied from Kairos. A superseded PR run is useless,
   but a run on `main` must finish.
 - **Checks without a path filter** (as in Kairos): they take seconds, and a filter is the usual way a check gets
-  skipped by mistake.
+  skipped by mistake. "HERMES for Windows and macOS" has one, on pull requests, and `systems.md` § Decisions says why.
 - **Pages from GitHub Actions**, not from a `gh-pages` branch. Generated files never enter the history.
 - **Pages without a path filter** (2026-12-04, #31). The site covers the docs, the guide, the specs and the code, whose
   Gradle module folders are not named yet; a filter would be the usual way a page goes stale. A publication takes

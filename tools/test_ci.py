@@ -23,7 +23,7 @@ class CiTest(unittest.TestCase):
             for name, body in jobs(workflow).items():
                 if "./gradlew" in body:
                     gradle[f"{workflow}:{name}"] = body
-        self.assertEqual(sorted(gradle), ["checks.yml:jvm", "checks.yml:native", "release.yml:jvm", "release.yml:native"])
+        self.assertEqual(sorted(gradle), ["checks.yml:jvm", "checks.yml:native", "installers.yml:installer", "release.yml:jvm", "release.yml:native"])
         for name, body in gradle.items():
             with self.subTest(job=name):
                 self.assertEqual(body.count(f"- uses: {ACTION}\n"), 1)
@@ -50,6 +50,23 @@ class CiTest(unittest.TestCase):
         self.assertIn("issue 64", action)
         self.assertIn("sleep 30", action)
         self.assertTrue(action.rstrip().endswith("exit 1"))
+
+    def test_installers_are_tried_on_their_system(self):
+        """systems R12: the installed application is started, updated and removed on a machine of each system, on main, on the pull requests that change the packaging and in a release."""
+        text = (ROOT / ".github" / "workflows" / "installers.yml").read_text(encoding="utf-8")
+        triggers = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        for trigger in ("  push:\n    branches: [main]\n    paths-ignore: [\"docs/**\"]\n", "  pull_request:\n    paths:\n", "  workflow_dispatch:\n", "  workflow_call:\n"):
+            self.assertIn(trigger, triggers)
+        # A path that names nothing any more would never start the workflow.
+        for path in re.findall(r'^      - "(.+)"$', triggers, re.MULTILINE):
+            self.assertTrue(list(ROOT.glob(path.removesuffix("/**"))), path)
+        job = jobs("installers.yml")["installer"]
+        order = [job.index(piece) for piece in (
+            "./gradlew --no-daemon jvmTest", "./gradlew --no-daemon :app:packageInstaller", "msiexec /i", "codesign --verify --deep --strict",
+            '"$HERMES" --demo', '"$HERMES" --check-keyring', "msi /i", "sha256sum --check kept.txt", "msi /x")]
+        self.assertEqual(sorted(order), order)
+        self.assertEqual(job.count("sha256sum --check kept.txt"), 2)  # after the update, and after the removal
+        self.assertNotIn("continue-on-error", job)
 
     def test_layout_check_runs_on_the_packaged_application(self):
         """application-theme R17: the jvm job of the checks measures the pages of the packaged application in a browser, with the driver of the lockfile, and stops the application whatever the check says."""

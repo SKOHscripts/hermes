@@ -92,7 +92,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 #### The store in the application
 
 - **R14.** When the owner runs `hermes` to serve (`skeleton.md` R10), HERMES opens the store before it listens, on
-  the file `hermes.db` of its data directory: `$XDG_DATA_HOME/hermes`, or `~/.local/share/hermes` when the variable
+  the file `hermes.db` of its data directory: `$XDG_DATA_HOME/hermes`, or the folder of `systems.md` R4, `~/.local/share/hermes` on Linux, when the variable
   is unset or empty. On an encrypted installation the store opens when the passphrase is typed, with the key of the
   installation, and one that does not open keeps HERMES locked, with the same message on the unlock page and the
   standard error (`encryption.md` R1, R3); an installation that has not said how it is protected opens it once it
@@ -394,8 +394,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   `saveDescriptionBackup` to the connector's `suspend (itemId: String, previous: String) -> Unit`, with the tracker
   and project of that connector (`descriptionWrites` in `Main.kt`, `backlog.md` R14).
 - `Store.kt`, package `com.skohscripts.hermes.app`:
-  - `dataDirectory(env)` and `openStore(env, err, clock)` (R14), the clock being the machine's but for the import
-    (`cutover-import.md`): the directory, created with `rwx------` where the default
+  - `openStore(env, err, clock)` (R14), the clock being the machine's but for the import
+    (`cutover-import.md`): the directory, given by `dataDirectory(env)` of `Os.kt` (`systems.md` R4) and created with `rwx------` where the default
     file system has the POSIX attribute view, then `LocalStore.open` on `hermes.db`; any failure is printed and gives
     `null`, on which `launch` exits with code 2.
   - `openDemoStore()` (R15): `LocalStore.open` on a temporary file, deleted by `Launch.Running.stop()` and, failing
@@ -461,7 +461,7 @@ The version is SQLite's `PRAGMA user_version`.
 |---|---|
 | `LocalStore.BACKUPS_KEPT` | 20 |
 | schema version | 8 (`HermesDatabase.Schema.version`, generated) |
-| data directory | `$XDG_DATA_HOME/hermes`, else `~/.local/share/hermes`; file `hermes.db` |
+| data directory | `$XDG_DATA_HOME/hermes`, else that of `systems.md` R4, `~/.local/share/hermes` on Linux; file `hermes.db` |
 
 ### Traceability
 

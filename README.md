@@ -6,7 +6,7 @@
 
 > [!WARNING]
 > **Under active development.** HERMES was rebuilt here, specification first, from a tool used in production
-> elsewhere, which it replaced on 2026-12-27. It runs on Linux.
+> elsewhere, which it replaced on 2026-12-27. It runs on Linux and, from version 1.1.0, on Windows and macOS.
 
 HERMES helps teams steer their IT products. It keeps the backlog in sync across issue trackers, shares prioritisation
 between stakeholders, resolves dependencies between tickets, and forecasts delivery dates probabilistically.

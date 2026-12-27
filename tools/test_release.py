@@ -56,12 +56,29 @@ class ReleaseTest(unittest.TestCase):
                 self.assertLess(refused, step.index("exit 1"))
                 self.assertLess(step.index("exit 1"), step.index("exit 0"))
 
+    def test_release_has_the_file_of_each_system(self):
+        """systems R12: the release tries the installers of the commit it checked, and publishes them with their sums once they pass."""
+        release = read(".github/workflows/release.yml")
+        installers = release.split("\n  installers:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("uses: ./.github/workflows/installers.yml", installers)
+        self.assertIn("ref: ${{ needs.gate.outputs.sha }}", installers)
+        self.assertIn("needs: [gate, jvm, native, installers]", release)
+        self.assertIn('sha256sum "${files[@]}" > SHA256SUMS', release)
+        self.assertIn('"${files[@]}" SHA256SUMS', release)
+        published = re.search(r"files=\((.*?)\)", release, re.DOTALL)[1].split()
+        build, tried = read("app/build.gradle.kts"), read(".github/workflows/installers.yml")
+        for system, kind in (("windows-x64", "msi"), ("macos-arm64", "dmg"), ("macos-x64", "dmg")):
+            with self.subTest(system=system):
+                self.assertIn(f'"hermes-$VERSION-{system}.{kind}"', published)
+                self.assertIn(f'"{system}.{kind}"', build)
+                self.assertIn(f"system: {system},", tried)
+
     def test_release_files_carry_the_notices(self):
         """build R15: the image and the release hold the notices the build wrote, and each text the table names exists."""
-        self.assertIn('resolve("hermes/THIRD-PARTY-NOTICES.txt")', read("app/build.gradle.kts"))
+        self.assertIn('resolve("THIRD-PARTY-NOTICES.txt")', read("app/build.gradle.kts"))
         release = read(".github/workflows/release.yml")
         self.assertIn(":wall-e:thirdPartyNotices", release)
-        self.assertEqual(release.count('"wall-e-$VERSION-THIRD-PARTY-NOTICES.txt"'), 3)  # copied, summed, published
+        self.assertEqual(release.count('"wall-e-$VERSION-THIRD-PARTY-NOTICES.txt"'), 2)  # copied, published
         for line in read("gradle/third-party/works.txt").splitlines():
             if line and not line.startswith("#"):
                 with self.subTest(work=line):

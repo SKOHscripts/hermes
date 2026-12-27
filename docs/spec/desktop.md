@@ -8,9 +8,10 @@ it, `app/src/jvmMain/resources/assets/window/`. Tests: `DesktopTest.kt`, `AppWin
 `LaunchTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19 (#164), with a window of its own (#303, decision 0023) and the entry of the menu
-proposed (#304) since 2026-12-26. The application image and its release are in `build.md`; the command
+proposed (#304) since 2026-12-26, and on Windows and macOS since 2026-12-27 (#305). What each system does its own way is in
+`systems.md`; the application image and its release are in `build.md`; the command
 line, the port and the host rule in `skeleton.md`; the network mode in `exports-and-sharing.md`.
-Tickets: #24, #164, #303, #304.
+Tickets: #24, #164, #303, #304, #305.
 
 ## 1. Business need
 
@@ -34,7 +35,8 @@ once, and stops from its window.
   (DSK-03, DSK-08). `--no-window` serves the pages and opens nothing, as a service asks (DSK-16); so does a start on
   Linux without a display, where `DISPLAY` and `WAYLAND_DISPLAY` are both empty. The other commands (`token`, `import`,
   `shadow`, `--version`, `--check-keyring`) open none. `--window`, the option of 0.7.0, asks for what is the default. The
-  window has the title of its page, the icon of HERMES and the window class `HERMES`. On an encrypted installation it
+  window has the title of its page, the icon of HERMES and, on Linux, the window class `HERMES`; it opens at 1280 × 900, or
+  at the size of a smaller screen, its frame included. On an encrypted installation it
   opens on the unlock page, which leads to the home page (`encryption.md` R2, R3). Its first page shown, HERMES prints
   "The window is open.".
 - **R2.** When the window of R1 cannot open, a browser does: the first installed among `google-chrome-stable`,
@@ -54,7 +56,7 @@ once, and stops from its window.
   gives none. It has the fonts of the theme (`application-theme.md` R1) and its fields in the colours of the theme; a date
   field, which its engine shows as a text, says the format of a day.
 - **R11.** Keys of the window: Ctrl with `+`, `-` and `0` for the zoom, F5 or Ctrl+R to load the page again, Alt with the
-  left and right arrows to go back and forward.
+  left and right arrows to go back and forward. Those of macOS are in `systems.md` R9.
 
 #### One instance
 
@@ -107,13 +109,14 @@ once, and stops from its window.
 
 - **R7.** The roles file of `roles-permissions.md` R16 is read from the data folder, or else from the folder of
   the application image, `roles.json` next to `bin`: an image handed with its roles asks for a sign-in from its
-  first start (CFG-21, DSK-22).
+  first start (CFG-21, DSK-22). The second place is looked at on Linux only (`systems.md` R8).
 
 ### Business rules and data
 
 - **An installed browser** is an executable file of that name in a folder of `PATH`.
-- **The lock of an instance** is the file `instance.lock` of the data folder, locked by the application while it
-  runs, which holds its port, followed by ` window` when it has a window of its own.
+- **The lock of an instance** is the file `instance.lock` of the data folder, which holds the port of the application,
+  followed by ` window` when it has a window of its own. The application locks one byte of it while it runs, far after its
+  end.
 - **A request of the window** carries in its `User-Agent` a mark drawn at each start: what the window alone receives (R9,
   R10) is given to no other browser.
 
@@ -182,11 +185,11 @@ once, and stops from its window.
   taken port and failed.
 - **The release, its smoke test, the content of the image and the developer launch** (DSK-01, DSK-19, DSK-20,
   DSK-21, DSK-23): `build.md`.
-- **Installers, Windows and macOS**: #305. An installer brings its own entry; until then every image is a portable copy.
+- **The entry of the menu on Windows and on macOS**: the installation brings it (`systems.md` R8).
 - **An icon on the desktop itself**: each Linux desktop has its own way; the entry can be pinned to the dock.
 - **Searching in the page, and printing it**: the engine of the window has neither; the exports are there to be printed,
   and a browser can open the address that HERMES prints.
-- **Remembering the size of the window**: it opens at 1280 × 900, or at the size of a smaller screen.
+- **Remembering the size of the window** (R1).
 
 ## 2. Technical solution
 
@@ -249,6 +252,9 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 - **A lock of the system, not a probe**: the reference wrote its port and its process in a file and asked the
   port whether HERMES answered; a file locked by the process cannot be left behind by a crash. The file is never
   deleted: deleting a lock file lets two launches each lock one of its two lives.
+- **One byte locked, far after the end of the file** (2026-12-27, #305), where SQLite has its own for the same reason: on
+  Windows nobody reads what another process has locked, and a second launch reads the port there (R3). A version that
+  locks the whole file, up to 1.0.0, and this one still see each other.
 - **The entry is proposed, no longer written at each start** (2026-12-26, #304, the owner's request: as Kairos does, its
   `raccourci-portable.md`). Writing at each start repaired an image that moved, as the reference does (DSK-15), but it
   gave the menu to whichever copy started last, a build under test included, and to people who had not asked.

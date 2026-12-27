@@ -7,7 +7,7 @@ blocked, will this version be on time?
 
 It is for teams that steer several products or versions at once, with stakeholders who need a say in priorities. It
 works alongside the trackers: they stay the source of the work, HERMES never deletes anything in them, and every
-change it writes says why.
+change it writes says why. It installs on Windows, macOS and Linux ([how](use.md#install)).
 
 HERMES was rebuilt in the open from an earlier tool, which it replaced on 2026-12-27 (see the [story](story.md)). The
 features below are those of that tool, the *reference implementation*: each domain links to its inventory, where every

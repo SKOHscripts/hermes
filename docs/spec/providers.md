@@ -369,9 +369,10 @@ configured address.
     `no_proxy`, else `NO_PROXY`: a list separated by commas, where an entry names a host and its subdomains, a
     leading `.` or `*.` being left out, and `*` every host;
   - verifying the certificate of the tracker against the PEM certificates of the file at the path in
-    `SSL_CERT_FILE` when that variable names a file, else against those of
+    `SSL_CERT_FILE` when that variable names a file, else, on Linux, against those of
     `/etc/ssl/certs/ca-certificates.crt` when the machine has that file and it holds certificates, else against
-    those of its Java runtime. The verification is never switched off.
+    those of its Java runtime, with those that Windows or macOS trusts beside them (`systems.md` R10). The verification is
+    never switched off.
   When a proxy variable that applies holds anything else, or a user name, or when the file of `SSL_CERT_FILE`
   holds no certificate that can be read, HERMES starts nothing, prints "<variable>: the address of a proxy is
   expected, as http://host:port", "<variable>: a proxy that asks for a user name and a password is not supported"
@@ -914,7 +915,8 @@ read `repository(owner, name)`:
   would hand the password of the proxy to the tracker. A `shortcut:` comment in `Network.kt` says what to change:
   the engine. A local relay that holds the password is the way meanwhile.
 - **Pitfall: the image carries its own Java runtime**, whose certificates know no company authority: this is why
-  the certificates of the machine come before those of the runtime.
+  the certificates of the machine come before those of the runtime on Linux, and beside them elsewhere (`systems.md`
+  § Decisions).
 - **The `providers` domain is not listed as started in the replay** (2026-12-18): its fixtures of later slices
   (`runEstimate`, `transitionDates`, `proxyEnvironment`) would fail the test; the replay of `errorDescription` is
   registered, so it runs anyway, and the domain joins the list with its last slice (`build.md` R9).

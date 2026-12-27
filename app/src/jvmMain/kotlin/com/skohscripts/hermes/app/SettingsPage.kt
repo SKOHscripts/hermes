@@ -158,7 +158,7 @@ internal fun stateOf(secret: Secret, env: Map<String, String>, keyring: Keyring)
  */
 internal fun checkKeyring(path: String, product: Product, env: Map<String, String>, keyring: Keyring, out: (String) -> Unit) {
     out("Profile: $path")
-    out("Session bus: DBUS_SESSION_BUS_ADDRESS is ${if (env["DBUS_SESSION_BUS_ADDRESS"].isNullOrEmpty()) "not set" else "set"}")
+    if (Os.CURRENT == Os.LINUX) out("Session bus: DBUS_SESSION_BUS_ADDRESS is ${if (env["DBUS_SESSION_BUS_ADDRESS"].isNullOrEmpty()) "not set" else "set"}")
     for (secret in secretsOf(product)) {
         val state = when (val found = stateOf(secret, env, keyring)) {
             SecretState.Variable -> "given by the variable ${secret.variable}"

@@ -23,8 +23,8 @@ that costs money, and nothing that needs an account.
   the program in it, makes the shortcut and replaces the folder at each version. Windows and macOS warn all the same.
 - **C. A store or a package manager.** The stores ask for an account, a review and, on macOS, a yearly payment. winget and
   Homebrew are used from a terminal.
-- **D. Wait for a signature.** It has a price each year (`docs/spec/systems.md` § Decisions), and nobody can try HERMES
-  meanwhile.
+- **D. Wait for a signature.** It has a price each year ([`systems.md`](../spec/systems.md) § Open questions), and nobody
+  can try HERMES meanwhile.
 
 ## Decision
 

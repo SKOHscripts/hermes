@@ -178,6 +178,7 @@ if (windows || macos) tasks.register<Exec>("packageInstaller") {
         "--type", if (windows) "msi" else "dmg", "--name", "HERMES", "--app-version", version.get(),
         "--app-image", appImage.get().asFile.resolve(if (windows) "HERMES" else "HERMES.app").absolutePath, "--dest", installer.get().asFile.absolutePath,
     )
+    if (macos) args("--icon", rootProject.layout.projectDirectory.file("app/icons/hermes.icns").asFile.absolutePath) // of the disk image, else that of Java
     if (windows) args(
         "--vendor", "SKOHscripts", "--win-per-user-install", "--win-menu", "--win-menu-group", "HERMES", "--win-shortcut",
         // Never the folder that jpackage chooses, %LOCALAPPDATA%\HERMES, where the data is: an update and a removal delete the folder they installed.
@@ -187,6 +188,6 @@ if (windows || macos) tasks.register<Exec>("packageInstaller") {
     )
     doLast {
         val name = "hermes-${version.get()}-" + if (windows) "windows-x64.msi" else if (arm) "macos-arm64.dmg" else "macos-x64.dmg"
-        installer.get().asFile.listFiles()!!.single().renameTo(installer.get().asFile.resolve(name))
+        check(installer.get().asFile.listFiles()!!.single().renameTo(installer.get().asFile.resolve(name)))
     }
 }

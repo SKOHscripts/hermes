@@ -28,8 +28,8 @@ built, the build itself must exist, and it must keep three promises:
   not know;
 - HERMES uses the same Kotlin version and base libraries as Kairos, which leads the versions of the suite
   (SKOHscripts/wip#23);
-- a release is two files a user can run, the application and WALL-E, built from one commit, and refused when the
-  `wip` pin or `suite.json` breaks the rules of the suite (SKOHscripts/wip decision 0005).
+- a release is the application, one file for each system ([`systems.md`](systems.md)), and WALL-E, built from one commit,
+  and refused when the `wip` pin or `suite.json` breaks the rules of the suite (SKOHscripts/wip decision 0005).
 
 This spec is durable: every later slice adds modules' content and libraries under these rules. The thin path that
 first exercises it is in [`skeleton.md`](skeleton.md).
@@ -67,12 +67,13 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 #### Packaging
 
-- **R6.** When a contributor runs `./gradlew :app:packageAppImage`, HERMES writes a Linux application image to
+- **R6.** When a contributor runs `./gradlew :app:packageAppImage` on Linux, HERMES writes an application image to
   `app/build/jpackage/hermes/`: `bin/hermes` starts the application with the Java 21 runtime bundled in the image,
   never a Java of the host, so the host needs no JDK (DSK-01, as a directory instead of a single file: see
   § Decisions). The image has the native libraries of its window (`desktop.md` R1) beside its jars, and the example profile with its schema in `profiles/`, next to `bin`: whoever writes
   a profile by hand has them in the archive, and the message of a missing profile names `profiles/example.json`
-  (`skeleton.md` R7).
+  (`skeleton.md` R7). On Windows and on macOS, the same command writes the image that the installer holds (`systems.md`
+  § Design).
 - **R7.** When a contributor runs `./gradlew :wall-e:linkReleaseExecutableLinuxX64`, HERMES writes the native WALL-E
   to `wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe`. It needs no JVM, no libcurl, no OpenSSL and no
   `libcrypt` on the host: `ldd` lists none of `libcurl`, `libssl`, `libcrypto` or `libcrypt`.
@@ -91,7 +92,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     `ldd` output names no libcurl, OpenSSL, libcrypto or libcrypt; the binary then runs in the images of pipelines
     (`continuous-integration.md` R10) and is kept as the run's artefact `wall-e-linux-x64` for 7 days.
 
-  A failure in either job turns the pull request red.
+  A failure in either job turns the pull request red. The files for Windows and macOS are tried by a workflow of their own
+  (`systems.md` R12).
 - **R9.** The conformance replay runs in `check` on both targets: it lists the fixture files (`*.json`, at any depth)
   of `conformance/fixtures/`, whose format #25 defines; each file names its domain and its function, and a replay is
   registered for a domain and a function. A file without a replay is listed in the test with the reason it is left
@@ -103,8 +105,10 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **R10.** When the owner starts "HERMES release" from the Actions tab on `main` with a version `X.Y.Z`, the workflow
   first runs the release gate (R11); if it passes, it builds and tests both targets on the commit it checked (R8 minus
-  the artefact retention, the browser check of the pages and the start of WALL-E in the images of pipelines), then publishes in one step the tag `vX.Y.Z` on that commit
-  and a GitHub release named "HERMES X.Y.Z" with four files: `hermes-X.Y.Z-linux-x64.tar.gz` (the image of R6),
+  the artefact retention, the browser check of the pages and the start of WALL-E in the images of pipelines) and tries the
+  installers of that commit (`systems.md` R12), then publishes in one step the tag `vX.Y.Z` on that commit
+  and a GitHub release named "HERMES X.Y.Z" with seven files: `hermes-X.Y.Z-linux-x64.tar.gz` (the image of R6),
+  `hermes-X.Y.Z-windows-x64.msi`, `hermes-X.Y.Z-macos-arm64.dmg` and `hermes-X.Y.Z-macos-x64.dmg` (`systems.md` R1),
   `wall-e-X.Y.Z-linux-x64` (the binary of R7, executable), `wall-e-X.Y.Z-THIRD-PARTY-NOTICES.txt` (R15) and
   `SHA256SUMS`. Its notes are the version's section of
   `CHANGELOG.md` (R12).
@@ -132,7 +136,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **R15.** The build writes the notices of what each release file ships of the works of others,
   `THIRD-PARTY-NOTICES.txt`: the list of these works, each library with the version the build resolved, and their
   licence; then the text of each licence and notice, once, with the works it stands for. The image of R6 holds its own
-  at its root; that of WALL-E is a file of the release (R10). `./gradlew check` writes both, and fails when a library
+  at its root, or in `Contents/Resources` on macOS; that of WALL-E is a file of the release (R10). `./gradlew check` writes both, and fails when a library
   has no line in `gradle/third-party/works.txt`, "third-party: <library> is in <app or wall-e> and has no line in
   gradle/third-party/works.txt", or when a line stands for no library any more.
 
@@ -187,7 +191,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   | java-keyring 1.0.4 (`app`), with secret-service, dbus-java and JNA | `app` | BSD-3-Clause; secret-service MIT; JNA LGPL-2.1-or-later or Apache-2.0; dbus-java listed by the implementing pull request |
   | kotlinx-io (tests of `conformance`; already a dependency of Ktor) | `conformance` | Apache-2.0 |
   | SLF4J simple binding (`app`, Ktor needs an SLF4J binding) | `app` | MIT |
-  | JavaFX 21.0.13.1: base, graphics, controls, media and web, for Linux on x64 (the window, [decision 0023](../decisions/0023-a-window-of-its-own.md)), with WebKit and the libraries it embeds | `app` | GPL-2.0 with the Classpath Exception; WebKit LGPL-2.1-or-later and BSD; the others in `gradle/third-party/javafx-embeds.txt` |
+  | JavaFX 21.0.13.1: base, graphics, controls, media and web, for the system of the build (the window, [decision 0023](../decisions/0023-a-window-of-its-own.md)), with WebKit and the libraries it embeds | `app` | GPL-2.0 with the Classpath Exception; WebKit LGPL-2.1-or-later and BSD; the others in `gradle/third-party/javafx-embeds.txt` |
   | OpenHTMLtoPDF 1.2.8 (`io.github.openhtmltopdf:openhtmltopdf-pdfbox`), with PDFBox 3, which the tests of `reports` also use to read a PDF | `reports` | LGPL-2.1-or-later; Apache-2.0 |
 | jsoup 1.24.1 (reads HTML for OpenHTMLtoPDF) | `reports` | MIT |
 | commonmark 0.33.0 with its tables extension (`org.commonmark`: the Markdown of a release note) | `reports` | BSD-2-Clause |
@@ -199,7 +203,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   Curl engine links into WALL-E), the public domain (the SQLite library that sqlite-jdbc bundles, owner, 2026-12-18,
   `storage.md` § Decisions), GPL-2.0 with the Classpath Exception (JavaFX, as the Java runtime of the image: the exception
   lets HERMES use it under its own licence; owner, 2026-12-26), or a licence the owner adds to this list. EPL-1.0, CDDL and proprietary licences
-  are refused. The rule applies to what HERMES distributes: the libraries in the application image and those linked
+  are refused, but for the C and C++ runtime of Microsoft on Windows (§ Decisions, to be confirmed by the owner). The rule applies to what HERMES distributes: the libraries in the application image and those linked
   into WALL-E; a test-only dependency is listed with its licence but not refused (§ Decisions). A pull request that
   adds a library adds its row above and its catalog comment, and one line in `gradle/third-party/works.txt` for each
   library it brings to a release file, which R15 asks for.
@@ -222,7 +226,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   release: merge the release pull request, then start "HERMES release" with its version. The file starts with
   `0.2.0`: the notes of `0.1.0` and `0.1.1` stay on their GitHub releases.
 - **Release files.** `hermes-X.Y.Z-linux-x64.tar.gz` holds the directory `hermes/` of R6, run as
-  `hermes/bin/hermes`; the user page says how to install it (`user-pages.md` R5). `wall-e-X.Y.Z-linux-x64` is the
+  `hermes/bin/hermes`; the files for Windows and macOS are in `systems.md`. The user page says how to install each
+  (`user-pages.md` R5). `wall-e-X.Y.Z-linux-x64` is the
   binary of R7, renamed. `SHA256SUMS` holds one line per file, in the format of `sha256sum`.
 
 ### Errors and edge cases
@@ -231,7 +236,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   script of `wip/tools/` is missing, and the run says to check out the submodule. The workflows check it out.
 - **A Gradle module added outside the table**: R3 fails until this spec's table lists it, in the same pull request.
 - **A dependency bumped without its verification entry**: R4 fails, naming the artefact; the contributor regenerates
-  the file (§ Interfaces) and reviews the diff.
+  the file (§ Interfaces) and reviews the diff. For JavaFX, the entries of Windows and macOS are added by hand
+  (`systems.md` § Decisions).
 - **The wip pin behind the latest wip release of its major**: R11 refuses until a pull request moves the pin to that
   release.
 - **A tag pushed by hand**: no workflow runs on it; the release workflow then refuses the version (tag exists), and the
@@ -266,7 +272,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **Security of the release.** Only the publishing job has `contents: write`; every other job has `contents: read`.
   The workflow never interpolates its inputs in a script: they pass through the environment.
 - **Size.** The archive of the application image weighs about 140 MB, of which 55 MB for the engine of its window
-  (decision 0023); the native binary weighs under 20 MB.
+  (decision 0023), and so do the files for Windows and macOS; the native binary weighs under 20 MB.
 
 ### Success criteria
 
@@ -288,7 +294,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - R10, R11: the release `v0.1.0` is published by "HERMES release" with its three files, after a pull request that
   moves the `wip` pin; before it, one run started with a version other than `hermes.version` is refused by the gate
   and creates no tag. The notes of the release `v0.2.0` are its section of `CHANGELOG.md`, line for line (compared on
-  2026-12-24); the refusal of a missing section has not been exercised by a run yet.
+  2026-12-24); the refusal of a missing section has not been exercised by a run yet. The release waits for the installers
+  of its commit and publishes them (`tools/test_release.py::ReleaseTest.test_release_has_the_file_of_each_system`).
 - R12: `tools/test_release.py::ReleaseTest.test_release_please_proposes_the_version_of_main` on the configuration, and
   the release pull request of `0.2.0`, opened by "HERMES release PR" (seen on GitHub on 2026-12-24, not by a unit
   test).
@@ -301,9 +308,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 ### Out of scope / deferred
 
-- **Installers** (`.deb`, `.rpm`): the portable image is enough to run HERMES and closest to the single executable
+- **Installers for Linux** (`.deb`, `.rpm`): the portable image is enough to run HERMES and closest to the single executable
   of the reference (DSK-01); its entry in the applications menu is written by the application, on request (`desktop.md` R5).
-- **Windows and macOS**: not built until a user needs them (decision 0003).
 - **The check that the shared catalog keys are equal.** `core` compiles the shared holidays module of wip from the
   submodule's sources ("Business rules and data", decision 0011); comparing the keys both catalogs share,
   `datetime` first, is not automated yet.
@@ -314,7 +320,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   that every library shipped has a licence written down, not that this licence is right.
 - **What the libraries embed**, found by the build: the lines of curl, OpenSSL and nghttp2 (in the Curl engine) and of
   SQLite (in sqlite-jdbc) are written by hand, to read again when one of the two libraries changes.
-- **Code signing** of the release files: no user needs it yet; `SHA256SUMS` lets a user check a download.
+- **Code signing** of the release files: a choice of the owner, with its price (`systems.md` § Open questions).
+  `SHA256SUMS` lets a user check a download.
 
 ## 2. Technical solution
 
@@ -348,7 +355,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   `javafx.jar`, without its native libraries, which are beside it. The module list is what `jdeps --multi-release 21
   --ignore-missing-deps --print-module-deps --module-path <the jar directory>` reports for those jars, the module
   path letting it find the libraries that name their modules, plus `jdk.crypto.ec`, written in the build file
-  with a comment.
+  with a comment. What differs on Windows and on macOS, and `packageInstaller`, are in `systems.md` § Design.
 - **Native binary.** `wall-e/build.gradle.kts`: `linuxX64 { binaries.executable { baseName = "wall-e"; entryPoint =
   "com.skohscripts.hermes.walle.main" } }`.
 - **`checks.yml`**, after this spec ships (the `tools` job unchanged):
@@ -382,9 +389,11 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   - `jvm` and `native`, `needs: gate`, on that commit: the steps of `checks.yml` but the browser check of the
     pages and the virtual screen, which the checks of `main` have run on that commit, then `tar -C app/build/jpackage -czf
     hermes-$VERSION-linux-x64.tar.gz hermes` and the renamed binary, uploaded as run artefacts.
-  - `publish`, `needs: [gate, jvm, native]`, `contents: write` and `pull-requests: write`: downloads the artefacts,
-    writes `SHA256SUMS`, then `gh release create "v$VERSION" --target "$SHA" --title "HERMES $VERSION" --notes-file
-    release-notes.md` with the four files. `gh release create` creates the tag, so a failure before this step leaves
+  - `installers`, `needs: gate`: the workflow `installers.yml`, called on that commit (`systems.md` § Design), whose
+    installers are run artefacts.
+  - `publish`, `needs: [gate, jvm, native, installers]`, `contents: write` and `pull-requests: write`: downloads the
+    artefacts, writes `SHA256SUMS`, then `gh release create "v$VERSION" --target "$SHA" --title "HERMES $VERSION"
+    --notes-file release-notes.md` with the seven files; a file that is missing stops it before. `gh release create` creates the tag, so a failure before this step leaves
     nothing behind. Then it creates the label `autorelease: tagged` when it is missing and moves each merged pull
     request from `autorelease: pending` to it (R14).
 - **`release-please.yml`** ("HERMES release PR"), on a push to `main` and on demand, permissions `contents: write`,
@@ -412,6 +421,7 @@ None.
 | `./gradlew linuxX64Test` | The `native` job's share of `check`. |
 | `./gradlew checkModuleDependencies` | The module rule (R3). |
 | `./gradlew :app:packageAppImage` | The application image in `app/build/jpackage/hermes/` (R6). |
+| `./gradlew :app:packageInstaller` | On Windows and macOS, the file that installs HERMES (`systems.md` R1). |
 | `./gradlew :wall-e:linkReleaseExecutableLinuxX64` | The native binary (R7). |
 | `./gradlew --write-verification-metadata sha256 check :app:packageAppImage :wall-e:linkReleaseExecutableLinuxX64` | Regenerates `gradle/verification-metadata.xml` after a version change (R4); the diff is reviewed. Run it with an empty Gradle home (`GRADLE_USER_HOME=<new folder>`): a metadata file already in the local cache is not always recorded, and the build then fails on the first machine that downloads it (four BOM files were missing in the first run of the `jvm` and `native` jobs). |
 | Merge the pull request "chore(release): HERMES X.Y.Z" | The section of `X.Y.Z` in `CHANGELOG.md` (R12). |
@@ -434,7 +444,7 @@ None.
 | R7 | `wall-e/build.gradle.kts` | the `native` job |
 | R8 | `.github/workflows/checks.yml` | the workflow runs; `tools/test_release.py::ReleaseTest.test_packaged_start_refuses_the_launcher_message` |
 | R9 | `ConformanceReplayTest.kt` | `ConformanceReplayTest.kt::replaysEveryFixture` |
-| R10, R11 | `.github/workflows/release.yml` | the release `v0.1.0` and one refused run |
+| R10, R11 | `.github/workflows/release.yml` | the release `v0.1.0` and one refused run; `tools/test_release.py::ReleaseTest.test_release_has_the_file_of_each_system` |
 | R12 | `.github/workflows/release-please.yml`, `release-please-config.json` | `tools/test_release.py::ReleaseTest.test_release_please_proposes_the_version_of_main`, the release pull request of `0.2.0` |
 | R13 | `release-please-config.json`, `.release-please-manifest.json`, `version.txt`, `CHANGELOG.md` | `tools/test_release.py::ReleaseTest.test_release_files_name_the_last_release` |
 | R15 | `gradle/third-party-notices.gradle.kts`, `gradle/third-party/works.txt`, `app/build.gradle.kts`, `wall-e/build.gradle.kts`, `.github/workflows/release.yml` | the task `thirdPartyNotices` in `check`, `tools/test_release.py::ReleaseTest.test_release_files_carry_the_notices` |
@@ -543,6 +553,11 @@ None.
   and the rule as first written refused EPL-1.0 without saying whether tests count. The curl licence is listed for the
   same reason: the static libcurl of the Curl engine, chosen above, ships in WALL-E. Rejected: `kotlin-test-testng`
   (Apache-2.0, but it changes the JVM test runner of every module); JUnit 5 (EPL-2.0, not on the list either).
+- **The C and C++ runtime of Microsoft** (2026-12-27, #305, to be confirmed by the owner): on Windows, the Java runtime and
+  JavaFX ship the libraries that their compiler links to (`msvcp140.dll`, `vcruntime140.dll`, `ucrtbase.dll` and
+  others), under the terms of Microsoft Visual Studio, which let a program ship them unchanged. They are not free
+  software, and Java does not start without them: refusing them is not releasing HERMES for Windows. The notices of R15
+  name them. Rejected: asking each person to install them first, one more step and an administrator right.
 - **The licences are written in a table, not read from Maven Central** (2026-12-26, #278): twenty of the libraries name
   their licence only in a parent file, and reading those files would add some fifty checksums to
   `gradle/verification-metadata.xml`, to renew at each version. One line stands for a whole family (`io.ktor:`), so a

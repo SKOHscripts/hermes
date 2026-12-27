@@ -85,8 +85,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 #### The application
 
 - **R10.** When the owner runs `hermes [--profile PATH] [--port N]`, HERMES loads the profile (default
-  `$XDG_CONFIG_HOME/hermes/profile.json`, `~/.config/hermes/profile.json` when the variable is unset), resolves the
-  token (R8), listens on 127.0.0.1 only (unless the network mode of `exports-and-sharing.md` R13 is asked), on
+  `$XDG_CONFIG_HOME/hermes/profile.json`, or, when the variable is unset, `~/.config/hermes/profile.json` on Linux and the
+  folder of `systems.md` R4 on Windows and macOS), resolves the token (R8), listens on 127.0.0.1 only (unless the network mode of `exports-and-sharing.md` R13 is asked), on
   port N, or else on the first free port from 8000 to 8019, and prints
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
   reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
@@ -524,7 +524,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **The keyring's message in both cases** (2026-12-18, at implementation): java-keyring answers a missing secret and
   an unreadable keyring with the same exception, so R8 prints the message of R8 then "keyring: <the keyring's
   message>" in both cases. Rejected: telling them apart by the text of the message, which the library does not
-  promise.
+  promise. Reopened on 2026-12-27 for Windows alone, whose text for a missing secret is a number, "Error code 1168"
+  (`systems.md` § Decisions).
 - **Only a web address becomes a link** (2026-12-18, at implementation): a work item's address that does not start with
   `http://` or `https://` is shown as "#<number>" without a link, so a tracker cannot put a `javascript:` link on the
   page.

@@ -55,17 +55,18 @@ class LaunchTest {
             assertEquals(Launch.Exit(0), launch(listOf("--check-keyring", "--profile", path), env, keyring, out::add, err::add) { null })
             return out.toList()
         }
+        fun bus(state: String) = "Session bus: DBUS_SESSION_BUS_ADDRESS is $state".takeIf { Os.CURRENT == Os.LINUX }
         assertEquals(
-            listOf("Profile: $path", "Session bus: DBUS_SESSION_BUS_ADDRESS is not set", "example/delivery-tracker: not in the keyring", "example/request-tracker: not in the keyring"),
+            listOfNotNull("Profile: $path", bus("not set"), "example/delivery-tracker: not in the keyring", "example/request-tracker: not in the keyring"),
             lines(),
         )
         keyring.set("example/delivery-tracker", "glpat-secret")
         assertEquals(
-            listOf("Session bus: DBUS_SESSION_BUS_ADDRESS is set", "example/delivery-tracker: present in the keyring (12 characters)", "example/request-tracker: given by the variable HERMES_REQUEST_TRACKER_KEY"),
+            listOfNotNull(bus("set"), "example/delivery-tracker: present in the keyring (12 characters)", "example/request-tracker: given by the variable HERMES_REQUEST_TRACKER_KEY"),
             lines(mapOf("DBUS_SESSION_BUS_ADDRESS" to "unix:path=/run/user/1000/bus", "HERMES_REQUEST_TRACKER_KEY" to "key")).drop(1),
         )
         keyring.failure = "no Secret Service"
-        assertEquals(listOf("example/delivery-tracker: not in the keyring (the keyring answered: no Secret Service)"), lines().drop(2).take(1))
+        assertEquals(listOf("example/delivery-tracker: not in the keyring (the keyring answered: no Secret Service)"), lines().takeLast(2).take(1))
         assertFalse(out.any { "glpat" in it })
         assertEquals(emptyList(), err)
         assertEquals(Launch.Exit(2), launch(listOf("--check-keyring", "--profile", "$path.missing"), emptyMap(), keyring, out::add, err::add) { null })

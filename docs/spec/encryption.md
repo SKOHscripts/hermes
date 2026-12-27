@@ -105,7 +105,8 @@ which HERMES never needs to work.
   system keyring holds it (service "HERMES", account "passphrase/<data directory>"), and writes it there when it
   is missing or differs. A forgotten passphrase is read there with the application of the system that shows the
   keyring, which the unlock page says: "Forgotten? The system keyring of this session keeps it, under HERMES,
-  passphrase/<data directory>." HERMES shows the passphrase on no page and reads it from the keyring for no other
+  passphrase/<data directory>. How to read it", the last words leading to the part of the user page that says it for each
+  system. HERMES shows the passphrase on no page and reads it from the keyring for no other
   purpose than this comparison. When the keyring cannot be written, HERMES works all the same and says on the page
   shown after the unlock: "The system keyring is not available (<its answer>): the passphrase is kept nowhere,
   and a forgotten one cannot be recovered." When neither the person nor the keyring has the passphrase, nothing
@@ -239,8 +240,8 @@ which HERMES never needs to work.
   came from another machine): it is replaced (R10).
 - **No keyring** (no Secret Service, a session without one): HERMES is chosen a passphrase, locks and unlocks as
   with one; the sentence of R10 is shown after each unlock until a keyring answers.
-- **A keyring that holds no copy yet** answers as one that cannot be read: the keyring of a system gives the same
-  error for both. HERMES takes a reading that fails for a missing copy and writes it; only a writing that fails is
+- **A keyring that holds no copy yet** answers as one that cannot be read, but on Windows (`systems.md` § Decisions): the
+  keyring of a system gives the same error for both. HERMES takes a reading that fails for a missing copy and writes it; only a writing that fails is
   "no keyring".
 - **A keyring that is locked** asks for its own password with the dialog of the system; a refusal is "no keyring" for
   that unlock.

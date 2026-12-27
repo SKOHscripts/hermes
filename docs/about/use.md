@@ -2,12 +2,51 @@
 
 ## Install
 
-HERMES runs on Linux, on x86-64 machines. It comes as one archive that holds everything it needs, Java included; you
-need no administrator right.
+HERMES runs on Linux and, from version 1.1.0, on Windows and on macOS. One file holds everything it needs, Java included,
+and you need no administrator right. From the latest version of the
+[releases page](https://github.com/SKOHscripts/hermes/releases), download the file of your machine, where `X.Y.Z` is the
+version:
 
-1. From the latest version of the [releases page](https://github.com/SKOHscripts/hermes/releases), download
-   `hermes-X.Y.Z-linux-x64.tar.gz` and `SHA256SUMS`, where `X.Y.Z` is the version.
-2. In the folder of the download, check the archive, then extract it:
+| Your machine | The file |
+|---|---|
+| Windows 10 or 11 | `hermes-X.Y.Z-windows-x64.msi` |
+| Mac with an Apple chip, macOS 11 or later | `hermes-X.Y.Z-macos-arm64.dmg` |
+| Mac with an Intel processor, macOS 11 or later | `hermes-X.Y.Z-macos-x64.dmg` |
+| Linux on x86-64 | `hermes-X.Y.Z-linux-x64.tar.gz` |
+
+"About This Mac", in the Apple menu, names the chip or the processor of a Mac.
+
+HERMES is not signed yet: Windows and macOS do not know who made it, and say so before they open it the first time. The two
+parts below say what they show and what to press. To check that a file is the one of the release, compare its sum with its
+line in `SHA256SUMS`, on the same page: `certutil -hashfile <file> SHA256` gives it on Windows, `shasum -a 256 <file>` on
+macOS.
+
+### On Windows
+
+1. Open the file. When Windows shows "Windows protected your PC", press "More info", then "Run anyway". Your browser may ask
+   before that whether to keep the file: keep it.
+2. HERMES installs without a question, then waits in the Start menu and on your desktop.
+
+To update, quit HERMES, then open the file of the new version. To remove HERMES, open "Settings", "Apps", "Installed apps", then "Uninstall" in
+the menu of HERMES. Your profile and your data stay in both cases.
+
+Some machines refuse every program that is not signed, without a button to go on: those of a company that asks for it, and a
+Windows 11 whose "Smart App Control" is on. HERMES cannot be installed there yet.
+
+### On macOS
+
+1. Open the file, and drag HERMES onto the folder Applications beside it.
+2. Open HERMES from Applications. macOS says that it could not check it: press "Done".
+3. Open "System Settings", then "Privacy & Security", and press "Open Anyway" next to the name of HERMES, lower on the page. The
+   button is there for about an hour. Give the password of your session, and HERMES opens. macOS asks this once for each
+   version.
+
+To update, quit HERMES, then open the file of the new version, drag HERMES onto Applications and press "Replace". To remove
+HERMES, put it in the Trash. Your profile and your data stay in both cases.
+
+### On Linux
+
+1. Download `SHA256SUMS` too. In the folder of the download, check the archive, then extract it:
 
    ```bash
    sha256sum --check --ignore-missing SHA256SUMS
@@ -15,24 +54,46 @@ need no administrator right.
    tar -xzf hermes-X.Y.Z-linux-x64.tar.gz -C ~/.local/opt
    ```
 
-3. Put its command in your path, when `~/.local/bin` is in it; otherwise, call it from `~/.local/opt/hermes/bin`:
+2. Put its command in your path, when `~/.local/bin` is in it; otherwise, call it from `~/.local/opt/hermes/bin`:
 
    ```bash
    ln -s ~/.local/opt/hermes/bin/hermes ~/.local/bin/
    ```
 
-4. Look around on invented data, with nothing to configure: `hermes --demo`.
-
-To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the new archive in its place. Your profile
-(`~/.config/hermes`) and your data (`~/.local/share/hermes`) are elsewhere, and stay. Until version 0.7.0, a second
+To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the new archive in its place. Your profile and
+your data stay. Until version 0.7.0, a second
 command, `hermes-desktop`, opened the window: `hermes` now does it, so start it once from its folder and press "Update"
 on the home page, for your applications menu to open it, and add `--no-window` where you started `hermes` as a service.
 
+### Start it with an option
+
+To look around on invented data, with nothing to configure, start HERMES with `--demo`. This page names a few other options.
+On Linux they follow the command: `hermes --demo`. Elsewhere, quit HERMES first, then:
+
+- on Windows, press the keys Windows and R, and type `"%LOCALAPPDATA%\HERMES-app\HERMES.exe" --demo`;
+- on macOS, type `open -a HERMES --args --demo` in the application "Terminal".
+
+### Where HERMES keeps your files
+
+They are apart from the application, so an update never touches them.
+
+| | Your profile | Your data |
+|---|---|---|
+| Linux | `~/.config/hermes` | `~/.local/share/hermes` |
+| Windows | `%APPDATA%\HERMES` | `%LOCALAPPDATA%\HERMES` |
+| macOS | `~/Library/Application Support/HERMES` | `~/Library/Application Support/HERMES/data` |
+
+To see one of them, paste its name in the address bar of the File Explorer on Windows, and in "Go to Folder", in the menu
+"Go" of the Finder, on macOS. Your tokens are in no file: the keyring of your session holds them, the Credential Manager on
+Windows and the keychain on macOS.
+
 ## First start
 
-1. Start `hermes`: it opens in a window of its own. The first start asks how to protect what HERMES keeps on your machine: with a passphrase, or
+1. Start HERMES, by its icon on Windows and macOS and by the command `hermes` on Linux: it opens in a window of its own. The
+   first start asks how to protect what HERMES keeps on your machine: with a passphrase, or
    without ([Encrypt your data](#encrypt-your-data)). It also writes your profile, the file that tells HERMES your
-   tracker and your words: a copy of the example, in `~/.config/hermes/profile.json`. If you come from the Python
+   tracker and your words: a copy of the example, `profile.json`, in the
+   [folder of your profile](#where-hermes-keeps-your-files). If you come from the Python
    version, bring your own profile first: see [Move from the Python version](#move-from-the-python-version).
 2. Open "Settings". Under "Secrets", type the token of your tracker and press "Save the secrets": a personal access token
    of GitLab with the scope `api`, or one of GitHub that may read the issues of the repository. HERMES stores it in the
@@ -44,14 +105,14 @@ on the home page, for your applications menu to open it, and add `--no-window` w
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
    writes nothing to GitHub. An issue closed as "not planned" or as a duplicate counts as closed, never as delivered;
    on GitLab, name in `notDelivered` the labels that say so, such as `["duplicate"]`.
-4. Press "Quit" and start `hermes` again: what you saved applies. Then open "Work items" and press "Refresh":
+4. Press "Quit" and start HERMES again: what you saved applies. Then open "Work items" and press "Refresh":
    HERMES reads your project. Reading writes nothing to the tracker.
 5. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
    everything, writes nothing to your tracker, and lists what it would have written. Read the list, correct the profile
    and start again until it is right, then press "Turn the dry run off" on the same page.
 
-You can also do it all without the pages. Write `~/.config/hermes/profile.json` yourself, before the first start or after:
-`name` and `deliveryTracker` are enough, and the archive holds the example, `profiles/example.json`, to copy from.
+You can also do it all without the pages. Write `profile.json` yourself, before the first start or after:
+`name` and `deliveryTracker` are enough, and the archive for Linux holds the example, `profiles/example.json`, to copy from.
 
 ```json
 {
@@ -274,7 +335,7 @@ tells where each token comes from, and what the keyring answered, without printi
 [settings specification](../spec/settings.md).
 
 From version 0.4.0, HERMES keeps the **history of your work items**. At each refresh it records, in the file
-`learning.db` of your data directory (`~/.local/share/hermes`), every work item of your project, open or closed, and
+`learning.db` of your [data directory](#where-hermes-keeps-your-files), every work item of your project, open or closed, and
 what changed since the refresh before: its release, its workflow state, whether it is blocked, its labels, its weight,
 its assignees, its blockers, its closing. It also records the forecast of each open release on that day, so that you can
 later see how a forecast moved. Nothing of it is shown yet, and nothing leaves your machine: this history is what the
@@ -324,24 +385,28 @@ To show the state of the requests to a person who has no role, the administrator
 "Roles" page. Whoever opens it reads the links, the work items, the milestones, the themes and the report, and
 changes nothing; the links page gives the link of its current view, filters included. "Create a new link" ends
 the link before it, and "Stop sharing" ends them all. HERMES answers on your machine only: start it with
-`hermes --network` for another machine to open the link, on a network you trust, since nothing is encrypted. Until
+[the option](#start-it-with-an-option) `--network` for another machine to open the link, on a network you trust, since
+nothing is encrypted. Until
 an administrator password is set, another machine gets nothing. The rules are in the
 [exports and sharing specification](../spec/exports-and-sharing.md).
 
-HERMES opens in a window of its own, which needs no browser. On its home page it proposes to add itself to the menu of
+HERMES opens in a window of its own, which needs no browser. On Linux, its home page proposes to add it to the menu of
 your applications, with its icon, or to make the menu open the version you have just started; "Applications menu", on the
 page "Settings", does the same at any time, and removes the entry.
 Closing the window stops HERMES, as its "Quit" button does. Started a second time, it brings back the window of the one
 that runs. A link to your tracker opens in your browser, and a file to export asks where to save it. In the window, Ctrl
-with `+`, `-` and `0` changes the size of the text, F5 loads the page again, and Alt with the left arrow goes back. When
+with `+`, `-` and `0` changes the size of the text, F5 loads the page again, and Alt with the left arrow goes back; on a
+Mac, Cmd takes the place of Ctrl, and Cmd with `[` goes back. When
 a start fails, a text file opens and says why. When its window cannot open, HERMES uses a browser. To have one instead of
 the window, set the variable `HERMES_BROWSER` to the command of Chrome, Chromium, Brave, Edge or Vivaldi, `chromium` for
-example; for another browser, start `hermes --no-window` and open the address it prints.
+example, or to the path of the program; for another browser, start HERMES with
+[the option](#start-it-with-an-option) `--no-window` and open `http://127.0.0.1:8000`.
 
-To start HERMES with your session and leave it running without a window, write a user unit of systemd whose
+On Linux, to start HERMES with your session and leave it running without a window, write a user unit of systemd whose
 `ExecStart` is the path of `bin/hermes` followed by `--no-window` (and `--network` to share a link), and enable it with
 `systemctl --user enable --now hermes`. Then open the address it prints in a browser, or start `hermes`, which opens it
-for you. The rules are in the [desktop specification](../spec/desktop.md).
+for you. The rules are in the [desktop specification](../spec/desktop.md) and, for what differs from one system to another,
+in the [systems specification](../spec/systems.md).
 
 The pages are in English, or in French when the profile says `"language": "fr"` (on the "Settings" page, under
 "General"); the choice applies at the next start. The names of your states, your sections and your themes are
@@ -385,14 +450,17 @@ delays, the labels and the number of reminders per run are settings of the profi
 
 HERMES follows the variables your machine already sets for other tools: `https_proxy` (or `HTTPS_PROXY`) and
 `http_proxy` give the proxy, as `http://host:port`, and `no_proxy` (or `NO_PROXY`) the hosts reached without it.
-The certificates of your company are read from the file named by `SSL_CERT_FILE`, else from those of the machine
-(`/etc/ssl/certs/ca-certificates.crt`). When a proxy is used, HERMES says so when it starts. A proxy that asks for
+The certificates of your company are read from the file named by `SSL_CERT_FILE`, else from those that your machine trusts
+(on Linux, `/etc/ssl/certs/ca-certificates.crt`). The proxy chosen in the settings of Windows or of macOS is not read: give
+these variables instead, on Windows by "Edit environment variables for your account", on macOS by
+`launchctl setenv https_proxy http://host:port` in the application "Terminal", to type again when you open a new session.
+Then start HERMES again. When a proxy is used, HERMES says so when it starts. A proxy that asks for
 a user name and a password is not supported; WALL-E follows the same variables.
 
 ## Encrypt your data
 
 HERMES keeps on your machine what it reads from your trackers: titles, descriptions, comments, and the history it
-records, in `~/.local/share/hermes`. With a passphrase, these files are encrypted: a copy of the folder, a backup or
+records, in your [data directory](#where-hermes-keeps-your-files). With a passphrase, these files are encrypted: a copy of the folder, a backup or
 a lost disk gives nothing readable without it.
 
 - **Choose.** The first start shows "Protect this installation": type a passphrase twice, 12 characters or more

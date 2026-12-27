@@ -40,10 +40,11 @@ section to the site, in English, content first: its look follows the current sit
   become a heading, one sentence and a link each ("What HERMES does", "Story", "Roadmap", "Using HERMES"); "Follow the
   work", which is for contributors, stays as it is.
 - **R4.** The build fails (wip `docs-site.md` R16) when an "About" page links to a file that does not exist, like any page.
-- **R5.** "Using HERMES" says how to install a released version on Linux, from its releases page: the files to
-  download, under the names the release workflow gives them (`build.md` R10), the check of the download, where to
-  extract, how to update; then the first start: the shortest valid profile, the token, the first refresh, and the dry
-  run (`dry-run.md`) to leave on until the list of a synchronisation is right.
+- **R5.** "Using HERMES" says how to install a released version on Windows, macOS and Linux, from its releases page: the
+  file of each machine, under the names the release workflow gives them (`build.md` R10), the check of the download, what
+  Windows and macOS say of an application without a signature and what to press, how to update and to remove; where each
+  system has the profile and the data (`systems.md`); then the first start: the shortest valid profile, the token, the
+  first refresh, and the dry run (`dry-run.md`) to leave on until the list of a synchronisation is right.
 
 ### Business rules and data
 
@@ -68,8 +69,8 @@ section to the site, in English, content first: its look follows the current sit
 - R1, R2: the built site has the four pages in the sidebar after "Overview", the roadmap shows the phases table, and the home page links to them under its description (the generator's `test_about_section`, in SKOHscripts/wip, tools/test_make_site.py).
 - R3: the README links to the four pages (`tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about`).
 - R4: a broken link in an "About" page, or a missing page, fails the build (the generator's `test_about_broken_link`, in SKOHscripts/wip, tools/test_make_site.py).
-- R5: the page names the files that the release workflow publishes, and its profile holds the keys that
-  `profiles/profile.schema.json` requires and no other
+- R5: the page names the files that the release workflow publishes and the folders of each system, and its profile holds
+  the keys that `profiles/profile.schema.json` requires and no other
   (`tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install`).
 
 ### Out of scope / deferred

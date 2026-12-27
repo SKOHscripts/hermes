@@ -1,8 +1,8 @@
 # HERMES release (docs/spec/build.md R10, R11): started by hand from the Actions tab on main with the version X.Y.Z,
 # once the release pull request that wrote its CHANGELOG.md section is merged (R12).
-# The gate checks the run before any build; the application image and WALL-E are then built and tested on the commit
-# it checked, and the last job publishes the tag vX.Y.Z and the GitHub release in one step, so a refused or failed run
-# leaves no tag and no release behind. Last, it marks the release pull request as tagged (R14).
+# The gate checks the run before any build; the application, for each system, and WALL-E are then built and tested on the
+# commit it checked, and the last job publishes the tag vX.Y.Z and the GitHub release in one step, so a refused or failed
+# run leaves no tag and no release behind. Last, it marks the release pull request as tagged (R14).
 name: HERMES release
 
 on:
@@ -180,8 +180,15 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # The files for Windows and macOS, each tried on a machine of its system (docs/spec/systems.md R12).
+  installers:
+    needs: gate
+    uses: ./.github/workflows/installers.yml
+    with:
+      ref: ${{ needs.gate.outputs.sha }}
+
   publish:
-    needs: [gate, jvm, native]
+    needs: [gate, jvm, native, installers]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -201,12 +208,18 @@ jobs:
           set -euo pipefail
           cd files
           chmod +x "wall-e-$VERSION-linux-x64"
-          sha256sum "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" \
-            "wall-e-$VERSION-THIRD-PARTY-NOTICES.txt" > SHA256SUMS
+          files=(
+            "hermes-$VERSION-linux-x64.tar.gz"
+            "hermes-$VERSION-windows-x64.msi"
+            "hermes-$VERSION-macos-arm64.dmg"
+            "hermes-$VERSION-macos-x64.dmg"
+            "wall-e-$VERSION-linux-x64"
+            "wall-e-$VERSION-THIRD-PARTY-NOTICES.txt"
+          )
+          sha256sum "${files[@]}" > SHA256SUMS
           cat SHA256SUMS
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "HERMES $VERSION" \
-            --notes-file release-notes.md "hermes-$VERSION-linux-x64.tar.gz" "wall-e-$VERSION-linux-x64" \
-            "wall-e-$VERSION-THIRD-PARTY-NOTICES.txt" SHA256SUMS
+            --notes-file release-notes.md "${files[@]}" SHA256SUMS
       # Release Please creates no release (skip-github-release), and opens no release pull request while a merged one is
       # still marked pending.
       - name: Mark the release pull request as tagged

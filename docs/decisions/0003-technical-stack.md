@@ -2,7 +2,8 @@
 
 Status: accepted on 2026-12-09. Issue: #4.
 
-Depends on [0001](0001-kotlin-multiplatform-rewrite.md) and [0002](0002-ui-architecture.md).
+Depends on [0001](0001-kotlin-multiplatform-rewrite.md) and [0002](0002-ui-architecture.md). Amended by
+[0024](0024-linux-windows-and-macos.md): Windows and macOS are built too since 2026-12-27.
 
 ## Alignment with Kairos
 

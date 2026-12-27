@@ -1,12 +1,13 @@
 # HERMES for Windows and macOS (docs/spec/systems.md R12), on a machine of each system: the tests of the JVM, then the file
 # that installs HERMES, used as a person does: installed, started on the demo and on a first profile, updated and removed.
-# On every push to main, on the pull requests that change what the file is made of, and in "HERMES release", which publishes
-# the files it tried.
+# On the pushes to main that change more than the documents, on the pull requests that change what the file is made of, and
+# in "HERMES release", which publishes the files it tried.
 name: HERMES for Windows and macOS
 
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**"]
   pull_request:
     paths:
       - ".gitattributes"
