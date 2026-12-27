@@ -330,7 +330,7 @@ class MilestonesPageTest {
         fake.fault = Fault.Status(401)
         client.form("/refresh/history")
         fake.fault = null
-        // What to do about it follows, as after a refresh (providers R41).
+        // What to do about it follows, as after a refresh (providers R46).
         val refused = client.get("/milestones").bodyAsText()
         assertEquals("failed: The history could not be read: the token was refused (HTTP 401). Nothing was changed.", noticeOf(refused))
         assertTrue("<br>The tracker does not accept this token: it may have expired, or lost a character when it was copied. Give another one. <a href=\"/settings#secrets\">Settings</a></p>" in refused, refused)

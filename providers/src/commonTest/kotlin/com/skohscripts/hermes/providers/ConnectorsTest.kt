@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 internal fun HttpClientConfig<*>.sayingTo(lines: MutableList<String>) = install("error output") { attributes.put(ERROR_OUTPUT) { lines += it } }
 
 class ConnectorsTest {
-    /** providers R42: an address that is that of web pages gives the one of the API, by its text alone; any other gives none. */
+    /** providers R47: an address that is that of web pages gives the one of the API, by its text alone; any other gives none. */
     @Test
     fun knowsTheAddressOfWebPages() {
         fun toWrite(provider: String, address: String, project: String = "acme/intranet") = DeliveryTrackerSettings(provider, address, project).addressToWrite

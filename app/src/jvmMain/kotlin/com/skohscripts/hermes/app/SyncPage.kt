@@ -188,7 +188,7 @@ internal fun Application.syncPage(
 
     /**
      * Refreshes the cache of [these] trackers: the counts of those read, added up, what is said of each of the others
-     * (product R8), and what to do about them (providers R41). Each has its entry in its run of [entries], a success only
+     * (product R8), and what to do about them (providers R46). Each has its entry in its run of [entries], a success only
      * when [said] (history R3).
      */
     suspend fun refresh(these: List<Reached>, entries: Map<Reached, Journal.Run>, said: Boolean = true): Triple<String?, Map<Reached, String>, List<Advice>> {

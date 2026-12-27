@@ -163,7 +163,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - When it ends, the history has one run, "refresh by HERMES itself", for each tracker it read, with one entry
     (`history.md` R1, R3).
   - When a tracker could not be read, HERMES says so in the words of "Refresh" (`work-queues.md` R25, `product.md` R8),
-    with what to do about it (`providers.md` R41): once, in an alert at the top of the next page that somebody who may
+    with what to do about it (`providers.md` R46): once, in an alert at the top of the next page that somebody who may
     refresh opens (`application-theme.md` R27), and on its standard error. Nobody else is told, a page that loads itself
     again leaves the alert to the next one, and a refresh that succeeds in between leaves nothing to say. As long as no
     refresh of this tracker succeeds, the same kind of failure is said again neither there nor in the history. An error
@@ -250,7 +250,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   for N work items: N release entry days settled, N stays in a state found, N skipped.", with "no" for 0 and the
   singular for 1; "No work item is cached: refresh first."; "History read for N of M work items, then the tracker asked
   to wait. Read it again from <local time>: it goes on from there."; or "The history could not be read: <error>.
-  Nothing was changed.", then what to do about it (`providers.md` R41); the last two sentences are also logged. A form
+  Nothing was changed.", then what to do about it (`providers.md` R46); the last two sentences are also logged. A form
   sent from another site is refused (403, `work-queues.md` R34).
 
 #### What another application kept

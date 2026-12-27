@@ -174,7 +174,7 @@ sealed interface ErrorDescription {
 
     /** A failure before any answer: [error] is "timeout" or "connect", [detail] the engine's message. */
     data class Network(val error: String, override val url: String, val detail: String) : ErrorDescription {
-        /** The certificate was refused: the text shown tells the user what to do about it (R41). Java writes "PKIX". */
+        /** The certificate was refused: the text shown tells the user what to do about it (R46). Java writes "PKIX". */
         val tlsHint: Boolean get() = detail.uppercase().let { text -> listOf("CERTIFICATE", "SSL", "PKIX").any { it in text } }
     }
 }

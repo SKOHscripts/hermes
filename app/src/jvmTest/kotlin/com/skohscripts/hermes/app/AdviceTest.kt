@@ -41,7 +41,7 @@ private const val TOKEN_FIELD = "/settings#secrets"
 private const val ADDRESS_FIELD = "/settings#v:deliveryTracker.apiUrl"
 private const val PROJECT_FIELD = "/settings#v:deliveryTracker.project"
 
-/** A line of the table of providers R41: what the page adds, in [english] and in [french], and where its [link] leads, for what the tracker at [address] answers. */
+/** A line of the table of providers R46: what the page adds, in [english] and in [french], and where its [link] leads, for what the tracker at [address] answers. */
 private class Line(
     val english: String,
     val french: String,
@@ -169,7 +169,7 @@ class AdviceTest {
         return Reached(example.copy(deliveryTracker = settings), tracker, DryRun(store, settings), name = name)
     }
 
-    /** providers R41: after the message of a refresh that failed, the page says what happened and the one thing to do, by the first line that holds, in the language of the profile, with a link to the place that does it. */
+    /** providers R46: after the message of a refresh that failed, the page says what happened and the one thing to do, by the first line that holds, in the language of the profile, with a link to the place that does it. */
     @Test
     fun saysWhatToDoForEachFailure() {
         for (line in LINES) for ((language, sentence) in listOf("en" to line.english, "fr" to frenchTypography(line.french))) {
@@ -194,7 +194,7 @@ class AdviceTest {
         }
     }
 
-    /** providers R41: in a product of several trackers the sentence names its tracker, and the link of a field leads to the page; what no setting repairs has nothing after its message. */
+    /** providers R46: in a product of several trackers the sentence names its tracker, and the link of a field leads to the page; what no setting repairs has nothing after its message. */
     @Test
     fun namesTheTrackerAmongSeveral() {
         val lib = reached(Line("", "", null, answer = status(200)), "lib")
@@ -208,7 +208,7 @@ class AdviceTest {
         }
     }
 
-    /** providers R41: a link to the page "Settings" is for who may open the place it leads to, and a page that does not say whom it is for has none; the sentence and the link to the user page are for everybody. */
+    /** providers R46: a link to the page "Settings" is for who may open the place it leads to, and a page that does not say whom it is for has none; the sentence and the link to the user page are for everybody. */
     @Test
     fun linksForWhoMayOpenThePlace() {
         val advice = listOf(Advice("A.", TOKEN_FIELD, Permission.OWN_SETTINGS), Advice("B.", ADDRESS_FIELD, Permission.ADMIN_SETTINGS), Advice("C.", ON_THE_NETWORK), Advice("D."))

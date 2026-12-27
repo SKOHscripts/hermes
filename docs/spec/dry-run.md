@@ -111,7 +111,7 @@ still asks first.
   The history gets the entries of the requests and of the refresh (`history.md` R2, R3), then, when there is a write
   to hold back, one note: "Dry run: <n> writes held back, nothing was sent." It gets none for each write held back,
   nor the notes of the run, which the page shows. When a tracker could not be read, the top of the page of R8 has the
-  notice of `dependencies.md` R30, with what to do about it (`providers.md` R41). The report of the import of a workbook
+  notice of `dependencies.md` R30, with what to do about it (`providers.md` R46). The report of the import of a workbook
   (`collaborative-priorities.md` R15), which starts such a synchronisation, says the note in place of the sentence of
   the sync, with a link to the page of R8, "Read what would be written", for who may read it.
 - **R8.** `GET /sync/held`, the page "Writes held back", shows the last operation that HERMES held back since it

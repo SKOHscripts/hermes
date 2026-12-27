@@ -7,17 +7,17 @@ import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.addressToWrite
 import com.skohscripts.hermes.providers.tokenScope
 
-/** Where the user pages say how to give the variables of a network (providers R41). */
+/** Where the user pages say how to give the variables of a network (providers R46). */
 private const val NETWORK_PAGE = "${DOCUMENTATION}about/use/#on-a-company-network"
 
-/** What a person is to do, in a sentence that stands alone, with the [place] that does it: for who has the [right], or in the user pages when it asks for none (providers R41). */
+/** What a person is to do, in a sentence that stands alone, with the [place] that does it: for who has the [right], or in the user pages when it asks for none (providers R46). */
 internal class Advice(val text: String, val place: String? = null, val right: Permission? = null)
 
 /** What a page says of the [profile] just saved, whose address may be that of web pages (settings R3). */
 internal fun addressAdvice(profile: Profile): List<Advice> =
     listOfNotNull(profile.deliveryTracker.addressToWrite?.let { Advice(message("advice.address", it), "/settings#${fieldOf("deliveryTracker.apiUrl")}", Permission.ADMIN_SETTINGS) })
 
-/** What to do about the [error] that stopped a reading of this tracker (providers R41), `null` for one that nothing here repairs. */
+/** What to do about the [error] that stopped a reading of this tracker (providers R46), `null` for one that nothing here repairs. */
 internal fun Reached.whatToDo(error: TrackerError): Advice? {
     val settings = profile.deliveryTracker
     fun advice(key: String, vararg of: Any, place: String? = null, right: Permission? = null) = Advice(said(message(key, *of)), place, right)

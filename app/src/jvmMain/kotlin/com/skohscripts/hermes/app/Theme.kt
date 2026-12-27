@@ -292,7 +292,7 @@ private val NOBODY = Viewer(null, emptySet(), open = false)
 /**
  * The notice of the last action (application-theme R27): a status when the action did what was asked; an alert that
  * starts with the chip "failed" when it failed, wholly or for some of what was asked. What to do about it follows, a
- * line each, with a link to the place that does it when the [viewer] may go there (providers R41). Nothing without a
+ * line each, with a link to the place that does it when the [viewer] may go there (providers R46). Nothing without a
  * notice.
  */
 internal fun FlowContent.lastNotice(said: Said?, viewer: Viewer? = NOBODY) {

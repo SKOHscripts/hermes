@@ -131,7 +131,7 @@ internal class Refreshed(val of: Reached, val counts: RefreshCounts? = null, val
         return "$what " + (store.refreshTime(of.profile.deliveryTracker)?.let { message("product.dataFrom", it) } ?: message("product.neverRead"))
     }
 
-    /** What to do about it (providers R41), `null` too when nothing repairs it. */
+    /** What to do about it (providers R46), `null` too when nothing repairs it. */
     val advice: Advice? get() = error?.let(of::whatToDo)
 }
 

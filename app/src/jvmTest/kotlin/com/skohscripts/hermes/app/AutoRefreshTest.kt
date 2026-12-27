@@ -519,7 +519,7 @@ class AutoRefreshTest {
             notice.set("Saved.")
             val home = open("/")
             assertEquals("Saved." to down, noticeOf(home) to unreadOf(home))
-            // What to do about it follows, as after "Refresh" (providers R41).
+            // What to do about it follows, as after "Refresh" (providers R46).
             assertTrue("$down<br>app: The tracker has a problem of its own. Try again later.</p>" in home, home)
             // Nothing was read, and HERMES rests: "Refresh" is what fills the pages.
             assertTrue(UNREAD in home, home)

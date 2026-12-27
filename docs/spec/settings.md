@@ -60,7 +60,7 @@ changes without opening a specification.
     without the keys that HERMES no longer uses, and says the sentence of R4, followed by "Secrets: 1 stored, 0
     cleared." when the form held a secret or a ticked box. A form that says what the file already says leaves the file
     and its copy as they are; without any secret either, the page says "Nothing was changed."
-  - *When the address of the delivery tracker is that of web pages* (`providers.md` R42), it saves it all the same, asks
+  - *When the address of the delivery tracker is that of web pages* (`providers.md` R47), it saves it all the same, asks
     the tracker nothing, and the notice goes on with "The address of the tracker is that of its web pages, not of its
     API. Write <address> in its place.", followed by a link to its field.
   - *With a problem*, it leaves the file as it is and answers 400 with the form as it was sent. The page starts with a

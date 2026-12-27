@@ -28,11 +28,11 @@ fun deliveryTracker(
     else -> GitLabTracker(settings.apiUrl, project, token, client, descriptionWrites)
 }
 
-/** Where the path of a page of GitLab begins, after that of the GitLab itself (providers R42); `api` ends an address of the API written in part. */
+/** Where the path of a page of GitLab begins, after that of the GitLab itself (providers R47); `api` ends an address of the API written in part. */
 private val GITLAB_PAGES = setOf("-", "api", "dashboard", "explore", "groups", "projects", "users")
 
 /**
- * The address of the API to write in place of that of this tracker, when it is that of web pages (providers R42), known
+ * The address of the API to write in place of that of this tracker, when it is that of web pages (providers R47), known
  * from its text alone; `null` when it may be that of an API.
  */
 val DeliveryTrackerSettings.addressToWrite: String?
@@ -47,7 +47,7 @@ val DeliveryTrackerSettings.addressToWrite: String?
         return url.protocolWithAuthority + path.singleOrNull()?.let { "/$it" }.orEmpty() + "/api/v4"
     }
 
-/** The scope that a token needs to read a project, `null` for a provider that has several kinds of tokens (providers R41). */
+/** The scope that a token needs to read a project, `null` for a provider that has several kinds of tokens (providers R46). */
 val DeliveryTrackerSettings.tokenScope: String? get() = if (provider == GITHUB) null else "api"
 
 /** The link to a work item in a text of this project, its number in the first group (dependencies § Business rules). */

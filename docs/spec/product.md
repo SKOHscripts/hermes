@@ -178,13 +178,13 @@ taken alone.
   - HERMES keeps what it read one tracker at a time, each as soon as it is read.
   - After `POST /refresh`, the next page says once the counts of `work-queues.md` R25, added up over the trackers read,
     then one sentence for each of the others, which HERMES also writes on its standard error after "refresh: ", then
-    what to do about each (`providers.md` R41). With one tracker in the product, the sentences are those of
+    what to do about each (`providers.md` R46). With one tracker in the product, the sentences are those of
     `work-queues.md` R25.
   - `POST /refresh/history` (`storage.md` R26) reads the history of every tracker of the product that has one, one
     tracker after the other. The next page says once the sentence of `storage.md` R26, with the counts of the trackers
     read added up, then, for each of the others, "<name> could not be read: <what the tracker said>.", the sentence of
     R6 or, when its limit cut the reading, its name and the sentence that `storage.md` R26 has for it, which HERMES also
-    writes on its standard error after "history: ", then what to do about each (`providers.md` R41); it says these only
+    writes on its standard error after "history: ", then what to do about each (`providers.md` R46); it says these only
     when nothing was read.
     A tracker that fails keeps the days and the durations it had, and stops no other. With one tracker in the product,
     the sentences are those of `storage.md` R26.

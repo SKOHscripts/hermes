@@ -278,7 +278,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
   the reads only (`product.md` R7).
   A refresh or a plan that fails is said in the notice, as "Dependency run impossible:
   <error>" for the plan, and written on the standard error after "sync: "; what to do about a refresh that failed ends
-  the notice (`providers.md` R41); the notes of the run are written there as
+  the notice (`providers.md` R46); the notes of the run are written there as
   "sync: note: <note>", and each write that failed as "sync: #<n>: <text>: <error>". HERMES then redirects (303) to
   `/sync`, whose notice holds the sentence of the request sync, the sentence of the refresh, then "Dependency run: <w>
   writes sent, <f> failed (<a> request blockers, <b> ancestor labels and must-have milestone, <c> native links, <d>
