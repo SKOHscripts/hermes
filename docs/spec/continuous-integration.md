@@ -43,11 +43,11 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   contract test. The portal of wip derives the compatibility table of the suite from it. At a release, the gate of
   `build.md` R11 runs `python3 wip/tools/versions.py release --tool hermes`.
 
-- **R9.** When a job runs the Gradle build, in "HERMES checks" and in "HERMES release", it first resolves the
-  build's plugins, by configuring the build with the info log and running no task of the application. When that
-  fails, the job prints the end of that log and raises a warning that names #64. For the rest of the job, a mirror of
-  Maven Central then takes the place of Maven Central; the job waits 30 seconds and tries again, and the third failure
-  fails it. The build checks the files of the mirror as it checks any other, against `gradle/verification-metadata.xml`
+- **R9.** When a job runs the Gradle build, in "HERMES checks" and in "HERMES release", the build asks a mirror of Maven
+  Central first, and Maven Central only for a file that the mirror lacks. The job first resolves the build's plugins, by
+  configuring the build with the info log and running no task of the application. When that fails, the job prints the end
+  of that log and raises a warning that names #64; it waits 30 seconds and tries again, and the third failure fails it.
+  The build checks the files of the mirror as it checks any other, against `gradle/verification-metadata.xml`
   (`build.md` R4).
 
 ### Success criteria
@@ -58,10 +58,10 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   `docs/spec/templates.md`, `docs/spec/labels.md`, `docs/spec/versions.md`).
 - R4: `https://skohscripts.github.io/hermes/` shows the site of the latest commit of `main`, and its footer names that
   commit.
-- R9: every job that runs the Gradle build resolves the plugins before its first Gradle command, and the step tries
-  three times with the info log, from the mirror after the first
+- R9: every job that runs the Gradle build puts the mirror in front of Maven Central and resolves the plugins before its
+  first Gradle command, in three tries with the info log
   (`tools/test_ci.py::CiTest.test_gradle_jobs_resolve_the_plugins_first`); the step is green on the implementing pull
-  request, which says that `core` was compiled from an empty cache with the mirror alone.
+  request, which says what a build from an empty cache asked, and of whom.
 
 ### Out of scope / deferred
 
@@ -86,10 +86,11 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - `checks.yml`, jobs `jvm` ("Application (JVM)") and `native` ("WALL-E (linuxX64)"): the application's checks, its
   packaged start, the browser check of its pages and the native binary, as `build.md` § Design describes them.
 - `.github/actions/resolve-plugins/action.yml`, a local action that the four Gradle jobs of `checks.yml` and
-  `release.yml` use after `setup-gradle` and the caches: `./gradlew --no-daemon --info help`, its output kept in a
-  file of the runner; on a failure, the last 300 lines in a folded group, a warning, `central-mirror.init.gradle` copied
-  to the `init.d` folder of Gradle, 30 seconds, and the same command, three tries in all (R9). This init script gives
-  the address of the mirror to every repository whose host is `repo.maven.apache.org`.
+  `release.yml` use after `setup-gradle` and the caches: `central-mirror.init.gradle` copied to the `init.d` folder of
+  Gradle, then `./gradlew --no-daemon --info help`, its output kept in a file of the runner; on a failure, the last 300
+  lines in a folded group, a warning, 30 seconds, and the same command, three tries in all (R9). This init script
+  declares the mirror before the settings of the build declare their own repositories, so Gradle asks it first, for the
+  plugins and for the libraries, in every command of the job.
 - `release.yml` ("HERMES release"): the gate, the builds and the publication of `build.md` R10 and R11.
 - `release-please.yml` ("HERMES release PR"): the release pull request of `build.md` R12, which writes `CHANGELOG.md`.
   It starts `checks.yml` on that pull request's branch, since a pull request opened with the workflow's own token
@@ -110,13 +111,15 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   warning asks for and other versions than the rest of the suite.
 - **The `hashFiles()` guards were removed** (2026-12-18, #27) when the Gradle project arrived: they let the
   application job succeed while `settings.gradle.kts` did not exist.
-- **A mirror takes the place of Maven Central when it refuses** (2026-12-26, #64). The info log of a failed run gave the
-  cause: "HTTP 429", too many requests, for the file that names the Kotlin plugin, three times in 75 seconds; the job
-  had restored its caches, but not what Gradle knew of that file. The mirror is Google's copy of Maven Central. It adds
-  no trust to give: every file, those that describe the libraries included, must have the checksum the repository holds.
-  Rejected: waiting longer, since nothing says how long a runner is refused; `--offline` first, as Gradle would not have
-  asked for a file it knew; `--refresh-dependencies`, kept until then, which asks for every file again; the mirror for
-  every job, while Maven Central answers nearly always.
+- **A mirror of Maven Central is asked first** (2026-12-27, #324). The info log of a failed run gave the cause (#64):
+  "HTTP 429", too many requests, for the file that names the Kotlin plugin, three times in 75 seconds; the job had
+  restored its caches, but not what Gradle knew of that file. The mirror is Google's copy of Maven Central. It adds no
+  trust to give: every file, those that describe the libraries included, must have the checksum the repository holds.
+  Maven Central stays behind it, for a version too recent for the copy. Rejected: the mirror after a first refusal only,
+  the choice of 2026-12-26: the first release run of 1.0.0 had its plugins, then failed a minute later on the description
+  of a library, and Gradle gives a repository up for the whole build at the first refusal; waiting longer, since nothing
+  says how long a runner is refused; `--offline` first, as Gradle would not have asked for a file it knew;
+  `--refresh-dependencies`, which asks for every file again.
 - **The plugins are resolved first, and again when that fails** (2026-12-24, #64). Six times in a week a Gradle job
   failed in about 9 seconds with "Plugin [id: 'org.jetbrains.kotlin.multiplatform'] was not found", at line 4 of the
   root build file, and passed when run again. The failed try and the one that passed restored the same cache

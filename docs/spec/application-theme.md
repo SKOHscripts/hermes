@@ -524,8 +524,8 @@ no value of its own and nothing fetched from elsewhere.
 - R14: no source of the application writes a colour in a style but the default colour of a theme label
   (`tools/test_application_theme.py::ApplicationThemeTest.test_documents_type_no_colour`); the colours of the copied
   list, by the test of `work-queues.md` R33; those of the table for an e-mail and of the PDF of the links, by the
-  tests of `exports-and-sharing.md` R5 and R7; the copies pasted into a mail client and the PDF read on a page
-  (manual check by the owner, #172).
+  tests of `exports-and-sharing.md` R5 and R7; the copies opened in a mail client (Thunderbird 162, on
+  2026-12-27) and the PDF read on a page (manual checks, #172).
 - R15: a column written with its kind, a header and a cell alike, and a column without one as a text
   (`TablesTest.kt::writesAColumnWithItsKind`); the stylesheet gives each kind its rule and its least width from the
   tokens, lets a header wrap and cuts a long chip
