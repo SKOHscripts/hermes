@@ -17,6 +17,8 @@ import com.skohscripts.hermes.core.dependencies.runEstimate
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.statusIsSolvable
+import com.skohscripts.hermes.core.product.FarReader
+import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.requestLink
@@ -111,6 +113,7 @@ internal fun spell(seconds: Int): String {
 /**
  * What the application knows of the requests, for the dependency run (dependencies R29): the links read at least once,
  * then, for the other requests that the cached descriptions declare, what [requests] answers, an unreadable one left out.
+ * [elsewhere] tells them from the work items of other projects (product R18).
  */
 internal suspend fun knownRequests(
     links: List<RequestLink>,
@@ -120,13 +123,14 @@ internal suspend fun knownRequests(
     requests: RequestTracker?,
     workItemLink: Regex,
     requestLink: Regex,
+    elsewhere: FarReader? = null,
 ): Map<Long, RequestInfo> {
     fun done(closedAt: String?, status: String) = closedAt != null || statusIsSolvable(status, solvableStatuses)
     val known = links.filter { it.syncedAt != null }
         .associate { it.request to RequestInfo(it.version.orEmpty(), it.status, done(it.closedAt, it.status), it.subject, it.batch) }
         .toMutableMap()
     if (requests == null) return known
-    val format = settings.sectionFormat(workItemLink, requestLink)
+    val format = settings.sectionFormat(workItemLink, requestLink, elsewhere)
     for (id in descriptions.flatMap { declaredBlockers(it, format).requests }.distinct().sorted()) {
         if (id in known) continue
         try {
@@ -169,9 +173,9 @@ internal fun Application.syncPage(
     /**
      * The run of the tracker [of] with what is known of the requests and the requests of the links; `null` without
      * dependency settings. It reads [on] the planning tracker, with the links as just [read] and the work items their
-     * writes [changed] (links R24).
+     * writes [changed] (links R24), and what its work items have with those of [other] projects (product R18).
      */
-    suspend fun run(of: Reached, on: PlanningTracker, read: List<RequestLink>?, changed: Map<Long, WorkItem>): DependencyRun? {
+    suspend fun run(of: Reached, on: PlanningTracker, read: List<RequestLink>?, changed: Map<Long, WorkItem>, other: TrackerLinks?): DependencyRun? {
         val profile = of.profile
         val delivery = profile.deliveryTracker
         val settings = profile.dependencies ?: return null
@@ -179,11 +183,11 @@ internal fun Application.syncPage(
             (read ?: if (profile.requestTracker != null) sync.links.all() else emptyList()) to
                 store.workItems(delivery.apiUrl, delivery.project).map { (changed[it.number] ?: it).description }
         }
-        val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests, delivery.workItemLink, requestLink = profile.requestLink)
+        val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests, delivery.workItemLink, requestLink = profile.requestLink, elsewhere = other?.reader)
         // A link names a work item of the first tracker by its number alone, which another tracker may have too (product R8).
         val linked = if (of !== first) emptyMap() else links.flatMap { link -> link.workItems.map { it to link.request } }.groupBy({ it.first }, { it.second })
         val today = LocalDate.parse("${now().atZone(ZoneId.systemDefault()).toLocalDate()}")
-        return DependencyRun(on, settings, delivery.workItemLink, requestLink = profile.requestLink, requests = known, linked = linked, today = today)
+        return DependencyRun(on, settings, delivery.workItemLink, requestLink = profile.requestLink, requests = known, linked = linked, today = today, across = other)
     }
 
     /**
@@ -225,12 +229,13 @@ internal fun Application.syncPage(
         }
         val changes = links.writes.toList()
         val stopped = between(reading)
+        val across = withContext(Dispatchers.IO) { store.linksOf(trackers) }
         return planning.map { (of, on) ->
             val writes = of.tracker.writes
             val runs = writes && of !in stopped
             if (runs && of.profile.dependencies != null) step(SyncStep.PLAN, listOf(of))
             val changed = if (of === first) changes else emptyList()
-            val run = if (!runs) null else run(of, on, reading?.result?.links, changed.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after })
+            val run = if (!runs) null else run(of, on, reading?.result?.links, changed.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after }, across[of])
             val (planned, noRun) = try {
                 run?.plan() to (stopped[of] ?: message(if (writes) "sync.noRun" else "sync.readOnly").takeIf { run == null })
             } catch (e: TrackerException) {

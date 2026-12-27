@@ -152,13 +152,17 @@ Once an administrator exists, reading the inventory and changing an item each ne
   <text>", the author or the day left out when empty, and "Last comment: <text>" when both are. The tasks of an
   item (R19) follow its row, before its children: "↳ #<number>" linking to its web address, its title with "task of
   #<item>" under it, its state, and nothing else, its other cells empty: a task has no box to select and no edit
-  link, as the cache does not hold it. Without a kept hierarchy the list is the one of R4.
+  link, as the cache does not hold it. Without a kept hierarchy the list is the one of R4. In a product of several
+  trackers, the parent may be a work item of another one, and what the texts mention is under the title too
+  (`product.md` R19, R20).
 - **R21.** When the inventory is shown and a refresh kept a hierarchy (R19), a line above the table, in the
   secondary colour unless a read was refused, says how the read went (BKL-19): "Hierarchy at the last refresh: <n> work items read, <c> listed under their parent, <t>
   tasks."; when the comments were refused, it adds a chip "comments not read" and "The last refresh could not read
   the last comments: <what the tracker said>."; when the hierarchy was refused, the line is a chip "hierarchy not
   read" and "The last refresh could not read the hierarchy: <what the tracker said>. The work items are listed
-  without it." The line is absent when no refresh kept a hierarchy, or when what is kept cannot be read.
+  without it." The line is absent when no refresh kept a hierarchy, or when what is kept cannot be read. In a product
+  of several trackers, <c> counts those whose parent is in another one too, and a line under this one says that the
+  links with other projects could not be read (`product.md` R18).
 
 #### The export
 
@@ -171,6 +175,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   is empty when the item has none; `tracked_request` is "yes" for a tracked request and "no" for a development
   (R18); the two blocker columns give the numbers declared in the item's blocked-by section (`dependencies.md`
   R1), lifted requests left out, separated by a space, and are empty when the profile has no `dependencies` object.
+  In a product of several trackers, `blocked_by_work_items` gives the native links too, then the work items of other
+  projects that block the item, `lib#7` or a web address, or "?" for one that the tracker hides (`product.md` R18).
   A text field that starts with "=", "+", "-" or "@" is preceded by an apostrophe, so that a spreadsheet does not
   run it as a formula. Beside its title, the page links to the export with its current filters, "Export as CSV", a
   link with the look of a neutral button (`application-theme.md` R10).
@@ -267,7 +273,9 @@ Once an administrator exists, reading the inventory and changing an item each ne
   `POST /work-items/<number>` writes nothing, not even the properties asked with it, and leaves the alert
   (`application-theme.md` R27) "#<number>: nothing was written. "Add blockers" takes the numbers of work items of the
   project, other than #<number>; refused: <the pieces>.", in the dry run as well. A hidden field says that the form
-  manages the blockers (BKL-25), and the boxes and the numbers typed mean nothing without it.
+  manages the blockers (BKL-25), and the boxes and the numbers typed mean nothing without it. In a product of several
+  trackers, the blockers of other projects are named under the boxes, without one: "Also blocked by lib#7. Change a link
+  with another project in the tracker."; saving the form leaves them as they are (`product.md` R18).
 - **R14.** When `POST /work-items/<number>` carries that field and the form takes a blocker away or adds one (R13),
   HERMES reads the item live: the wanted blockers are those that the live description declares, without the ones taken
   away and with the ones added, in the order of their numbers, without the item itself, a number that is not positive or

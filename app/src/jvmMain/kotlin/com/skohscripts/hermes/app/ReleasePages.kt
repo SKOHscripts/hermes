@@ -37,6 +37,7 @@ import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.ExampleWord
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
@@ -188,14 +189,14 @@ internal class VersionDashboard(val releases: Releases, val row: Readiness, val 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
 internal fun versionDashboard(
     profile: Profile, release: String, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>, historyRead: Boolean, snapshots: List<BurnPoint>,
-    tracker: String? = null,
+    tracker: String? = null, links: TrackerLinks? = null,
 ): VersionDashboard? {
     val releases = releases(profile, items, milestones, today, durations, historyRead)
     val row = releases.rows.firstOrNull { it.release == release } ?: return null
     val own = items.filter { it.milestone == release }
     val series = burnSeries(reconstructBurn(flowItems(own, emptyList()), today), snapshots)
     val gate = profile.dependencies?.takeIf { it.workflowStates.isNotEmpty() && it.headings.isNotEmpty() }?.let { dependencies ->
-        val all = gateItems(items, dependencies, profile.workQueues?.importance?.mustHave, profile.deliveryTracker.workItemLink, requestLink = profile.requestLink)
+        val all = gateItems(items, dependencies, profile.workQueues?.importance?.mustHave, profile.deliveryTracker.workItemLink, requestLink = profile.requestLink, links = links)
         val numbers = own.map { it.number }.toSet()
         goNoGo(all.filter { it.id in numbers }, all, dependencies.nearFinalStates, row.dueDate, row.slip(row.projectedEnd))
     }

@@ -17,12 +17,12 @@ connectors and the records that the start gives each tracker (R6, R8), the edits
 `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on 2026-12-27, the
 pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), the
 reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each tracker
-and the page "History" (R4, R7, R8, R43), and the reading of the links of the work items with those of other projects
-(R18 to R20), which no page shows yet. Until every page reads several trackers (R43), a product of more than one
-delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery
-tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until every page
-reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255,
-#257, #284, #345.
+and the page "History" (R4, R7, R8, R43), and the links of the work items with those of other projects (R18 to R20),
+which "To do" shows once it reads several trackers. Until every page reads several trackers (R43), a product of more
+than one delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one
+delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until
+every page reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>".
+Tickets: #255, #257, #284, #345.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -410,8 +410,8 @@ taken alone.
     covered.
   - The list goes tracker after tracker, in the order of the profile, each ordered as `backlog.md` R4 and R20 say. The
     column "Tracker" follows "Item". The columns "Priority" and "Theme" are there when a tracker shown has them, and are
-    empty for the work items of one that has not. What an item is missing, its parent, its children, its tasks, its last
-    comment and whether it is a tracked request are read in its tracker only.
+    empty for the work items of one that has not. What an item is missing, its tasks, its last comment and whether it
+    is a tracked request are read in its tracker only; a child stands under a parent of another tracker (R18).
   - A row has its box and "Edit" when HERMES writes to its tracker (R7), and the panel of the selection is there when one
     row at least may have a box. It offers the milestones and the themes of the trackers shown that HERMES writes to, each
     name once.
@@ -621,9 +621,15 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`CrossLinksTest.kt::blocksAcrossTrackers`, `CrossLinksTest.kt::placesAChildUnderItsParent`,
   `CrossLinksTest.kt::showsALinkOutsideTheProduct`, `CrossLinksTest.kt::readsTheMentions`), the rows of the section
   and the writes of a run (`CrossLinksTest.kt::keepsTheRowsOfOtherProjects`,
-  `DependencyRunTest.kt::countsTheBlockersOfOtherProjects`); nothing of the blockers without a heading
-  (`CrossLinksTest.kt::readsNoBlockerWithoutHeading`); a refresh whose links are refused, and one of a tracker alone
-  in its product, which asks for none (`ProductRefreshTest.kt::keepsTheLastLinks`); the pages are proved with them.
+  `DependencyRunTest.kt::countsTheBlockersOfOtherProjects`); nothing of the blockers without a heading, in the core
+  and in the pages (`CrossLinksTest.kt::readsNoBlockerWithoutHeading`,
+  `ProductPagesTest.kt::readsNoBlockerWithoutHeading`); a refresh whose links are refused, and one of a tracker alone
+  in its product, which asks for none (`ProductRefreshTest.kt::keepsTheLastLinks`); in the pages, three trackers that
+  name the work items of each other and some outside (`ProductPagesTest.kt::placesAChildUnderAParentOfAnotherTracker`,
+  `ProductPagesTest.kt::namesTheBlockersOfOtherProjects`, `ProductPagesTest.kt::saysWhatIsMentioned`,
+  `ProductPagesTest.kt::readsTheLinksOfTheTrackersThatTakePart`,
+  `ProductPagesTest.kt::saysThatTheLinksCouldNotBeRead`), and their synchronisation
+  (`ProductPagesTest.kt::synchronisesWithTheBlockersOfOtherProjects`).
 - R21, R22, R23: the pairs of a set of invented texts, the refusals kept
   (`SameWorkTest.kt::proposesTheSameWork`, `::proposesNothingUnderTheThreshold`, `::neverProposesARefusal`,
   `::givesTheClosestItems`); on the public texts of the measures, at least 90 % of the pairs proposed are the same work
@@ -644,8 +650,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R48: the defaults of each role (`ProductProfileTest.kt::readsThePartsOfEachTracker`), a part refused with its
   connector (`ProductProfileTest.kt::refusesAPartTheConnectorLacks`), a delivery tracker left out of a page and the
   line that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is
-  left out, proved with the pages of the links (R18), what was kept of its links and its mentions then said no more
-  (`CrossLinksTest.kt::readsTheMentions`), and the boxes of the settings page
+  left out (`ProductPagesTest.kt::readsTheLinksOfTheTrackersThatTakePart`), what was kept of its links and its
+  mentions then said no more (`CrossLinksTest.kt::readsTheMentions`), and the boxes of the settings page
   (`SettingsPageTest.kt::choosesThePartsOfEachTracker`). A request tracker put in "To do" is proved with the connector
   that lists its work items (#260).
 - R43: the page of the work items, with equal numbers, a parent, a task, a link and a priority scale that one tracker
@@ -735,7 +741,8 @@ Acceptance, by the owner:
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
   keep their numbers and run once by tracker. They receive the blockers of other trackers as `FarItem`, each with its
   status, as they receive the requests today (`dependencies.md` R26).
-- `ProductLinks.kt` in `app` keeps what a refresh read of the links (`keepLinks`).
+- `ProductLinks.kt` in `app` keeps what a refresh read of the links (`keepLinks`), gives the pages those of the product
+  (`linksOf`), and writes a work item of another project (`far`).
 - The engines that read several trackers (queues, forecast, report, themes, panels) take `ItemRef`. The compiler shows
   each place: `ItemRef` has no conversion from or to a number.
 - `providers/`: a connector of GitHub Issues, specified with #46. Each connector adds to its capabilities "closing
@@ -836,7 +843,7 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
 | R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `GitHubPagesTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
-| R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `app/ProductLinks.kt`, `app/Store.kt`, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `ProductRefreshTest.kt` |
+| R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `app/ProductLinks.kt`, `app/Store.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt` |
 | R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
 | R21 to R23 | `core/product/SameWork.kt` | `SameWorkTest.kt` |
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |

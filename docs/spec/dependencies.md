@@ -382,16 +382,17 @@ reference's order and applies them, so that native WALL-E replaces the generated
   release. The pairs are sorted by the version of the blocked item's release, then by its number, then in the order
   declared (DEP-17).
 - **R37.** When the work items page or the themes page is shown and an open work item of the cache declares a blocker
-  (R35), whatever the filter of the page, it shows a folded panel "Dependencies" (DEP-16), a folded panel of the
-  theme (`application-theme.md` R11). The line of its title says how many items are blocked, "<n> blocked items",
-  and "cycle" after " · " when themes are on a cycle (R34). Unfolded, it says which section the blockers are
-  read from and when a blocker no longer blocks, then lists the items of R35 in a table "<n> open work items with
-  blockers": the item, "#<number>" linked; its title; its themes, when the profile names theme labels; what still
-  blocks, then what is lifted, each work item as "#<number>" linked, followed by "(not in the cache)" when it was
-  not read and then linked by the profile's work item address, each request as "request #<number>" linked by the
-  profile's request address, separated by commas; the day the item became blocked, when the cache holds it
-  (`storage.md` R19); and "blocked", in an amber chip (`application-theme.md` R8), or "can be unblocked". Without such an item, or without the `dependencies` object
-  of the profile, there is no panel.
+  (R35), whatever the filter of the page, it shows a folded panel "Dependencies" (DEP-16), a folded panel of the theme
+  (`application-theme.md` R11). The line of its title says how many items are blocked, "<n> blocked items", and
+  "cycle" after " · " when themes are on a cycle (R34). Unfolded, it says which section the blockers are read from,
+  and the links too in a product of several trackers, and when a blocker no longer blocks, then lists the items of R35
+  in a table "<n> open work items with blockers": the item, "#<number>" linked; its title; its themes, when the
+  profile names theme labels; what still blocks, then what is lifted, each work item as "#<number>" linked, followed
+  by "(not in the cache)" when it was not read and then linked by the profile's work item address, those of other
+  projects after them (`product.md` R18, R19), each request as "request #<number>" linked by the profile's request
+  address, separated by commas; the day the item became blocked, when the cache holds it (`storage.md` R19); and
+  "blocked", in an amber chip (`application-theme.md` R8), or "can be unblocked". Without such an item, or without the
+  `dependencies` object of the profile, there is no panel.
 - **R38.** When the panel of R37 is shown and themes are on a cycle, it names them and says that removing one of
   their dependencies orders them. On the themes page, when the order of R34 holds a theme, the panel also shows
   "Recommended order": the themes in that order, each linked to its report (`themes.md` R8), followed by "blocks
