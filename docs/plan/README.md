@@ -210,19 +210,26 @@ then shadow run with zero difference, then done.
 - Done on 2026-12-27: the "To do" page as a plan read from top to bottom, asked by the owner for after 1.0.0
   ([`plan-order.md`](../spec/plan-order.md), #198).
 - What a new user meets first (#345 to #356). Version 1.0.0 was played as a new user would, from the archive to the first
-  useful figure, with eleven failures provoked: HERMES does by itself what it can (the first reading, the restart, one
-  press for all that was typed), says what to do for the rest, and keeps the words of the example profile out of a real
-  tracker.
+  useful figure, with eleven failures provoked. Done on 2026-12-27: HERMES does by itself what it can (the first reading
+  #356, the restart #348, one press for all that was typed #346, the history #238), says what to do when the tracker
+  cannot be read (#350), and keeps the words of the example profile out of a real tracker (#345). Left: a project
+  without the conventions of the profile (#349), the sentences that send the wrong way (#353), a machine without a
+  keyring (#351), the version and the profile that run (#352), and the words chosen among the labels of the project
+  (#354).
 - The feature guide ([`feature-guide.md`](../spec/feature-guide.md), #336 to #339). Done on 2026-12-27: the page of
-  everything that HERMES can do (#336), and the same table on the site (#337). The tour (#338) and the tips (#339) are
-  left, before the home page changes (#246).
+  everything that HERMES can do (#336), the same table on the site (#337) and the tour (#338). The tips (#339) are left,
+  before the home page changes (#246).
 - [The second provider is GitHub Issues](../decisions/0010-second-provider-github-issues.md) (accepted): steer wip,
   HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
   is nothing.
-- Autonomous agents exercise the application on this use case, within bounds specified first (#46).
+- Autonomous agents exercise the application on this use case, within bounds specified first (#46). Done on 2026-12-27:
+  the GitHub connector also writes, to a repository given the access `write` (#264), proven on a repository made for it;
+  the run of an agent there is left.
 - The foundations of a product of several trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): one profile that lists them, their
-  access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md) (#257).
+  access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md) (#257). Done on
+  2026-12-27: one refresh, one synchronisation, the dry run and "History" for all of them. Next: "To do" and the weekly
+  report, then the release notes.
 - Each tracker of that product says which parts of the steering it takes part in, so that one may be planned and another
   only followed through its links ([decision 0022](../decisions/0022-each-tracker-chooses-its-parts.md)).
 - Right after, the first insights, by
