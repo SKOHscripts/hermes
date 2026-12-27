@@ -99,8 +99,9 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   have no version, and the tests fix their number: a feature added later cannot come without its own.
 - **R8.** When the project was never read, the home page and the page "Features" say what fills the pages, whatever was
   answered to the tour. Without a token, it is the sentence of the home page for whoever has "own settings"
-  (`skeleton.md` R8). With one, it is, for whoever may refresh: "Nothing was read yet: "Refresh", on the page "Work
-  items", reads the project and changes nothing in it.", with a link to this button.
+  (`skeleton.md` R8). With one, it is, for whoever may refresh, while HERMES is not reading the project by itself
+  (`storage.md` R28; it never does when the profile says so, and rests after a reading that failed): "Nothing was read
+  yet: "Refresh", on the page "Work items", reads the project and changes nothing in it.", with a link to this button.
 
 #### The table on the site (lot 2)
 
@@ -290,8 +291,8 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
   (`FeaturesTest.kt::theTableAndThePagesAgree`).
 - R7: `FeaturesTest.kt::theTextsKeepTheirBounds`, `FeaturesTest.kt::theQuotedWordsAreOnThePage`,
   `FeaturesTest.kt::aNewFeatureHasItsVersion`, in both languages.
-- R8: both pages without a token, with one, then after the refresh (`HomePageTest.kt::saysWhatFillsThePages`,
-  `FeaturesPageTest.kt::saysWhatFillsThePages`).
+- R8: both pages without a token, with one, then after the refresh (`HomePageTest.kt::saysWhatFillsThePages`, also while
+  HERMES reads by itself, `FeaturesPageTest.kt::saysWhatFillsThePages`).
 - R9: `FeaturesTest.kt::theTableOfTheSiteIsTheCatalogue`.
 - R10, R14: offered once, over for good, taken up again the next day, started again
   (`TourTest.kt::offersTheTourUntilItIsAnswered`, `::isOverForGood`, `::waitsAtItsStepTheNextDay`).
@@ -322,8 +323,6 @@ Acceptance, by the owner:
 
 - **A demo started from the pages**, for whoever does not use a terminal: a choice of the owner (§ Open questions),
   with its own issue.
-- **A first refresh made by HERMES itself**, once the token is there: a choice of the owner (§ Open questions), as
-  `storage.md` R15 leaves it to the person. The sentence of R8 would then have no reason to be.
 - **Forms hidden from the role that may not send them** (R3): a choice for `roles-permissions.md`, which refuses them
   today.
 - **Arrows that point at the elements of a page, pictures, videos**: they break or go stale at each change of a page,
@@ -484,9 +483,6 @@ For the owner, each with what this spec proposes:
 4. **A demo that starts from the pages**, without a terminal: a button that starts `hermes --demo` beside the
    application. Proposed: yes, after lot 3, as an issue of its own.
 5. **The place in the plan.** Proposed: Phase 7, the lots before #246, which changes the same home page.
-6. **A first refresh made by HERMES itself**, in the background, as soon as a token is there: it reads, and writes
-   nothing. It reopens `skeleton.md` R8 and `storage.md` R15. Proposed: yes, as an issue of its own; the sentence of R8
-   then goes.
 
 ### Impacts on existing specs
 

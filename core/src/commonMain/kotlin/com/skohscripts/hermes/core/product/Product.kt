@@ -69,6 +69,7 @@ val TRACKER_RULES: List<ProfileRule> = listOf(
     ProfileRule("provider", ValueType.STRING, required = true, allowed = listOf("gitlab", GITHUB, "redmine")),
     ProfileRule("apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
     ProfileRule("project", ValueType.STRING, required = true, minLength = 1, maxLength = 255),
+    ProfileRule(REFRESH_AFTER, ValueType.INTEGER, required = false, minimum = 0),
     ProfileRule("role", ValueType.STRING, required = false, allowed = listOf(DELIVERY, REQUESTS)),
     ProfileRule("access", ValueType.STRING, required = false, allowed = listOf("read", "write")),
     ProfileRule("parts", ValueType.STRINGS, required = false, minLength = 1, minItems = 1, allowed = Part.entries.map { it.key }),
@@ -81,6 +82,7 @@ private const val DELIVERY = "delivery"
 private const val REQUESTS = "requests"
 private const val LISTED = "product.trackers"
 private const val STEERING_SECTION = "steeringSection"
+private const val REFRESH_AFTER = "refreshAfterHours"
 
 /** The providers of each role: the connectors that HERMES has. */
 private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to listOf("redmine"))
@@ -101,7 +103,7 @@ private class Listed(val at: String, json: JsonObject) {
     val role = json.text("role").ifEmpty { DELIVERY }
     val access = if (json.text("access") == "write") Access.WRITE else Access.READ
     val parts = (json["parts"] as? JsonArray)?.let { chosen -> Part.entries.filter { JsonPrimitive(it.key) in chosen }.toSet() } ?: DEFAULT_PARTS.getValue(role)
-    val address = json.filterKeys { it in setOf("provider", "apiUrl", "project") }
+    val address = json.filterKeys { it in setOf("provider", "apiUrl", "project", REFRESH_AFTER) }
     val place = json.text("apiUrl").removeSuffix("/") to json.text("project")
     val context = json["context"] as? JsonObject ?: NOTHING
 }
@@ -177,6 +179,8 @@ private fun listed(product: JsonElement): List<Listed> {
             val providers = PROVIDERS.getValue(tracker.role)
             if (json.text("provider") !in providers) problems += "$at.provider: a tracker of role ${tracker.role} must be one of: ${providers.joinToString()}"
             else FED_PARTS[json.text("provider")]?.let { fed -> problems += (tracker.parts - fed).map { "$at.parts: the ${json.text("provider")} connector does not give ${it.key}" } }
+            // No refresh reads the requests: they are read when they are synchronised (storage R28).
+            if (tracker.role == REQUESTS && REFRESH_AFTER in json) problems += "$at.$REFRESH_AFTER: only a tracker of role $DELIVERY is refreshed"
             if ("context" in json && json["context"] !is JsonObject) problems += "$at.context: expected an object"
             val allowed = if (tracker.role == DELIVERY) DELIVERY_CONTEXT else REQUESTS_CONTEXT
             // A key of the first level, or the keys under it when the tracker may change some of them only.

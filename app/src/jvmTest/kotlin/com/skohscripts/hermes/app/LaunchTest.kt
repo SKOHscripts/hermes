@@ -477,7 +477,7 @@ class LaunchTest {
             } finally {
                 first.stop()
             }
-            val profile = Files.readString(path).replace("\"example\"", "\"example\", \"language\": \"en\"")
+            val profile = readingNothing(Files.readString(path)).replace("\"example\"", "\"example\", \"language\": \"en\"")
             Files.writeString(path, profile)
             out.clear()
             err.clear()

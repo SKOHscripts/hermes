@@ -110,7 +110,7 @@ class BacklogPageTest {
             of(4, "state::doing", "2026-03-10", since = "2026-03-16"),
         )
         val stays = mapOf(1L to 2, 2L to 4, 3L to 9)
-        store.replaceProjectCache(API, PROJECT, items, listOf(milestone)) { _, item, _ -> TrackedItem(item, stays[item.number]?.let { StateDuration("state::doing", it) }) }
+        store.replaceProjectCache(API, PROJECT, items, listOf(milestone), track = { _, item, _ -> TrackedItem(item, stays[item.number]?.let { StateDuration("state::doing", it) }) })
 
         // "ready" costs the age of its open item, 8; "doing" the median of its stays, 4; the two other states their mean, 6: the item in
         // "doing" weighs 16 of 24. 2 items done in 12 weeks: 1.67 at 0.17 a week is 50 working days, and 67 with a third more.

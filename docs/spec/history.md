@@ -30,7 +30,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
 
 - **R1.** A run is one synchronisation asked by one click: "Synchronise everything" (source "whole
   synchronisation"), or the synchronisation of the links, of one link, or the one that follows the import of a
-  workbook (source "links"). Each run keeps its entries with its start, its source, and for each entry its time,
+  workbook (source "links"); or one refresh that HERMES made by itself, which nobody asked for (source "refresh by HERMES
+  itself", `storage.md` R28). Each run keeps its entries with its start, its source, and for each entry its time,
   its outcome ("done", "note" or "failed"), the work item or the request it is about when there is one, and its
   text. The entries are saved when the run ends, failed or not (PRV-10). The entries that the import of
   `cutover-import.md` R12 brought bear the source "the Python version (import)", "la version Python (import)" in
@@ -48,7 +49,9 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
 - **R3.** In a whole synchronisation, the refresh writes one entry: "done" with the sentence of its counts, or
   "failed" with the sentence of its failure (PRV-20). It comes after the entries of the requests and before those of
   the work items written, as every write waits for the whole plan (`dry-run.md` R6). The second refresh, which reads
-  again what the run wrote, writes an entry only when it fails.
+  again what the run wrote, writes an entry only when it fails. A refresh that HERMES made by itself writes one
+  entry the same way for each tracker it read, with the name of the tracker in a product of several, and none for a
+  failure said already (`storage.md` R29).
 - **R4.** The dependency run writes one entry "note" for each of its notes, worded in the language of the profile
   (`dependencies.md` R32), then one entry for each write, about
   its work item, with the text of the write, which says its cause, worded the same way: "done", or "failed" followed
@@ -107,7 +110,7 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
 
 ### Out of scope
 
-- **A refresh alone, and the changes made by hand** (the edit of a work item, the categorisation, the
+- **A refresh that somebody asks for, alone, and the changes made by hand** (the edit of a work item, the categorisation, the
   milestones, the themes): they are not runs; their notice says what they did.
 - **"Expand all" and "collapse all"** (PRV-28): the application has no script; a run opens by its summary.
 - **Entries without run** (PRV-28): the rewrite never wrote any.

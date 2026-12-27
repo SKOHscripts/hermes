@@ -166,12 +166,12 @@ class ProductRefreshTest {
         val before = Instant.now()
         val (stopped, seconds) = refreshed("lib", 40, 30)
         assertEquals(40L, seconds)
-        val until = Regex("lib asks to wait until (.*)\\. It was never read\\.").matchEntire(stopped.unread(store, alone = false)!!)!!.groupValues[1]
+        val until = Regex("lib asks to wait until (.*)\\. It was never read\\.").matchEntire(stopped.unread(store)!!)!!.groupValues[1]
         assertTrue(until in listOf(before, Instant.now()).map { localTime(it.plusSeconds(30)) }, until)
 
         val (unsaid, none) = refreshed("lib", null)
-        assertEquals("lib could not be read: the tracker's limit of requests is reached: try again later. It was never read." to 0L, unsaid.unread(store, alone = false) to none)
-        assertEquals("The refresh failed: the tracker's limit of requests is reached: try again later. The cache is as it was.", unsaid.unread(store, alone = true))
+        assertEquals("lib could not be read: the tracker's limit of requests is reached: try again later. It was never read." to 0L, unsaid.unread(store) to none)
+        assertEquals("The refresh failed: the tracker's limit of requests is reached: try again later. The cache is as it was.", Refreshed(unsaid.of.let { Reached(it.profile, it.tracker, it.dryRun) }, error = unsaid.error).unread(store))
 
         // The reading of a history waits the same way, for one work item after the other.
         val waits = mutableListOf(20L, 40L, 5L)

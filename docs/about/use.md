@@ -69,8 +69,10 @@ so start it once from its folder and press "Update" on the home page, for your a
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
    writes nothing to GitHub. An issue closed as "not planned" or as a duplicate counts as closed, never as delivered;
    on GitLab, name in `notDelivered` the labels that say so, such as `["duplicate"]`.
-3. Press "Quit" and start `hermes` again: what you saved applies. Then open "Work items" and press "Refresh":
-   HERMES reads your project. Reading writes nothing to the tracker.
+3. Press "Quit" and start `hermes` again: what you saved applies. HERMES then reads your project by itself, in the
+   background: "Work items" says so, and fills once it has finished. Reading writes nothing to the tracker. HERMES
+   reads the project again at the first page you open each day, and "Refresh" reads it at once. To change that, give
+   the key `refreshAfterHours` to your tracker in the profile: a number of hours, or 0 to read only when you ask.
 4. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
    everything, writes nothing to your tracker, and lists what it would have written. Read the list, correct the profile
    and start again until it is right, then press "Turn the dry run off" on the same page.
@@ -381,9 +383,9 @@ The pages have the look of the suite and follow the light or dark setting of you
 from another site, fonts included. A page comes back where you left it after you send one of its forms.
 
 The "History" page keeps what each synchronisation did: the requests whose data changed, the work items written
-with their labels and their description, the refresh, and every write of the dependency run with its cause.
-The entries are grouped by run, the last one open; a failure stays there after its notice is gone. The rules are
-in the [history specification](../spec/history.md).
+with their labels and their description, the refresh, and every write of the dependency run with its cause; and
+what HERMES read by itself. The entries are grouped by run, the last one open; a failure stays there after its
+notice is gone. The rules are in the [history specification](../spec/history.md).
 
 HERMES opens on its home page: one tile per page, with what the page is for and the first things that you can do there,
 as your project and your role allow, and a link to this documentation. "Home", first in the navigation of every page,

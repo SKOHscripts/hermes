@@ -61,9 +61,10 @@ no value of its own and nothing fetched from elsewhere.
   (`roles-permissions.md` R8), and "Quit" (`desktop.md` R4). The states of the installation are chips in the first
   row, between the navigation and the session, each a link to the page where the state changes and each saying its
   whole sentence to who points at it and to a screen reader: "Dry run" while the dry run is on (`dry-run.md` R5),
-  "No password" while the application is open (`roles-permissions.md` R4). The name that a screen reader says
-  starts with the word of the chip, "No password: <the sentence>", and a chip that is no link, for who may not
-  read the page where the state changes, is still reached with the keyboard. The header writes no sentence under its
+  "No password" while the application is open (`roles-permissions.md` R4). "Reading the project", while HERMES
+  refreshes by itself (`storage.md` R29), is a chip of the same row and no link, as no page changes it. The name that a
+  screen reader says starts with the word of the chip, "No password: <the sentence>", and a chip that is no link, this
+  one or that of who may not read the page where the state changes, is still reached with the keyboard. The header writes no sentence under its
   navigation. The banner of a shared view follows the header (`exports-and-sharing.md` R11).
 - **R5.** The rows of the navigation are the theme's own components. For the rest, the application's stylesheet
   gives the elements of the pages the look of the theme's components: the page frame, headings, tables as data
@@ -371,7 +372,8 @@ no value of its own and nothing fetched from elsewhere.
   parents that could not be read, a role that was refused, a profile that was refused or that could not be
   written, a secret that the keyring refused, a passphrase that was not changed, a file or a copy of the learning
   base that could not be saved or restored, an address of the share link that was refused, a workbook that could
-  not be read.
+  not be read. What HERMES could not read by itself, which is nobody's action, is an alert of its own at the top of the
+  page (`storage.md` R29).
 - **R28.** What a page is there for is on its first screen, when it is opened on the demo in a window of 1280 by 800
   and of 960 by 1000. On "Work items", the first row of the list is wholly inside the window (`backlog.md` R1); on "To
   do", the explanation of how the list is built is (`work-queues.md` R32). The main button of a page (R9) is inside
@@ -433,8 +435,9 @@ no value of its own and nothing fetched from elsewhere.
 - A browser that does not know the shared name of the menus (R13) leaves several of them open; each one still closes
   from its name, and nothing else changes.
 
-- **Both states of the header at once** (an open application in a dry run): two chips, "Dry run" first; on a
-  narrow screen they wrap with the session under the navigation (R4).
+- **Several states of the header at once** (an open application in a dry run, which reads the project by itself):
+  "Dry run", then "No password", then "Reading the project", so that the two that stay do not move; on a narrow screen
+  they wrap with the session under the navigation (R4).
 - **A reader who may not read "Synchronise"**: the chip "Dry run" is not a link (`dry-run.md` R5).
 - **A page that fits its window**: the bar of R28 is the last line of its form and floats over nothing.
 - **A window shorter than the bar and a field** (a phone in landscape with its keyboard): the bar stays; the field
@@ -474,8 +477,8 @@ no value of its own and nothing fetched from elsewhere.
 - R4: the header of a page: name, headings and their first pages, second row, the two marks, greyed entry and
   greyed heading, session (`ThemeTest.kt::showsTheHeader`); the home page and a heading with one page, a page under
   a page of the navigation, a page outside it (`ThemeTest.kt::marksWhereTheReaderIs`); the header looked at in
-  Chromium at 1280 and 360 px, light and dark, on the demo (manual check, 2026-12-24); the two chips of the first
-  row, each alone and both, with their sentences and their links, and no sentence under the navigation
+  Chromium at 1280 and 360 px, light and dark, on the demo (manual check, 2026-12-24); the chips of the first
+  row, each alone and together, with their sentences and their links, and no sentence under the navigation
   (`ThemeTest.kt::showsTheStatesOfTheInstallationAsChips`; each chip on its pages by the tests of `dry-run.md` R5
   and of `roles-permissions.md` R4).
 - R5: the application's stylesheet reads only tokens, and every token it reads exists
@@ -811,7 +814,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R24 | `ToDoView.kt` (`pagesNav`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R25 | `Texts.kt` (`message`, `frenchTypography`, `catalogueText`, `colon`) | `TextsTest.kt` |
 | R26 | `ToDoView.kt` (`pagesNav`), `Theme.kt` (`page`, `bare`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R27 | `RefreshRoute.kt` (`Notice`, `Said`), `Theme.kt` (`lastNotice`), `LinksPage.kt` (`SyncEnd`), the routes that leave a notice | `ThemeTest.kt` |
+| R27 | `RefreshRoute.kt` (`Notice`, `Said`), `Theme.kt` (`lastNotice`, `page`), `LinksPage.kt` (`SyncEnd`), the routes that leave a notice | `ThemeTest.kt` |
 | R28 | `assets/app.css`, `BacklogPage.kt`, `BacklogEdit.kt`, `ToDoView.kt`, `SyncPage.kt`, `LinksPage.kt`, `SettingsPage.kt`, `tools/layout_check.mjs` | `tools/layout_check.mjs`, `SettingsPageTest.kt`, `tools/test_application_theme.py` |
 
 ### Decisions and pitfalls

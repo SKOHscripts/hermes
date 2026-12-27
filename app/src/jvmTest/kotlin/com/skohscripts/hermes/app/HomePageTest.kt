@@ -48,24 +48,25 @@ class HomePageTest {
 
     /**
      * feature-guide R8: with a token, while the project was never read, the home page says what fills the pages, to whoever may ask for
-     * it, with a link to the page that does it; not to a shared view; and no more once it was read.
+     * it, with a link to the page that does it; not to a shared view, nor while HERMES reads the project by itself; and no more once it was read.
      */
     @Test
     fun saysWhatFillsThePages() {
         val said = Regex("<p>Nothing was read yet: &quot;Refresh&quot;, on the page &quot;Work items&quot;, reads the project and changes nothing in it\\. <a href=\"/work-items#refresh\">Work items</a></p>")
-        for (neverRead in listOf(true, false)) testApplication {
+        for ((neverRead, readsNow) in listOf(true to false, true to true, false to false)) testApplication {
             application {
                 install(RoleGate) {
                     roles = this@HomePageTest.roles
                     share = this@HomePageTest.share
+                    reading = { readsNow }
                 }
                 homePage({ installation(neverRead = neverRead) })
             }
             roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "reader" to roles.role(listOf(Permission.LINKS_READ), "reader-password")))
             share.create()
-            for ((cookie, shown) in listOf("$SESSION_COOKIE=${roles.cookie("Admin")}" to neverRead, "$SESSION_COOKIE=${roles.cookie("reader")}" to false, "$SHARED_COOKIE=${share.cookie()}" to false)) {
+            for ((cookie, shown) in listOf("$SESSION_COOKIE=${roles.cookie("Admin")}" to (neverRead && !readsNow), "$SESSION_COOKIE=${roles.cookie("reader")}" to false, "$SHARED_COOKIE=${share.cookie()}" to false)) {
                 val html = client.get("/") { header(HttpHeaders.Cookie, cookie) }.bodyAsText()
-                assertEquals(shown, said.containsMatchIn(html), "$neverRead $cookie\n$html")
+                assertEquals(shown, said.containsMatchIn(html), "$neverRead $readsNow $cookie\n$html")
             }
         }
     }

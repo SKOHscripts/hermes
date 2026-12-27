@@ -31,6 +31,7 @@ import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.test.runTest
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -68,7 +69,7 @@ class StoreTest {
         try {
             assertTrue(dir.resolve("xdg/hermes/hermes.db").exists())
             assertEquals("rwx------", permissions(dir.resolve("xdg/hermes")))
-            // Nothing is read from the tracker at start: the cache waits for a refresh.
+            // This profile turns off the reading that HERMES starts by itself (storage R28): the cache waits for a refresh.
             assertNull(running.store.refreshedAt(settings.apiUrl, settings.project))
         } finally {
             running.stop()
@@ -100,6 +101,31 @@ class StoreTest {
 
         assertEquals(Launch.Exit(0), run("--version", env = mapOf("XDG_DATA_HOME" to "$dir/unused")))
         assertTrue(!dir.resolve("unused").exists())
+    }
+
+    /** storage R16: a refresh that ends after one that began later gives its counts, and leaves the cache and the learning base as that one left them. */
+    @Test
+    fun leavesWhatALaterRefreshKept() = runTest {
+        fun item(number: Long, title: String) = WorkItem(number, title, WorkItemState.OPEN, "")
+        val profile = parseProfile(File("../profiles/example.json").readText()).copy(deliveryTracker = settings)
+        LocalStore.open(dir.resolve("overtaken.db")).use { store ->
+            openRecord(profile, dir, err::add)!!.use { record ->
+                fun titles() = store.workItems(settings.apiUrl, settings.project).map { it.title }
+                val slow = object : DeliveryTracker by InMemoryTracker(emptyList()) {
+                    // A milestone changes while this one reads: the refresh that follows begins later and ends before it.
+                    override suspend fun workItems(): List<WorkItem> {
+                        refreshCache(InMemoryTracker(listOf(item(1, "After"))), store, settings, NO_TRACKING, record)
+                        return listOf(item(1, "Before"), item(2, "Moved since"))
+                    }
+                }
+                assertEquals(RefreshCounts(2, 2, 0, 0), refreshCache(slow, store, settings, NO_TRACKING, record))
+                assertEquals(listOf("After"), titles())
+                assertEquals(1, record.state().counts.items)
+                refreshCache(InMemoryTracker(listOf(item(1, "Next"))), store, settings, NO_TRACKING, record)
+                assertEquals(listOf("Next"), titles())
+            }
+        }
+        assertEquals(emptyList(), err)
     }
 
     /** storage R15: the demo's store is a temporary file outside the data directory, refreshed before the first request and deleted at the stop. */
@@ -220,9 +246,9 @@ class StoreTest {
 
             // What the refreshes recorded: the same days for the three items, the third one gone from the tracker since.
             val recorded = EntryDays("2026-01-05", "2026-03-10", "2026-03-10")
-            store.replaceProjectCache(settings.apiUrl, settings.project, listOf(one, two, WorkItem(3, "Three", WorkItemState.OPEN, "", milestone = "0.2")), emptyList()) { _, item, _ ->
+            store.replaceProjectCache(settings.apiUrl, settings.project, listOf(one, two, WorkItem(3, "Three", WorkItemState.OPEN, "", milestone = "0.2")), emptyList(), track = { _, item, _ ->
                 TrackedItem(item.copy(releaseSince = recorded.release, stateSince = recorded.state, blockedSince = recorded.blocked), StateDuration("state::doing", 99))
-            }
+            })
             // A token that is refused, missing or that a request cannot carry is an error of the project: nothing is written.
             for (token in listOf("another-token", "", "left\rright")) assertFailsWith<TrackerException> { backfillHistory(tracker(token), store, settings, profile.dependencies, profile.requestLink, null) }
             assertEquals(mapOf(1L to recorded, 2L to recorded, 3L to recorded), days())
@@ -288,7 +314,7 @@ class StoreTest {
             return backfillHistory(tracker, store, settings, dependencies, profile.requestLink, null)
         }
         LocalStore.open(dir.resolve("cut.db"), clock).use { store ->
-            store.replaceProjectCache(settings.apiUrl, settings.project, (1L..10L).map { item(it) }, emptyList()) { _, item, _ -> TrackedItem(item, StateDuration("state::ready", 99)) }
+            store.replaceProjectCache(settings.apiUrl, settings.project, (1L..10L).map { item(it) }, emptyList(), track = { _, item, _ -> TrackedItem(item, StateDuration("state::ready", 99)) })
             val before = shown(store)
             // The limit comes first: there is nothing to go on from.
             assertFailsWith<TrackerException> { read(store, items = 0) }

@@ -75,11 +75,12 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   read, it says on its
   error output "no token for the delivery tracker of profile <name>: give it on the page "Settings", run `hermes token
   set` or set HERMES_DELIVERY_TRACKER_TOKEN" and, for an unreadable keyring, the keyring's error (CFG-03, keyring read
-  only), then starts. It asks nothing of the tracker (`providers.md` R5), and the home page says to whoever has "own
-  settings" "The delivery tracker has no token, so HERMES reads nothing. On the page "Settings", check its address and
-  its project and give its token, then start HERMES again.", with a link to that page. With a token, it says that the
-  first refresh is still to be made, when it is (`feature-guide.md` R8). `hermes shadow` stops instead
-  (`providers.md` R33). The same service keeps, under the
+  only), then starts. Without a token, it asks nothing of the tracker (`providers.md` R5), and the home page says to
+  whoever has "own settings" "The delivery tracker has no token, so HERMES reads nothing. On the page "Settings", check
+  its address and its project and give its token, then start HERMES again.", with a link to that page. `hermes shadow`
+  stops instead (`providers.md` R33). With a token, HERMES reads the project by itself once its pages answer
+  (`storage.md` R28), and the home page says when the first refresh is still to be made (`feature-guide.md` R8). The
+  same service keeps, under the
   account "passphrase/<data directory>", the copy of the passphrase of an encrypted installation (`encryption.md`
   R10), which no start reads to open anything.
 - **R9.** When the owner runs `hermes token set [--tracker NAME] [--profile PATH]`, HERMES reads one line from the
@@ -96,8 +97,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   token (R8), listens on 127.0.0.1 only (unless the network mode of `exports-and-sharing.md` R13 is asked), on
   port N, or else on the first free port from 8000 to 8019, and prints
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
-  reads nothing from the tracker until a page asks (DSK-02, loopback and port range only). Before it listens, it
-  opens its local store (`storage.md` R14). While the dry run is on, by the choice kept or by `--dry-run`, a second line
+  reads nothing from the tracker before its pages answer (`storage.md` R28; DSK-02, loopback and port range only).
+  Before it listens, it opens its local store (`storage.md` R14). While the dry run is on, by the choice kept or by `--dry-run`, a second line
   says so (`dry-run.md` R2, R3). A second launch on the same data folder starts nothing (`desktop.md` R3). An
   installation that is encrypted, or that has not said how it is protected, listens before it opens its store, and
   prints the line of `encryption.md` R1 or R9 in place of this one, which it prints when its store opens.
@@ -209,6 +210,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `deliveryTracker.provider` | string | yes | `gitlab`, or `github`, which HERMES only reads (`providers.md` R34 to R38) |
   | `deliveryTracker.apiUrl` | string | yes | an absolute `http` or `https` address with a host, without query or fragment, such as `https://gitlab.example.org/api/v4`; a trailing `/` is removed |
   | `deliveryTracker.project` | string | yes | 1 to 255 characters: a numeric project ID or a path such as `group/project`; `owner/repository` for `github` |
+  | `deliveryTracker.refreshAfterHours` | whole number | no | 0 or more: the age, in hours, from which HERMES refreshes the data of this tracker by itself; 24 without it, never with 0 (`storage.md` R28) |
   | `product` | object | no | the trackers of a product, in place of `deliveryTracker` and `requestTracker`, whose keys and rules are in `product.md` § Interfaces (R1) |
   | `notDelivered` | list of strings | no | the labels of a closed work item that was not done (`product.md` R12), each of 1 character at least; none by default |
   | `dependencies` | object | no | the settings of the dependency run, whose keys and rules are in `dependencies.md` § Interfaces (R25) |
@@ -529,6 +531,9 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   still refused, since a mistyped path must not create a profile. Rejected: a shorter first profile, with a tracker only,
   since every page would then say what the profile lacks; asking for the tracker in the terminal, which a window does
   not have.
+- **A start reads the project, once its pages answer** (the owner's request, 2026-12-27, #356; reopens R8 and R10, by
+  which HERMES read nothing until a page asked). The start still waits for no tracker. The reasons and what was set aside
+  are in `storage.md` § Decisions and pitfalls.
 - **Without a token, the connector refuses before it sends** (2026-12-26, #295): the tracker would answer 401, and the
   page would say that a token nobody gave was refused.
 - **Token from the environment before the keyring** (2026-12-17): CI and headless runs have no Secret Service; the

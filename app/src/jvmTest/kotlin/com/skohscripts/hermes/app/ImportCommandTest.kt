@@ -54,9 +54,9 @@ class ImportCommandTest {
 
     /** The cache after a refresh on the day of the import: every item entered what it holds on the same days. */
     private fun refreshed(vararg items: WorkItem = arrayOf(item(1, "0.2", "state::doing"))) = store { store ->
-        store.replaceProjectCache(api, project, items.toList(), emptyList()) { _, item, _ ->
+        store.replaceProjectCache(api, project, items.toList(), emptyList(), track = { _, item, _ ->
             TrackedItem(item.copy(releaseSince = "2026-03-01", stateSince = "2026-03-02", blockedSince = "2026-03-03".takeIf { "state::blocked" in item.labels }))
-        }
+        })
     }
 
     private fun item(number: Long, milestone: String?, vararg labels: String) = WorkItem(number, "Item $number", WorkItemState.OPEN, "", labels = labels.toList(), milestone = milestone)
@@ -172,9 +172,9 @@ class ImportCommandTest {
         val cache = folder.resolve("hermes.db")
         fun <T> opened(block: (LocalStore) -> T): T = LocalStore.open(cache, clock, key).use(block)
         opened { store ->
-            store.replaceProjectCache(api, project, listOf(item(1, "0.2", "state::doing")), emptyList()) { _, item, _ ->
+            store.replaceProjectCache(api, project, listOf(item(1, "0.2", "state::doing")), emptyList(), track = { _, item, _ ->
                 TrackedItem(item.copy(releaseSince = "2026-03-01", stateSince = "2026-03-02"))
-            }
+            })
         }
         fun links() = opened { LinkStore(it, profile.deliveryTracker).all().map { link -> link.request } }
         var asked = 0

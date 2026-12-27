@@ -370,9 +370,9 @@ class StorageTest {
             assertEquals("yes", store.setting(tracker, "group/app", "kept"))
             assertEquals(emptyList(), store.releaseSnapshots(tracker, "group/app", "1.0"))
             // An item closed without being done is in no snapshot, as its tracking settles it (product R12).
-            store.replaceProjectCache(tracker, "group/app", listOf(of(1, "1.0"), of(2, "1.0"), of(3, "2.0"), of(4, null), of(5, ""), of(6, "1.0", WorkItemState.CLOSED)), emptyList()) { _, item, _ ->
+            store.replaceProjectCache(tracker, "group/app", listOf(of(1, "1.0"), of(2, "1.0"), of(3, "2.0"), of(4, null), of(5, ""), of(6, "1.0", WorkItemState.CLOSED)), emptyList(), track = { _, item, _ ->
                 TrackedItem(item.copy(notDelivered = item.number == 6L))
-            }
+            })
             store.replaceProjectCache(tracker, "group/other", listOf(of(1, "1.0", WorkItemState.CLOSED)), emptyList())
             assertEquals(listOf(BurnPoint(day("2026-03-18"), 2, 0)), store.releaseSnapshots(tracker, "group/app", "1.0"))
             assertEquals(listOf(BurnPoint(day("2026-03-18"), 0, 1)), store.releaseSnapshots(tracker, "group/other", "1.0"))
@@ -576,6 +576,27 @@ class StorageTest {
             assertEquals(emptyList(), store.workItems("t", "g/other"))
             assertEquals(listOf(Milestone(5, "1.0", true)), store.milestones("t", "g/p"))
             assertEquals(Instant.parse("2026-03-18T10:00:00Z"), store.refreshedAt("t", "g/p"))
+        }
+    }
+
+    /** storage R18: what a work item was saved as while a refresh was reading stays when it ends, one that it did not list included, unless it read a later time of change; what was saved before it began is replaced. */
+    @Test
+    fun keepsWhatWasSavedDuringARefresh() {
+        fun changed(number: Long, title: String, at: String) = item(number, title).copy(updatedAt = at)
+        LocalStore.open(file()).use { store ->
+            fun titles(project: String = "group/app") = store.workItems(tracker, project).map { it.title }
+            store.replaceProjectCache(tracker, "group/app", (1L..4L).map { changed(it, "Old", "2026-03-18T09:00:00Z") }, emptyList())
+            store.saveWorkItem(tracker, "group/app", changed(1, "Saved before", "2026-03-18T10:00:00Z"))
+            val reading = store.reading()
+            for (number in listOf(2L, 3L, 5L)) store.saveWorkItem(tracker, "group/app", changed(number, "Saved", "2026-03-18T10:00:00Z"))
+            store.saveWorkItem(tracker, "group/lib", changed(1, "Of another project", "2026-03-18T10:00:00Z"))
+            // Two is read at the time it was saved, written in another zone, and three a second later; nobody listed four and five.
+            val read = listOf(changed(1, "Read", "2026-03-18T09:00:00Z"), changed(2, "Read", "2026-03-18T12:00:00+02:00"), changed(3, "Read", "2026-03-18T10:00:01Z"))
+            assertEquals(1, store.replaceProjectCache(tracker, "group/app", read, emptyList(), since = reading))
+            assertEquals(listOf("Read", "Saved", "Read", "Saved"), titles())
+            assertEquals(listOf("Of another project"), titles("group/lib"))
+            assertEquals(1, store.replaceProjectCache(tracker, "group/app", read, emptyList()))
+            assertEquals(listOf("Read", "Read", "Read"), titles())
         }
     }
 

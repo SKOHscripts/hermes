@@ -155,11 +155,13 @@ internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore
  * gives the items their entry days (storage R16, R19); then [record], when there is one, adds what was read to the
  * learning base (machine-learning R6), starts its copy of the day (R42) and its first reading (R57).
  */
-internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts =
-    readProject(tracker, forRecord = record?.readsComments == true).keep(store, settings, track, record).also {
+internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts {
+    val since = store.reading()
+    return readProject(tracker, forRecord = record?.readsComments == true).keep(store, settings, track, record, since).also {
         record?.backUp()
         record?.catchUp(tracker)
     }
+}
 
 /** What a refresh read of a project, nothing of it kept yet: [hierarchy] is `null` on a tracker without one, and [comments] what it read of them. */
 internal class ProjectRead(val items: List<WorkItem>, val milestones: List<Milestone>, val hierarchy: Hierarchy?, val comments: CommentsRead)
@@ -172,17 +174,22 @@ internal suspend fun readProject(tracker: DeliveryTracker, forRecord: Boolean): 
     return readHierarchy(tracker, patience, items.map { it.number }.toSet(), forRecord).let { (hierarchy, comments) -> ProjectRead(items, milestones, hierarchy, comments) }
 }
 
-/** Keeps what was read of the project of [settings] in the cache, then in the learning base (the second half of [refreshCache]). */
-internal suspend fun ProjectRead.keep(store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts {
+/**
+ * Keeps what was read of the project of [settings] in the cache, then in the learning base (the second half of
+ * [refreshCache]); nothing of it when a reading that began after this one, of rank [since], was kept already (storage R16).
+ */
+internal suspend fun ProjectRead.keep(store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?, since: Long): RefreshCounts {
     val pruned = withContext(Dispatchers.IO) {
-        store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track).also {
+        store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track, since)?.also {
             if (hierarchy != null) store.saveSetting(settings.apiUrl, settings.project, HIERARCHY_SETTING, Json.encodeToString(hierarchy))
         }
     }
-    record?.refreshed(items, hierarchy, comments)
-    record?.forecasts(store)
+    if (pruned != null) {
+        record?.refreshed(items, hierarchy, comments)
+        record?.forecasts(store)
+    }
     val open = items.count { it.state == WorkItemState.OPEN }
-    return RefreshCounts(items.size, open, items.size - open, pruned)
+    return RefreshCounts(items.size, open, items.size - open, pruned ?: 0)
 }
 
 /**

@@ -114,6 +114,21 @@ class ProductProfileTest {
         assertEquals(listOf("name: required key missing", "deliveryTracker: required key missing"), problems("{}"))
     }
 
+    /** storage R28: the age from which HERMES refreshes a tracker by itself, 24 hours unless its key says otherwise, in the two forms of a profile; a whole number, 0 or more, and none for a tracker of requests, which no refresh reads. */
+    @Test
+    fun readsTheAgeOfARefresh() {
+        fun aged(tracker: String, age: String) = tracker.dropLast(1) + ", \"refreshAfterHours\": $age}"
+        fun ages(profile: String) = parseProduct(profile).trackers.map { it.deliveryTracker.refreshAfterHours }
+        assertEquals(listOf(0, 24), ages(product(aged(app, "0"), site)))
+        val alone = app.replace("\"name\": \"app\", ", "").replace(", \"access\": \"write\"", "")
+        assertEquals(listOf(24, 48), listOf(alone, aged(alone, "48")).flatMap { ages("""{"name": "team-1", "deliveryTracker": $it}""") })
+        assertEquals(listOf("deliveryTracker.refreshAfterHours: expected a whole number of 0 or more"), problems("""{"name": "team-1", "deliveryTracker": ${aged(alone, "-1")}}"""))
+        assertEquals(
+            listOf("product.trackers[0].refreshAfterHours: expected a whole number of 0 or more", "product.trackers[1].refreshAfterHours: only a tracker of role delivery is refreshed"),
+            problems(product(aged(app, "1.5"), aged(requests, "6"))),
+        )
+    }
+
     /** product R1: a profile that holds both forms is refused. */
     @Test
     fun refusesBothForms() {

@@ -267,12 +267,14 @@ internal const val CONTENT = "content"
 
 /**
  * The body of a page of the navigation (application-theme R26): the header as [viewer] sees it from [current], then
- * the [content] in the one `main` of the page; [classes] are those of the body, [WIDE] for a wide page.
+ * the [content] in the one `main` of the page; [classes] are those of the body, [WIDE] for a wide page. Whoever may
+ * refresh has there, once, what HERMES could not read by itself (storage R29), but on a page that [reloads]: it goes in seconds.
  */
-internal fun HTML.page(current: String, viewer: Viewer?, classes: String? = null, content: MAIN.() -> Unit) = body(classes) {
+internal fun HTML.page(current: String, viewer: Viewer?, classes: String? = null, reloads: Boolean = false, content: MAIN.() -> Unit) = body(classes) {
     pagesNav(current, viewer)
     main {
         id = CONTENT
+        if (viewer?.mayRefresh == true && !reloads) lastNotice(viewer.unread())
         content()
     }
 }

@@ -181,8 +181,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R25.** When the page is shown, the line under its title ends with its refresh line: " · last refresh <yyyy-MM-dd
   HH:mm>", the time of the project's last refresh (`storage.md` R12) in the machine's time zone, written in the
   monospace, or " · never refreshed"; "Refresh" is a text button beside the title (`application-theme.md` R10). When
-  `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, and redirects (303) to
-  the page whose form sent it, `/work-items` or `/milestones` when its `back` parameter says so (`backlog.md` R1,
+  `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, without the trackers
+  that it was reading by itself at that moment (`storage.md` R28), and redirects (303) to the page whose form sent it, `/work-items` or `/milestones` when its `back` parameter says so (`backlog.md` R1,
   R15) and `/to-do` otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open,
   <c> closed, <p> no longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed:
   <message>. The cache is as it was.", which HERMES also writes on its standard error after "refresh: ".
@@ -393,7 +393,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   the panel says that the throughput is undetermined (R38).
 - A due date that is not a real day: the release has no due date (R37). A profile without theme family: every group
   of the view is "No theme" (R39).
-- A refresh requested while another one runs: it waits, then runs (R25).
+- A refresh requested while another one runs: it waits, then runs (R25). While HERMES reads by itself, it waits, then
+  reads the other trackers only, and its notice counts both (`storage.md` R28).
 - A title, a theme or a name with markup: shown as text, never interpreted (R27, R31).
 - A browser without script: the page and its forms work; only the three copy buttons do nothing (R33, R39).
 - A `limit` parameter that is not a whole number from 0: ignored, the kept limit applies (R30).

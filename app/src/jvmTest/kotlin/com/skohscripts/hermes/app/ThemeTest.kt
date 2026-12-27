@@ -428,8 +428,8 @@ class ThemeTest {
     }
 
     /**
-     * application-theme R4: the states of the installation are chips of the first row, between the navigation and the session, each alone and both, "Dry run" first; each says
-     * its whole sentence and leads to the page where the state changes, the chip of the dry run only for who may read "Synchronise"; the header writes no sentence under its navigation.
+     * application-theme R4: the states of the installation are chips of the first row, between the navigation and the session, each alone and together, in one order; each says
+     * its whole sentence and leads to the page where the state changes, the chip of the dry run only for who may read "Synchronise", and that of HERMES reading nowhere; the header writes no sentence under its navigation.
      */
     @Test
     fun showsTheStatesOfTheInstallationAsChips() {
@@ -452,6 +452,11 @@ class ThemeTest {
             "<p class=\"app-state\"><span class=\"chip chip-watch\" role=\"note\" title=\"$dry\" aria-label=\"$dry\" tabindex=\"0\">Dry run</span></p>",
             states(Viewer("Reader", setOf(Permission.LINKS_READ), open = false, dryRun = true)),
         )
+        // HERMES reading by itself comes last: the chips that stay do not move when it goes.
+        val reading = "HERMES is reading the project by itself: the pages show what it read once it has finished."
+        val readingChip = "<span class=\"chip chip-short\" role=\"note\" title=\"$reading\" aria-label=\"Reading the project: $reading\" tabindex=\"0\">Reading the project</span>"
+        assertEquals("<p class=\"app-state\">$readingChip</p>", states(Viewer("Admin", all, open = false, reading = { true })))
+        assertEquals("<p class=\"app-state\">$dryChip$openChip$readingChip</p>", states(Viewer(null, all, open = true, dryRun = true, reading = { true })))
         // The session follows the chips in the row.
         assertTrue("$dryChip</p><form action=\"/logout\" method=\"post\">" in flat(header("/links", Viewer("Admin", all, open = false, dryRun = true))))
     }

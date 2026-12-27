@@ -22,6 +22,8 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -47,6 +49,12 @@ class LocalStore private constructor(
     private val database: HermesDatabase,
     private val clock: Clock,
 ) : AutoCloseable {
+    /** The readings begun and the work items saved so far, in one count: a clock may give two of them the same time (storage R16, R18). */
+    private val order = AtomicLong()
+
+    /** The rank of the last save of each work item on its own, and that of the reading that each project was last replaced with. */
+    private val saved = ConcurrentHashMap<Triple<String, String, Long>, Long>()
+    private val kept = ConcurrentHashMap<Pair<String, String>, Long>()
 
     /** Runs the writes of [block] as one: all of them are kept, or none when one fails (storage R27). */
     fun <T> transaction(block: () -> T): T = database.transactionWithResult { block() }
@@ -73,13 +81,19 @@ class LocalStore private constructor(
      * Replaces the cache of a project with what a refresh read, in one transaction, records the time of the refresh
      * and the snapshot of the day, and returns the number of cached items that are no longer listed (storage R9 to
      * R12, R23). A number or identifier listed twice fails the table's key, which rolls the whole replacement back.
+     * What was saved on its own after the reading of rank [since] began stays, unless the tracker gives a later change
+     * (R18); once a reading that began later is kept, this one changes nothing and gives `null` (R16).
      */
-    fun replaceProjectCache(tracker: String, project: String, items: List<WorkItem>, milestones: List<Milestone>, track: EntryTracking = NO_TRACKING): Int {
+    fun replaceProjectCache(tracker: String, project: String, items: List<WorkItem>, milestones: List<Milestone>, track: EntryTracking = NO_TRACKING, since: Long = reading()): Int? {
         val q = database.cacheQueries
         return database.transactionWithResult {
+            if ((kept[tracker to project] ?: 0) > since) return@transactionWithResult null
             val before = workItems(tracker, project).associateBy { it.number }
+            val read = items.associateBy { it.number }
+            val meanwhile = before.values.filter { (saved[Triple(tracker, project, it.number)] ?: 0) > since && !changedAfter(read[it.number], it) }
+            val current = items.filter { one -> meanwhile.none { it.number == one.number } } + meanwhile
             q.deleteWorkItems(tracker, project)
-            val tracked = items.map { track(before[it.number], it, today().toString()) }
+            val tracked = current.map { track(before[it.number], it, today().toString()) }
             record(tracker, project, tracked)
             q.deleteMilestones(tracker, project)
             for (m in milestones) {
@@ -92,12 +106,24 @@ class LocalStore private constructor(
                 val open = own.count { it.state == WorkItemState.OPEN }
                 database.snapshotQueries.insert(tracker, project, day, release, open.toLong(), (own.size - open).toLong())
             }
-            (before.keys - items.map { it.number }.toSet()).size
+            kept[tracker to project] = since
+            (before.keys - current.map { it.number }.toSet()).size
         }
     }
 
+    /** Whether the tracker gave [read] a later time of change than [own], which HERMES saved: the texts may write it in two zones. */
+    private fun changedAfter(read: WorkItem?, own: WorkItem): Boolean {
+        val (theirs, ours) = listOf(read, own).map { item -> item?.updatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() } }
+        return theirs != null && ours != null && theirs > ours
+    }
+
+    /** The rank of a reading of a tracker, to take before it begins, for [replaceProjectCache] (storage R16, R18). */
+    fun reading(): Long = order.incrementAndGet()
+
     /** Replaces the cached work item of [item]'s number, or adds it; the rest of the cache stays (storage R18). */
     fun saveWorkItem(tracker: String, project: String, item: WorkItem, track: EntryTracking = NO_TRACKING) {
+        // Before the write: a refresh that ends meanwhile leaves the row, which this then replaces.
+        saved[Triple(tracker, project, item.number)] = reading()
         database.transaction {
             val before = workItems(tracker, project).firstOrNull { it.number == item.number }
             database.cacheQueries.deleteWorkItem(tracker, project, item.number)

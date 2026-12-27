@@ -129,13 +129,13 @@ internal fun FlowOrPhrasingContent.because(reason: Reason) {
 
 /**
  * What fills the pages, while nothing does (feature-guide R8): the token, for whoever may give one (skeleton R8), then the
- * button of the first refresh, for whoever may press it.
+ * button of the first refresh, for whoever may press it, unless HERMES is reading by itself (storage R28).
  */
 internal fun FlowContent.whatFillsThePages(here: Here, viewer: Viewer?) {
     fun may(right: Permission) = viewer == null || (!viewer.shared && right in viewer.permissions)
     val (text, place) = when {
         here.noToken -> if (may(Permission.OWN_SETTINGS)) "home.noToken" to "/settings" else return
-        here.neverRead && may(Permission.DELIVERY_READ) -> "features.neverRead" to "/work-items#refresh"
+        here.neverRead && may(Permission.DELIVERY_READ) && viewer?.reading?.invoke() != true -> "features.neverRead" to "/work-items#refresh"
         else -> return
     }
     p {

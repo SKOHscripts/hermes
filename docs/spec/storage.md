@@ -3,17 +3,18 @@
 _Role: the local store of HERMES, one SQLite file opened through SQLDelight, with its schema versions and migrations,
 and its first two uses: the backups of descriptions taken before a rewrite, and the cache of the work items and
 milestones of a project that a refresh replaces, with the days each work item entered its release, its workflow
-state and its blocked state; the release note drafts of a project; with where the application keeps the file, how it opens it when it starts, and the
-refresh run that fills the cache. Files covered:
+state and its blocked state; the release note drafts of a project; with where the application keeps the file, how it opens it when it starts, the
+refresh run that fills the cache, and the refreshes that HERMES starts by itself. Files covered:
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LocalStore.kt`, `storage/build.gradle.kts`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/EntryDays.kt`, the
 migrations and queries of `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Store.kt`. Tests: `StorageTest.kt`, `StoreTest.kt`,
-`EntryDaysTest.kt`, `ConformanceReplayTest.kt`._
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Store.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/AutoRefresh.kt`. Tests: `StorageTest.kt`, `StoreTest.kt`,
+`AutoRefreshTest.kt`, `EntryDaysTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18 (#67); the application opens the store and refreshes the cache since 2026-12-19
-(#83), keeps the settings of a project since #86, and the entry days of the work items since 2026-12-19 (#133).
-Tickets: #67, #83, #86, #133.
+(#83), keeps the settings of a project since #86, and the entry days of the work items since 2026-12-19 (#133); it
+refreshes by itself since 2026-12-27 (#356). Tickets: #67, #83, #86, #133, #356.
 
 ## 1. Business need
 
@@ -117,6 +118,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   background, writes the copy of the day of that base (`machine-learning.md` R42) and reads the history of the work
   items (`machine-learning.md` R57), then the learning sources of the profile (`machine-learning.md` R7). When a read
   fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the cache side of PRV-20).
+  When a refresh of the project that began after this one has already ended, as the one that follows the change of a
+  milestone may, this one gives its counts and leaves the cache and the base as the other left them.
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
   reads none for a key never kept. Two projects keep their settings apart: the links, the choices of the "To do" page,
@@ -127,7 +130,42 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`roles-permissions.md` § Data model and migrations).
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
   R10), HERMES replaces the cached item of that number, or adds it, and leaves the other items, the milestones and
-  the time of the last refresh as they were. The item gets its entry days as at a refresh (R19, PRV-22).
+  the time of the last refresh as they were. The item gets its entry days as at a refresh (R19, PRV-22). A refresh that
+  was reading at that moment may have read the item before the change, or not have seen it: when it ends, the item stays
+  as it was saved, unless the refresh read a later time of change.
+
+#### The refreshes that nobody asks for
+
+- **R28.** When the pages open, at the start of HERMES or at its unlock (`encryption.md` R3), and each time somebody who
+  may refresh (`work-queues.md` R25) opens a page, HERMES refreshes by itself the trackers whose data is due, as R16
+  and `product.md` R8 and R9 say. It reads in the background: neither the start nor the page waits for it.
+  - The data of a tracker is due when it was never read, when its last refresh is `refreshAfterHours` old or more, and,
+    for a value of 24 or less, when its last refresh was on an earlier day of the machine. The key is the tracker's, in
+    the profile (`skeleton.md` § Business rules and data, `product.md` § Interfaces): 24 hours without it; with 0,
+    HERMES never reads this tracker by itself.
+  - HERMES reads nothing by itself in a demo (R15), for a shared view (`exports-and-sharing.md` R11), for a page that it
+    refuses, nor from a tracker without token (`skeleton.md` R8).
+  - It starts nothing while a refresh, a reading of the history or a synchronisation runs. One of those asked while
+    HERMES reads by itself waits for the end, but "Refresh" then takes what HERMES read, and reads the other trackers
+    only.
+  - A tracker that could not be read keeps its data (`product.md` R8), and HERMES asks it nothing by itself for 15
+    minutes, or for as long as it asks to wait (`product.md` R9) when that is longer; the same after a "Refresh" that
+    could not read it.
+  - When HERMES stops, it first stops reading, and keeps nothing of what it had not kept yet.
+- **R29.** When HERMES reads by itself (R28), it says so, and says a success with no notice, as nobody asked for one:
+  - While it reads, the header of every page has the chip "Reading the project" (`application-theme.md` R4), whose
+    sentence is "HERMES is reading the project by itself: the pages show what it read once it has finished." A shared
+    view does not have it. While the cache holds no work item, the page "Work items" says "HERMES is reading the project
+    for the first time: its work items show here once it has finished." (`backlog.md` R1), and the browser loads it again
+    every five seconds, without script, unless it shows a notice, which would go. No other page loads itself again:
+    somebody may be typing there.
+  - When it ends, the history has one run, "refresh by HERMES itself", with one entry for each tracker it read
+    (`history.md` R1, R3).
+  - When a tracker could not be read, HERMES says so in the words of "Refresh" (`work-queues.md` R25, `product.md` R8):
+    once, in an alert at the top of the next page that somebody who may refresh opens (`application-theme.md` R27), and
+    on its standard error. Nobody else is told, a page that loads itself again leaves the alert to the next one, and a
+    refresh that succeeds in between leaves nothing to say. As long as no refresh of this tracker succeeds, the same kind
+    of failure is said again neither there nor in the history.
 
 #### Entry days and state durations
 
@@ -337,11 +375,26 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - R16: the cache replaced with the items and the milestones read, the four counts, no write attempted
   (`StoreTest.kt::refreshReplacesTheCacheByReadsOnly`); a read that fails raises and keeps the cache and its time
   (`StoreTest.kt::keepsTheCacheWhenARefreshFails`); the entry days of the profile's tracking at first sight and
-  after a change, with the duration of the state left (`StoreTest.kt::refreshFollowsTheEntryDays`).
+  after a change, with the duration of the state left (`StoreTest.kt::refreshFollowsTheEntryDays`); a refresh that
+  another one overtook (`StoreTest.kt::leavesWhatALaterRefreshKept`).
 - R17: no text before, the text kept, replaced, apart by project and by tracker, and still there after a refresh
   and a reopening (`StorageTest.kt::keepsTheSettingsOfAProject`).
 - R18: an item replaced with every field, another one added, the rest and the refresh time untouched
-  (`StorageTest.kt::replacesOneCachedWorkItem`).
+  (`StorageTest.kt::replacesOneCachedWorkItem`); an item saved while a refresh reads, with the same time of change, a
+  later one in the list, and one saved before (`StorageTest.kt::keepsWhatWasSavedDuringARefresh`).
+- R28: the key in the two forms of a profile, its default, and its refusals
+  (`ProductProfileTest.kt::readsTheAgeOfARefresh`); a tracker never read, the hours, the earlier day, more than a day, 0,
+  and each tracker by its own key (`AutoRefreshTest.kt::readsWhatIsDue`); a page that answers while the tracker does
+  not, and a stop meanwhile, which keeps nothing (`AutoRefreshTest.kt::makesNoPageWait`); a shared view, somebody who is
+  not signed in and a role that may not refresh (`AutoRefreshTest.kt::readsForWhoMayRefresh`); a refresh, a reading of
+  the history or a synchronisation that runs, and "Refresh" asked meanwhile (`AutoRefreshTest.kt::readsBesideNothing`);
+  the 15 minutes and the wait that the tracker asks for (`AutoRefreshTest.kt::leavesAFailedTrackerAlone`); the start,
+  without a page asked, one without token, a demo, and the unlock of an encrypted installation
+  (`AutoRefreshTest.kt::readsOnceThePagesOpen`).
+- R29: the chip, the page "Work items" that fills, a reading that ends while this page is made, and the runs of the history
+  (`AutoRefreshTest.kt::saysThatItReads`); a failure said once, beside the notice of an action, to nobody else, not on a
+  page that loads itself again, not once the tracker was read, and again after a success
+  (`AutoRefreshTest.kt::saysAFailureOnce`).
 - R19: the bounds at first sight, and no day for what an item does not hold
   (`EntryDaysTest.kt::boundsTheEntryDaysAtFirstSight`); a day that stays, changes, is filled and goes, each of the
   three on its own (`EntryDaysTest.kt::followsTheEntryDays`); what the tracking of a profile reads, with the
@@ -424,8 +477,15 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     has the milestones capability, then `replaceProjectCache` on `Dispatchers.IO` under `settings.apiUrl` and
     `settings.project`, then the hierarchy and the recent comments (`readHierarchy`) and `record?.refreshed` with both
     (`machine-learning.md` § The record of a refresh, as built); returns `RefreshCounts(items, open, closed, pruned)`.
+    Each reading takes a rank from the store before it begins (`LocalStore.reading`), as each save of one item does, in
+    one count kept in memory: `replaceProjectCache` compares them (R16, R18).
   - `launch` (`Main.kt`) opens the store after it has chosen the port, and `Launch.Running` holds it and closes it
     when it stops.
+- `AutoRefresh.kt` (R28, R29), same package: `AutoRefresh.start` reads the trackers that are due with `refreshProduct`, in
+  a scope of its own, once it holds the lock of the refresh route and that of the synchronisations, which it only tries.
+  `autoRefresh` calls it when the pages open and at each `GET` that the gate of the roles let through, and closes it when
+  the application stops, before the store. `Viewer.reading` carries its state to the header, and `Viewer.unread` what it
+  could not read to `page` (`Theme.kt`), which every page of the navigation is made with.
 - The application image gains the JDK module `java.sql`, which the SQLite driver needs (`build.md` § Design).
 
 ### Data model and migrations
@@ -459,7 +519,8 @@ The version is SQLite's `PRAGMA user_version`.
 | `addStateDurations` | `tracker`, `project`, `stays: List<Stay>` | nothing; those left more than 550 days ago are left out (R25, R27) |
 | `addSnapshot` | `tracker`, `project`, `day`, `release`, `open`, `closed` | nothing; throws when the release has a snapshot of that day (R27) |
 | `descriptionBackups` | `tracker`, `project`, `item` | `List<DescriptionBackup>`, newest first |
-| `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING` | the pruned count; throws on failure (R11) |
+| `reading` | none | the rank of a reading, a `Long` to take before the tracker is read (R16, R18) |
+| `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING`, `since: Long`, the rank of the reading, a new one without it | the pruned count, `null` when a reading that began later was kept already (R16); throws on failure (R11) |
 | `saveWorkItem` | `tracker`, `project`, `item: WorkItem`, `track: EntryTracking = NO_TRACKING` | nothing; throws on failure (R18) |
 | `stateDurations` | `tracker`, `project` | `List<StateDuration>`, oldest record first (R20) |
 | `releaseSnapshots` | `tracker`, `project`, `release` | `List<BurnPoint>`, one for each day that has a snapshot, oldest first (R23) |
@@ -492,7 +553,8 @@ The version is SQLite's `PRAGMA user_version`.
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |
 | R9 to R13 | `LocalStore.kt`, `Cache.sq`, `2.sqm` | `StorageTest.kt` |
 | R17 | `LocalStore.kt`, `Setting.sq`, `3.sqm` | `StorageTest.kt` |
-| R18 | `LocalStore.kt` (`saveWorkItem`), `Cache.sq` | `StorageTest.kt` |
+| R18 | `LocalStore.kt` (`saveWorkItem`, `replaceProjectCache`), `Cache.sq` | `StorageTest.kt` |
+| R28, R29 | `Profile.kt`, `Product.kt`, `AutoRefresh.kt`, `Main.kt`, `RefreshRoute.kt`, `RoleGate.kt`, `ToDoView.kt` (`pagesNav`), `Theme.kt` (`page`), `BacklogPage.kt`, `SyncPage.kt`, `FeaturesPage.kt` | `AutoRefreshTest.kt`, `ProductProfileTest.kt` |
 | R19, R20 | `EntryDays.kt`, `LocalStore.kt`, `Cache.sq`, `4.sqm`, `Store.kt` | `EntryDaysTest.kt`, `StorageTest.kt`, `StoreTest.kt`, `ConformanceReplayTest.kt` |
 | R21 | `LocalStore.kt`, `ReleaseNote.sq`, `5.sqm` | `StorageTest.kt` |
 | R22 | `LocalStore.kt`, `History.sq`, `6.sqm` | `StorageTest.kt` |
@@ -505,6 +567,30 @@ The version is SQLite's `PRAGMA user_version`.
 
 ### Decisions and pitfalls
 
+- **HERMES reads by itself** (the owner's request of 2026-12-27 to spare every manual action, #356, R28): a new user met
+  empty pages until they found "Refresh", and whoever forgot it steered on the data of the day before. A reading writes
+  nothing in the tracker, so the dry run is not concerned. Rejected: a clock that reads while nobody opens a page, which
+  would ask a tracker for what nobody looks at; and a start that waits for the reading.
+- **The first page of a day, not only 24 hours** (2026-12-27, #356, R28): with the hours alone, a start at 8:30 after a
+  refresh at 9:00 the day before would show that day's data, and a refresh at 17:00 would put the next one off to 17:00.
+  Above 24, the hours alone count: the profile then asks for less than one reading a day.
+- **15 minutes after a failure** (2026-12-27, #356, R28): without a pause, each page would ask a tracker that is out of
+  reach. It is short enough for a network that comes back, a private network opened after HERMES for example, to need
+  nobody, and the same failure is said once, so that the tries that follow disturb nobody either.
+- **What a page saves during a refresh wins** (2026-12-27, #356, R16, R18): a refresh that nobody asked for reads while
+  people work, and would put back the older state of what they had just changed until the next day. Set aside: making the
+  write wait for the end of the reading; and comparing the time of change of every item, saved meanwhile or not: a
+  tracker restored from a backup would then never replace what the cache holds. The time of change alone does not
+  decide between two equal ones: what was saved during the reading wins. The order is a count and not the clock, which
+  gives two events the same millisecond and may be put back.
+- **A failure that nobody asked for is not the notice of an action** (2026-12-27, #356, R29): there is one notice for the
+  whole application, which the next page of anybody takes, that of a share link included, and the sentence may hold the
+  address of the tracker. In one notice with what an action did, it would also turn a success into a failure.
+- **"Refresh" takes what HERMES is reading** (2026-12-27, #356, R28): somebody who presses it at the first start would
+  otherwise wait for two readings in a row, and spend the requests twice.
+- **`profiles/example.json` does not name the key** (2026-12-27, #356, R28): WALL-E reads the same profile in the CI of
+  the project, and one older than the key refuses it. Whoever starts from the example needs nothing there, as the
+  default is what most teams want.
 - **The tracking is a function the store is handed** (2026-12-19, #133): what a release, a state and a blocked
   item are comes from the profile, which the store does not know. The application hands `entryTracking` of the
   profile to each refresh and each save; the store reads the previous item and calls it in the transaction that

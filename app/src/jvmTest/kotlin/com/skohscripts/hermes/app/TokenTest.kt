@@ -175,10 +175,13 @@ class TokenTest {
     }
 }
 
-/** A copy of the committed example profile in a temporary directory; its path. */
+/** The profile [text], whose tracker, at an address that no machine answers, HERMES does not read by itself (storage R28). */
+fun readingNothing(text: String): String = text.replaceFirst("\"deliveryTracker\": {", "\"deliveryTracker\": {\n    \"refreshAfterHours\": 0,")
+
+/** A copy of the committed example profile in a temporary directory, whose tracker HERMES does not read by itself; its path. */
 fun exampleProfile(): String {
     val file = File(createTempDirectory("hermes-test").toFile(), "profile.json")
-    File("../profiles/example.json").copyTo(file)
+    file.writeText(readingNothing(File("../profiles/example.json").readText()))
     file.deleteOnExit()
     return file.path
 }
