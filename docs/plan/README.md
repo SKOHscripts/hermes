@@ -69,8 +69,8 @@ reason in the issue (owner, 2026-12-22). The release 1.0.0 ends Phase 6.
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | done; the checks on the owner's machine are in #28 |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | done; the owner accepted the differences left (#28) |
 | 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | done: the Python version was retired and version 1.0.0 released on 2026-12-27; one check is left to the owner, the import of their data (#28) |
-| 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | in progress: the connector is there |
-| 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | not started |
+| 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | in progress: the connector is there, and one profile holds several trackers; since 1.0.0, what a new user meets first goes before the rest |
+| 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | started: the forecasting code shared with Kairos is there |
 
 ### Phase 0: Framing
 
@@ -130,7 +130,8 @@ then shadow run with zero difference, then done.
 - Work queues ("To do", planner, copies). The planner is in [`work-queues.md`](../spec/work-queues.md) (#80): the
   queues, their order, the waiting list, the inconsistencies and the sharing between initiatives, with their
   conformance tests green. The "To do" page shows that plan from the local cache, with the refresh, the queue limit,
-  the initiatives and the two copies for the team (#86).
+  the initiatives and the two copies for the team (#86). Since 2026-12-27 the page reads from top to bottom
+  ([`plan-order.md`](../spec/plan-order.md), #198).
 - Backlog steering (inventory, edit, bulk, milestones, labels). The inventory is in
   [`backlog.md`](../spec/backlog.md) (#90): the page of work items reads the cache, with filters, counters, the
   completeness of each item, the hygiene panel and the CSV export; an open item is edited from its row (#94), the
@@ -206,8 +207,14 @@ then shadow run with zero difference, then done.
 
 ### Phase 7: Second provider
 
-- First, the "To do" page as a plan read from top to bottom, asked by the owner for after 1.0.0
+- Done on 2026-12-27: the "To do" page as a plan read from top to bottom, asked by the owner for after 1.0.0
   ([`plan-order.md`](../spec/plan-order.md), #198).
+- What a new user meets first (#345 to #356). Version 1.0.0 was played as a new user would, from the archive to the first
+  useful figure, with eleven failures provoked: HERMES does by itself what it can (the first reading, the restart, one
+  press for all that was typed), says what to do for the rest, and keeps the words of the example profile out of a real
+  tracker.
+- The feature guide ([`feature-guide.md`](../spec/feature-guide.md), #336 to #339): the page of everything that HERMES
+  can do, then the site, the tour and the tips, before the home page changes (#246).
 - [The second provider is GitHub Issues](../decisions/0010-second-provider-github-issues.md) (accepted): steer wip,
   HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
   is nothing.
@@ -220,8 +227,8 @@ then shadow run with zero difference, then done.
 - Right after, the first insights, by
   [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#273): the facts that the links and the
   plan already hold; lot 1 of [`insights.md`](../spec/insights.md).
-- The analysis of the forecasting code to share with Kairos (SKOHscripts/wip#26), which the first wave of Phase 8 waits
-  for and which needs nothing from this phase (owner, 2026-12-26).
+- Done on 2026-12-27: the forecasting code to share with Kairos was chosen (SKOHscripts/wip#26), and HERMES compiles it
+  from the shared material (#277), which the first wave of Phase 8 waited for.
 
 ### Phase 8: Kairos integration and ML forecasting
 
@@ -235,8 +242,7 @@ then shadow run with zero difference, then done.
   [`insights.md`](../spec/insights.md).
 - [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200), once the contract is in
   SKOHscripts/wip.
-- [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), once the code to share with Kairos is
-  chosen (SKOHscripts/wip#26).
+- [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), on the code shared with Kairos (#277).
 - [Machine learning across steering](../decisions/0012-machine-learning-across-steering.md) (#215): one learning
   base for every project of an installation, and the uses beyond forecasts, specified in
   [`machine-learning.md`](../spec/machine-learning.md).
@@ -246,7 +252,7 @@ then shadow run with zero difference, then done.
   one wave by issue, in the order of
   [decision 0018](../decisions/0018-corrected-dates-and-origin-of-figures.md): the forecasts, with the corrected
   dates and the usual additions (#220), the proposals from the texts (#222), the flow and the order (#221), the load
-  by person (#223). Closing a work item from HERMES is specified on its own (#224).
+  by person (#223). Closing and reopening a work item from HERMES, on its own, is done (#224).
 
 ## Risks
 
