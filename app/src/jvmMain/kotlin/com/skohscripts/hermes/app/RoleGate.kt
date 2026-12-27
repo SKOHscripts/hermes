@@ -134,7 +134,8 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
     fun under(vararg roots: String) = roots.any { path == it || path.startsWith("$it/") }
     val read = method == HttpMethod.Get || method == HttpMethod.Head
     return when {
-        path in SIGN_IN || (path == "/" && read) || (path.startsWith("/shared/") && read) || isAsset(read, path) -> null
+        // The table of the features says what each role may do, to every role (feature-guide R1).
+        path in SIGN_IN || ((path == "/" || path == FEATURES_PAGE) && read) || (path.startsWith("/shared/") && read) || isAsset(read, path) -> null
         under("/roles") -> Permission.ADMIN_SETTINGS
         // A sync writes on both trackers, a link only in HERMES.
         under("/links") && path.endsWith("/sync") && !read -> Permission.PROJECT_MANAGE

@@ -260,8 +260,9 @@ no value of its own and nothing fetched from elsewhere.
   opens every page of the navigation of the demo in a browser at 360, 683, 960, 1280 and 1920 px, as the demo gives
   them, with the long contents above written into their tables, then with every menu and every form of a row
   opened, and fails when a page, or the card of one of the four tables of R16, scrolls sideways; a form opened in a
-  row may scroll its card, never the page. CI runs it on the packaged application it starts on the demo (`build.md`
-  R8).
+  row may scroll its card, never the page. It opens the table of the features at the same widths, and follows each of
+  its links to an element of a page (`feature-guide.md` R1, R2). CI runs it on the packaged application it starts on the
+  demo (`build.md` R8).
 - **R18.** A page whose main content is a table of eight columns or more, "Work items", "Milestones" and "Themes",
   is as wide as the window up to 100rem; the other pages keep 76rem. Its header, its figures, its panels and its
   table share the same edges, and its figures do not spread: each is 14rem wide at most, so that a number stays
@@ -756,7 +757,8 @@ no value of its own and nothing fetched from elsewhere.
   writes the long contents of R17 into the tables and opens the folded panels for its second pass, opens every
   other `details` element, the menus and the forms of a row, for a third pass that measures the page alone, after
   it took from the menus the name they share, which would keep one of them open at a time, and lists each page or
-  card that scrolls sideways with the number of pixels. It also lists a page that answers with another address, a
+  card that scrolls sideways with the number of pixels. The home page leads it to the table of the features, whose
+  places it follows last. It also lists a page that answers with another address, a
   sign-in or a first start, and a table of R16 without a row, which would measure nothing. Exit status 1 when it
   lists something, 2 when it cannot run or when the navigation lacks one of the four pages of R16.
 - `tools/package.json` and `tools/package-lock.json`: the one dependency of that script, `playwright-core` at an

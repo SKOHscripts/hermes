@@ -1,0 +1,242 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.RequestTracker
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.core.writes
+import io.ktor.http.HttpMethod
+
+/**
+ * What a feature takes from the installation (feature-guide, "When a feature is available"), in the order in which the
+ * table gives the reasons (feature-guide R3): the start, the tracker, the profile, the key of the request tracker. [key] is
+ * the key of the profile that gives it.
+ */
+internal enum class Need(val key: String? = null) {
+    NOT_A_DEMO,
+
+    /** What "Settings" says of the applications menu (desktop R5). */
+    MENU,
+    WRITES,
+
+    /** A write to one of the two trackers: to the work items, or the section of the requests. */
+    ANY_WRITES,
+    HISTORY,
+    REQUESTS("requestTracker"),
+    DEPENDENCIES("dependencies"),
+    WORK_QUEUES("workQueues"),
+    THEMES("dependencies.themes"),
+    CRITERIA("categorisation"),
+    RECORD("learning.record"),
+
+    /** The form of the profile, which a profile that lists its trackers does not have (settings R2). */
+    FORM,
+    REQUEST_KEY,
+}
+
+/**
+ * How the installation stands for the guide (feature-guide R3, R8): its [profile], its trackers as the start built them,
+ * whether it is a [demo], whether the page "Settings" offers the entry of the applications [menu] to who asks, whether the
+ * delivery tracker has [noToken], and whether its project was [neverRead].
+ */
+// shortcut: one delivery tracker, as a start has; with several, a feature is available when one of them gives it (feature-guide, #257).
+internal class Here(
+    private val profile: Profile,
+    private val tracker: DeliveryTracker,
+    private val requests: RequestTracker? = null,
+    private val demo: Boolean = false,
+    private val menu: Boolean = false,
+    val noToken: Boolean = false,
+    val neverRead: Boolean = false,
+) {
+    operator fun contains(need: Need): Boolean = when (need) {
+        Need.NOT_A_DEMO -> !demo
+        Need.MENU -> menu
+        Need.WRITES -> tracker.writes
+        Need.ANY_WRITES -> tracker.writes || requests?.writes == true
+        Need.HISTORY -> Capability.HISTORY in tracker.capabilities
+        Need.REQUESTS -> profile.requestTracker != null
+        Need.DEPENDENCIES -> profile.dependencies != null
+        Need.WORK_QUEUES -> profile.workQueues != null
+        Need.THEMES -> profile.dependencies?.themes != null
+        Need.CRITERIA -> profile.categorisation != null
+        Need.RECORD -> profile.learning?.record != false
+        // A tracker has a name when the profile lists it in "product" (product R3).
+        Need.FORM -> !demo && profile.deliveryTracker.name.isEmpty()
+        Need.REQUEST_KEY -> requests != null
+    }
+
+    /** Why [feature] is not available to [viewer], the first reason that holds (feature-guide R3); `null` when it is. */
+    fun refuses(feature: Feature, viewer: Viewer?): Reason? {
+        fun may(right: Permission) = viewer == null || right in viewer.permissions
+        val need = Need.entries.firstOrNull { it in feature.needs && it !in this }
+        if (need != null) {
+            val settings = when {
+                need.key != null && Need.FORM in this && may(Permission.ADMIN_SETTINGS) -> "/settings#${fieldOf(need.key)}"
+                need == Need.REQUEST_KEY && may(Permission.OWN_SETTINGS) -> "/settings#secrets"
+                else -> null
+            }
+            return Reason(said(need), settings)
+        }
+        // The right comes last: whoever asked for it would gain nothing while another reason holds.
+        val right = feature.rights.firstOrNull { !may(it) } ?: return null
+        return Reason(message("nav.needs", message("permission.${right.key}")))
+    }
+
+    private fun said(need: Need): String = when (need) {
+        Need.NOT_A_DEMO -> message("feature.lacks.demo")
+        Need.MENU -> message("feature.lacks.menu")
+        Need.WRITES, Need.ANY_WRITES -> message("feature.lacks.writes")
+        Need.HISTORY -> message("feature.lacks.history", profile.deliveryTracker.provider)
+        Need.REQUESTS -> message("feature.lacks.requests")
+        Need.RECORD -> message("feature.lacks.record")
+        Need.FORM -> message("settings.product")
+        Need.REQUEST_KEY -> message("feature.lacks.requestKey")
+        Need.DEPENDENCIES, Need.WORK_QUEUES, Need.THEMES, Need.CRITERIA -> message("feature.lacks.key", need.key!!)
+    }
+}
+
+/** Why a feature is not available, and the place of the [settings] that change it, for whoever may change them (feature-guide R3). */
+internal class Reason(val text: String, val settings: String? = null)
+
+/** The headings of the table that are no page (feature-guide R1): what a key of the profile turns on, and the commands. */
+internal const val OF_THE_PROFILE = "settings-of-the-profile"
+internal const val FROM_A_TERMINAL = "from-a-terminal"
+
+/**
+ * A feature of HERMES (feature-guide, "What a feature is"): what a person can do or read, and can name. Its texts are
+ * `feature.<id>.name` and `feature.<id>.what` of the catalogue of the messages.
+ */
+internal class Feature(
+    val id: String,
+    /** The address of its page; empty for a command. */
+    val page: String = "",
+    /** The element of its page that it is; `null` for the page itself. */
+    val element: String? = null,
+    val needs: Set<Need> = emptySet(),
+    /** The address that does what it says, as the routes write it: `POST /work-items/{number}`. */
+    val action: String = "GET $page",
+    /** The other addresses that serve it. */
+    val others: Set<String> = emptySet(),
+    /** The key of the profile that turns it on. */
+    val key: String? = null,
+    val command: String? = null,
+    /** The version that brought it, for what came after 1.0.0. */
+    val since: String? = null,
+) {
+    val name: String get() = message("feature.$id.name")
+
+    val what: String get() = message("feature.$id.what")
+
+    /** The heading of the table that it is under (feature-guide R1). */
+    val heading: String get() = if (command != null) FROM_A_TERMINAL else if (key != null) OF_THE_PROFILE else page
+
+    /** Where its name leads (feature-guide R2); `null` for a command. */
+    val place: String? get() = if (command != null) null else page + element?.let { "#$it" }.orEmpty()
+
+    /** The rights that it takes: that of its page, then that of what it does (roles-permissions R10). */
+    val rights: List<Permission> get() = if (command != null) emptyList() else listOf("GET $page", action).mapNotNull { asked(it, ::permissionFor) }
+
+    /** Whether a view shared by a link serves it (exports-and-sharing R11). */
+    val shared: Boolean get() = command == null && asked(action, ::sharedOpens)
+}
+
+private fun <T> asked(address: String, answer: (HttpMethod, String) -> T): T = answer(HttpMethod.parse(address.substringBefore(' ')), address.substringAfter(' '))
+
+private val PLAN = setOf(Need.DEPENDENCIES, Need.WORK_QUEUES)
+private val THEMES = setOf(Need.THEMES)
+private val REQUESTS = setOf(Need.REQUESTS)
+private val BASE = setOf(Need.NOT_A_DEMO, Need.RECORD)
+private val WRITES = setOf(Need.WRITES)
+
+/** What the [key] of the profile turns on: its place is the field of the key. */
+private fun setting(id: String, key: String, needs: Set<Need> = emptySet()) =
+    Feature(id, "/settings", fieldOf(key), needs + Need.NOT_A_DEMO + Need.FORM, "POST /settings/profile", key = key)
+
+/**
+ * Everything HERMES can do, page by page in the order of the navigation, then the settings of the profile and the commands:
+ * the one list that the table, the home page and the site show (feature-guide R1, R5, R9). `FeaturesTest` compares it with
+ * the addresses, the pages, the profile and the commands (feature-guide R6).
+ */
+internal val FEATURES: List<Feature> = listOf(
+    Feature("queues", "/to-do", needs = PLAN),
+    Feature("plan-order", "/to-do", "plan-copy", PLAN, since = "1.1.0"),
+    Feature("team-copy", "/to-do", "copy-plan", PLAN),
+    Feature("by-release", "/to-do", "by-release", PLAN),
+    Feature("capacity", "/to-do", "capacity", PLAN),
+    Feature("initiatives", "/to-do", "to-do-settings", PLAN, "POST /to-do/initiatives"),
+    Feature("queue-lines", "/to-do", "to-do-settings", PLAN, "POST /to-do/limit"),
+
+    Feature("backlog", "/work-items"),
+    Feature("refresh", "/work-items", "refresh", action = "POST /refresh"),
+    Feature("edit-item", "/work-items", "work-items", WRITES, "POST /work-items/{number}", setOf("GET /work-items/{number}/edit")),
+    Feature("bulk-edit", "/work-items", "bulk-edit", WRITES, "POST /work-items/bulk"),
+    Feature("close-item", "/work-items", "work-items", WRITES, "POST /work-items/{number}", since = "1.1.0"),
+    Feature("team-flow", "/work-items", "team-flow"),
+    Feature("blockers", "/work-items", "dependencies", setOf(Need.DEPENDENCIES)),
+    Feature("hygiene", "/work-items", "hygiene"),
+    Feature("backlog-csv", "/work-items", "export", action = "GET /work-items.csv"),
+
+    Feature("triage", "/categorisation", needs = setOf(Need.CRITERIA)),
+    Feature("categorise", "/categorisation", "to-categorise", WRITES + Need.CRITERIA, "POST /categorisation/{number}"),
+
+    Feature("themes", "/themes", needs = THEMES),
+    Feature("theme-report", "/themes", "themes", THEMES, "GET /themes/{name}"),
+    Feature("theme-order", "/themes", "dependencies", THEMES),
+    Feature("theme-edit", "/themes", "new-theme", WRITES + THEMES, "POST /themes", setOf("POST /themes/rename", "POST /themes/delete")),
+
+    Feature("release-dates", "/milestones"),
+    Feature("roadmap", "/milestones", "roadmap"),
+    Feature("release-dashboard", "/milestones", "releases", action = "GET /work-items"),
+    Feature("release-edit", "/milestones", "new-milestone", WRITES, "POST /milestones", setOf("POST /milestones/{id}")),
+    Feature("read-history", "/milestones", "read-history", setOf(Need.HISTORY), "POST /refresh/history"),
+
+    Feature(
+        "release-note", "/release-notes", action = "POST /release-notes",
+        others = setOf("GET /release-notes/{id}", "POST /release-notes/{id}", "POST /release-notes/{id}/delete", "POST /release-notes/{id}/refresh"),
+    ),
+    Feature("release-note-pdf", "/release-notes", "drafts", action = "GET /release-notes/{id}/export.pdf"),
+
+    Feature("links", "/links", needs = REQUESTS),
+    Feature("new-link", "/links", "new-link", REQUESTS, "POST /links"),
+    Feature("rate", "/links", "links", REQUESTS, "POST /links/{request}", setOf("POST /links/{request}/delete")),
+    Feature("sync-requests", "/links", "sync-requests", REQUESTS + Need.REQUEST_KEY, "POST /links/sync", setOf("POST /links/{request}/sync")),
+    Feature("workbook", "/links", "workbook", REQUESTS, "POST /links/import", setOf("GET /links/import", "GET /links/export.xlsx")),
+    Feature("links-exports", "/links", "exports", REQUESTS, "GET /links/export.csv", setOf("GET /links/export.pdf", "GET /links/export.html")),
+
+    Feature("sync", "/sync", action = "POST /sync", others = setOf("GET /sync/progress")),
+    Feature("dry-run", "/sync", "dry-run", setOf(Need.ANY_WRITES), "POST /sync/dry-run", setOf("GET /sync/preview", "GET /sync/held")),
+
+    Feature("history", "/history"),
+
+    Feature("report", "/report"),
+
+    Feature("profile", "/settings", "profile", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/profile"),
+    Feature("tokens", "/settings", "secrets", setOf(Need.NOT_A_DEMO), "POST /settings/secrets"),
+    Feature("encryption", "/settings", "encryption", setOf(Need.NOT_A_DEMO), "POST /protect", setOf("GET /protect", "POST /settings/passphrase")),
+    Feature("menu-entry", "/settings", "menu-entry", setOf(Need.NOT_A_DEMO, Need.MENU), "POST /settings/menu-entry"),
+
+    Feature("roles", "/roles", action = "POST /roles", others = setOf("POST /roles/delete", "GET /roles/export.json")),
+    Feature("share-link", "/roles", "share-link", action = "POST /roles/share", others = setOf("GET /shared/{token}")),
+
+    Feature("record", "/learning", needs = BASE),
+    Feature(
+        "save-base", "/learning", "save-base", BASE, "POST /learning/save",
+        listOf("GET /learning/restore", "POST /learning/restore").plus(listOf("file", "open", "confirm", "give-up").map { "POST /learning/restore/$it" }).toSet(),
+    ),
+    Feature("forget", "/learning", "forget", setOf(Need.NOT_A_DEMO), "POST /learning/forget"),
+
+    setting("language", "language"),
+    setting("holidays", "forecast.holidayCountry"),
+    setting("flag-label", "weeklyReport.flagLabel"),
+    setting("learning-sources", "learning.sources", BASE),
+    setting("author-reminders", "categorisation.reminders", WRITES + Need.CRITERIA),
+    setting("arbitrate-label", "priorities.arbitrateLabel", WRITES + REQUESTS),
+    setting("steering-block", "priorities.steeringBlock", WRITES + REQUESTS + Need.DEPENDENCIES),
+    setting("steering-section", "requestTracker.steeringSection", REQUESTS),
+
+    Feature("demo", command = "hermes --demo"),
+    Feature("network", command = "hermes --network"),
+    Feature("wall-e", needs = WRITES + Need.DEPENDENCIES, command = "wall-e --profile PATH"),
+)

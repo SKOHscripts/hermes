@@ -161,7 +161,7 @@ class SharePagesTest {
         }
         for (path in listOf("/milestones", "/themes", "/themes/any")) assertTrue(sharedOpens(HttpMethod.Get, path), path)
 
-        for (closed in listOf("/to-do", "/roles", "/links/import", "/work-items/1/edit", "/roles/export.json", "/other")) {
+        for (closed in listOf("/to-do", "/features", "/roles", "/links/import", "/work-items/1/edit", "/roles/export.json", "/other")) {
             val refused = client.page(closed, view)
             assertEquals(HttpStatusCode.Forbidden, refused.status, closed)
             assertParts(refused.bodyAsText(), "<p>A shared view only reads: this address is not part of it.</p>", "<p role=\"note\">Read-only view, shared by a link.</p>")

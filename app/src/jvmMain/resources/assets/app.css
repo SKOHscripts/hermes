@@ -565,7 +565,12 @@ td form label > :is(input:not([type="checkbox"], [type="radio"]), select, textar
   form p > label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.filters *, td *) + label:has(> [type="checkbox"]) { margin-left: 0; }
 }
 
-/* ---- The place that an address names, outlined as the focus is, but for the content that the skip link names -------- */
+/* ---- The table of the features (docs/spec/feature-guide.md): a name, then what it serves, under it where the width
+   lacks; and the place that a name leads to, outlined as the focus is, but for the content that the skip link names --- */
+.features > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-1) var(--space-5); padding: var(--space-3) 0; }
+.features > div + div { border-top: var(--line-width) solid var(--separator); }
+.features dt { margin: 0; color: var(--text); font-weight: var(--weight-medium); }
+@media (max-width: 40rem) { .features > div { grid-template-columns: minmax(0, 1fr); } }
 :target:not(main) { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
 
 /* ---- The tiles of the home page --------------------------------------------------------------------------------- */

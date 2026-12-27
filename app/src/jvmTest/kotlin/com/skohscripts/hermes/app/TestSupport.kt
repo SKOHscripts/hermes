@@ -2,9 +2,13 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitHub
 import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.conformance.InMemoryRequestTracker
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.Protection
@@ -16,7 +20,11 @@ import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.server.application.Application
+import io.ktor.server.application.plugin
+import io.ktor.server.routing.RoutingRoot
+import io.ktor.server.routing.getAllRoutes
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.OutputStream
 import java.nio.file.Path
 import java.time.LocalDate
@@ -82,6 +90,27 @@ internal class FakeWindow(private val opens: Boolean = true, override val dark: 
         saved[name] = ByteArrayOutputStream().also { write(it) }.toByteArray()
     }
 }
+
+/** The addresses that a start serves, as its routes write them: "GET /work-items/{number}/edit". */
+internal fun Launch.Running.addresses(): List<String> = server.application.plugin(RoutingRoot).getAllRoutes()
+    .mapNotNull { Regex("(.*?)/?\\(method:(\\w+)\\)").matchEntire("$it".replace("/(static-content)", ""))?.destructured }
+    .map { (path, method) -> "$method ${path.ifEmpty { "/" }}" }
+
+/** A tracker that gives the [capabilities] (feature-guide R3). */
+internal fun giving(capabilities: Set<Capability>): DeliveryTracker = object : DeliveryTracker by InMemoryTracker(emptyList()) {
+    override val capabilities = capabilities
+}
+
+/** An installation where every feature is available, but for what a test takes away (feature-guide R3). */
+internal fun installation(
+    profile: Profile = parseProfile(File("../profiles/example.json").readText()),
+    tracker: DeliveryTracker = giving(Capability.entries.toSet()),
+    requests: RequestTracker? = InMemoryRequestTracker(emptyList()),
+    demo: Boolean = false,
+    menu: Boolean = true,
+    noToken: Boolean = false,
+    neverRead: Boolean = false,
+) = Here(profile, tracker, requests, demo, menu, noToken, neverRead)
 
 /** What tells HERMES that there is a display (desktop R1). */
 val DISPLAY = mapOf("DISPLAY" to ":0")

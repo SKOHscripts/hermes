@@ -182,7 +182,7 @@ class RolesPagesTest {
     @Test
     fun refusesWhatARoleMayNotDo() = pages { client ->
         roles.save(mapOf("Admin" to roles.role(everything, "administrator"), "Links" to roles.role(listOf(Permission.LINKS_READ), "links-pass")))
-        for (path in listOf("/work-items", "/links", "/roles", "/roles/export.json", "/nowhere", "/")) assertEquals(HttpStatusCode.SeeOther to "/login", client.get(path).goesTo(), path)
+        for (path in listOf("/work-items", "/links", "/roles", "/roles/export.json", "/nowhere", "/", "/features")) assertEquals(HttpStatusCode.SeeOther to "/login", client.get(path).goesTo(), path)
         assertEquals(HttpStatusCode.SeeOther to "/login", client.form("/links", "request" to "101").goesTo())
         assertEquals(HttpStatusCode.OK, client.get("/login").status)
 

@@ -30,6 +30,7 @@ import com.skohscripts.hermes.storage.StoreFiles
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
@@ -494,7 +495,13 @@ private suspend fun serve(
         // A demo keeps nothing, not even a refusal; a start without window has no desktop to change.
         val menu = if (desktop.window && demo == null) menuEntry(desktop.machine.appPath, desktop.env)?.let { MenuOffer(it, store) } else null
         menu?.let { menuEntryRoute(it, notice) }
+        // How the installation stands for the guide (feature-guide R3, R8): the menu is the one of this machine, and the project may be read at any time.
+        val here: suspend (ApplicationCall) -> Here = { call ->
+            val neverRead = withContext(Dispatchers.IO) { store.refreshTime(settings) } == null
+            Here(profile, tracker, requests, demo != null, menu != null && !fromAnotherMachine(call), tokens.any(String::isEmpty), neverRead)
+        }
         homePage(notice, noToken = tokens.any(String::isEmpty), menu)
+        featuresPage(here)
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door, menu)
