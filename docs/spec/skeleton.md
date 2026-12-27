@@ -199,7 +199,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   work items numbered 1 to 12, 8 open and 4 closed, whose titles describe building HERMES itself, and whose open
   items carry the labels of the example profile, assignees, dates and blockers, so that the "To do" page of the demo
   shows several queues, one item almost finished and one after unblocking among them, a waiting group and
-  inconsistencies (`work-queues.md` R22); ten of the items
+  inconsistencies (`work-queues.md` R22), and "What HERMES sees" one insight, a work item that holds three others
+  (`insights.md` R1); ten of the items
   have one of two milestones and every item its last update day, so that the page of work items has filters to try
   and a hygiene panel to read (`backlog.md` R2, R6); one open item bears the flag label of the example profile, so
   that the report has an item to raise (`weekly-report.md` R9); work item 1 has a comment, an image among the uploads of the project and two child tasks that are
