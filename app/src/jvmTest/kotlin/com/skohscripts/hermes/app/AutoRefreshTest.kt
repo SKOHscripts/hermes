@@ -153,6 +153,7 @@ class AutoRefreshTest {
             refreshRoute(trackers.toList(), store, notice, err::add, refreshing, auto)
             backlogPage(trackers.toList(), store, notice)
             historyPage(trackers.first().profile, store)
+            settingsPage(trackers.first().profile, null, null, emptyMap(), null, notice)
             autoRefresh(auto)
         }
         startApplication()
@@ -168,7 +169,7 @@ class AutoRefreshTest {
     private suspend fun ended(auto: AutoRefresh) = until("the end of the reading") { !auto.reading && !refreshing.isLocked && !syncing.isLocked }
 
     /** What the page [html] says at its top that HERMES could not read by itself (storage R29). */
-    private fun unreadOf(html: String) = Regex("<main id=\"content\">\\s*$FAILED_NOTICE([^<]*)</p>").find(html)?.groupValues?.get(1)
+    private fun unreadOf(html: String) = Regex("<main id=\"content\"[^>]*>\\s*$FAILED_NOTICE([^<]*)</p>").find(html)?.groupValues?.get(1)
 
     /** The entries of the history, by run, the last run first. */
     private fun runs(project: String = "group/app") = historyRuns(store.history(address, project, 100)).map { run -> run.source to run.entries.map { it.outcome to it.text } }
@@ -489,7 +490,7 @@ class AutoRefreshTest {
             val admin = "$SESSION_COOKIE=${roles.cookie("Admin")}"
             suspend fun open(path: String, cookie: String = admin) = client.get(path) { header(HttpHeaders.Cookie, cookie) }.bodyAsText()
             /** What the next two pages say, the first of which may make HERMES read. */
-            suspend fun said() = listOf("/history", "/work-items").mapNotNull { path -> unreadOf(open(path)).also { ended(auto) } }
+            suspend fun said() = listOf("/work-items", "/settings").mapNotNull { path -> unreadOf(open(path)).also { ended(auto) } }
             suspend fun later(): List<String> {
                 time += 15.minutes
                 return said()
