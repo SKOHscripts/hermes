@@ -880,9 +880,10 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   **Superseded on 2026-12-25 (#243)**: a table cannot be the container whose width its own columns read, and the
   first column cannot stay in view in a table shown as a block. Every table of data now stands in the theme's card
   (R17), no taller than the window.
-- **One system colour, for the sheet of a copy**: the tokens have no colour that stays light in both themes, and
+- **System colours, for the sheet of a copy**: the tokens have no colour that stays light in both themes, and
   the copied list carries dark inline colours. Its block declares a light colour scheme and takes the system's
-  canvas colour; the check of R5 reads it as a keyword. The view by release of the "To do" page, copied the same
+  canvas colour; the check of R5 reads it as a keyword. A link of the block that has no inline colour, as in the
+  list of a theme, takes the system's too: the accent of the dark theme has a contrast of 2.3 on white (#349). The view by release of the "To do" page, copied the same
   way, is a second such block (`work-queues.md` R39).
 - **Native progress bars stay**, in a neutral colour: the text bars in block characters of the portal are text in
   a page of text; here a bar is an element that says its value to assistive technologies. **Reopened by the owner's
