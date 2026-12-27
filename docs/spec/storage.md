@@ -744,17 +744,33 @@ The version is SQLite's `PRAGMA user_version`.
     same one, where the share leaves room for them, and, once a synchronisation takes more than the share, for three for
     100 work items. The reading of the learning base stops at a fifth, whatever a synchronisation takes
     (`machine-learning.md` R57).
-  - *Known bounds*: the share is looked at before each work item, so a reading may take three requests of it; "about
-    <time> left" does not count a rest to come; a limit counted by the minute, which GitLab.com has, makes the reading
-    rest until the end of each minute. The refresh that HERMES makes by itself (R28) is not held back: four requests for
-    100 work items.
+  - *Known bounds*: the share is looked at before each work item, so a reading may take three requests of it, and some
+    more on GitHub, which counts in several places: in the measure below, 34 answers of 157, the four of the refresh
+    included, gave the count of another one, 4,962 left where the others said 4,748, five in a row at most. The next one
+    of the others stops the reading; "about <time> left" does not count a rest to come; a limit counted by the minute,
+    which GitLab.com has, makes the reading rest until the end of each minute. The refresh that HERMES makes by itself
+    (R28) is not held back: four requests for 100 work items.
   - *Set aside*: a pace that spreads the requests over the hour, which would make a reading last as long when nobody
     else uses the tracker; a reading that a person asked for without any reserve, whose synchronisation would then fail.
-- **One work item at a time** (2026-12-27, #238, R25): nobody waits for the reading any more, and the limit of the
-  tracker bounds it before its pace does. Computed, not measured: at 100 ms a request, two requests a work item take 100
-  seconds for 500 work items and 17 minutes for 5,000; that is 36,000 requests an hour already, five times the default
-  limit of GitLab. Four at once would only reach it four times sooner, while the pages of the person ask the same
-  tracker. To reopen with a project for which this reading is too slow on a tracker without limit.
+- **One work item at a time** (2026-12-27, #238, R25; first computed, then measured the same day). Read from GitHub, a
+  public repository of 51 work items, whose comments the learning base keeps, took 153 requests, three for a work item
+  and each one point of the limit:
+
+  | | One at a time | Four at once |
+  |---|---|---|
+  | The reading | 70 s | 18 s |
+  | The time that GitHub takes to answer, in one minute | 58 s | 227 s |
+  | The four fifths of the 5,000 of an hour (R32), at this pace | 1,333 work items, after 31 min | 1,333 work items, after 8 min |
+
+  GitHub gives the queries of a person 60 s of its processors in each minute, which it says to estimate by the time of
+  its answers, and asks to "make requests serially instead of concurrently": four at once take nearly four times that,
+  for the same work items in an hour. It refused none of the 153 all the same: the reason is what it writes, not what it
+  did in these 18 s. What four at once would spare is three minutes on a project of 189 work items, that nobody waits
+  for. Each request went through a `gh` started for it, some 50 ms: the times are upper bounds. GitLab was not measured:
+  at its default limit of 7,200 an hour, four fifths of it are 1,920 work items.
+
+  What would change the pace on GitHub is not requests side by side, but one query for several work items: the events
+  and the comments of 50 of them came in one, for one point and in 1.7 s, where they take 150 today. To reopen with it.
 - **A reading of the history holds no lock** (2026-12-27, #238, R28, R30): it may last hours, and "Refresh" would wait
   for it. It looks at the cache again before it writes, and reads what changed meanwhile; two writes that meet wait for
   each other (R31).

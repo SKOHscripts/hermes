@@ -1718,8 +1718,8 @@ The first nine rows exist; the others are planned.
     reading of `storage.md` R25, which feeds both. That one was on request, as figures that move after a refresh without
     anyone asking would not be explained; HERMES now starts it by itself (`storage.md` R30), and the page that shows the
     figures says that it runs, then when it ended.
-  - *One work item at a time, two requests each*, as the reading of `storage.md` R25 does, for the reason given there
-    ("One work item at a time").
+  - *One work item at a time, two requests each, and a third for the older comments* (R39), as the reading of
+    `storage.md` R25 does, for the reason given there ("One work item at a time").
   - *It leaves a fifth of the limit without a word* (2026-12-27, #238): it is no failure, nobody waits for it, and the
     learning page counts what waits. It does not rest until the tracker counts again, as the reading of `storage.md` R32
     does: the next refresh starts it again, and a base that waits a day longer changes nothing on the pages. A learning
