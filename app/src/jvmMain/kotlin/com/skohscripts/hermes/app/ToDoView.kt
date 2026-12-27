@@ -99,16 +99,24 @@ internal val HEADINGS = listOf(
 /** The pages of the navigation, in its order, the home page first (skeleton R11). */
 internal val PAGES = HEADINGS.flatMap { it.pages }
 
+/** The page that only a product of several trackers has (product R44): not one of [PAGES], which every installation has. */
+private val PRODUCT_PAGE = "/product" to "nav.product"
+
+/** The key of the name of every page, by its address. */
+internal val PAGE_NAMES = (PAGES + PRODUCT_PAGE).toMap()
+
 /**
  * The headings that the navigation shows to [viewer], each with its pages: all of them, or those of a shared view
- * under the headings that still hold one (exports-and-sharing R11).
+ * under the headings that still hold one (exports-and-sharing R11); with several trackers, "Product" beside "Report".
  */
-internal fun headingsFor(viewer: Viewer?) =
-    if (viewer?.shared != true) {
+internal fun headingsFor(viewer: Viewer?): List<Heading> {
+    val headings = if (viewer?.shared != true) {
         HEADINGS
     } else {
         HEADINGS.map { Heading(it.key, it.pages.filter { (address, _) -> address == "/" || address in SHARED_PAGES }) }.filter { it.pages.isNotEmpty() }
     }
+    return if (viewer?.severalTrackers != true) headings else headings.map { if (it.key == "nav.report") Heading(it.key, it.pages + PRODUCT_PAGE) else it }
+}
 
 /** The pages that the navigation shows to [viewer], in its order. */
 internal fun pagesFor(viewer: Viewer?) = headingsFor(viewer).flatMap { it.pages }

@@ -129,9 +129,10 @@ internal fun installation(
     noToken: Boolean = false,
     neverRead: Boolean = false,
     tokenWaits: Boolean = false,
+    severalTrackers: Boolean = false,
     keyWaits: Boolean = false,
     opensDemo: Boolean = false,
-) = Here(profile, tracker, requests, demo, menu, noToken, neverRead, tokenWaits, keyWaits, opensDemo)
+) = Here(profile, tracker, requests, demo, menu, noToken, neverRead, tokenWaits, keyWaits, opensDemo, severalTrackers)
 
 /** The home page of that installation. */
 internal fun Application.homePage(notice: Notice? = null, menu: MenuOffer? = null) = homePage({ installation() }, notice, menu)

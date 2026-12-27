@@ -254,6 +254,8 @@ no value of its own and nothing fetched from elsewhere.
   | "Milestones" | title, progress, edit | risk, projected end | due date | remaining, cautious date | the tracker when the product has several |
   | "Themes" | name, progress, edit | open | by state | the tracker when the product has several | |
   | "Categorise" | work item, fix | score | the tracker when the product has several | author, created | |
+  | "Product", trackers | tracker, open | closed, next release | access, last reading | provider | |
+  | "Product", waiting | item, blocked by, days | state, release | assignee | | |
 
   The other tables have no rank yet: they follow R15 and R17.
 - **R17.** No page scrolls sideways, at any width of the window from 360 to 1920 px, whatever its rows hold: a title
@@ -409,7 +411,7 @@ no value of its own and nothing fetched from elsewhere.
   | Work items / Fiches | To do, What HERMES sees, Work items, Categorise, Themes |
   | Releases / Versions | Milestones, Release notes |
   | Links / Liaisons | Links, Synchronise, History |
-  | Report / Rapport | Report |
+  | Report / Rapport | Report, then Product / Produit for a product of several trackers (`product.md` R44) |
   | Settings / Réglages | Settings, Roles, Learning |
 
   Nothing opens under the pointer and no script is needed: the second row is always shown. The addresses of the

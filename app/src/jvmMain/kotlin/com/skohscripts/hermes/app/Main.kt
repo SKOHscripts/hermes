@@ -559,7 +559,7 @@ private suspend fun serve(
         val here: suspend (ApplicationCall) -> Here = { call ->
             val neverRead = withContext(Dispatchers.IO) { store.refreshTime(settings) } == null
             val missing = tokens.filter { it.value.isEmpty() }
-            Here(profile, tracker, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), missing.isNotEmpty(), neverRead, missing.all(LiveSecret::waits), requestKey.waits, opensDemo && !fromAnotherMachine(call))
+            Here(profile, tracker, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), missing.isNotEmpty(), neverRead, missing.all(LiveSecret::waits), requestKey.waits, opensDemo && !fromAnotherMachine(call), severalTrackers = product.trackers.size > 1)
         }
         val tour = Tour(store, here)
         val tips = Tips(store, profile, ready.trackers, linkSync.links, here)
@@ -569,6 +569,7 @@ private suspend fun serve(
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
             this.demo = demo != null
+            severalTrackers = ready.trackers.size > 1
             this.dryRun = { ready.trackers.saidInHeader(linkSync.requests) }
             reading = { auto?.reading == true }
             unread = { auto?.tell() }
@@ -599,6 +600,7 @@ private suspend fun serve(
         syncPage(ready.trackers, store, notice, linkSync, err)
         dryRunPages(ready.trackers, store, notice)
         historyPage(ready.trackers, store)
+        productPage(ready.trackers, store, notice)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         toDoPage(ready.trackers, store, notice, product.without(Part.QUEUES))
         reportPage(ready.trackers.first(), store, notice)

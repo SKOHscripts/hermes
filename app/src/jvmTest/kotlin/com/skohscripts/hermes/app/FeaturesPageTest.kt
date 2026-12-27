@@ -41,6 +41,9 @@ class FeaturesPageTest {
         section.groupValues[2] to Regex("<dt>(.*?)</dt>\\s*<dd>(.*?)</dd>", RegexOption.DOT_MATCHES_ALL).findAll(section.groupValues[3]).map { visible(it.groupValues[1]) to visible(it.groupValues[2]) }.toList()
     }
 
+    /** What the table of an installation with one tracker lists (product R2). */
+    private val LISTED = FEATURES.filter { Need.SEVERAL_TRACKERS !in it.needs }
+
     private fun names(html: String) = lines(html).values.flatten().map { it.first }
 
     /** The name of the feature [id] as its line shows it, with the version that brought it when it has one. */
@@ -56,11 +59,11 @@ class FeaturesPageTest {
         val everybody = page()
         assertTrue("<title>Features · HERMES</title>" in everybody && "<h1>Features</h1>" in everybody, everybody)
         assertEquals(PAGES.drop(1).map { message(it.second) } + listOf("Settings of the profile", "From a terminal"), lines(everybody).keys.toList())
-        assertEquals(FEATURES.map { shown(it.id) }, names(everybody))
-        assertEquals(FEATURES.size, names(everybody).toSet().size)
-        for ((feature, line) in FEATURES.zip(lines(everybody).values.flatten())) assertTrue(line.second.startsWith(visible(feature.what)), "$line")
+        assertEquals(LISTED.map { shown(it.id) }, names(everybody))
+        assertEquals(LISTED.size, names(everybody).toSet().size)
+        for ((feature, line) in LISTED.zip(lines(everybody).values.flatten())) assertTrue(line.second.startsWith(visible(feature.what)), "$line")
         assertTrue("Read the plan from top to bottom since 1.1.0" in names(everybody))
-        assertEquals(FEATURES.count { it.since != null }, Regex(">since [0-9.]+<").findAll(everybody).count())
+        assertEquals(LISTED.count { it.since != null }, Regex(">since [0-9.]+<").findAll(everybody).count())
         assertFalse(PAGES.any { it.first == "/features" })
 
         roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "reader" to roles.role(listOf(Permission.LINKS_READ), "reader-password")))
@@ -81,7 +84,7 @@ class FeaturesPageTest {
         assertEquals(listOf("See the releases on a timeline"), names(roadmap))
         assertTrue("name=\"q\" value=\"timeline overlap\"" in roadmap, roadmap)
         assertTrue("<a href=\"/features\">All the features</a>" in roadmap, roadmap)
-        assertEquals(FEATURES.size, names(page("?q=")).size)
+        assertEquals(LISTED.size, names(page("?q=")).size)
         try {
             useLanguage("fr")
             val name = message("feature.menu-entry.name")
@@ -98,14 +101,14 @@ class FeaturesPageTest {
      */
     @Test
     fun keepsWhatCameSinceAVersion() = table {
-        val versions = FEATURES.mapNotNull { it.since }.distinct()
+        val versions = LISTED.mapNotNull { it.since }.distinct()
         val whole = page()
         assertEquals(versions.toSet(), Regex("<a href=\"/features\\?since=([0-9.]+)\">New since \\1</a>").findAll(whole).map { it.groupValues[1] }.toSet())
-        assertEquals(FEATURES.filter { it.since != null }.map { shown(it.id) }, names(page("?since=1.1.0")))
-        assertEquals(FEATURES.size, names(page("?since=1.0.0")).size)
+        assertEquals(LISTED.filter { it.since != null }.map { shown(it.id) }, names(page("?since=1.1.0")))
+        assertEquals(LISTED.size, names(page("?since=1.0.0")).size)
         // 1.10.0 comes after 1.9.0, and after everything this version holds.
         assertEquals(emptyList(), names(page("?since=1.99.0")).filterNot { "1.99" in it })
-        for (word in listOf("", "soon", "1.x", "-1")) assertEquals(FEATURES.size, names(page("?since=${word.encodeURLParameter()}")).size, word)
+        for (word in listOf("", "soon", "1.x", "-1")) assertEquals(LISTED.size, names(page("?since=${word.encodeURLParameter()}")).size, word)
         // Both filters hold together.
         assertEquals(names(page("?since=1.1.0")).intersect(names(page("?q=plan")).toSet()).toList(), names(page("?since=1.1.0&q=plan")))
         assertTrue("Read the plan from top to bottom since 1.1.0" in names(page("?since=1.1.0&q=plan")))

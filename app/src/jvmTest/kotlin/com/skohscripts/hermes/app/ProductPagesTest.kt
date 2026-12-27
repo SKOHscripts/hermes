@@ -62,6 +62,8 @@ import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import com.skohscripts.hermes.core.Capability
+import io.ktor.http.HttpMethod
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -136,6 +138,7 @@ class ProductPagesTest {
             val links = LinkSync(first.profile, store, first.dryRun, requests.takeIf { first.profile.requestTracker != null }, err::add, first.tracker, Journal(store, first.profile), tracking = first::tracking)
             syncPage(trackers, store, notice, links, err::add, patience = Duration.INFINITE, ticks = ticks, now = { clock.also { clock = it.plusSeconds(60) } })
             historyPage(trackers, store)
+            productPage(trackers, store, notice) { LocalDate.parse("2026-03-18") }
         }
         check(createClient { followRedirects = false })
     }
@@ -1903,6 +1906,126 @@ class ProductPagesTest {
             assertTrue("the current role may not write to the tracker" in refused.message.orEmpty(), refused.message)
         }
         assertEquals(listOf(0, 6, 0), writes())
+    }
+
+    /** app, lib and site with work items that wait for those of another, the trackers app and lib knowing since when, and a release in lib. */
+    private fun holdTheWaits() {
+        fun item(name: String, number: Long, since: String = "", blockers: List<String> = emptyList(), closed: String? = null, release: String? = null, assignee: String? = null, vararg labels: String) = WorkItem(
+            number, "Item $number of $name", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, at(name, number),
+            if (blockers.isEmpty()) "Goal" else "Goal\n\n## Blocked by\n\n${blockers.joinToString("\n")}\n", labels.toList(), release,
+            assignees = listOfNotNull(assignee), blockedSince = since.ifEmpty { null }, closedAt = closed, milestoneDueDate = release?.let { "2026-04-01" }, projectId = 1,
+        )
+        hold("app", listOf(item("app", 12), item("app", 13, "2026-03-08", listOf(at("lib", 12), at("lib", 14), "other/tool#3"))), listOf(Milestone(1, "0.1", true), Milestone(2, "0.0", false, dueDate = "2026-01-01")))
+        hold(
+            "lib", listOf(
+                item("lib", 12, assignee = "bea", release = "2.0", labels = arrayOf("doing")), item("lib", 13, "2026-03-16", listOf(at("site", 12))),
+                item("lib", 14, closed = "2026-02-19T09:00:00Z"), item("lib", 15, blockers = listOf(at("app", 12), at("site", 40))), item("lib", 16, closed = "2026-02-18T09:00:00Z"),
+            ),
+            listOf(Milestone(1, "3.0", true), Milestone(2, "2.0", true, dueDate = "2026-04-01")),
+        )
+        hold("site", listOf(item("site", 12)))
+    }
+
+    /** The rows of the table of that caption, each as its cells. */
+    private fun table(html: String, caption: String) = rows(html.substringAfter("<caption>$caption").substringBefore("</table>")).drop(1)
+
+    /** product R26: the work items that wait for one of another tracker, the longest wait first, with what the blocker's tracker says of it. */
+    @Test
+    fun listsWhatWaitsForAnotherTracker() = pages { client ->
+        holdTheWaits()
+        assertEquals(
+            listOf(
+                listOf("app#13 Item 13 of app", "lib#12 Item 12 of lib", "doing", "bea", "2.0 · 2026-04-01", "10"),
+                listOf("lib#13 Item 13 of lib", "site#12 Item 12 of site", "Open", "–", "–", "2"),
+                listOf("lib#15 Item 15 of lib", "app#12 Item 12 of app", "Open", "–", "–", "–"),
+                listOf("lib#15 Item 15 of lib", "site#40", "not read", "–", "–", "–"),
+            ),
+            table(client.get("/product").bodyAsText(), "Waiting for another tracker"),
+        )
+        hold("app", emptyList())
+        hold("lib", emptyList())
+        assertTrue("No work item waits for another tracker." in visible(client.get("/product").bodyAsText()))
+    }
+
+    /** product R44: the trackers with what each has open, closed in the last 4 weeks and releases next; a tracker without the part shows a dash. */
+    @Test
+    fun showsTheProduct() {
+        holdTheWaits()
+        pages { client ->
+            val html = client.get("/product").bodyAsText()
+            val rows = table(html, "Trackers")
+            assertEquals(listOf("app", "gitlab", "Read and write"), rows[0].take(3))
+            assertEquals(listOf("2", "0", "0.1"), rows[0].drop(4))
+            assertEquals(listOf("3", "1", "2.0 · 2026-04-01"), rows[1].drop(4))
+            assertEquals(listOf("site", "gitlab", "Read only"), rows[2].take(3))
+            assertEquals(listOf("1", "0", "–"), rows[2].drop(4))
+            assertFalse("never refreshed" in rows[0][3], rows[0][3])
+            assertTrue("Product · HERMES" in html && "What a provider does not give" !in html, html)
+            assertTrue("action=\"/refresh?back=%2Fproduct\"" in html, html)
+        }
+        val narrowed = productOf(example, tracker("app", """, "parts": ["links"]"""), tracker("lib", """, "parts": ["backlog", "releases"]"""))
+        pages(narrowed, reached(narrowed)) { client ->
+            val html = client.get("/product").bodyAsText()
+            val rows = table(html, "Trackers")
+            assertEquals(listOf("–", "–", "–"), rows[0].drop(4))
+            assertEquals(listOf("3", "1", "2.0 · 2026-04-01"), rows[1].drop(4))
+            // lib takes no part in the links, and app lists no work item: neither has its waits here.
+            assertTrue("No work item waits for another tracker." in visible(html) && "Not in this list, by the profile: app, lib." in visible(html), visible(html))
+        }
+    }
+
+    /** product R47: what the provider of a tracker does not give, where it hides something; what the access takes away is no lack of the provider. */
+    @Test
+    fun saysWhatAProviderLacks() {
+        fun github(name: String, access: String) = """{"name": "$name", "provider": "github", "apiUrl": "https://$name.example.org", "project": "group/$name", "access": "$access"}"""
+        val product = productOf(
+            example, tracker("app", """, "access": "write""""),
+            github("lib", "write"), github("site", "read"),
+        )
+        pages(product, reached(product)) { client ->
+            // lib and site were never read at these addresses: no figure of theirs is a nought.
+            for (row in table(client.get("/product").bodyAsText(), "Trackers").drop(1)) assertEquals(listOf("never refreshed", "–", "–", "–"), row.drop(3))
+            val said = client.get("/product").bodyAsText().substringAfter("What a provider does not give").substringBefore("</ul>")
+            val start = "The github connector gives milestones no start date: their form has none, and the roadmap has no declared start for them."
+            val files = "The github connector cannot read the files attached to an issue: release notes embed none of their images."
+            val relates = "The github connector reads “relates to” links and writes none: HERMES adds and removes none."
+            assertEquals(listOf("lib: $start", "lib: $files", "lib: $relates", "site: $start", "site: $files"), Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(said).map { visible(it.groupValues[1]) }.toList())
+        }
+        // Every lack of a connector has its sentence.
+        for (one in reached(product) + trackers) assertEquals(emptySet(), Capability.entries.toSet() - one.tracker.capabilities - LACKS.keys - Capability.WRITES - Capability.DESCRIPTION_WRITES, one.name)
+    }
+
+    /** product R2, R44: with one tracker there is no page "Product". */
+    @Test
+    fun hasNoProductPageWithOneTracker() {
+        val one = productOf(example, tracker("app", """, "access": "write""""))
+        pages(one, reached(one)) { client -> assertEquals(HttpStatusCode.NotFound, client.get("/product").status) }
+    }
+
+    /** product R44: the page opens to who may read the work items, is in the navigation of a product of several only, and in a shared view. */
+    @Test
+    fun opensTheProductToWhoReadsTheWorkItems() {
+        val roles = RoleStore(store, rounds = 1)
+        roles.save(mapOf("Admin" to roles.role(Permission.entries, "Admin"), "Reader" to roles.role(READER, "Reader"), "Guest" to roles.role(listOf(Permission.LINKS_READ), "Guest")))
+        testApplication {
+            application {
+                install(RoleGate) {
+                    this.roles = roles
+                    severalTrackers = true
+                }
+                productPage(trackers, store, notice)
+            }
+            val client = createClient { followRedirects = false }
+            suspend fun read(role: String) = client.get("/product") { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie(role)}") }
+            assertEquals(HttpStatusCode.Forbidden, read("Guest").status)
+            val page = read("Reader")
+            assertEquals(HttpStatusCode.OK, page.status)
+            assertTrue("<a href=\"/product\" aria-current=\"page\">Product</a>" in page.bodyAsText(), page.bodyAsText())
+        }
+        assertTrue(sharedOpens(HttpMethod.Get, "/product"))
+        assertFalse(sharedOpens(HttpMethod.Post, "/product"))
+        fun addresses(several: Boolean, shared: Boolean) = headingsFor(Viewer(null, SHARED_RIGHTS, open = false, shared = shared, severalTrackers = several)).flatMap { it.pages }.map { it.first }
+        for (shared in listOf(false, true)) assertEquals(listOf(true, false), listOf(true, false).map { "/product" in addresses(it, shared) })
     }
 
     /** product R4: the change of several work items is written to the tracker of each, with its own milestones; what a tracker lacks is said, and a number alone selects nothing. */

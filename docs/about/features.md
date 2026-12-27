@@ -112,6 +112,11 @@ passwords, a role also needs the right that goes with a feature.
 
 - **Read the report of the week**: What was created, closed and blocked over the last days, beside the days before.
 
+## Product
+
+- **See the product across its trackers** (since 1.2.0): Its trackers side by side, and each work item that waits for another tracker, the longest wait first.\
+  Needs: several delivery trackers in the profile.
+
 ## Settings
 
 - **Change the settings of the project**: The words, the states and the rules of your project, each one explained, and checked before they are saved.\
