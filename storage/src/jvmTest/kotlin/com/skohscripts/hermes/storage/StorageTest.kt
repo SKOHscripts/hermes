@@ -9,6 +9,9 @@ import com.skohscripts.hermes.core.backlog.EntryTracking
 import com.skohscripts.hermes.core.backlog.Stay
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.backlog.TrackedItem
+import com.skohscripts.hermes.core.insights.Answered
+import com.skohscripts.hermes.core.insights.InsightAnswer
+import com.skohscripts.hermes.core.insights.InsightKind
 import com.skohscripts.hermes.core.releasenotes.NoteSection
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.history.HistoryEntry
@@ -59,7 +62,7 @@ class StorageTest {
             store.saveDescriptionBackup(tracker, "group/app", "12", "Before")
             assertEquals(0, store.replaceProjectCache(tracker, "group/app", listOf(item(1)), listOf(Milestone(7, "Q1", true))))
         }
-        assertEquals(10, userVersion(missing))
+        assertEquals(HermesDatabase.Schema.version, userVersion(missing))
         LocalStore.open(missing).use { store ->
             assertEquals(listOf("Before"), store.descriptionBackups(tracker, "group/app", "12").map { it.text })
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
@@ -67,7 +70,7 @@ class StorageTest {
         }
         val empty = Files.createFile(file("empty.db"))
         LocalStore.open(empty).use { store -> assertEquals(emptyList(), store.workItems(tracker, "group/app")) }
-        assertEquals(10, userVersion(empty))
+        assertEquals(HermesDatabase.Schema.version, userVersion(empty))
     }
 
     /** storage R2: a file at version 1 with backups is upgraded to the current version, its backups kept. */
@@ -90,7 +93,7 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
         }
-        assertEquals(10, userVersion(old))
+        assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }
 
     /** storage R2, R13: a file at version 2 keeps its cached rows, which read with their other fields empty and their milestones open. */
@@ -109,18 +112,19 @@ class StorageTest {
             assertEquals(listOf(Milestone(7, "Q1", open = true, dueDate = "2027-03-31")), store.milestones(tracker, "group/app"))
             assertEquals(null, store.refreshedAt(tracker, "group/app"))
         }
-        assertEquals(10, userVersion(old))
+        assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }
 
     /** storage R3: a file written by a newer HERMES is refused, untouched. */
     @Test
     fun refusesAFileOfANewerHermes() {
         val newer = file()
-        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 11")
+        val known = HermesDatabase.Schema.version
+        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = ${known + 1}")
         val before = newer.readBytes()
         val error = assertFailsWith<StoreOpenException> { LocalStore.open(newer) }
         assertEquals(
-            "The local database $newer has schema version 11, newer than version 10 that this HERMES knows: " +
+            "The local database $newer has schema version ${known + 1}, newer than version $known that this HERMES knows: " +
                 "open it with a newer HERMES.",
             error.message,
         )
@@ -319,7 +323,7 @@ class StorageTest {
             assertEquals(listOf(WorkItem(4, "Kept", WorkItemState.OPEN, "", milestone = "1.0")), store.workItems(tracker, "group/app"))
             assertEquals(emptyList(), store.stateDurations(tracker, "group/app"))
         }
-        assertEquals(10, userVersion(old))
+        assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }
 
     /** storage R2, R21: a file at version 5 keeps its cache and opens without draft. */
@@ -332,7 +336,7 @@ class StorageTest {
             assertEquals(listOf(4L), store.workItems(tracker, "group/app").map { it.number })
             assertEquals(emptyList(), store.releaseNotes(tracker, "group/app"))
         }
-        assertEquals(10, userVersion(old))
+        assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }
 
     /** storage R22: the entries of a run are stored in their order and read newest first, up to a limit, by project; a file at version 6 keeps its settings and opens without entry. */
@@ -358,7 +362,7 @@ class StorageTest {
             assertEquals(second + first.takeLast(1), store.history(tracker, "group/app", 2))
             assertEquals(listOf(3L, 1L, 0L), listOf("group/app", "group/other", "group/none").map { store.historySize(tracker, it) })
         }
-        assertEquals(10, userVersion(old))
+        assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }
 
     /** storage R23: each refresh records what the releases hold on the day, the last of a day replacing the others, by project; a file at version 7 keeps its settings and opens without snapshot. */
@@ -392,7 +396,7 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(of(1, "1.0", WorkItemState.CLOSED), of(2, "1.0", WorkItemState.CLOSED)), emptyList())
             assertEquals(listOf(BurnPoint(day("2026-03-18"), 2, 1), BurnPoint(day("2026-03-19"), 0, 2)), store.releaseSnapshots(tracker, "group/app", "1.0"))
         }
-        assertEquals(10, userVersion(old))
+        assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }
 
     /**
@@ -423,7 +427,7 @@ class StorageTest {
             assertEquals(links.drop(4), store.itemLinks(tracker, "group/app"))
             assertEquals(links.take(1), store.itemLinks(tracker, "group/other"))
         }
-        assertEquals(10, userVersion(old))
+        assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }
 
     /**
@@ -661,6 +665,61 @@ class StorageTest {
             assertEquals(listOf("Of another project"), titles("group/lib"))
             assertEquals(1, store.replaceProjectCache(tracker, "group/app", read, emptyList()))
             assertEquals(listOf("Read", "Read", "Read"), titles())
+        }
+    }
+
+    /** insights R6: the count of the changes of the cached work items and of their links moves once a refresh or a save is written, and by nothing else: not by a refresh that fails or that comes too late, nor by a setting. */
+    @Test
+    fun countsTheChangesOfTheCache() {
+        LocalStore.open(file()).use { store ->
+            val late = store.reading()
+            val counts = mutableListOf(store.changes)
+            val during = mutableListOf<Long>()
+            fun after(change: () -> Unit) {
+                change()
+                counts += store.changes
+            }
+            after { store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList(), { _, item, _ -> TrackedItem(item, null).also { during += store.changes } }) }
+            after { store.saveWorkItem(tracker, "group/app", item(1, "Renamed")) { _, item, _ -> TrackedItem(item, null).also { during += store.changes } } }
+            after { store.replaceProjectCache(tracker, "group/app", listOf(item(2)), emptyList(), since = late) }
+            after { assertFailsWith<Exception> { store.replaceProjectCache(tracker, "group/app", listOf(item(2), item(2)), emptyList()) } }
+            after { store.saveSetting(tracker, "group/app", "toDo.queueLimit", "10") }
+            after { store.replaceItemLinks(tracker, "group/app", listOf(ItemLink(1, LinkKind.BLOCKED_BY, ""))) }
+            assertEquals(listOf(0L, 1, 2, 2, 2, 2, 3), counts)
+            assertEquals(listOf(0L, 1), during)
+        }
+    }
+
+    /** insights R6: an insight keeps the day it was first seen as long as it is in force, by kind and subject, and starts again when it comes back; a file of the version before keeps its settings and opens without any. */
+    @Test
+    fun keepsTheFirstDayOfAnInsight() {
+        val old = file()
+        val before = HermesDatabase.Schema.version - 1
+        JdbcSqliteDriver("jdbc:sqlite:$old").use { driver -> HermesDatabase.Schema.migrate(driver, 0, before) }
+        sql(old, "INSERT INTO setting (tracker, project, key, value) VALUES ('$tracker', 'group/app', 'kept', 'yes')", "PRAGMA user_version = $before")
+        val (one, other) = listOf(InsightKind.K1 to "HOLDS #8", InsightKind.K2 to "HOLDS #8")
+        LocalStore.open(old).use { store ->
+            assertEquals("yes", store.setting(tracker, "group/app", "kept"))
+            assertEquals(mapOf(one to "2026-12-01"), store.seeInsights(setOf(one), "2026-12-01"))
+            assertEquals(mapOf(one to "2026-12-01", other to "2026-12-08"), store.seeInsights(setOf(one, other), "2026-12-08"))
+        }
+        LocalStore.open(old).use { store ->
+            assertEquals(mapOf(other to "2026-12-08"), store.seeInsights(setOf(other), "2026-12-09"))
+            assertEquals(mapOf(one to "2026-12-10", other to "2026-12-08"), store.seeInsights(setOf(one, other), "2026-12-10"))
+        }
+    }
+
+    /** insights R11, R12: the last answer to each insight is kept with its reason and its figure, in the order the answers were given; one that is forgotten leaves the others. */
+    @Test
+    fun keepsTheLastAnswerToEachInsight() {
+        fun answer(subject: String, answer: InsightAnswer, reason: String = "", kind: InsightKind = InsightKind.K1) = Answered(kind, subject, answer, "2026-12-20", 4, reason)
+        val useless = answer("HOLDS #9", InsightAnswer.USELESS, "It's \"on hold\", as we know")
+        val rest = listOf(answer("HOLDS #8", InsightAnswer.APPLIED), answer("HOLDS #8", InsightAnswer.LATER, kind = InsightKind.K2), answer("", InsightAnswer.AGAIN))
+        LocalStore.open(file()).use { store -> for (one in listOf(answer("HOLDS #8", InsightAnswer.LATER, "In spring"), useless) + rest) store.answerInsight(one) }
+        LocalStore.open(file()).use { store ->
+            assertEquals(listOf(useless) + rest, store.insightAnswers())
+            store.forgetAnswer(InsightKind.K1, "HOLDS #9")
+            assertEquals(rest, store.insightAnswers())
         }
     }
 

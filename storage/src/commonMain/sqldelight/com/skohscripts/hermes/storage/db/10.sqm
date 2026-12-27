@@ -1,0 +1,17 @@
+-- The insights in force and the last answer to each (docs/spec/insights.md R6, R11).
+CREATE TABLE insight_seen (
+    kind TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    first_day TEXT NOT NULL,
+    PRIMARY KEY (kind, subject)
+);
+CREATE TABLE insight_answer (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    day TEXT NOT NULL,
+    figure INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    UNIQUE (kind, subject)
+);

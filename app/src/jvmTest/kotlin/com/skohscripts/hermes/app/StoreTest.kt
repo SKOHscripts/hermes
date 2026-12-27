@@ -96,8 +96,9 @@ class StoreTest {
         DriverManager.getConnection("jdbc:sqlite:$newer").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 99") } }
         assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), env = inClear(mapOf("XDG_DATA_HOME" to "$dir/newer"))))
         assertEquals(
-            "local database $newer: The local database $newer has schema version 99, newer than version 10 that this HERMES knows: open it with a newer HERMES.",
-            err.single(),
+            "local database $newer: The local database $newer has schema version 99, newer than version <known> that this HERMES knows: open it with a newer HERMES.",
+            // Which version it knows is for StorageTest to say.
+            err.single().replace(Regex("(?<=newer than version )\\d+"), "<known>"),
         )
 
         assertEquals(Launch.Exit(0), run("--version", env = mapOf("XDG_DATA_HOME" to "$dir/unused")))
