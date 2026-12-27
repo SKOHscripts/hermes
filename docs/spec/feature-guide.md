@@ -5,7 +5,9 @@ application and on the site, from one catalogue that the tests compare with the 
 tips, which name a feature when the data shows that it would serve. Files covered: none yet; § Design names the planned
 ones. Tests: none yet; § Success criteria names them._
 
-Status: proposed on 2026-12-27, not implemented; it waits for the owner's approval. Ticket: one for each lot, to create.
+Status: proposed on 2026-12-27, not implemented. The owner asked for the guide that day, and left what can be built to be
+started: lots 1 and 2 are; lots 3 and 4 wait for their choices (§ Open questions). Tickets: #336 (lot 1), #337 (lot 2),
+#338 (lot 3), #339 (lot 4).
 
 Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without script),
 [0005](../decisions/0005-provider-capabilities.md) (nothing disappears without a reason the user can read),
@@ -401,7 +403,7 @@ Acceptance, by the owner:
 
 #### Order of the work
 
-Each lot is useful alone. All wait for the owner's approval of this spec.
+Each lot is useful alone. Lots 3 and 4 also wait for the owner's choices (§ Open questions).
 
 | Lot | What it brings alone | Requirements | It waits for |
 |---|---|---|---|
