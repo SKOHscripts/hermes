@@ -1173,7 +1173,7 @@ class ConformanceReplayTest {
             }
         },
         ("forecast" to "releaseRoadmap") to { fixture ->
-            dated(fixture) { input, today ->
+            dated(fixture, ::withProjectedOverlaps) { input, today ->
                 fun JsonObject.date(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.let(LocalDate::parse)
                 val releases = input["releases"]!!.jsonArray.map { it.jsonObject }.map {
                     ReleaseSpan(it.text("release")!!, it.date("startDate"), it.date("projectedEnd"), it.date("dueDate"), it["remaining"]!!.jsonPrimitive.int, it.text("risk") == "empty")
@@ -1204,11 +1204,12 @@ class ConformanceReplayTest {
                         put(
                             "overlaps",
                             JsonArray(
-                                roadmap.overlaps.map {
+                                // The roadmap names the overlaps of the table (forecast R26).
+                                versionOverlaps(releases).filterValues { it.next != null }.map { (release, it) ->
                                     buildJsonObject {
-                                        put("days", it.days)
-                                        put("nextRelease", it.nextRelease)
-                                        put("release", it.release)
+                                        put("days", it.nextDays)
+                                        put("nextRelease", it.next)
+                                        put("release", release)
                                     }
                                 },
                             ),
@@ -1502,6 +1503,20 @@ class ConformanceReplayTest {
             .map { if (it.text("queue") == camel(from)) JsonObject(it + ("queue" to JsonPrimitive(camel(to)))) else it }
             .sortedBy { queue -> Queue.entries.indexOfFirst { camel(it) == queue.text("queue") } }
         return JsonObject(expected.jsonObject + ("queues" to JsonArray(queues)))
+    }
+
+    /** The roadmap cases whose answer forecast R26 changed: how many of the first gaps of the reference are gone, and the overlaps now (forecast § Decisions). */
+    private val PROJECTED_OVERLAPS = mapOf(
+        "placement" to (1 to "[]"),
+        "overlap-and-gap" to (0 to """[{"days": 16, "nextRelease": "v2.1.0", "release": "v2.0.0"}]"""),
+        "overload" to (1 to """[{"days": 25, "nextRelease": "v3.1.0", "release": "v3.0.0"}]"""),
+    )
+
+    /** The answer of the reference, its overlaps and its gaps replaced for a case of [PROJECTED_OVERLAPS]; any other difference still fails. */
+    private fun withProjectedOverlaps(case: JsonObject): JsonElement {
+        val expected = case["expected"]!!
+        val (gone, overlaps) = PROJECTED_OVERLAPS[case.text("id")] ?: return expected
+        return JsonObject(expected.jsonObject + mapOf("gaps" to JsonArray(expected.jsonObject["gaps"]!!.jsonArray.drop(gone)), "overlaps" to Json.parseToJsonElement(overlaps)))
     }
 
     /**

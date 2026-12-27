@@ -23,7 +23,8 @@ on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#1
 on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12-19 (#131), the chance to be done
 by the due date on 2026-12-24 (#204). The cells of a release in the order of the table of the milestones (a part
 of R16, #245) implemented on 2026-12-25. The rank of a percentile and the mix of the generators taken from the shared
-module `forecast` on 2026-12-27 (#277). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245, #277.
+module `forecast` on 2026-12-27 (#277). One definition of an overlap for the table and the roadmap (R14, R26) on
+2026-12-27 (#343). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245, #277, #343.
 
 ## 1. Business need
 
@@ -159,11 +160,13 @@ random computation owes its reader: the number of trials, the seed, the history 
   item; "done" without open item; "overdue" when the due date is before the day; "at risk" when the due date is
   in under 7 days and items remain; with a slip (R11), "at risk" when it is above 0 and "ok" otherwise; "at risk"
   when items remain, the throughput is 0 and a due date exists; "ok" in every other case (FCS-15).
-- **R14.** When HERMES looks for versions that overlap, it takes the releases in the order of their versions (R7),
-  two of the same version by due date, the one without last, and compares each with the next: when the projected
-  end of one is after the start date declared for the next, both are flagged, the first as overlapping the next
-  and the next as overlapped, with the calendar days between the two dates. A release without projected end, or
-  followed by a release without start date, is not flagged, and no date is ever moved (FCS-05).
+- **R14.** When HERMES looks for versions that overlap, it takes the releases in the order of their versions (R7), two
+  of the same version by due date, the one without last, and compares each with the next: when the projected end of
+  one is after the start date declared for the next, both are flagged, the first as overlapping the next and the next
+  as overlapped, with the calendar days between the two dates. A release without projected end, or followed by a
+  release without start date, is not flagged; nor is one declared to start after the last day of the next, which is
+  its due date or a later projected end, as a maintenance release that follows a later version. No date is ever moved
+  (FCS-05).
 - **R15.** When the profile has a `forecast` object, the working days of the projections skip its holidays: the
   national ones of `holidayCountry`, two capital letters that the shared module knows, and the days of
   `extraHolidays`, each `YYYY-MM-DD`, from the year before the day to two years after it. Without the object, or
@@ -289,7 +292,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   entered its state, tracking has not started yet."; and the stuck work items of the whole cache (R23): their counts
   by level with the two thresholds, "The <n> oldest of <total> are listed." when some are not, and a table of work
   item, linked, state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.".
-  The day an item entered its state is the one the cache recorded (`storage.md` R19). #### The roadmap
+  The day an item entered its state is the one the cache recorded (`storage.md` R19).
+
+#### The roadmap
+
 - **R25.** When HERMES places the releases on the roadmap on a day, it keeps those that have a start date or a
   due date and are not empty (R13). A release starts on its start date; without one, on that day, or on its due
   date when it is past. It ends on its due date; without one, on its start. The releases are sorted by start,
@@ -297,10 +303,13 @@ random computation owes its reader: the number of trials, the seed, the history 
   the starts, the ends and the projected ends, with a tick on each first day of a month in it, its two ends
   included, and a day is placed on it as a share of its length, from 0 to 100, to two decimals; an axis of one
   day places everything at 0. Without a release to place there is no roadmap (FCS-28).
-- **R26.** When two consecutive releases of the roadmap are compared, the next one starting before the end of
-  the first is an overlap, of the days between that start and that end, and the next one starting after it is a
-  gap, of the days between the two, with its two dates; starting on the end day is neither (FCS-30). A release
-  is late when its projected end (R11) is after its due date.
+- **R26.** When the roadmap names the releases that overlap, they are those of R14, with the same days: the table and
+  the roadmap have one definition of an overlap. When two consecutive releases of the roadmap are compared, the next
+  one declared to start after the last day of the first, which is its due date or a later projected end (R11), is a
+  gap, of the days between the two, with its two dates; starting on that day is not one. A release without due date
+  and without projected end, or followed by a release without start date, leaves no gap: the dates that the roadmap
+  assumes (R25) are compared with nothing. So two releases never both overlap and leave a gap (FCS-30). A release is
+  late when its projected end (R11) is after its due date.
 - **R27.** When a release of the roadmap has a due date after its start, the capacity of its window is the
   throughput × the working days from the start, excluded, to the due date, included (R9) ÷ 5, the past part of
   the window included, given as a whole number. The release is overloaded when what remains of it (R10) exceeds
@@ -311,18 +320,21 @@ random computation owes its reader: the number of trials, the seed, the history 
   otherwise "N releases, from <start> to <end>" ("1 release"), the two ends of the axis, followed by " · N overloaded"
   and " · N late" when releases are. Unfolded, without a roadmap it says "No release that has work items has a start
   date or a due date: give one a date to place it on the roadmap." (FCS-32, whose throughput is the sentence of R16).
-  Otherwise it holds a sentence with the two ends of the axis, the reading of a bar and the current day; a table of the
-  placed releases: the title, linked to the inventory filtered on it with every state (`backlog.md` R2), the start and
-  the end, followed by "(assumed)" when the release does not declare it, the bar, the progress and the load; "Overlaps"
-  and "Gaps", each a list of sentences or "No overlap.", "No gap."; and "Rebalancing". A bar is a box from the start to
-  the end, filled as far as the progress, with the month ticks, a line on the current day and, for a late release, a
-  dashed line from the due date to the projected end; its label says the release, its dates, its progress and that
-  projected end (FCS-29). The load reads "remaining <n>", then "window capacity <c>" when there is one, after
-  "overloaded +<excess>" for an excess above 0, else "spills to <projected end>" for a late release; that first part is
-  a chip, and the bar takes its colour (`application-theme.md` R8). "Rebalancing" gives the rule of R27 and a table of
-  the releases whose excess is above 0: title, remaining, window capacity, excess, and "Carry about <excess> work items
-  over to <next release>", linked to the inventory of that release, or "Move the due date or add capacity: no later
-  release is placed." for the last one; or "No release is overloaded." (FCS-31).
+  Otherwise it holds a sentence with the two ends of the axis, the reading of a bar and the current day; a table of
+  the placed releases: the title, linked to the inventory filtered on it with every state (`backlog.md` R2), the start
+  and the end, followed by "(assumed)" when the release does not declare it, the bar, the progress and the load;
+  "Overlaps" and "Gaps" (R26), the first a list of "The projected end of <release> is N days after the start of <next
+  release>." in the order of the versions, or "By the projected ends, no release is still running at the start of the
+  next version.", the second a list of "Between <release> and <next release>: N days, from <day> to <day>.", or "No
+  gap."; and "Rebalancing". A bar is a box from the start to the end, filled as far as the progress, with the month
+  ticks, a line on the current day and, for a late release, a dashed line from the due date to the projected end; its
+  label says the release, its dates, its progress and that projected end (FCS-29). The load reads "remaining <n>",
+  then "window capacity <c>" when there is one, after "overloaded +<excess>" for an excess above 0, else "spills to
+  <projected end>" for a late release; that first part is a chip, and the bar takes its colour (`application-theme.md`
+  R8). "Rebalancing" gives the rule of R27 and a table of the releases whose excess is above 0: title, remaining,
+  window capacity, excess, and "Carry about <excess> work items over to <next release>", linked to the inventory of
+  that release, or "Move the due date or add capacity: no later release is placed." for the last one; or "No release
+  is overloaded." (FCS-31).
 
 ### Business rules and data
 
@@ -437,7 +449,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R13: each rule, in order, with the 7th day and the open items that are all near-final
   (`ReadinessTest.kt::ratesTheRisk`).
 - R14: an overlap flagged on both releases, the order of the versions, two releases of the same version, an end on
-  the start day and the missing dates (`ReadinessTest.kt::flagsOverlaps`).
+  the start day, the missing dates, and a maintenance release that starts before and after the last day of the later
+  version (`ReadinessTest.kt::flagsOverlaps`).
 - R15: the two keys, an empty object, an unknown country, a country and a day badly written, an unknown key
   (`ProfileTest.kt::readsTheForecastSettings`).
 - R16: the two sentences, what is done under the bar, the row of a release at risk that overlaps the next, of one
@@ -473,8 +486,12 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R25: the releases left out, the three ways a start is set, the order, the next release, the axis, its months,
   the place of a day, a projected end on the axis, an axis of one day, nothing placed
   (`RoadmapTest.kt::placesTheReleases`).
-- R26: an overlap, a gap, two releases that touch, a late projection
-  (`RoadmapTest.kt::findsTheOverlapsAndTheGaps`).
+- R26: a gap after the due date and one after a later projected end, two releases that touch, a start and an end that
+  the roadmap assumes, a late projection (`RoadmapTest.kt::findsTheGaps`); no gap between two releases that overlap,
+  whatever their dates (`RoadmapTest.kt::neverLeavesAGapInAnOverlap`); the table and the roadmap naming the same
+  overlaps with the same days, where the pace of the team joins two releases that the plan keeps apart, where it keeps
+  apart two that the plan joins, without a start date, and with a maintenance release after a later version
+  (`MilestonesPageTest.kt::agreesOnWhatOverlaps`).
 - R27: the capacity with a holiday, an overload and its excess, a window of one day, no throughput, nothing
   remaining (`RoadmapTest.kt::measuresTheOverload`).
 - R28: the section with its sentence, its table, its bars, its overlaps and gaps; an overload with its
@@ -543,10 +560,11 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **`app`** (`TeamFlowPanel.kt`): `teamFlow`, which computes the panel, the bottlenecks over the listed items and
   the rest over the cache, and renders it (R24); `BacklogPage.kt` calls it at each display.
 - **`core`** (commonMain, `forecast/Roadmap.kt`): `releaseRoadmap` (R25 to R27), a pure function, and
-  `Roadmap.place`, the place of a day on the axis.
+  `Roadmap.place`, the place of a day on the axis. The last day of a release, for its gap and for R14, is
+  `ReleaseSpan.lastDay`.
 - **`app`** (`ReleasePages.kt`): `releases` computes the roadmap with the readiness, from the same throughput and
-  holidays, and `roadmap` renders the section, each bar an inline SVG without script (R28). `MilestonesPage.kt`
-  calls it under the table of the releases.
+  holidays, and `roadmap` renders the section, each bar an inline SVG without script (R28), with the overlaps that the
+  table shows (R26). `MilestonesPage.kt` calls it under the table of the releases.
 - Nothing in `storage` or `providers`: no migration.
 
 ### Data model and migrations
@@ -588,8 +606,8 @@ as `ChartPoint(x, y)`, the projection date, the `ForecastLine(percentile, date, 
 of the due date, the largest scope, the two ends of the window and the months with their place. `GateCheck` is
 one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINAL`, `DUE_DATE_SET`,
 `NO_PROJECTED_SLIP`. `AgeLevel` is one of `BEYOND_P85`, `BEYOND_MEDIAN`, `WITHIN_BOUNDS`. Constants:
-`Roadmap` holds its `rows`, `overlaps` (`RoadmapOverlap(release, nextRelease, days)`), `gaps`
-(`RoadmapGap(release, nextRelease, days, from, to)`), `axisStart`, `axisEnd`, `months` and `place(day)`.
+`Roadmap` holds its `rows`, `gaps` (`RoadmapGap(release, nextRelease, days, from, to)`), `axisStart`, `axisEnd`,
+`months` and `place(day)`.
 `DELIVERY_TARGET`, `STUCK_LISTED`, `BURN_POINTS`, `BURNUP_WINDOW_DAYS`, `GATE_LISTED`, `THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`,
 `FORECAST_TRIALS`, `FORECAST_SEED`, `HORIZON_WEEKS`, `MIN_ACTIVE_WEEKS`, `WORKING_DAYS_PER_WEEK`, `NEAR_DUE_DAYS`.
 
@@ -725,9 +743,31 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 - **An overload under half a work item is not shown** (2026-12-19, #131): the reference flags a release as
   overloaded as soon as what remains exceeds the capacity, and so shows "overloaded +0" and suggests carrying 0
   work items over. `RoadmapRow.overloaded` keeps that rule, which the fixture pins; the page acts on the excess.
-- **Two overlaps, two questions** (2026-12-19, #131): the overlap of R14, in the risk column, compares the
-  projected end of a release with the start of the next; the overlap of R26 compares the plans, due date
-  against start. Both are kept, as in the reference.
+- **One overlap for the page, the projected one** (2026-12-27, #343). This reopens "Two overlaps, two questions"
+  (2026-12-19, #131), which kept, as the reference does, the overlap of the projected ends in the table and the one of
+  the planned dates on the roadmap: of the same two releases, the table said "overlaps 2.0 by 85 days" and the roadmap
+  "No overlap.". The roadmap now takes the overlaps of the table. They are the warning that the page is for, what the
+  pace of the team does to the plan, where the planned dates are the ones the person typed, and the boxes of the
+  roadmap already draw them. They also compare declared starts only: the roadmap compared the start it assumes, the
+  current day, so it told of an overlap between any two milestones still due without a start date, as all those of
+  GitHub are. The sentences of the roadmap say what is compared, since two boxes may meet where no projected end
+  passes a start. Rejected: the planned dates in both, which loses the warning; both definitions, each named, which
+  leaves two answers to one question; the due date in place of a missing projected end, which makes a release that is
+  done overlap.
+- **A gap reads the dates of an overlap** (2026-12-27, #343): from the due date alone, as in the reference, a gap
+  stood beside the overlap of the same two releases as soon as the first was late. It now starts on a projected end
+  after the due date, where the dashes of the bar stop, and ends on a declared start. A projected end before the due
+  date does not lengthen it: the box runs to the due date, and so does what was promised.
+- **A maintenance release after a later version** (2026-12-27, #343): R14 takes the releases one after the other in
+  the order of their versions (FCS-19), so a 1.9.1 planned once 2.0 is out was said to overlap it, by all the days
+  from the start of 2.0 to the end of 1.9.1. The roadmap, which follows the starts, told of a gap there, and was
+  right.
+- **What the parity replay of the roadmap compares** (2026-12-27, #343): the fixture `releaseRoadmap` says what the
+  reference did, and stays as it is (`conformance.md` § Business rules). R26 changes the overlaps and the gaps of
+  three of its cases, which the replay names: `placement` loses its first gap, which ended on an assumed start;
+  `overlap-and-gap` has its overlap of 16 days, to the projected end, for 11 to the due date; `overload` has an
+  overlap of 25 days for its first gap. The replay compares the answer of the reference with these changes applied,
+  and every other value and case as it is.
 - **A release that is done stays on the roadmap** (2026-12-19, #131): only an empty one is left out, as in the
   reference; its bar is full and tells what the team delivered in which window.
 - **The stuck items are rated against the delivery time** (2026-12-19, #129): the 85th percentile is the delivery

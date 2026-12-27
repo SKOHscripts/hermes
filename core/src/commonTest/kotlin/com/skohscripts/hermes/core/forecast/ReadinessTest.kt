@@ -232,6 +232,10 @@ class ReadinessTest {
         assertEquals(Overlap("v1.10.0", 4, "v1.2.0", 39), chain["v1.9.0"])
         // The same version twice: the earlier due date first.
         assertEquals(setOf("1.2 beta", "1.2"), versionOverlaps(listOf(span("1.2", "2026-03-01", null, "2026-06-30"), span("1.2 beta", null, "2026-03-10", "2026-03-31"))).keys)
+        // A maintenance release declared to start after the last day of the later version, then before it: its due date, or a later projected end.
+        val later = span("2.0", "2026-04-01", "2026-06-10", "2026-05-29")
+        assertEquals(emptyMap(), versionOverlaps(listOf(span("1.9", "2026-06-11", "2026-07-10"), later)))
+        assertEquals(setOf("1.9", "2.0"), versionOverlaps(listOf(span("1.9", "2026-06-10", "2026-07-10"), later)).keys)
         // An end on the start day, no projected end, no declared start: nothing.
         assertEquals(emptyMap(), versionOverlaps(listOf(span("v1", null, "2026-03-30"), span("v2", "2026-03-30", null), span("v3", null, "2026-09-01"), span("v4", null, null))))
     }

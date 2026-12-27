@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class RoadmapTest {
     private val today = LocalDate(2026, 3, 18)
@@ -44,19 +45,39 @@ class RoadmapTest {
         assertNull(releaseRoadmap(listOf(span("1.5", start = "2026-08-03", empty = true), span("1.6")), today, 2.0))
     }
 
-    /** forecast R26: two consecutive releases overlap when the next starts before the end, leave a gap when it starts after, neither when it starts on it; a projected end after the due date is late. */
+    /** forecast R26: a gap runs from the due date of a release, or a later projected end, to the start declared for the next; a projected end after the due date is late. */
     @Test
-    fun findsTheOverlapsAndTheGaps() {
+    fun findsTheGaps() {
+        fun gaps(vararg releases: ReleaseSpan) = releaseRoadmap(releases.toList(), today, 1.0)!!.gaps
         val roadmap = releaseRoadmap(
             listOf(
-                span("2.0", "2026-04-01", "2026-05-15", projected = "2026-05-20"), span("2.1", "2026-05-04", "2026-06-12", projected = "2026-06-12"),
-                span("2.2", "2026-07-01", "2026-07-31"), span("2.3", "2026-07-31", "2026-08-14"),
+                // Late past the start of the next, then early, then late but short of the next, then an end on the start day.
+                span("2.0", "2026-04-01", "2026-05-01", projected = "2026-05-20"), span("2.1", "2026-05-04", "2026-06-12", projected = "2026-06-10"),
+                span("2.2", "2026-07-01", "2026-07-31", projected = "2026-08-04"), span("2.3", "2026-08-10", "2026-08-14"), span("2.4", "2026-08-14", "2026-09-30"),
             ),
             today, 1.0,
         )!!
-        assertEquals(listOf(RoadmapOverlap("2.0", "2.1", 11)), roadmap.overlaps)
-        assertEquals(listOf(RoadmapGap("2.1", "2.2", 19, day("2026-06-12"), day("2026-07-01"))), roadmap.gaps)
-        assertEquals(listOf(true, false, false, false), roadmap.rows.map { it.late })
+        assertEquals(
+            listOf(RoadmapGap("2.1", "2.2", 19, day("2026-06-12"), day("2026-07-01")), RoadmapGap("2.2", "2.3", 6, day("2026-08-04"), day("2026-08-10"))),
+            roadmap.gaps,
+        )
+        assertEquals(listOf(true, false, true, false, false), roadmap.rows.map { it.late })
+        // The next one is assumed to start on the day, the first to end on its start: neither date is known.
+        assertEquals(emptyList(), gaps(span("3.0", "2026-01-05", "2026-03-06", remaining = 0), span("3.1", due = "2026-06-30")))
+        assertEquals(emptyList(), gaps(span("3.2", "2026-04-01"), span("3.3", "2026-05-04")))
+    }
+
+    /** forecast R26: whatever their dates, two releases never both overlap and leave a gap. */
+    @Test
+    fun neverLeavesAGapInAnOverlap() {
+        val days = listOf(null, "2026-03-02", "2026-04-01", "2026-05-01")
+        val said = mutableListOf<Pair<Boolean, Boolean>>()
+        for (start in days) for (due in days) for (end in days) for (nextStart in days) for (nextDue in days) for (nextEnd in days) {
+            val pair = listOf(span("1.9", start, due, projected = end), span("2.0", nextStart, nextDue, projected = nextEnd))
+            said += versionOverlaps(pair).isNotEmpty() to releaseRoadmap(pair, today, 1.0)?.gaps.orEmpty().isNotEmpty()
+            assertTrue(said.last() != true to true, "$pair")
+        }
+        assertEquals(setOf(false to false, true to false, false to true), said.toSet())
     }
 
     /** forecast R27: the capacity of a window is the throughput over its working days, its past part included; what remains beyond it overloads the release, by the rounded excess. */

@@ -367,7 +367,7 @@ class MilestonesPageTest {
                 "the vertical line is the current day, 2026-03-18.</p>",
             "<caption>Roadmap of $PROJECT</caption>", "<td><a href=\"/work-items?state=all&amp;milestone=0.1.1\">0.1.1</a></td>",
             "role=\"img\" aria-label=\"0.1.1: from 2026-03-18 to 2026-04-15, 33 % done, projected end 2026-04-16\"", "aria-label=\"0.2: from 2026-04-01 to 2026-06-30, 0 % done\"",
-            "stroke-dasharray=\"6 4\"", "<h3>Overlaps</h3>", "<li>0.1 and 0.1.1 overlap by 13 days.</li>", "<li>0.1.1 and 0.2 overlap by 14 days.</li>",
+            "stroke-dasharray=\"6 4\"", "<h3>Overlaps</h3>", "<li>The projected end of 0.1.1 is 15 days after the start of 0.2.</li>",
             "<h3>Gaps</h3>", "<p class=\"empty\">No gap.</p>", "<h3>Rebalancing</h3>", "<p class=\"empty\">No release is overloaded.</p>",
         )) assertTrue(part in html, "$part\n$html")
         assertEquals(
@@ -387,7 +387,6 @@ class MilestonesPageTest {
         val overloaded = roadmap()
         assertTrue(" · 2 overloaded" in overloaded.substringBefore("</summary>"), overloaded.take(200))
         for (part in listOf(
-            "<li>Between 0.1.1 and 0.2: 19 days, from 2026-04-15 to 2026-05-04.</li>", "<li>0.1 and 0.1.1 overlap by 13 days.</li>",
             "<td>Carry about 3 work items over to <a href=\"/work-items?milestone=0.2\">0.2</a></td>", "<td>Move the due date or add capacity: no later release is placed.</td>",
         )) assertTrue(part in overloaded, "$part\n$overloaded")
         assertEquals(
@@ -402,6 +401,35 @@ class MilestonesPageTest {
         assertTrue("<p class=\"empty\">No release that has work items has a start date or a due date: give one a date to place it on the roadmap.</p>" in roadmap(), roadmap())
         store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
         assertFalse("Roadmap" in client.get("/milestones").bodyAsText())
+    }
+
+    /** forecast R26: the table and the roadmap name the same overlaps with the same days, whether the plan or the pace of the team keeps two releases apart; two that overlap have no gap. */
+    @Test
+    fun agreesOnWhatOverlaps() = pages { client ->
+        fun item(number: Long, milestone: String, closed: String? = null) = WorkItem(
+            number, "Title $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", milestone = milestone, closedAt = closed,
+        )
+        // 6 items closed in the last 12 weeks: 0.5 a week, 10 working days for each that remains.
+        val done = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") }
+        suspend fun check(overlaps: List<String>, gap: String?, remaining: Int, vararg dates: Pair<String?, String?>) {
+            val dated = dates.mapIndexed { index, (start, due) -> Milestone(index + 1L, "0.${index + 1}", index > 0, start, due, "") }
+            store.replaceProjectCache(API, PROJECT, done + (8L until 8L + remaining).map { item(it, "0.2") } + item(20, "0.3"), dated)
+            val html = client.get("/milestones").bodyAsText()
+            val table = releaseRows(html).drop(1).flatMap { row -> Regex("overlaps (\\S+) by (\\d+) days?").findAll(row[1]).map { "${row[0]}, ${it.groupValues[1]}: ${it.groupValues[2]}" } }
+            val roadmap = Regex("<li>The projected end of (\\S+) is (\\d+) days? after the start of (\\S+)\\.</li>").findAll(html).map { "${it.groupValues[1]}, ${it.groupValues[3]}: ${it.groupValues[2]}" }.toList()
+            assertEquals(listOf(overlaps, overlaps), listOf(table, roadmap), html)
+            assertEquals(overlaps.isEmpty(), "<p class=\"empty\">By the projected ends, no release is still running at the start of the next version.</p>" in html, html)
+            assertEquals(listOfNotNull(gap), Regex("<li>(Between [^<]+)</li>").findAll(html).map { it.groupValues[1] }.toList(), html)
+        }
+        val past = "2026-01-01" to "2026-03-31"
+        // The plan leaves 19 days between 0.2 and 0.3, and the 5 items of 0.2 take until 2026-06-04.
+        check(listOf("0.2, 0.3: 31"), null, 5, past, "2026-03-16" to "2026-04-15", "2026-05-04" to "2026-06-30")
+        // The plan has the two together for 25 days, and the one item of 0.2 ends on 2026-04-27; 0.2 waits after 0.1, which is done.
+        check(emptyList(), "Between 0.1 and 0.2: 13 days, from 2026-03-31 to 2026-04-13.", 1, past, "2026-04-13" to "2026-05-29", "2026-05-04" to "2026-06-30")
+        // No start date, as the milestones of GitHub: nobody said that 0.2 waited for today, nor that 0.3 starts with it.
+        check(emptyList(), null, 1, null to "2026-03-06", null to "2026-04-30", null to "2026-06-30")
+        // A maintenance release: 0.2 is declared to start once 0.3 is over, and ends 83 days after 0.3 started.
+        check(emptyList(), "Between 0.3 and 0.2: 10 days, from 2026-05-29 to 2026-06-08.", 1, past, "2026-06-08" to "2026-06-30", "2026-03-31" to "2026-05-29")
     }
 
     /** backlog R16: a creation sends the trimmed title and dates, refreshes the cache and says so; a blank title, a bad date and another origin send nothing; a failure is said. */
