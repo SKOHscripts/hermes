@@ -118,14 +118,15 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **R12.** After each push to `main`, while `hermes.version` is not released yet, the workflow "HERMES release PR"
   keeps one pull request open, named "chore(release): HERMES X.Y.Z" for that version. That pull request writes the
   section of `X.Y.Z` in `CHANGELOG.md`, one line per commit since the last release under the heading of its type (rules
-  below), and sets `version.txt` and `.release-please-manifest.json` to `X.Y.Z`. The workflow tags nothing and
+  below), sets `version.txt` and `.release-please-manifest.json` to `X.Y.Z`, and writes `X.Y.Z` as the version that the job to
+  copy of `ci-robot.md` § Interfaces downloads. The workflow tags nothing and
   publishes nothing: "HERMES release" (R10) stays the only way to release. When the tag of `hermes.version` exists, it
   opens nothing and its summary says why.
 
 - **R13.** Release Please is given the version of `main`: `release-as` in `release-please-config.json` equals
   `hermes.version`. `version.txt`, `.release-please-manifest.json` and the first section of `CHANGELOG.md`, once the
-  file exists, name the same version, the last one released or about to be: a section written by hand fails the
-  checks.
+  file exists, and the job to copy of `ci-robot.md`, name the same version, the last one released or about to be: a
+  section written by hand fails the checks.
 
 - **R14.** After "HERMES release" has published a version, it marks the merged release pull request as tagged (its
   label `autorelease: pending` becomes `autorelease: tagged`), so that the next release pull request can open.
@@ -293,8 +294,10 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   2026-12-24); the refusal of a missing section has not been exercised by a run yet.
 - R12: `tools/test_release.py::ReleaseTest.test_release_please_proposes_the_version_of_main` on the configuration, and
   the release pull request of `0.2.0`, opened by "HERMES release PR" (seen on GitHub on 2026-12-24, not by a unit
-  test).
-- R13: `tools/test_release.py::ReleaseTest.test_release_files_name_the_last_release`.
+  test). For the job to copy, `tools/test_release.py::ReleaseTest.test_release_please_writes_the_version_in_the_job_to_copy`
+  applies the updater of Release Please to the page; no release pull request has shown it yet.
+- R13: `tools/test_release.py::ReleaseTest.test_release_files_name_the_last_release`,
+  `tools/test_release.py::ReleaseTest.test_the_job_to_copy_names_the_last_release`.
 - R15: `check` runs `thirdPartyNotices` in `app` and in `wall-e`; the implementing pull request shows it failing once on
   a line removed on purpose. The release holds the files, and each text the table names exists
   (`tools/test_release.py::ReleaseTest.test_release_files_carry_the_notices`).
@@ -437,8 +440,8 @@ None.
 | R8 | `.github/workflows/checks.yml` | the workflow runs; `tools/test_release.py::ReleaseTest.test_packaged_start_refuses_the_launcher_message` |
 | R9 | `ConformanceReplayTest.kt` | `ConformanceReplayTest.kt::replaysEveryFixture` |
 | R10, R11 | `.github/workflows/release.yml` | the release `v0.1.0` and one refused run |
-| R12 | `.github/workflows/release-please.yml`, `release-please-config.json` | `tools/test_release.py::ReleaseTest.test_release_please_proposes_the_version_of_main`, the release pull request of `0.2.0` |
-| R13 | `release-please-config.json`, `.release-please-manifest.json`, `version.txt`, `CHANGELOG.md` | `tools/test_release.py::ReleaseTest.test_release_files_name_the_last_release` |
+| R12 | `.github/workflows/release-please.yml`, `release-please-config.json` | `tools/test_release.py::ReleaseTest.test_release_please_proposes_the_version_of_main`, `tools/test_release.py::ReleaseTest.test_release_please_writes_the_version_in_the_job_to_copy`, the release pull request of `0.2.0` |
+| R13 | `release-please-config.json`, `.release-please-manifest.json`, `version.txt`, `CHANGELOG.md`, `docs/spec/ci-robot.md` | `tools/test_release.py::ReleaseTest.test_release_files_name_the_last_release`, `tools/test_release.py::ReleaseTest.test_the_job_to_copy_names_the_last_release` |
 | R15 | `gradle/third-party-notices.gradle.kts`, `gradle/third-party/works.txt`, `app/build.gradle.kts`, `wall-e/build.gradle.kts`, `.github/workflows/release.yml` | the task `thirdPartyNotices` in `check`, `tools/test_release.py::ReleaseTest.test_release_files_carry_the_notices` |
 | R14 | `.github/workflows/release.yml` | the label of the release pull request of `0.2.0` after its release |
 
@@ -567,6 +570,12 @@ None.
   file", left out of scope on 2026-12-17 until users other than the owner depend on HERMES: the owner wants one
   release routine in the suite, the one of Kairos, which SKOHscripts/wip takes too (SKOHscripts/wip#67). Rejected:
   GitHub's generated notes, which list the titles of pull requests and leave no file in the repository.
+- **Release Please writes the version of the job to copy** (2026-12-27, #341): `ci-robot.md` is an `extra-files`
+  entry, and its "generic" updater replaces the first version of each line between the two markers around the job,
+  `x-release-please-start-version` and `x-release-please-end`. The markers are Markdown link definitions, which no
+  page shows and the copied job does not hold; an HTML comment would be printed by the site. The number stands alone
+  on its line: in `wall-e-1.0.0-linux-x64`, the updater reads `-linux` as part of the version and would drop it.
+  Rejected: a check without the update, which would turn every release pull request red, and nobody edits that one.
 - **`hermes.version` stays the one source, given to Release Please as `release-as`** (2026-12-24), as Kairos does: the
   build, `--version` and the gate read it, and `main` keeps carrying the next version (§ Business rules). Rejected:
   letting Release Please read the number from the commit types and write it in `gradle.properties`, which leaves the

@@ -398,10 +398,13 @@ needs `libcrypt.so.1`, which Fedora and Arch Linux bring in the package `libxcry
 ([`build.md`](build.md) § Decisions and pitfalls).
 
 The job, to copy into the project's `.gitlab-ci.yml`. It takes the release from GitHub and checks it; where the
-runners cannot reach GitHub, keep the file in the project and leave the download out. `WALL_E` and `RELEASE` name the
-version of the HERMES that writes the profile: an older WALL-E can refuse it, as 1.0.0 refuses a profile without
+runners cannot reach GitHub, keep the file in the project and leave the download out. `WALL_E_VERSION` is the last
+release, written here at each one (`build.md` R12). Run the version of the HERMES that writes the profile: an older
+WALL-E can refuse it, as 1.0.0 refuses a profile without
 `dependencies.requestLink`, a key that later versions neither ask for nor write (`skeleton.md` R6). The project gives
 the variable `GITLAB_TRIAGE_TOKEN` (protected and masked) and `WALL_E_RUN=1` on the schedule:
+
+[//]: # (x-release-please-start-version)
 
 ```yaml
 wall-e:
@@ -411,14 +414,17 @@ wall-e:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $WALL_E_RUN == "1"'
   cache: []
   variables:
-    WALL_E: wall-e-1.0.0-linux-x64
-    RELEASE: https://github.com/SKOHscripts/hermes/releases/download/v1.0.0
+    WALL_E_VERSION: "1.0.0"
   script:
+    - WALL_E="wall-e-$WALL_E_VERSION-linux-x64"
+    - RELEASE="https://github.com/SKOHscripts/hermes/releases/download/v$WALL_E_VERSION"
     - curl -fsSL -O "$RELEASE/$WALL_E" -O "$RELEASE/SHA256SUMS"
     - sha256sum --check --ignore-missing SHA256SUMS
     - chmod +x "$WALL_E"
     - ./"$WALL_E" --profile .hermes/profile.json
 ```
+
+[//]: # (x-release-please-end)
 
 ### Traceability
 
