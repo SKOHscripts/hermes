@@ -630,7 +630,7 @@ class LockTest {
         assertTrue(out.first().startsWith("HERMES $version is running at "), "$out")
         val later = browser(clear)
         val settings = later.get("/settings").bodyAsText()
-        assertTrue("<h2>Encryption</h2>" in settings && "This installation is in clear: whoever gets a copy of $folder reads what HERMES keeps there." in settings, settings)
+        assertTrue("<h2 id=\"encryption\">Encryption</h2>" in settings && "This installation is in clear: whoever gets a copy of $folder reads what HERMES keeps there." in settings, settings)
         assertTrue("<a href=\"/protect\" class=\"button button-secondary\">Encrypt this installation</a>" in settings && "Change the passphrase" !in settings, settings)
         val offer = later.get("/protect").bodyAsText()
         assertTrue("<h1>Encrypt this installation</h1>" in offer && "<input type=\"hidden\" name=\"choice\" value=\"ask\">" in offer && "name=\"passphrase\"" !in offer, offer)

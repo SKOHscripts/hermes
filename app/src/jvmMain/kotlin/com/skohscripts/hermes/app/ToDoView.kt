@@ -303,7 +303,7 @@ private fun FlowContent.figures(plan: InitiativePlan) = section("card") {
 }
 
 /** The settings of the page, folded under its content (work-queues R22): the queue limit and the initiatives. */
-private fun FlowContent.settingsPanel(model: ToDoModel) = fold(message("toDo.settings"), message("toDo.settings.holds")) {
+private fun FlowContent.settingsPanel(model: ToDoModel) = fold("to-do-settings", message("toDo.settings"), message("toDo.settings.holds")) {
     limitForm(model)
     initiativesForm(model)
 }
@@ -323,7 +323,7 @@ private fun FlowContent.capacityPanel(plan: ReleasePlan, throughput: Throughput)
     val holds = message("capacity.summary", dated.size) +
         (if (overdue > 0) message("capacity.summary.overdue", overdue) else "") +
         (if (above > 0) message("capacity.summary.above", above) else "")
-    fold(message("capacity.title"), holds) { capacityTable(dated, others, throughput) }
+    fold("capacity", message("capacity.title"), holds) { capacityTable(dated, others, throughput) }
 }
 
 private fun FlowContent.capacityTable(dated: List<ReleaseLoad>, others: List<ReleaseLoad>, throughput: Throughput) {
@@ -366,7 +366,7 @@ private fun FlowContent.capacityTable(dated: List<ReleaseLoad>, others: List<Rel
  * The view by release and theme (work-queues R39): the open items in the order to handle them, with a copy button of
  * its own. Like the list, it carries its styles on each element, for the mail client it is pasted in.
  */
-private fun FlowContent.releaseView(model: ToDoModel, plan: ReleasePlan) = fold(message("releaseView.fold"), message("releaseView.summary")) {
+private fun FlowContent.releaseView(model: ToDoModel, plan: ReleasePlan) = fold("by-release", message("releaseView.fold"), message("releaseView.summary")) {
     p {
         button(type = ButtonType.button) {
             id = "copy-releases"

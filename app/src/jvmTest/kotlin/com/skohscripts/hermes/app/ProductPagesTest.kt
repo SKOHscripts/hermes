@@ -91,7 +91,7 @@ class ProductPagesTest {
     private fun items(html: String): List<String> = list(html).map { it.getValue("Item").removePrefix("↳").trim() }
 
     /** The titles of the folded panels of a page. */
-    private fun panels(html: String): List<String> = Regex("<details class=\"fold\">\\s*<summary>(.*?)<span class=\"muted\">", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]) }.toList()
+    private fun panels(html: String): List<String> = Regex("<details class=\"fold\" id=\"[a-z-]+\">\\s*<summary>(.*?)<span class=\"muted\">", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]) }.toList()
 
     @AfterTest
     fun close() = store.close()

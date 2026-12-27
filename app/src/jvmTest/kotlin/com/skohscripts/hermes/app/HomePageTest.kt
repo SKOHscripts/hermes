@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.request.get
@@ -35,7 +36,7 @@ class HomePageTest {
     fun saysThatTheTokenIsMissing() = testApplication {
         application {
             install(RoleGate) { roles = this@HomePageTest.roles }
-            homePage(noToken = true)
+            homePage({ installation(noToken = true, neverRead = true) })
         }
         val said = Regex("<p>The delivery tracker has no token, so HERMES reads nothing\\. .* start HERMES again\\. <a href=\"/settings\">Settings</a></p>")
         assertTrue(said.containsMatchIn(client.get("/").bodyAsText()))
@@ -43,6 +44,86 @@ class HomePageTest {
         for ((role, shown) in listOf("Admin" to true, "reader" to false)) {
             assertEquals(shown, said.containsMatchIn(client.get("/") { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie(role)}") }.bodyAsText()), role)
         }
+    }
+
+    /**
+     * feature-guide R8: with a token, while the project was never read, the home page says what fills the pages, to whoever may ask for
+     * it, with a link to the page that does it; not to a shared view; and no more once it was read.
+     */
+    @Test
+    fun saysWhatFillsThePages() {
+        val said = Regex("<p>Nothing was read yet: &quot;Refresh&quot;, on the page &quot;Work items&quot;, reads the project and changes nothing in it\\. <a href=\"/work-items#refresh\">Work items</a></p>")
+        for (neverRead in listOf(true, false)) testApplication {
+            application {
+                install(RoleGate) {
+                    roles = this@HomePageTest.roles
+                    share = this@HomePageTest.share
+                }
+                homePage({ installation(neverRead = neverRead) })
+            }
+            roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "reader" to roles.role(listOf(Permission.LINKS_READ), "reader-password")))
+            share.create()
+            for ((cookie, shown) in listOf("$SESSION_COOKIE=${roles.cookie("Admin")}" to neverRead, "$SESSION_COOKIE=${roles.cookie("reader")}" to false, "$SHARED_COOKIE=${share.cookie()}" to false)) {
+                val html = client.get("/") { header(HttpHeaders.Cookie, cookie) }.bodyAsText()
+                assertEquals(shown, said.containsMatchIn(html), "$neverRead $cookie\n$html")
+            }
+        }
+    }
+
+    /** What each tile of the home page lists, by the name of its page; its reason alone when it lists nothing. */
+    private fun listed(html: String): Map<String, List<String>> = tiles(html).associate { tile ->
+        val said = Regex("<(?:p|li)>(.*?)</(?:p|li)>", RegexOption.DOT_MATCHES_ALL).findAll(tile).map { visible(it.groupValues[1]) }.toList()
+        visible(Regex("<h3>(.*?)</h3>").find(tile)!!.groupValues[1]) to said.drop(1)
+    }
+
+    /**
+     * feature-guide R5: a tile lists the first four features of its page that are available to who reads it, then how many more the table
+     * has; when none is, the reason of the first. A shared view, which has no table, lists all those that it opens.
+     */
+    @Test
+    fun listsWhatTheReaderCanDoHere() {
+        val bare = parseProfile("""{"name": "bare", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "example-group/example-project"}}""")
+        val installations = listOf(installation(), installation(bare, giving(emptySet()), requests = null, menu = false), installation(demo = true, menu = false))
+        val (whole, small, demo) = installations.map { here ->
+            var shown = emptyList<Map<String, List<String>>>()
+            testApplication {
+                application {
+                    install(RoleGate) {
+                        roles = this@HomePageTest.roles
+                        share = this@HomePageTest.share
+                    }
+                    homePage({ here })
+                }
+                val rights = mapOf("Admin" to Permission.entries, "reader" to listOf(Permission.DELIVERY_READ))
+                roles.save(rights.mapValues { (name, permissions) -> roles.role(permissions, "$name-password") })
+                share.create()
+                val viewers = rights.map { (name, permissions) -> "$SESSION_COOKIE=${roles.cookie(name)}" to Viewer(name, permissions.toSet(), open = false) } +
+                    ("$SHARED_COOKIE=${share.cookie()}" to Viewer(null, setOf(Permission.DELIVERY_READ, Permission.LINKS_READ), open = false, shared = true))
+                shown = viewers.map { (cookie, viewer) ->
+                    val html = client.get("/") { header(HttpHeaders.Cookie, cookie) }.bodyAsText()
+                    assertEquals(!viewer.shared, "<a href=\"/features\">All the features</a>" in html, html)
+                    val tiles = listed(html)
+                    // No tile promises what is not available, and none is left without a list or a reason.
+                    assertEquals(emptyList(), FEATURES.filter { here.refuses(it, viewer) != null && it.name in tiles.values.flatten() }.map { it.id })
+                    assertEquals(emptyMap(), tiles.filterValues { it.isEmpty() })
+                    tiles
+                }
+            }
+            shown
+        }
+        assertEquals(listOf("Filter and search the work items", "Read the project again", "Edit a work item", "Edit several work items at once", "and 5 more"), whole[0]["Work items"])
+        assertEquals(listOf("Read the report of the week"), whole[0]["Report"])
+        assertEquals(listOf("Filter and search the work items", "Read the project again", "See where the work waits", "See what each blocked item waits for", "and 2 more"), whole[1]["Work items"])
+        assertEquals(listOf("Needs the right: Links: read"), whole[1]["Links"])
+        assertEquals(listOf("Filter and search the work items", "See where the work waits", "See what each blocked item waits for", "Find the stale and incomplete items", "Export the list as CSV"), whole[2]["Work items"])
+
+        assertEquals(listOf("The profile names no request tracker · Settings"), small[0]["Links"])
+        assertEquals(listOf("The profile has no dependencies · Settings"), small[0]["To do"])
+        assertEquals(listOf("The profile names no request tracker"), small[2]["Links"])
+        assertEquals(listOf("Synchronise everything"), small[0]["Synchronise"])
+
+        assertEquals(listOf("Not in a demo"), demo[0]["Settings"])
+        assertEquals(listOf("Not in a demo"), demo[0]["Learning"])
     }
 
     /** skeleton R11: the home page has one tile per page of the navigation, in its order and under its heading, each with what the page is for and what can be done there, and a link to the documentation; the tile of a page that the role may not read names the right it needs, and a shared view has the tiles of its pages only. */
@@ -67,11 +148,8 @@ class HomePageTest {
         assertEquals(13, all.size)
         // The tiles stand under the headings of the navigation, the home page aside.
         assertEquals(listOf("Work items" to 4, "Releases" to 2, "Links" to 3, "Report" to 1, "Settings" to 3), groups(html))
-        assertTrue(all.all { Regex("<p>[^<]+</p>\\s*<ul>\\s*(<li>[^<]+</li>\\s*)+</ul>").containsMatchIn(it) }, html)
-        assertEquals(
-            listOf("The work items of the project, as the last refresh read them.", "Filter by state, milestone and label", "Read the team flow and the hygiene of the backlog", "Edit one work item, or several at once", "Export the list as CSV"),
-            Regex("<(?:p|li)>([^<]+)</(?:p|li)>").findAll(all[1]).map { it.groupValues[1] }.toList(),
-        )
+        assertTrue(all.all { Regex("<p>[^<]+</p>\\s*<ul>\\s*(<li>.+?</li>\\s*)+</ul>").containsMatchIn(it) }, html)
+        assertTrue("<p>The work items of the project, as the last refresh read them.</p>" in all[1] && "<li><a href=\"/features#work-items\">and 5 more</a></li>" in all[1], all[1])
 
         // A role sees every tile; the one of a page it may not read is no link and names the right.
         roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "reader" to roles.role(listOf(Permission.LINKS_READ), "reader-password")))

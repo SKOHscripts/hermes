@@ -101,7 +101,7 @@ class MilestonesPageTest {
             "<html lang=\"en\">", "<title>Milestones · HERMES</title>", "<h1>Milestones</h1>",
             "<li><a href=\"/to-do\">Work items</a></li>", "<li><a href=\"/milestones\" aria-current=\"true\">Releases</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Milestones</a></li>",
             "<li><a href=\"/release-notes\">Release notes</a></li>",
-            "<p class=\"muted\">$PROJECT on gitlab.example.org · ", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>",
+            "<p class=\"muted\">$PROJECT on gitlab.example.org · ", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\" id=\"refresh\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>",
             "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.3\">0.3</a></span>",
             // The description of a milestone is a quieter line under its title.
             "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt;release&lt;/b&gt;</span>",
@@ -115,7 +115,7 @@ class MilestonesPageTest {
             "<span class=\"bar-note muted\">0 of 0 done</span>",
             // The form of a row is a menu, which says its milestone to who does not see the row.
             "<td class=\"col-actions\"><details class=\"menu menu-end\" name=\"menu\"><summary aria-label=\"Edit 0.2\">Edit</summary><div><form action=\"/milestones/2\" method=\"post\">",
-            "<details class=\"fold\"><summary>New milestone <span class=\"muted\">its title, its dates and its description</span></summary>",
+            "<details class=\"fold\" id=\"new-milestone\"><summary>New milestone <span class=\"muted\">its title, its dates and its description</span></summary>",
             // The form of an open milestone, with what it holds.
             "<form action=\"/milestones/2\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"0.2\">",
             "<input type=\"date\" name=\"startDate\" value=\"2026-04-01\" placeholder=\"YYYY-MM-DD\">", "<input type=\"date\" name=\"dueDate\" value=\"2026-06-30\" placeholder=\"YYYY-MM-DD\">",
@@ -149,7 +149,7 @@ class MilestonesPageTest {
 
         store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
         val empty = client.get("/milestones").bodyAsText()
-        assertTrue("<p class=\"empty\">No milestone in the cache.</p>" in empty && "<table" !in empty && "<summary>New milestone" in empty && "class=\"figures\"" !in empty, empty)
+        assertTrue("<p class=\"empty\" id=\"releases\">No milestone in the cache.</p>" in empty && "<table" !in empty && "<summary>New milestone" in empty && "class=\"figures\"" !in empty, empty)
         // The refresh of this page returns to it and fills the cache.
         assertEquals("/milestones", client.form("/refresh?back=%2Fmilestones").headers[HttpHeaders.Location])
         assertEquals(4, cached().size)
@@ -285,7 +285,7 @@ class MilestonesPageTest {
         assertEquals("The history of the tracker was never read: the days a work item entered its release and its state are those the refreshes saw, its creation at first sight.", line())
         val page = client.get("/milestones").bodyAsText()
         val actions = page.substringAfter("<div class=\"actions\">").substringBefore("</div>")
-        assertTrue("<form action=\"/refresh/history\" method=\"post\"><button type=\"submit\">Read the history</button></form>" in actions, actions)
+        assertTrue("<form action=\"/refresh/history\" method=\"post\" id=\"read-history\"><button type=\"submit\">Read the history</button></form>" in actions, actions)
         assertTrue(actions.indexOf("/refresh?back") < actions.indexOf("/refresh/history"), actions)
         fake.addHistory(
             PROJECT, 1,
@@ -352,7 +352,7 @@ class MilestonesPageTest {
         fun item(number: Long, milestone: String?, vararg labels: String, closed: String? = null) = WorkItem(
             number, "Title $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", labels = labels.toList(), milestone = milestone, closedAt = closed,
         )
-        fun roadmap() = runBlocking { client.get("/milestones").bodyAsText() }.substringAfter("<details class=\"fold\"><summary>Roadmap").substringBefore("<summary>New milestone")
+        fun roadmap() = runBlocking { client.get("/milestones").bodyAsText() }.substringAfter("<details class=\"fold\" id=\"roadmap\"><summary>Roadmap").substringBefore("<summary>New milestone")
         // 6 items closed in the last 12 weeks: 0.5 a week. 0.1.1 has no start, one near-final item and two that remain, in the first state: each weighs 1.
         val done = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") }
         val open = listOf(item(8, "0.1.1", "state::ready"), item(9, "0.1.1", "state::review"), item(10, "0.1.1", "state::ready"), item(11, "Later"))

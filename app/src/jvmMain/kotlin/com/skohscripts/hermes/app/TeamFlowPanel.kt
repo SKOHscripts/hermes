@@ -56,7 +56,7 @@ internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<Wor
 private fun days(value: Number) = message("flow.days", if (value is Double) "%.1f".format(Locale.ROOT, value) else "$value")
 
 /** The panel "Team flow" of the page of work items (forecast R24), with a block for each tracker (product R43). */
-internal fun FlowContent.teamFlow(flows: List<TeamFlow>) = fold(message("flow.heading"), message("flow.holds")) {
+internal fun FlowContent.teamFlow(flows: List<TeamFlow>) = fold("team-flow", message("flow.heading"), message("flow.holds")) {
     for (flow in flows) {
         trackerHeading(flow.tracker)
         flowOf(flow)

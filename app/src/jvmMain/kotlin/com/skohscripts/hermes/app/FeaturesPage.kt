@@ -1,0 +1,146 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.roles.Permission
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.html.respondHtml
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import kotlinx.html.ButtonType
+import kotlinx.html.DL
+import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
+import kotlinx.html.FormMethod
+import kotlinx.html.InputType
+import kotlinx.html.a
+import kotlinx.html.button
+import kotlinx.html.code
+import kotlinx.html.dd
+import kotlinx.html.div
+import kotlinx.html.dl
+import kotlinx.html.dt
+import kotlinx.html.form
+import kotlinx.html.h1
+import kotlinx.html.h2
+import kotlinx.html.id
+import kotlinx.html.input
+import kotlinx.html.p
+import kotlinx.html.span
+import java.lang.module.ModuleDescriptor.Version
+import java.text.Normalizer
+
+/** The address of the table of the features (feature-guide R1). */
+internal const val FEATURES_PAGE = "/features"
+
+/** The version of the features that have none (feature-guide R7). */
+private const val FIRST_VERSION = "1.0.0"
+
+private val NUMBERS = Regex("""\d+(\.\d+)*""")
+
+/** The version that [text] writes, to compare as numbers: 1.10.0 comes after 1.9.0; `null` when it writes none. */
+private fun version(text: String?): Version? = text?.takeIf(NUMBERS::matches)?.let(Version::parse)
+
+private val MARKS = Regex("""\p{M}+""")
+
+/** [text] as the search compares it (feature-guide R4): without case nor accent, with plain spaces and apostrophes. */
+private fun plain(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKD).replace(MARKS, "").replace('’', '\'').lowercase()
+
+/** The place of a [heading] of the table, which the home page leads to (feature-guide R5). */
+internal fun headingAnchor(heading: String): String = heading.removePrefix("/")
+
+/**
+ * The page "Features" (feature-guide R1 to R4, R8): everything HERMES can do, under the name of its page, with a link to its
+ * place or the reason why it is not available to who asks, as the installation stands [here]. `q` searches it, and
+ * `since` keeps what a version and the later ones brought.
+ */
+internal fun Application.featuresPage(here: suspend (ApplicationCall) -> Here) {
+    val versions = FEATURES.mapNotNull { it.since }.distinct().sortedByDescending(::version)
+    routing {
+        get(FEATURES_PAGE) {
+            val viewer = call.viewer
+            val installation = here(call)
+            val asked = call.request.queryParameters["q"].orEmpty().trim()
+            val words = plain(asked).split(' ').filter { it.isNotEmpty() }
+            val since = version(call.request.queryParameters["since"])
+            val shown = FEATURES.filter { feature ->
+                val said = plain("${feature.name} ${feature.what}")
+                words.all { it in said } && (since == null || version(feature.since ?: FIRST_VERSION)!! >= since)
+            }
+            call.respondHtml {
+                pageHead(message("features.pageTitle"))
+                page(FEATURES_PAGE, viewer) {
+                    h1 { +message("features.heading") }
+                    p { +message("features.intro") }
+                    whatFillsThePages(installation, viewer)
+                    form(action = FEATURES_PAGE, method = FormMethod.get, classes = "filters") {
+                        span("filters-send") {
+                            input(InputType.search, name = "q") {
+                                value = asked
+                                placeholder = message("features.search")
+                                attributes["aria-label"] = message("features.search")
+                            }
+                            button(type = ButtonType.submit) { +message("filter.submit") }
+                        }
+                        for (version in versions) a(href = "$FEATURES_PAGE?since=$version") { +message("features.newSince", version) }
+                        if (shown.size < FEATURES.size) a(href = FEATURES_PAGE) { +message("features.all") }
+                    }
+                    if (shown.isEmpty()) empty(message("features.none"))
+                    for ((heading, features) in shown.groupBy { it.heading }) {
+                        h2 {
+                            id = headingAnchor(heading)
+                            +message(PAGES.toMap()[heading] ?: "features.$heading")
+                        }
+                        dl("card features") { for (feature in features) line(feature, installation.refuses(feature, viewer)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The line of a [feature] (feature-guide R1 to R3): its name, a link to its place unless a [reason] keeps it away, the version that brought it, then what it serves. */
+private fun DL.line(feature: Feature, reason: Reason?) {
+    val lines = this
+    div {
+        lines.dt {
+            val place = feature.place
+            if (reason != null) span(SECONDARY) { +feature.name } else if (place != null) a(href = place) { +feature.name } else +feature.name
+            feature.since?.let {
+                +" "
+                chip(message("features.version", it))
+            }
+        }
+        lines.dd {
+            +feature.what
+            (feature.command ?: feature.key)?.let { under { code { +it } } }
+            reason?.let { under { because(it) } }
+        }
+    }
+}
+
+/** Why a feature is not available (feature-guide R3), with a link to what changes it for whoever may. */
+internal fun FlowOrPhrasingContent.because(reason: Reason) {
+    +reason.text
+    reason.settings?.let {
+        +" · "
+        a(href = it) { +message("nav.settings") }
+    }
+}
+
+/**
+ * What fills the pages, while nothing does (feature-guide R8): the token, for whoever may give one (skeleton R8), then the
+ * button of the first refresh, for whoever may press it.
+ */
+internal fun FlowContent.whatFillsThePages(here: Here, viewer: Viewer?) {
+    fun may(right: Permission) = viewer == null || (!viewer.shared && right in viewer.permissions)
+    val (text, place) = when {
+        here.noToken -> if (may(Permission.OWN_SETTINGS)) "home.noToken" to "/settings" else return
+        here.neverRead && may(Permission.DELIVERY_READ) -> "features.neverRead" to "/work-items#refresh"
+        else -> return
+    }
+    p {
+        +message(text)
+        +" "
+        a(href = place) { +message(PAGES.toMap().getValue(place.substringBefore('#'))) }
+    }
+}

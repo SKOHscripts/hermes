@@ -10,13 +10,15 @@
 // scroll. On each page as the demo gives it, it also lists a text smaller than 12 px (R20): what a copy takes
 // (#plan-copy, #release-copy, a table with styles of its own) and the words of a drawing are apart.
 //
-// Then come two passes that the same specification asks for. "First screen" (R28) opens the demo in a window of
-// 1280 by 800 and of 960 by 1000 and lists what a page is there for when it is not wholly inside the window: the
-// first row of "Work items", the explanation of the list of "To do", the main button of "Synchronise", of "Links", of
-// the edit page of a work item and of "Settings" when it has one (the demo keeps no profile file, so it has none), and
-// the bar of "Work items" and of the edit page once the page is scrolled to its middle. "Row menus" (R13) opens the
-// menu of each row of "Milestones" and of "Themes" and lists a row that grows, a page that widens or a panel cut by
-// the window.
+// Then come two passes that the same specification asks for, and one for the feature guide. "First screen" (R28) opens
+// the demo in a window of 1280 by 800 and of 960 by 1000 and lists what a page is there for when it is not wholly
+// inside the window: the first row of "Work items", the explanation of the list of "To do", the main button of
+// "Synchronise", of "Links", of the edit page of a work item and of "Settings" when it has one (the demo keeps no
+// profile file, so it has none), and the bar of "Work items" and of the edit page once the page is scrolled to its
+// middle. "Row menus" (R13) opens the menu of each row of "Milestones" and of "Themes" and lists a row that grows, a
+// page that widens or a panel cut by the window.
+// "Places" (docs/spec/feature-guide.md R2) follows each link of the page "Features" that names an element of a page, and
+// lists an element that is missing, outside the window, in a closed panel or without an outline.
 // Exit status 1 when it lists one, 2 when it cannot run.
 //
 // It needs `playwright-core`, which `npm ci --prefix tools` installs at the version and the checksum of
@@ -171,6 +173,17 @@ function rowMenus() {
   return result;
 }
 
+// What the element that the address names lacks to be the place of a feature (feature-guide R2); null when it lacks nothing.
+function lacking() {
+  const place = document.getElementById(location.hash.slice(1));
+  if (!place) return "is not on the page";
+  const panel = place.closest("details");
+  if (panel && !panel.open) return "is in a closed panel";
+  const { top, bottom } = place.getBoundingClientRect();
+  if (bottom <= 0 || top >= innerHeight) return "is outside the window";
+  return getComputedStyle(place).outlineStyle === "none" ? "has no outline" : null;
+}
+
 // Two frames: the script of the page has marked the cards that fit, and the layout has followed.
 const settled = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -300,10 +313,22 @@ try {
     }
     await page.close();
   }
+  // Places (feature-guide R2): from one place of a page to the next, only the end of the address changes.
+  const guide = await browser.newPage({ viewport: { width: 1280, height: HEIGHT } });
+  await guide.goto(`${base}/features`, { waitUntil: "load" });
+  const places = await guide.evaluate(() => [...new Set([...document.querySelectorAll('.features dt a[href*="#"]')].map((link) => link.getAttribute("href")))]);
+  if (places.length === 0) failures.push("places: no feature leads to an element of a page");
+  for (const place of places) {
+    await guide.goto(base + place, { waitUntil: "load" });
+    await settled(guide);
+    const lacks = await guide.evaluate(lacking);
+    if (lacks) failures.push(`places, ${place}: the element ${lacks}`);
+  }
+  await guide.close();
   for (const failure of failures) console.error(failure);
   console.log(
     `layout check: ${paths.length} pages at ${WIDTHS.join(", ")} px, with the demo's contents, long ones, then every menu and form opened: ${checks} checks; ` +
-      `first screen at ${WINDOWS.map((size) => size.join(" by ")).join(" and ")}: ${screens} checks; row menus: ${menus} opened; ` +
+      `first screen at ${WINDOWS.map((size) => size.join(" by ")).join(" and ")}: ${screens} checks; row menus: ${menus} opened; places: ${places.length} followed; ` +
       `${failures.length} failure(s), widest overflow ${worst} px`,
   );
 } finally {

@@ -33,6 +33,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.html.id
 
 private val REFRESH_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
@@ -93,6 +94,7 @@ internal fun P.refreshed(refreshedAt: String?) {
 
 /** The "Refresh" button beside a title (work-queues R25), a text button whose form returns to [back]. */
 internal fun FlowContent.refreshButton(back: String) = form(action = "/refresh?back=${back.encodeURLParameter()}", method = FormMethod.post) {
+    id = "refresh"
     button(type = ButtonType.submit, classes = TEXT_BUTTON) { +message("refresh.button") }
 }
 
@@ -112,6 +114,7 @@ internal fun historySentence(readAt: Instant?, cut: CutReading?, today: java.tim
 
 /** "Read the history", among the buttons of the page of the milestones (storage R26). */
 internal fun FlowContent.historyButton() = form(action = "/refresh/history", method = FormMethod.post) {
+    id = "read-history"
     button(type = ButtonType.submit) { +message("backfill.button") }
 }
 

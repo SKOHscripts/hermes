@@ -26,6 +26,7 @@ import kotlinx.html.section
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.html.id
 
 /** What the applications menu opens (desktop R5): nothing of HERMES, this copy of it, or another one. */
 internal enum class EntryState { NONE, THIS_COPY, OTHER_COPY }
@@ -127,7 +128,10 @@ private fun said(state: EntryState) = message(
 
 /** The part of the settings page about the entry (desktop R5): what the menu opens, and what changes it. */
 internal fun FlowContent.menuSettings(state: EntryState) {
-    h2 { +message("menuEntry.heading") }
+    h2 {
+        id = "menu-entry"
+        +message("menuEntry.heading")
+    }
     p { +said(state) }
     menuForm(
         "/settings",

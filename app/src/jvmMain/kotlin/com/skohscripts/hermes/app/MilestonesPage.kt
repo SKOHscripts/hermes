@@ -40,6 +40,7 @@ import kotlinx.html.div
 import kotlinx.html.dl
 import kotlinx.html.form
 import kotlinx.html.h1
+import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.option
@@ -114,14 +115,14 @@ internal fun Application.milestonesPage(
                     trackerForm("/milestones", names, kept)
                     if (shown.all { it.releases.rows.isEmpty() }) {
                         for (one in shown) one.history?.let { p(SECONDARY) { +one.of.said(it) } }
-                        empty(message("milestones.empty"))
+                        empty(message("milestones.empty"), id = "releases")
                     } else {
                         figures(shown)
                         releaseTable(shown, kept)
                         for (one in shown) if (one.releases.rows.isNotEmpty()) roadmap(one.releases, one.of)
                     }
                     for (one in shown) if (one.of.tracker.writes) {
-                        fold(message("milestones.new"), message("milestones.new.holds"), tracker = one.of.name) { milestoneForm(keeping(kept, one.of.at("/milestones")), null) }
+                        fold("new-milestone", message("milestones.new"), message("milestones.new.holds"), tracker = one.of.name) { milestoneForm(keeping(kept, one.of.at("/milestones")), null) }
                     }
                 }
             }
@@ -193,7 +194,7 @@ private fun FlowContent.figures(shown: List<TrackerReleases>) {
         }
         return
     }
-    fold(message("figures.label"), message("milestones.figures.holds")) {
+    fold("figures", message("figures.label"), message("milestones.figures.holds")) {
         for (one in shown) {
             trackerHeading(one.of.name)
             figures(one.releases, one.history)
@@ -276,7 +277,7 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
         }.takeIf { shown.any { it.of.tracker.writes } },
     )
     val rows = shown.flatMap { one -> one.releases.rows.map { ReleaseRow(one, it) } }.sortedWith(compareBy(RELEASE_ORDER) { it.row })
-    dataTable(columns, rows, caption = message("milestones.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }))
+    dataTable(columns, rows, caption = message("milestones.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }), id = "releases")
 }
 
 /** The form of a creation, or of the change of [milestone]. */

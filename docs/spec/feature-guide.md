@@ -2,12 +2,15 @@
 
 _Role: what lets a person find what HERMES can do without reading a manual: the table of its features, in the
 application and on the site, from one catalogue that the tests compare with the code; the guided tour of the pages; the
-tips, which name a feature when the data shows that it would serve. Files covered: none yet; § Design names the planned
-ones. Tests: none yet; § Success criteria names them._
+tips, which name a feature when the data shows that it would serve. Files covered: `Features.kt` and `FeaturesPage.kt`,
+and for the lists of its tiles `HomePage.kt`, under `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with the
+texts `feature.*` and `features.*` of the two catalogues of the messages; § Design names those of the other lots.
+Tests: `FeaturesTest.kt`, `FeaturesPageTest.kt` and `HomePageTest.kt`; § Success criteria names those of the other
+lots._
 
-Status: proposed on 2026-12-27, not implemented. The owner asked for the guide that day, and left what can be built to be
-started: lots 1 and 2 are; lots 3 and 4 wait for their choices (§ Open questions). Tickets: #336 (lot 1), #337 (lot 2),
-#338 (lot 3), #339 (lot 4).
+Status: proposed on 2026-12-27, not implemented, except lot 1, the table in the application (#336), on that day. The
+owner asked for the guide that day, and left what can be built to be started: lots 1 and 2 are; lots 3 and 4 wait for
+their choices (§ Open questions). Tickets: #336 (lot 1), #337 (lot 2), #338 (lot 3), #339 (lot 4).
 
 Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without script),
 [0005](../decisions/0005-provider-capabilities.md) (nothing disappears without a reason the user can read),
@@ -17,19 +20,18 @@ Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without
 
 ### Problem and goal
 
-HERMES has 57 features (§ The catalogue), and no page lists them. Measured on 2026-12-27 on version 0.8.0, whose home
-page is still that of 1.0.0:
+Version 1.0.0 had 57 features, and no page listed them. Measured on it on 2026-12-27:
 
-- The home page names 30 actions, written by hand. Two are wrong: "Set the limit of work in progress" leads to a form
+- The home page named 30 actions, written by hand. Two were wrong: "Set the limit of work in progress" led to a form
   that sets how many lines a queue shows, and "Preview what the dependency run would write" to the preview of the whole
-  synchronisation. Its tiles name nowhere 11 features of their pages, the capacity, the blocked work items and the
+  synchronisation. Its tiles named nowhere 11 features of their pages, the capacity, the blocked work items and the
   encryption among them.
-- It is the same for every installation. On a project that HERMES only reads, without a request tracker, 9 of the 30
-  actions exist on no page, and nothing says why.
-- It does not say that the pages stay empty until somebody presses "Refresh".
+- It was the same for every installation. On a project that HERMES only read, without a request tracker, 9 of the 30
+  actions existed on no page, and nothing said why.
+- It did not say that the pages stay empty until somebody presses "Refresh".
 - On the site, "Using HERMES" says what each page does in 4,900 words, without a heading to find one.
 
-Whoever has used HERMES for months meets a feature by chance, and an update does not say what it brings.
+Whoever had used HERMES for months met a feature by chance, and an update did not say what it brought.
 
 The goal, in three parts. The **table** answers "can HERMES do this, and where?". The **tour** answers "what are these
 pages for?", one page after the other. A **tip** names, once a week at most, a feature that the data shows would serve.
@@ -58,24 +60,27 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   the version that brought it. The home page links to this page beside its title. The page has no entry in the
   navigation.
 - **R2.** When a feature is available, its name links to its place: a page and, in it, the panel, the section or the
-  button that the feature is. The browser goes to this element, which has an outline. A folded panel opens by the script
-  of the page; without script it stays closed, with its outline. A feature of the terminal has no link: its line gives
-  the command.
+  button that the feature is, or the sentence that says that its list is empty. The browser goes to this element, which
+  has an outline. While the project holds nothing for it, the timeline of releases without a release for example, the
+  link opens the page. A folded panel opens by the script of the page; without script it stays closed, with its outline.
+  A feature of the terminal has no link: its line gives the command.
 - **R3.** When a feature is not available, its name is not a link, and its line gives the first of these reasons that
   holds, in the words of its page when the page gives one:
   - the start: "Not in a demo", or "Only in the window of the installed HERMES, on Linux";
-  - the tracker: "HERMES only reads this tracker" (`product.md` R7), or "The <provider> connector does not give
-    <capability>";
-  - the profile: "The profile names no request tracker", "The profile has no <key>", or what the key says, "The record
-    is off" for example, with a link to "Settings" for whoever may change the profile; then, when it names a request
-    tracker without a key, "No key for the request tracker";
-  - the role: "Needs the right: <right>", as the navigation says it (`roles-permissions.md` R11).
+  - the tracker: "HERMES only reads this tracker" (`product.md` R7), or "The <provider> connector does not give the
+    history";
+  - the profile: "The profile names no request tracker", "The profile has no <key>" or "The record is off", with a link
+    to the field of the key on "Settings" for whoever may change the profile; what "Settings" says of a profile that
+    has no form there (`settings.md` R2); then, for a request tracker without a key, "No key for the request tracker",
+    with a link to the secrets for whoever may give one;
+  - the role: "Needs the right: <right>", as the navigation says it (`roles-permissions.md` R11), for the right to read
+    the page, then for the right of the feature.
 
-  The first three reasons and the pages ask one condition: for a role that has the right of a feature, as soon as the
-  project holds what the feature reads, its place is on its page if the table gives none of these three, and only then;
-  but every key of the profile is in the form of "Settings", whatever it needs. A role without the right is told so by
-  the table and the home page. "Settings" and "Learning" do not show it what only the administrator may do; the other
-  pages show their forms to every role that may read them, and HERMES refuses what the role may not send
+  The first three reasons say what the pages do: for a role that has the right of a feature, as soon as the project
+  holds what the feature reads, its place is on its page if the table gives none of these three, and only then; but
+  every key of the profile is in the form of "Settings", whatever it needs. A role without the right is told so by the
+  table and the home page. "Settings" and "Learning" do not show it what only the administrator may do; the other pages
+  show their forms to every role that may read them, and HERMES refuses what the role may not send
   (`roles-permissions.md` R10), as before.
 - **R4.** When the address of the page has `q`, the table keeps the features whose name or sentence holds every word of
   it, whatever the case and the accents. When it has `since`, the table keeps those that this version or a later one
@@ -95,7 +100,7 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 - **R8.** When the project was never read, the home page and the page "Features" say what fills the pages, whatever was
   answered to the tour. Without a token, it is the sentence of the home page for whoever has "own settings"
   (`skeleton.md` R8). With one, it is, for whoever may refresh: "Nothing was read yet: "Refresh", on the page "Work
-  items", reads the project and changes nothing in it.", with a link to this page.
+  items", reads the project and changes nothing in it.", with a link to this button.
 
 #### The table on the site (lot 2)
 
@@ -169,16 +174,17 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 
 #### When a feature is available
 
-- "Needs", in the catalogue below, says what a feature takes from the installation. *Plan*: the profile has `workQueues`
-  and `dependencies`. *Themes*: it has `dependencies.themes`. *Requests*: it names a request tracker. *Form*: HERMES is
-  not a demo, and the profile does not list its trackers in `product`, for which "Settings" has no form (`settings.md`
-  R2). *Base*: HERMES is not a demo, and `learning.record` is not off. *Milestones*, *history*: the connector has this
-  capability. *Writes*: HERMES may write to the delivery tracker, which neither a connector that only reads
-  (`providers.md` R38) nor the access "read" (`product.md` R7) allows.
-- "Right" says what it takes from the role, by the address that does what the feature says (`roles-permissions.md` R10):
-  *work items* is `workItems.write`, *project* `project.manage`, *links* `links.write`, *release notes*
-  `releaseNotes.write`, *settings* `settings.admin`. An empty cell is the right to read its page. A reader sees "Edit a
-  work item" with "Needs the right: Work items: write", and the tile of the home page does not promise it.
+- What a feature takes from the installation is a list of needs, those of `Need` in `Features.kt`, in the order of the
+  reasons of R3: that HERMES is not a demo; that "Settings" offers the entry of the applications menu to who asks
+  (`desktop.md` R5); that HERMES may write to the delivery tracker, which neither a connector that only reads
+  (`providers.md` R38) nor the access "read" (`product.md` R7) allows, or, for the dry run, to one of the two trackers;
+  that the connector gives the history; that the profile names a request tracker, has `dependencies`, `workQueues`,
+  `dependencies.themes` or `categorisation`, or does not turn `learning.record` off; that "Settings" has the form of
+  the profile, which a demo and a profile that lists its trackers in `product` do not have (`settings.md` R2); that the
+  request tracker has a key.
+- What it takes from the role is the right to read its page, then the right of the address that does what the feature
+  says (`roles-permissions.md` R10). A reader sees "Edit a work item" with "Needs the right: Work items: write", and
+  the tile of the home page does not promise it.
 - The availability is that of the installation, neither of its data nor of a failure. The timeline of the releases is
   available on a project without a milestone, whose page says that it has none; a base that did not open is said on the
   page "Learning".
@@ -190,72 +196,12 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 
 #### The catalogue
 
-The 57 features of 1.0.0, on which lot 1 is accepted. Those that come before lot 1 ends are added to it, with their
-version. Once the code holds the catalogue, this list leaves the spec. "The page" is what it shows under its title: a
-page that only says why it is empty does not have it.
+It is `FEATURES` of `Features.kt`, one line per feature: its page and the element of this page that it is, what it
+needs, the address that does what it says, those that serve it too, and the version that brought it when it came after
+1.0.0. Its name and its sentence are in the catalogues of the messages. 57 features have no version, those of 1.0.0.
 
-| Page | Feature | Place | Needs | Right |
-|---|---|---|---|---|
-| To do | Follow the work, queue by queue (`queues`) | the page | plan | |
-| | Copy the list for the team (`team-copy`) | the buttons "Copy for the team" and "Copy next developments and analyses" | plan | |
-| | Read the plan by release and theme (`by-release`) | panel "By release and theme" | plan | |
-| | Compare the plan with the capacity (`capacity`) | panel "Capacity" | plan | |
-| | Share the queues between initiatives (`initiatives`) | panel "Settings of this page" | plan | work items |
-| | Choose how many lines a queue shows (`queue-lines`) | panel "Settings of this page" | plan | work items |
-| Work items | Filter and search the work items (`backlog`) | the page | | |
-| | Read the project again (`refresh`) | the button "Refresh" | | |
-| | Edit a work item (`edit-item`) | "Edit" on each line | writes | work items |
-| | Edit several work items at once (`bulk-edit`) | the bar "Change the selected work items" | writes | work items |
-| | See where the work waits (`team-flow`) | panel "Team flow" | | |
-| | See what each blocked item waits for (`blockers`) | panel "Dependencies" | `dependencies` | |
-| | Find the stale and incomplete items (`hygiene`) | panel "Backlog hygiene" | | |
-| | Export the list as CSV (`backlog-csv`) | the link of the export | | |
-| Categorise | See what each work item lacks (`triage`) | the page | `categorisation` | |
-| | Give the work items what they lack (`categorise`) | the choices on each line | `categorisation`, writes | work items |
-| Themes | Follow the progress of each theme (`themes`) | the page | themes | |
-| | Read and copy the report of a theme (`theme-report`) | the list, the name of a theme | themes | |
-| | See in which order to take the themes (`theme-order`) | panel "Dependencies" | themes | |
-| | Create, rename and delete a theme (`theme-edit`) | panel "New theme", and each line | themes, writes | project |
-| Milestones | See when each release should end (`release-dates`) | the page | milestones | |
-| | See the releases on a timeline (`roadmap`) | panel "Roadmap" | milestones | |
-| | Open the dashboard of a release (`release-dashboard`) | the list, the name of a release | milestones | |
-| | Create a milestone, change its dates (`release-edit`) | panel "New milestone", and each line | milestones, writes | project |
-| | Read the whole history of the tracker (`read-history`) | the button "Read the history" | history | |
-| Release notes | Draft a release note from work items (`release-note`) | the page | | release notes |
-| | Export a release note as PDF (`release-note-pdf`) | the list, "PDF" on each draft | | |
-| Links | Follow each request and its work items (`links`) | the page | requests | |
-| | Link a request to its work items (`new-link`) | panel "New link" | requests | links |
-| | Rate a request for each stakeholder (`rate`) | "Edit" on each line | requests | links |
-| | Synchronise the requests alone (`sync-requests`) | the button "Synchronise the requests" | requests, and their key | project |
-| | Collect the ratings in a workbook (`workbook`) | panel "Workbook of the priorities" | requests | links |
-| | Export the links as CSV, PDF or table (`links-exports`) | panel "Exports" | requests | |
-| Synchronise | Synchronise everything (`sync`) | the page | | project |
-| | See the writes before they are made (`dry-run`) | the card of the dry run | writes, or `requestTracker.steeringSection` and its key | project |
-| History | See what each synchronisation did (`history`) | the page | | |
-| Report | Read the report of the week (`report`) | the page | | |
-| Learning | See what is kept of the history (`record`) | the page | base | |
-| | Save the base to a file, restore it (`save-base`) | section "Save the base to a file" | base | settings |
-| | Forget what was learned (`forget`) | the end of the page | not a demo | settings |
-| Settings | Change the settings of the project (`profile`) | the form of the profile | form | settings |
-| | Give the tokens of the trackers (`tokens`) | the form of the secrets | not a demo | |
-| | Encrypt the data with a passphrase (`encryption`) | section "Encryption" | not a demo | settings |
-| | Add HERMES to the applications menu (`menu-entry`) | section "Applications menu" | the window of the installed HERMES, on Linux, and no other machine (`desktop.md` R5) | |
-| Roles | Give each role its rights (`roles`) | the page | | |
-| | Share the pages, read-only, by a link (`share-link`) | section "Share link" | | |
-| Settings of the profile | Choose the language of the pages (`language`) | `language` | form | settings |
-| | Leave public holidays out of the dates (`holidays`) | `forecast.holidayCountry` | form | settings |
-| | List apart the items to raise (`flag-label`) | `weeklyReport.flagLabel` | form | settings |
-| | Learn from other projects (`learning-sources`) | `learning.sources` | form, base | settings |
-| | Ask the authors for what is missing (`author-reminders`) | `categorisation.reminders` | form, `categorisation`, writes | settings |
-| | Mark the requests to arbitrate (`arbitrate-label`) | `priorities.arbitrateLabel` | form, requests, writes | settings |
-| | Write the priorities in the work items (`steering-block`) | `priorities.steeringBlock` | form, `dependencies`, requests, writes | settings |
-| | Write the priorities in the requests (`steering-section`) | `requestTracker.steeringSection` | form, requests | settings |
-| From a terminal | Try HERMES on an invented project (`demo`) | `hermes --demo` | | none |
-| | Open HERMES to other machines (`network`) | `hermes --network` | | none |
-| | Apply the rules from a pipeline (`wall-e`) | `wall-e --profile PATH` | `dependencies`, writes | none |
-
-"Settings of the profile" lists what a key turns on: the place is the section of the form that holds the key, and the
-line names the key. The sentence of `author-reminders` says that WALL-E sends them.
+"Settings of the profile" has what one key of the profile turns on: the place of such a feature is the field of the
+key, and its line gives the key under the sentence. The sentence of `author-reminders` says that WALL-E sends them.
 
 #### The steps of the tour
 
@@ -323,21 +269,24 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
 
 - R1: every feature is there, once, under its page, for a reader as for the administrator
   (`FeaturesPageTest.kt::listsEveryFeatureUnderItsPage`).
-- R2: the link of each feature leads to an element of its page, in a demo and, for what a demo does not have, in a start
-  on a data folder (`FeaturesTest.kt::everyPlaceIsOnItsPage`); the panel opens and is outlined, in a browser
-  (`tools/layout_check.mjs`).
-- R3: the four reasons, in their order, for an administrator and a reader (`FeaturesTest.kt::saysTheFirstReason`); a
-  place of the pages is there when the table gives no reason of the installation, and only then, for the administrator,
-  on a tracker that HERMES writes to, on one that it only reads, on a profile that has the required keys only, and in a
-  demo (`FeaturesTest.kt::theTableAndThePagesAgree`).
-- R4: `FeaturesPageTest.kt::searchesWithoutCaseNorAccent`, `::keepsWhatCameSinceAVersion`, `::saysThatNothingMatches`.
-- R5: in the same installations, for an administrator, a reader and a shared view, no tile promises what is not
-  available, and none is left without a list or a reason (`HomePageTest.kt::listsWhatTheReaderCanDoHere`).
-- R6: the addresses of a start with and without a window, and the folded panels of every page in both installations of
-  R2, against the catalogue, both ways (`FeaturesTest.kt::everyAddressAndPanelHasItsFeature`,
-  `::everyKeyAndCommandExists`).
-- R7: `FeaturesTest.kt::theTextsKeepTheirBounds`, `::theQuotedWordsAreOnThePage`, `::aNewFeatureHasItsVersion`, in both
-  languages.
+- R2, R3: the link of each feature leads to an element of its page or to a page that shows more than why it is empty,
+  and a feature without a link has none; the links of the reasons lead to a field of "Settings". So it is for the
+  administrator, on a tracker that HERMES writes to, in the window of an installed HERMES; on one that it only reads; on
+  a profile that has the required keys only; in a demo (`FeaturesTest.kt::theTableAndThePagesAgree`). In a browser, each
+  element is in the window, in an open panel, with an outline (`tools/layout_check.mjs`, on the demo).
+- R3: the four reasons, in their order, with their links, for an administrator and a reader
+  (`FeaturesTest.kt::saysTheFirstReason`).
+- R4: `FeaturesPageTest.kt::searchesWithoutCaseNorAccent`, `FeaturesPageTest.kt::keepsWhatCameSinceAVersion`,
+  `FeaturesPageTest.kt::saysThatNothingMatches`.
+- R5: for an administrator, a reader and a shared view, on a whole profile, on one that has the required keys only for
+  a tracker that HERMES only reads, and in a demo, no tile promises what is not available, and none is left without a
+  list or a reason (`HomePageTest.kt::listsWhatTheReaderCanDoHere`).
+- R6: the addresses of a start with and without a window, against the catalogue, both ways
+  (`FeaturesTest.kt::everyAddressHasItsFeature`); the keys and the commands
+  (`FeaturesTest.kt::everyKeyAndCommandExists`); the folded panels of every page, in the installations of R2
+  (`FeaturesTest.kt::theTableAndThePagesAgree`).
+- R7: `FeaturesTest.kt::theTextsKeepTheirBounds`, `FeaturesTest.kt::theQuotedWordsAreOnThePage`,
+  `FeaturesTest.kt::aNewFeatureHasItsVersion`, in both languages.
 - R8: both pages without a token, with one, then after the refresh (`HomePageTest.kt::saysWhatFillsThePages`,
   `FeaturesPageTest.kt::saysWhatFillsThePages`).
 - R9: `FeaturesTest.kt::theTableOfTheSiteIsTheCatalogue`.
@@ -383,18 +332,20 @@ Acceptance, by the owner:
 
 ### Design
 
-- `app/.../Features.kt` holds the catalogue: `Feature(id, page, action, others, element, needs, since)`. `action` is the
-  address that does what the feature says, and gives its right by `permissionFor`; `others` are its other addresses
-  (R6). The texts are `feature.<id>.name` and `feature.<id>.what` of `messages.properties`, in both languages.
-- `Here`, in the same file, is what the installation allows: the start, the delivery tracker and its capabilities, the
-  profile. It has one property for each condition of "Needs", and `lacks(feature)` gives the reason or nothing. The
-  pages ask these properties for what they show, in place of the test that each writes today. The right is no part of
-  it: the table and the tiles ask the viewer, last.
-- `fold()` of `Theme.kt` takes the identifier of its panel, which it did not have; the other elements that a feature
-  names get one. `app.css` outlines `:target` as it does the focus; one line of `app.js` opens the panel that the
-  address names.
-- `app/.../FeaturesPage.kt` answers `GET /features`. `HomePage.kt` takes its lists from the catalogue, and the 26 texts
-  `home.<page>.do` go away. Both show the sentence of R8.
+- `Features.kt` holds the catalogue: `Feature(id, page, element, needs, action, others, key, command, since)`. `action`
+  is the address that does what the feature says, as the routes write it, and gives its right by `permissionFor`;
+  `others` are the other addresses that serve it (R6).
+- `Here`, in the same file, is how the installation stands: the start, the two trackers as it built them, the profile,
+  and whether the project was read. It holds or lacks each `Need`, and `refuses(feature, viewer)` gives the first
+  reason, or nothing: the first need that is lacking, in the order of `Need`, then the first right. `Main.kt` builds it
+  at each request for the two pages.
+- `fieldOf(key)` of `SettingsPage.kt` names the field of a key, for the links of that page to what was refused
+  (`settings.md` R3) as for those of the table.
+- `fold()` of `Theme.kt` asks for the identifier of its panel, so that no panel comes without one; with several
+  trackers, the name of the tracker ends it. The other elements that a feature names have theirs in their page.
+  `app.css` outlines `:target` as it does the focus; `app.js` opens the panels that hold what the address names.
+- `FeaturesPage.kt` answers `GET /features`, and says what fills the pages (R8) for the home page too, whose lists come
+  from the catalogue (`HomePage.kt`).
 - `app/.../Tour.kt` holds the steps, the answers of a role and `POST /features/tour`. `RoleGate` puts the step in the
   `Viewer` of a `GET` whose path is that of its page, as it does the state of the dry run, and `page()` of `Theme.kt`
   shows the card above the content: no page knows the tour.
@@ -438,15 +389,16 @@ keys may all be absent:
 | `POST /features/tour`, `step=<id>` or `step=over` | none | keeps the step, then opens its page; over, opens the page of the step that was reached, or the home page (R12, R14) |
 | `POST /features/tips`, `tip=<id>&answer=show`, `later` or `over`; or `tips=on`, `off` | none | keeps the answer, then opens the place of the feature, the home page or `/features` (R17, R20) |
 
-The rule of `CLAUDE.md` that covers what R6 cannot see: "A change that a person sees has its line in the catalogue
-(`Features.kt`), its texts still true, and its line on the site."
+What R6 cannot see is a rule for whoever changes HERMES: "A change that a person sees has its line in the catalogue
+(`Features.kt`), its texts still true, and its line on the site." It is proposed for `CLAUDE.md`, where the owner
+decides.
 
 ### Traceability
 
 | Req. | Code | Tests |
 |------|------|-------|
 | R1, R4 | `app/FeaturesPage.kt` | `FeaturesPageTest.kt` |
-| R2, R3, R6, R7 | `app/Features.kt`, `app/Theme.kt`, `assets/app.css`, `assets/app.js` | `FeaturesTest.kt`, `tools/layout_check.mjs` |
+| R2, R3, R6, R7 | `app/Features.kt`, `app/Theme.kt` and the pages, for the identifiers, `assets/app.css`, `assets/app.js` | `FeaturesTest.kt`, `tools/layout_check.mjs` |
 | R5, R8, R15 | `app/HomePage.kt`, `app/FeaturesPage.kt` | `HomePageTest.kt`, `FeaturesPageTest.kt`, `TipsTest.kt` |
 | R9 | `docs/about/features.md` | `FeaturesTest.kt` |
 | R10 to R14, R21 | `app/Tour.kt`, `app/RoleGate.kt`, `app/Theme.kt` | `TourTest.kt`, `tools/layout_check.mjs` |
@@ -477,7 +429,14 @@ Chosen on 2026-12-27, for the owner to approve:
 - **"Tip", not "reminder".** The reminders of HERMES are the comments that WALL-E writes to the authors (`ci-robot.md`,
   `categorisation.reminders`).
 - **What the tests of R6 do not see**: a button added to a form that exists, a key of the profile, a sentence that went
-  stale. Comparing every button would list what no person would look for; a rule of `CLAUDE.md` covers the three.
+  stale. Comparing every button would list what no person would look for; the rule of § Interfaces is for the three.
+- **The pages keep their own conditions, and a test compares them with the table** (R3). A page asks the profile for
+  the very part that it then reads; a condition held in one place would double that question.
+  `theTableAndThePagesAgree` opens every page in four installations, and fails when one side changes alone.
+- **A name that leads into "Settings" leads to the field of its key**, by the identifiers that the page gives its
+  fields for the links to what was refused (`settings.md` R3).
+- **The right to read the page is named before that of the feature** (R3): whoever got the second alone would be sent
+  to a page that they may not open.
 - **What is not available stays in the table and leaves the home page.** The table is where one looks for what exists; a
   tile says what can be done now. A shared view lists what it can do, and no more. Reasons that hold for everybody come
   before the right (R3): a reader who asked for the right to edit a tracker that HERMES only reads would gain nothing.
@@ -520,20 +479,19 @@ For the owner, each with what this spec proposes:
 
 ### Impacts on existing specs
 
-- [`skeleton.md`](skeleton.md): R8 (the home page also says that nothing was read yet; the tour waits for the token),
-  R11 (the lists of the tiles come from the catalogue; the link to "Features").
-- [`application-theme.md`](application-theme.md): R4 (a page outside the navigation), R11 (each folded panel has an
-  identifier; the outline of the element that an address names), R17 (the layout check walks the tour), R28 (the first
-  screens are measured without the tour).
-- [`roles-permissions.md`](roles-permissions.md): R5 (the first administrator takes the answers over), R10 and its table
-  (three addresses that ask for no right).
-- [`exports-and-sharing.md`](exports-and-sharing.md): R11 (`/features` is not part of a shared view, whose tiles list
-  what it can do).
+Lot 1 changed [`skeleton.md`](skeleton.md) R8 and R11, [`application-theme.md`](application-theme.md) R6, R11 and R17,
+[`roles-permissions.md`](roles-permissions.md) R10 and [`exports-and-sharing.md`](exports-and-sharing.md) R11. Still
+to come:
+
+- Lot 2: [`user-pages.md`](user-pages.md), R1 to R3 (the fifth page), with `docs-site.json`, the README and its test.
+- Lots 3 and 4: [`skeleton.md`](skeleton.md), R8 (the tour waits for the token).
+- [`application-theme.md`](application-theme.md): R17 (the layout check walks the tour), R28 (the first screens are
+  measured without the tour).
+- [`roles-permissions.md`](roles-permissions.md): R5 (the first administrator takes the answers over), R10 and its
+  table (two addresses that ask for no right).
 - [`desktop.md`](desktop.md): R5 (its proposal stands above the card of the tour, and a tip waits for its answer).
 - [`storage.md`](storage.md): R17 (the setting `guide:<role>`).
 - [`dry-run.md`](dry-run.md): the test of R1 lists the forms of HERMES, two more; R7 (a tip reads its note in the
   history).
 - [`insights.md`](insights.md): R3, once the home page shows insights.
 - [`product.md`](product.md): R47 and R48 (the table and the page "Product" say the same reasons).
-- [`user-pages.md`](user-pages.md): R1 to R3 (the fifth page), with `docs-site.json`, the README and its test.
-- `CLAUDE.md`: the rule of § Interfaces.

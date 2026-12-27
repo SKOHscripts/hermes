@@ -66,6 +66,9 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
 private val RULES = PROFILE_RULES.associateBy { it.key }
+
+/** The identifier of the field of [key] on the page: its box when the key holds others, its value otherwise. */
+internal fun fieldOf(key: String): String = (if (RULES[key]?.type == ValueType.OBJECT) "has:" else "v:") + key
 private val PRETTY = Json { prettyPrint = true }
 
 /** What the field of [rule] shows for the profile [json] (settings R2): a list as one text per line, nothing for a key the profile leaves out. */
@@ -183,7 +186,10 @@ internal fun checkKeyring(path: String, product: Product, env: Map<String, Strin
 /** What the settings page says of the encryption of the installation (encryption R9, R11): how to encrypt one in clear, and the passphrase of an encrypted one. */
 private fun FlowContent.encryption(door: Door) {
     val directory = "${door.directory}"
-    h2 { +message("settings.encryption") }
+    h2 {
+        id = "encryption"
+        +message("settings.encryption")
+    }
     if (door.state !is DoorState.Unlocked) {
         p { +message("settings.encryption.clear", directory) }
         p { a(href = "/protect", classes = LINK_BUTTON) { +message("settings.encryption.encrypt") } }
@@ -283,7 +289,10 @@ private const val PROFILE_FORM = "profile"
 
 /** The fields of the secrets (settings R5): where each comes from, a field that never shows it, and its box "Clear". */
 private fun FlowContent.secretFields(states: List<Pair<Secret, SecretState>>) {
-    h2 { +message("settings.secrets") }
+    h2 {
+        id = "secrets"
+        +message("settings.secrets")
+    }
     for ((secret, found) in states) {
         p {
             val state = when (found) {
@@ -383,7 +392,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                 ul {
                     for ((key, found) in problems) {
                         li {
-                            a(href = "#${if (RULES[key]?.type == ValueType.OBJECT) "has" else "v"}:$key") { code { +key } }
+                            a(href = "#${fieldOf(key)}") { code { +key } }
                             +": ${found.map { it.substringAfter(": ") }.distinct().joinToString("; ")}"
                         }
                     }

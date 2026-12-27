@@ -133,7 +133,7 @@ set of rights, and a page that a role may not use says so instead of acting.
 
   | Address | Reading (`GET`) | Writing (`POST`) |
   |---|---|---|
-  | `/` | none | |
+  | `/`, `/features` (`feature-guide.md` R1) | none | |
   | `/login`, `/login/setup`, `/logout` | none | none |
   | `/unlock` (`encryption.md` R3) | none | none |
   | `/roles` and under | `settings.admin` | `settings.admin` |

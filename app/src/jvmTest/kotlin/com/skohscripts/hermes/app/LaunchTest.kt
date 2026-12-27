@@ -13,9 +13,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
-import io.ktor.server.application.plugin
-import io.ktor.server.routing.RoutingRoot
-import io.ktor.server.routing.getAllRoutes
 import java.io.File
 import java.net.Socket
 import java.nio.file.Files
@@ -76,11 +73,10 @@ class LaunchTest {
     fun everyAddressAsksForARight() = runTest {
         val running = assertIs<Launch.Running>(run("--profile", exampleProfile()))
         try {
-            val served = running.server.application.plugin(RoutingRoot).getAllRoutes().mapNotNull { Regex("(.*?)/?\\(method:(\\w+)\\)").matchEntire("$it".replace("/(static-content)", ""))?.destructured }
-                .map { (path, method) -> "$method ${path.ifEmpty { "/" }}" to permissionFor(HttpMethod.parse(method), path.ifEmpty { "/" }) }
+            val served = running.addresses().map { it to permissionFor(HttpMethod.parse(it.substringBefore(' ')), it.substringAfter(' ')) }
             assertEquals(
                 mapOf(
-                    null to "GET /, GET /assets/{...}, GET /login, GET /shared/{token}, GET /unlock, POST /login, POST /login/setup, POST /logout, POST /unlock",
+                    null to "GET /, GET /assets/{...}, GET /features, GET /login, GET /shared/{token}, GET /unlock, POST /login, POST /login/setup, POST /logout, POST /unlock",
                     Permission.OWN_SETTINGS to "GET /settings, POST /settings/secrets",
                     // Choosing how the installation is protected and changing its passphrase are the administrator's (encryption R9, R11),
                     // as are forgetting, saving and restoring the learning base (machine-learning R8, R44).

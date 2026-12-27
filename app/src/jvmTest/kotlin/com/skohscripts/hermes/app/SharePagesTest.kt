@@ -85,7 +85,7 @@ class SharePagesTest {
         val admin = client.signIn("Admin", "admin-password")
         val empty = client.page("/roles", admin).bodyAsText()
         assertParts(
-            empty, "<h2>Share link</h2>", "<p class=\"empty\">No share link: nobody reads HERMES without a role.</p>",
+            empty, "<h2 id=\"share-link\">Share link</h2>", "<p class=\"empty\">No share link: nobody reads HERMES without a role.</p>",
             "<p>HERMES answers on this machine only: start it with --network for the link to open elsewhere.</p>", "<form action=\"/roles/share\" method=\"post\">",
             "<input type=\"text\" name=\"base\" value=\"\" size=\"40\">", "<button name=\"action\" type=\"submit\" value=\"save\">Save the address</button>",
             "<button name=\"action\" type=\"submit\" value=\"create\">Create a new link</button>",
@@ -161,7 +161,7 @@ class SharePagesTest {
         }
         for (path in listOf("/milestones", "/themes", "/themes/any")) assertTrue(sharedOpens(HttpMethod.Get, path), path)
 
-        for (closed in listOf("/to-do", "/roles", "/links/import", "/work-items/1/edit", "/roles/export.json", "/other")) {
+        for (closed in listOf("/to-do", "/features", "/roles", "/links/import", "/work-items/1/edit", "/roles/export.json", "/other")) {
             val refused = client.page(closed, view)
             assertEquals(HttpStatusCode.Forbidden, refused.status, closed)
             assertParts(refused.bodyAsText(), "<p>A shared view only reads: this address is not part of it.</p>", "<p role=\"note\">Read-only view, shared by a link.</p>")

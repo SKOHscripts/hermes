@@ -86,6 +86,7 @@ import kotlinx.html.tr
 import kotlinx.html.textInput
 import kotlinx.serialization.json.Json
 import java.time.Instant
+import kotlinx.html.id
 
 /**
  * The links of a project in the local store (links R1), in the order of the request numbers.
@@ -392,7 +393,12 @@ internal fun Application.linksPage(
                         message("links.heading"),
                         line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
                         // The sync of every request stands beside the title, as the refresh of the other pages.
-                        actions = if (requests == null) null else ({ form(action = "/links/sync", method = FormMethod.post) { button(type = ButtonType.submit) { +message("links.sync") } } }),
+                        actions = if (requests == null) null else ({
+                            form(action = "/links/sync", method = FormMethod.post) {
+                                id = "sync-requests"
+                                button(type = ButtonType.submit) { +message("links.sync") }
+                            }
+                        }),
                     )
                     lastNotice(shown)
                     if (!configured) {
@@ -402,7 +408,7 @@ internal fun Application.linksPage(
                     if (requests == null) p { +message("links.noKey") }
                     // The form of a new link stands above the tables, where the main button of the page is in sight
                     // (links R3, application-theme R28): folded when the page has links to show, open when it has none.
-                    fun newLink(open: Boolean) = fold(message("links.new"), message("links.new.holds"), open) {
+                    fun newLink(open: Boolean) = fold("new-link", message("links.new"), message("links.new.holds"), open) {
                         form(action = "/links", method = FormMethod.post) {
                             p {
                                 label {
@@ -423,7 +429,7 @@ internal fun Application.linksPage(
                         }
                     }
                     if (recorded.isEmpty()) {
-                        empty(message("links.empty"))
+                        empty(message("links.empty"), id = "links")
                         newLink(open = true)
                     } else {
                         figures(linkStats(rows), recorded.count { it.syncedAt == null }, query)
@@ -436,7 +442,7 @@ internal fun Application.linksPage(
                                 a(href = query.with(LinkFilters())) { +message("links.all") }
                             }
                         }
-                        if (listed.isEmpty()) empty(message("links.noMatch"))
+                        if (listed.isEmpty()) empty(message("links.noMatch"), id = "links")
                         if (query.view == LinkView.WORK_ITEMS) {
                             val targeted = linkedWorkItems(recorded, listed.map { it.link }, profile.requestTracker?.solvableStatuses.orEmpty())
                             if (targeted.isNotEmpty()) {
@@ -445,9 +451,9 @@ internal fun Application.linksPage(
                                 empty(message("links.workItems.none"))
                             }
                         } else {
-                            for ((name, group) in groupRows(listed, query.byVersion)) {
+                            groupRows(listed, query.byVersion).forEachIndexed { index, (name, group) ->
                                 val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
-                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders)
+                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders, id = "links".takeIf { index == 0 })
                             }
                         }
                     }
@@ -732,7 +738,8 @@ private fun FlowContent.linkTable(
     query: LinkQuery,
     canSync: Boolean,
     stakeholders: List<Stakeholder>,
-) = cardTable(caption) {
+    id: String?,
+) = cardTable(caption, id = id) {
     val owner = stakeholders.first { it.owner }.id
     val back = query.query
     thead {

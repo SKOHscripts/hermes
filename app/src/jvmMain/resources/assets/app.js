@@ -8,10 +8,19 @@
   try {
     const [path, y] = JSON.parse(sessionStorage.getItem(KEY) || "[]");
     sessionStorage.removeItem(KEY);
-    if (path === location.pathname) scrollTo(0, y);
+    if (path === location.pathname && !location.hash) scrollTo(0, y);
   } catch (e) { /* no storage, or a value that is not ours */ }
   // A page marked "data-top" says at its top what its forms did.
   addEventListener("submit", () => keep(document.querySelector("main[data-top]") ? 0 : scrollY));
+  // Opens the folded panel that the address names, or that holds what it names (docs/spec/feature-guide.md R2).
+  const reveal = () => {
+    const place = location.hash && document.getElementById(location.hash.slice(1));
+    if (!place) return;
+    for (let panel = place.closest("details"); panel; panel = panel.parentElement.closest("details")) panel.open = true;
+    place.scrollIntoView();
+  };
+  addEventListener("hashchange", reveal);
+  reveal();
   // Shows what is typed in a passphrase field, and hides it again (docs/spec/encryption.md, § Non-functional requirements).
   for (const button of document.querySelectorAll("button[data-shows]")) {
     const field = document.getElementById(button.dataset.shows);

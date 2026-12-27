@@ -385,8 +385,11 @@ with their labels and their description, the refresh, and every write of the dep
 The entries are grouped by run, the last one open; a failure stays there after its notice is gone. The rules are
 in the [history specification](../spec/history.md).
 
-HERMES opens on its home page: one tile per page, with what the page is for and what you can do there, and a link
-to this documentation. "Home", first in the navigation of every page, brings you back to it.
+HERMES opens on its home page: one tile per page, with what the page is for and the first things that you can do there,
+as your project and your role allow, and a link to this documentation. "Home", first in the navigation of every page,
+brings you back to it. "All the features", beside its title, opens the page "Features": everything HERMES can do, page
+by page. The name of a feature leads to its place; when the feature is not available, its line says what it needs, a
+key of your profile or a right for example. You can search the table, or keep what the last version brought.
 
 The navigation has two rows. The first holds "Home" and five headings: "Work items" (To do, Work items, Categorise,
 Themes), "Releases" (Milestones, Release notes), "Links" (Links, Synchronise, History), "Report" and "Settings"

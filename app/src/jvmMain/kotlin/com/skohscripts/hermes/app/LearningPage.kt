@@ -62,6 +62,7 @@ import java.nio.CharBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
+import kotlinx.html.id
 
 /** A size of file as a page shows it, in units of a thousand: "512 B", "2.1 kB", "16.0 MB". */
 internal fun fileSize(bytes: Long): String = when {
@@ -297,7 +298,10 @@ internal fun Application.learningPage(
                         empty(message("learning.models.none"))
 
                         if (record != null && held != null && administers) {
-                            h2 { +message("learning.save.heading") }
+                            h2 {
+                                id = "save-base"
+                                +message("learning.save.heading")
+                            }
                             p { +message("learning.save.intro") }
                             if (!record.encrypted) {
                                 p { +message("learning.save.clear") }
@@ -339,7 +343,10 @@ internal fun Application.learningPage(
                         // The form is the administrator's, as its address, and names what it deletes: a base that
                         // cannot be read has no form.
                         if ((held != null || record == null) && administers) {
-                            h2 { +message("learning.forget.heading") }
+                            h2 {
+                                id = "forget"
+                                +message("learning.forget.heading")
+                            }
                             p { +message("learning.forget.intro") }
                             form(action = "/learning/forget", method = FormMethod.post) {
                                 p {

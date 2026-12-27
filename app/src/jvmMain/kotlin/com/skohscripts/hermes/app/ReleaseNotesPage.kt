@@ -172,9 +172,9 @@ internal fun Application.releaseNotesPages(
                     header(message("releaseNotes.heading"))
                     p { +message("releaseNotes.intro") }
                     if (drafts.isEmpty()) {
-                        empty(message("releaseNotes.none"))
+                        empty(message("releaseNotes.none"), id = "drafts")
                     } else {
-                        cardTable(message("releaseNotes.heading"), captioned = false) {
+                        cardTable(message("releaseNotes.heading"), captioned = false, id = "drafts") {
                             thead { tr { for (column in listOf("title", "parents", "sections", "state", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
                             tbody {
                                 for (note in drafts) {

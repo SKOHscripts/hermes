@@ -128,10 +128,10 @@ class ToDoPageTest {
         assertEquals(0, reads)
         assertEquals(emptyList(), errors)
         // Under the plan, the folded panels: the view by release, the capacity, the settings with the two forms.
-        val panels = Regex("<details class=\"fold\"><summary>([^<]+) <span class=\"muted\">([^<]+)</span></summary>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        val panels = Regex("<details class=\"fold\" id=\"[a-z-]+\"><summary>([^<]+) <span class=\"muted\">([^<]+)</span></summary>").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
         assertEquals(listOf("By release and theme", "Capacity", "Settings of this page"), panels.map { it.first })
         assertEquals("lines per queue, priorities by initiative", panels.last().second)
-        assertTrue(html.indexOf("<div id=\"plan-copy\"") < html.indexOf("<details class=\"fold\">"))
+        assertTrue(html.indexOf("<div id=\"plan-copy\"") < html.indexOf("<details class=\"fold\""))
         val settings = html.substringAfter("<summary>Settings of this page").substringBefore("</details>")
         assertTrue("action=\"/to-do/limit\"" in settings && "action=\"/to-do/initiatives\"" in settings, settings)
         assertFalse("<details open" in html)
@@ -175,7 +175,7 @@ class ToDoPageTest {
     fun refreshesTheCacheFromThePage() = pages { client ->
         val never = client.get("/to-do").bodyAsText()
         assertTrue("on gitlab.example.org · never refreshed</p>" in never, never)
-        assertTrue("<form action=\"/refresh?back=%2Fto-do\" method=\"post\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>" in never, never)
+        assertTrue("<form action=\"/refresh?back=%2Fto-do\" method=\"post\" id=\"refresh\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>" in never, never)
         val answer = client.post("/refresh")
         assertEquals(HttpStatusCode.SeeOther, answer.status)
         assertEquals("/to-do", answer.headers[HttpHeaders.Location])

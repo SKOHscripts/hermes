@@ -77,9 +77,10 @@ no value of its own and nothing fetched from elsewhere.
   its line, the path of a file, breaks. A card of the application, the card of a table and a group of fields, has
   the hairline edge of the theme's cards (theme R12). Under its title, a page that reads the project names it and
   its tracker in one line, in the secondary colour.
-- **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was followed,
-  it is shown at the scroll position it was left at (CFG-35). "Settings" is shown from its top after one of its forms:
-  that is where it says what was saved and what was refused (`settings.md` R3).
+- **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was followed, it
+  is shown at the scroll position it was left at (CFG-35), unless the address names a place of the page. "Settings" is
+  shown from its top after one of its forms: that is where it says what was saved and what was refused (`settings.md`
+  R3).
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and loses
   its boxes and its fields, and the links to an edit page go with them. A folded panel or a menu (R13) that holds
   such forms and neither a link nor a table goes with them: its name would open on nothing. The gate refuses them in
@@ -143,8 +144,10 @@ no value of its own and nothing fetched from elsewhere.
   `backlog.md` R15; the dashboard of a version, `forecast.md` R17). "Categorise" has its figures too
   (`categorisation.md` R10), as have the overview of the themes, which folds the form of a new theme at its end, and
   the report of a theme (`themes.md` R4, R8, R11). When a page folds a part, the part is a folded panel of the
-  theme: a title, then a line in the secondary colour that says what the panel holds. The folded panels come after
-  the content ("To do", `work-queues.md` R22, R38 to R40; "Milestones", `backlog.md` R15, `forecast.md` R28), or
+  theme: a title, then a line in the secondary colour that says what the panel holds, and, but for the runs of
+  "History" and the sections of "Settings", an identifier by which an address leads to it (`feature-guide.md` R2). The
+  folded panels come after the content ("To do", `work-queues.md` R22, R38 to R40; "Milestones", `backlog.md` R15,
+  `forecast.md` R28), or
   above the list when the content is a list without an end in sight: between the filters and the list on "Work
   items" (`backlog.md` R1, R6), above the table on "Themes" (`dependencies.md` R37). Panels that follow one
   another above a list stand side by side on one row, each as wide as the others and never narrower than
@@ -162,6 +165,9 @@ no value of its own and nothing fetched from elsewhere.
   period as the line under them (`weekly-report.md` R7).
   Under the title of a page, the sentence that says nothing is there yet ("Nothing was synchronised yet.") stands
   in a frame in dashes, as wide as the page, in the place of what will come.
+  The element that the address of a page names, a panel or not, has the outline of the focus, and the script of the page
+  opens the panels that hold it; the content that the skip link leads to (R26) has none, since it is the whole page. A
+  list that is empty leaves its identifier to the sentence that says so.
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
   count in the monospace and the active one pressed, whose segments wrap too when the page is narrower than the row;
@@ -254,8 +260,9 @@ no value of its own and nothing fetched from elsewhere.
   opens every page of the navigation of the demo in a browser at 360, 683, 960, 1280 and 1920 px, as the demo gives
   them, with the long contents above written into their tables, then with every menu and every form of a row
   opened, and fails when a page, or the card of one of the four tables of R16, scrolls sideways; a form opened in a
-  row may scroll its card, never the page. CI runs it on the packaged application it starts on the demo (`build.md`
-  R8).
+  row may scroll its card, never the page. It opens the table of the features at the same widths, and follows each of
+  its links to an element of a page (`feature-guide.md` R1, R2). CI runs it on the packaged application it starts on the
+  demo (`build.md` R8).
 - **R18.** A page whose main content is a table of eight columns or more, "Work items", "Milestones" and "Themes",
   is as wide as the window up to 100rem; the other pages keep 76rem. Its header, its figures, its panels and its
   table share the same edges, and its figures do not spread: each is 14rem wide at most, so that a number stays
@@ -514,7 +521,8 @@ no value of its own and nothing fetched from elsewhere.
   "Milestones", the dashboard of a version, "Categorise", "Themes", the report of a theme, "Links", "Synchronise",
   its preview, "Writes held back", "History" and "Report" looked at in Chromium at 1280 and 360 px, light and dark,
   on the demo (manual check, listed in the pull request); a figure whose name is a link, by the test of `links.md`
-  R17; the figures of the report, by the test of `weekly-report.md` R7.
+  R17; the figures of the report, by the test of `weekly-report.md` R7; the identifiers of the panels, their outline and
+  their opening, by the checks of `feature-guide.md` R2.
 - R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
   the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the day a text starts with in
   the monospace, the rest as text (`ThemeTest.kt::writesTheDayOfATextInTheMonospace`); the stylesheet lets the line
@@ -741,14 +749,16 @@ no value of its own and nothing fetched from elsewhere.
   card that scrolls, the wide page (`body.page-data`), the grid of the forms (R19), by the elements of a form and
   without a class but `filters-send`, the piece of a line of filters that holds the search and its button.
 - `assets/app.js`: marks the card of a table that fits it (`data-fits`), on load and when the card or the table
-  changes size, so that its header stays against the window and the menu of a row opens over the page (R17).
+  changes size, so that its header stays against the window and the menu of a row opens over the page (R17); opens, on
+  load and when the address changes, the panels that hold the element it names (R11).
 - `tools/layout_check.mjs`: a Node script on `playwright-core`, or `playwright`, and the browser of the machine
   (`CHROME_PATH`, else the installed Chrome, else the one of the library); it takes the address of an application
   started on the demo, finds the pages in its navigation and on its home page, opens them at the five widths,
   writes the long contents of R17 into the tables and opens the folded panels for its second pass, opens every
   other `details` element, the menus and the forms of a row, for a third pass that measures the page alone, after
   it took from the menus the name they share, which would keep one of them open at a time, and lists each page or
-  card that scrolls sideways with the number of pixels. It also lists a page that answers with another address, a
+  card that scrolls sideways with the number of pixels. The home page leads it to the table of the features, whose
+  places it follows last. It also lists a page that answers with another address, a
   sign-in or a first start, and a table of R16 without a row, which would measure nothing. Exit status 1 when it
   lists something, 2 when it cannot run or when the navigation lacks one of the four pages of R16.
 - `tools/package.json` and `tools/package-lock.json`: the one dependency of that script, `playwright-core` at an

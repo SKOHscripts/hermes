@@ -372,7 +372,7 @@ internal fun FlowContent.roadmap(releases: Releases, of: Reached) {
             placed.rows.count { it.late }.takeIf { it > 0 }?.let { message("roadmap.holds.late", it) },
         ).joinToString(" · ")
     }
-    fold(message("roadmap.heading"), holds, tracker = of.name) { roadmapBody(releases, of) }
+    fold("roadmap", message("roadmap.heading"), holds, tracker = of.name) { roadmapBody(releases, of) }
 }
 
 private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {

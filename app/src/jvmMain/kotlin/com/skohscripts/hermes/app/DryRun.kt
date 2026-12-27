@@ -57,6 +57,7 @@ import kotlinx.html.thead
 import kotlinx.html.tr
 import kotlinx.html.ul
 import java.time.Instant
+import kotlinx.html.id
 
 /** The key of the mode among the settings of a project (dry-run R2). */
 internal const val DRY_RUN = "dryRun"
@@ -220,6 +221,7 @@ private fun P.projectLine(of: Reached) = +message("page.projectLine", of.profile
 
 /** The state of the mode in a card, as a chip beside its name, with its button, on the page "Synchronise" (dry-run R4). */
 internal fun FlowContent.dryRunState(forced: Boolean, on: Boolean, delivery: DeliveryTrackerSettings) = section("card state") {
+    id = "dry-run"
     h2 {
         +"${message("dryRun.name")} "
         // An outline while nothing is written: the state to have in mind before reading what follows.

@@ -11,6 +11,7 @@ import kotlinx.html.Tag
 import kotlinx.html.ThScope
 import kotlinx.html.caption
 import kotlinx.html.div
+import kotlinx.html.id
 import kotlinx.html.progress
 import kotlinx.html.role
 import kotlinx.html.span
@@ -100,9 +101,11 @@ internal class Column<R>(
 /**
  * The card of a table of data (application-theme R17): a region that the keyboard reaches, with the [name] of the
  * table, its caption or the heading it follows. The card scrolls sideways when its table lacks room, and the page
- * does not. A page wraps with it a table that it still writes by hand.
+ * does not. A page wraps with it a table that it still writes by hand. [id] is its place, for a table that a feature leads
+ * to (feature-guide R2).
  */
-internal fun FlowContent.tableCard(name: String, content: DIV.() -> Unit) = div(TABLE_CARD) {
+internal fun FlowContent.tableCard(name: String, id: String? = null, content: DIV.() -> Unit) = div(TABLE_CARD) {
+    id?.let { this.id = it }
     role = "region"
     tabIndex = "0"
     attributes["aria-label"] = name
@@ -113,7 +116,7 @@ internal fun FlowContent.tableCard(name: String, content: DIV.() -> Unit) = div(
  * A table that a page writes by hand, in its card (application-theme R17): [name] names the card, and is the
  * caption of the table unless the heading that precedes the table already says it ([captioned]).
  */
-internal fun FlowContent.cardTable(name: String, captioned: Boolean = true, content: TABLE.() -> Unit) = tableCard(name) {
+internal fun FlowContent.cardTable(name: String, captioned: Boolean = true, id: String? = null, content: TABLE.() -> Unit) = tableCard(name, id) {
     table {
         if (captioned) caption { +name }
         content()
@@ -127,11 +130,11 @@ internal fun FlowContent.cardTable(name: String, captioned: Boolean = true, cont
  * precedes the table says what it is. [row] writes an attribute of the row of an item.
  */
 internal fun <R> FlowContent.dataTable(
-    columns: List<Column<R>>, rows: Iterable<R>, caption: String? = null, name: String? = caption, row: (TR.(R) -> Unit)? = null,
+    columns: List<Column<R>>, rows: Iterable<R>, caption: String? = null, name: String? = caption, id: String? = null, row: (TR.(R) -> Unit)? = null,
 ) {
     val folding = columns.filter { it.rank != null && !it.said }
     require(folding.isEmpty() || columns.count { it.kind == Kind.MAIN } == 1) { "the columns that fold need one main column" }
-    tableCard(requireNotNull(name) { "a table of data has a caption or a name" }) {
+    tableCard(requireNotNull(name) { "a table of data has a caption or a name" }, id) {
         table {
             if (caption != null) caption { +caption }
             thead {

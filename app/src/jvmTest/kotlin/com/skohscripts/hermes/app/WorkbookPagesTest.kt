@@ -229,7 +229,7 @@ class WorkbookPagesTest {
         stored()
         val html = client.get("/links?batch=Batch+A").bodyAsText()
         assertParts(
-            html, "<details class=\"fold\"><summary>Workbook of the priorities <span class=\"muted\">No workbook was imported yet.</span></summary>",
+            html, "<details class=\"fold\" id=\"workbook\"><summary>Workbook of the priorities <span class=\"muted\">No workbook was imported yet.</span></summary>",
             "<a href=\"/links/export.xlsx?batch=Batch+A\">Export the links as a workbook</a>",
             "<form action=\"/links/import\" enctype=\"multipart/form-data\" method=\"post\">", "<input type=\"file\" name=\"workbook\" accept=\".xlsx\" required=\"required\">",
             "<button type=\"submit\">Import the workbook</button>",

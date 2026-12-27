@@ -59,6 +59,11 @@ kotlin {
     }
 }
 
+// FeaturesTest reads the options of WALL-E there: undeclared, a change of that file alone would take the result of the build cache.
+tasks.withType<Test>().configureEach {
+    inputs.file("../wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 // Application image (docs/spec/build.md R6): jlink then jpackage, the JDK's own tools from the Java 21 toolchain.
 val jdkHome = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
     .map { it.metadata.installationPath.asFile.absolutePath }
