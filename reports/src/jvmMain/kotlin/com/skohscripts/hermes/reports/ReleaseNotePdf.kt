@@ -6,6 +6,9 @@ import com.openhtmltopdf.util.XRLog
 import com.skohscripts.hermes.core.releasenotes.COMPONENT_FIELDS
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import org.commonmark.ext.gfm.tables.TablesExtension
+import org.commonmark.node.AbstractVisitor
+import org.commonmark.node.Image
+import org.commonmark.node.Text
 import org.commonmark.parser.Parser
 import org.commonmark.renderer.html.HtmlRenderer
 import org.jsoup.Jsoup
@@ -29,7 +32,15 @@ class NotePdfTexts(
 )
 
 private val EXTENSIONS = listOf(TablesExtension.create())
-private val PARSER = Parser.builder().extensions(EXTENSIONS).build()
+
+// GitLab writes the size of an image right after it, {width=600 height=400}: attributes, not a text (release-notes R13).
+private val IMAGE_ATTRIBUTES = Regex("^\\{[^}]*}")
+private val WITHOUT_ATTRIBUTES = object : AbstractVisitor() {
+    override fun visit(image: Image) {
+        (image.next as? Text)?.let { it.literal = it.literal.replace(IMAGE_ATTRIBUTES, "") }
+    }
+}
+private val PARSER = Parser.builder().extensions(EXTENSIONS).postProcessor { it.apply { accept(WITHOUT_ATTRIBUTES) } }.build()
 
 // A line end inside a paragraph is a line break, as the reference prints it (REL-20).
 private val RENDERER = HtmlRenderer.builder().extensions(EXTENSIONS).softbreak("<br />\n").build()
