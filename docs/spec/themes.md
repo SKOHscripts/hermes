@@ -70,7 +70,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   work item of the cache bears a theme." and has no table. Above the table, the page shows the panel of the
   dependencies, with the order to treat the themes in (`dependencies.md` R37, R38). When the profile has no
   `dependencies.themes`, the page says "The profile <name> names no theme labels: `dependencies.themes` gives their
-  prefix and their separator." and nothing else under its header.
+  prefix and their separator." and nothing else under its header. In a product of several trackers, the page covers
+  them as `product.md` R43 says.
 - **R5.** When the page of R4 is shown, HERMES lists under the table, under "Open work items without theme (<n>)",
   every open work item that bears no theme, in the order of the cache: its number, in the monospace and linked to
   the tracker, its title, and the link "Assign a theme" to its edit form on the page of work items (`backlog.md`
@@ -104,7 +105,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   assignees or "unassigned", or "No open work item." (SUB-16); the list of R9; and under "Closed work items (<n>)"
   each closed item with its number, in the monospace as that of a stateless item, its title and its assignees or
   "unassigned", or "None." (SUB-23). For a theme no work item bears it says "No work item bears <label>." and
-  nothing else (SUB-24).
+  nothing else (SUB-24). In a product of several trackers, the address names the tracker, whose work items alone are
+  reported (`product.md` R4, R43).
 - **R9.** When a theme has open work items, HERMES shows under "Open work items (<n>), in the order to handle
   them" the button "Copy" and the block it copies, as rich text and as plain text, with the script and the
   fallbacks of the page "To do" (`work-queues.md` R33, SUB-19): the title "<label>: <n> work items, <p> % done";
@@ -153,7 +155,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   sentences for what failed. No work item is deleted: each stays, without the labels (SUB-14, BKL-36). While the dry
   run is on, the forms of R12 to R14 send nothing, do not refresh the cache, and name the labels that would be created,
   renamed or deleted (`dry-run.md` R13). The three forms answer 403 to a form of another site (`work-queues.md` R34), and 404 when the profile names no theme
-  labels or a form names no theme.
+  labels or a form names no theme. In a product of several trackers, the address of each names the tracker, whose labels
+  alone are written (`product.md` R4).
 
 ### Business rules and data
 
@@ -258,9 +261,10 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   what each item unblocks, its depth and what it still waits for, and applies its own urgency. That order,
   `processingOrder`, is also the one of the plan by release (`work-queues.md` R36), which calls it.
 - `PlanItem` gains `release` and `releaseDue`, filled by `planItems` from the milestone of the work item.
-- `ThemesPage.kt` (app): `themesPages` serves the two routes from the cache; the copy button reuses `to-do.js`
-  through the same identifiers. `ToDoView.kt`: `pagesNav` gains "Themes". `Main.kt` installs the pages.
-- The three `POST` routes of `themesPages` call the label writes of the connector (`providers.md` R27):
+- `ThemesPage.kt` (app): `themesPages` serves the two routes from the cache, a `Themes` for each tracker of the
+  product; the copy button reuses `to-do.js` through the same identifiers. `ToDoView.kt`: `pagesNav` gains "Themes".
+  `Main.kt` installs the pages.
+- The three `POST` routes, `writeRoutes` for each tracker, call the label writes of the connector (`providers.md` R27):
   `themeName` reads a name from a form; `writeFamily` lists the labels of the tracker, applies one write to the
   theme and to each sub-theme, refreshes the cache with `refreshCache` of `Store.kt`, and sets the notice.
 

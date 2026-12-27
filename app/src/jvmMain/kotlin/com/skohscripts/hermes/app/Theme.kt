@@ -5,11 +5,13 @@ import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.routing.routing
+import kotlinx.html.ButtonType
 import kotlinx.html.DETAILS
 import kotlinx.html.DIV
 import kotlinx.html.DL
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrPhrasingContent
+import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.InputType
 import kotlinx.html.MAIN
@@ -19,10 +21,13 @@ import kotlinx.html.SUMMARY
 import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.br
+import kotlinx.html.button
+import kotlinx.html.classes
 import kotlinx.html.dd
 import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.dt
+import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h3
 import kotlinx.html.head
@@ -167,6 +172,15 @@ internal fun FlowContent.trackerFilter(names: List<String>, kept: List<String>) 
             +" "
             span(MONO) { +name }
         }
+    }
+}
+
+/** The filter "Tracker" as the only one of a page, which the form asks again at [path] (product R43); nothing for a page of one tracker. */
+internal fun FlowContent.trackerForm(path: String, names: List<String>, kept: List<String>) {
+    if (names.size > 1) form(action = path, method = FormMethod.get) {
+        classes = setOf("filters")
+        trackerFilter(names, kept)
+        button(type = ButtonType.submit) { +message("filter.submit") }
     }
 }
 

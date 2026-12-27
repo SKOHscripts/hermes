@@ -77,8 +77,8 @@ private suspend fun trackerReleases(of: Reached, store: LocalStore, today: Local
     return TrackerReleases(of, refreshedAt, releases, history)
 }
 
-/** [path] with the names of the trackers [kept] by the filter of the page, none when it keeps them all (product R43). */
-private fun keeping(kept: List<String>, path: String = "/milestones"): String = if (kept.isEmpty()) path else "$path?${kept.map { "tracker" to it }.formUrlEncode()}"
+/** [path] with the names of the trackers [kept] by the filter of its page, none when it keeps them all (product R43). */
+internal fun keeping(kept: List<String>, path: String = "/milestones"): String = if (kept.isEmpty()) path else "$path?${kept.map { "tracker" to it }.formUrlEncode()}"
 
 /**
  * The page of the milestones (backlog R15 to R17, forecast R16): the readiness of each release on [today], and the
@@ -111,11 +111,7 @@ internal fun Application.milestonesPage(
                     notInThisPage(notHere)
                     lastNotice(said)
                     if (shown.isEmpty()) return@page
-                    if (names.size > 1) form(action = "/milestones", method = FormMethod.get) {
-                        classes = setOf("filters")
-                        trackerFilter(names, kept)
-                        button(type = ButtonType.submit) { +message("filter.submit") }
-                    }
+                    trackerForm("/milestones", names, kept)
                     if (shown.all { it.releases.rows.isEmpty() }) {
                         for (one in shown) one.history?.let { p(SECONDARY) { +one.of.said(it) } }
                         empty(message("milestones.empty"))
@@ -134,8 +130,8 @@ internal fun Application.milestonesPage(
     }
 }
 
-/** The names of the trackers that the filter of this call keeps, among the [names] of the page (product R43). */
-private fun ApplicationCall.keptTrackers(names: List<String>): List<String> = keptTrackers(request.queryParameters.getAll("tracker").orEmpty(), names)
+/** The names of the trackers that the filter of this call keeps, among the [names] of its page (product R43). */
+internal fun ApplicationCall.keptTrackers(names: List<String>): List<String> = keptTrackers(request.queryParameters.getAll("tracker").orEmpty(), names)
 
 /**
  * The creation and the change of a milestone of the tracker [of] (backlog R16, R17), which alone is written to and read
@@ -271,7 +267,7 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
         column("milestones.edit", Kind.ACTIONS) { (one, row) ->
             row.milestone?.takeIf { one.of.tracker.writes }?.let { milestone ->
                 // Two trackers may have a milestone of that title: who does not see the row hears which one this is.
-                val name = listOfNotNull(milestone.title, one.of.name).joinToString(" · ")
+                val name = one.of.named(milestone.title)
                 // The form of a row is a menu (application-theme R13): open, it changes neither the height of the row nor the width of the page.
                 menu({ +message("milestones.edit") }, label = message("milestones.editOne", name), atEnd = true) {
                     milestoneForm(keeping(kept, "${one.of.at("/milestones")}/${milestone.id}"), milestone)

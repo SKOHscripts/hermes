@@ -117,7 +117,7 @@ private fun FlowContent.dependenciesOf(panels: DependencyPanels, withOrder: Bool
         ol {
             for (theme in order.order) {
                 li {
-                    a(href = reportAddress(theme)) { +theme }
+                    a(href = reportAddress(theme, panels.tracker)) { +theme }
                     order.blockingCount[theme]?.let { +" · ${message("dependencyPanel.blocks", it)}" }
                     order.blockedCount[theme]?.let { +" · ${message("dependencyPanel.waits", it)}" }
                 }

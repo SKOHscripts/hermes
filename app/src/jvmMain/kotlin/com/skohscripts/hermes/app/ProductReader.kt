@@ -69,6 +69,9 @@ internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val d
     /** [text] as a page says it of this tracker: "lib: …", or [text] alone in a product of one (product R43). */
     fun said(text: String) = if (name == null) text else "$name${colon()}$text"
 
+    /** The name of a thing of this tracker, which another may have too: "2.0 · lib", or [name] alone in a product of one (product R43). */
+    fun named(name: String) = listOfNotNull(name, this.name).joinToString(" · ")
+
     /** What a page says of this tracker, one of several, that [error] stopped HERMES from reading [at] that time (product R6, R8, R9). */
     fun unread(error: TrackerError, at: Instant = Instant.now()): String {
         val named = profile.deliveryTracker.name

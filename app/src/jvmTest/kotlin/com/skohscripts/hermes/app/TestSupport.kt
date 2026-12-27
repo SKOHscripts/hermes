@@ -102,6 +102,10 @@ internal fun Application.milestonesPage(
     profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun, today: () -> String = { LocalDate.now().toString() },
 ) = milestonesPage(listOf(Reached(profile, tracker, dryRun)), store, notice, err, today = today)
 
+/** The pages of the themes of a [profile] alone, which write to [tracker]. */
+internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun) =
+    themesPages(listOf(Reached(profile, tracker, dryRun)), store, notice, err)
+
 /** The weekly report of a [profile] alone. */
 internal fun Application.reportPage(profile: Profile, store: LocalStore, today: () -> LocalDate = LocalDate::now) =
     reportPage(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store)), store, today)
