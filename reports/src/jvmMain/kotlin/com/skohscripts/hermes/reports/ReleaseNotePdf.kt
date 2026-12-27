@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.reports
 
 import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle
+import com.openhtmltopdf.outputdevice.helper.ExternalResourceControlPriority
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder
 import com.openhtmltopdf.util.XRLog
 import com.skohscripts.hermes.core.releasenotes.COMPONENT_FIELDS
@@ -175,6 +176,8 @@ fun pdf(html: String): ByteArray = ByteArrayOutputStream().also {
     // The renderer logs each font it loads on the error output, where the application writes its own lines.
     XRLog.setLoggingEnabled(false)
     val builder = PdfRendererBuilder()
+    // The page holds what it prints (release-notes R14): the renderer would download any other address, with no time limit.
+    builder.useExternalResourceAccessControl({ address, _ -> address.startsWith("data:") }, ExternalResourceControlPriority.RUN_AFTER_RESOLVING_URI)
     // Only the glyphs a document uses are embedded.
     for ((face, weight, style) in FACES) builder.useFont({ ImageCounts::class.java.getResourceAsStream("/print/NotoSans-$face.ttf")!! }, "Noto Sans", weight, style, true)
     builder.withW3cDocument(W3CDom().fromJsoup(Jsoup.parse(html)), null).toStream(it).run()

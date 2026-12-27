@@ -13,7 +13,8 @@ embedded. Files covered:
 Status: the drafts implemented on 2026-12-19 (#141), the export as a PDF and its embedded images on 2026-12-19 (#142);
 the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24; the parents added to a draft,
 the save as it is typed and the PDF in the look of the suite (#213), on 2026-12-24; the size of an image left out of
-the PDF (#316), on 2026-12-27. Tickets: #20, #141, #142, #204, #213, #316.
+the PDF (#316), and the PDF made without the network (#321), on 2026-12-27. Tickets: #20, #141, #142, #204, #213,
+#316, #321.
 
 ## 1. Business need
 
@@ -163,17 +164,17 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   printed: the image keeps its own size, never wider than the text. A cell of the header table renders the Markdown of
   one line, so that it may hold a link (REL-20).
 - **R14.** When HERMES prints a text of a draft, it first embeds its images: for each Markdown image and each HTML
-  `img` of the summary, of the included sections and of the final section, it reads the file and puts it in the
-  page in place of its address; the draft itself is not changed. An upload of the tracker,
-  `/uploads/<32 hexadecimal digits>/<file>`, relative or not, is read through the API of the project
-  (`providers.md` R29), then, when its address was a whole web address, at that address; another web address is
-  read as it is; any other reference has no source. A reference without source, a file that could not be read, and
-  a file that is not a PNG, a JPEG, a GIF or a BMP by the end of its address stay as they are: a link the PDF
-  cannot follow costs an image, never the export. An address met twice in a text is read once. HERMES logs
-  "release notes: images of draft <id>: <f> found, <e> embedded, <u> without source, <r> not read, <s> not
-  images" when the texts hold an image, each file not read with its reason, and "release notes: draft <id> holds
-  <n> upload references, none written as an image" when they hold uploads but no image (REL-05, REL-22, REL-23,
-  REL-24).
+  `img` of the summary, of the included sections and of the final section, it reads the file and puts it in the page
+  in place of its address; the draft itself is not changed. An upload of the tracker,
+  `/uploads/<32 hexadecimal digits>/<file>`, relative or not, is read through the API of the project (`providers.md`
+  R29), then, when its address was a whole web address, at that address; another web address is read as it is; any
+  other reference has no source. A reference without source, a file that could not be read, and a file that is not a
+  PNG, a JPEG, a GIF or a BMP by the end of its address stay as they are: a link the PDF cannot follow costs an image,
+  never the export. An address met twice in a text is read once. While it makes the PDF, HERMES reads nothing else: no
+  address left in a text is asked for, an image, a style sheet or a background, and the links of the text stay links.
+  HERMES logs "release notes: images of draft <id>: <f> found, <e> embedded, <u> without source, <r> not read, <s> not
+  images" when the texts hold an image, each file not read with its reason, and "release notes: draft <id> holds <n>
+  upload references, none written as an image" when they hold uploads but no image (REL-05, REL-22, REL-23, REL-24).
 
 ### Business rules and data
 
@@ -260,7 +261,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   source, one read for two references, and the three kinds left as they are, with the counts
   (`ReleaseNotePdfTest.kt::embedsTheImages`); through the page, an upload read with the token, an image of another
   host not read, a section left out not read, and the two log lines
-  (`ReleaseNotesPageTest.kt::exportsADraftAsAPdf`).
+  (`ReleaseNotesPageTest.kt::exportsADraftAsAPdf`); no call to a server while the PDF is made, for an image, a style
+  sheet, an import and a background, and a link kept (`ReleaseNotePdfTest.kt::asksNothingOfTheNetwork`).
 - R15: a draft that is ready, included sections without text, a blank text, a section left out, a draft that
   includes nothing and one without section (`ReleaseNotesTest.kt::tellsTheStateOfADraft`).
 - R10: the box not ticked, the deletion and its notice, an unknown draft, a form of another site
@@ -395,6 +397,11 @@ its creation and of its last save beside it.
   only (`providers.md` R29).
 - **The type of an image is read from its address** (2026-12-19, #142), as the reference does, and only the types
   the PDF library draws are embedded: PNG, JPEG, GIF and BMP. An SVG or a WebP stays a link.
+- **The PDF is made without the network** (2026-12-27, #321): OpenHTMLtoPDF downloads by itself what the page still
+  names: an image that HERMES could not read, a style sheet, a background. It has no time limit and logs nothing, so a
+  server that never answered held the export for ever. What the page needs is embedded first, by the client of HERMES,
+  which gives up after a while and logs what it could not read (R14). Rejected: a time limit on the downloads of the
+  renderer, which would ask again for what HERMES has just failed to read.
 - **commonmark for the Markdown** (2026-12-19, #142): the reference uses a Markdown library with tables, fenced
   code and line breaks; commonmark with its tables extension and a soft break rendered as a line break gives the
   same constructs. Rejected: a renderer of our own.
