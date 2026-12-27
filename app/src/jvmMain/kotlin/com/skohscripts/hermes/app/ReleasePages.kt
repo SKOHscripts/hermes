@@ -35,8 +35,10 @@ import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.profile.ExampleWord
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.exampleWords
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.wip.holidays.Workdays
@@ -72,10 +74,10 @@ import kotlinx.html.unsafe
 /** The order of the releases (backlog R15): the open ones first, then by due date, those without one last, then by title. */
 internal val RELEASE_ORDER: Comparator<Readiness> = compareBy({ it.milestone?.open == false }, { it.dueDate == null }, { it.dueDate }, { it.release })
 
-/** What the pages show of the releases on a day (forecast R16, R17), with the costs of the states, `null` without workflow, and the scope growth (forecast R32). */
+/** What the pages show of the releases on a day (forecast R16, R17), with the costs of the states, `null` without workflow, the scope growth (forecast R32), and the days off that come from the example. */
 internal class Releases(
     val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, val activeWeeks: Int, val roadmap: Roadmap?,
-    val costs: StateCosts?, val scopeGrowth: Double, val sampleWeeks: Int,
+    val costs: StateCosts?, val scopeGrowth: Double, val sampleWeeks: Int, val exampleDays: List<ExampleWord>,
 )
 
 /**
@@ -95,7 +97,7 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     val growth = if (historyRead) scopeGrowth(flow, milestones) else 0.0
     val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
     val spans = rows.map { it.span }
-    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, forecast.sampleWeeks)
+    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, forecast.sampleWeeks, profile.exampleWords().filter { it.key.startsWith("forecast.") })
 }
 
 /** The team throughput with its measurement period (forecast R16). */
@@ -237,6 +239,7 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
         row.projectedEndWithScopeMargin?.takeIf { it != row.projectedEnd }?.let { p { +message("dashboard.margin", "$it") } }
         throughputLine(releases.throughput)
         methodLines(releases, row.forecastP85 != null, "dashboard.forecast")
+        if (row.projectedEnd != null) exampleDaysOff(releases.exampleDays)
     }
 }
 

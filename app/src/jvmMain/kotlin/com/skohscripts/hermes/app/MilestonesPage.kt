@@ -227,6 +227,7 @@ private fun FlowContent.figures(releases: Releases, history: String?) {
         history?.let { p { +it } }
         // What the cautious dates rest on (forecast R4, R6) is said as soon as one is shown.
         methodLines(releases, releases.rows.any { it.forecastP85 != null })
+        if (releases.rows.any { it.projectedEnd != null }) exampleDaysOff(releases.exampleDays)
     }
 }
 

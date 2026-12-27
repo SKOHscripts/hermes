@@ -24,7 +24,8 @@ on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12
 by the due date on 2026-12-24 (#204). The cells of a release in the order of the table of the milestones (a part
 of R16, #245) implemented on 2026-12-25. The rank of a percentile and the mix of the generators taken from the shared
 module `forecast` on 2026-12-27 (#277). One definition of an overlap for the table and the roadmap (R14, R26) on
-2026-12-27 (#343). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245, #277, #343.
+2026-12-27 (#343). The days off of the example (a part of R16 and R17, #345) implemented on 2026-12-27. Tickets: #18,
+#38, #103, #123, #126, #129, #131, #204, #245, #277, #343, #345.
 
 ## 1. Business need
 
@@ -188,10 +189,12 @@ random computation owes its reader: the number of trials, the seed, the history 
   last 12 weeks.", or "…, since the first work item done: none was done in the last 12 weeks.", or "Team throughput:
   undetermined, no work item has a done day yet. No end is projected.". When a cautious date is shown, a sentence under
   the figures says what it rests on: "Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, N
-  of them with work done.", followed under 4 such weeks by "Under 4 such weeks, they are not to be trusted." (R6). The
-  title of a release leads to the page of work items filtered on it, where its dashboard is (R17). A date of the table
-  starts with its day in the monospace (`application-theme.md` R12). The remaining count, the projected end and the
-  sentences are completed as R32 says.
+  of them with work done.", followed under 4 such weeks by "Under 4 such weeks, they are not to be trusted." (R6). When
+  an end is projected and days off of the profile come from the example (`skeleton.md` R25), a last sentence names them:
+  "The projected ends skip days off that come from the example profile: the public holidays of FR, 2026-05-15. Write
+  yours on the page "Settings".". The title of a release leads to the page of work items filtered on it, where its
+  dashboard is (R17). A date of the table starts with its day in the monospace (`application-theme.md` R12). The
+  remaining count, the projected end and the sentences are completed as R32 says.
 - **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
   durations the store recorded, and with the scope growth of R30, both over the whole cache. The scope growth is 0
   until the history of the tracker has been read once (`storage.md` R25), so neither the margin nor its sentence is
@@ -226,14 +229,14 @@ random computation owes its reader: the number of trials, the seed, the history 
   the secondary colour: "Chance to be done by a date:" followed by "50 %", "85 %" and "95 %" each with its date of
   R12, those that have one; "The projection starts on <date>, the start date of the milestone." when the start point
   of R11 is after the day; the sentence of R32 on the scope margin; the sentence of the team throughput (R16) and
-  those of R32; and, when a cautious date is shown, the sentence of R16 on the trials, which starts here with
-  "Chances and cautious date:". Then "Open work items by state", one row per workflow state that has open items
-  (R10), a near-final one marked "(near-final)", with its count and its share of the open items as a bar and a whole
-  percentage, or "No open work item has a workflow state." (FCS-24); "Burn-up", the chart of R19 drawn from the
-  series of R31, or "No work item of this version has a creation date: no burn-up." when the series is empty; and,
-  when the profile has its `dependencies`, "Go / no-go" (R20). The milestone comes from the cache, which a refresh
-  fills with the work items: nothing is read from the tracker to show the dashboard (FCS-37). A title that names no
-  release shows no dashboard.
+  those of R32; when a cautious date is shown, the sentence of R16 on the trials, which starts here with "Chances and
+  cautious date:"; and the sentence of R16 on the days off of the example. Then "Open work items by state", one row per
+  workflow state that has open items (R10), a near-final one marked "(near-final)", with its count and its share of the
+  open items as a bar and a whole percentage, or "No open work item has a workflow state." (FCS-24); "Burn-up", the
+  chart of R19 drawn from the series of R31, or "No work item of this version has a creation date: no burn-up." when the
+  series is empty; and, when the profile has its `dependencies`, "Go / no-go" (R20). The milestone comes from the cache,
+  which a refresh fills with the work items: nothing is read from the tracker to show the dashboard (FCS-37). A title
+  that names no release shows no dashboard.
 - **R18.** When HERMES rebuilds the burn-up of a release on a day, it gives one point a day from the earliest
   creation day of its work items to that day: the items created by that day, counted as delivered from the day
   they were closed and as open before, the scope being their sum. A work item without creation date is in no
@@ -456,13 +459,15 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R16: the two sentences, what is done under the bar, the row of a release at risk that overlaps the next, of one
   projected from its start with a holiday of the profile skipped, of an empty one, of one that only an item names, of
   a done one; the undetermined throughput and the one measured since the first work item done
-  (`MilestonesPageTest.kt::showsTheReadiness`).
+  (`MilestonesPageTest.kt::showsTheReadiness`); the days off of the example named with the projected ends, not without
+  one nor once they are replaced (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`).
 - R10 to R14: the fixtures `releaseReadiness` and `versionOverlaps`, replayed (the replay of `conformance.md`).
 - R17: the dashboard of a release with the line under its title, its figures, their slips and its chance, the dates
   of the trials and the sentences under them, its states, its chart and its failed checks; the same figures under
   another filter; a release without work item, with its dashes; no dashboard without a release in the filter or for
   an unknown title (`BacklogPageTest.kt::showsTheDashboardOfAVersion`); a profile without `dependencies`, and the
-  projected end that nothing gives (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`).
+  projected end that nothing gives (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`); the days off of the
+  example (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`).
 - R18: a point a day, an item without creation date, a long history sampled, a release born on the day, no
   series (`VersionDashboardTest.kt::rebuildsTheBurnUp`).
 - R19: the window and its right edge, the two lines, the projection, the forecast lines, the months and the due
@@ -623,8 +628,8 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R9 | `core/build.gradle.kts` | `WorkingDaysTest.kt`, `ConformanceReplayTest.kt` |
 | R10 to R14 | `Readiness.kt` | `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
 | R15 | `Profile.kt` | `ProfileTest.kt` |
-| R16 | `MilestonesPage.kt`, `ReleasePages.kt` | `MilestonesPageTest.kt` |
-| R17 | `ReleasePages.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
+| R16 | `MilestonesPage.kt`, `ReleasePages.kt`, `UnknownWords.kt` | `MilestonesPageTest.kt` |
+| R17 | `ReleasePages.kt`, `BacklogPage.kt`, `UnknownWords.kt` | `BacklogPageTest.kt`, `MilestonesPageTest.kt` |
 | R18 to R20 | `VersionDashboard.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt` |
 | R21 to R23 | `TeamFlow.kt` | `TeamFlowTest.kt`, `ConformanceReplayTest.kt` |
 | R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |

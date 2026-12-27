@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.dependencies.RunText
 import com.skohscripts.hermes.core.links.PlannedSection
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.ExampleWord
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -178,13 +179,16 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
     routing {
         for (one in trackers) post(one.at("/sync/dry-run")) {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val on = when (call.form()["state"]) {
+            val form = call.form()
+            val on = when (form["state"]) {
                 "on" -> true
                 "off" -> false
                 else -> return@post call.respond(HttpStatusCode.BadRequest)
             }
             if (one.dryRun.forced) {
                 notice.set(one.said(message("dryRun.forced")), failed = true)
+            } else if (!on && form["confirm"] == null && one.wordsWritten(store, links = one === trackers.first()).isNotEmpty()) {
+                notice.set(one.said(message("dryRun.unconfirmed")), failed = true)
             } else {
                 one.dryRun.turn(on)
                 notice.set(one.said(message(if (on) "dryRun.nowOn" else "dryRun.nowOff")))
@@ -242,8 +246,8 @@ internal fun P.projectLine(of: Reached) = +message("page.projectLine", of.profil
 internal suspend fun Reached.cached(store: LocalStore): Map<Long, WorkItem> =
     withContext(Dispatchers.IO) { store.workItems(profile.deliveryTracker.apiUrl, profile.deliveryTracker.project).associateBy { it.number } }
 
-/** The state of the mode of the tracker [of] in a card, as a chip beside its name, with its button, on the page "Synchronise" (dry-run R4, product R4). */
-internal fun FlowContent.dryRunState(of: Reached, on: Boolean) = section("card state") {
+/** The state of the mode of the tracker [of] in a card, as a chip beside its name, with its button, on the page "Synchronise", and the [words] of the example that would be written there (dry-run R4, product R4). */
+internal fun FlowContent.dryRunState(of: Reached, on: Boolean, words: List<ExampleWord>, viewer: Viewer?) = section("card state") {
     val forced = of.dryRun.forced
     val delivery = of.profile.deliveryTracker
     // The option of the command line holds every tracker: its card names none (dry-run R3).
@@ -258,12 +262,15 @@ internal fun FlowContent.dryRunState(of: Reached, on: Boolean) = section("card s
     }
     if (forced) {
         p { +message("dryRun.forced") }
+        writtenWords(words, of.profile, viewer)
         return@section
     }
     p { +message(if (on) "dryRun.on" else "dryRun.off") }
     if (on) note { +message("dryRun.on.hint", delivery.project, Url(delivery.apiUrl).host) }
+    writtenWords(words, of.profile, viewer)
     form(action = of.at("/sync/dry-run"), method = FormMethod.post) {
         hiddenInput(name = "state") { value = if (on) "off" else "on" }
+        if (on) confirmWords(words, of)
         p {
             button(type = ButtonType.submit) {
                 val turn = message(if (on) "dryRun.turnOff" else "dryRun.turnOn")

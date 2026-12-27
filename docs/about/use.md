@@ -65,7 +65,11 @@ so start it once from its folder and press "Update" on the home page, for your a
    address and the project of your tracker. Then press "Save the settings", once for all: HERMES stores the token in the
    keyring of your session, and the rest in your profile. When a setting is refused, the top of the page names it, with
    a link to its field and an example of what to write. The other sections of the example hold invented labels, names
-   and addresses: write yours, or clear the box "present" of the sections you do not use.
+   and days off: write yours, or clear the box "present" of the sections you do not use. What you leave would go to your
+   tracker: a synchronisation gives your work items the labels of the example, such as `priority::1`, `state::blocked`
+   or `version:2.0`, which GitLab creates when your project does not have them, and writes in their descriptions that
+   Amy Lind, Bo Chen and Cy Moreau rate your requests. The projected ends skip the public holidays of France. HERMES
+   names the words that are left on the pages where they count, and replaces the two addresses of the example by itself.
    For a repository of GitHub, the provider is `github`, the address `https://api.github.com` and the project
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
    writes nothing to GitHub. An issue closed as "not planned" or as a duplicate counts as closed, never as delivered;
@@ -81,7 +85,8 @@ so start it once from its folder and press "Update" on the home page, for your a
 5. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
    everything, writes nothing to your tracker, and lists what it would have written, with a mark on each label that your
    project does not have. Read the list, correct the profile and start again until it is right, then press "Turn the dry
-   run off" on the same page.
+   run off" on the page "Synchronise". That page names the words of the example that are left, with a link to each
+   setting, and asks you to tick a box if you want them in your tracker.
 
 You can also do it all without the pages. Write `~/.config/hermes/profile.json` yourself, before the first start or after:
 `name` and `deliveryTracker` are enough, and the archive holds the example, `profiles/example.json`, to copy from.

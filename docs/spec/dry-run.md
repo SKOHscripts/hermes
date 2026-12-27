@@ -9,8 +9,9 @@ connector, and shows what it would have been, and the confirmation of a large sy
 `ImportCommandTest.kt`._
 
 Status: specified, approved by the owner and implemented on 2026-12-22; acceptance step A1 is the owner's. The
-state of the header as a chip (R5 as rewritten) implemented on 2026-12-25 (#245). The labels that the project does
-not have (a part of R8) implemented on 2026-12-27 (#345). Tickets: #201, #245, #345.
+state of the header as a chip (R5 as rewritten) implemented on 2026-12-25 (#245). The words of the example (a part of
+R4) and the labels that the project does not have (a part of R8) implemented on 2026-12-27 (#345). Tickets: #201, #245,
+#345.
 
 ## 1. Business need
 
@@ -66,6 +67,18 @@ still asks first.
     on";
   - on by R3: the amber chip "on", "HERMES was started with --dry-run: the dry run stays on until HERMES is
     started without it.", and no button.
+
+  In the three states, when a synchronisation would write words of the example to a tracker (`skeleton.md` R25), the
+  card goes on with "The profile still holds words of the example, which a synchronisation writes to the tracker:" and
+  one line for each of their keys, with its words; the key leads to its field on the page "Settings", for who may change
+  it there. These words are the labels that the dependency run sets; those that the sync of the links sets, once the
+  address of the request tracker is no longer that of the example; and, from then on, the names of the stakeholders,
+  when the profile writes the steering block (`links.md` R22) or the section of the requests (`links.md` R28). A tracker
+  that HERMES only reads gets none of them, but the names in that section. While the mode is on, "Turn the dry run off"
+  then asks to tick the box "Write these words to the tracker"; without it, the mode stays on, and the notice, that of a
+  failure, says "Tick the box to turn the dry run off: the profile still holds words of the example.". In a product of
+  several trackers, the card of each names the words that its tracker would get, those of the links on the card of the
+  first (`product.md` R8); the one card of R3 names them all.
 
   The buttons send `POST /sync/dry-run`, which comes back to the page (303) with "The dry run is now on." or "The dry
   run is now off." as notice. Under R3 it changes nothing and gives the sentence above. A state that is neither "on"
@@ -207,7 +220,12 @@ still asks first.
 - R3: the option forces the mode and leaves the kept choice; each option it goes with; the line of the start; the
   message of a second launch (`DryRunTest.kt::theOptionForcesTheMode`).
 - R4: the states of the page with their chips, the notices, 400 and 403
-  (`DryRunTest.kt::theSyncPageTurnsItOnAndOff`); the state under R3, by the test of R3.
+  (`DryRunTest.kt::theSyncPageTurnsItOnAndOff`); the state under R3, by the test of R3. The words of the example named
+  in each state, those of the run alone while the request tracker is the example's, the links to their fields and who
+  gets none, a tracker that HERMES only reads, no word once they are replaced or borne by a work item
+  (`SyncPageTest.kt::namesTheWordsOfTheExample`); the box, and the mode that stays on without it
+  (`DryRunTest.kt::asksBeforeItWritesTheWordsOfTheExample`); the words and the box of each tracker of a product, and the
+  one card of R3 (`ProductPagesTest.kt::namesTheWordsOfTheExampleForEachTracker`).
 - R5: the chip with its sentence on each page of the navigation and on none of a shared view, the link for who
   may read, and no sentence under the navigation (`DryRunTest.kt::everyPageSaysTheDryRun`).
 - R6: nothing is sent before the last read of the plan, and the work items end as with the order of version 0.1.0
@@ -267,8 +285,10 @@ still asks first.
   - `dryRunPages`: `GET /sync/held` and `POST /sync/dry-run`; `plannedWrites`, the list that this page and the preview
     share;
   - `differingLines(before, after)`: both texts without their common first lines, then without their common last lines.
-- `app`, `UnknownWords.kt`: `checked` completes a plan with its `NewLabels`, those that the project does not have (R8), or
-  why they could not be read, and the lines that show them.
+- `app`, `UnknownWords.kt`: what the pages say of the words that the project does not know. `wordsWritten`, those of the
+  example that a synchronisation would write (R4), keeps from the function of the core (`skeleton.md` R25) what the
+  trackers would be given; `checked` completes a plan with its `NewLabels`, those that the project does not have (R8),
+  or why they could not be read; and the lines that show both.
 - `core`, `HeldTracker.kt`: `HeldTracker(inner, refusal, held)`, a `DeliveryTracker` in front of another one: it asks
   `held` at each write and fails with `refusal`, `TrackerError.DryRun` by default, before the connector asks the role
   lock, takes a backup or sends anything. It knows the interface alone, so it holds for any connector. No member is
@@ -312,7 +332,7 @@ the key is on (R2).
 | R1 | `HeldTracker.kt`, `DryRun.kt`, `ProductReader.kt`, `Main.kt` | `TrackerContractTest.kt`, `DryRunTest.kt` |
 | R2 | `DryRun.kt`, `Main.kt`, `ImportCommand.kt` | `DryRunTest.kt`, `ImportCommandTest.kt` |
 | R3 | `Main.kt` | `DryRunTest.kt` |
-| R4 | `SyncPage.kt`, `DryRun.kt` | `DryRunTest.kt` |
+| R4 | `SyncPage.kt`, `DryRun.kt`, `UnknownWords.kt` | `DryRunTest.kt`, `SyncPageTest.kt`, `ProductPagesTest.kt` |
 | R5 | `RoleGate.kt`, `ToDoView.kt` | `DryRunTest.kt` |
 | R6 | `SyncPage.kt`, `LinksPage.kt`, `Writes.kt`, `Run.kt`, `PlanningTracker.kt` | `DryRunTest.kt`, `LinkSyncTest.kt`, `DependencyRunTest.kt`, `PlanningTrackerTest.kt` |
 | R7, R8, R9 | `DryRun.kt`, `SyncPage.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `UnknownWords.kt` | `DryRunTest.kt`, `SyncPageTest.kt`, `ProductPagesTest.kt`, `WorkbookPagesTest.kt` |
@@ -356,6 +376,11 @@ the key is on (R2).
   Rejected: "settings and roles", which would keep who synchronises from stopping it.
 - **The page of R8 comes from memory** (2026-12-22): coming back to a list must not read hundreds of work items again,
   and the texts of descriptions have no reason to be on the disk.
+- **The words of the example are named where the dry run is turned off** (2026-12-27, #345): it is the last page before
+  the tracker is written to, and the list of the writes names their effect, not the setting to change. The box is asked
+  for them alone: whoever has replaced them turns the dry run off in one press, as before. Rejected: refusing to turn it
+  off, since a team may want these very words; a warning at each synchronisation, once the choice is made. Whoever had
+  turned it off before is not asked: the words are named on the page of the button that synchronises.
 - **The labels of the project are read when the list is shown** (2026-12-27, #345), not when the writes are planned: a
   synchronisation that sends has no use for them, and a label created in the tracker meanwhile is found the next time.
   The labels that the cached work items bear are asked first, so a project whose labels are all known costs no read.

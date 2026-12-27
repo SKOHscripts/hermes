@@ -19,8 +19,9 @@ Status: the link and its page implemented on 2026-12-19 (#102), the sync of the 
 labels and related marks on 2026-12-19 (#108), the request blockers through the dependency run on 2026-12-19 (#112),
 the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117), the look of the page approved for
 the application on 2026-12-24 (#204). The form of a new link above the tables (a part of R3, #245) implemented on
-2026-12-25. The steering section of the requests (R27 to R29) implemented on 2026-12-26 (#280). Tickets: #11, #102,
-#105, #108, #112, #116, #117, #204, #245, #280.
+2026-12-25. The steering section of the requests (R27 to R29) implemented on 2026-12-26 (#280). The stakeholders of the
+example (a part of R3, #345) implemented on 2026-12-27. Tickets: #11, #102, #105, #108, #112, #116, #117, #204, #245,
+#280, #345.
 
 ## 1. Business need
 
@@ -73,7 +74,10 @@ Once an administrator exists, reading the links and changing them each need thei
   (`collaborative-priorities.md` R14) and the exports (`exports-and-sharing.md` R1). Without a link, the page says
   "No link recorded.", shows the panel "New link" open, and keeps the two others. When
   the profile names no request tracker, the page says "The profile names no request tracker: links need one." and
-  shows no form (LNK-27, the part of the profile).
+  shows no form (LNK-27, the part of the profile). While stakeholders of the profile come from the example
+  (`skeleton.md` R25), the page names them under its notice, "Amy Lind, Bo Chen come from the example profile: replace
+  them with those who rate your requests.", then "Settings", which leads to their field, for who may change it; a shared
+  view does not say it.
 - **R4.** When `POST /links` is requested, HERMES records the link of the request whose number the form gives, with
   the work items read from its text (R2), redirects (303) to the page, and says "Link of request #<number>
   recorded.". A number that is not a positive whole number records nothing and says "A link needs the number of a
@@ -354,7 +358,9 @@ Once an administrator exists, reading the links and changing them each need thei
 - R3: the navigation, the order, the cells for a cached open item, a closed one and an unknown one, a link without
   work item, the menu of the forms and its label, the panel of the new link above the tables, the empty list with
   its form open, a profile without request tracker (`LinksPageTest.kt::listsTheLinks`); the column that a table leaves
-  out, by batch and by version (`LinksPageTest.kt::showsTheDashboard`).
+  out, by batch and by version (`LinksPageTest.kt::showsTheDashboard`); the stakeholders of the example, several and
+  one, for who may change them, for who may not and on a shared view, and the page without any
+  (`LinksPageTest.kt::saysThatTheStakeholdersComeFromTheExample`).
 - R4: a link recorded, a bad number, a request that has a link, 403, 404 without request tracker
   (`LinksPageTest.kt::recordsALink`).
 - R5: work items replaced and emptied, an unknown request (`LinksPageTest.kt::changesALink`).
@@ -529,7 +535,7 @@ suspend fun sendSections(planned: List<PlannedSection>, tracker: RequestTracker,
 |---|---|---|
 | R1 | `Links.kt`, `LinksPage.kt` | `LinksPageTest.kt` |
 | R2 | `Links.kt` | `LinksTest.kt`, `ConformanceReplayTest.kt` |
-| R3 to R6 | `LinksPage.kt`, `ToDoView.kt` | `LinksPageTest.kt` |
+| R3 to R6 | `LinksPage.kt`, `UnknownWords.kt`, `ToDoView.kt` | `LinksPageTest.kt` |
 | R7 | `Token.kt`, `Main.kt`, `LinksPage.kt` | `TokenTest.kt`, `LinksPageTest.kt` |
 | R8, R9 | `Sync.kt`, `LinksPage.kt` | `LinksTest.kt`, `LinkSyncTest.kt`, `LinksPageTest.kt` |
 | R10 | `LinksPage.kt` | `LinksPageTest.kt` |

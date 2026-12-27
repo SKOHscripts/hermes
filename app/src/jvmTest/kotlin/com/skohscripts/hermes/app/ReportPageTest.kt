@@ -214,7 +214,7 @@ class ReportPageTest {
         page("/report") { html -> assertEquals("None.", section(html, "To raise (0): the work items labelled to-raise")) }
     }
 
-    /** weekly-report R10: the releases that are neither done nor empty, with their dates, what remains and their risk, each linked to its work items. */
+    /** weekly-report R10: the releases that are neither done nor empty, with their dates, what remains and their risk, each linked to its work items; then the days off of the example that their projected ends skip. */
     @Test
     fun showsTheOngoingReleases() {
         page("/report") { html ->
@@ -223,8 +223,16 @@ class ReportPageTest {
             // 0.1 is closed and 0.3 holds nothing.
             assertEquals(listOf(listOf("0.2", "2026-06-30 (in 104 days)", "2")), rows.drop(1).map { listOf(it[0], it[1], it[4]) })
             assertParts(html, "<td><span class=\"mono\"><a href=\"/work-items?milestone=0.2\">0.2</a></span></td>", "<td><span class=\"mono\">2026-06-30</span> (in 104 days)</td>")
+            assertFalse("example profile" in html)
         }
+        val first = profile.copy(example = profile)
+        page("/report", first) { html ->
+            assertParts(html, "<p>The projected ends skip days off that come from the example profile: the public holidays of FR, 2026-05-15. Write yours on the page &quot;Settings&quot;.</p>")
+        }
+        // Nothing done yet: no end is projected.
+        store.replaceProjectCache(API, PROJECT, items.filter { it.closedAt == null }, milestones)
+        page("/report", first) { html -> assertFalse("example profile" in html) }
         store.replaceProjectCache(API, PROJECT, items.filter { it.milestone == "0.1" }, milestones)
-        page("/report") { html -> assertEquals("No ongoing release.", section(html, "Ongoing releases")) }
+        page("/report", first) { html -> assertEquals("No ongoing release.", section(html, "Ongoing releases")) }
     }
 }

@@ -357,7 +357,9 @@ private fun <T> loaded(path: String, err: (String) -> Unit, take: (Product) -> T
         return null
     }
     return try {
-        val product = parseProduct(file.readText())
+        // The pages say which words still come from the example (skeleton R25); a demo, which runs on it, is not compared.
+        val example = parseProfile(exampleProfile())
+        val product = parseProduct(file.readText()).let { read -> read.copy(trackers = read.trackers.map { it.copy(example = example) }) }
         take(product).also { product.retired.forEach { err("profile $path: $it: no longer used, it can stay") } }
     } catch (e: ProfileException) {
         e.problems.forEach { err("profile $path: $it") }

@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Request
@@ -13,8 +14,11 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.RequestInfo
 import com.skohscripts.hermes.core.dependencies.RunDuration
 import com.skohscripts.hermes.core.links.RequestLink
+import com.skohscripts.hermes.core.profile.MarkerSettings
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
@@ -30,6 +34,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.html.div
+import kotlinx.html.stream.createHTML
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.Instant
@@ -147,6 +153,58 @@ class SyncPageTest {
         assertEquals(fromLinks + (105L to RequestInfo("9.0", "Closed", done = true, subject = "By hand", batch = "Batch Z")), known)
         // Without the key of the request tracker, the links alone.
         assertEquals(fromLinks, knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), null, GitLabTracker.WORK_ITEM_LINK, example.requestLink))
+    }
+
+    /**
+     * dry-run R4: while a synchronisation would write words of the example, the card of the dry run names them in its three states, a line for each key, which leads to its field for who may
+     * change it: the labels of the run, then, with a request tracker of one's own, those of the links and the names that the steering shows. None once they are replaced or borne by a work item.
+     */
+    @Test
+    fun namesTheWordsOfTheExample() {
+        // The profile as a start reads it, compared with the example (skeleton R25).
+        val first = example.copy(example = example)
+        val configured = first.copy(requestTracker = first.requestTracker!!.copy(apiUrl = "https://support.example.com"))
+        val priorities = first.priorities!!
+        val ofTheRun = listOf(
+            "dependencies.priorityScale: priority::1, priority::2, priority::3, priority::4", "dependencies.blockedLabel: state::blocked", "dependencies.fallbackState: state::ready",
+        )
+        val ofTheLinks = listOf("requestTracker.versionLabelPrefix: version:", "priorities.arbitrateLabel: to-arbitrate", "priorities.stakeholders: Amy Lind, Bo Chen, Cy Moreau")
+        var card = ""
+        fun named(profile: Profile, dryRun: DryRun = writing(profile, store)): List<String> {
+            pages(profile, dryRun = dryRun) { client, _ -> card = client.get("/sync").bodyAsText().substringAfter("id=\"dry-run\"").substringBefore("</section>") }
+            val lines = Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(card).map { visible(it.groupValues[1]).replace(" :", ":") }.toList()
+            assertEquals(lines.isNotEmpty(), "The profile still holds words of the example, which a synchronisation writes to the tracker:" in visible(card), card)
+            return lines
+        }
+        for (dryRun in listOf(DryRun(store, first.deliveryTracker, forced = true), DryRun(store, first.deliveryTracker), writing(first, store))) {
+            assertEquals(ofTheRun, named(first, dryRun))
+            assertTrue("<a href=\"/settings#v:dependencies.blockedLabel\"><code>dependencies.blockedLabel</code></a>" in card, card)
+        }
+        assertEquals(ofTheRun + ofTheLinks, named(configured))
+        assertEquals(ofTheRun + ofTheLinks.dropLast(1), named(configured.copy(priorities = priorities.copy(steeringBlock = null))))
+        // The profile of the demo and of every other test: compared with nothing.
+        assertEquals(emptyList(), named(example))
+
+        val mine = first.dependencies!!.copy(priorityScale = listOf("P1", "priority::2"), blockedLabel = "Blocked", fallbackState = null)
+        assertEquals(listOf("dependencies.priorityScale: priority::2"), named(first.copy(dependencies = mine)))
+        store.replaceProjectCache(API, PROJECT, listOf(item(12, "Export", "", "priority::3", "version:1.0"), item(13, "Import", "", "state::blocked", "state::ready")), emptyList())
+        assertEquals(ofTheLinks.drop(1), named(configured))
+
+        // The names go to the requests too, which HERMES may write beside work items that it only reads.
+        val section = SteeringSectionSettings(MarkerSettings("<!-- S -->", "<!-- /S -->"), listOf("Closed"))
+        val requestsOnly = configured.copy(requestTracker = configured.requestTracker!!.copy(steeringSection = section), priorities = priorities.copy(steeringBlock = null))
+        runTest {
+            val reading = giving(Capability.entries.toSet() - Capability.WRITES)
+            suspend fun written(profile: Profile, tracker: DeliveryTracker) = Reached(profile, tracker, writing(profile, store)).wordsWritten(store, links = true)
+            assertEquals(listOf("Amy Lind", "Bo Chen", "Cy Moreau"), written(requestsOnly, reading).map { it.text })
+            assertEquals(emptyList(), written(configured, reading))
+            val words = written(configured, tracker)
+            fun links(profile: Profile, viewer: Viewer?) = "<a " in createHTML().div { writtenWords(words, profile, viewer) }
+            assertTrue(links(configured, null) && links(configured, Viewer("Lead", setOf(Permission.ADMIN_SETTINGS), open = false)))
+            assertFalse(links(configured, Viewer("Reader", setOf(Permission.PROJECT_MANAGE, Permission.OWN_SETTINGS), open = false)))
+            // The page has no field for a profile that lists its trackers.
+            assertFalse(links(configured.copy(deliveryTracker = configured.deliveryTracker.copy(name = "app")), null))
+        }
     }
 
     /** dry-run R8: in the preview and in what was held back, a label that a write adds and that the project does not have is marked in its row, and a line counts these labels, each once; the project is asked for those that no cached work item bears alone, and what it answers in place of its labels is said. */

@@ -414,6 +414,7 @@ internal fun Application.linksPage(
                         return@page
                     }
                     if (requests == null) p { +sync.keyless }
+                    exampleStakeholders(profile, call.viewer)
                     // The form of a new link stands above the tables, where the main button of the page is in sight
                     // (links R3, application-theme R28): folded when the page has links to show, open when it has none.
                     fun newLink(open: Boolean) = fold("new-link", message("links.new"), message("links.new.holds"), open) {

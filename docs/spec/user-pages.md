@@ -49,8 +49,9 @@ section to the site, in English, content first: its look follows the current sit
     process;
   - the update: quit HERMES, then paste the same lines. They replace the program and nothing else: the profile, the
     data and the entry of the applications menu stay. WALL-E is to update with it (`ci-robot.md` § Interfaces);
-  - the first start: the shortest valid profile, the token, the first refresh, and the dry run (`dry-run.md`) to leave
-    on until the list of a synchronisation is right;
+  - the first start: the shortest valid profile, the token, the first refresh, what the words of the example would write
+    to the tracker (`skeleton.md` R25), and the dry run (`dry-run.md`) to leave on until the list of a synchronisation
+    is right;
   - "Leave HERMES", in this order: the secrets to clear and the menu entry to remove, on the settings page, under the
     names of their buttons; the quit, or the service to stop; what is nowhere else than in the folders of HERMES, to
     copy first, then a line that deletes these folders and the link of the command; every entry of HERMES to delete from

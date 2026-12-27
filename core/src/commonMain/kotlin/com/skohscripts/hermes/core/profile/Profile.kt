@@ -47,6 +47,9 @@ data class Profile(
     /** Those of [RETIRED_KEYS] that the file still holds, for the application and WALL-E to say (skeleton R6). */
     @Transient
     val retired: List<String> = emptyList(),
+    /** The example profile, to tell its words from those of the project (skeleton R25); `null` in the demo, which runs on it. */
+    @Transient
+    val example: Profile? = null,
 ) {
     /** The stakeholders who rate the requests, the owner marked (collaborative-priorities R2, R3). */
     val stakeholders: List<Stakeholder> get() = stakeholders(priorities?.stakeholders.orEmpty().mapNotNull(::stakeholderOf), priorities?.owner)

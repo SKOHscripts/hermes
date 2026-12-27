@@ -343,4 +343,5 @@ private fun MAIN.report(report: Report, of: Reached) {
             }
         }
     }
+    if (ongoing.any { it.projectedEnd != null }) exampleDaysOff(report.releases.exampleDays)
 }

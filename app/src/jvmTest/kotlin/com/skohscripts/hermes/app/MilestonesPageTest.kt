@@ -91,6 +91,28 @@ class MilestonesPageTest {
     /** The notice of an action that failed (application-theme R27). */
     private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/milestones").bodyAsText())?.groupValues?.get(1)
 
+    /** forecast R16, R17: as long as the days off of the profile come from the example, the pages that project an end name them, under what the dates rest on; not without an end, nor once they are replaced. */
+    @Test
+    fun saysThatTheDaysOffComeFromTheExample() {
+        val said = "The projected ends skip days off that come from the example profile: "
+        val yours = ". Write yours on the page &quot;Settings&quot;."
+        val done = (2L..7L).map { WorkItem(it, "Title $it", WorkItemState.CLOSED, "", milestone = "0.1", closedAt = "2026-03-02T10:00:00Z") }
+        fun texts(forecast: ForecastSettings, example: Profile? = profile): List<String?> {
+            val texts = mutableListOf<String?>()
+            pages(profile.copy(forecast = forecast, example = example)) { client ->
+                for (page in listOf("/milestones", "/work-items?milestone=0.2")) texts += Regex("<p>${Regex.escape(said)}(.*?)</p>").find(client.get(page).bodyAsText())?.groupValues?.get(1)
+            }
+            return texts
+        }
+        // Nothing was done yet: no end is projected.
+        assertEquals(listOf(null, null), texts(profile.forecast))
+        store.replaceProjectCache(API, PROJECT, items + done, milestones)
+        assertEquals(List(2) { "the public holidays of FR, 2026-05-15$yours" }, texts(profile.forecast))
+        assertEquals(List(2) { "2026-05-15$yours" }, texts(ForecastSettings("BE", listOf("2026-05-15"))))
+        assertEquals(listOf(null, null), texts(ForecastSettings("FR")))
+        assertEquals(listOf(null, null), texts(profile.forecast, example = null))
+    }
+
     /** backlog R15: the page lists the cached milestones in eight columns, open first then by due date, each with the menu of its edit form, and the creation form; an empty cache says so. */
     @Test
     fun listsTheMilestones() = pages { client ->
